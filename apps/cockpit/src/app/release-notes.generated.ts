@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "4f15d4710964be827f0c38253f92e6c62a505dd0",
+  "source": "940e862078af798e5109fa6dc132417281819e3a",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2462,22 +2462,27 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "The same in chat and by hand: the chat sets up local connectors without asking for a key, and the Cockpit form accepts local addresses and commands.",
         "Fixes: Desktop finds tools like docker through your login shell, and OAuth sign-in on a local engine no longer needs server.public_base_url."
       ]
+    },
+    {
+      "version": "v13.4.0",
+      "notes": [
+        "sign in and pay in the browser with the vault",
+        "calm the overview and tell retiring endpoints from removed ones"
+      ],
+      "highlights": [
+        "Sign in with the vault: browser tasks in chat, tasks and workflows sign in with a saved login, including one-time codes, by reference only. The model never sees the value, you confirm each use, and every use is on record.",
+        "Pay with the vault: a saved card fills a checkout only after you approve the shop, amount and card and enter the security code for that payment. The code is never stored, and a submitted payment is reported as submitted, never retried.",
+        "More kinds of private data: the vault now keeps cards, bank accounts, identities, addresses and secure notes next to logins and secrets. Cards, bank accounts and identities stay in your personal area and show masked.",
+        "Calmer overview: the Cockpit gathers live updates and refreshes once per burst, an endpoint the vendor plans to retire shows its retirement date instead of “gone”, and the badge and list stay in step.",
+        "Better browser results: a new browser skill and a deterministic eval set cover sign-in, payment, lookalike sites and instructions hidden in page content.",
+        "Known limits: card fields inside a payment provider’s frame hand over to you, the local workspace cannot reveal a card after five minutes, and the CLI has no vault import or payment commands yet. SubKit makes no PCI DSS claim."
+      ]
     }
   ],
   "unpublished": {
-    "version": "13.4.0",
-    "notes": [
-      "sign in and pay in the browser with the vault",
-      "calm the overview and tell retiring endpoints from removed ones"
-    ],
-    "highlights": [
-      "Sign in with the vault: browser tasks in chat, tasks and workflows sign in with a saved login, including one-time codes, by reference only. The model never sees the value, you confirm each use, and every use is on record.",
-      "Pay with the vault: a saved card fills a checkout only after you approve the shop, amount and card and enter the security code for that payment. The code is never stored, and a submitted payment is reported as submitted, never retried.",
-      "More kinds of private data: the vault now keeps cards, bank accounts, identities, addresses and secure notes next to logins and secrets. Cards, bank accounts and identities stay in your personal area and show masked.",
-      "Calmer overview: the Cockpit gathers live updates and refreshes once per burst, an endpoint the vendor plans to retire shows its retirement date instead of “gone”, and the badge and list stay in step.",
-      "Better browser results: a new browser skill and a deterministic eval set cover sign-in, payment, lookalike sites and instructions hidden in page content.",
-      "Known limits: card fields inside a payment provider’s frame hand over to you, the local workspace cannot reveal a card after five minutes, and the CLI has no vault import or payment commands yet. SubKit makes no PCI DSS claim."
-    ]
+    "version": null,
+    "notes": [],
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -2620,6 +2625,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Calmer overview: the Cockpit gathers live updates and refreshes once per burst, an endpoint the vendor plans to retire shows its retirement date instead of “gone”, and the badge and list stay in step.",
       "Better browser results: a new browser skill and a deterministic eval set cover sign-in, payment, lookalike sites and instructions hidden in page content.",
       "Known limits: card fields inside a payment provider’s frame hand over to you, the local workspace cannot reveal a card after five minutes, and the CLI has no vault import or payment commands yet. SubKit makes no PCI DSS claim."
+    ],
+    "14.0.0": [
+      "Set up a self-hosted workspace in your browser. The setup link takes you through workspace details, AI access, and your first sign-in.",
+      "Choose a provider, a company gateway, or a local model server during setup. SubKit checks the model connection before saving it.",
+      "Use different models for chat and other tasks. Workspace administrators can restrict which connections the team uses.",
+      "See which workspace credentials are in the vault and which accounts or AI connections use them.",
+      "Connect a Telegram bot and pair your private chat to receive requests for approval and respond from your phone.",
+      "Start a local workspace from the desktop app and see when the database, engine, and workspace are ready.",
+      "Update unattended setup scripts to pass `--llm-provider` to `subkit init --defaults`. Supply the key for your selected provider."
     ]
   }
 };
