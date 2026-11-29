@@ -1,4 +1,4 @@
-import type { DeviceCommandKind } from "@shared/device/protocol.ts";
+import type { DeviceCommandKind, DeviceVaultKey } from "@shared/device/protocol.ts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -39,6 +39,7 @@ export const deviceRunners = pgTable(
     enrolled_at: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
     revoked_at: timestamp("revoked_at", { withTimezone: true }),
     revoked_reason: text("revoked_reason"),
+    vault_keys: jsonb("vault_keys").$type<DeviceVaultKey[]>(),
     last_heartbeat_at: timestamp("last_heartbeat_at", { withTimezone: true }),
     capabilities: jsonb("capabilities").$type<Record<string, unknown>>().notNull().default({}),
     app_version: text("app_version"),

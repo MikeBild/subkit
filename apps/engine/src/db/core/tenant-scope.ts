@@ -20,6 +20,11 @@ export const ROW_SCOPED_TABLES = [
   "vault_uses",
   "vault_secret_tickets",
   "vault_payments",
+  "llm_connections",
+  "llm_role_routes",
+  "local_password_credentials",
+  "local_passkeys",
+  "local_passkey_challenges",
 ] as const;
 
 export type RowScopedTable = (typeof ROW_SCOPED_TABLES)[number];

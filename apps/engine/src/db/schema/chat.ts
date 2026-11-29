@@ -1,4 +1,6 @@
+import { INBOUND_CHAT_PLATFORMS } from "@shared/chat-platforms.ts";
 import {
+  bigint,
   index,
   integer,
   jsonb,
@@ -13,7 +15,7 @@ import { bytea, tenantId, timestamps } from "./_common.ts";
 import { conversations } from "./conversations.ts";
 import { tenants, users } from "./identity.ts";
 
-export const chatPlatformEnum = pgEnum("chat_platform", ["slack", "teams", "google_chat"]);
+export const chatPlatformEnum = pgEnum("chat_platform", INBOUND_CHAT_PLATFORMS);
 
 export const chatWorkspaces = pgTable(
   "chat_workspaces",
@@ -58,6 +60,43 @@ export const chatIdentities = pgTable(
       t.workspace_id,
       t.platform_user_id,
     ),
+  ],
+);
+
+export const telegramBots = pgTable(
+  "telegram_bots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenant_id: tenantId().references(() => tenants.id, { onDelete: "cascade" }),
+    bot_id: text("bot_id").notNull(),
+    username: text("username").notNull(),
+    vault_item_id: uuid("vault_item_id").notNull(),
+    polling_offset: bigint("polling_offset", { mode: "number" }).notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("telegram_bots_tenant_bot_key").on(t.tenant_id, t.bot_id),
+    uniqueIndex("telegram_bots_bot_global_key").on(t.bot_id),
+  ],
+);
+
+export const telegramPairingCodes = pgTable(
+  "telegram_pairing_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenant_id: tenantId().references(() => tenants.id, { onDelete: "cascade" }),
+    bot_id: text("bot_id").notNull(),
+    user_id: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    code_sha256: text("code_sha256").notNull(),
+    expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumed_at: timestamp("consumed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("telegram_pairing_codes_hash_key").on(t.code_sha256),
+    index("telegram_pairing_codes_bot_expiry_idx").on(t.bot_id, t.expires_at),
   ],
 );
 

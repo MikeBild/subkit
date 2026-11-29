@@ -1,0 +1,1 @@
+ALTER TABLE "device_runners" ADD COLUMN "vault_keys" jsonb;

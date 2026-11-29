@@ -155,6 +155,104 @@
       "when": 1795792622654,
       "tag": "0021_vault_uses",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795859342935,
+      "tag": "0022_llm_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795862911791,
+      "tag": "0023_llm_connection_test_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795864090737,
+      "tag": "0024_llm_role_routes",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795864897365,
+      "tag": "0025_llm_usage_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795865395383,
+      "tag": "0026_llm_usage_connection_cost",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795928908708,
+      "tag": "0027_device_vault_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795935827299,
+      "tag": "0028_local_password_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795937000000,
+      "tag": "0029_local_passkeys",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795940000000,
+      "tag": "0030_cloud_broker",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795940300000,
+      "tag": "0031_telegram",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795940320000,
+      "tag": "0032_connection_region",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795940500000,
+      "tag": "0033_transport",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795940600000,
+      "tag": "0034_telegram_polling_offset",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795940700000,
+      "tag": "0035_connection_workspace_credential",
+      "breakpoints": true
     }
   ]
 }

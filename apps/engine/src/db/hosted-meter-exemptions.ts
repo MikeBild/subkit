@@ -57,6 +57,14 @@ export const HOSTED_METER_EXEMPTIONS: Readonly<Record<string, string>> = {
   mcp_oauth_unknown_grants: authFlow,
   oidc_login_states: authFlow,
   sessions: authFlow,
+  local_password_credentials:
+    "Local sign-in credential state: must stay writable so a tenant at its limit can sign in, change a password, or remove local access; it stores only the one-way password verifier.",
+  local_passkeys:
+    "Local sign-in credential state: must stay writable so a tenant at its limit can sign in, add or revoke a passkey; it stores a public credential and bounded authenticator metadata.",
+  local_passkey_challenges:
+    "Short-lived local sign-in challenge state: must stay writable so a tenant at its limit can complete or cancel authentication; each challenge expires and is consumed once.",
+  telegram_pairing_codes:
+    "Short-lived channel-pairing state: must stay writable so a tenant at its limit can complete, cancel or expire a pairing; it stores only a one-way code hash and bounded identifiers.",
   device_runners: deviceState,
   device_allowances: deviceState,
   device_commands: deviceCommandState,

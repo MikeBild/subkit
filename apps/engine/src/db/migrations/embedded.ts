@@ -39,6 +39,20 @@ import sql0018OwnedResourcesReplayOutput from "./0018_owned_resources_replay_out
 import sql0019HostedGuardTranscript from "./0019_hosted_guard_transcript.sql" with { type: "text" };
 import sql0020VaultKinds from "./0020_vault_kinds.sql" with { type: "text" };
 import sql0021VaultUses from "./0021_vault_uses.sql" with { type: "text" };
+import sql0022LlmConnections from "./0022_llm_connections.sql" with { type: "text" };
+import sql0023LlmConnectionTestResults from "./0023_llm_connection_test_results.sql" with { type: "text" };
+import sql0024LlmRoleRoutes from "./0024_llm_role_routes.sql" with { type: "text" };
+import sql0025LlmUsageConnection from "./0025_llm_usage_connection.sql" with { type: "text" };
+import sql0026LlmUsageConnectionCost from "./0026_llm_usage_connection_cost.sql" with { type: "text" };
+import sql0027DeviceVaultKeys from "./0027_device_vault_keys.sql" with { type: "text" };
+import sql0028LocalPasswordCredentials from "./0028_local_password_credentials.sql" with { type: "text" };
+import sql0029LocalPasskeys from "./0029_local_passkeys.sql" with { type: "text" };
+import sql0030CloudBroker from "./0030_cloud_broker.sql" with { type: "text" };
+import sql0031Telegram from "./0031_telegram.sql" with { type: "text" };
+import sql0032ConnectionRegion from "./0032_connection_region.sql" with { type: "text" };
+import sql0033Transport from "./0033_transport.sql" with { type: "text" };
+import sql0034TelegramPollingOffset from "./0034_telegram_polling_offset.sql" with { type: "text" };
+import sql0035ConnectionWorkspaceCredential from "./0035_connection_workspace_credential.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -85,6 +99,20 @@ const SQL_BY_TAG: Record<string, string> = {
   "0019_hosted_guard_transcript": sql0019HostedGuardTranscript,
   "0020_vault_kinds": sql0020VaultKinds,
   "0021_vault_uses": sql0021VaultUses,
+  "0022_llm_connections": sql0022LlmConnections,
+  "0023_llm_connection_test_results": sql0023LlmConnectionTestResults,
+  "0024_llm_role_routes": sql0024LlmRoleRoutes,
+  "0025_llm_usage_connection": sql0025LlmUsageConnection,
+  "0026_llm_usage_connection_cost": sql0026LlmUsageConnectionCost,
+  "0027_device_vault_keys": sql0027DeviceVaultKeys,
+  "0028_local_password_credentials": sql0028LocalPasswordCredentials,
+  "0029_local_passkeys": sql0029LocalPasskeys,
+  "0030_cloud_broker": sql0030CloudBroker,
+  "0031_telegram": sql0031Telegram,
+  "0032_connection_region": sql0032ConnectionRegion,
+  "0033_transport": sql0033Transport,
+  "0034_telegram_polling_offset": sql0034TelegramPollingOffset,
+  "0035_connection_workspace_credential": sql0035ConnectionWorkspaceCredential,
 };
 
 const journal = journalMeta as unknown as Journal;
