@@ -66,7 +66,8 @@ const EXCLUDED_ROUTES = new Set<string>([
   "POST /v1/extract",
 ]);
 
-const COCKPIT_WEB_SURFACE = new Set<string>([
+const BROWSER_WEB_SURFACE = new Set<string>([
+  "GET /v1/identity/login/passkey.js",
   "GET /cockpit/sw.js",
   "HEAD /cockpit/sw.js",
   "GET /cockpit/i/{param}",
@@ -190,7 +191,7 @@ describe("openapi route coverage", () => {
     }
 
     const missing = [...registeredPairs]
-      .filter((pair) => !COCKPIT_WEB_SURFACE.has(pair))
+      .filter((pair) => !BROWSER_WEB_SURFACE.has(pair))
       .filter((pair) => !EXCLUDED_ROUTES.has(pair))
       .filter((pair) => !BROWSER_PAGES.has(pair))
       .filter((pair) => !specPairs.has(pair))
