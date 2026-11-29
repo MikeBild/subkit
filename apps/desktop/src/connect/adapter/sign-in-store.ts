@@ -144,7 +144,7 @@ export function createSignInStore(bridge: ConnectBridge, options: StoreOptions =
       case "joinInvite":
         bridge.joinInvite(effect.link).then(
           (result) => apply(signInAnswered(result)),
-          () => apply(signInAnswered(null)),
+          () => apply(signInFailed(effect.origin)),
         );
         return;
     }

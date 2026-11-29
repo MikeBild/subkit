@@ -152,7 +152,7 @@ export type Effect =
   | { kind: "answerNotifications"; allow: boolean }
   | { kind: "answerDiagnostics"; share: boolean }
   | { kind: "checkInvite"; link: string; requestId: number }
-  | { kind: "joinInvite"; link: string };
+  | { kind: "joinInvite"; link: string; origin: string };
 
 export interface Decision {
   events: Event[];
@@ -380,7 +380,9 @@ export function decide(state: SignInState, command: Command, context: DecideCont
       if (screen?.kind !== "invite" || !screen.invite.valid || !invitation) return NOTHING;
       return {
         events: [{ type: "InviteJoined", origin: invitation.link.origin }],
-        effects: [{ kind: "joinInvite", link: state.flow.invite.link }],
+        effects: [
+          { kind: "joinInvite", link: state.flow.invite.link, origin: invitation.link.origin },
+        ],
       };
     }
     case "ChooseConsent":

@@ -17,6 +17,7 @@ import {
   INITIAL_STATE,
   type SignInState,
   signInAnswered,
+  signInFailed,
   viewOf,
 } from "./sign-in-model.ts";
 
@@ -212,7 +213,7 @@ describe("first run: invitation link", () => {
 
   test("joining starts join and device sign-in as one browser flow, back returns to the invitation", () => {
     const joined = run(shown(), { type: "JoinInvite" });
-    expect(joined.effects).toEqual([{ kind: "joinInvite", link: LINK }]);
+    expect(joined.effects).toEqual([{ kind: "joinInvite", link: LINK, origin: ORIGIN }]);
     const waiting = evolve(joined.state, {
       type: "MainStateReceived",
       state: main({ login: { phase: "waiting", origin: ORIGIN } }),
@@ -235,6 +236,20 @@ describe("first run: invitation link", () => {
     expect(refused.flow.step).toBe("connect");
     expect(refused.flow.check).toEqual({ phase: "done", result: old });
     expect(evolveAll(joined, signInAnswered(null))).toBe(joined);
+  });
+
+  test("a join that cannot start shows the failed notice on the sign-in step, a retry clears it", () => {
+    const joined = run(shown(), { type: "JoinInvite" });
+    const failed = evolveAll(joined.state, signInFailed(ORIGIN));
+    const screen = viewOf(failed)?.screen;
+    if (screen?.kind !== "signin" || screen.signin.phase !== "failed")
+      throw new Error("expected a failed sign-in");
+    expect(screen.origin).toBe(ORIGIN);
+    expect(screen.signin.strip.title).toBe("signin.failed.interrupted");
+    const retried = run(failed, { type: "StartSignIn", origin: ORIGIN });
+    expect(retried.effects).toEqual([{ kind: "login", origin: ORIGIN }]);
+    const again = viewOf(retried.state)?.screen;
+    expect(again?.kind === "signin" && again.signin.phase).toBe("ready");
   });
 
   test("an expired invitation cannot be joined, back returns to welcome", () => {

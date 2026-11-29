@@ -49,11 +49,16 @@ export class ProfileFlow {
   async joinInvite(raw: unknown): Promise<CheckResult | null> {
     const link = inviteLinkOf(raw);
     if (!link) return null;
-    const check = await checkAddress(link.origin);
-    const { origin } = check.result;
-    if (check.result.status === "compatible" && check.descriptor && origin)
-      await this.core.login.start(origin, check.descriptor, link);
-    return check.result;
+    try {
+      const check = await checkAddress(link.origin);
+      const { origin } = check.result;
+      if (check.result.status === "compatible" && check.descriptor && origin)
+        await this.core.login.start(origin, check.descriptor, link);
+      return check.result;
+    } catch (error) {
+      this.core.record("login.join-invite", error);
+      throw error;
+    }
   }
 
   signedIn(origin: string, descriptor: ServiceDescriptor, desktop: DesktopSession): void {
