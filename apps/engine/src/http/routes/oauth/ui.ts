@@ -133,6 +133,7 @@ interface SinglePage {
   footer?: string;
   attributes?: string;
   styles?: string;
+  passkeyLogin?: true;
 }
 
 const SURFACE_ATTRIBUTES: Record<PageSurface, string> = {
@@ -143,6 +144,13 @@ const SURFACE_ATTRIBUTES: Record<PageSurface, string> = {
 
 export function renderSinglePage(page: SinglePage): string {
   const scheme = page.look.scheme ? ` class="${page.look.scheme}"` : "";
+  const headAssets = [
+    `<style>${STYLES}</style>`,
+    page.styles && `<style>${page.styles}</style>`,
+    page.passkeyLogin && PASSKEY_LOGIN_SCRIPT,
+  ]
+    .filter(Boolean)
+    .join("\n  ");
   return `<!doctype html>
 <html lang="${page.look.locale}"${scheme}>
 <head>
@@ -153,7 +161,7 @@ export function renderSinglePage(page: SinglePage): string {
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="/cockpit/favicon.svg">
   <title>${BROWSER_TITLE}</title>
-  <style>${STYLES}</style>${page.styles ? `\n  <style>${page.styles}</style>` : ""}
+  ${headAssets}
 </head>
 <body><main class="card${page.wide ? " wide" : ""}" data-sk-surface="${page.surface}"${SURFACE_ATTRIBUTES[page.surface]}${page.attributes ?? ""}><div class="brand" data-sk-slot="product-identity"><img src="/cockpit/favicon.svg" alt="" data-testid="auth-product-icon"><span>${PRODUCT_NAME}</span></div>${page.body}<footer class="foot" data-sk-slot="auth-meta"><span>${PRODUCT_NAME} · ${escapeHtml(page.context)}</span>${page.footer ?? ""}</footer></main></body>
 </html>`;
@@ -412,8 +420,9 @@ export function renderLocalLogin(state: string, look: PageLook): string {
   return renderSinglePage({
     look,
     surface: "auth",
+    passkeyLogin: true,
     context: PAGE_COPY[look.locale].oauthContext,
-    body: `${pageHead({ title: de ? "Mit lokalem Konto anmelden" : "Sign in with local account", slot: "auth-heading", line: de ? "Nutze dein Passwort oder einen Passkey für diesen SubKit-Server." : "Use your password or a passkey for this SubKit server." })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${safeState}"><label class="field">${de ? "Arbeitsbereich" : "Workspace"}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">E-Mail<input type="email" name="email" autocomplete="username webauthn" required></label><label class="field">${de ? "Passwort" : "Password"}<input type="password" name="password" autocomplete="current-password" required></label>${pageActions(`${linkButton(back, de ? "Zurück" : "Back", "outline", ' data-testid="auth-local-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form><div class="stack"><button class="button outline" type="button" id="passkey-login">${de ? "Mit Passkey anmelden" : "Sign in with passkey"}</button><p class="error" id="passkey-error" role="alert" hidden>${passkeyError}</p></div>${PASSKEY_LOGIN_SCRIPT}`,
+    body: `${pageHead({ title: de ? "Mit lokalem Konto anmelden" : "Sign in with local account", slot: "auth-heading", line: de ? "Nutze dein Passwort oder einen Passkey für diesen SubKit-Server." : "Use your password or a passkey for this SubKit server." })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${safeState}"><label class="field">${de ? "Arbeitsbereich" : "Workspace"}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">E-Mail<input type="email" name="email" autocomplete="username webauthn" required></label><label class="field">${de ? "Passwort" : "Password"}<input type="password" name="password" autocomplete="current-password" required></label>${pageActions(`${linkButton(back, de ? "Zurück" : "Back", "outline", ' data-testid="auth-local-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form><div class="stack"><button class="button outline" type="button" id="passkey-login">${de ? "Mit Passkey anmelden" : "Sign in with passkey"}</button><p class="error" id="passkey-error" role="alert" hidden>${passkeyError}</p></div>`,
   });
 }
 
