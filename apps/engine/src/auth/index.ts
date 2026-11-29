@@ -1,3 +1,4 @@
+export * from "./adapters/local-passkey.ts";
 export * from "./browser-session.ts";
 export * from "./browser-session-store.ts";
 export * from "./desktop-login.ts";
@@ -10,6 +11,7 @@ export * from "./oauth/resources.ts";
 export * from "./oauth/server-provider.ts";
 export * from "./oauth/token-exchange.ts";
 export * from "./origin.ts";
+export * from "./persistence/local-password.ts";
 export * from "./policy.ts";
 export * from "./providers/api-key.ts";
 export * from "./providers/mcp-oauth.ts";

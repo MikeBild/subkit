@@ -7,7 +7,6 @@ import {
   SYSTEM_TENANT_ID,
 } from "../../../audit/index.ts";
 import {
-  CLI_LOGIN_SCOPE,
   createMcpOAuthProvider,
   findSessionProduct,
   oauthResource,
@@ -29,11 +28,11 @@ import {
   DecisionRequestSchema,
   deriveSessionSecret,
   intersectScopes,
-  MCP_SCOPE_PERMISSIONS,
   METRICS_SCOPE,
   parseFormBody,
-  permittedMcpScopes,
+  permittedResourceScopes,
   resolveSession,
+  resourceScopes,
   sessionIsLive,
   signCsrfToken,
   verifyCsrfToken,
@@ -239,29 +238,22 @@ export function registerOAuthConsentRoutes(app: OpenAPIHono<AppEnv>): void {
 
     const tenantRow = await findTenantSummary(db, authorizationMembership.tenant_id);
 
-    let supportedScopes: string[] =
-      target.kind === "cli_login" ? [CLI_LOGIN_SCOPE] : [...MCP_SCOPE_PERMISSIONS];
+    const scopeOrder = resourceScopes(target.kind);
+    let supportedScopes: readonly string[] = scopeOrder;
     if (target.kind === "mcp") {
       try {
         supportedScopes = getConfig().auth.mcp_oauth.scopes_supported;
       } catch {}
     }
-    const registeredScope =
-      client.scope || (target.kind === "cli_login" ? CLI_LOGIN_SCOPE : "mcp:read");
+    const registeredScope = client.scope || scopeOrder[0] || "mcp:read";
     const requestedScope = scopeParam ?? registeredScope;
-    const roleScopes =
-      target.kind === "cli_login"
-        ? [CLI_LOGIN_SCOPE]
-        : await permittedMcpScopes(
-            db,
-            authorizationMembership.tenant_id,
-            authorizationMembership.user_id,
-            userRow.role_name,
-          );
-    const scopeOrder =
-      target.kind === "cli_login"
-        ? ([CLI_LOGIN_SCOPE] as readonly string[])
-        : (MCP_SCOPE_PERMISSIONS as readonly string[]);
+    const roleScopes = await permittedResourceScopes(
+      target.kind,
+      db,
+      authorizationMembership.tenant_id,
+      authorizationMembership.user_id,
+      userRow.role_name,
+    );
     const clientBoundScopes = intersectScopes(
       requestedScope,
       registeredScope.split(" ").filter(Boolean),
@@ -279,11 +271,7 @@ export function registerOAuthConsentRoutes(app: OpenAPIHono<AppEnv>): void {
         : requestedSet.has(s) || s === "mcp:read",
     );
 
-    const hasEntitlement =
-      target.kind === "cli_login"
-        ? offeredScopes.includes(CLI_LOGIN_SCOPE)
-        : offeredScopes.length > 0;
-    if (!hasEntitlement) {
+    if (!offeredScopes.length) {
       await auditAwait(
         {
           tenant_id: authorizationMembership.tenant_id,
@@ -293,7 +281,7 @@ export function registerOAuthConsentRoutes(app: OpenAPIHono<AppEnv>): void {
           resource_type: "mcp_oauth_client",
           resource_id: clientId,
           result: "denied",
-          reason: target.kind === "cli_login" ? "no_cli_login_entitlement" : "no_mcp_entitlement",
+          reason: `no_${target.kind}_entitlement`,
           metadata: {
             role: userRow.role_name,
             requested_scope: requestedScope,
@@ -304,7 +292,7 @@ export function registerOAuthConsentRoutes(app: OpenAPIHono<AppEnv>): void {
       logger.warn({
         module: "mcp_oauth",
         action: "oauth.authorize.no_entitlement",
-        msg: "account holds no mcp:* permission; consent denied",
+        msg: "account holds no requested permission; consent denied",
         tenant_id: authorizationMembership.tenant_id,
         user_id: authorizationMembership.user_id,
         client_id: clientId,
@@ -513,15 +501,13 @@ export function registerOAuthConsentRoutes(app: OpenAPIHono<AppEnv>): void {
       authorizationMembership.user_id,
     );
     const freshRole = freshRoleRow?.role_name ?? null;
-    const freshRoleScopes =
-      target.kind === "cli_login"
-        ? [CLI_LOGIN_SCOPE]
-        : await permittedMcpScopes(
-            db,
-            authorizationMembership.tenant_id,
-            authorizationMembership.user_id,
-            freshRole,
-          );
+    const freshRoleScopes = await permittedResourceScopes(
+      target.kind,
+      db,
+      authorizationMembership.tenant_id,
+      authorizationMembership.user_id,
+      freshRole,
+    );
     const scope = intersectScopes(
       intersectScopes(selectedScopes.join(" "), ceiling.split(" ").filter(Boolean)),
       freshRoleScopes,

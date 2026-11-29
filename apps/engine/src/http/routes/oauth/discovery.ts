@@ -1,4 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { CLIPPER_SCOPE } from "@shared/clipper-auth.ts";
 import { CLI_LOGIN_SCOPE, TOKEN_EXCHANGE_GRANT_TYPE } from "../../../auth/index.ts";
 import { getConfig } from "../../../config/loader.ts";
 import type { AppEnv } from "../../openapi.ts";
@@ -56,7 +57,9 @@ export function registerOAuthDiscoveryRoutes(app: OpenAPIHono<AppEnv>): void {
     try {
       const cfg = getConfig();
       base = cfg.server.public_base_url;
-      scopesSupported = [...new Set([...cfg.auth.mcp_oauth.scopes_supported, CLI_LOGIN_SCOPE])];
+      scopesSupported = [
+        ...new Set([...cfg.auth.mcp_oauth.scopes_supported, CLI_LOGIN_SCOPE, CLIPPER_SCOPE]),
+      ];
     } catch {
       return c.json({ error: "service_unavailable" }, 503);
     }

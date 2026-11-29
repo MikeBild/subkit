@@ -1,4 +1,6 @@
+import { CLIPPER_SCOPE } from "@shared/clipper-auth.ts";
 import tokensCss from "../../../../../../packages/ui/contract/cockpit-ui.css" with { type: "text" };
+import { consentScopeLabels } from "../../i18n/oauth-consent.ts";
 import { escapeHtml } from "./shared.ts";
 
 const AUTH_CONTRACT = "mcp-auth";
@@ -355,7 +357,7 @@ export function renderErrorPage(error: SignInError, retryHref: string, look: Pag
 
 interface LoginProviderChoice {
   id: string;
-  protocol: "api_key" | "oidc";
+  protocol: "api_key" | "oidc" | "local";
   href: string;
   label?: string;
 }
@@ -374,19 +376,24 @@ export function renderProviderChoice(
     )
     .map((provider) => {
       const apiKey = provider.protocol === "api_key";
+      const local = provider.protocol === "local";
       const providerLabel = provider.label?.trim();
-      const label = apiKey
+      const label = local
         ? de
-          ? "Mit API-Schlüssel anmelden"
-          : "Sign in with API key"
-        : severalAccounts && providerLabel
+          ? "Mit lokalem Konto anmelden"
+          : "Sign in with local account"
+        : apiKey
           ? de
-            ? `Mit ${providerLabel} anmelden`
-            : `Sign in with ${providerLabel}`
-          : de
-            ? "Mit Firmenkonto anmelden"
-            : "Sign in with work account";
-      const kind = apiKey ? "api-key" : "sso";
+            ? "Mit API-Schlüssel anmelden"
+            : "Sign in with API key"
+          : severalAccounts && providerLabel
+            ? de
+              ? `Mit ${providerLabel} anmelden`
+              : `Sign in with ${providerLabel}`
+            : de
+              ? "Mit Firmenkonto anmelden"
+              : "Sign in with work account";
+      const kind = local ? "local" : apiKey ? "api-key" : "sso";
       return linkButton(
         provider.href,
         label,
@@ -402,6 +409,18 @@ export function renderProviderChoice(
     context: copy.oauthContext,
     body: `${pageHead({ title: copy.signInHeading, slot: "auth-heading", line: de ? "Du bist abgemeldet. Wähle, wie du dich bei SubKit anmeldest." : "You are signed out. Choose how to sign in to SubKit." })}${pageActions(links, { stack: true, slot: "provider-actions" })}`,
     ...(footer ? { footer } : {}),
+  });
+}
+
+export function renderLocalLogin(state: string, look: PageLook): string {
+  const de = look.locale === "de";
+  const back = `/v1/identity/login/start?login_state=${encodeURIComponent(state)}`;
+  const safeState = escapeHtml(state);
+  return renderSinglePage({
+    look,
+    surface: "auth",
+    context: PAGE_COPY[look.locale].oauthContext,
+    body: `${pageHead({ title: de ? "Mit lokalem Konto anmelden" : "Sign in with local account", slot: "auth-heading", line: de ? "Nutze dein Passwort oder einen Passkey für diesen SubKit-Server." : "Use your password or a passkey for this SubKit server." })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${safeState}"><label class="field">${de ? "Arbeitsbereich" : "Workspace"}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">E-Mail<input type="email" name="email" autocomplete="username webauthn" required></label><label class="field">${de ? "Passwort" : "Password"}<input type="password" name="password" autocomplete="current-password" required></label>${pageActions(`${linkButton(back, de ? "Zurück" : "Back", "outline", ' data-testid="auth-local-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form><div class="stack"><button class="button outline" type="button" id="passkey-login">${de ? "Mit Passkey anmelden" : "Sign in with passkey"}</button><p class="error" id="passkey-error" role="alert" hidden></p></div><script type="module">const form=document.querySelector('#local-password-login');const button=document.querySelector('#passkey-login');const error=document.querySelector('#passkey-error');button?.addEventListener('click',async()=>{const data=new FormData(form);const body={tenant_slug:data.get('tenant_slug'),email:data.get('email'),login_state:'${safeState}'};try{const start=await fetch('/v1/identity/login/passkey/options',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!start.ok)throw new Error();const issued=await start.json();const credential=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(issued.options)});if(!(credential instanceof PublicKeyCredential))throw new Error();const finish=await fetch('/v1/identity/login/passkey/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challenge_id:issued.challenge_id,response:credential.toJSON()}),redirect:'manual'});if(finish.status!==302)throw new Error();location.assign(finish.headers.get('location')||'/cockpit')}catch{error.hidden=false;error.textContent='${de ? "Der Passkey konnte nicht bestätigt werden." : "The passkey could not be verified."}'}});</script>`,
   });
 }
 
@@ -437,30 +456,13 @@ export function renderConsentPage(opts: {
   look: PageLook;
 }): string {
   const de = opts.look.locale === "de";
-  const labels: Record<string, [string, string]> = de
-    ? {
-        "mcp:read": ["Lesen", "Veröffentlichte Inhalte, Ressourcen und Kennzahlen lesen"],
-        "mcp:authoring": ["Bearbeiten", "Entwürfe, Versionen und Vorschauen anlegen"],
-        "mcp:admin": ["Verwalten", "Freigaben erteilen und Zugriff verwalten"],
-        "metrics:read": ["Betriebszähler", "Betriebszähler lesen — sonst nichts"],
-        "subkit:login": [
-          "CLI-Anmeldung",
-          "Einen persönlichen Schlüssel für die SubKit CLI ausstellen",
-        ],
-      }
-    : {
-        "mcp:read": ["Read", "Read published content, resources and product statistics"],
-        "mcp:authoring": ["Authoring", "Create drafts, revisions and previews"],
-        "mcp:admin": ["Administration", "Publish releases and administer access"],
-        "metrics:read": ["Operational counters", "Read the operational counters — nothing else"],
-        "subkit:login": ["CLI sign-in", "Issue a personal key for the SubKit CLI"],
-      };
+  const labels = consentScopeLabels[opts.look.locale];
   const checked = new Set(opts.preChecked);
   const scopeItems = opts.offeredScopes
     .map((scope) => {
       const value = escapeHtml(scope);
       const [name, description] = labels[scope] ?? [scope, scope];
-      const required = scope === "mcp:read" || scope === "subkit:login";
+      const required = scope === "mcp:read" || scope === "subkit:login" || scope === CLIPPER_SCOPE;
       return `<li><label class="scope-row"><input type="checkbox" name="scope" value="${value}"${required || checked.has(scope) ? " checked" : ""}${required ? " disabled" : ""}><span class="scope-text"><span class="scope-name">${escapeHtml(name)} · ${value}</span><span class="scope-desc">${escapeHtml(description)}</span></span></label>${required ? `<input type="hidden" name="scope" value="${value}">` : ""}</li>`;
     })
     .join("");

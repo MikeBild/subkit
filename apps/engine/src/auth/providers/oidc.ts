@@ -602,8 +602,14 @@ export function createOidcProvider(opts: OidcProviderOptions): AuthProvider {
             pending.redirect_to && isSafeRedirect(pending.redirect_to, redirectUri)
               ? pending.redirect_to
               : null;
+          const nameClaim = (claims as { name?: unknown } | undefined)?.name;
           const resolved = pending.membership_invite_id
-            ? await acceptVerifiedMembershipInvite(verified, pending.membership_invite_id, exec)
+            ? await acceptVerifiedMembershipInvite(
+                verified,
+                pending.membership_invite_id,
+                exec,
+                nameClaim,
+              )
             : await resolveHostedIdentity(
                 verified,
                 { registration_enabled: getConfig().auth.hosted.registration_enabled },
@@ -615,7 +621,7 @@ export function createOidcProvider(opts: OidcProviderOptions): AuthProvider {
                 identity_id: resolved.identity.id,
                 login_provider: adapterId,
                 redirect_to: redirectTo,
-                suggested_display_name: (claims as { name?: unknown } | undefined)?.name,
+                suggested_display_name: nameClaim,
               },
               exec,
             );

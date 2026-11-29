@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
+import { CLIPPER_PERMISSIONS, CLIPPER_SCOPE } from "@shared/clipper-auth.ts";
 import * as jose from "jose";
 import { z } from "zod";
 import {
   browserSessionFromRequest,
+  CLI_LOGIN_SCOPE,
+  type OAuthResourceKind,
   type ResolvedPrincipal,
   touchSessionIfLive,
 } from "../../../auth/index.ts";
@@ -90,7 +93,7 @@ export async function verifyCsrfToken(
   }
 }
 
-export function intersectScopes(requested: string, supported: string[]): string {
+export function intersectScopes(requested: string, supported: readonly string[]): string {
   const parts = requested.split(" ").filter(Boolean);
   const valid = parts.filter((s) => supported.includes(s));
   return [...new Set(valid)].join(" ");
@@ -105,12 +108,20 @@ export const MCP_SCOPE_PERMISSIONS = [
 
 export { METRICS_SCOPE } from "../../../auth/index.ts";
 
-export async function permittedMcpScopes(
+export function resourceScopes(kind: OAuthResourceKind): readonly string[] {
+  if (kind === "cli_login") return [CLI_LOGIN_SCOPE];
+  if (kind === "clipper") return [CLIPPER_SCOPE];
+  return MCP_SCOPE_PERMISSIONS;
+}
+
+export async function permittedResourceScopes(
+  kind: OAuthResourceKind,
   db: Db,
   tenantId: string,
   userId: string,
   roleName: string | null,
 ): Promise<string[]> {
+  if (kind === "cli_login") return [CLI_LOGIN_SCOPE];
   const principal: ResolvedPrincipal = {
     provider: "oidc",
     kind: "user",
@@ -120,10 +131,12 @@ export async function permittedMcpScopes(
     scopes: [],
   };
   const allowed: string[] = [];
-  for (const permission of MCP_SCOPE_PERMISSIONS) {
+  for (const permission of kind === "clipper" ? CLIPPER_PERMISSIONS : MCP_SCOPE_PERMISSIONS) {
     const decision = await can(db, { tenant_id: tenantId, principal, permission, quiet: true });
     if (decision.allow) allowed.push(permission);
   }
+  if (kind === "clipper")
+    return allowed.length === CLIPPER_PERMISSIONS.length ? [CLIPPER_SCOPE] : [];
   return allowed;
 }
 

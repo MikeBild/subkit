@@ -1,3 +1,9 @@
+import {
+  CLIPPER_PERMISSIONS,
+  CLIPPER_RESOURCE_PATH,
+  CLIPPER_SCOPE,
+  clipperRequest,
+} from "@shared/clipper-auth.ts";
 import { and, eq } from "drizzle-orm";
 import { audit } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
@@ -51,6 +57,7 @@ async function maybeFlushLastUsed(
   prefix: string,
   userId: string,
   clientId: string,
+  source: "mcp" | "api",
 ): Promise<void> {
   const now = Date.now();
   const last = lastFlush.get(tokenId) ?? 0;
@@ -82,7 +89,7 @@ async function maybeFlushLastUsed(
         resource_id: tokenId,
         result: "success",
         metadata: {
-          request_source: "mcp",
+          request_source: source,
           prefix,
           sampled: true,
           window_ms: FLUSH_INTERVAL_MS,
@@ -173,7 +180,20 @@ export function createMcpOAuthAuthProvider(opts: McpOAuthProviderOptions): AuthP
       try {
         baseUrl = getConfig().server.public_base_url || undefined;
       } catch {}
-      if (baseUrl) {
+      const isClipper = row.scope === CLIPPER_SCOPE;
+      if (isClipper) {
+        if (
+          !baseUrl ||
+          row.resource !== baseUrl.replace(/\/+$/, "") + CLIPPER_RESOURCE_PATH ||
+          !clipperRequest(req.method, new URL(req.url).pathname)
+        )
+          return null;
+      } else if (
+        row.scope.split(/\s+/).includes(CLIPPER_SCOPE) ||
+        row.resource?.replace(/\/+$/, "").endsWith(CLIPPER_RESOURCE_PATH)
+      ) {
+        return null;
+      } else if (baseUrl) {
         const expected = canonicalizeResourceUri(`${baseUrl}/mcp`);
         if (row.resource === null) {
           recordAuthFailure(ip);
@@ -231,7 +251,7 @@ export function createMcpOAuthAuthProvider(opts: McpOAuthProviderOptions): AuthP
       }
 
       const roles = u.role_name ? [u.role_name] : [];
-      const scopes = row.scope.split(" ").filter(Boolean);
+      const scopes = isClipper ? [...CLIPPER_PERMISSIONS] : row.scope.split(" ").filter(Boolean);
 
       const principal: ResolvedPrincipal = {
         provider: "mcp_oauth",
@@ -254,7 +274,15 @@ export function createMcpOAuthAuthProvider(opts: McpOAuthProviderOptions): AuthP
         oauth_client_id: row.client_id,
       });
 
-      await maybeFlushLastUsed(db, row.id, row.tenant_id, prefix, row.user_id, row.client_id);
+      await maybeFlushLastUsed(
+        db,
+        row.id,
+        row.tenant_id,
+        prefix,
+        row.user_id,
+        row.client_id,
+        isClipper ? "api" : "mcp",
+      );
 
       return principal;
     },
