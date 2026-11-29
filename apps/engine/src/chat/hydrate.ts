@@ -6,10 +6,15 @@ import type { Db } from "../db/client.ts";
 import { withSystemScope } from "../db/index.ts";
 import { chatWorkspaces } from "../db/schema/index.ts";
 import { logger } from "../logging/index.ts";
+import { resolveVaultHandle } from "../vault/index.ts";
 import { chatWorkspaceAad } from "./api.ts";
 import { GoogleChatAdapter } from "./google/adapter.ts";
 import type { ChatAdapterRegistry } from "./registry.ts";
 import { SlackAdapter } from "./slack/adapter.ts";
+import { TelegramAdapter } from "./telegram/adapter.ts";
+import { TelegramBotApi } from "./telegram/bot-api.ts";
+import { findTelegramBot } from "./telegram/persistence/bots.ts";
+import { botVaultName } from "./telegram/persistence/pairing.ts";
 import type { ChatPlatform } from "./types.ts";
 
 const GOOGLE_CHAT_BASE_URL = "https://chat.googleapis.com";
@@ -38,6 +43,7 @@ export interface HydrateOutcome {
   total: number;
   slack: number;
   google_chat: number;
+  telegram: number;
   skipped: number;
   fallback_registered_for: ChatPlatform[];
 }
@@ -62,6 +68,7 @@ export async function hydrateChatRegistry(
     total: rows.length,
     slack: 0,
     google_chat: 0,
+    telegram: 0,
     skipped: 0,
     fallback_registered_for: [],
   };
@@ -179,6 +186,43 @@ export async function hydrateChatRegistry(
         continue;
       }
 
+      if (row.platform === "telegram") {
+        const botId = row.workspace_id.split(":", 1)[0];
+        if (!botId) {
+          outcome.skipped += 1;
+          continue;
+        }
+        const bot = await withSystemScope(db, "telegram bot lookup for hydration", (tx) =>
+          findTelegramBot(tx, row.tenant_id, botId),
+        );
+        if (!bot) {
+          outcome.skipped += 1;
+          continue;
+        }
+        const secret = await resolveVaultHandle(db, {
+          tenant_id: row.tenant_id,
+          environment: "prod",
+          user_id: null,
+          handle: { scope: "workspace", name: botVaultName(botId), field: "token" },
+        });
+        if (!secret.ok) {
+          outcome.skipped += 1;
+          continue;
+        }
+        const token = secret.secret.value;
+        const api = new TelegramBotApi(token);
+        if (cfg.platform.telegram.mode === "webhook" && cfg.platform.telegram.webhook_url) {
+          await api.setWebhook(cfg.platform.telegram.webhook_url);
+        }
+        const adapter = new TelegramAdapter(api, botId, bot.vault_item_id);
+        registry.register(
+          { tenant_id: row.tenant_id, platform: "telegram", workspace_id: row.workspace_id },
+          adapter,
+        );
+        outcome.telegram += 1;
+        continue;
+      }
+
       outcome.skipped += 1;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -220,6 +264,7 @@ export async function hydrateChatRegistry(
     total: outcome.total,
     slack: outcome.slack,
     google_chat: outcome.google_chat,
+    telegram: outcome.telegram,
     skipped: outcome.skipped,
     fallback_registered_for: outcome.fallback_registered_for,
   });
@@ -234,9 +279,10 @@ let rehydrateInFlight: Promise<void> | null = null;
 export async function ensureChatRegistryHydrated(
   db: Db,
   registry: ChatAdapterRegistry,
+  options: { force?: boolean } = {},
 ): Promise<void> {
   if (rehydrateInFlight) return rehydrateInFlight;
-  if (Date.now() - lastRehydrateAt < REHYDRATE_COOLDOWN_MS) return;
+  if (!options.force && Date.now() - lastRehydrateAt < REHYDRATE_COOLDOWN_MS) return;
   rehydrateInFlight = (async () => {
     try {
       await hydrateChatRegistry(db, registry);

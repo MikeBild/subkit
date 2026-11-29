@@ -1,0 +1,120 @@
+.telegram-channel {
+  height: 100dvh;
+  overflow-y: auto;
+  display: flow-root;
+  background: #f8fafc;
+  color: #172033;
+  font:
+    15px system-ui,
+    -apple-system,
+    sans-serif;
+  .telegram-content {
+    box-sizing: content-box;
+    max-width: 780px;
+    margin: 40px auto;
+    padding: 0 24px;
+  }
+  header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 28px;
+  }
+  .mark {
+    background: #172033;
+    color: white;
+    border-radius: 9px;
+    padding: 8px 11px;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: bold;
+    margin: 0;
+  }
+  h2 {
+    font-size: 1.5em;
+    font-weight: bold;
+    margin: 0.83em 0;
+  }
+  p {
+    color: #586174;
+    line-height: 1.5;
+    margin: 1em 0;
+  }
+  section {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    margin: 14px 0;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: center;
+  }
+  .muted {
+    font-size: 13px;
+    color: #64748b;
+  }
+  ol {
+    list-style: decimal;
+    padding-left: 22px;
+    margin: 1em 0;
+    line-height: 1.75;
+  }
+  button,
+  .btn {
+    display: inline-block;
+    background: #172033;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 14px;
+    text-decoration: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  .secondary {
+    background: white;
+    color: #172033;
+    border: 1px solid #cbd5e1;
+  }
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
+    margin-top: 14px;
+  }
+  label {
+    display: grid;
+    gap: 4px;
+  }
+  input,
+  select {
+    background: white;
+    color: #172033;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  @media (max-width: 560px) {
+    .telegram-content {
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    .row {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+    h1 {
+      font-size: 24px;
+    }
+  }
+}

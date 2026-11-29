@@ -1,9 +1,11 @@
 import { z } from "@hono/zod-openapi";
-import type { ElicitationKind } from "./types.ts";
+import { type ElicitationKind, INBOUND_CHAT_PLATFORMS } from "./types.ts";
 
-export const ChatPlatformZodEnum = z
-  .enum(["slack", "teams", "google_chat"])
-  .openapi("ChatPlatform");
+export const ChatPlatformZodEnum = z.enum(INBOUND_CHAT_PLATFORMS).openapi("ChatPlatform");
+
+export const ManualChatPlatform = ChatPlatformZodEnum.exclude(["telegram"]).openapi(
+  "ManualChatPlatform",
+);
 
 export function mapToolNameToKind(toolName: string): ElicitationKind | null {
   switch (toolName) {
@@ -52,7 +54,7 @@ export const ChatViewMetadataSchema = z.object({
   k: z.enum(ELIC_KINDS),
 });
 
-const ChatPlatformSchema = z.enum(["slack", "teams", "google_chat"]);
+const ChatPlatformSchema = ChatPlatformZodEnum;
 
 const ChatInteractionActionSchema = z
   .object({

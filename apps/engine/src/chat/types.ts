@@ -1,4 +1,7 @@
-export type InboundChatPlatform = "slack" | "teams" | "google_chat";
+import { INBOUND_CHAT_PLATFORMS } from "@shared/chat-platforms.ts";
+
+export { INBOUND_CHAT_PLATFORMS };
+export type InboundChatPlatform = (typeof INBOUND_CHAT_PLATFORMS)[number];
 
 export type ChatPlatform = InboundChatPlatform | "sk_cli";
 
@@ -97,6 +100,7 @@ export const PLATFORM_HAS_GLOBAL_USER_IDS: Record<ChatPlatform, boolean> = {
   slack: false,
   teams: false,
   google_chat: true,
+  telegram: false,
   sk_cli: false,
 };
 
@@ -104,5 +108,6 @@ export const CHAT_RATES: Record<ChatPlatform, { per_minute: number; burst: numbe
   slack: { per_minute: 60, burst: 20 },
   teams: { per_minute: 30, burst: 10 },
   google_chat: { per_minute: 60, burst: 20 },
+  telegram: { per_minute: 30, burst: 1 },
   sk_cli: { per_minute: 0, burst: 0 },
 };

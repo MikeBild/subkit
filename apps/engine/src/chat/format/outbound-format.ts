@@ -6,6 +6,7 @@ export function formatChatText(platform: ChatPlatform, text: string): string {
       return convert(text, "slack");
     case "google_chat":
       return convert(text, "google_chat");
+    case "telegram":
     case "teams":
     case "sk_cli":
       return text;

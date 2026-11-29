@@ -1,4 +1,36 @@
 export const settingsPersonalEn = {
+  "settings.telegram.subtitle": "Channels · personal, paired chats only",
+  "settings.telegram.empty": "Not connected yet",
+  "settings.telegram.connected": "Connected as @{name}",
+  "settings.telegram.secret":
+    "The bot token is stored once in the vault and is never displayed again.",
+  "settings.telegram.connect": "Connect bot",
+  "settings.telegram.steps": "Connect in three steps",
+  "settings.telegram.open": "Open",
+  "settings.telegram.first": "in Telegram and create a bot.",
+  "settings.telegram.second":
+    "Copy the bot token here. SubKit checks the bot and saves the token in the vault.",
+  "settings.telegram.third":
+    "Create a personal pairing link, open it in Telegram and confirm the start.",
+  "settings.telegram.private":
+    "Groups and other chats cannot access your account. The pairing link is valid once for 15 minutes.",
+  "settings.telegram.pairing": "Personal pairing",
+  "settings.telegram.none": "No bot connected yet.",
+  "settings.telegram.pair": "Create pairing link",
+  "settings.telegram.follow": "Open in Telegram",
+  "settings.telegram.end": "End connection",
+  "settings.telegram.endHelp":
+    "Revokes bot access. Previously paired chats remain in the conversation history.",
+  "settings.telegram.disconnect": "Disconnect",
+  "settings.telegram.footer":
+    "Notifications respect your quiet hours. Approvals appear in your paired private chat.",
+  "settings.telegram.failed": "The action failed. Please try again.",
+  "settings.telegram.token": "Bot token",
+  "settings.telegram.loading": "Loading connection…",
+  "settings.telegram.confirm": "Revoke access now?",
+  "settings.telegram.cancel": "Cancel",
+  "settings.telegram.choose": "Select bot",
+
   "settings.area.profile.title": "General",
   "settings.area.people.title": "People",
   "settings.area.devices.title": "Devices",
@@ -33,6 +65,12 @@ export const settingsPersonalEn = {
   "settings.profile.emailHelp": "The address comes from your sign-in and can’t be changed here.",
   "settings.profile.role": "What’s your role here?",
   "settings.profile.roleHelp": "An administrator assigns roles under {link}.",
+  "settings.profile.passkey": "Would you like to add a passkey?",
+  "settings.profile.passkeyHelp": "Use this device's screen lock to sign in without your password.",
+  "settings.profile.passkeyAdd": "Add passkey",
+  "settings.profile.passkeyAdding": "Adding passkey…",
+  "settings.profile.passkeyAdded": "Passkey added",
+  "settings.profile.passkeyFailed": "This passkey could not be added. Try again on this device.",
   "settings.profile.language": "Which language would you like to use SubKit in?",
   "settings.profile.theme": "Light or dark?",
   "settings.profile.app": "Is SubKit installed on this device?",
@@ -123,6 +161,38 @@ export const settingsPersonalEn = {
 } as const;
 
 export const settingsPersonalDe: Record<keyof typeof settingsPersonalEn, string> = {
+  "settings.telegram.subtitle": "Kanäle · nur persönliche, gekoppelte Chats",
+  "settings.telegram.empty": "Noch nicht verbunden",
+  "settings.telegram.connected": "Verbunden als @{name}",
+  "settings.telegram.secret":
+    "Der Bot-Token wird einmal im Tresor gespeichert und nie wieder angezeigt.",
+  "settings.telegram.connect": "Bot verbinden",
+  "settings.telegram.steps": "In drei Schritten verbinden",
+  "settings.telegram.open": "Öffne",
+  "settings.telegram.first": "in Telegram und erstelle einen Bot.",
+  "settings.telegram.second":
+    "Kopiere den Bot-Token hierher. SubKit prüft den Bot und speichert den Token im Tresor.",
+  "settings.telegram.third":
+    "Erzeuge einen persönlichen Kopplungslink, öffne ihn in Telegram und bestätige den Start.",
+  "settings.telegram.private":
+    "Gruppen und fremde Chats erhalten keinen Zugriff. Der Kopplungslink gilt 15 Minuten und nur einmal.",
+  "settings.telegram.pairing": "Persönliche Kopplung",
+  "settings.telegram.none": "Noch kein Bot verbunden.",
+  "settings.telegram.pair": "Kopplungslink erzeugen",
+  "settings.telegram.follow": "In Telegram öffnen",
+  "settings.telegram.end": "Verbindung beenden",
+  "settings.telegram.endHelp":
+    "Widerruft den Bot-Zugang. Bereits gekoppelte Chats bleiben als Verlauf erhalten.",
+  "settings.telegram.disconnect": "Verbindung trennen",
+  "settings.telegram.footer":
+    "Benachrichtigungen berücksichtigen deine Ruhezeiten. Freigaben werden direkt im gekoppelten privaten Chat angezeigt.",
+  "settings.telegram.failed": "Die Aktion ist fehlgeschlagen. Bitte versuche es erneut.",
+  "settings.telegram.token": "Bot-Token",
+  "settings.telegram.loading": "Verbindung wird geladen …",
+  "settings.telegram.confirm": "Zugang jetzt widerrufen?",
+  "settings.telegram.cancel": "Abbrechen",
+  "settings.telegram.choose": "Bot auswählen",
+
   "settings.area.profile.title": "Allgemein",
   "settings.area.people.title": "Personen",
   "settings.area.devices.title": "Geräte",
@@ -159,6 +229,13 @@ export const settingsPersonalDe: Record<keyof typeof settingsPersonalEn, string>
     "Die Adresse kommt von deiner Anmeldung und lässt sich hier nicht ändern.",
   "settings.profile.role": "Welche Rolle hast du hier?",
   "settings.profile.roleHelp": "Rollen vergibt ein Administrator unter {link}.",
+  "settings.profile.passkey": "Möchtest du einen Passkey hinzufügen?",
+  "settings.profile.passkeyHelp": "Melde dich damit über die Gerätesperre ohne Passwort an.",
+  "settings.profile.passkeyAdd": "Passkey hinzufügen",
+  "settings.profile.passkeyAdding": "Passkey wird hinzugefügt…",
+  "settings.profile.passkeyAdded": "Passkey hinzugefügt",
+  "settings.profile.passkeyFailed":
+    "Dieser Passkey konnte nicht hinzugefügt werden. Versuch es auf diesem Gerät erneut.",
   "settings.profile.language": "In welcher Sprache möchtest du SubKit nutzen?",
   "settings.profile.theme": "Hell oder dunkel?",
   "settings.profile.app": "Ist SubKit auf diesem Gerät installiert?",
