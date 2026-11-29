@@ -68,6 +68,7 @@ export {
   zoneLine,
 } from "./model/setup-model";
 export {
+  type HostedAiProvider,
   KEY_MAX,
   NAME_MAX,
   suggestedName,
