@@ -530,8 +530,12 @@ describe("named AI connections", () => {
     try {
       const input = { name: "Workspace provider", kind: "openai", api_key: canary };
       const created = await save(input);
-      expect(created.status).toBe(201);
-      expect(await created.json()).toMatchObject({ name: input.name, has_key: true });
+      const createdBody = (await created.json()) as { code?: unknown };
+      expect({
+        status: created.status,
+        error_code: typeof createdBody.code === "string" ? createdBody.code : undefined,
+      }).toEqual({ status: 201, error_code: undefined });
+      expect(createdBody).toMatchObject({ name: input.name, has_key: true });
       const refused = await save({
         ...input,
         kind: "ollama",
