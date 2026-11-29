@@ -18,7 +18,11 @@
   <a href="https://chromewebstore.google.com/detail/odefbnmjeehgfbanpaajiaocliccldma"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/button-chrome-dark.webp" /><img src=".github/readme/button-chrome.webp" alt="Add to Chrome" width="200" /></picture></a>
 </p>
 
-<p align="center"><sub>SubKit Desktop for macOS 13+ on Apple silicon and Windows 10 or 11 (x64) · Web Clipper for Chrome and Chromium browsers</sub></p>
+<p align="center">
+  <a href="https://subkit.mikebild.dev/en/documentation/telegram/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/button-telegram-dark.webp" /><img src=".github/readme/button-telegram.webp" alt="Chat on Telegram" width="200" /></picture></a>
+</p>
+
+<p align="center"><sub>SubKit Desktop for macOS 13+ on Apple silicon and Windows 10 or 11 (x64) · Guided self-hosted setup in the browser · Web Clipper for Chrome and Chromium browsers</sub></p>
 
 <p align="center">
   <a href="https://subkit.mikebild.dev/en/documentation/"><strong>Documentation</strong></a> ·
@@ -45,7 +49,7 @@
   </tr>
   <tr>
     <td valign="top"><a href="#works-on-your-computer"><strong>Works on your computer.</strong></a><br />Files, browser and apps, only where you allow it.</td>
-    <td valign="top"><a href="#reach-it-from-anywhere"><strong>Reach it from anywhere.</strong></a><br />Cockpit, Slack, Google Chat, MCP clients and the terminal.</td>
+    <td valign="top"><a href="#reach-it-from-anywhere"><strong>Reach it from anywhere.</strong></a><br />Cockpit, Slack, Google Chat, Telegram, MCP clients and the terminal.</td>
   </tr>
 </table>
 
@@ -97,7 +101,7 @@
 [![Result of a run: succeeded, one step in 36 seconds, with the sections “Why it was allowed” and “Technical details” and a link to the audit trail](.github/readme/cockpit-run-result.webp)](https://subkit.mikebild.dev/en/documentation/first-workflow/)
 
 <p align="center">
-  <strong>61 connector templates</strong> and <strong>248 ready-made recipes</strong>: GitHub, Slack, Notion, Jira, Linear,<br />
+  <strong>62 connector templates</strong> and <strong>250 ready-made recipes</strong>: GitHub, Slack, Notion, Jira, Linear,<br />
   HubSpot, Salesforce, Stripe, Shopify, Google Workspace, Airtable, Supabase, AWS and more.<br />
   <a href="https://subkit.mikebild.dev/en/use-cases/">More use cases</a>
 </p>
@@ -152,6 +156,50 @@
 
 <br />
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/heading-models-dark.webp" /><img src=".github/readme/heading-models.webp" alt="Every model, also local" width="100%" /></picture>
+</p>
+
+<p align="center">Choose the model connection that fits the work. Check it before it becomes the default.</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Direct providers and compatible APIs.</strong><br />Use OpenAI-compatible or Anthropic-compatible servers with your own key.</td>
+    <td width="50%" valign="top"><strong>Gateways and company rules.</strong><br />Route through an AI gateway, carry required headers and keep the allowed connections explicit.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Local models.</strong><br />SubKit finds local model servers and reads the models they actually offer.</td>
+    <td valign="top"><strong>A capability check before work starts.</strong><br />See the available model details and context information without generating tokens.</td>
+  </tr>
+</table>
+
+<p align="center"><a href="https://subkit.mikebild.dev/en/documentation/settings/">Set up AI connections</a></p>
+
+<br />
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/heading-vault-dark.webp" /><img src=".github/readme/heading-vault.webp" alt="One vault for every secret" width="100%" /></picture>
+</p>
+
+<p align="center">Keep credentials, keys and personal details in one place. A workflow names what it may use; the value never reaches the model.</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>One clear inventory.</strong><br />See saved credentials and the accounts, services and AI connections that use them.</td>
+    <td width="50%" valign="top"><strong>Scoped to the work.</strong><br />Only an approved run and its connector receive the value they need.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>For the workspace, a person or a device.</strong><br />Keep shared and local secrets in their appropriate scope.</td>
+    <td valign="top"><strong>Recoverable self-hosting.</strong><br />Save the master key separately when you choose to export it during setup.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="https://subkit.mikebild.dev/en/documentation/reference-vault/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/cockpit-vault-dark.webp" /><img src=".github/readme/cockpit-vault.webp" alt="The workspace vault lists the saved AI connection and when it was last used." width="100%" /></picture></a>
+</p>
+
+<br />
+
 <a name="reach-it-from-anywhere"></a>
 
 <p align="center">
@@ -163,7 +211,7 @@
 <table>
   <tr>
     <td width="50%" valign="top"><strong>Cockpit, in the browser.</strong><br />Design, approve and follow workflows. English and German.</td>
-    <td width="50%" valign="top"><strong>Chat, where your team works.</strong><br />Ask and start approved workflows from Slack or Google Chat.</td>
+    <td width="50%" valign="top"><strong>Chat, where your team works.</strong><br />Ask and start approved workflows from Slack, Google Chat or a paired private Telegram chat.</td>
   </tr>
   <tr>
     <td valign="top"><strong>MCP, from your AI client.</strong><br />Every approved workflow is a tool in Claude Code, Codex and others.</td>
@@ -343,6 +391,18 @@ SubKit is in Preview. Everything for self-hosting, from the Compose file to SubK
 <br />
 
 <a name="run-subkit"></a>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/heading-setup-dark.webp" /><img src=".github/readme/heading-setup.webp" alt="Up and running in minutes" width="100%" /></picture>
+</p>
+
+<p align="center">Open the one-time setup link from your engine, name the workspace, connect AI access and protect the administrator login.</p>
+
+<p align="center">
+  <a href="https://subkit.mikebild.dev/en/documentation/first-run-setup/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/cockpit-self-host-setup-dark.webp" /><img src=".github/readme/cockpit-self-host-setup.webp" alt="The first setup step asks for a workspace name and sign-in email." width="100%" /></picture></a>
+</p>
+
+<p align="center">The browser setup replaces an editable <code>.env</code> for the first workspace.</p>
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/heading-run-dark.webp" /><img src=".github/readme/heading-run.webp" alt="Run SubKit" width="100%" /></picture>
