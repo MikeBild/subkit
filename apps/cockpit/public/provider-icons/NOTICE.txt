@@ -1,0 +1,33 @@
+Model provider logo attribution
+
+OpenCode
+Source: https://github.com/anomalyco/opencode
+Commit: 0471a39a0f24ba8ef89954176513b839b4b56971
+Source directory: packages/ui/src/assets/icons/provider/
+License: MIT, Copyright (c) 2025 opencode. See LICENSE-OPENCODE.txt.
+Bundled assets with accessible titles (local filename -> source filename):
+
+anthropic.svg -> anthropic.svg
+cerebras.svg -> cerebras.svg
+deepseek.svg -> deepseek.svg
+google.svg -> google.svg
+groq.svg -> groq.svg
+huggingface.svg -> huggingface.svg
+mistral.svg -> mistral.svg
+nvidia.svg -> nvidia.svg
+openai.svg -> openai.svg
+openrouter.svg -> openrouter.svg
+together.svg -> togetherai.svg
+vercel.svg -> vercel.svg
+xai.svg -> xai.svg
+
+Simple Icons
+Source: https://github.com/simple-icons/simple-icons/blob/develop/icons/hostinger.svg
+License: CC0-1.0
+Local asset: hostinger.svg, sized to 24 pixels with an accessible title.
+
+Lucide / Feather
+Local asset: server.svg, with an accessible title.
+See LICENSE-LUCIDE.txt.
+
+Provider names and trademarks remain with their respective owners.
