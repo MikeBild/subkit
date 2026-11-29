@@ -253,6 +253,13 @@
       "when": 1795940700000,
       "tag": "0035_connection_workspace_credential",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795940800000,
+      "tag": "0036_hosted_capability_test_flow",
+      "breakpoints": true
     }
   ]
 }
