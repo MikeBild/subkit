@@ -21,6 +21,7 @@ import {
   INITIAL_STATE,
   type SignInState,
   signInAnswered,
+  signInFailed,
   viewOf,
 } from "./sign-in-model.ts";
 
@@ -187,9 +188,9 @@ describe("sign-in model: from the server to the browser", () => {
     expect(decide(ready(), { type: "ContinueToSignIn" }, CONTEXT).events).toEqual([]);
   });
 
-  test("opening the browser and canceling are bridge calls only", () => {
+  test("opening the browser starts a fresh attempt, canceling is a bridge call only", () => {
     expect(decide(ready(), { type: "StartSignIn", origin: ORIGIN }, CONTEXT)).toEqual({
-      events: [],
+      events: [{ type: "SignInStarted" }],
       effects: [{ kind: "login", origin: ORIGIN }],
     });
     expect(decide(ready(), { type: "CancelSignIn" }, CONTEXT).effects).toEqual([
@@ -207,6 +208,32 @@ describe("sign-in model: from the server to the browser", () => {
     expect(state.flow.step).toBe("connect");
     expect(state.flow.address).toBe(ORIGIN);
     expect(state.flow.reloginDismissed).toBe(true);
+  });
+
+  test("a sign-in that cannot start shows the failed notice until the next attempt", () => {
+    const signin = run(checked("compatible"), { type: "ContinueToSignIn" }).state;
+    expect(signInFailed(ORIGIN)).toEqual([{ type: "SignInFailed", origin: ORIGIN }]);
+    const failed = evolveAll(signin, signInFailed(ORIGIN));
+    const screen = viewOf(failed)?.screen;
+    if (screen?.kind !== "signin" || screen.signin.phase !== "failed")
+      throw new Error("expected a failed sign-in");
+    expect(screen.signin.strip.title).toBe("signin.failed.interrupted");
+    expect(screen.signin.strip.tone).toBe("danger");
+    const retried = run(failed, { type: "StartSignIn", origin: ORIGIN }).state;
+    const again = viewOf(retried)?.screen;
+    expect(again?.kind === "signin" && again.signin.phase).toBe("ready");
+  });
+
+  test("the main process phase wins over a local sign-in failure", () => {
+    const signin = run(checked("compatible"), { type: "ContinueToSignIn" }).state;
+    const failed = evolveAll(signin, signInFailed(ORIGIN));
+    const waiting = evolve(failed, {
+      type: "MainStateReceived",
+      state: main({ login: { phase: "waiting", origin: ORIGIN } }),
+    });
+    const screen = viewOf(waiting)?.screen;
+    expect(screen?.kind === "signin" && screen.signin.phase).toBe("waiting");
+    expect(waiting.flow.failedSignIn).toBeNull();
   });
 
   test("back from a waiting sign-in cancels it, back from a ready one only steps back", () => {

@@ -47,6 +47,7 @@ export {
   type SignInState,
   screenOf,
   signInAnswered,
+  signInFailed,
   viewOf,
   type WindowView,
 } from "./sign-in-model.ts";

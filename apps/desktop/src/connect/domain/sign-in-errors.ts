@@ -11,7 +11,8 @@ export type SignInErrorCase =
   | "signinRejected"
   | "signinOutdated"
   | "signinUnreachable"
-  | "browserFailed";
+  | "browserFailed"
+  | "signinInterrupted";
 
 export const SIGN_IN_ERRORS: Record<SignInErrorCase, { cause: ClientErrorCause; code: string }> = {
   serverUnreachable: { cause: "timeout", code: "unreachable" },
@@ -25,4 +26,5 @@ export const SIGN_IN_ERRORS: Record<SignInErrorCase, { cause: ClientErrorCause; 
   signinOutdated: { cause: "version_unsupported", code: "outdated" },
   signinUnreachable: { cause: "timeout", code: "unreachable" },
   browserFailed: { cause: "unknown", code: "browser-failed" },
+  signinInterrupted: { cause: "unknown", code: "interrupted" },
 };

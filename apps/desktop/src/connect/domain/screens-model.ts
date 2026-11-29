@@ -62,6 +62,7 @@ export interface FlowUi {
   consent: Record<ConsentTopic, boolean | null>;
   nav: NavTrail;
   otherServer: boolean;
+  failedSignIn: string | null;
 }
 
 export type CheckSlot =
@@ -83,6 +84,7 @@ export const INITIAL_FLOW: FlowUi = {
   consent: { notifications: null, diagnostics: null },
   nav: EMPTY_TRAIL,
   otherServer: false,
+  failedSignIn: null,
 };
 
 export interface Fact {
@@ -342,7 +344,14 @@ const SIGN_IN_FAILURES: Record<FailedReason, SignInErrorCase> = {
   outdated: "signinOutdated",
   unreachable: "signinUnreachable",
   "browser-failed": "browserFailed",
+  interrupted: "signinInterrupted",
 };
+
+export function shownLogin(login: LoginPhase, failedSignIn: string | null): LoginPhase {
+  const running = login.phase === "waiting" || login.phase === "exchanging";
+  if (!failedSignIn || (running && login.origin === failedSignIn)) return login;
+  return { phase: "failed", origin: failedSignIn, reason: "interrupted" };
+}
 
 export function signInFor(login: LoginPhase, origin: string): SignInModel {
   if (login.phase === "idle" || login.origin !== origin) return { phase: "ready" };
@@ -565,7 +574,7 @@ export function screenFor(state: ConnectState, ui: FlowUi): Screen {
       kind: "relogin",
       origin: relogin,
       host: hostOf(relogin),
-      signin: signInFor(state.login, relogin),
+      signin: signInFor(shownLogin(state.login, ui.failedSignIn), relogin),
     };
   }
   const server = serverFor(state, ui);
@@ -584,7 +593,7 @@ export function screenFor(state: ConnectState, ui: FlowUi): Screen {
         hint: null,
         profileId: known.id,
       };
-    const signin = signInFor(state.login, origin);
+    const signin = signInFor(shownLogin(state.login, ui.failedSignIn), origin);
     return {
       kind: "signin",
       origin,

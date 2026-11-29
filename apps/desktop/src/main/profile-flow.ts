@@ -34,11 +34,16 @@ export class ProfileFlow {
   }
 
   async signIn(address: unknown): Promise<CheckResult> {
-    const check = await checkAddress(address);
-    const { origin } = check.result;
-    if (check.result.status === "compatible" && check.descriptor && origin)
-      await this.core.login.start(origin, check.descriptor);
-    return check.result;
+    try {
+      const check = await checkAddress(address);
+      const { origin } = check.result;
+      if (check.result.status === "compatible" && check.descriptor && origin)
+        await this.core.login.start(origin, check.descriptor);
+      return check.result;
+    } catch (error) {
+      this.core.record("login.sign-in", error);
+      throw error;
+    }
   }
 
   async joinInvite(raw: unknown): Promise<CheckResult | null> {

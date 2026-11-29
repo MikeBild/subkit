@@ -653,6 +653,10 @@ const MESSAGES = {
     de: "Der Browser ließ sich nicht öffnen",
     en: "The browser couldn’t be opened",
   },
+  "signin.failed.interrupted": {
+    de: "Anmeldung nicht abgeschlossen, starte sie neu",
+    en: "Sign-in didn’t finish, start it again",
+  },
 
   "relogin.title": { de: "Sitzung abgelaufen", en: "Session expired" },
   "relogin.body": {
