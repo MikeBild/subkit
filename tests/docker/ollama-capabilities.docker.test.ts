@@ -129,6 +129,7 @@ test("discover Ollama, check its model, and use the assigned model in the first 
   expect(answer?.parts).toContainEqual(
     expect.objectContaining({ type: "text", text: expect.stringMatching(/\S/) }),
   );
+  // allow-wall-clock: the container records the completion time on its own real clock.
   const from = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const stats = await dockerApi<Schemas["StatsLlmResponse"]>(
     workspace,

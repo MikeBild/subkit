@@ -128,7 +128,7 @@ describe("Telegram pairing", () => {
     });
     await ctx.testDb.db
       .update(telegramPairingCodes)
-      .set({ expires_at: new Date(Date.now() - 1) })
+      .set({ expires_at: new Date(0) })
       .where(
         eq(telegramPairingCodes.code_sha256, createHash("sha256").update(pair.code).digest("hex")),
       );

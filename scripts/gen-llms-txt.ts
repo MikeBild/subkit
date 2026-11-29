@@ -314,6 +314,7 @@ const SOURCES: Record<string, () => string> = {
   [SETUP_PATH]: () =>
     references(
       loadChapters(REFERENCE_DIR)
+        .filter((chapter) => !GENERATED_SLUGS.some((slug) => slug === chapter.slug))
         .map((c) => c.body)
         .join(""),
     ),
@@ -415,6 +416,8 @@ function buildBundle(generated: Record<string, string>): DocsBundle {
     const intro = requireChapter(german, slug, "de");
     const englishIntro = english.find((chapter) => chapter.slug === slug);
     const body = generated[slug] ?? "";
+    const firstSection = body.search(/^## /m);
+    const introAt = firstSection < 0 ? body.length : firstSection;
     if (!intro.title) throw new Error(`${slug}.de.md needs a German title`);
     return {
       slug,
@@ -422,7 +425,9 @@ function buildBundle(generated: Record<string, string>): DocsBundle {
       order: intro.order,
       audience: pageAudience(intro),
       generated: true,
-      en: englishIntro ? `${englishIntro.body.trimEnd()}\n\n${body}` : body,
+      en: englishIntro
+        ? `${body.slice(0, introAt).trimEnd()}\n\n${englishIntro.body.trim()}\n\n${body.slice(introAt)}`
+        : body,
       de: `${intro.body.trimEnd()}\n\n${body}`,
       enTitle: englishIntro?.title,
       deTitle: intro.title,
@@ -454,10 +459,13 @@ function main(): void {
     if (!source) throw new Error(`no source for ${slug}.md`);
     generated[slug] = stripGeneratedMarker(source());
   }
+  const docsBundle = buildBundle(generated);
   const sources: Record<string, () => string> = {
     ...SOURCES,
     ...Object.fromEntries(
-      GENERATED_SLUGS.map((slug) => [`${slug}.md`, () => generated[slug] ?? ""]),
+      docsBundle.pages
+        .filter((page) => page.generated)
+        .map((page) => [page.llms_path, () => page.locales.en.body]),
     ),
   };
 
@@ -475,7 +483,6 @@ function main(): void {
 
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(join(OUT_DIR, "llms-full.txt"), `${full}\n`);
-  const docsBundle = buildBundle(generated);
   const bundle = JSON.stringify(docsBundle, null, 2);
   writeFileSync(join(OUT_DIR, "docs.json"), `${bundle}\n`);
   writeFileSync(DOCS_IMAGES_MODULE, renderDocsImages(referencedImages(docsBundle, docsImages())));

@@ -6,6 +6,23 @@ section: reference
 order: 2
 audience: public
 ---
+## Filesystem object store
+
+On a single device, the engine can keep files and offloaded results in a folder instead of an S3-compatible object store. Set two environment variables before the engine starts:
+
+| Variable | Setting | Value |
+| -------- | ------- | ----- |
+| `OBJECT_STORAGE_BACKEND` | `storage.backend` | `filesystem` (default `s3`) |
+| `OBJECT_STORAGE_ROOT` | `storage.filesystem.root` | absolute folder, for example `<app data>/local/<workspace>/files` |
+
+Both are bootstrap-only: they come from the environment on every start, a stored revision cannot change them, and the settings APIs refuse to write them. The `storage.object_store` values are not needed in this mode.
+
+- **Startup check:** the parent folder must exist. The engine creates the folder with mode `0700`, tightens an existing one to `0700`, and proves it can write, read, delete and hard-link inside it. If a check fails, the engine does not start and names the reason (`root_parent_missing`, `root_not_directory`, `root_not_writable`, `root_cross_device`, `root_no_hard_links`) with a remedy.
+- **Writes:** each object is written to a staging file, flushed to disk, then linked into place, so a reader sees the whole object or nothing. An existing key is never overwritten. Files get mode `0600`, folders `0700`.
+- **Keys:** every key segment is encoded to lowercase ASCII (`a-z`, `0-9`, `.`, `_`, `-`, other bytes as `%xx`), so keys that differ only in case or Unicode form stay apart on case-insensitive disks, and Windows reserved names are safe. `..`, empty segments and absolute keys are refused, and a link that leads outside the folder is never followed.
+- **Backup:** the folder is the whole object store; copy it together with the database dump.
+- **Not supported:** network drives, cloud-synced folders and disks without hard links, such as exFAT.
+
 ## Manage named AI connections
 
 `subkit ai providers` lists the available presets with their IDs, groups and server addresses. Run `subkit ai connections add --preset ollama` to save a local Ollama connection. For providers such as `--preset groq`, SubKit reads the API key from a hidden prompt or standard input. For your own server, use a preset such as `--preset other-openai --base-url https://gateway.example.test/v1 --with-key`. For local servers, `localhost` refers to the computer or container running the engine.

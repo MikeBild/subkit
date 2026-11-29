@@ -3,8 +3,17 @@ import { setTimeout as delay } from "node:timers/promises";
 import { eq } from "drizzle-orm";
 import { createConversationTestCtx } from "../../conversations/tests/setup.ts";
 import { telegramBots } from "../../db/schema/index.ts";
+import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import { startTelegramPolling } from "./adapters/poller.ts";
 import { disconnectTelegramBot, installTelegramBot } from "./persistence/pairing.ts";
+
+async function waitForTelegramPoll(condition: () => boolean | Promise<boolean>) {
+  return waitFor(condition, {
+    tries: 400,
+    sleepMs: 10,
+    label: "Telegram polling worker",
+  });
+}
 
 test("workers discover new installations, share one long poll and renew credentials after reinstall", async () => {
   const ctx = await createConversationTestCtx("telegram-poller");
@@ -25,11 +34,6 @@ test("workers discover new installations, share one long poll and renew credenti
   const started: string[] = [];
   const stopped: string[] = [];
   const stopWorkers: (() => void)[] = [];
-  async function until(condition: () => boolean) {
-    const limit = Date.now() + 4000;
-    while (!condition() && Date.now() < limit) await delay(10);
-    expect(condition()).toBe(true);
-  }
   try {
     for (let i = 0; i < 2; i++) {
       stopWorkers.push(
@@ -57,16 +61,16 @@ test("workers discover new installations, share one long poll and renew credenti
       );
     }
     const first = await installTelegramBot(db, input);
-    await until(() => started.includes(first.id) && resolved.length >= 2);
+    await waitForTelegramPoll(() => started.includes(first.id) && resolved.length >= 2);
     await delay(100);
     expect(resolved).toEqual([first.id, first.id]);
     expect(started).toEqual([first.id]);
     await disconnectTelegramBot(db, input);
     const second = await installTelegramBot(db, input);
-    await until(() => stopped.includes(first.id) && started.includes(second.id));
+    await waitForTelegramPoll(() => stopped.includes(first.id) && started.includes(second.id));
     expect(started).toEqual([first.id, second.id]);
     for (const stop of stopWorkers) stop();
-    await until(() => stopped.includes(second.id));
+    await waitForTelegramPoll(() => stopped.includes(second.id));
   } finally {
     for (const stop of stopWorkers) stop();
     await ctx.cleanup();
@@ -113,11 +117,6 @@ test("continues from the persisted update offset after a polling worker restarts
       return { message_id: 1 };
     },
   };
-  const until = async (condition: () => boolean | Promise<boolean>) => {
-    const deadline = Date.now() + 4_000;
-    while (!(await condition()) && Date.now() < deadline) await delay(10);
-    expect(await condition()).toBe(true);
-  };
   const worker = await startTelegramPolling(
     db,
     { send: async () => null },
@@ -127,7 +126,7 @@ test("continues from the persisted update offset after a polling worker restarts
     },
   );
   try {
-    await until(async () => {
+    await waitForTelegramPoll(async () => {
       const [row] = await db
         .select({ offset: telegramBots.polling_offset })
         .from(telegramBots)
@@ -147,7 +146,7 @@ test("continues from the persisted update offset after a polling worker restarts
     },
   );
   try {
-    await until(() => observedOffsets.includes(72));
+    await waitForTelegramPoll(() => observedOffsets.includes(72));
   } finally {
     restarted();
     await ctx.cleanup();
@@ -171,11 +170,6 @@ test("a standby worker refreshes the stored offset when it takes over a live lea
   });
   let firstPoll = true;
   const standbyOffsets: number[] = [];
-  const until = async (condition: () => boolean | Promise<boolean>) => {
-    const deadline = Date.now() + 4_000;
-    while (!(await condition()) && Date.now() < deadline) await delay(10);
-    expect(await condition()).toBe(true);
-  };
   const primary = await startTelegramPolling(
     db,
     { send: async () => null },
@@ -207,7 +201,7 @@ test("a standby worker refreshes the stored offset when it takes over a live lea
   );
   let standby: (() => void) | null = null;
   try {
-    await until(async () => {
+    await waitForTelegramPoll(async () => {
       const [row] = await db
         .select({ offset: telegramBots.polling_offset })
         .from(telegramBots)
@@ -234,7 +228,7 @@ test("a standby worker refreshes the stored offset when it takes over a live lea
     await delay(80);
     expect(standbyOffsets).toEqual([]);
     primary();
-    await until(() => standbyOffsets.includes(89));
+    await waitForTelegramPoll(() => standbyOffsets.includes(89));
   } finally {
     primary();
     standby?.();

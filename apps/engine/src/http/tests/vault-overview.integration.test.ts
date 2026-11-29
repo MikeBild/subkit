@@ -185,6 +185,7 @@ test("lists each stored source once, follows active key references and enforces 
       installation_id: installation.id,
       device_label: "Office laptop",
       public_key: canary,
+      // allow-wall-clock: this seed must be current to represent a connected device.
       last_heartbeat_at: new Date(),
       vault_keys: ["runner-key"],
     })
@@ -305,6 +306,7 @@ test("lists each stored source once, follows active key references and enforces 
     installation_id: memberInstallation.id,
     device_label: "Member laptop",
     public_key: canary,
+    // allow-wall-clock: this seed must be current to represent a connected device.
     last_heartbeat_at: new Date(),
     vault_keys: ["runner-key"],
   });

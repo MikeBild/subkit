@@ -223,6 +223,7 @@ describe("workspace AI role routes", () => {
         result: index === 2 ? "success" : "error",
       }));
       expect(await receipts("converse")).toEqual(expected);
+      // allow-wall-clock: the stats endpoint groups the request that was just persisted.
       const from = new Date(Date.now() - 60 * 60 * 1000).toISOString();
       const spend = await fetch(
         `${context.baseUrl}/v1/stats/llm?bucket=hour&from=${from}&flow=converse&result=success&group_by=flow,model,connection,region&model=${model}`,
