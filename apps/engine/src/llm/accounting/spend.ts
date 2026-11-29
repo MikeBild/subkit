@@ -16,6 +16,12 @@ import {
   spendStatus,
 } from "../core/spend-budget.ts";
 import { effectiveModelPrices, MODEL_PRICE_CATALOG_CURRENCY } from "../model-price-catalog.ts";
+import {
+  connectionCacheSavings,
+  connectionCostAmount,
+  connectionCostKey,
+  recordedGroupCost,
+} from "../persistence/recorded-cost.ts";
 import { longContextThresholds, type PricedTokens, priceCalls } from "../pricing.ts";
 
 export interface SpendReading extends SpendStatus {
@@ -90,6 +96,9 @@ export async function pricedUsdWhere(
     .select({
       model: llmUsage.model,
       tier: sql<number>`${tier}::int`,
+      price_key: connectionCostKey,
+      amount: connectionCostAmount,
+      savings: connectionCacheSavings,
       calls: sql<number>`count(*)::int`,
       prompt: sql<number>`coalesce(sum(${llmUsage.prompt_tokens}), 0)::float8`,
       completion: sql<number>`coalesce(sum(${llmUsage.completion_tokens}), 0)::float8`,
@@ -99,10 +108,11 @@ export async function pricedUsdWhere(
     })
     .from(llmUsage)
     .where(and(eq(llmUsage.tenant_id, tenant_id), scope))
-    .groupBy(sql`1`, sql`2`);
+    .groupBy(sql`1`, sql`2`, sql`3`);
   const calls: PricedTokens[] = rows.map((row) => {
     const k = Number(row.tier ?? 0);
     return {
+      ...recordedGroupCost(row.price_key, row.amount, row.savings),
       model: row.model,
       calls: Number(row.calls ?? 0),
       prompt_tokens: Number(row.prompt ?? 0),

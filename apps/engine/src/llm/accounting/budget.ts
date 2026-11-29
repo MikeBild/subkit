@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { type Executor, getDb } from "../../db/client.ts";
-import { llmUsage, tenants } from "../../db/schema/index.ts";
+import { type Executor, getDb, withTenantScope } from "../../db/index.ts";
+import { llmConnections, llmUsage, tenants } from "../../db/schema/index.ts";
 import { cacheWeightsFor } from "../model-price-catalog.ts";
 import { billedTokenUsage, weightedTotalTokens } from "../pricing.ts";
 import type { LlmCallLogEntry } from "../types.ts";
@@ -82,6 +82,7 @@ export async function recordUsage(entry: LlmCallLogEntry, exec?: Executor): Prom
     z.enum([
       "generate",
       "extract",
+      "capability_test",
       "catalog_describe",
       "repair",
       "tool_repair",
@@ -111,10 +112,29 @@ export async function recordUsage(entry: LlmCallLogEntry, exec?: Executor): Prom
     cache_creation_tokens: entry.cache_creation_tokens ?? 0,
   });
   const total_tokens = weightedTotalTokens(billed, cacheWeightsFor(entry.model));
+  const region = entry.connection_id
+    ? ((
+        await withTenantScope(db, entry.tenant_id, async (tx) =>
+          tx
+            .select({ region: llmConnections.region })
+            .from(llmConnections)
+            .where(
+              and(
+                eq(llmConnections.tenant_id, entry.tenant_id),
+                eq(llmConnections.id, entry.connection_id!),
+              ),
+            )
+            .limit(1),
+        )
+      )[0]?.region ?? null)
+    : null;
   await db.insert(llmUsage).values({
     tenant_id: entry.tenant_id,
     flow: entry.flow,
     model: entry.model,
+    connection_id: entry.connection_id ?? null,
+    region,
+    connection_cost: entry.connection_id ? (entry.connection_cost ?? null) : null,
     prompt_tokens: billed.prompt_tokens,
     completion_tokens: billed.completion_tokens,
     cache_read_tokens: billed.cache_read_tokens,

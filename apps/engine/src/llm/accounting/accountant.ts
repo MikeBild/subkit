@@ -3,6 +3,7 @@ import type { Executor } from "../../db/client.ts";
 import { logger } from "../../logging/index.ts";
 import { getMetrics, METRIC_NAMES } from "../../observability/metrics.ts";
 import { isUuid } from "../../utils/index.ts";
+import type { RecordedConnectionCost } from "../pricing.ts";
 import type { SubkitLlmTelemetryMetadata, SubkitLlmUsage } from "../runtime/base-types.ts";
 import { recordUsage } from "./budget.ts";
 
@@ -20,6 +21,8 @@ export interface AccountParams {
   tenant_id: string;
   metadata: SubkitLlmTelemetryMetadata;
   model: string;
+  connection_id?: string | undefined;
+  connection_cost?: RecordedConnectionCost | null | undefined;
   usage: SubkitLlmUsage;
   latency_ms: number;
   result: "success" | "quota_exhausted" | "context_too_large" | "key_rejected" | "error";
@@ -76,6 +79,8 @@ export async function account(p: AccountParams, exec?: Executor): Promise<Accoun
       flow: p.metadata.flow,
       model: p.model,
       prompt_tokens: inputTokens,
+      connection_id: p.connection_id,
+      connection_cost: p.connection_cost,
       completion_tokens: outputTokens,
       latency_ms: p.latency_ms,
       result: p.result,
