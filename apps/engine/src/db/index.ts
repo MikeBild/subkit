@@ -56,6 +56,8 @@ export {
 export { attentionSnoozes } from "./schema/attention-snoozes.ts";
 export { auditLog } from "./schema/audit.ts";
 export { catalogCategories } from "./schema/catalog_categories.ts";
+export { telegramBots, telegramPairingCodes } from "./schema/chat.ts";
+export { cloudBrokerDeliveries, cloudBrokerInstances } from "./schema/cloud-broker.ts";
 export type { CockpitInstallationKind } from "./schema/cockpit-installations.ts";
 export { cockpitInstallations } from "./schema/cockpit-installations.ts";
 export { cockpitPushKeys, cockpitPushSubscriptions } from "./schema/cockpit-push.ts";
@@ -234,6 +236,9 @@ export type {
   IntakeTargetKind,
 } from "./schema/intake.ts";
 export type { KnowledgeVersionContent } from "./schema/knowledge_sources.ts";
+export { llmConnections, llmRoleRoutes } from "./schema/llm.ts";
+export { localPasskeyChallenges, localPasskeys } from "./schema/local-passkeys.ts";
+export { localPasswordCredentials } from "./schema/local-password.ts";
 export type {
   NotificationChannelRow,
   NotificationDeliveryRow,
@@ -271,6 +276,7 @@ export {
 export type { ScopedTx } from "./tenant-scope.ts";
 export { withRowScope, withSystemScope, withTenantScope } from "./tenant-scope.ts";
 export { isTransientDbError, retryTransient } from "./transient.ts";
+export { lockAndCheckFreshVaultDatabase } from "./vault-first-boot.ts";
 export {
   renderVaultStockSql,
   VAULT_STOCK_INVENTORY,

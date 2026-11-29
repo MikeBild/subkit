@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
+import { getConfig, installRuntimeConfig, seedLlmEnvironment } from "../../config/index.ts";
 import {
   conversationElicitations,
   conversationMessages,
@@ -8,8 +9,14 @@ import {
   tenants,
 } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
+import { DEFAULT_MODELS } from "../../llm/model-catalog-view.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
-import { createHttpTestServer, type HttpTestServer } from "./setup.ts";
+import {
+  anthropicAnswer,
+  anthropicStreamAnswer,
+  stubProviderHttp,
+} from "../../test-helpers/provider-http.ts";
+import { createHttpTestServer, createSecondaryTenant, type HttpTestServer } from "./setup.ts";
 
 let srv: HttpTestServer;
 
@@ -28,6 +35,82 @@ afterAll(async () => {
 });
 
 describe("POST /v1/conversations provider-limit handling", () => {
+  test("a self-hosted first chat reports missing or ambiguous AI access", async () => {
+    const previous = getConfig();
+    try {
+      for (const status of ["unconfigured", "ambiguous"] as const) {
+        const config = structuredClone(previous);
+        config.llm.provider = null;
+        config.llm.api_key = "";
+        if (status === "ambiguous") {
+          config.llm.providers.openai.api_key = "fixture-openai";
+          config.llm.providers.anthropic.api_key = "fixture-anthropic";
+        }
+        installRuntimeConfig(config);
+        const response = await fetch(`${srv.baseUrl}/v1/conversations`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${srv.apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ initial_message: "hello" }),
+        });
+        expect(response.status).toBe(409);
+        const body = await response.json();
+        expect(body).toMatchObject({ code: "ai_access_missing" });
+        expect(body.message).toContain(status === "ambiguous" ? "Several" : "AI access");
+        expect(body.message).not.toContain("AI_GATEWAY");
+      }
+    } finally {
+      installRuntimeConfig(previous);
+    }
+  });
+
+  test("a single Anthropic key reaches Messages and the first chat stores the streamed answer", async () => {
+    const previous = getConfig();
+    const workspace = await createSecondaryTenant(srv, "first-chat");
+    const config = structuredClone(previous);
+    config.llm.provider = null;
+    const key = "fixture-anthropic-first-chat";
+    const text = "The local HTTP fixture answered this turn.";
+    const model = DEFAULT_MODELS.anthropic.primary;
+    const streams: { model: string; pathname: string; key: string | null }[] = [];
+    const provider = stubProviderHttp(async (_call, req) => {
+      const body = await req.json();
+      if (!body.stream) return anthropicAnswer(body.model);
+      streams.push({
+        model: body.model,
+        pathname: new URL(req.url).pathname,
+        key: req.headers.get("x-api-key"),
+      });
+      return anthropicStreamAnswer(body.model, text);
+    });
+    try {
+      installRuntimeConfig(seedLlmEnvironment(config, { ANTHROPIC_API_KEY: key }));
+      const response = await fetch(`${srv.baseUrl}/v1/conversations`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${workspace.admin.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          initial_message: "Say hello in one short sentence.",
+          title: "First chat",
+        }),
+      });
+      expect(response.status).toBe(201);
+      const result = await response.json();
+      const messages = await srv.db
+        .select()
+        .from(conversationMessages)
+        .where(eq(conversationMessages.conversation_id, result.conversation.id));
+      expect(messages.filter((message) => message.role === "assistant")).toContainEqual(
+        expect.objectContaining({ model, content: expect.objectContaining({ text }) }),
+      );
+      expect(streams).toContainEqual({ model, pathname: "/v1/messages", key });
+    } finally {
+      provider.restore();
+      installRuntimeConfig(previous);
+    }
+  });
+
   test("returns 429 llm_provider_quota_exhausted instead of a generic 500", async () => {
     resetMockProvider();
     getMockProvider().setFailure("conv-quota-primary", "quota_exhausted");

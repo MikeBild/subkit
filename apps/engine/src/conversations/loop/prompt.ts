@@ -63,14 +63,8 @@ async function appendPlaybookContext(base: TurnBase, prompt: AssembledPrompt): P
   appendVolatileSystemContext(prompt, context);
 }
 
-export async function assembleTurnPrompt(
-  base: TurnBase,
-  state: TurnState,
-  skills: TurnSkills,
-): Promise<TurnPrompt> {
-  const { p, currentUserText, workflowIdForTurn, route, seedModel, referenced } = base;
-
-  const activeConnectorId = p.connector_id ?? base.targetConnectorId;
+async function loadToolContext(base: TurnBase, state: TurnState, activeConnectorId: string | null) {
+  const { p, currentUserText, workflowIdForTurn } = base;
   const documentAnalysis = await loadDocumentAnalysis(base, activeConnectorId);
   const automationContext = await renderAutomationContext(
     p.tenant_id,
@@ -126,6 +120,29 @@ export async function assembleTurnPrompt(
     base.stepRouterSignals.priorCriticFail = true;
   }
   const combinedPriorFailures = [...previewFailures, ...expanded.entries];
+  return {
+    recentToolCalls,
+    input: {
+      ...(authoringContext ? { authoring_context: authoringContext } : {}),
+      ...(automationContext ? { automation_context: automationContext } : {}),
+      ...(hint ? { authoring_hint: hint } : {}),
+      ...(connectorIds.length > 0 ? { authoring_connector_ids: connectorIds } : {}),
+      ...(combinedPriorFailures.length > 0 ? { prior_failures: combinedPriorFailures } : {}),
+    },
+  };
+}
+
+export async function assembleTurnPrompt(
+  base: TurnBase,
+  state: TurnState,
+  skills: TurnSkills,
+): Promise<TurnPrompt> {
+  const { p, currentUserText, workflowIdForTurn, route, seedModel, referenced } = base;
+
+  const activeConnectorId = p.connector_id ?? base.targetConnectorId;
+  const { recentToolCalls, input } = base.textOnly
+    ? { recentToolCalls: [], input: {} }
+    : await loadToolContext(base, state, activeConnectorId);
   const { loadedSkillSlugs, loadedSlugMembership } = skills;
 
   const prompt = await timePhaseAsync("converse.assemble_prompt", async () =>
@@ -133,6 +150,7 @@ export async function assembleTurnPrompt(
       {
         tenant_id: p.tenant_id,
         flow: "converse",
+        ...(base.textOnly ? { text_only_chat: true } : {}),
         ...(p.connector_id ? { connector_id: p.connector_id } : {}),
         ...(workflowIdForTurn ? { workflow_id: workflowIdForTurn } : {}),
         user_turns: await (async () => {
@@ -157,12 +175,8 @@ export async function assembleTurnPrompt(
           ? { loaded_skill_membership: loadedSlugMembership }
           : {}),
         ...(p.surface ? { surface: p.surface } : {}),
-        ...(authoringContext ? { authoring_context: authoringContext } : {}),
-        ...(automationContext ? { automation_context: automationContext } : {}),
+        ...input,
         ...(p.principal ? { principal: p.principal } : {}),
-        ...(hint ? { authoring_hint: hint } : {}),
-        ...(connectorIds.length > 0 ? { authoring_connector_ids: connectorIds } : {}),
-        ...(combinedPriorFailures.length > 0 ? { prior_failures: combinedPriorFailures } : {}),
         ...(referenced.block && referenced.trim_ref
           ? { referenced_entities: { block: referenced.block, trim_ref: referenced.trim_ref } }
           : {}),
@@ -179,7 +193,7 @@ export async function assembleTurnPrompt(
       p.db,
     ),
   );
-  await appendPlaybookContext(base, prompt);
+  if (!base.textOnly) await appendPlaybookContext(base, prompt);
   if (taskRunMarkerOf(base.ctx))
     appendVolatileSystemContext(prompt, TASK_RUN_UNTRUSTED_CONTENT_NOTE);
   reportAssembledContext(
@@ -188,7 +202,7 @@ export async function assembleTurnPrompt(
       flow: "converse",
       max_tokens: route.context_cap,
       model: seedModel,
-      prior_failure_count: combinedPriorFailures.length,
+      prior_failure_count: input.prior_failures?.length ?? 0,
     },
     prompt,
   );

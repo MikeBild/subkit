@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { LLM_SETUP_STATUSES } from "@shared/llm-providers.ts";
 
 const ErrorRingEntrySchema = z
   .object({
@@ -45,6 +46,7 @@ export const LlmStatusSchema = z
   .object({
     provider_env: z.string().nullable(),
     inferred_provider: z.string(),
+    status: z.enum(LLM_SETUP_STATUSES),
     fallback_provider_env: z.string().nullable(),
     fallback_inferred_provider: z.string(),
     summarize_provider_env: z.string().nullable(),

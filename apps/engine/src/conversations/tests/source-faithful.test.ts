@@ -3,6 +3,7 @@ import { knowledgeChunks, knowledgeSources, tenants } from "../../db/schema/inde
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import type { Citation } from "../citations.ts";
 import {
   checkSourceFaithful,
@@ -62,12 +63,10 @@ describe("findUngroundedQuotes (pure)", () => {
 let testDb: TestDb;
 let tenantId: string;
 let resolvableChunkId: string;
-let previousLlmProvider: string | undefined;
 
 beforeAll(async () => {
   if (skip) return;
-  previousLlmProvider = testEnv.LLM_PROVIDER;
-  testEnv.LLM_PROVIDER = "mock";
+  await ensureTestConfig();
   resetMockProvider();
   testDb = await createTestDb("source-faithful");
   const [tenant] = await testDb.db
@@ -108,8 +107,6 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!skip && testDb?.cleanup) await testDb.cleanup();
   resetMockProvider();
-  if (previousLlmProvider === undefined) delete testEnv.LLM_PROVIDER;
-  else testEnv.LLM_PROVIDER = previousLlmProvider;
 }, 30_000);
 
 describe.skipIf(skip)("keepResolvableCitations", () => {

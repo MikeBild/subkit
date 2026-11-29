@@ -98,6 +98,10 @@ function buildText(event: NotificationEvent, severity: NotificationSeverity): st
   return head + tail;
 }
 
+function notificationPlatform(workspaceId: string): string {
+  return /^\d+:\d+$/.test(workspaceId) ? "telegram" : "slack";
+}
+
 async function recordDelivery(
   db: Db,
   params: {
@@ -211,7 +215,10 @@ export async function dispatchEvent(
 
   for (const rule of rules) {
     let channel: NotificationChannelRow;
-    const platformHint = rule.row.target_workspace_id === "_cli" ? "sk_cli" : "slack";
+    const platformHint =
+      rule.row.target_workspace_id === "_cli"
+        ? "sk_cli"
+        : notificationPlatform(rule.row.target_workspace_id);
     try {
       channel = await ensureChannel(db, event.tenant_id, rule.row, platformHint);
     } catch (err) {

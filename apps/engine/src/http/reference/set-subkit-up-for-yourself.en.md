@@ -1,44 +1,38 @@
 ---
 slug: set-subkit-up-for-yourself
 title: Set SubKit up for yourself
-summary: Answer five questions and decide how SubKit works for you.
+summary: Choose your first task and set your personal preferences.
 section: work
 order: 13
 audience: public
 ---
 ## Set SubKit up for yourself
 
-This chapter is for anyone who comes to the Cockpit for the first time or wants to change their defaults.
-Afterwards you have answered the step “How SubKit works for you” and know what each of the five answers sets and where you change it later.
+At first sign-in, choose the first task you want SubKit to handle. You need permission to run workflows or change settings.
 
-### What you need
+1. Choose a suggested task or describe your own.
+2. Review your choice and select **Apply these**. For a suggested task, SubKit saves the first relevant service if you have not chosen one yet. If you can view connections, you can open an existing one in the test environment. If you can also create connections, you can set one up here using the service template.
 
-- An account in a workspace with the Administrator or Member role. The step only appears with the `settings:write` permission. Users with the User role never see it.
-- Two minutes. Every question has a recommended answer.
+For any of the six suggested tasks, choose **Try it with sample data first** to see the result on the same screen. Choose **Open draft in chat** to continue working on that draft. If that exact sample version is approved for you in Test, choose **Start approved sample in Test**. The chat opens with that run as its context.
 
-### Answer the step “How SubKit works for you”
+If you can create and approve workflows, select **Save reviewed draft** in an empty workspace and approve the displayed version for Test. With two-person approval, activate the draft first, then request approval. Leave setup open. The start button appears after the second person approves.
 
-The step appears once, after your first sign-in to a workspace.
+Choose **Not now** to skip this step. SubKit applies its defaults for any outstanding environment, approver and notification choices.
 
-1. Read the question and choose an answer. Under **Settings** › **Setup**, the line “Sets: …” says what each answer does. The recommended answer carries the addition **recommended**.
-2. Select **Continue** until all five questions are answered.
-3. Check the summary “This is what I will set up for you”. **Change** corrects a single answer.
-4. Select **Apply these**.
+On the overview, **First steps** shows workspace progress. Depending on your permissions, you can connect a service, start the first workflow and connect a second channel. The run gets a checkmark when a saved workflow is running or has succeeded. A draft preview does not count.
 
-**Not now** skips the step. SubKit then applies the recommended settings and does not ask again.
-
-### The five answers and what they set
+### Your personal settings
 
 | Question | Choices | Sets |
 | --- | --- | --- |
-| “What should SubKit do for you first?” | **File invoices**, **Daily numbers by email**, **Summarize the week**, **List open tickets**, **Watch the pricing page**, **Unlock access after payment** or **Something else** with your own text | The first suggestion in chat and the first item of “First steps”. |
+| “What should SubKit do for you first?” | **File invoices**, **Daily numbers by email**, **Summarize the week**, **List open tickets**, **Watch the pricing page**, **Unlock access after payment** or **Something else** with your own text | The first suggestion in chat and the suggestion for your first workflow run on the overview. |
 | “Which services do you use for it?” | Gmail, Google Drive, Google Sheets, Slack, Jira, GitHub, Notion, HubSpot, Stripe or **Other service** | Which connectors “First steps” offers first. |
 | “Who approves what SubKit may do?” | **Me** (recommended), **Someone else on the team** or **Two of us: one builds, one approves**, each with an email address | Who gets approval notifications, whether an invitation is prepared and, for two of us, whether every workflow approval needs two people. |
 | “Where should new things run first?” | **Test first** (recommended) or **Straight to production** | The default environment for new workflows and tasks. |
 | “When may SubKit notify you?” | **Right away** (recommended), **Only during my working hours** or **Once a day as a summary** | Notifications and quiet hours. |
 | “How much may SubKit spend on AI per month?” (administrators only) | **$20**, **$50** (recommended), **$200** or **No limit** | The monthly AI budget of the workspace. |
 
-As an administrator you get this sixth question. The AI budget applies to the whole workspace; “Usage and costs” explains what happens at 80% and 100%. Under **Settings** › **Setup** this row leads to **Settings** › **Budget**, the one place where the budget is changed.
+Administrators can change the budget in workspace settings. The AI budget applies to the whole workspace; “Usage and costs” explains what happens at 80% and 100%. Under **Settings** › **Setup** this row leads to **Settings** › **Budget**, the one place where the budget is changed.
 
 The first two answers only change what the Cockpit suggests to you first. They connect no service and create no workflow. The other three change how SubKit works:
 
@@ -135,7 +129,7 @@ Good to know:
 | “Your setup could not be loaded” | Select **Try again**. |
 | “Enter a valid email address, for example anna@example.com.” | Check the address of the person who should approve. |
 | “Choose at least one service.” | Choose a service or **Other service**. |
-| The step does not appear | You already answered it or skipped it with **Not now**, or you lack `settings:write`. Your answers are under **Settings › Setup**. |
+| The step does not appear | You already answered it or skipped it with **Not now**, or you lack both `workflow:run` and `settings:write`. Your answers are under **Settings › Setup**. |
 | “You have reached the limit of notes in use. Archive or forget one first.” | Archive or forget a note you no longer need. |
 | “The text looks like it contains a password, key or token. Notes never keep those.” | Remove the password, key or token from the text. |
 | “A newer note on the same subject is in use. Archive or forget that one first.” | Archive or forget the newer note, then try again. |

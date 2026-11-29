@@ -91,7 +91,7 @@ Profiles live in `~/.subkit/config.json`.
 | `subkit login --engine-url <address> --profile <name>` | Adds another profile. |
 | `subkit profile list` | Shows all profiles. |
 | `subkit profile use <name>` | Switches the active profile. |
-| `subkit status` | Shows the active profile and whether the engine is reachable. |
+| `subkit status` | Shows the active profile, engine readiness and AI access status. |
 | `subkit profile delete <name>` | Deletes a profile. |
 
 For a single command, add `--profile <name>` without switching the active profile.

@@ -27,11 +27,19 @@ export interface RefreshOAuthJob {
   credential_id: string;
 }
 
+export interface OAuthRefreshDependencies {
+  brokerRefresh?(input: {
+    provider: string;
+    refresh_token: string;
+  }): Promise<Record<string, unknown>>;
+}
+
 export async function refreshIfStale(
   db: Db,
   tenant_id: string,
   credRow: typeof vaultItems.$inferSelect,
   decrypted: DecryptedCredential & { mode: "oauth2" },
+  dependencies: OAuthRefreshDependencies = {},
 ): Promise<DecryptedCredential> {
   return withTenantWork(tenant_id, async () => {
     if (credRow.tenant_id !== tenant_id) throw new Error("credential_tenant_mismatch");
@@ -79,7 +87,9 @@ export async function refreshIfStale(
     });
     if (!prepared) return decrypted;
     const { connector, cfg } = prepared;
-    if (!cfg) {
+    const brokerProvider =
+      typeof credRow.fields.broker_provider === "string" ? credRow.fields.broker_provider : null;
+    if (!cfg && !brokerProvider) {
       logger.warn({
         module: "oauth2",
         action: "oauth2.refresh_skipped",
@@ -88,10 +98,10 @@ export async function refreshIfStale(
       });
       return decrypted;
     }
-    const isRemintGrant = cfg.grant_type === "client_credentials_json";
+    const isRemintGrant = cfg?.grant_type === "client_credentials_json";
     if (!decrypted.refresh_token && !isRemintGrant) return decrypted;
     const bufferMs =
-      typeof cfg.refresh_buffer_ms === "number" && cfg.refresh_buffer_ms > 0
+      typeof cfg?.refresh_buffer_ms === "number" && cfg.refresh_buffer_ms > 0
         ? cfg.refresh_buffer_ms
         : REFRESH_LEAD_MS;
     if (expiresMs > 0 && expiresMs - now > bufferMs) {
@@ -109,7 +119,38 @@ export async function refreshIfStale(
     }
     try {
       let bundle: Awaited<ReturnType<typeof runRefreshTokenGrant>>;
-      if (cfg.grant_type === "client_credentials_json") {
+      if (brokerProvider) {
+        const { brokerProviderSlugs, refreshBrokerOAuth } = await import(
+          "../../connectors/index.ts"
+        );
+        if (!brokerProviderSlugs.includes(brokerProvider as (typeof brokerProviderSlugs)[number]))
+          throw new Error("broker credential has an unknown provider");
+        const response = dependencies.brokerRefresh
+          ? await dependencies.brokerRefresh({
+              provider: brokerProvider,
+              refresh_token: decrypted.refresh_token ?? "",
+            })
+          : await refreshBrokerOAuth({
+              db,
+              provider: brokerProvider as (typeof brokerProviderSlugs)[number],
+              refresh_token: decrypted.refresh_token ?? "",
+            });
+        const access_token = typeof response.access_token === "string" ? response.access_token : "";
+        if (!access_token) throw new Error("broker refresh returned no access token");
+        const expires_in = typeof response.expires_in === "number" ? response.expires_in : null;
+        const expires_at =
+          typeof response.expires_at === "string" ? new Date(response.expires_at) : null;
+        bundle = {
+          access_token,
+          token_type: typeof response.token_type === "string" ? response.token_type : "Bearer",
+          scope: typeof response.scope === "string" ? response.scope : null,
+          refresh_token: typeof response.refresh_token === "string" ? response.refresh_token : null,
+          expires_at:
+            expires_at && Number.isFinite(expires_at.getTime())
+              ? expires_at
+              : new Date(Date.now() + Math.max(0, expires_in ?? 3_600) * 1_000),
+        };
+      } else if (cfg?.grant_type === "client_credentials_json") {
         const bodyMapping = cfg.token_request_body_mapping;
         const tokenEndpoint = cfg.token_endpoint;
         if (!bodyMapping || Object.keys(bodyMapping).length === 0 || !tokenEndpoint) {
@@ -131,7 +172,7 @@ export async function refreshIfStale(
           },
           { tenant_id, exec: db },
         );
-      } else if (cfg.grant_type === "cognito_user_password") {
+      } else if (cfg?.grant_type === "cognito_user_password") {
         const cogConfig = (connector.config as Record<string, unknown>) ?? {};
         const cogOauth = (cogConfig.oauth as Record<string, unknown> | undefined) ?? {};
         const region =
@@ -174,6 +215,7 @@ export async function refreshIfStale(
           { tenant_id, exec: db },
         );
       } else {
+        if (!cfg) throw new Error("OAuth configuration is unavailable");
         bundle = await runRefreshTokenGrant(cfg, decrypted.refresh_token ?? "", {
           tenant_id,
           exec: db,

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { CLIPPER_SCOPE } from "@shared/clipper-auth.ts";
 import {
   setupMcpOauthServer,
   teardownMcpOauthServer,
@@ -74,7 +75,7 @@ describe("scopes_supported on a configured installation", () => {
     expect(await protectedResourceScopes()).toContain(METRICS_SCOPE);
   });
 
-  test("an explicit list that already names every mandatory advertised scope is left exactly as written", async () => {
+  test("an explicit MCP list keeps its order and adds the separate client scope", async () => {
     const stored = [METRICS_SCOPE, CLI_LOGIN_SCOPE, "mcp:read"];
     installRuntimeConfig({
       ...productionShapedDocument(),
@@ -83,7 +84,7 @@ describe("scopes_supported on a configured installation", () => {
         mcp_oauth: { scopes_supported: stored },
       },
     });
-    expect(await advertisedScopes()).toEqual(stored);
+    expect(await advertisedScopes()).toEqual([...stored, CLIPPER_SCOPE]);
   });
 
   test("the /mcp challenge hints the MCP scopes and leaves metrics:read to discovery", async () => {

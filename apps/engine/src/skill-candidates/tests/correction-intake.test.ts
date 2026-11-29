@@ -23,6 +23,7 @@ import {
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { saveWorkflowDraft } from "../../workflows/drafts.ts";
 import { updateWorkflow } from "../../workflows/service.ts";
 import { CORRECTION_AGENT, collectCorrectionIntake } from "../correction-intake.ts";
@@ -148,6 +149,7 @@ async function collectedAudits(tenant_id: string) {
 
 beforeAll(async () => {
   if (skip) return;
+  await ensureTestConfig();
   testDb = await createTestDb("correction_intake");
 }, 60_000);
 

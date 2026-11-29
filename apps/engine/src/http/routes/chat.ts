@@ -193,7 +193,7 @@ export function registerChatRoutes(app: OpenAPIHono<AppEnv>, deps: ChatRoutesDep
     (platform: ChatPlatform) => async (c: { req: { raw: Request }; get: (k: "db") => Db }) => {
       let adapter = deps.registry.findVerifier(platform);
       if (!adapter) {
-        await ensureChatRegistryHydrated(c.get("db"), deps.registry);
+        await ensureChatRegistryHydrated(c.get("db"), deps.registry, { force: true });
         adapter = deps.registry.findVerifier(platform);
       }
       return ingest(platform, adapter, c.req.raw, deps, c.get("db"));
@@ -204,4 +204,5 @@ export function registerChatRoutes(app: OpenAPIHono<AppEnv>, deps: ChatRoutesDep
   app.post("/v1/chat/slack/slash", handler("slack"));
   app.post("/v1/chat/teams/messages", handler("teams"));
   app.post("/v1/chat/google/events", handler("google_chat"));
+  app.post("/v1/chat/telegram/events", handler("telegram"));
 }

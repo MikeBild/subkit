@@ -258,7 +258,10 @@ export async function mount(path: string, options: MountOptions = {}) {
     });
     await settle();
   };
-  const click = async (testId: string) => clickElement(require(testId));
+  const click = async (testId: string) => {
+    for (let round = 0; round < 100 && !find(testId); round++) await settle(1);
+    await clickElement(require(testId));
+  };
   const pressElement = async (element: Element) => {
     await act(async () => {
       for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])

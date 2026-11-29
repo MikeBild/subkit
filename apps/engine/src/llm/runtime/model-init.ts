@@ -7,15 +7,21 @@ import { createVertexAnthropic } from "@ai-sdk/google-vertex/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import {
+  DIRECT_AI_PROVIDERS,
+  type LLM_SETUP_STATUSES,
+  OPENAI_DEFAULT_BASE_URL,
+} from "@shared/llm-providers.ts";
+import {
   addToolInputExamplesMiddleware,
   type LanguageModel,
   type Tool,
   wrapLanguageModel,
 } from "ai";
-import { getConfig } from "../../config/loader.ts";
+import { getConfig, LLM_ENV_CONFIG_PATHS } from "../../config/index.ts";
 import type { Executor } from "../../db/client.ts";
 import { envSnapshot, isEnvKey } from "../../env.ts";
 import { logger } from "../../logging/index.ts";
+import { LlmAccessMissing } from "../errors.ts";
 import {
   type CatalogModelProvider,
   DEFAULT_MODELS,
@@ -24,52 +30,13 @@ import {
   isCatalogModelProvider,
   modelFamilyMismatch,
 } from "../model-catalog-view.ts";
+import { loadConnectionLanguageModel } from "./connection-model.ts";
+import type { ConnectionQuote } from "./connection-pricing.ts";
+import { connectionProvider } from "./connection-transport.ts";
 import { assertOperatorKeyAllowed, modelTenantContext } from "./operator-key-guard.ts";
 import { fetchWithResponseTimeout } from "./response-timeout.ts";
 
 const CONFIG_UNINITIALIZED = Symbol("config_uninitialized");
-
-const ENV_TO_CONFIG_PATH: Record<string, string[]> = {
-  LLM_PROVIDER: ["llm", "provider"],
-  LLM_FALLBACK_PROVIDER: ["llm", "fallback_provider"],
-  SUMMARIZE_LLM_PROVIDER: ["llm", "summarize_provider"],
-  SUMMARIZE_MODEL: ["llm", "summarize_model"],
-  TRANSCRIPTION_PROVIDER: ["llm", "transcription_provider"],
-  TRANSCRIPTION_MODEL: ["llm", "transcription_model"],
-  LLM_CONTEXT_1M: ["llm", "context_1m"],
-  ANTHROPIC_API_KEY: ["llm", "providers", "anthropic", "api_key"],
-  ANTHROPIC_MODEL: ["llm", "providers", "anthropic", "model"],
-  ANTHROPIC_BASE_URL: ["llm", "providers", "anthropic", "base_url"],
-  OPENAI_API_KEY: ["llm", "providers", "openai", "api_key"],
-  OPENAI_MODEL: ["llm", "providers", "openai", "model"],
-  OPENAI_BASE_URL: ["llm", "providers", "openai", "base_url"],
-  GEMINI_API_KEY: ["llm", "providers", "gemini", "api_key"],
-  GEMINI_MODEL: ["llm", "providers", "gemini", "model"],
-  GEMINI_BASE_URL: ["llm", "providers", "gemini", "base_url"],
-  AZURE_API_KEY: ["llm", "providers", "azure", "api_key"],
-  AZURE_MODEL: ["llm", "providers", "azure", "model"],
-  AZURE_BASE_URL: ["llm", "providers", "azure", "base_url"],
-  AZURE_RESOURCE_NAME: ["llm", "providers", "azure", "resource_name"],
-  AZURE_API_VERSION: ["llm", "providers", "azure", "api_version"],
-  AZURE_USE_DEPLOYMENT_BASED_URLS: ["llm", "providers", "azure", "use_deployment_based_urls"],
-  BEDROCK_MODEL: ["llm", "providers", "bedrock", "model"],
-  AWS_REGION: ["llm", "providers", "bedrock", "region"],
-  AWS_ACCESS_KEY_ID: ["llm", "providers", "bedrock", "access_key_id"],
-  AWS_SECRET_ACCESS_KEY: ["llm", "providers", "bedrock", "secret_access_key"],
-  AWS_SESSION_TOKEN: ["llm", "providers", "bedrock", "session_token"],
-  AWS_BASE_URL: ["llm", "providers", "bedrock", "base_url"],
-  VERTEX_API_KEY: ["llm", "providers", "vertex", "api_key"],
-  VERTEX_MODEL: ["llm", "providers", "vertex", "model"],
-  VERTEX_PROJECT: ["llm", "providers", "vertex", "project"],
-  VERTEX_LOCATION: ["llm", "providers", "vertex", "location"],
-  VERTEX_CLIENT_EMAIL: ["llm", "providers", "vertex", "client_email"],
-  VERTEX_PRIVATE_KEY: ["llm", "providers", "vertex", "private_key"],
-  GOOGLE_APPLICATION_CREDENTIALS: ["llm", "providers", "vertex", "google_application_credentials"],
-  GOOGLE_VERTEX_PROJECT: ["llm", "providers", "vertex", "project"],
-  GOOGLE_VERTEX_LOCATION: ["llm", "providers", "vertex", "location"],
-  AI_GATEWAY_API_KEY: ["llm", "providers", "ai_gateway", "api_key"],
-  AI_GATEWAY_MODEL: ["llm", "providers", "ai_gateway", "model"],
-};
 
 function readConfigByPath(p: string[], tenantId?: string): unknown | typeof CONFIG_UNINITIALIZED {
   let cfg: unknown;
@@ -85,20 +52,14 @@ function readConfigByPath(p: string[], tenantId?: string): unknown | typeof CONF
   return cfg;
 }
 
-export const DIRECT_PROVIDER_KINDS = [
-  "anthropic",
-  "openai",
-  "gemini",
-  "azure",
-  "bedrock",
-  "vertex",
-] as const;
+export const DIRECT_PROVIDER_KINDS = DIRECT_AI_PROVIDERS;
 
 export type DirectProviderKind = (typeof DIRECT_PROVIDER_KINDS)[number];
 export type ProviderKind = "gateway" | "mock" | DirectProviderKind;
 type ProviderState = ProviderKind | "unconfigured";
 
 export interface ModelInitOptions {
+  connectionId?: string;
   exec?: Executor;
   providerEnvVar?: string;
   tenantId?: string;
@@ -106,9 +67,12 @@ export interface ModelInitOptions {
   defaultModel?: string;
   modelOverride?: string;
   apiKeyOverride?: string;
+  directOpenAi?: boolean;
 }
 
 export interface ResolvedModel {
+  quote?: ConnectionQuote | null;
+  connectionId?: string;
   provider: ProviderKind;
   modelId: string;
   model: LanguageModel | string;
@@ -186,7 +150,7 @@ function workspaceKeyProvider(
   const provider = overlay?.provider;
   if (!provider || !isCatalogModelProvider(provider)) return undefined;
   if (!workspaceOwnsProviderKey(tenantId, provider)) return undefined;
-  const route = ENV_TO_CONFIG_PATH[providerEnvVar]?.[1];
+  const route = LLM_ENV_CONFIG_PATHS[providerEnvVar]?.[1];
   const named = route ? (overlay as Record<string, unknown>)[route] : undefined;
   if (route !== "provider" && typeof named === "string" && named.length > 0) return undefined;
   return provider;
@@ -214,11 +178,9 @@ export function providerDefaultModel(
   if (provider === "gateway") return readEnv("AI_GATEWAY_MODEL", tenantId);
   const configured = configuredProviderModel(provider, tenantId);
   if (!isCatalogModelProvider(provider)) return configured;
-  const preferred = role === "primary" ? configured : undefined;
-  if (
-    preferred &&
-    !(enforcesModelFamily(provider, tenantId) && modelFamilyMismatch(provider, preferred))
-  ) {
+  const familyRequired = enforcesModelFamily(provider, tenantId);
+  const preferred = role === "primary" || !familyRequired ? configured : undefined;
+  if (preferred && !(familyRequired && modelFamilyMismatch(provider, preferred))) {
     return preferred;
   }
   return defaultModelFor(provider, role);
@@ -230,6 +192,7 @@ export function modelForProvider(
   role: DefaultModelRole = "primary",
   tenantId?: string,
 ): string | undefined {
+  if (provider === "unconfigured") return undefined;
   const chosen = model?.trim();
   if (
     chosen &&
@@ -263,7 +226,7 @@ export function readLlmSetting(name: string, tenantId?: string): string | undefi
 }
 
 function readEnv(name: string, tenantId?: string): string | undefined {
-  const cfgPath = ENV_TO_CONFIG_PATH[name];
+  const cfgPath = LLM_ENV_CONFIG_PATHS[name];
   if (cfgPath) {
     const v = readConfigByPath(cfgPath, tenantId);
     if (v !== CONFIG_UNINITIALIZED) {
@@ -295,6 +258,7 @@ function isDirectProviderKind(value: string): value is DirectProviderKind {
 
 interface ProviderSetupReport {
   detected: ProviderState;
+  status: (typeof LLM_SETUP_STATUSES)[number];
   ok: boolean;
   message: string;
   missing: ReadonlyArray<string>;
@@ -309,78 +273,138 @@ const PROVIDER_REQUIREMENTS: Record<DirectProviderKind, ReadonlyArray<string>> =
   vertex: ["GOOGLE_VERTEX_PROJECT", "GOOGLE_VERTEX_LOCATION"],
 };
 
+function missingProviderCredentials(provider: DirectProviderKind, tenantId?: string): string[] {
+  const has = (key: string) => Boolean(readEnv(key, tenantId));
+  const missing = PROVIDER_REQUIREMENTS[provider].filter((name) => !has(name));
+  if (missing.length > 0) return missing;
+  if (provider === "azure" && !has("AZURE_RESOURCE_NAME") && !has("AZURE_BASE_URL")) {
+    return ["AZURE_RESOURCE_NAME|AZURE_BASE_URL"];
+  }
+  if (provider === "bedrock") {
+    return ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"].filter((name) => !has(name));
+  }
+  if (
+    provider === "vertex" &&
+    !has("VERTEX_API_KEY") &&
+    !(has("VERTEX_CLIENT_EMAIL") && has("VERTEX_PRIVATE_KEY")) &&
+    !has("GOOGLE_APPLICATION_CREDENTIALS")
+  ) {
+    return ["VERTEX_API_KEY|VERTEX_SERVICE_ACCOUNT|GOOGLE_APPLICATION_CREDENTIALS"];
+  }
+  return missing;
+}
+
+function directCandidates(tenantId?: string): DirectProviderKind[] {
+  const configured = readConfigByPath(["llm", "model"], tenantId);
+  const model = typeof configured === "string" ? configured : undefined;
+  return DIRECT_PROVIDER_KINDS.filter(
+    (provider) =>
+      missingProviderCredentials(provider, tenantId).length === 0 &&
+      Boolean(model || providerDefaultModel(provider, "primary", tenantId)),
+  );
+}
+
+export function mockProviderAllowed(): boolean {
+  if (readEnv("NODE_ENV") !== "production") return true;
+  return readConfigByPath(["llm", "allow_mock"]) === true;
+}
+
+export function assertMockProviderAllowed(): void {
+  if (mockProviderAllowed()) return;
+  throw new ProviderMisconfiguredError(
+    "mock",
+    "test responses are disabled in production. Set up an AI provider or explicitly enable llm.allow_mock.",
+    "llm.allow_mock",
+  );
+}
+
+function missingAccessMessage(ambiguous = false): string {
+  return ambiguous
+    ? "Several AI providers are configured. Choose one in AI access or with `subkit settings configure`."
+    : "Set up an AI provider in AI access or with `subkit settings configure`.";
+}
+
 export function validateProviderSetup(tenantId?: string): ProviderSetupReport {
-  const detected = detectConfiguredProvider(tenantId ? { tenantId } : undefined);
+  const { provider: detected, ambiguous } = selectProvider(tenantId ? { tenantId } : undefined);
   if (detected === "unconfigured") {
     return {
       detected,
+      status: ambiguous ? "ambiguous" : "unconfigured",
       ok: false,
-      message: "no LLM provider configured — set LLM_PROVIDER and the matching credentials",
-      missing: ["LLM_PROVIDER"],
+      message: missingAccessMessage(ambiguous),
+      missing: ambiguous ? [] : ["LLM_PROVIDER"],
     };
   }
-  if (detected === "mock" || detected === "gateway") {
-    if (detected === "gateway") {
-      const missing: string[] = [];
-      if (!readEnv("AI_GATEWAY_API_KEY", tenantId)) missing.push("AI_GATEWAY_API_KEY");
-      if (!readEnv("AI_GATEWAY_MODEL", tenantId)) missing.push("AI_GATEWAY_MODEL");
-      if (missing.length > 0) {
-        return {
-          detected,
-          ok: false,
-          message: `gateway provider missing: ${missing.join(", ")}`,
-          missing,
-        };
-      }
-    }
-    return { detected, ok: true, message: `provider=${detected} ready`, missing: [] };
-  }
-  const required = PROVIDER_REQUIREMENTS[detected];
-  const missing = required.filter((name) => !readEnv(name, tenantId));
-  if (detected === "azure" && missing.length === 0) {
-    if (!readEnv("AZURE_RESOURCE_NAME", tenantId) && !readEnv("AZURE_BASE_URL", tenantId)) {
-      return {
-        detected,
-        ok: false,
-        message: "azure: either AZURE_RESOURCE_NAME or AZURE_BASE_URL must be set",
-        missing: ["AZURE_RESOURCE_NAME|AZURE_BASE_URL"],
-      };
-    }
-  }
-  if (missing.length > 0) {
+  if (detected === "mock") {
+    const ok = mockProviderAllowed();
     return {
       detected,
-      ok: false,
-      message: `${detected}: missing ${missing.join(", ")}`,
-      missing,
+      status: "mock",
+      ok,
+      message: ok
+        ? "This engine uses test responses. Choose a provider in AI access to make real model calls."
+        : "Test responses are disabled in production. Choose a provider in AI access.",
+      missing: [],
     };
   }
-  return { detected, ok: true, message: `provider=${detected} ready`, missing: [] };
+  const missing =
+    detected === "gateway"
+      ? ["AI_GATEWAY_API_KEY", "AI_GATEWAY_MODEL"].filter((name) => !readEnv(name, tenantId))
+      : missingProviderCredentials(detected, tenantId);
+  if (detected !== "gateway" && missing.length === 0) {
+    const configured = readConfigByPath(["llm", "model"], tenantId);
+    const model = typeof configured === "string" ? configured : undefined;
+    if (!modelForProvider(detected, model, "primary", tenantId)) {
+      missing.push(PROVIDER_MODEL_SETTING[detected]);
+    }
+  }
+  return {
+    detected,
+    status: missing.length > 0 ? "unconfigured" : "ok",
+    ok: missing.length === 0,
+    message:
+      missing.length > 0
+        ? `${detected} needs ${missing.join(", ")}. Complete AI access or use \`subkit settings configure\`.`
+        : `provider=${detected} ready`,
+    missing,
+  };
 }
 
-export function detectConfiguredProvider(options?: {
-  providerEnvVar?: string;
-  providerOverride?: ProviderKind;
-  tenantId?: string;
-}): ProviderState {
-  if (options?.providerOverride) return options.providerOverride;
+type ProviderSelectionOptions = Pick<
+  ModelInitOptions,
+  "providerEnvVar" | "providerOverride" | "tenantId"
+>;
+
+function selectProvider(options?: ProviderSelectionOptions): {
+  provider: ProviderState;
+  ambiguous?: boolean;
+} {
+  if (options?.providerOverride) return { provider: options.providerOverride };
 
   const providerEnvVar = options?.providerEnvVar ?? "LLM_PROVIDER";
-  const own = options?.tenantId
-    ? workspaceKeyProvider(options.tenantId, providerEnvVar)
-    : undefined;
-  if (own) return own;
-  if (
-    readEnv("AI_GATEWAY_API_KEY", options?.tenantId) &&
-    readEnv("AI_GATEWAY_MODEL", options?.tenantId)
-  ) {
-    return "gateway";
+  const tenantId = options?.tenantId;
+  const own = tenantId ? workspaceKeyProvider(tenantId, providerEnvVar) : undefined;
+  if (own) return { provider: own };
+  if (readEnv("AI_GATEWAY_API_KEY", tenantId) && readEnv("AI_GATEWAY_MODEL", tenantId)) {
+    return { provider: "gateway" };
   }
 
-  const envProvider = (readEnv(providerEnvVar, options?.tenantId) ?? "").toLowerCase();
-  if (envProvider === "mock") return "mock";
-  if (isDirectProviderKind(envProvider)) return envProvider;
-  return "unconfigured";
+  const configured = readEnv(providerEnvVar, tenantId)?.toLowerCase();
+  if (configured === "mock" || (configured && isDirectProviderKind(configured))) {
+    return { provider: configured };
+  }
+  if (configured === "ai_gateway" || configured === "gateway") return { provider: "gateway" };
+  if (configured || providerEnvVar !== "LLM_PROVIDER") return { provider: "unconfigured" };
+
+  const candidates = directCandidates(tenantId);
+  return {
+    provider: candidates[0] && candidates.length === 1 ? candidates[0] : "unconfigured",
+    ambiguous: candidates.length > 1,
+  };
+}
+
+export function detectConfiguredProvider(options?: ProviderSelectionOptions): ProviderState {
+  return selectProvider(options).provider;
 }
 
 function resolveGatewayModel(
@@ -454,14 +478,15 @@ function resolveOpenAi(
   modelOverride?: string,
   tenantId?: string,
   apiKeyOverride?: string,
+  direct = false,
 ): ResolvedModel {
   const modelId = modelOverride ?? readEnv("OPENAI_MODEL", tenantId) ?? defaultModel;
   const openaiOptions: Record<string, unknown> = {
     apiKey: apiKeyOverride ?? requireEnv("OPENAI_API_KEY", "openai", tenantId),
     fetch: fetchWithResponseTimeout(),
   };
-  const baseURL = readOpenAiBaseUrl(tenantId);
-  if (baseURL) openaiOptions.baseURL = baseURL;
+  const baseURL = direct ? undefined : readOpenAiBaseUrl(tenantId);
+  openaiOptions.baseURL = baseURL ?? OPENAI_DEFAULT_BASE_URL;
   const provider = createOpenAI(openaiOptions);
   const model = (baseURL ? provider.chat(modelId) : provider(modelId)) as unknown as LanguageModel;
   return {
@@ -638,20 +663,18 @@ async function resolveModel(options?: ModelInitOptions): Promise<ResolvedModel> 
   const tenantId = options?.tenantId;
   const apiKey = options?.apiKeyOverride;
 
-  const provider = detectConfiguredProvider({
+  const { provider, ambiguous } = selectProvider({
     providerEnvVar,
     ...(tenantId ? { tenantId } : {}),
     ...(options?.providerOverride ? { providerOverride: options.providerOverride } : {}),
   });
 
   if (provider === "unconfigured") {
-    throw new ProviderMisconfiguredError(
-      "gateway",
-      `No LLM provider configured. Set AI_GATEWAY_API_KEY + AI_GATEWAY_MODEL for gateway mode, or set ${providerEnvVar} to one of: ${DIRECT_PROVIDER_KINDS.join(", ")}, mock.`,
-    );
+    throw new LlmAccessMissing(missingAccessMessage(ambiguous));
   }
 
   if (provider === "mock") {
+    assertMockProviderAllowed();
     return {
       provider: "mock",
       modelId: requestedOverride ?? requestedDefault ?? DEFAULT_MODELS.anthropic.primary,
@@ -674,7 +697,7 @@ async function resolveModel(options?: ModelInitOptions): Promise<ResolvedModel> 
     case "anthropic":
       return resolveAnthropic(defaultModel, modelOverride, tenantId, apiKey);
     case "openai":
-      return resolveOpenAi(defaultModel, modelOverride, tenantId, apiKey);
+      return resolveOpenAi(defaultModel, modelOverride, tenantId, apiKey, options?.directOpenAi);
     case "gemini":
       return resolveGemini(defaultModel, modelOverride, tenantId, apiKey);
     case "azure":
@@ -688,6 +711,29 @@ async function resolveModel(options?: ModelInitOptions): Promise<ResolvedModel> 
 
 export async function initializeModel(options?: ModelInitOptions): Promise<ResolvedModel> {
   const tenantId = modelTenantContext(options?.tenantId);
+  if (options?.connectionId) {
+    const modelId = options.modelOverride ?? options.defaultModel;
+    if (!tenantId || !options.exec || !modelId)
+      throw new LlmAccessMissing("A named connection requires a workspace and model.");
+    const connection = await loadConnectionLanguageModel(
+      options.exec,
+      tenantId,
+      options.connectionId,
+      modelId,
+    );
+    return {
+      provider: connectionProvider(connection.kind),
+      modelId,
+      model: connection.model,
+      quote: connection.quote,
+      connectionId: options.connectionId,
+    };
+  }
+  if (tenantId) {
+    const policy = getConfig(tenantId).llm.connection_policy;
+    if (policy.allowlist !== undefined || policy.gateway_id)
+      throw new LlmAccessMissing("This workspace requires an allowed named AI connection.");
+  }
   const resolveOptions = { ...options, ...(tenantId ? { tenantId } : {}) };
   const provider = detectConfiguredProvider(resolveOptions);
   if (

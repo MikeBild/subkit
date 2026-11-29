@@ -146,6 +146,7 @@ export async function fetchConnectionModelCatalog(
     const response = await fetchCatalog(db, tenantId, connection, request, fetchImpl);
     if (!response.ok) {
       await response.body?.cancel();
+      if ([401, 403].includes(response.status)) return { status: "key_rejected" };
       return {
         status:
           response.status === 404 && request.dialect === "ollama" && model

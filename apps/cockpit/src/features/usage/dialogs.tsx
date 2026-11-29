@@ -253,7 +253,7 @@ export function ExportDialog({
   const run = useMutation({
     mutationFn: async () => {
       const envelope = await apiCall("get", "/v1/stats/llm", {
-        query: llmStatsQuery(bounds, ["flow", "model"]),
+        query: llmStatsQuery(bounds, ["flow", "model", "connection", "region"]),
       });
       const csv = usageCsv(envelope, unit, {
         period: t(unit === "hour" ? "usage.chart.hour" : "usage.chart.day"),
@@ -266,6 +266,8 @@ export function ExportDialog({
         cacheWritten: t("usage.tech.cacheWritten"),
         cost: t("resource.usage.cost"),
         currency: t("usage.csv.currency"),
+        connection: t("usage.csv.connection"),
+        region: t("usage.csv.region"),
         originName: (origin) => t(ORIGIN_LABEL[origin]),
       });
       const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });

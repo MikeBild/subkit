@@ -37,7 +37,7 @@
     "ready": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "service", "version", "checks", "failing"],
+      "required": ["status", "service", "version", "checks", "llm", "failing"],
       "properties": {
         "status": {
           "enum": ["ready", "not_ready"]
@@ -64,6 +64,9 @@
             }
           },
           "additionalProperties": false
+        },
+        "llm": {
+          "enum": ["ok", "unconfigured", "ambiguous", "mock"]
         },
         "failing": {
           "type": "array",

@@ -130,8 +130,10 @@ export const overviewEn = {
     "This month's AI budget is spent; chat, tasks and model steps pause",
   "overview.reason.spend_limit_unset": "This workspace has no monthly AI budget yet; set one",
   "overview.reason.ai_access_missing": "Without an API key, chat and workflows can’t work",
+  "overview.reason.ai_test_responses":
+    "AI test mode is selected. Switch to an AI provider for real responses.",
   "overview.reason.model_tools_missing":
-    "Your local model can’t call tools, so chat and tasks don’t work. Workflows keep running",
+    "You can chat with this model. For actions and workflow design, choose a model with tool support.",
   "overview.reason.risk_critical": "Critical operating signal: {signal}",
   "overview.reason.risk_criticalOther": "Critical operating signal",
   "overview.reason.task_run_failed": "{subject} failed",
@@ -207,6 +209,7 @@ export const overviewEn = {
   "overview.action.fix": "Fix",
   "overview.action.openRuns": "Failed runs",
   "overview.action.chat": "Resolve in chat",
+  "overview.action.switchAiProvider": "Switch provider",
   "overview.action.openSettings": "Open settings",
   "overview.action.openUsage": "Open usage",
   "overview.action.setUp": "Set up",
@@ -316,8 +319,9 @@ export const overviewEn = {
   "overview.short.spend_limit_reached": "AI budget reached, model work pauses",
   "overview.short.spend_limit_unset": "Set a monthly AI budget",
   "overview.short.ai_access_missing": "Without an API key, chat and workflows can’t work.",
+  "overview.short.ai_test_responses": "AI test mode is selected.",
   "overview.short.model_tools_missing":
-    "Your local model can’t call tools. Workflows keep running.",
+    "Chat is available. Actions need a model with tool support.",
   "overview.short.risk_critical": "A critical operating signal",
   "overview.short.task_run_failed": "The last run failed",
   "overview.short.task_result_ready": "Result ready",
@@ -512,8 +516,10 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
     "Dieser Arbeitsbereich hat noch kein monatliches KI-Budget; leg eins fest",
   "overview.reason.ai_access_missing":
     "Ohne API-Schlüssel können Chat und Workflows nicht arbeiten",
+  "overview.reason.ai_test_responses":
+    "Der KI-Testmodus ist ausgewählt. Wechsle für echte Antworten zu einem KI-Anbieter.",
   "overview.reason.model_tools_missing":
-    "Dein lokales Modell kann keine Werkzeuge aufrufen, deshalb gehen Chat und Aufgaben nicht. Workflows laufen weiter",
+    "Du kannst mit diesem Modell chatten. Für Aktionen und Workflow-Entwürfe wähle ein Modell mit Werkzeugaufrufen.",
   "overview.reason.risk_critical": "Kritisches Betriebssignal: {signal}",
   "overview.reason.risk_criticalOther": "Kritisches Betriebssignal",
   "overview.reason.task_run_failed": "{subject} ist fehlgeschlagen",
@@ -590,6 +596,7 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.action.fix": "Beheben",
   "overview.action.openRuns": "Fehlgeschlagene Runs",
   "overview.action.chat": "Im Chat klären",
+  "overview.action.switchAiProvider": "Anbieter wechseln",
   "overview.action.openSettings": "Zu den Einstellungen",
   "overview.action.openUsage": "Zur Nutzung",
   "overview.action.setUp": "Einrichten",
@@ -702,8 +709,9 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.short.spend_limit_unset": "Monatliches KI-Budget festlegen",
   "overview.short.ai_access_missing":
     "Ohne API-Schlüssel können Chat und Workflows nicht arbeiten.",
+  "overview.short.ai_test_responses": "Der KI-Testmodus ist ausgewählt.",
   "overview.short.model_tools_missing":
-    "Dein lokales Modell kann keine Werkzeuge aufrufen. Workflows laufen weiter.",
+    "Chat ist verfügbar. Aktionen brauchen ein Modell mit Werkzeugaufrufen.",
   "overview.short.risk_critical": "Ein kritisches Betriebssignal",
   "overview.short.task_run_failed": "Der letzte Run ist fehlgeschlagen",
   "overview.short.task_result_ready": "Ergebnis liegt vor",

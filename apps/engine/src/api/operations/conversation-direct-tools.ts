@@ -44,6 +44,10 @@ const PreviewRequestSchema = z
       ),
     input: z.unknown().optional(),
     environment: z.enum(["dev", "prod"]).optional(),
+    preview_only: z
+      .boolean()
+      .optional()
+      .describe("Keep a successful whole-workflow preview as a draft until explicitly saved."),
     include_step_results: z.boolean().optional(),
     budget_ms_per_step: z.number().int().min(500).max(60_000).optional(),
   })

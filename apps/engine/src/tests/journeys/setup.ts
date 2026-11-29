@@ -81,6 +81,7 @@ async function ensureConfigLoaded(databaseUrl: string): Promise<void> {
   if (!getConfig().storage.object_store.bucket) {
     await setConfigKey("storage.object_store.bucket", "test", { force: true });
   }
+  await setConfigKey("llm.provider", "mock", { force: true });
 }
 
 export async function createJourneyCtx(

@@ -227,7 +227,7 @@ async function refreshConversationTitleInner(
   conversation_id: string,
   exec: Db,
 ): Promise<string | null> {
-  const route = await resolveModelRoute(tenant_id, exec);
+  const route = await resolveModelRoute(tenant_id, exec, "summarize");
   if (route.provider === "mock") return null;
   const requests = await readConversationTitleRequests(exec, tenant_id, conversation_id);
   const [firstRequest] = requests;

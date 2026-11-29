@@ -217,7 +217,7 @@ export function SettingsAreaFrame({
             <div className="border-t px-3 pt-4">
               <ExpertLink
                 href={settingsHref(null, { all: true })}
-                label={t("settings.level.expert")}
+                label={t("settings.all.title")}
                 onNavigate={onNavigate}
                 className="text-sm"
                 testId="settings-area-nav-expert"
@@ -237,7 +237,7 @@ export function SettingsAreaFrame({
             <div className="border-t pt-4 @min-[760px]/settings:hidden">
               <ExpertLink
                 href={settingsHref(null, { all: true })}
-                label={t("settings.level.expert")}
+                label={t("settings.all.title")}
                 onNavigate={onNavigate}
                 className="text-sm"
                 testId="settings-area-expert"

@@ -49,6 +49,7 @@ import { installationId } from "@/app/installation-context";
 import { PauseMenu } from "@/app/pause-menu";
 import { ActionFailureHost } from "@/components/cockpit/patterns";
 import { ResponsiveWorkspace } from "@/components/cockpit/patterns/responsive-workspace";
+import { StatusStrip } from "@/components/cockpit/patterns/status-strip";
 import { FeedbackHost, feedbackBridge } from "@/features/feedback";
 import { attentionEntries } from "@/features/overview";
 import {
@@ -282,6 +283,19 @@ export function AppShell() {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-slot="shell-column">
             <ShellHeader />
             <DesktopStatusBanner />
+            {session.ai_access?.test_responses && (
+              <div className="shrink-0 border-b border-border/70 px-4 py-2 sm:px-8">
+                <StatusStrip
+                  tone="warn"
+                  testId="ai-test-responses"
+                  line={t(
+                    session.ai_access.test_responses === "enabled"
+                      ? "settings.ai.testResponsesEnabled"
+                      : "settings.ai.testResponsesBlocked",
+                  )}
+                />
+              </div>
+            )}
             <div className="flex min-h-0 min-w-0 flex-1" data-slot="shell-body">
               <SidebarInset className="min-h-0 min-w-0 overflow-clip" data-testid="cockpit-content">
                 <ShellContent />

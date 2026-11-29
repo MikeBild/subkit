@@ -46,12 +46,18 @@ function partCost(cost: CostResult) {
     currency: cost.currency,
     unpriced_calls: cost.unpriced_calls,
     cache_savings: cost.cache_savings,
+    ...(cost.rates_basis !== "current" ? { rates_basis: cost.rates_basis } : {}),
   };
 }
 
 function validatedGroups(values: string[] | undefined): LlmGroupDim[] {
   const requested = values ?? [];
-  if (requested.length > 2) {
+  const dimensions = requested.filter((dim) => dim !== "connection" && dim !== "region");
+  if (
+    dimensions.length > 2 ||
+    requested.length > 4 ||
+    new Set(requested).size !== requested.length
+  ) {
     throw new BadRequestError("group_by accepts at most two dimensions", {
       reason: "group_by_too_many",
     });
@@ -149,7 +155,10 @@ async function llmReport(db: Db, principal: ResolvedPrincipal, query: LlmQuery) 
     const groupCost = keyed.groups.get(groupKey);
     const model = group.key.model;
     const name = model ? modelDisplayName(model) : null;
-    const rate = model ? effectiveModelRate(principal.tenant_id, model) : null;
+    const rate =
+      model && groupCost?.rates_basis === "current"
+        ? effectiveModelRate(principal.tenant_id, model)
+        : null;
     const label = group.key.conversation ? labels.get(group.key.conversation) : undefined;
     return {
       ...group,

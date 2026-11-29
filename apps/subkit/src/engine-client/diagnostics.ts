@@ -4,6 +4,7 @@ import {
 } from "@cli-core/diagnostics-paths.ts";
 import type { components } from "@cli-core/engine-api/openapi.d.ts";
 import { isEngineError, TransportError } from "@cli-core/errors.ts";
+import { LLM_SETUP_STATUSES } from "@shared/llm-providers.ts";
 import type { EngineClient } from "../engine-client.ts";
 import type { ApiQuery } from "./http.ts";
 
@@ -30,6 +31,7 @@ function checkState(value: unknown): CheckState {
 export interface EngineReadiness {
   status: "ready" | "not_ready";
   service: "subkit";
+  llm?: Schemas["ReadyResponse"]["llm"];
   checks: { lifecycle: CheckState; database: CheckState; schema: "pass" | "drift" | "unknown" };
   failing: string[];
 }
@@ -37,13 +39,16 @@ export interface EngineReadiness {
 export function readinessOf(raw: unknown): EngineReadiness {
   const body = (raw && typeof raw === "object" ? raw : {}) as {
     status?: unknown;
+    llm?: unknown;
     checks?: { lifecycle?: unknown; database?: unknown; schema?: unknown };
     failing?: unknown;
   };
   const schema = body.checks?.schema;
+  const llm = LLM_SETUP_STATUSES.find((status) => status === body.llm);
   return {
     status: body.status === "ready" || body.status === "ok" ? "ready" : "not_ready",
     service: "subkit",
+    ...(llm ? { llm } : {}),
     checks: {
       lifecycle: checkState(body.checks?.lifecycle),
       database: checkState(body.checks?.database),

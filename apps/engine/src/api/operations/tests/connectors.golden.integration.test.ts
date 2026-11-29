@@ -403,6 +403,41 @@ describe("connector tools keep their results byte for byte", () => {
     record("tool.get.missing", await getConnectorTool.execute(toolCtx(), { id: MISSING }));
   });
 
+  test("the setup lookup only lists bindings of the requested template in the test environment", async () => {
+    const created = await http("POST", "/v1/connectors", {
+      name: "Setup Slack",
+      slug: "setup-slack-dev",
+      driver: "http",
+      environment: "dev",
+      auth_type: "bearer",
+      template_slug: "slack",
+    });
+    expect(created.status).toBe(201);
+    const list = (slug: string, env: string) =>
+      http("GET", `/v1/connectors?template_slug=${slug}&environment=${env}`);
+    const dev = await list("slack", "dev");
+    expect(dev.status).toBe(200);
+    expect(dev.body).toMatchObject({
+      items: expect.arrayContaining([expect.objectContaining({ slug: "setup-slack-dev" })]),
+    });
+    const tool = await listConnectorsTool.execute(toolCtx(), {
+      template_slug: "slack",
+      environment: "dev",
+    });
+    expect(JSON.stringify(tool)).toContain("setup-slack-dev");
+    const prod = await listConnectorsTool.execute(toolCtx(), {
+      template_slug: "slack",
+      environment: "prod",
+    });
+    expect(JSON.stringify(prod)).not.toContain("setup-slack-dev");
+    for (const [slug, env] of [
+      ["jira", "dev"],
+      ["slack", "prod"],
+    ] as const) {
+      expect(JSON.stringify((await list(slug, env)).body)).not.toContain("setup-slack-dev");
+    }
+  });
+
   test("the golden file has no stale entries", () => {
     expect(Object.keys(actual).sort()).toEqual(Object.keys(golden).sort());
   });

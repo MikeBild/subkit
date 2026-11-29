@@ -1,31 +1,14 @@
 import { afterAll, beforeAll } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getConfig, loadConfig } from "../../../config/loader.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { EngineClient } from "../../../engine-client/index.ts";
 import { seedTenant } from "../../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../../test-helpers/test-config.ts";
 import type { ToolContext } from "../index.ts";
 
 export let ctx: TestDb;
 export let tenant_id: string;
 
-export async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-dry-run-transform-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/dry-run-transform",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
+export const ensureConfigLoaded = ensureTestConfig;
 
 export function makeCtx(): ToolContext {
   return {

@@ -392,25 +392,28 @@ function samePathChoice(en: Chapter, de: Chapter): string | undefined {
 function buildBundle(generated: Record<string, string>): DocsBundle {
   const english = loadChapters(REFERENCE_DIR, "en");
   const german = loadChapters(REFERENCE_DIR, "de");
-  const authored = english.map((en) => {
-    const de = requireChapter(german, en.slug, "de");
-    return {
-      slug: en.slug,
-      section: en.section,
-      order: en.order,
-      audience: pageAudience(en),
-      generated: false,
-      en: en.body.trimEnd(),
-      de: de.body.trimEnd(),
-      enTitle: en.title,
-      deTitle: de.title,
-      enSummary: chapterSummary(en, "en"),
-      deSummary: chapterSummary(de, "de"),
-      pathChoice: samePathChoice(en, de),
-    };
-  });
+  const authored = english
+    .filter((en) => !Object.hasOwn(generated, en.slug))
+    .map((en) => {
+      const de = requireChapter(german, en.slug, "de");
+      return {
+        slug: en.slug,
+        section: en.section,
+        order: en.order,
+        audience: pageAudience(en),
+        generated: false,
+        en: en.body.trimEnd(),
+        de: de.body.trimEnd(),
+        enTitle: en.title,
+        deTitle: de.title,
+        enSummary: chapterSummary(en, "en"),
+        deSummary: chapterSummary(de, "de"),
+        pathChoice: samePathChoice(en, de),
+      };
+    });
   const derived = GENERATED_SLUGS.map((slug) => {
     const intro = requireChapter(german, slug, "de");
+    const englishIntro = english.find((chapter) => chapter.slug === slug);
     const body = generated[slug] ?? "";
     if (!intro.title) throw new Error(`${slug}.de.md needs a German title`);
     return {
@@ -419,11 +422,11 @@ function buildBundle(generated: Record<string, string>): DocsBundle {
       order: intro.order,
       audience: pageAudience(intro),
       generated: true,
-      en: body,
+      en: englishIntro ? `${englishIntro.body.trimEnd()}\n\n${body}` : body,
       de: `${intro.body.trimEnd()}\n\n${body}`,
-      enTitle: undefined,
+      enTitle: englishIntro?.title,
       deTitle: intro.title,
-      enSummary: summary(body),
+      enSummary: englishIntro ? chapterSummary(englishIntro, "en") : summary(body),
       deSummary: chapterSummary(intro, "de"),
       pathChoice: intro.pathChoice,
     };

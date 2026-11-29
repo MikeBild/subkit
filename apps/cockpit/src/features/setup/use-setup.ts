@@ -6,12 +6,11 @@ import { useSession } from "@/app/session";
 import { usePairVisibility } from "@/features/operations";
 import {
   answersFromSetup,
+  firstJobUpdate,
   questionUpdate,
   recommendedUpdate,
   type SetupAnswers,
   type SetupQuestionId,
-  setupKeys,
-  setupUpdate,
 } from "./model/setup-model";
 
 export type Invitation = NonNullable<Setup["invitation"]>;
@@ -35,15 +34,15 @@ export function useSetupFlow(setup: Setup, events: { onDone(): void; onLater(): 
   const store = useStore();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const save = useMutation({
-    mutationFn: (body: SetupUpdate) => writeSetup(body),
-    onSuccess: (stored) => {
+    mutationFn: ({ body }: { body: SetupUpdate; next: () => void }) => writeSetup(body),
+    onSuccess: (stored, { next }) => {
       const prepared = store(stored);
       if (prepared) setInvitation(prepared);
-      else events.onDone();
+      else next();
     },
   });
   const later = useMutation({
-    mutationFn: () => writeSetup(recommendedUpdate(setup)),
+    mutationFn: async () => (setup.unset.length ? writeSetup(recommendedUpdate(setup)) : setup),
     onSuccess: (stored) => {
       store(stored);
       events.onLater();
@@ -52,9 +51,12 @@ export function useSetupFlow(setup: Setup, events: { onDone(): void; onLater(): 
   return {
     setup: answersFromSetup(setup),
     invitation,
-    applySetup: (answers: SetupAnswers) => {
+    applySetup: (answers: SetupAnswers, next = events.onDone) => {
       later.reset();
-      save.mutate(setupUpdate(answers, setupKeys(setup)));
+      save.mutate({ body: firstJobUpdate(setup, answers), next });
+    },
+    retrySave: () => {
+      if (save.variables) save.mutate(save.variables);
     },
     skip: () => {
       save.reset();

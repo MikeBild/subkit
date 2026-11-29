@@ -182,6 +182,17 @@ export async function resolveTurnPalette(
   recentToolCalls: RecentToolCall[],
 ): Promise<TurnPalette> {
   const { p, ctx, events, ingestedUserMessage, workflowIdForTurn } = base;
+  if (base.textOnly) {
+    appendVolatileSystemContext(prompt, UNTRUSTED_CONTENT_NOTE);
+    const tools = {};
+    return {
+      signals: freshSignals(),
+      tools,
+      executionGate: await gateExecutionTools(base, state, tools),
+      preferredTool: null,
+      forceNoTools: true,
+    };
+  }
   const loadedSkills = [
     ...new Set([
       ...skills.loadedSlugMembership,

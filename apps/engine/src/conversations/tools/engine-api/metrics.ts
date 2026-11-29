@@ -75,7 +75,7 @@ async function resolveUsageScope(
 const getLlmUsageTool: ConversationTool = {
   name: "get_llm_usage",
   description:
-    "Return this month's total LLM token usage, the priced spend over a window (default: this month) and the N most recent llm_usage rows. `cost` prices every model at SubKit's built-in list price unless the operator overrides it (`price_sources` names catalog or override per model); a model neither prices is named in `unpriced_models`, never counted as free. Defaults to your own usage; pass user_id to scope to another user (requires stats:read:all).",
+    "Return this month's total LLM token usage, the priced spend over a window (default: this month) and the N most recent llm_usage rows. Named connections use the cost recorded for each call. Other calls use the model catalog or operator rates. Calls without a known price are counted in `unpriced_calls`. Defaults to your own usage; pass user_id to scope to another user (requires stats:read:all).",
   inputSchema: UsageInput,
   category: "tenant_read",
   async execute(ctx, args: z.infer<typeof UsageInput>) {
@@ -128,6 +128,8 @@ const getLlmUsageTool: ConversationTool = {
         recent: recent.map((r) => ({
           flow: r.flow,
           model: r.model,
+          ...(r.connection_id ? { connection_id: r.connection_id } : {}),
+          ...(mayReadCost && r.connection_id ? { connection_cost: r.connection_cost } : {}),
           prompt_tokens: r.prompt_tokens,
           completion_tokens: r.completion_tokens,
           latency_ms: r.latency_ms,

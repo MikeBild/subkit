@@ -29,6 +29,8 @@ export const suggestConnectorTemplatesTool: ConversationTool = {
       query: args.query,
       limit: args.limit,
       templates: resolvedTemplates.map((entry) => entry.template),
+      tenantId: ctx.tenant_id,
+      db: ctx.db,
     });
     const templates = ranked.map(({ template, score }) => {
       const resolved = resolvedTemplates.find((entry) => entry.template.slug === template.slug)!;

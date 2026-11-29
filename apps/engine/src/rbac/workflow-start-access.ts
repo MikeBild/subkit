@@ -10,6 +10,15 @@ type WorkflowStartGrant = {
   expires_at: string | null;
 };
 
+export function endUserMayStartSavedWorkflow(
+  principal: ResolvedPrincipal,
+  workflowId: string,
+): boolean {
+  if (!principal.roles.includes("enduser")) return true;
+  const allow = principal.allowed_workflows;
+  return allow === "all" || (Array.isArray(allow) && allow.includes(workflowId));
+}
+
 export async function workflowStartAccess(
   db: Db,
   principal: ResolvedPrincipal,

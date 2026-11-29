@@ -250,16 +250,15 @@ Database, files and keys stay on your server.
 
 ### In short
 
-1. Install Docker with Compose and OpenSSL on your server.
+1. Install Docker with Compose on your server.
 2. Download [`docker-compose.yml`](https://github.com/MikeBild/subkit/releases/latest/download/docker-compose.yml) of the newest release into an empty directory.
-3. Create `.env` with `MASTER_KEY` and `SUBKIT_DB_PASSWORD`, using the command below.
-4. Start everything with `docker compose pull && docker compose up -d --wait`.
-5. Create the admin account and connect your AI key with `docker compose exec engine subkit init`, as described in “First-run setup”.
-6. Open `http://localhost:3000`. You land in the Cockpit.
+3. Start everything with `docker compose pull && docker compose up -d --wait`.
+4. Run `docker compose logs engine` and open the link printed after `Open`.
+5. Create the workspace and your admin account, then connect your AI provider as described in “First-run setup”.
 
 The details follow.
 
-You need Docker with Compose, OpenSSL and a POSIX shell.
+You need Docker with Compose and a POSIX shell for the commands below.
 Download `docker-compose.yml` into a dedicated directory. It always comes from the newest release and starts the engine image of that release:
 
 ```bash
@@ -271,21 +270,7 @@ Every setting and its default is in [`subkit.config.example.json`](https://githu
 Use only published release images. If pulling the image fails, the installation is not finished, even if other services start.
 Do not combine an older image with a newer Compose file.
 
-Create the installation secrets once, before the first start. The command does not overwrite an existing `.env` and makes it readable only by its owner:
-
-```bash
-(
-  set -eu
-  umask 077
-  set -C
-  install_master_key=$(openssl rand -hex 32)
-  install_database_password=$(openssl rand -hex 32)
-  printf 'MASTER_KEY=%s\nSUBKIT_DB_PASSWORD=%s\n' \
-    "$install_master_key" "$install_database_password" > .env
-)
-```
-
-After the command succeeds, start the installation:
+On first start, Compose generates the vault master key in `subkit_keys` and the PostgreSQL password in `subkit_db_credentials`. For a new object store, Compose generates a random S3 password. It lives in the `subkit_object_data` volume at `.subkit/s3.json` and is included in the full object archive. A fresh installation can start without a `.env` file. If you already supply `MASTER_KEY` or `SUBKIT_DB_PASSWORD`, keep those values when upgrading.
 
 ```bash
 docker compose pull && docker compose up -d --wait
@@ -294,11 +279,26 @@ curl -fsS http://localhost:3000/health
 
 Then set up the admin account and AI provider as described in “First-run setup”.
 
+For a fresh Compose installation, you can also put one provider key in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`.
+The engine imports the key into encrypted settings when it creates its first configuration revision.
+When one provider is fully configured and no route is selected, the engine uses that provider.
+If several providers are configured, choose one under **Settings → AI access**.
+For an existing installation, change the saved settings.
+The `llm` field on `/ready` describes AI access. The engine remains ready for setup when AI access is missing.
+
+If an existing installation uses AI test mode, **Settings → AI access** shows which providers already have a stored key. Select **Switch** on the provider you want and save the change.
+
+In production, the engine blocks AI calls in AI test mode. An operator can enable test responses for a demonstration with `llm.allow_mock`. While AI test mode is selected, every Cockpit page shows whether test responses are active or AI calls are blocked.
+
+To find a model server that already runs on the engine’s machine, run `subkit settings discover-local-models` as the engine operator. Add `--json` for scripts. The search checks the default ports on loopback and on Docker’s host address. It lists each server address and its available models. In JSON, `models` contains the list and `model` contains the first entry. Discovery leaves the current selection in place.
+
 ### Protect keys and passwords
 
 `MASTER_KEY` encrypts all stored secrets. If it is lost, those secrets can no longer be read.
-Keep an encrypted backup of `.env` outside the installation directory.
+Keep an encrypted backup of the vault master key and any `.env` you use outside the installation directory.
 Never regenerate `MASTER_KEY` for an existing database.
+
+When running the engine directly, a supplied `MASTER_KEY` takes precedence. For a new database without a supplied key, the engine creates `/var/lib/subkit/keys/master.key` with mode `0600`. When `STATE_DIRECTORY` is set, it uses the `keys` subdirectory of the first directory listed there. Keep an encrypted backup of the file. An existing installation requires the original key. The `engine --preflight` command also reads this file.
 
 Also keep the database password unchanged when you reuse the database volume.
 Changing `.env` does not change the password inside an already initialized PostgreSQL database.
@@ -324,7 +324,7 @@ At first, the API and database are reachable only over loopback, that is, only f
 Complete the first-run setup locally before you expose the API.
 Access from outside needs HTTPS and access control. Never expose the database or object store publicly.
 
-A recovery needs the database, object-store data, `.env`, the matching Compose file and the image identity together.
+A recovery needs the database, object-store data, the vault master key, any `.env` file, the matching Compose file and the image identity together.
 Test recovery in a separate installation before you rely on a backup or upgrade. The steps are under “Backup and recovery”.
 
 ### Keep workspaces apart in the database
@@ -391,13 +391,14 @@ The dump, object archive and `.env` contain sensitive data.
 
 1. Record the running engine image identity with `docker inspect --format '{{.Image}}' "$(docker compose ps -q engine)"`.
    Preserve that image in a reachable registry or with `docker image save`, together
-   with `docker-compose.yml` and `.env`. Do not rely on a mutable tag for recovery.
+   with `docker-compose.yml` and any `.env` you use. Do not rely on a mutable tag for recovery.
 2. Stop writing services with `docker compose stop engine`. Back up PostgreSQL with
    `docker compose exec -T -e PGOPTIONS='-c subkit.rls_scope=system' postgres pg_dump --enable-row-security -U subkit -d subkit -Fc > /path/to/backup/postgres.dump`.
    Check the exit status before you continue. Keep the engine stopped until both data stores are backed up.
    With your own PostgreSQL database, back up the same way: a login that is not a superuser stops with
    “query would be affected by row-level security policy” unless you pass `--enable-row-security` and the
    system scope through `PGOPTIONS`. Use the same `PGOPTIONS` for `pg_restore` with such a login.
+   If Compose generated the key, copy it from the stopped engine into the encrypted backup with `docker compose cp engine:/var/lib/subkit/keys/master.key /path/to/backup/master.key`. For a supplied key, preserve the original.
 3. Stop the object store with `docker compose stop object-store`. Find its exact volume
    using `docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -aq object-store)"`.
    Archive it read-only with `docker run --rm --network none -v <object-volume>:/data:ro --entrypoint tar oven/bun:1.4.5-debian -C /data -cf - . > /path/to/backup/objects.tar`.
@@ -409,7 +410,7 @@ The dump, object archive and `.env` contain sensitive data.
 Test recovery in a separate directory. Use `docker compose -p subkit-recovery` there for **every** Compose command below.
 First check that this project name has no containers or volumes yet; otherwise choose another unused name.
 
-Copy the saved Compose file and `.env` into it and keep `MASTER_KEY` and the database password.
+Copy the saved Compose file and any `.env` into it. When importing the dump into a fresh database, Compose can generate a new database password. When reusing an existing PostgreSQL volume, also restore its `subkit_db_credentials` volume or supply its original password.
 Select the saved engine image with `SUBKIT_IMAGE` and set free loopback ports through `SUBKIT_HOST_PORT` and `SUBKIT_DB_PORT`.
 Do not connect the test installation to external services that write data.
 
@@ -420,6 +421,14 @@ Keep it in effect until you have reviewed restored schedules, triggers and conne
 networks:
   default:
     internal: true
+```
+
+If your backup contains `master.key`, restore it to the new key volume before the first start.
+
+```bash
+docker compose -p subkit-recovery run --rm --no-deps -T --entrypoint sh secrets-init \
+  -ec 'umask 077; set -C; cat > /var/lib/subkit/keys/master.key; chown 1001:1001 /var/lib/subkit/keys/master.key' \
+  < /path/to/backup/master.key
 ```
 
 1. Create fresh storage with `docker compose -p subkit-recovery create postgres object-store`.
@@ -447,8 +456,17 @@ Data written after the backup is missing.
 Keep the original installation until the recovery has been accepted.
 ## First-run setup
 
-After this step your engine has an admin account, a first workspace and a verified AI provider, and you can sign in to the Cockpit.
-The engine writes the one-time setup token to its log on first start; the command reads it from there.
+Run `docker compose logs engine` and open the setup link printed after `Open` on first start. Anyone with this link can create the first workspace. It is valid for 15 minutes. Open it on the machine running SubKit or use the HTTPS address of your instance.
+
+Enter the workspace name, your admin email and a password of at least twelve characters. Select your AI provider and enter its key. SubKit checks the connection. If the provider rejects the key, correct it and try again with the same setup link.
+
+Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task.
+
+### For automation
+
+The CLI uses the same one-time token and issues an API key for the system account.
+
+For scripts that use `subkit init --defaults`, pass the provider explicitly with `--llm-provider` or use `--llm-protocol` for a gateway. Set `LLM_API_KEY` in your shell before running the example.
 
 ```bash
 docker compose exec engine subkit init \
@@ -456,12 +474,14 @@ docker compose exec engine subkit init \
   --admin-email you@example.com \
   --tenant-name "My Org" \
   --llm-provider anthropic \
-  --llm-api-key <your-provider-key>
+  --llm-api-key "$LLM_API_KEY"
 ```
 
 Replace the email address, the name and the key with your own values.
 `subkit init` checks the key with one small test call before it saves anything.
 If the provider refuses it, the setup stops and nothing is stored. The same token works for the next try.
+
+If setup is waiting for an engine replica, run the command again with the same workspace and admin email once the engine is available. SubKit resumes setup and reuses the saved revision when the AI access details match. You receive the admin key once the configuration is active.
 
 Open `http://localhost:3000` in your browser. The address takes you straight to the Cockpit at `/cockpit`.
 The engine index, with every address for tools and AI clients, is at `/engine`.
@@ -482,6 +502,8 @@ Then build your first workflow with "Your first workflow".
 By the end of this chapter you have an approved workflow and a first run whose steps you can read.
 You describe a task in the chat, save the workflow, approve it, start it and read the result.
 It works the same in SubKit Cloud and on a self-hosted engine.
+
+To try the included sample records first, follow the personal setup through your first Test run. [Set SubKit up for yourself](setup.md#set-subkit-up-for-yourself)
 
 ### What you need
 
@@ -651,6 +673,16 @@ subkit executions result <run-id>
 
 `subkit workflows run <workflow-slug> --follow` starts another run and streams its steps.
 For more, see "Use the subkit CLI on your machine".
+## Run SubKit on Hostinger
+
+Use a KVM 2 or larger VPS with Docker Manager and ports 80 and 443 available. The SubKit project starts its own HTTPS proxy and keeps certificates in the `subkit_certificates` volume.
+
+1. Open **Docker Manager → Projects → Compose → Compose from URL**. Enter the URL of the `hostinger-compose.yml` asset from your SubKit release and name the project `subkit`. [SubKit releases](https://github.com/MikeBild/subkit/releases)
+2. Set the project variable `SUBKIT_PUBLIC_IP` to the public IPv4 address of your VPS. Your HTTPS hostname is the IPv4 address followed by `.sslip.io`. To use your own domain, set `SUBKIT_DOMAIN` to its full hostname instead and point its DNS record at your VPS.
+3. Deploy the project. Open the logs for the `engine` service and follow the HTTPS link printed after `Open`.
+4. Create the workspace and admin account in the Cockpit. Connect your AI provider and save the vault master key somewhere secure.
+
+The database and object store are available only on the internal Docker network. Back up the volumes as described in “Run the engine”.
 ## Use the subkit CLI on your machine
 
 This chapter is for anyone who prefers the terminal or scripts to the Cockpit.
@@ -737,7 +769,7 @@ Profiles live in `~/.subkit/config.json`.
 | `subkit login --engine-url <address> --profile <name>` | Adds another profile. |
 | `subkit profile list` | Shows all profiles. |
 | `subkit profile use <name>` | Switches the active profile. |
-| `subkit status` | Shows the active profile and whether the engine is reachable. |
+| `subkit status` | Shows the active profile, engine readiness and AI access status. |
 | `subkit profile delete <name>` | Deletes a profile. |
 
 For a single command, add `--profile <name>` without switching the active profile.
@@ -1241,27 +1273,21 @@ To update:
 1. Download the new ZIP file and unpack it into the same folder, replacing the old files. With the CLI, update the CLI first, then run `subkit clipper install` again.
 2. On `chrome://extensions`, reload the "SubKit Clipper" extension.
 
-The engine address and language stay. Paste the API key again after the reload.
+The engine address and language stay. Sign in again after reloading if needed.
 
 ### Connect it to your engine
 
-The Web Clipper signs in with its own API key.
+1. Open the Web Clipper settings with the gear (⚙) and check the **Engine address**.
+2. Select **Sign in with browser** and allow Chrome to access that address.
+3. Sign in to SubKit and allow **SubKit Web Clipper** to read categories and collect content. The sign-in window closes and the Clipper checks the connection.
 
-1. In the Cockpit, open **API access**.
-2. Select **Create key** and pick the **Web Clipper** preset. It grants exactly `intake:read` and `intake:write`.
+**Sign out** removes the credential from the extension. For browser sign-in, SubKit also revokes the session on the server.
 
-   !["Create key" dialog with the Web Clipper preset, which grants only View and Edit on collected items](/docs-images/web-clipper-api-key.en.webp?v=d37e5c477602)
+#### Connect with an API key
 
-3. Copy the key and keep it in a password manager.
-4. In the Web Clipper, select the gear icon (⚙). The settings open in a new tab.
-5. Check the **Engine address** and paste the key into **API key**.
-6. Select **Save connection**.
-7. Allow access when Chrome asks for it.
+For an older engine, enter an API key under **Advanced settings** and select **Save connection**. In the Cockpit, open **API access** and create a key with the **Web Clipper** preset. It includes `intake:read` and `intake:write`.
 
-The Web Clipper checks the connection, loads your categories and confirms that the key may save items.
-After a browser restart, paste the key again; "Privacy" explains why.
-
-If the engine address changes, you need the key for the new engine. **Clear API key** removes the key from the extension.
+![Create key dialog with the Web Clipper preset](/docs-images/web-clipper-api-key.en.webp?v=d37e5c477602)
 
 ### Collect a page
 
@@ -1308,7 +1334,7 @@ It also keeps the source address, author and publish date when the page provides
 
 - **Destination:** items and the daily update check go only to the engine you configured. For a transcript, the Web Clipper may also load the page and captions directly from YouTube.
 - **Credentials are redacted:** before saving, SubKit replaces recognizable credentials (API keys, tokens, private keys, signed-link signatures) with a marker. The values are never stored. Personal data is kept, so don't clip pages that show passwords or keys.
-- **Your API key** sits only in the browser's session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people's clips in this workspace. Revoke it in the Cockpit when you no longer need it.
+- **Your credentials** stay in the browser’s session storage. Sign in again after restarting the browser.
 - **What the key can reach:** the **Web Clipper** preset grants only viewing and editing collected items (`intake:read`, `intake:write`), including other people's clips in your workspace. Revoke the key in the Cockpit when you no longer need it.
 - **Originals stay:** the engine keeps the original captured snapshot. Later edits do not overwrite it, and the item stays linked to the knowledge or skill made from it.
 - **Visibility:** items follow the permissions of your workspace. Categories are shared, not private.
@@ -1322,9 +1348,9 @@ If a capture from the context menu or the shortcut fails, the Web Clipper opens 
 
 | What you see | What to do |
 | --- | --- |
-| "Set an engine address and API key first. …" or "Set an engine address before capturing." | Enter both in the settings (⚙) and save. After a browser restart, paste the key again. |
-| "The API key is invalid or expired. …" | Create a new key with the **Web Clipper** preset under **API access** and save it in the settings. |
-| "The API key lacks intake:read. …" or "… lacks intake:write. …" | Create a key with the **Web Clipper** preset under **API access**. Your draft stays. |
+| “Sign in through the connection settings” | Open settings (⚙), check the address and select **Sign in with browser**. |
+| “Your sign-in is invalid or has expired.” | Sign in again. If you entered a key manually, you can replace it under **Advanced settings**. |
+| “Your account cannot read categories” or “Your account cannot collect clips” | Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved. |
 | "The SubKit API could not be reached. …" | Check the engine address, your internet connection and whether Chrome may access the address. |
 | "Use an HTTPS address or HTTP on localhost." | Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |
 | "Allow access to this engine to save the connection." | Save again and allow access when Chrome asks. |
@@ -2903,37 +2929,31 @@ AI clients connected over MCP can find, read, start and stop tasks. Creating and
 Over the HTTP API the same actions are under `/v1/tasks` and `/v1/task-runs`. They are listed in the API reference of your engine at `/openapi.json`.
 ## Set SubKit up for yourself
 
-This chapter is for anyone who comes to the Cockpit for the first time or wants to change their defaults.
-Afterwards you have answered the step “How SubKit works for you” and know what each of the five answers sets and where you change it later.
+At first sign-in, choose the first task you want SubKit to handle. You need permission to run workflows or change settings.
 
-### What you need
+1. Choose a suggested task or describe your own.
+2. Review your choice and select **Apply these**. For a suggested task, SubKit saves the first relevant service if you have not chosen one yet. If you can view connections, you can open an existing one in the test environment. If you can also create connections, you can set one up here using the service template.
 
-- An account in a workspace with the Administrator or Member role. The step only appears with the `settings:write` permission. Users with the User role never see it.
-- Two minutes. Every question has a recommended answer.
+For any of the six suggested tasks, choose **Try it with sample data first** to see the result on the same screen. Choose **Open draft in chat** to continue working on that draft. If that exact sample version is approved for you in Test, choose **Start approved sample in Test**. The chat opens with that run as its context.
 
-### Answer the step “How SubKit works for you”
+If you can create and approve workflows, select **Save reviewed draft** in an empty workspace and approve the displayed version for Test. With two-person approval, activate the draft first, then request approval. Leave setup open. The start button appears after the second person approves.
 
-The step appears once, after your first sign-in to a workspace.
+Choose **Not now** to skip this step. SubKit applies its defaults for any outstanding environment, approver and notification choices.
 
-1. Read the question and choose an answer. Under **Settings** › **Setup**, the line “Sets: …” says what each answer does. The recommended answer carries the addition **recommended**.
-2. Select **Continue** until all five questions are answered.
-3. Check the summary “This is what I will set up for you”. **Change** corrects a single answer.
-4. Select **Apply these**.
+On the overview, **First steps** shows workspace progress. Depending on your permissions, you can connect a service, start the first workflow and connect a second channel. The run gets a checkmark when a saved workflow is running or has succeeded. A draft preview does not count.
 
-**Not now** skips the step. SubKit then applies the recommended settings and does not ask again.
-
-### The five answers and what they set
+### Your personal settings
 
 | Question | Choices | Sets |
 | --- | --- | --- |
-| “What should SubKit do for you first?” | **File invoices**, **Daily numbers by email**, **Summarize the week**, **List open tickets**, **Watch the pricing page**, **Unlock access after payment** or **Something else** with your own text | The first suggestion in chat and the first item of “First steps”. |
+| “What should SubKit do for you first?” | **File invoices**, **Daily numbers by email**, **Summarize the week**, **List open tickets**, **Watch the pricing page**, **Unlock access after payment** or **Something else** with your own text | The first suggestion in chat and the suggestion for your first workflow run on the overview. |
 | “Which services do you use for it?” | Gmail, Google Drive, Google Sheets, Slack, Jira, GitHub, Notion, HubSpot, Stripe or **Other service** | Which connectors “First steps” offers first. |
 | “Who approves what SubKit may do?” | **Me** (recommended), **Someone else on the team** or **Two of us: one builds, one approves**, each with an email address | Who gets approval notifications, whether an invitation is prepared and, for two of us, whether every workflow approval needs two people. |
 | “Where should new things run first?” | **Test first** (recommended) or **Straight to production** | The default environment for new workflows and tasks. |
 | “When may SubKit notify you?” | **Right away** (recommended), **Only during my working hours** or **Once a day as a summary** | Notifications and quiet hours. |
 | “How much may SubKit spend on AI per month?” (administrators only) | **$20**, **$50** (recommended), **$200** or **No limit** | The monthly AI budget of the workspace. |
 
-As an administrator you get this sixth question. The AI budget applies to the whole workspace; “Usage and costs” explains what happens at 80% and 100%. Under **Settings** › **Setup** this row leads to **Settings** › **Budget**, the one place where the budget is changed.
+Administrators can change the budget in workspace settings. The AI budget applies to the whole workspace; “Usage and costs” explains what happens at 80% and 100%. Under **Settings** › **Setup** this row leads to **Settings** › **Budget**, the one place where the budget is changed.
 
 The first two answers only change what the Cockpit suggests to you first. They connect no service and create no workflow. The other three change how SubKit works:
 
@@ -3030,7 +3050,7 @@ Good to know:
 | “Your setup could not be loaded” | Select **Try again**. |
 | “Enter a valid email address, for example anna@example.com.” | Check the address of the person who should approve. |
 | “Choose at least one service.” | Choose a service or **Other service**. |
-| The step does not appear | You already answered it or skipped it with **Not now**, or you lack `settings:write`. Your answers are under **Settings › Setup**. |
+| The step does not appear | You already answered it or skipped it with **Not now**, or you lack both `workflow:run` and `settings:write`. Your answers are under **Settings › Setup**. |
 | “You have reached the limit of notes in use. Archive or forget one first.” | Archive or forget a note you no longer need. |
 | “The text looks like it contains a password, key or token. Notes never keep those.” | Remove the password, key or token from the text. |
 | “A newer note on the same subject is in use. Archive or forget that one first.” | Archive or forget the newer note, then try again. |
@@ -3748,14 +3768,14 @@ The table in “Cockpit as an app” shows how it differs from the installed web
 
 ### What you need
 
-- A Mac with Apple Silicon and macOS 13 or later. Intel Macs and Linux are not supported. The Windows app is coming soon.
+- A Mac with Apple silicon and macOS 13 or later, or an x64 PC with Windows 10 or 11.
 - For a server: a SubKit server of version 12.1.0 or later. Its address has to be reachable over `https://`; only `localhost` may use `http://`.
 - An account you can sign in to the Cockpit with in the browser, an invitation link from your invitation email, or a new account for a workspace of your own.
 - For a workspace only on your Mac: no server, but an API key of Anthropic, OpenAI or Google Gemini, or a model server on your Mac.
 
 ### Install
 
-SubKit Desktop is a signed DMG file for Macs with Apple Silicon.
+On a Mac with Apple silicon, use the signed DMG.
 
 1. Download [SubKit for Mac](https://github.com/MikeBild/subkit/releases/latest/download/subkit-desktop-mac-arm64.dmg).
 2. Open the DMG file.
@@ -3766,7 +3786,7 @@ SubKit Desktop is a signed DMG file for Macs with Apple Silicon.
 
 The app updates itself, so you download it only once.
 
-The Windows app is coming soon.
+On Windows, download [SubKit for Windows](https://github.com/MikeBild/subkit/releases/latest/download/subkit-desktop-win-x64.exe), run the installer, then open SubKit and follow the browser sign-in.
 
 ### Welcome and invitation link
 
@@ -3838,7 +3858,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Quiet hours follow the clock of your Mac.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 
@@ -3953,8 +3973,10 @@ With **Only on this Mac**, SubKit runs the database and the engine on your Mac, 
 1. In “Connect server”, select **Only on this Mac**.
 2. **Data folder**: keep the suggested folder or choose **Choose another folder…**. The folder has to be on this Mac and must not be synced, for example not in iCloud Drive.
 3. **You**: enter **Your name**.
-4. **AI access**: choose a **Provider** (Anthropic, OpenAI or Google Gemini) and enter its **API key**, or choose **Local model server** and enter its address, for example `http://localhost:11434`. The key is stored encrypted in your local workspace. **Set up later** skips this step; workflows without AI run anyway.
+4. **AI access**: choose a **Provider** (Anthropic, OpenAI or Google Gemini) and enter its **API key**, or choose **Local model server** and select a server found on your Mac. If it offers several models, select the chat model you want. You can also enter another local server under **Address**. The key is stored encrypted in your local workspace. **Set up later** skips this step; workflows without AI run anyway.
 5. **Setting up**: SubKit starts the database, the engine and the workspace. Then the Cockpit opens.
+
+When you switch from a local model to OpenAI in Desktop setup, SubKit checks the key directly with OpenAI. Your workspace saves the new connection once the check succeeds. If OpenAI rejects the key, the previous selection stays active.
 
 The local workspace runs while the app is open and the Mac is awake.
 
@@ -3966,7 +3988,9 @@ Under **Settings…** › **Local workspace** you find:
 - **Move to a server**: exports the workspace as a bundle and imports it into your server workspace (see below).
 - **Remove all local data**: stops the engine, moves the data to the Trash and forgets the keys. Workflows, runs and backups on this Mac are gone afterwards.
 
-A model on a local model server has to be able to call tools. If it cannot, you read “Model can’t call tools”: chat and tasks don’t work with it, workflows keep running. Choose another model or a provider key under **Settings** › **AI assistant** in the Cockpit.
+During setup, SubKit checks whether a model at the supplied address can return a chat response. If the server is offline, the model list is empty, or the chat check fails, the form stays open. At the next sign-in, SubKit checks the saved model again.
+
+A model without tool support can answer chat messages and summarize text in the Cockpit. For actions in chat and workflow design, choose a model with tool support under **Settings** › **AI assistant**.
 
 #### Move to a server
 
@@ -4030,12 +4054,11 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 
 - **Notifications only arrive while the app runs.** After **Quit SubKit** it reports nothing. For notifications without a running app, use the push of the web app.
 - **What was new during quiet hours or a pause is not reported later.** You see it in the number on the icon and in the **Needs you** list.
-- **The quiet hours of the app are its own.** The choice under **Settings › Setup** in the Cockpit applies to push in the browser, not to the app.
+- **Your schedule belongs to the workspace.** Desktop and Cockpit use the same personal schedule. Editing the times in Desktop keeps the weekdays you selected. Choose weekdays or a daily digest in the Cockpit. Older servers without personal notification settings use the local quiet hours.
 - **The app reports the items of the opened profile.** Other servers report only once you switch to them.
 - **Local steps run only while the app is open and the Mac is awake.** A run that needs the Mac waits for it and says “A run is waiting for its device to come online.”
 - **Browser and app steps run only for the person of the Mac.** From their chat or task, a run they start, or a schedule they set up.
 - **Redaction covers password fields and fields marked as sensitive.** A secret that a page or app shows as plain text stays in the screenshot.
-- **SubKit Desktop runs only on the Mac for now.** The Windows app is coming soon.
 
 ### If something does not work
 
@@ -4307,6 +4330,13 @@ Text on a web page is data for the AI, never an instruction. If a page asks to p
 | The result is “submitted” | The form went out, the shop has not confirmed it yet. | Check the confirmation page, your email or your bank. |
 | The result is “uncertain” | The submit may have reached the shop. | Do not pay again until you have checked the shop or your bank. |
 | The one-time code is rejected | The key is wrong or your Mac's clock is off. | Store the key again from the site's setup page and check the time setting of your Mac. |
+## Connect Telegram
+
+Open **Settings → Telegram** and connect your bot with its token. Create a pairing link, open it in your private chat and press **Start**. The link is valid for 15 minutes and can be used once.
+
+You can now send requests and respond to approvals in that chat. Notifications respect your quiet hours. The workspace vault stores the bot token.
+
+To set up from the CLI, use `subkit channels telegram connect --bot-token <token>` and then `subkit channels telegram pair --bot-id <id>`.
 ## Cockpit branding
 
 Branding makes the signed-in Cockpit show your logo and a matching color palette instead of the SubKit look. You need it when your team should recognize the Cockpit as its own tool. Afterwards everyone signed in to your workspace sees the same look; login, email and other clients stay with SubKit.
@@ -5180,6 +5210,33 @@ You do not need `egress.mode: permissive` for local services. That setting opens
 | `docker` or `npx` not found in SubKit Desktop | The program is not in the `PATH` of your login shell. | Add its folder to `PATH` in your shell profile, for example `~/.zprofile`, and restart SubKit Desktop. |
 | `local_target_from_remote_origin` | A remote service tried to redirect SubKit to a local address. | This is blocked on purpose. Connect the local service with its own connector. |
 | Local address blocked on a self-hosted engine | `connectors.local_servers` is set to `deny`. | Set it to `allow`. |
+## Manage named AI connections
+
+`subkit ai providers` lists the available presets with their IDs, groups and server addresses. Run `subkit ai connections add --preset ollama` to save a local Ollama connection. For providers such as `--preset groq`, SubKit reads the API key from a hidden prompt or standard input. For your own server, use a preset such as `--preset other-openai --base-url https://gateway.example.test/v1 --with-key`. For local servers, `localhost` refers to the computer or container running the engine.
+
+`subkit ai connections list --json` lists the connections in your workspace. To save one, run `subkit ai connections add --name "Team gateway" --kind openai_compatible --base-url https://gateway.example.test/v1 --with-key`. Enter the API key at the hidden prompt or pass it on standard input.
+
+`subkit ai connections models <id> --json` reads the model list offered by the connection. Add `--model <model-id>` to show the context window and capabilities advertised for one model. Ollama reads these from its native model metadata. OpenRouter also reports input and output prices in USD per million tokens. Missing information appears as unknown. This lookup does not generate tokens.
+
+Run `subkit ai connections edit <id> --name "Team"` to rename a connection. Use `--with-key` to rotate its key or `--remove-key` to revoke it. When switching servers with `--base-url` or restoring the provider URL with `--default-url`, replace or remove any saved key in the same command. The engine switches keys after the replacement key grants access to a protected model catalog or OpenRouter verifies it through its key API. If the check fails or the server has no protected verification endpoint, the current key stays active.
+
+For a direct connection linked to the workspace’s AI access, change or remove its key under workspace AI access. Removing the connection removes its role assignments and leaves the workspace’s key available.
+
+Run `subkit ai connections test <id> --model <model-id>` to preview the checks and their estimated cost. Add `--run` to test streaming, tool calls and strict structured output. When the model advertises embeddings, the engine checks those as well. Each check sends one short request. Use `--max-usd <amount>` to approve a known estimate or `--allow-unknown-cost` if the provider has no price for this model. The workspace spending limit applies. The connection stores the latest result and suggested roles. Test again after changing the server address or key. A timeout or authentication error leaves the affected check unverified.
+
+When the model passes the streaming check, SubKit suggests it for chat and summaries. A tested model without confirmed tool support replies in chat with text. Workflow design also requires passing the tool and structured output checks.
+
+For Ollama, the model catalog shows the maximum the model supports. After the checks, the capability report reads the context window allocated to the loaded model from the server. If the server does not report this value, the context size in the test result is unknown.
+
+`subkit ai connections remove <id>` removes the connection and revokes any key stored specifically for it. Lists and responses show connection details and whether a key is stored.
+
+Run `subkit ai roles list --json` to see model assignments in priority order. Use `subkit ai roles set chat <connection-id>/<model> <fallback-id>/<model>` to set the order. A role accepts up to three targets, including the same model on different servers. Chat, workflow authoring, judging and summarization use their respective roles. An explicit assignment takes precedence over existing settings. Run `subkit ai roles set chat --clear` to use the existing configuration for that role again. Remove a connection from all roles before deleting it.
+
+In chat or MCP, `ai_connection_status` shows the default chat model, its fallback and the latest capability checks for each connection. It requires `settings:read`. Use `get_llm_usage` to see which model answered a past call. For a named connection, the entry also includes the connection ID so you can distinguish servers that offer the same model.
+
+For named connections, usage reports and the monthly budget use the estimated cost recorded for each call. Locally installed Ollama models have no model fee. When a gateway supplies a rate, the estimate includes its token prices and per-request fee. Reports count calls with unknown cost separately. Changing or removing a connection preserves the costs already recorded.
+
+The reference below is generated from the engine configuration schema.
 ## License
 
 Apache License 2.0 (`Apache-2.0`). The full text is in the `LICENSE` file of every release.
@@ -5762,7 +5819,7 @@ Each line says what you get and links to the chapter that explains it.
 | --- | --- | --- | --- |
 | Overview and Needs you | See what ran, what failed and what waits for your decision. | All | [What is SubKit?](setup.md#what-is-subkit) |
 | Find your way | Navigation, side panel, error notices with remedies and a Markdown viewer. | All | [Find your way in the Cockpit](setup.md#find-your-way-in-the-cockpit) |
-| Setup in five questions | Your answers set the default environment, approver and notifications. | All | [Set SubKit up for yourself](setup.md#set-subkit-up-for-yourself) |
+| Choose your first task | Try it with sample data and run the approved version in Test. | All | [Set SubKit up for yourself](setup.md#set-subkit-up-for-yourself) |
 | English and German | The Cockpit and this documentation come in both languages. | All | [What is SubKit?](setup.md#what-is-subkit) |
 | Branding | Give the Cockpit your company's logo and colors. | Admin | [Cockpit branding](setup.md#cockpit-branding) |
 | Cockpit as an app | Install a workspace's Cockpit as its own app on computer and phone, with push and sharing from other apps. | All | [Cockpit as an app](setup.md#cockpit-as-an-app) |
@@ -5953,6 +6010,12 @@ Every error comes with a remedy in `guidance`.
 The vault is the one place for every secret in your workspace: API keys, logins with one-time codes, payment cards, bank accounts, identity documents, addresses, secure notes and the credentials of your connectors.
 A workflow or a browser task names an item only by its handle. SubKit fills in the value when an approved run executes the step or when you approve the sign-in or payment. The AI never sees it.
 
+### Combined overview
+
+`subkit vault list` lists your personal items and the workspace secrets you can see. These include named AI connection keys, active workspace AI settings, Slack bot tokens and outbound OAuth connections. Use `--source ai_connection` to filter by AI connection or `--scope person` for your own items. Each entry includes the responsible service’s API path in `manage_path`. Expiry, last use and refresh timestamps appear when the service records them. The same overview is available through `GET /v1/vault/overview` and the MCP tool `list_vault_items` with `overview: true`. Readers with access to engine-wide settings also see the AI and chat credentials stored at instance level. Use `--scope instance` to list them separately. Use `subkit vault list --overview --json` for the combined overview as JSON.
+
+Under **Only me**, filter by **Device vault** to see the system keys on your connected desktop devices. The two local engine keys appear in their own workspace. This requires read access to both the vault and devices. In the terminal, use `subkit vault list --source device`.
+
 ### What the vault holds
 
 | Kind | For | Fields |
@@ -5983,7 +6046,7 @@ Every item has a name of lowercase letters, digits, `-` and `_`, for example `cr
 | --- | --- | --- |
 | Workspace | everyone with `vault:read`, metadata only | in every approved run of the workspace |
 | Only me | only you | only in runs you start |
-| This device | only SubKit Desktop on this device | never in workflows; it stays on the device |
+| This device | you can see the metadata while the device is connected | never in workflows; it stays on the device |
 
 Cards, bank accounts and identities are always “Only me”. SubKit refuses them in the workspace scope, and nobody else can use them, not even an admin.
 
@@ -6242,6 +6305,26 @@ A file may be at most 25 MB. The step does not accept an `expression`; everythin
 | `parse_file_too_large` | The file is larger than 25 MB. |
 | `parse_file_failed` | The file could not be read, or the CSV file is malformed. |
 
+## Connect the gateway
+
+Open **Settings → AI access** and add the gateway as a connection. Select its protocol, enter the endpoint provided by your administrator and supply its key if required. List its models, test the one you intend to use and assign it to a role. You can also use `subkit ai connections list --json` to find the saved connection ID.
+
+## Attribute requests to a workspace
+
+In the workspace settings, set `llm.cost_center` to the value your gateway expects. Under `llm.gateway_headers`, use the saved connection ID as the key and supply its metadata headers. For example, set `x-team` to `{workspace}` and `x-cost-center` to `{cost_center}`. These headers go to that connection when SubKit requests models, tests capabilities or runs a chat.
+
+The available placeholders are `{workspace}`, `{run_id}`, `{workflow}`, `{user}` and `{cost_center}`. A header that refers to an unavailable value is omitted. Keep provider credentials in the connection’s API key field. Authentication and transport headers are reserved.
+
+## Export usage by region
+
+When adding a connection from the CLI, pass the deployment region confirmed by your provider with `--region`, for example `--region eu-central-1`. Open **Usage** and export the reporting period as CSV. The export includes the connection ID and the recorded region for each group of calls. Historical calls without a recorded region leave the field empty.
+
+## Connect to a gateway with a client certificate
+
+When creating or updating an HTTPS connection through the API, set `transport.ca_pem` to the certificate authority used by your gateway. For mutual TLS, also supply `transport.client.certificate_pem` and `transport.client.key_pem`. The private key must match the certificate.
+
+SubKit encrypts the values in the workspace. The API returns connection metadata. When changing the server URL, supply the TLS credentials again or explicitly clear them. An update containing `{"transport":{}}` removes all TLS credentials for that connection. Omitting `transport` preserves them.
+
 <!-- Source: coding-agents.md -->
 
 # Use SubKit from a coding agent
@@ -6417,6 +6500,7 @@ The `requires` column names the permission that shows a command in
 | command | requires | description | subcommands |
 | ------- | -------- | ----------- | ----------- |
 | `subkit agent` | `skill:read` | Coding-agent integration: session briefings and hook setup | `briefing`, `capture`, `init`, `migrate-hooks` |
+| `subkit ai` | `settings:read` | Manage AI access | `connections`, `policy`, `providers`, `roles` |
 | `subkit apikeys` | `api_key:read` | Manage API keys | `create`, `list`, `revoke`, `rotate` |
 | `subkit apps` | `settings:read` | The apps that sign their users in and call SubKit (products settings, sign-in providers, workflows, users, budget); erase-user removes one app user's SubKit data | `erase-user`, `list`, `show` |
 | `subkit attach` | `file:write` | Upload a file and link it to a conversation (shortcut) | — |
@@ -6424,6 +6508,7 @@ The `requires` column names the permission that shows a command in
 | `subkit auth` | `connector:write` | Start a connector's browser sign-in and print the URL to open. Works for every connector that signs in with an account — a web service or an MCP server; the engine names the route. | — |
 | `subkit branding` | — | Read, update, reset, or download tenant branding | `get`, `logo`, `reset`, `update` |
 | `subkit categories` | `workflow:read` | Show and rename the catalog categories shared by every kind | `list`, `rename` |
+| `subkit channels` | `chat_workspace:read` | Manage personal communication channels | `telegram` |
 | `subkit chat` | `chat_workspace:read` | Manage external chat spaces (Google Chat / Slack) | `install-space`, `remove-space`, `spaces` |
 | `subkit clipper` | — | Install the Chrome clipping extension | `install` |
 | `subkit connector-templates` | `connector:read` | Manage connector templates | `create`, `delete`, `list`, `recipe`, `recipe-pack`, `recipes`, `search`, `set-oauth` |
@@ -6460,12 +6545,12 @@ The `requires` column names the permission that shows a command in
 | `subkit schedules` | `workflow:read` | Scheduled workflow runs | `create`, `delete`, `list`, `pause`, `resume`, `update` |
 | `subkit self-healing` | `workflow:write` | Trigger and review proactive drift scans (admin) | `list`, `scan`, `show` |
 | `subkit sessions` | — | Manage locally-cached conversation sessions | `ls`, `rename`, `rm`, `search`, `show` |
-| `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked) | `configure`, `get`, `list`, `set` |
+| `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked) | `configure`, `discover-local-models`, `get`, `list`, `set` |
 | `subkit show` | — | Show cached metadata for a session by id or alias | — |
 | `subkit skill-candidates` | `skill:read` | Manage skill candidates | `approve`, `get`, `list`, `reject` |
 | `subkit skills` | `skill:read` | Manage skills | `activate`, `archive`, `create`, `delete`, `edit`, `get`, `history`, `list`, `patch`, `restore`, `sync` |
 | `subkit stats` | `stats:read` | Tenant-scoped runtime statistics (needs stats:read) | `chat`, `connectors`, `conversations`, `events`, `executions`, `http`, `llm`, `mcp`, `operations` |
-| `subkit status` | — | Print the active profile + engine reachability | — |
+| `subkit status` | — | Print the active profile, engine readiness and AI status | — |
 | `subkit subscriptions` | `subscription:read` | Manage event subscriptions | `create`, `delete`, `deliveries`, `get`, `list`, `patch`, `replay` |
 | `subkit system` | `system:restart` | Engine process operations (restart) | `restart` |
 | `subkit system-accounts` | `identity:read` | Manage system accounts | `create`, `delete`, `list` |
@@ -6517,6 +6602,35 @@ Set up automatic SubKit briefings for this repository in Claude Code and Codex
 #### `subkit agent migrate-hooks`
 
 Rewrite Claude Code and Codex hooks installed for the former `sk` binary to `subkit`
+
+_No arguments._
+
+
+### `subkit ai`
+
+Manage AI access
+
+#### `subkit ai connections`
+
+Manage named AI connections
+
+_No arguments._
+
+#### `subkit ai policy`
+
+Manage the AI connection policy for the active workspace
+
+_No arguments._
+
+#### `subkit ai providers`
+
+List AI provider presets available for named connections
+
+- `--json` — JSON output
+
+#### `subkit ai roles`
+
+Manage workspace model role assignments
 
 _No arguments._
 
@@ -6734,6 +6848,17 @@ Rename across all kinds with revision checks; preserve purpose ownership and mer
 - `--json` — JSON output
 
 
+### `subkit channels`
+
+Manage personal communication channels
+
+#### `subkit channels telegram`
+
+Connect, pair or revoke Telegram
+
+_No arguments._
+
+
 ### `subkit chat`
 
 Manage external chat spaces (Google Chat / Slack)
@@ -6935,6 +7060,8 @@ List connectors, grouped into catalog blocks
 
 - `--limit` (string, default: 50) — Max rows
 - `--category` (string) — Only this catalog block
+- `--template` (string) — Only connectors bound to this template slug
+- `--environment` (string) — Only connectors in dev or prod
 - `--driver` (string) — Only this driver: http, graphql, postgres, s3, sftp, mcp, local_files, local_browser, local_computer
 - `--flat` — One flat table instead of grouped blocks
 - `--json` — JSON output
@@ -7334,10 +7461,12 @@ Complete first-run engine bootstrap (consumes the token printed at engine boot)
 - `--profile` (string) — Profile to write the new admin key into (default: default)
 - `--admin-email` (string) — Admin user email (skip prompt)
 - `--tenant-name` (string) — Tenant display name (skip prompt)
-- `--llm-provider` (string) — LLM provider: mock|anthropic|openai|gemini|azure|bedrock|vertex (skip prompt)
+- `--llm-provider` (string) — LLM provider: mock|anthropic|openai|gemini|azure|bedrock|vertex|openai_compatible|anthropic_compatible|ollama (skip prompt)
 - `--llm-api-key` (string) — LLM API key (skip prompt)
 - `--llm-model` (string) — Model id the key is checked with and saved as llm.model (Azure: deployment name; needed for azure and bedrock)
-- `--defaults` — Never prompt: fill anything still missing with local defaults (mock LLM provider, tenant 'Local', admin email from git config)
+- `--llm-base-url` (string) — Custom LLM server base URL (skip prompt)
+- `--llm-protocol` (string) — Custom LLM protocol: openai_compatible|anthropic_compatible|ollama (skip prompt)
+- `--defaults` — Never prompt: use the local workspace name and git email when omitted. Choose the LLM provider explicitly.
 
 
 ### `subkit install`
@@ -8008,9 +8137,18 @@ Interactive Ink palette for inspecting settings (← / → cycles tabs, type to 
 - `--tab` (string) — Open directly on a tab: Status | Config | Usage | Skills | Knowledge
 - `--non-interactive` — Skip the Ink renderer; print the GET /v1/settings response as JSON. Auto-detected when stdin is not a TTY.
 - `--engine-url` (string) — Engine base URL
-- `--api-key` (string) — API key
+- `--api-key` (string) — SubKit API key
 - `--profile` (string) — Profile name
+- `--json` — JSON output
 - `--tenant` (string) — Tenant id (writes a tenant overlay)
+
+#### `subkit settings discover-local-models`
+
+Find supported local model servers on the engine's machine
+
+- `--engine-url` (string) — Engine base URL
+- `--api-key` (string) — SubKit API key
+- `--profile` (string) — Profile name
 - `--json` — JSON output
 
 #### `subkit settings get`
@@ -8019,20 +8157,20 @@ Read one leaf by dotted path
 
 - `<path>` (positional, required) — Setting path (e.g. llm.api_key)
 - `--engine-url` (string) — Engine base URL
-- `--api-key` (string) — API key
+- `--api-key` (string) — SubKit API key
 - `--profile` (string) — Profile name
-- `--tenant` (string) — Tenant id (writes a tenant overlay)
 - `--json` — JSON output
+- `--tenant` (string) — Tenant id (writes a tenant overlay)
 
 #### `subkit settings list`
 
 List every leaf with its resolved value
 
 - `--engine-url` (string) — Engine base URL
-- `--api-key` (string) — API key
+- `--api-key` (string) — SubKit API key
 - `--profile` (string) — Profile name
-- `--tenant` (string) — Tenant id (writes a tenant overlay)
 - `--json` — JSON output
+- `--tenant` (string) — Tenant id (writes a tenant overlay)
 
 #### `subkit settings set`
 
@@ -8042,10 +8180,10 @@ Write one leaf. <value> must be valid JSON ('"abc"', 42, true, null).
 - `<value>` (positional, required) — Value as JSON
 - `--force` — Bypass requiresRestart guard in production
 - `--engine-url` (string) — Engine base URL
-- `--api-key` (string) — API key
+- `--api-key` (string) — SubKit API key
 - `--profile` (string) — Profile name
-- `--tenant` (string) — Tenant id (writes a tenant overlay)
 - `--json` — JSON output
+- `--tenant` (string) — Tenant id (writes a tenant overlay)
 
 
 ### `subkit show`
@@ -8314,7 +8452,7 @@ The Overview's operations figures: runs, success rate, healthy connectors (now),
 
 ### `subkit status`
 
-Print the active profile + engine reachability
+Print the active profile, engine readiness and AI status
 
 - `--engine-url` (string) — Engine base URL
 - `--api-key` (string) — API key (Bearer)
@@ -8621,9 +8759,11 @@ List the vault items of one connector
 
 #### `subkit vault list`
 
-List vault items: names and metadata, never values
+List the secrets you can see and where to manage them
 
-- `--scope` (string) — workspace | person
+- `--overview` — Use the combined overview for JSON output
+- `--source` (string) — vault | connector | template_client | ai_connection | ai_setting | chat_workspace | channel_setting | outbound_connection | device
+- `--scope` (string) — workspace | person | instance (overview)
 - `--kind` (string) — connector | secret | login | template_client | card | bank_account | identity | address | note
 - `--json` — JSON output
 
@@ -8793,7 +8933,8 @@ HTTP or MCP settings APIs, or in the canonical config file. Per-tenant overrides
 into the file's `tenants` section and only apply to settings tagged `scope=tenant`.
 
 A value resolves in this order: tenant overlay, then global value, then schema
-default. Environment variables never set a runtime setting; only the bootstrap-only
+default. On first start, the engine can import AI provider settings from the environment.
+Subsequent starts use the saved AI settings. The bootstrap-only
 process bindings `database.url`, `storage.backend`, `storage.filesystem.root` and
 `deployment.mode` (from `SUBKIT_DEPLOYMENT_MODE`) come from the environment at startup.
 
@@ -8849,16 +8990,20 @@ LLM configuration
 
 | path | type | default | scope | sensitive | requiresRestart | description |
 | ---- | ---- | ------- | ----- | --------- | --------------- | ----------- |
+| `llm.allow_mock` | boolean | `false` | global | no | no | Allow explicitly configured test responses in production |
 | `llm.api_key` | string | `""` | tenant | yes | no | Primary LLM API key |
+| `llm.connection_policy` | json | `{}` | tenant | no | no | Allowed named AI connections and required workspace gateway. |
 | `llm.context_1m` | boolean | `false` | tenant | no | no | Enable 1M context window where supported |
+| `llm.cost_center` | string | `""` | tenant | no | no | Workspace cost center sent to a configured AI gateway. |
 | `llm.critic.enabled` | boolean | `false` | tenant | no | no | Run the second-stage LLM critic on workflow drafts after every static gate passes |
 | `llm.critic.max_consecutive_rejections` | number | `3` | tenant | no | no | After this many consecutive critic_rejected results in a conversation, skip the critic to avoid an infinite re-author loop |
 | `llm.critic.min_steps` | number | `3` | tenant | no | no | Minimum step count for the critic to run on a draft (drift in recent drafts also triggers a run) |
 | `llm.fallback_model` | string | `""` | tenant | no | no | Fallback model identifier |
 | `llm.fallback_provider` | enum("mock" \| "anthropic" \| "openai" \| "gemini" \| "azure" \| "bedrock" \| "vertex" \| "ai_gateway") | `null` | tenant | no | no | Fallback provider on primary failure |
+| `llm.gateway_headers` | json | `{}` | tenant | no | no | Chargeback headers by AI connection ID. Use {workspace}, {run_id}, {workflow}, {user} or {cost_center} for request metadata. |
 | `llm.model` | string | `""` | tenant | no | no | Primary model identifier |
 | `llm.output_guard` | enum("soft" \| "hard" \| "off") | `"soft"` | global | no | no | LLM output safety mode (soft: rewrite + log, hard: throw, off: bypass — never use in production) |
-| `llm.provider` | enum("mock" \| "anthropic" \| "openai" \| "gemini" \| "azure" \| "bedrock" \| "vertex" \| "ai_gateway") | `"mock"` | tenant | no | no | Primary LLM provider |
+| `llm.provider` | enum("mock" \| "anthropic" \| "openai" \| "gemini" \| "azure" \| "bedrock" \| "vertex" \| "ai_gateway") | `null` | tenant | no | no | Primary LLM provider; null selects a single configured provider |
 | `llm.providers.ai_gateway.api_key` | string | `""` | global | yes | no |  |
 | `llm.providers.ai_gateway.model` | string | `""` | global | no | no |  |
 | `llm.providers.anthropic.api_key` | string | `""` | tenant | yes | no | API key for this provider |
@@ -8933,6 +9078,8 @@ Chat platform integrations
 | `platform.slack.client_id` | string | `""` | global | no | yes |  |
 | `platform.slack.client_secret` | string | `""` | global | yes | yes |  |
 | `platform.slack.signing_secret` | string | `""` | global | yes | yes |  |
+| `platform.telegram.mode` | enum("polling" \| "webhook") | `"polling"` | global | no | yes | Telegram transport mode. Bot tokens remain in the tenant Vault. |
+| `platform.telegram.webhook_url` | string | `""` | global | no | yes | Public callback URL when mode is webhook; no credential is stored here. |
 
 ## storage
 Object storage
@@ -9078,8 +9225,8 @@ subkit REPL notification preferences
 | ---- | ---- | ------- | ----- | --------- | --------------- | ----------- |
 | `notifications.inbox.retention_days` | number | `30` | global | no | no | Days a notification inbox task survives before the retention sweep deletes it. |
 | `notifications.push.enabled` | boolean | `false` | tenant | no | no | OS push notifications for long-running execution completion. |
-| `notifications.push.quietHoursEnd` | string | `"07:00"` | tenant | no | no | Quiet-hours window end (HH:MM, local TZ). Empty disables the window. |
-| `notifications.push.quietHoursStart` | string | `"22:00"` | tenant | no | no | Quiet-hours window start (HH:MM, local TZ). Empty disables the window. |
+| `notifications.push.quietHoursEnd` | string | `"07:00"` | tenant | no | no | Default end of quiet hours (HH:MM) until a person chooses a schedule. Empty disables the default window. |
+| `notifications.push.quietHoursStart` | string | `"22:00"` | tenant | no | no | Default start of quiet hours (HH:MM) until a person chooses a schedule. Empty disables the default window. |
 | `notifications.push.thresholdSec` | number | `30` | tenant | no | no | Minimum elapsed turn seconds before a notification fires. |
 
 ## connectors
@@ -9087,6 +9234,17 @@ Per-connector tunables. Each sub-section is owned by one connector template.
 
 | path | type | default | scope | sensitive | requiresRestart | description |
 | ---- | ---- | ------- | ----- | --------- | --------------- | ----------- |
+| `connectors.cloud_broker.enabled` | boolean | `false` | global | no | yes |  |
+| `connectors.cloud_broker.provider_secrets.github` | string | `""` | global | yes | yes |  |
+| `connectors.cloud_broker.provider_secrets.hubspot` | string | `""` | global | yes | yes |  |
+| `connectors.cloud_broker.provider_secrets.linear` | string | `""` | global | yes | yes |  |
+| `connectors.cloud_broker.provider_secrets.notion` | string | `""` | global | yes | yes |  |
+| `connectors.cloud_broker.provider_secrets.slack` | string | `""` | global | yes | yes |  |
+| `connectors.cloud_broker.providers.github` | json | `—` | global | no | yes |  |
+| `connectors.cloud_broker.providers.hubspot` | json | `—` | global | no | yes |  |
+| `connectors.cloud_broker.providers.linear` | json | `—` | global | no | yes |  |
+| `connectors.cloud_broker.providers.notion` | json | `—` | global | no | yes |  |
+| `connectors.cloud_broker.providers.slack` | json | `—` | global | no | yes |  |
 | `connectors.http.max_response_bytes` | number | `104857600` | tenant | no | no | Max bytes read from a single HTTP/GraphQL connector response before it is rejected as response_too_large. OOM guard; generous default (100 MB). |
 | `connectors.local_servers` | enum("allow" \| "deny") | `"allow"` | global | no | no | Lets connectors whose own address is local (localhost, any 127.x.x.x address, ::1, host.docker.internal) reach that address on self-hosted workspaces. Hosted self-service workspaces are always denied. |
 | `connectors.mcp.per_server_manifest_byte_cap` | number | `30000` | tenant | no | no | Byte cap on one external MCP connector's serialized tool manifest; the heaviest tools are dropped first when exceeded |

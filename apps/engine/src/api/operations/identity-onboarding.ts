@@ -1,5 +1,11 @@
 import { z } from "@hono/zod-openapi";
+import {
+  AI_CONNECTION_KINDS,
+  AI_PROVIDER_PRESETS,
+  AiConnectionBaseUrl,
+} from "@shared/llm-providers.ts";
 import { getConfig } from "../../config/loader.ts";
+import { classifyLocalTarget, isPrivateOrLoopback } from "../../connectors/index.ts";
 import type { Db } from "../../db/client.ts";
 import {
   admitRegistrationProbe,
@@ -11,6 +17,13 @@ import {
 } from "../../identity/registration.ts";
 import { completeHostedRegistration } from "../../identity/self-service.ts";
 import { SelfServiceIdentityError } from "../../identity/tenant-status.ts";
+import {
+  AiConnectionKeyRejected,
+  AiConnectionModelSelectionRequired,
+  AiConnectionProbeFailed,
+  createVerifiedAiConnection,
+  replaceAiRoleRoute,
+} from "../../llm/index.ts";
 import { workspaceAiAccess } from "../../llm/runtime/workspace-access.ts";
 import { logger } from "../../logging/index.ts";
 import { RuntimeConfigPendingError } from "../../runtime-config/contracts.ts";
@@ -23,6 +36,14 @@ import {
   WorkspaceLlmModelSchema,
   WorkspaceLlmProviderSchema,
 } from "./workspace-ai-access.ts";
+
+const HostedConnectionKindSchema = z.enum(
+  AI_CONNECTION_KINDS.filter((kind) =>
+    ["anthropic", "openai", "gemini", "openai_compatible", "anthropic_compatible"].includes(kind),
+  ),
+);
+
+const HostedPresetSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 export const PendingRegistrationSchema = z
   .object({
@@ -41,12 +62,18 @@ export const CompleteRegistrationBody = z
     display_name: z.string().trim().min(1).max(120),
     workspace_name: z.string().trim().min(1).max(120),
     timezone: z.string().min(1).max(64).describe("IANA time zone, e.g. Europe/Berlin"),
-    llm_provider: WorkspaceLlmProviderSchema,
+    llm_provider: HostedConnectionKindSchema.or(WorkspaceLlmProviderSchema),
     llm_api_key: WorkspaceLlmKeySchema.describe(
       "Provider key of the new workspace. It is checked with one live call, stored encrypted and never returned.",
     ),
     llm_model: WorkspaceLlmModelSchema.optional().describe(
       "Model identifier; missing uses the provider's default",
+    ),
+    llm_preset: HostedPresetSchema.optional().describe(
+      "Shared provider catalog entry selected during setup.",
+    ),
+    llm_base_url: AiConnectionBaseUrl.optional().describe(
+      "Public HTTPS base URL for a compatible provider or gateway.",
     ),
   })
   .strict()
@@ -57,6 +84,7 @@ export interface OnboardingRefusal {
   readonly status: 401 | 403 | 422 | 429 | 502 | 503;
   readonly code: string;
   readonly message: string;
+  readonly details?: Record<string, unknown>;
 }
 
 const PENDING_REQUIRED: OnboardingRefusal = {
@@ -125,6 +153,62 @@ const SETUP_UNAVAILABLE: OnboardingRefusal = {
 
 export type SeedWorkspace = (tenant_id: string, db: Db) => Promise<void>;
 
+function directWorkspaceProvider(
+  provider: string,
+): provider is z.infer<typeof WorkspaceLlmProviderSchema> {
+  return ["anthropic", "openai", "gemini", "mock"].includes(provider);
+}
+
+function hostedConnection(body: z.infer<typeof CompleteRegistrationBody>) {
+  if (directWorkspaceProvider(body.llm_provider)) return null;
+  const preset = AI_PROVIDER_PRESETS.find((candidate) => candidate.id === body.llm_preset);
+  if (!preset || preset.group === "local" || preset.kind !== body.llm_provider) return undefined;
+  const baseUrl = body.llm_base_url ?? preset.defaultBaseUrl;
+  if (!baseUrl) return undefined;
+  let target: URL;
+  try {
+    target = new URL(baseUrl);
+  } catch {
+    return undefined;
+  }
+  if (
+    target.protocol !== "https:" ||
+    classifyLocalTarget(target) !== null ||
+    isPrivateOrLoopback(target.hostname)
+  )
+    return undefined;
+  return {
+    name: preset.label,
+    kind: preset.kind,
+    ...(baseUrl ? { base_url: baseUrl } : {}),
+    api_key: body.llm_api_key,
+  };
+}
+
+async function saveHostedConnection(
+  db: Db,
+  tenantId: string,
+  userId: string,
+  input: NonNullable<ReturnType<typeof hostedConnection>>,
+  model?: string,
+) {
+  return db.transaction(async (tx) => {
+    const actor = { tenant_id: tenantId, actor_type: "user" as const, actor_id: userId };
+    const connection = await createVerifiedAiConnection(tx, actor, input, model);
+    if (!connection) throw new AiConnectionProbeFailed("This AI connection already exists.");
+    const selectedModel = connection.last_test_result?.model;
+    if (!selectedModel) throw new Error("The AI connection has no verified model");
+    for (const role of ["chat", "summarize"] as const) {
+      if (
+        (await replaceAiRoleRoute(tx, actor, role, [
+          { connection_id: connection.id, model: selectedModel },
+        ])) !== "saved"
+      )
+        throw new Error("AI connection could not be assigned to the workspace roles");
+    }
+  });
+}
+
 export async function completeOnboarding(
   request: Request,
   body: z.infer<typeof CompleteRegistrationBody>,
@@ -140,6 +224,15 @@ export async function completeOnboarding(
     } satisfies OnboardingRefusal;
   }
   try {
+    const connection = hostedConnection(body);
+    if (connection === undefined) {
+      return {
+        ok: false,
+        status: 422,
+        code: "llm_provider_unavailable",
+        message: "Choose a supported public provider, gateway URL and model.",
+      } satisfies OnboardingRefusal;
+    }
     const proof = await verifyPendingRegistration(request, db);
     const ownedId = await findOwnedWorkspaceId(proof.identity_id, db);
     const keyed =
@@ -158,14 +251,23 @@ export async function completeOnboarding(
           message: "Too many attempts. Sign in again and try once more.",
         } satisfies OnboardingRefusal;
       }
-      const checked = await checkLlmAccess({
-        provider: body.llm_provider,
-        api_key: body.llm_api_key,
-        ...(body.llm_model ? { model: body.llm_model } : {}),
-      });
-      if (!checked.ok) return checked satisfies OnboardingRefusal;
+      if (directWorkspaceProvider(body.llm_provider)) {
+        const checked = await checkLlmAccess({
+          provider: body.llm_provider,
+          api_key: body.llm_api_key,
+          ...(body.llm_model ? { model: body.llm_model } : {}),
+        });
+        if (!checked.ok) return checked satisfies OnboardingRefusal;
+      }
     }
-    const { llm_provider: _provider, llm_api_key: _key, llm_model: _model, ...registration } = body;
+    const {
+      llm_provider: _provider,
+      llm_api_key: _key,
+      llm_model: _model,
+      llm_preset: _preset,
+      llm_base_url: _baseUrl,
+      ...registration
+    } = body;
     const completed = await completeHostedRegistration(
       proof.identity_id,
       registration,
@@ -173,7 +275,7 @@ export async function completeOnboarding(
       db,
     );
     if (completed.created) await seedWorkspace(completed.tenant.id, db);
-    if (!settled) {
+    if (!settled && directWorkspaceProvider(body.llm_provider)) {
       try {
         await storeCheckedLlmAccess(db, {
           tenant_id: completed.tenant.id,
@@ -201,6 +303,44 @@ export async function completeOnboarding(
           message:
             "Your workspace exists, but the API key could not be saved yet. Submit the form again in a moment.",
         } satisfies OnboardingRefusal;
+      }
+    }
+    if (connection && (!settled || proof.consumed)) {
+      try {
+        await saveHostedConnection(
+          db,
+          completed.tenant.id,
+          completed.membership.user_id,
+          connection,
+          body.llm_model,
+        );
+      } catch (error) {
+        if (error instanceof AiConnectionKeyRejected)
+          return {
+            ok: false,
+            status: 422,
+            code: "llm_key_rejected",
+            message: error.message,
+          } satisfies OnboardingRefusal;
+        if (error instanceof AiConnectionModelSelectionRequired)
+          return {
+            ok: false,
+            status: 422,
+            code: "model_selection_required",
+            message: error.manualModel
+              ? "Enter the model ID used by this server."
+              : "Choose a model before continuing.",
+            details: { models: error.models, manual_model: error.manualModel },
+          } satisfies OnboardingRefusal;
+        if (error instanceof AiConnectionProbeFailed)
+          return {
+            ok: false,
+            status: 422,
+            code: "llm_provider_unreachable",
+            message:
+              "The provider did not accept this connection. Check the URL, model and API key.",
+          } satisfies OnboardingRefusal;
+        throw error;
       }
     }
     const redirectTo = await finishPendingRegistration(proof, db);

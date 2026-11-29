@@ -12,7 +12,6 @@ import {
   cacheReadUsage,
   composingLabel,
   documentAnalysisSummary,
-  fallsBack,
   hasBoundSavedWorkflow,
   hasBoundSavedWorkflowTarget,
   hasPersistedWorkflow,
@@ -370,23 +369,6 @@ describe("timeouts", () => {
       100,
     );
     expect(streamErrorTimeoutBudget({ ...base, phase: "chunk", reportedBudget: null })).toBeNull();
-  });
-});
-
-describe("fallback verdict", () => {
-  test("falls back only to a different model that accepts the error", () => {
-    let asked = 0;
-    const eligible = (answer: boolean) => () => {
-      asked += 1;
-      return answer;
-    };
-    expect(fallsBack({ fallbackModel: "b", seedModel: "a", eligible: eligible(true) })).toBe(true);
-    expect(fallsBack({ fallbackModel: "b", seedModel: "a", eligible: eligible(false) })).toBe(
-      false,
-    );
-    expect(asked).toBe(2);
-    expect(fallsBack({ fallbackModel: "a", seedModel: "a", eligible: eligible(true) })).toBe(false);
-    expect(asked).toBe(2);
   });
 });
 

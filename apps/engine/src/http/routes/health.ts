@@ -1,6 +1,8 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { createRoute, z } from "@hono/zod-openapi";
+import { LLM_SETUP_STATUSES } from "@shared/llm-providers.ts";
 import type { Db } from "../../db/client.ts";
+import { validateProviderSetup } from "../../llm/index.ts";
 import { pingDatabase } from "../../operator/db-ping.ts";
 import { getHealthState } from "../health-state.ts";
 import type { AppEnv } from "../openapi.ts";
@@ -52,6 +54,7 @@ export const ReadyResponse = z
           ),
       })
       .strict(),
+    llm: z.enum(LLM_SETUP_STATUSES).describe("Configured AI access on the engine; informational"),
     failing: z
       .array(z.enum(["lifecycle", "database"]))
       .describe("The checks that keep the engine from being ready; empty when ready"),
@@ -95,6 +98,7 @@ export function readiness(input: {
   draining: boolean;
   schemaDrift: boolean;
   version: string;
+  llm?: (typeof LLM_SETUP_STATUSES)[number];
 }): { body: ReadySnapshot; status: 200 | 503 } {
   const checks = {
     lifecycle: input.draining ? ("fail" as const) : ("pass" as const),
@@ -108,6 +112,7 @@ export function readiness(input: {
       service: "subkit",
       version: input.version,
       checks,
+      llm: input.llm ?? "unconfigured",
       failing,
     },
     status: failing.length === 0 ? 200 : 503,
@@ -129,6 +134,7 @@ async function readinessSnapshot(db: Db): Promise<{ body: ReadySnapshot; status:
     draining: state.draining,
     schemaDrift: state.schema_drift,
     version: OPENAPI_INFO.version,
+    llm: validateProviderSetup().status,
   });
 }
 

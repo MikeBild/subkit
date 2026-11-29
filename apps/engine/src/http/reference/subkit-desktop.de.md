@@ -31,14 +31,14 @@ Den Unterschied zur installierten Web-App zeigt die Tabelle in „Cockpit als Ap
 
 ### Was du brauchst
 
-- Einen Mac mit Apple Silicon ab macOS 13. Macs mit Intel-Prozessor und Linux werden nicht unterstützt. Die App für Windows folgt.
+- Einen Mac mit Apple-Chip ab macOS 13 oder einen x64-PC mit Windows 10 oder 11.
 - Für einen Server: einen SubKit-Server ab Version @@DESKTOP_MIN_SERVER_VERSION@@. Seine Adresse muss über `https://` erreichbar sein; nur `localhost` darf `http://` nutzen.
 - Ein Konto, mit dem du dich im Browser am Cockpit anmelden kannst, einen Einladungslink aus deiner Einladungs-Mail oder ein neues Konto für einen eigenen Arbeitsbereich.
 - Für einen Arbeitsbereich nur auf deinem Mac: keinen Server, aber einen API-Schlüssel von Anthropic, OpenAI oder Google Gemini oder einen Modell-Server auf deinem Mac.
 
 ### Installieren
 
-SubKit Desktop ist eine signierte DMG-Datei für Macs mit Apple Silicon.
+Auf einem Mac mit Apple-Chip verwendest du die signierte DMG-Datei.
 
 1. Lade [SubKit für Mac](https://github.com/MikeBild/subkit/releases/latest/download/subkit-desktop-mac-arm64.dmg) herunter.
 2. Öffne die DMG-Datei.
@@ -49,7 +49,7 @@ SubKit Desktop ist eine signierte DMG-Datei für Macs mit Apple Silicon.
 
 Die App aktualisiert sich selbst. Du lädst sie also nur einmal herunter.
 
-Die App für Windows folgt.
+Unter Windows lädst du [SubKit für Windows](https://github.com/MikeBild/subkit/releases/latest/download/subkit-desktop-win-x64.exe) herunter, führst das Installationsprogramm aus und meldest dich nach dem Start im Browser an.
 
 ### Willkommen und Einladungslink
 
@@ -121,7 +121,7 @@ Ruhezeiten stellst du in der App ein:
 2. Schalte **Ruhezeiten** ein und gib **Von** und **Bis** an. Vorbelegt sind 22:00 und 07:00 Uhr.
 3. Schalte bei Bedarf **Beim Anmelden am Computer starten** ein und wähle unter **Sprache** Deutsch, Englisch oder **Wie das System**.
 
-In den Ruhezeiten und während einer Pause zählt SubKit weiter, zeigt aber keine Benachrichtigungen. Im Menü steht dann zum Beispiel „Ruhezeit bis 07:00 Uhr“. Die Ruhezeiten gelten nach der Uhr deines Macs.
+In den Ruhezeiten und während einer Pause zählt SubKit weiter, zeigt aber keine Benachrichtigungen. Im Menü steht dann zum Beispiel „Ruhezeit bis 07:00 Uhr“. Die Zeiten richten sich nach deiner persönlichen Zeitzone im Arbeitsbereich. Fehlt sie, verwendet SubKit die Zeitzone des Arbeitsbereichs.
 
 ### Schnellnotiz
 
@@ -236,8 +236,10 @@ Mit **Nur auf diesem Mac** betreibt SubKit Datenbank und Engine auf deinem Mac, 
 1. Wähle in „Server verbinden“ **Nur auf diesem Mac**.
 2. **Datenordner**: Behalte den vorgeschlagenen Ordner oder wähle **Anderen Ordner wählen …**. Der Ordner muss auf diesem Mac liegen und darf nicht synchronisiert werden, also zum Beispiel nicht in iCloud Drive.
 3. **Du**: Gib **Dein Name** ein.
-4. **KI-Zugang**: Wähle einen **Anbieter** (Anthropic, OpenAI oder Google Gemini) und gib seinen **API-Schlüssel** ein, oder wähle **Lokaler Modell-Server** und gib seine Adresse ein, zum Beispiel `http://localhost:11434`. Der Schlüssel wird verschlüsselt in deinem lokalen Arbeitsbereich gespeichert. **Später einrichten** überspringt den Schritt; Workflows ohne KI laufen trotzdem.
+4. **KI-Zugang**: Wähle einen **Anbieter** (Anthropic, OpenAI oder Google Gemini) und gib seinen **API-Schlüssel** ein, oder wähle **Lokaler Modell-Server** und wähle einen der gefundenen Server. Hat er mehrere Modelle, wähle das gewünschte Chatmodell. Unter **Adresse** kannst du auch einen anderen lokalen Server eintragen. Der Schlüssel wird verschlüsselt in deinem lokalen Arbeitsbereich gespeichert. **Später einrichten** überspringt den Schritt; Workflows ohne KI laufen trotzdem.
 5. **Einrichten**: SubKit startet Datenbank, Engine und Arbeitsbereich. Dann öffnet sich das Cockpit.
+
+Wenn du in der Desktop-Einrichtung vom lokalen Modell zu OpenAI wechselst, prüft SubKit den Schlüssel direkt bei OpenAI. Sobald die Prüfung gelingt, speichert dein Arbeitsbereich den neuen Zugang. Bei einer Ablehnung bleibt die frühere Auswahl aktiv.
 
 Der lokale Arbeitsbereich läuft, solange die App offen und der Mac wach ist.
 
@@ -249,7 +251,9 @@ Unter **Einstellungen …** › **Lokaler Arbeitsbereich** findest du:
 - **Auf einen Server umziehen**: Exportiert den Arbeitsbereich als Bundle und importiert ihn in deinen Server-Arbeitsbereich (siehe unten).
 - **Alle lokalen Daten entfernen**: Stoppt die Engine, legt die Daten in den Papierkorb und vergisst die Schlüssel. Workflows, Runs und Sicherungen auf diesem Mac sind danach weg.
 
-Ein Modell auf einem lokalen Modell-Server muss Werkzeuge aufrufen können. Kann es das nicht, liest du „Modell kann keine Werkzeuge aufrufen“: Chat und Aufgaben funktionieren damit nicht, Workflows laufen weiter. Wähle im Cockpit unter **Einstellungen** › **KI-Assistent** ein anderes Modell oder einen Anbieter-Schlüssel.
+Bei der Einrichtung prüft SubKit, ob ein Modell auf der angegebenen Adresse eine Chatantwort liefert. Ist der Server offline, die Modellliste leer oder die Chatprüfung fehlgeschlagen, bleibt das Formular geöffnet. Bei der nächsten Anmeldung prüft SubKit das gespeicherte Modell erneut.
+
+Mit einem Modell ohne Werkzeugaufrufe kannst du im Cockpit chatten und Texte zusammenfassen. Für Aktionen im Chat und für Workflow-Entwürfe wähle unter **Einstellungen** › **KI-Assistent** ein Modell mit Werkzeugaufrufen.
 
 #### Auf einen Server umziehen
 
@@ -313,12 +317,11 @@ Verlangt der Server eine neuere App, liest du das beim Verbinden. Aktualisiere d
 
 - **Benachrichtigungen kommen nur, solange die App läuft.** Nach **SubKit beenden** meldet sie nichts mehr. Für Benachrichtigungen ohne laufende App nutze den Push der Web-App.
 - **Was in Ruhezeiten oder einer Pause neu war, wird später nicht nachgemeldet.** Du siehst es an der Zahl am Symbol und in der Liste **Braucht dich**.
-- **Die Ruhezeiten der App sind eigene.** Die Wahl unter **Einstellungen › Einrichtung** im Cockpit gilt für Push im Browser, nicht für die App.
+- **Dein Zeitplan gehört zum Arbeitsbereich.** Desktop und Cockpit verwenden denselben persönlichen Zeitplan. Eine Änderung der Uhrzeiten in Desktop behält deine ausgewählten Wochentage bei. Wochentage und Tageszusammenfassungen stellst du im Cockpit ein. Bei älteren Servern ohne persönliche Benachrichtigungseinstellungen gelten die lokalen Ruhezeiten.
 - **Die App meldet die Punkte des geöffneten Profils.** Andere Server melden sich erst, wenn du zu ihnen wechselst.
 - **Lokale Schritte laufen nur, solange die App offen und der Mac wach ist.** Ein Run, der den Mac braucht, wartet auf ihn und sagt „Ein Run wartet, bis sein Gerät online ist.“
 - **Browser- und App-Schritte laufen nur für die Person des Macs.** Aus ihrem Chat oder ihrer Aufgabe, aus einem Run, den sie startet, oder aus einem Zeitplan, den sie eingerichtet hat.
 - **Geschwärzt werden Passwortfelder und als vertraulich markierte Felder.** Ein Geheimnis, das eine Seite oder App als Klartext zeigt, bleibt im Bildschirmfoto.
-- **SubKit Desktop läuft vorerst nur auf dem Mac.** Die App für Windows folgt.
 
 ### Wenn etwas nicht klappt
 

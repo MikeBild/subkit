@@ -211,13 +211,13 @@ describe("speech service", () => {
 
   test("status asks for preparation only when the local model is the only way", async () => {
     const onlyLocal = service({ keyOwner: async () => null });
-    expect(await onlyLocal.speech.status("t1")).toMatchObject({
+    expect(await onlyLocal.speech.status("t1", request.db)).toMatchObject({
       available: true,
       transcribers: ["local"],
       needs_prepare: true,
     });
     const withCloud = service();
-    expect((await withCloud.speech.status("t1")).needs_prepare).toBe(false);
+    expect((await withCloud.speech.status("t1", request.db)).needs_prepare).toBe(false);
   });
 
   test("parsePreference falls back to auto for unknown values", () => {
@@ -399,7 +399,7 @@ describe("operator key reservation", () => {
     expect(await speech.transcribe(request)).toMatchObject({ transcriber: "local" });
     expect(calls).toEqual(["local"]);
     expect(steps).toEqual([]);
-    expect((await speech.status("t1")).transcribers).toEqual(["local"]);
+    expect((await speech.status("t1", request.db)).transcribers).toEqual(["local"]);
   });
 
   test("an explicit cloud choice also falls back to the local model at the spend limit", async () => {

@@ -2,6 +2,13 @@ import { reportCommandError } from "@cli-core/errors";
 import { type ResolveOptions, resolveProfile } from "../config.ts";
 import { type ClientOptions, EngineClient } from "../engine-client.ts";
 
+export const engineCommandArgs = {
+  "engine-url": { type: "string", description: "Engine base URL" },
+  "api-key": { type: "string", description: "SubKit API key" },
+  profile: { type: "string", description: "Profile name" },
+  json: { type: "boolean", description: "JSON output" },
+} as const;
+
 export function makeClient(
   opts: ResolveOptions & Pick<ClientOptions, "language"> = {},
 ): EngineClient {

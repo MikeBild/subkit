@@ -198,8 +198,14 @@ export function originMatches(itemOrigins: readonly string[], pageOrigin: string
   });
 }
 
+export function cardExpiresAt(month: unknown, year: unknown): Date | null {
+  if (typeof month !== "number" || !Number.isInteger(month) || month < 1 || month > 12) return null;
+  if (typeof year !== "number" || !Number.isInteger(year)) return null;
+  const end = new Date(0);
+  return Number.isFinite(end.setUTCFullYear(year, month, 1)) ? end : null;
+}
+
 export function expiryInFuture(month: number, year: number, now: Date): boolean {
-  if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year)) return false;
-  const current = now.getUTCFullYear() * 12 + now.getUTCMonth();
-  return year * 12 + (month - 1) >= current;
+  const expiry = cardExpiresAt(month, year);
+  return expiry !== null && now < expiry;
 }

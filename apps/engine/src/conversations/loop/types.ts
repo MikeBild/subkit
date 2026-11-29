@@ -1,6 +1,7 @@
 import type { streamText, ToolSet } from "ai";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
+import type { ConnectionQuote } from "../../llm/index.ts";
 import type { toSystemMessages } from "../../llm/runtime/cache-blocks.ts";
 import type { assembleEnhancedPrompt } from "../../llm/runtime/context-assembler.ts";
 import type { resolveModelRoute } from "../../llm/runtime/invoke.ts";
@@ -77,6 +78,7 @@ export interface TurnState {
 }
 
 export interface TurnBase {
+  textOnly?: boolean;
   p: RunLoopParams;
   events: TurnEvent[];
   budget: number;
@@ -135,6 +137,8 @@ export interface TurnEnv extends TurnBase, TurnPalette {
 
 export interface Attempt {
   modelId: string;
+  connection_id?: string | undefined;
+  quote?: ConnectionQuote | null | undefined;
   provider: ModelRoute["provider"];
   resolvedModel: Awaited<ReturnType<typeof resolveLanguageModel>>;
   baselineIndex: number;

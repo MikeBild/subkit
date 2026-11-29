@@ -7,6 +7,7 @@ import {
   ChatPlatformZodEnum,
   linkChatIdentity,
   listChatIdentities,
+  ManualChatPlatform,
   unlinkChatIdentity,
 } from "../../chat/index.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
@@ -32,7 +33,7 @@ const ChatIdentityListResponse = z
 
 const LinkChatIdentitySchema = z
   .object({
-    platform: ChatPlatformZodEnum,
+    platform: ManualChatPlatform,
     workspace_id: z.string().min(1),
     platform_user_id: z.string().min(1),
     user_id: z.string().uuid(),
@@ -52,7 +53,7 @@ function rowToOutput(row: ChatIdentityRow): z.infer<typeof ChatIdentitySchema> {
     id: row.id,
     tenant_id: row.tenant_id,
     user_id: row.user_id,
-    platform: row.platform as "slack" | "teams" | "google_chat",
+    platform: row.platform as "slack" | "teams" | "google_chat" | "telegram",
     workspace_id: row.workspace_id,
     platform_user_id: row.platform_user_id,
     linked_at: row.linked_at.toISOString(),

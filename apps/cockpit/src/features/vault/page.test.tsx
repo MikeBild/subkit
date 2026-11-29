@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import type { OverviewItem } from "@/api/vault";
 import { render } from "@/features/settings/model/settings-fixtures";
 import { groupByKind, type VaultItem } from "@/features/vault/model/vault";
+import { overviewKey, overviewList } from "./model/overview";
 import { VaultActivityList, VaultDetail, VaultEmpty, VaultList, VaultRevealed } from "./page";
 
 function handle(path: string): string {
@@ -72,6 +74,48 @@ describe("vault list", () => {
     expect(html).toContain("Der Tresor ist leer");
     expect(html).toContain(handle("crm-token"));
     expect(html).toContain("Eintrag hinzufügen");
+  });
+});
+
+describe("vault overview", () => {
+  const entry: OverviewItem = {
+    id: "connection",
+    name: "Team account",
+    source: "outbound_connection",
+    kind: "oauth2",
+    scope: "workspace",
+    environment: null,
+    owner_user_id: null,
+    last_used_at: null,
+    expires_at: null,
+    auto_renew: true,
+    last_refreshed_at: null,
+    refresh_failed_at: null,
+    manage_path: "/v1/connections/connection",
+  };
+
+  test("uses the owner's record once and preserves the vault entry when the overview is unavailable", () => {
+    const linked = item({ id: "linked", kind: "connector" });
+    const direct = item();
+    const sources = [entry, { ...entry, source: "vault" as const, id: direct.id }];
+    const view = overviewList([linked, direct], sources, "workspace", "all", "");
+    expect(view.groups.flatMap((group) => group.items)).toEqual([direct]);
+    expect(view.managed).toEqual([entry]);
+    expect([...view.sources].sort()).toEqual(["outbound_connection", "vault"]);
+    expect(overviewList([linked], undefined, "workspace", "all", "").groups[0]?.items).toEqual([
+      linked,
+    ]);
+  });
+
+  test("filters by source and scope before searching and distinguishes instance and workspace settings", () => {
+    const local = { ...entry, source: "ai_setting" as const };
+    const global = { ...local, scope: "instance" as const };
+    expect(overviewKey(local)).not.toEqual(overviewKey(global));
+    const records = [local, global, entry];
+    expect(overviewList([], records, "workspace", "ai_setting", " TEAM ").managed).toEqual([local]);
+    expect(overviewList([], records, "instance", "all", "").managed).toEqual([global]);
+    expect(overviewList([], records, "person", "all", "").managed).toEqual([]);
+    expect(overviewList([], records, "workspace", "ai_setting", "other").managed).toEqual([]);
   });
 });
 

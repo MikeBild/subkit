@@ -1,4 +1,4 @@
-import type { LlmCallLogEntry } from "../llm/index.ts";
+import type { LlmCallLogEntry, RecordedConnectionCost } from "../llm/index.ts";
 import type { SubkitLlmMessage, SubkitLlmUsage } from "../llm/runtime/base-types.ts";
 import { assembleSuggestionPrompt, type RecentMessage } from "../llm/runtime/suggestion-prompt.ts";
 import { logger } from "../logging/index.ts";
@@ -25,6 +25,8 @@ export interface SuggestNextModelInvocation {
 
 export interface SuggestNextModelResult {
   text: string | null;
+  connection_id?: string | undefined;
+  connection_cost?: RecordedConnectionCost | null | undefined;
   usage?: SubkitLlmUsage;
   model?: string;
   latency_ms?: number;
@@ -217,6 +219,8 @@ const suggestUsageEntry = (
     ? { cache_reported: modelResult.usage.cache_reported }
     : {}),
   latency_ms: modelResult.latency_ms ?? 0,
+  connection_id: modelResult.connection_id,
+  connection_cost: modelResult.connection_cost,
   result: "success",
   conversation_id: params.conversation_id,
   actor_type: "system",

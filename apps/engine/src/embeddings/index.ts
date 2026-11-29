@@ -1,3 +1,9 @@
+export {
+  embedTextsForWorkspace,
+  queryEmbedder,
+  type WorkspaceEmbedder,
+  workspaceEmbedder,
+} from "./adapters/workspace-provider.ts";
 export { backfillEmbeddings } from "./backfill.ts";
 export {
   cosineSimilarity,

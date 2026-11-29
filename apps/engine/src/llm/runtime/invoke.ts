@@ -1,3 +1,4 @@
+import type { AiModelRole } from "@shared/llm-providers.ts";
 import type { LanguageModel } from "ai";
 import { and, eq } from "drizzle-orm";
 import type { ZodType } from "zod";
@@ -24,24 +25,34 @@ import {
   recordUsage,
   usageAttribution,
 } from "../accounting/index.ts";
-import { LlmGenerationAborted, LlmProviderError, LlmSpendLimitReached } from "../errors.ts";
+import {
+  LlmAccessMissing,
+  LlmContextTooLarge,
+  LlmGenerationAborted,
+  LlmProviderError,
+  LlmSpendLimitReached,
+} from "../errors.ts";
 import { getMockProvider, type MockResult } from "../mock-provider.ts";
+import { unqualifyModelId } from "../model-catalog-view.ts";
 import { llmProviderErrorKind, shouldFallBack, usageResultOf } from "../provider-errors.ts";
-import type { LlmFlow, LlmProviderKind, ModelRoute, UserTurn } from "../types.ts";
-import { AiSdkModel } from "./ai-sdk-model.ts";
+import type { LlmFlow, LlmProviderKind, ModelRoute, ModelRouteTarget, UserTurn } from "../types.ts";
+import { AiSdkModel, type ModelAttemptFailure } from "./ai-sdk-model.ts";
 import type { SubkitLlmAnsweredBy, SubkitLlmMessage } from "./base-types.ts";
 import { promptCacheSupported, toSystemMessages } from "./cache-blocks.ts";
 import { type AssembledContext, assembleContext } from "./context-assembler.ts";
 import { maybeWrapForDevtools } from "./devtools-wrap.ts";
 import {
+  assertMockProviderAllowed,
   detectConfiguredProvider,
   initializeModel,
   type ModelInitOptions,
   missingModelError,
   modelForProvider,
   readLlmSetting,
+  validateProviderSetup,
   withToolInputExamples,
 } from "./model-init.ts";
+import { namedModelRoute, routeForTargets } from "./role-route.ts";
 import { safeParseJson } from "./safe-json.ts";
 
 export async function resolveLanguageModel(
@@ -50,7 +61,7 @@ export async function resolveLanguageModel(
   tenantId?: string,
   exec?: Executor,
 ): Promise<LanguageModel | string> {
-  const bare = modelId.includes(":") ? modelId.slice(modelId.indexOf(":") + 1) : modelId;
+  const bare = unqualifyModelId(modelId);
   const initOptions: ModelInitOptions = {
     providerOverride: provider,
     defaultModel: bare,
@@ -69,6 +80,7 @@ function zodToJson(schema: ZodType): Record<string, unknown> {
 }
 
 interface GlobalLlmStatus {
+  status: ReturnType<typeof validateProviderSetup>["status"];
   provider_env: string | null;
   inferred_provider: LlmProviderKind | "unconfigured";
   fallback_provider_env: string | null;
@@ -93,7 +105,8 @@ interface GlobalLlmStatus {
 
 export function globalLlmStatus(): GlobalLlmStatus {
   const cfg = getConfig().llm;
-  const inferred = detectConfiguredProvider();
+  const setup = validateProviderSetup();
+  const inferred = setup.detected;
   const fallbackInferred = detectConfiguredProvider({ providerEnvVar: "LLM_FALLBACK_PROVIDER" });
   const summarizeProviderEnvVar = cfg.summarize_provider
     ? "SUMMARIZE_LLM_PROVIDER"
@@ -102,17 +115,19 @@ export function globalLlmStatus(): GlobalLlmStatus {
   const providers = cfg.providers;
   const bedrock = providers.bedrock;
   const vertex = providers.vertex;
-  const primaryProvider = inferred === "unconfigured" ? "gateway" : inferred;
-  const fallbackProvider = fallbackInferred === "unconfigured" ? primaryProvider : fallbackInferred;
-  const defaultPrimary = modelForProvider(primaryProvider, cfg.model, "primary") ?? "";
+  const fallbackProvider = fallbackInferred === "unconfigured" ? inferred : fallbackInferred;
+  const defaultPrimary = modelForProvider(inferred, cfg.model, "primary") ?? "";
   const defaultFallback =
     modelForProvider(fallbackProvider, cfg.fallback_model, "fallback") ??
-    (fallbackProvider === primaryProvider ? defaultPrimary : "");
+    (fallbackProvider === inferred ? defaultPrimary : "");
   const configurationError =
     inferred !== "unconfigured" && inferred !== "gateway" && inferred !== "mock" && !defaultPrimary
       ? missingModelError(inferred).message
-      : null;
+      : setup.ok
+        ? null
+        : setup.message;
   return {
+    status: setup.status,
     provider_env: cfg.provider || null,
     inferred_provider: inferred,
     fallback_provider_env: cfg.fallback_provider ?? null,
@@ -136,9 +151,17 @@ export function globalLlmStatus(): GlobalLlmStatus {
   };
 }
 
-function currentProvider(tenantId?: string): LlmProviderKind {
-  const detected = detectConfiguredProvider(tenantId ? { tenantId } : {});
-  return detected === "unconfigured" ? "gateway" : detected;
+function currentProvider(tenantId: string, flow?: LlmFlow): LlmProviderKind {
+  const detected = detectConfiguredProvider({ tenantId });
+  if (detected !== "unconfigured") return detected;
+  if (flow) {
+    const override = detectConfiguredProvider({
+      providerEnvVar: `${flowEnvKey(flow)}_LLM_PROVIDER`,
+      tenantId,
+    });
+    if (override !== "unconfigured") return override;
+  }
+  throw new LlmAccessMissing(validateProviderSetup(tenantId).message);
 }
 
 function currentFallbackProvider(
@@ -152,7 +175,27 @@ function currentFallbackProvider(
   return detected === "unconfigured" ? primaryProvider : detected;
 }
 
-export async function resolveModelRoute(tenant_id: string, exec?: Executor): Promise<ModelRoute> {
+const FLOW_MODEL_ROLES: Partial<Record<LlmFlow, AiModelRole>> = {
+  converse: "chat",
+  suggest_next: "chat",
+  generate: "authoring",
+  tool_repair: "authoring",
+  discover: "authoring",
+  workflow_step: "background",
+  extract: "background",
+  catalog_describe: "background",
+  personal_notes: "summarize",
+  repair: "authoring",
+  critic_authoring: "judge",
+  judge: "judge",
+  summarize: "summarize",
+};
+
+export async function resolveModelRoute(
+  tenant_id: string,
+  exec?: Executor,
+  flow?: LlmFlow,
+): Promise<ModelRoute> {
   const db = exec ?? getDb();
 
   const tenantRows = await db
@@ -161,6 +204,11 @@ export async function resolveModelRoute(tenant_id: string, exec?: Executor): Pro
     .where(and(eq(tenants.id, tenant_id)))
     .limit(1);
   const tenant = tenantRows[0];
+  const role = flow && FLOW_MODEL_ROLES[flow];
+  if (tenant && role) {
+    const assigned = await namedModelRoute(db, tenant_id, role);
+    if (assigned) return assigned;
+  }
 
   let cfgModel: string | undefined;
   let cfgFallback: string | undefined;
@@ -169,7 +217,7 @@ export async function resolveModelRoute(tenant_id: string, exec?: Executor): Pro
     if (cfg.model) cfgModel = cfg.model;
     if (cfg.fallback_model) cfgFallback = cfg.fallback_model;
   } catch {}
-  const provider = currentProvider(tenant_id);
+  const provider = currentProvider(tenant_id, flow);
   const fallback_provider = currentFallbackProvider(provider, tenant_id);
   const primary =
     modelForProvider(provider, tenant?.llm_primary || cfgModel, "primary", tenant_id) ?? "";
@@ -198,7 +246,7 @@ function flowEnvKey(flow: LlmFlow): string {
 const ELEVATED_FLOWS: ReadonlySet<LlmFlow> = new Set(["judge", "generate"]);
 
 export function applyFlowModelElevation(route: ModelRoute, flow: LlmFlow): ModelRoute {
-  if (!ELEVATED_FLOWS.has(flow)) return route;
+  if (route.targets || !ELEVATED_FLOWS.has(flow)) return route;
   if (!route.fallback || route.fallback === route.primary) return route;
   return {
     ...route,
@@ -211,6 +259,7 @@ export function applyFlowModelElevation(route: ModelRoute, flow: LlmFlow): Model
 }
 
 export function applyFlowEnvOverrides(route: ModelRoute, flow: LlmFlow): ModelRoute {
+  if (route.targets) return route;
   const key = flowEnvKey(flow);
   const providerEnvVar = `${key}_LLM_PROVIDER`;
   const modelEnvVar = `${key}_MODEL`;
@@ -295,7 +344,7 @@ async function invokeInner<T = unknown>(
   invokeFields: Record<string, unknown>,
 ): Promise<InvokeResult<T>> {
   const db = exec ?? getDb();
-  const base_route = params.route ?? (await resolveModelRoute(params.tenant_id, db));
+  const base_route = params.route ?? (await resolveModelRoute(params.tenant_id, db, params.flow));
   const route = applyFlowEnvOverrides(
     applyFlowModelElevation(base_route, params.flow),
     params.flow,
@@ -326,12 +375,12 @@ async function invokeInner<T = unknown>(
   if (params.prior_failures) assembleParams.prior_failures = params.prior_failures;
   if (params.user_memory !== undefined) assembleParams.user_memory = params.user_memory;
   if (params.system !== undefined) assembleParams.system = params.system;
-  const assembled = await instrument({
+  const { assembled, eligible } = await instrument({
     module: "llm",
     action: "context.assemble",
     memory: true,
     fields: { flow: params.flow },
-    fn: () => assembleContext(assembleParams, db),
+    fn: () => assembleForRoute(assembleParams, route, db),
   });
 
   const actor = actorFields(params.principal);
@@ -351,7 +400,7 @@ async function invokeInner<T = unknown>(
         {
           tenant_id: params.tenant_id,
           flow: params.flow,
-          model: route.primary,
+          model: eligible.primary,
           prompt_tokens: assembled.prompt.token_counts.total,
           completion_tokens: 0,
           latency_ms: 0,
@@ -370,9 +419,35 @@ async function invokeInner<T = unknown>(
   const result =
     route.provider === "mock"
       ? await dispatchMock<T>(params, route, assembled, start, db)
-      : await dispatchReal<T>(params, route, assembled, start, db);
+      : await dispatchReal<T>(params, eligible, assembled, start, db, route);
   invokeFields.model = result.model_used;
   return result;
+}
+
+async function assembleForRoute(
+  input: Parameters<typeof assembleContext>[0],
+  route: ModelRoute,
+  db: Executor,
+) {
+  let eligible = route;
+  for (;;) {
+    const cap = Math.min(eligible.context_cap, contextCapFor(eligible.primary));
+    try {
+      const assembled = await assembleContext(
+        { ...input, model: eligible.primary, max_tokens: cap },
+        db,
+      );
+      return { assembled, eligible };
+    } catch (error) {
+      if (!(error instanceof LlmContextTooLarge) || !eligible.targets) throw error;
+      const larger = eligible.targets.filter(
+        (target) => Math.min(target.context_cap ?? Infinity, contextCapFor(target.model)) > cap,
+      );
+      const next = routeForTargets(route.tenant_id, larger);
+      if (!next || larger.length === eligible.targets.length) throw error;
+      eligible = next;
+    }
+  }
 }
 
 async function dispatchMock<T>(
@@ -382,6 +457,7 @@ async function dispatchMock<T>(
   start: number,
   db: Executor,
 ): Promise<InvokeResult<T>> {
+  assertMockProviderAllowed();
   const mock = getMockProvider();
   const flatSystem = [assembled.blocks.stable, assembled.blocks.volatile]
     .filter((s) => s.length > 0)
@@ -509,12 +585,35 @@ async function dispatchMock<T>(
   };
 }
 
+export function sdkModelForRoute(
+  db: Executor | undefined,
+  route: ModelRoute,
+  primary = route.primary,
+  onAttemptFailure?: ModelAttemptFailure,
+) {
+  const select = (target: ModelRouteTarget): ModelInitOptions => ({
+    ...(db ? { exec: db } : {}),
+    tenantId: route.tenant_id,
+    providerOverride: target.provider,
+    modelOverride: target.model,
+    defaultModel: target.model,
+    ...(target.connection_id ? { connectionId: target.connection_id } : {}),
+  });
+  const [first, ...rest] = route.targets ?? [
+    { model: primary, provider: route.provider },
+    { model: route.fallback, provider: route.fallback_provider },
+  ];
+  if (!first) throw new LlmAccessMissing();
+  return new AiSdkModel({ ...select(first), fallback: rest.map(select), onAttemptFailure });
+}
+
 async function dispatchReal<T>(
   params: InvokeParams<T>,
   route: ModelRoute,
   assembled: AssembledContext,
   start: number,
   db: Executor,
+  requestedRoute: ModelRoute,
 ): Promise<InvokeResult<T>> {
   const systemMessages = toSystemMessages(assembled.blocks, {
     enabled: promptCacheSupported(route.provider, route.primary),
@@ -527,27 +626,55 @@ async function dispatchReal<T>(
 
   const messages: SubkitLlmMessage[] = [...systemMessages, ...userMessages];
 
-  const model = new AiSdkModel({
-    exec: db,
-    tenantId: params.tenant_id,
-    providerOverride: route.provider,
-    defaultModel: route.primary,
-    modelOverride: route.primary,
-    fallback: {
-      exec: db,
-      tenantId: params.tenant_id,
-      providerOverride: route.fallback_provider,
-      defaultModel: route.fallback,
-      modelOverride: route.fallback,
-    },
-  });
-
   const telemetryMeta = {
     tenant_id: params.tenant_id,
     flow: params.flow,
     ...(params.telemetry_metadata ?? {}),
   };
 
+  let terminalFailureRecorded = false;
+  const recordFailure = async (
+    model: string,
+    connectionId: string | undefined,
+    error: unknown,
+    latency: number,
+    metered?: Parameters<ModelAttemptFailure>[3],
+  ) => {
+    await recordUsage(
+      {
+        tenant_id: params.tenant_id,
+        flow: params.flow,
+        model,
+        connection_id: connectionId,
+        connection_cost: metered?.connection_cost,
+        prompt_tokens: metered?.usage.input_tokens ?? assembled.prompt.token_counts.total,
+        completion_tokens: metered?.usage.output_tokens ?? 0,
+        cache_read_tokens: metered?.usage.cache_read_tokens ?? 0,
+        cache_creation_tokens: metered?.usage.cache_creation_tokens ?? 0,
+        latency_ms: latency,
+        result: usageResultOf(error),
+        error: error instanceof Error ? error.message : String(error),
+        ...actorFields(params.principal),
+        ...usageAttribution(telemetryMeta),
+      },
+      db,
+    );
+  };
+  const model = sdkModelForRoute(
+    db,
+    route,
+    route.primary,
+    async (target, error, terminal, metered) => {
+      await recordFailure(
+        target.modelId,
+        target.connectionId,
+        error,
+        terminal ? Date.now() - start : 0,
+        metered,
+      );
+      terminalFailureRecorded = terminal;
+    },
+  );
   let text = "";
   let object: T | undefined;
   let usage = {
@@ -600,47 +727,25 @@ async function dispatchReal<T>(
     }
   } catch (err) {
     const mapped = mapProviderError(err);
-    const latency = Date.now() - start;
-    await recordUsage(
-      {
-        tenant_id: params.tenant_id,
-        flow: params.flow,
-        model: route.primary,
-        prompt_tokens: assembled.prompt.token_counts.total,
-        completion_tokens: 0,
-        latency_ms: latency,
-        result: usageResultOf(err),
-        error: mapped.message,
-        ...actorFields(params.principal),
-        ...usageAttribution(telemetryMeta),
-      },
-      db,
-    );
+    if (!terminalFailureRecorded)
+      await recordFailure(
+        answeredBy.model_used,
+        answeredBy.connection_id ?? route.targets?.[0]?.connection_id,
+        err,
+        Date.now() - start,
+        { usage, connection_cost: answeredBy.connection_cost },
+      );
     throw mapped;
   }
 
   const latency = Date.now() - start;
   const modelUsed = answeredBy.model_used;
-  const fell_back = answeredBy.fell_back;
-  const providerUsed = fell_back ? route.fallback_provider : route.provider;
-
-  if (fell_back) {
-    await recordUsage(
-      {
-        tenant_id: params.tenant_id,
-        flow: params.flow,
-        model: route.primary,
-        prompt_tokens: assembled.prompt.token_counts.total,
-        completion_tokens: 0,
-        latency_ms: 0,
-        result: "error",
-        error: answeredBy.primary_error ?? "primary refused; answered by the fallback",
-        ...actorFields(params.principal),
-        ...usageAttribution(telemetryMeta),
-      },
-      db,
-    );
-  }
+  const fell_back =
+    answeredBy.fell_back ||
+    requestedRoute.primary !== route.primary ||
+    requestedRoute.targets?.[0]?.connection_id !== route.targets?.[0]?.connection_id;
+  const providerUsed =
+    answeredBy.provider_used ?? (answeredBy.fell_back ? route.fallback_provider : route.provider);
 
   await account(
     {
@@ -648,6 +753,8 @@ async function dispatchReal<T>(
       metadata: telemetryMeta,
       model: modelUsed,
       usage,
+      connection_id: answeredBy.connection_id,
+      connection_cost: answeredBy.connection_cost,
       latency_ms: latency,
       result: "success",
       estimated_prompt_tokens: assembled.prompt.token_counts.total,
@@ -702,7 +809,7 @@ async function dispatchReal<T>(
     text,
     model_used: modelUsed,
     fell_back,
-    route,
+    route: requestedRoute,
     assembled,
     usage,
   };

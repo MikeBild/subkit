@@ -1,12 +1,16 @@
-import { findTemplateAliasMatches } from "../connectors/template-resolver.ts";
-import type { ConnectorTemplate } from "../connectors/templates.ts";
-import { loadBuiltinTemplates } from "../connectors/templates.ts";
-import type { DriverName } from "../connectors/types.ts";
+import {
+  type ConnectorTemplate,
+  type DriverName,
+  findTemplateAliasMatches,
+  loadBuiltinTemplates,
+} from "../connectors/index.ts";
+import type { Executor } from "../db/index.ts";
 import {
   cosineSimilarity,
   EMBEDDING_MODEL,
   embeddingsAvailable,
   embedTexts,
+  workspaceEmbedder,
 } from "../embeddings/index.ts";
 import {
   normalizeForExactMatch,
@@ -20,11 +24,15 @@ export function templateEmbeddingText(t: ConnectorTemplate): string {
 }
 
 export interface HybridEmbedder {
+  model?: string;
+  cacheKey?: string;
   available(): Promise<boolean>;
   embed(texts: string[]): Promise<number[][]>;
 }
 
 const localEmbedder: HybridEmbedder = {
+  model: EMBEDDING_MODEL,
+  cacheKey: "local",
   available: embeddingsAvailable,
   embed: embedTexts,
 };
@@ -37,7 +45,8 @@ async function embedTemplates(
   cache: boolean,
 ): Promise<number[][]> {
   if (!cache) return embedder.embed(texts);
-  const key = (t: string): string => `${EMBEDDING_MODEL} ${t}`;
+  const key = (t: string): string =>
+    `${embedder.cacheKey ?? "uncached"} ${embedder.model ?? EMBEDDING_MODEL} ${t}`;
   const missing = texts.filter((t) => !templateVectorCache.has(key(t)));
   if (missing.length > 0) {
     const vecs = await embedder.embed(missing);
@@ -56,13 +65,19 @@ export async function suggestConnectorTemplatesHybrid(
     limit: number;
     explicitDriver?: DriverName;
     templates?: ConnectorTemplate[];
+    tenantId?: string;
+    db?: Executor;
   },
   embedder: HybridEmbedder = localEmbedder,
 ): Promise<Array<{ template: ConnectorTemplate; score: number }>> {
   const templates = args.templates ?? loadBuiltinTemplates();
   const lexical = suggestConnectorTemplates(args);
 
-  if (!(await embedder.available())) return lexical.slice(0, args.limit);
+  const activeEmbedder =
+    args.tenantId && args.db && embedder === localEmbedder
+      ? await workspaceEmbedder(args.db, args.tenantId)
+      : embedder;
+  if (!(await activeEmbedder.available())) return lexical.slice(0, args.limit);
 
   const nq = normalizeForExactMatch(args.query);
   const top = lexical[0]?.template;
@@ -73,12 +88,12 @@ export async function suggestConnectorTemplatesHybrid(
       findTemplateAliasMatches(top, nq));
   if (exact) return lexical.slice(0, args.limit);
 
-  const [qVec] = await embedder.embed([args.query]);
+  const [qVec] = await activeEmbedder.embed([args.query]);
   if (!qVec) return lexical.slice(0, args.limit);
   const tplVecs = await embedTemplates(
     templates.map(templateEmbeddingText),
-    embedder,
-    embedder === localEmbedder,
+    activeEmbedder,
+    activeEmbedder.cacheKey !== undefined,
   );
   const ranked = templates
     .map((t, i) => ({ template: t, score: cosineSimilarity(qVec, tplVecs[i] ?? []) }))

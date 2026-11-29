@@ -69,6 +69,7 @@ export async function completeOnboarding(
     workspace_name: string;
     timezone: string;
   } = TEST_WORKSPACE_REGISTRATION,
+  ai = { llm_provider: "mock", llm_api_key: "test-provider-key" },
 ) {
   const pending = await fetch(`${ctx.baseUrl}/v1/identity/onboarding`, {
     headers: { cookie: registrationCookie },
@@ -84,13 +85,12 @@ export async function completeOnboarding(
     },
     body: JSON.stringify({
       ...registration,
-      llm_provider: "mock",
-      llm_api_key: "test-provider-key",
+      ...ai,
     }),
   });
 }
 
-export async function login(subject: string) {
+export async function login(subject: string, ai?: Parameters<typeof completeOnboarding>[2]) {
   const pending = await beginLogin(subject);
   let response = await pending.adapter.finishLogin?.(new Request(pending.callback));
   if (!response) throw new Error("callback missing");
@@ -98,7 +98,7 @@ export async function login(subject: string) {
   if (response.headers.get("location") === "/cockpit/welcome") {
     const registrationCookie = responseCookie(response, "subkit_identity_registration");
     if (!registrationCookie) throw new Error("registration cookie missing");
-    response = await completeOnboarding(registrationCookie);
+    response = await completeOnboarding(registrationCookie, undefined, ai);
     expect(response.status).toBe(200);
   }
   const cookie = responseCookie(response, "subkit_session");
@@ -108,6 +108,51 @@ export async function login(subject: string) {
   );
   if (!payload) throw new Error("session payload missing");
   return { cookie, payload, csrf: await signBrowserCsrf(payload) };
+}
+
+export function browserHeaders(session: Awaited<ReturnType<typeof login>>) {
+  return {
+    cookie: session.cookie,
+    "x-subkit-tenant": session.payload.tenant_id,
+    "x-subkit-csrf": session.csrf,
+    "content-type": "application/json",
+  };
+}
+
+export async function inviteInto(owner: Awaited<ReturnType<typeof login>>, email: string) {
+  const response = await fetch(`${ctx.baseUrl}/v1/identity/users`, {
+    method: "POST",
+    headers: browserHeaders(owner),
+    body: JSON.stringify({ email, role: "member", invite: {} }),
+  });
+  expect(response.status).toBe(201);
+  return (await response.json()) as {
+    id: string;
+    status: string;
+    invite: { id: string; plaintext_token: string };
+  };
+}
+
+export async function inviteSignIn(token: string, claims: { sub: string; email: string }) {
+  const start = await fetch(`${ctx.baseUrl}/v1/identity/invites/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token, provider_id: providerId }),
+    redirect: "manual",
+  });
+  expect(start.status).toBe(200);
+  const location = ((await start.json()) as { authorization_url: string }).authorization_url;
+  expect(location).not.toContain(token);
+  const authUrl = new URL(location);
+  const issued = mock.issueFor(
+    { ...claims, email_verified: true },
+    {
+      state: authUrl.searchParams.get("state") ?? "",
+      redirect_uri: authUrl.searchParams.get("redirect_uri") ?? "",
+    },
+  );
+  await fetch(location, { redirect: "manual" });
+  return fetch(issued.callbackUrl, { redirect: "manual", headers: { accept: "text/html" } });
 }
 
 export function setupBrowserMemberships(): void {
@@ -153,5 +198,6 @@ export function setupBrowserMemberships(): void {
   afterAll(async () => {
     if (mock) await mock.stop();
     if (ctx) await ctx.cleanup();
+    _resetConfigForTests();
   });
 }

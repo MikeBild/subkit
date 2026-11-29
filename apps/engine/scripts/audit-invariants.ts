@@ -172,6 +172,7 @@ function checkRouteLayering(): Result {
     "conversations/public/elicitation.ts",
     "conversations/public/policy.ts",
     "conversations/public/tool-contract.ts",
+    "conversations/public/route-contracts.ts",
   ]);
   for (const f of routeFiles) {
     const rel = relative(REPO, f);

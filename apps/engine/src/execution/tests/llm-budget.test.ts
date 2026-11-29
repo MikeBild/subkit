@@ -92,9 +92,10 @@ beforeAll(async () => {
   configDir = mkdtempSync(join(tmpdir(), "subkit-llm-budget-"));
   _resetConfigForTests();
   await loadConfig({
-    env: { NODE_ENV: "test", DATABASE_URL: ctx.testDb.url, LLM_PROVIDER: "mock" },
+    env: { NODE_ENV: "test", DATABASE_URL: ctx.testDb.url },
     configPathOverride: join(configDir, "subkit.config.json"),
   });
+  await setConfigKey("llm.provider", "mock");
   upstream = await createMockServer((_, res) => jsonResponse(res, 200, { ok: true }));
   provider = await createMockServer((_, res) =>
     jsonResponse(res, 200, {

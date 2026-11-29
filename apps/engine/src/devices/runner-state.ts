@@ -47,6 +47,8 @@ export async function recordHeartbeat(
       .set({
         last_heartbeat_at: sql`clock_timestamp()`,
         app_version: heartbeat.runner_version,
+        vault_keys:
+          heartbeat.vault?.installation_id === runner.installation_id ? heartbeat.vault.keys : null,
         capabilities: {
           os: heartbeat.os,
           capabilities: heartbeat.capabilities,

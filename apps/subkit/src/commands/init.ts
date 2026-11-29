@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import * as prompts from "@clack/prompts";
+import {
+  AI_PROVIDER_PRESETS,
+  AiConnectionBaseUrl,
+  BOOTSTRAP_AI_PROVIDERS,
+  BOOTSTRAP_CONNECTION_PROTOCOLS,
+  isWorkspaceAiProvider,
+  WORKSPACE_AI_PRESETS,
+} from "@shared/llm-providers.ts";
 import { defineCommand } from "citty";
 import {
   configPath,
@@ -11,16 +19,19 @@ import {
 } from "../config.ts";
 import { EngineClient } from "../engine-client.ts";
 
-const LLM_PROVIDERS = [
-  "mock",
-  "anthropic",
-  "openai",
-  "gemini",
-  "azure",
-  "bedrock",
-  "vertex",
-] as const;
+const CONNECTION_PROTOCOLS = BOOTSTRAP_CONNECTION_PROTOCOLS;
+const LLM_PROVIDERS = [...BOOTSTRAP_AI_PROVIDERS, ...CONNECTION_PROTOCOLS] as const;
 type LlmProvider = (typeof LLM_PROVIDERS)[number];
+
+const bootstrapLabels = {
+  mock: "AI test mode",
+  azure: "Azure OpenAI",
+  bedrock: "Amazon Bedrock",
+  vertex: "Google Vertex AI",
+  openai_compatible: "OpenAI-compatible server",
+  anthropic_compatible: "Anthropic-compatible server",
+  ollama: "Ollama",
+} as const;
 
 interface SetupOk {
   tenant_id: string;
@@ -42,6 +53,7 @@ interface SetupPayload {
   llm_provider: LlmProvider;
   llm_api_key: string;
   llm_model?: string;
+  llm_base_url?: string;
 }
 
 interface RunInitOptions {
@@ -121,6 +133,8 @@ export async function runInit(opts: RunInitOptions): Promise<RunInitResult> {
         `    subkit workflows run demo-httpbin-echo --follow\n` +
         `  then: subkit doctor\n`,
     );
+    if (opts.payload.llm_provider === "mock")
+      out("AI test mode is active. SubKit replies with sample text. No model calls or charges.\n");
     return { status: "ok", exitCode: 0, setup: body };
   }
 
@@ -157,6 +171,8 @@ export async function runInit(opts: RunInitOptions): Promise<RunInitResult> {
 async function promptForMissing(
   partial: Partial<SetupPayload> & { token: string },
 ): Promise<SetupPayload | null> {
+  let preset = AI_PROVIDER_PRESETS.find((entry) => entry.id === partial.llm_provider);
+  const isProtocol = (kind: unknown) => CONNECTION_PROTOCOLS.some((value) => value === kind);
   const fields = await prompts.group(
     {
       admin_email: () =>
@@ -176,21 +192,60 @@ async function promptForMissing(
               placeholder: "Acme Corp",
               validate: (v) => (typeof v === "string" && v.length > 0 ? undefined : "Required"),
             }),
-      llm_provider: () =>
-        partial.llm_provider
-          ? Promise.resolve(partial.llm_provider)
-          : prompts.select({
-              message: "LLM provider",
-              options: LLM_PROVIDERS.map((p) => ({ value: p, label: p })),
-              initialValue: "anthropic" as LlmProvider,
-            }),
-      llm_api_key: () =>
-        partial.llm_api_key
-          ? Promise.resolve(partial.llm_api_key)
-          : prompts.password({
-              message: "LLM API key",
-              validate: (v) => (typeof v === "string" && v.length > 0 ? undefined : "Required"),
-            }),
+      llm_provider: async () => {
+        if (partial.llm_provider) return partial.llm_provider;
+        const selection = await prompts.select({
+          message: "AI provider or server",
+          options: [
+            ...AI_PROVIDER_PRESETS.map((entry) => ({
+              value: entry.id,
+              label: entry.label,
+              hint: entry.group,
+            })),
+            ...BOOTSTRAP_AI_PROVIDERS.filter(
+              (id) => !AI_PROVIDER_PRESETS.some((entry) => entry.id === id),
+            ).map((id) => ({
+              value: id,
+              label: isWorkspaceAiProvider(id)
+                ? WORKSPACE_AI_PRESETS[id].label
+                : bootstrapLabels[id],
+            })),
+          ],
+          initialValue: "anthropic",
+        });
+        if (typeof selection !== "string") return selection;
+        preset = AI_PROVIDER_PRESETS.find((entry) => entry.id === selection);
+        if (preset?.keyHelpUrl) prompts.log.info(`${preset.label}: ${preset.keyHelpUrl}`);
+        return preset?.kind ?? selection;
+      },
+      llm_base_url: async ({ results }) => {
+        if (!isProtocol(results.llm_provider)) return undefined;
+        if (partial.llm_base_url) return partial.llm_base_url;
+        return prompts.text({
+          message: "AI server base URL",
+          initialValue: preset?.defaultBaseUrl ?? "",
+          validate: (v) =>
+            AiConnectionBaseUrl.safeParse(v).success ? undefined : "Enter an HTTP(S) URL",
+        });
+      },
+      llm_model: async ({ results }) => {
+        if (!isProtocol(results.llm_provider)) return partial.llm_model;
+        if (partial.llm_model) return partial.llm_model;
+        return prompts.text({
+          message: "AI model id",
+          validate: (v) => (typeof v === "string" && v.length > 0 ? undefined : "Required"),
+        });
+      },
+      llm_api_key: async ({ results }) => {
+        if (results.llm_provider === "mock") return LOCAL_DEFAULT_LLM_API_KEY;
+        if (partial.llm_api_key) return partial.llm_api_key;
+        const optional = isProtocol(results.llm_provider) && preset?.requiresKey !== true;
+        return prompts.password({
+          message: optional ? "AI server API key (optional)" : "AI provider API key",
+          validate: (v) =>
+            optional || (typeof v === "string" && v.length > 0) ? undefined : "Required",
+        });
+      },
     },
     {
       onCancel: () => {
@@ -215,7 +270,12 @@ async function promptForMissing(
     tenant_name: fields.tenant_name,
     llm_provider: fields.llm_provider as LlmProvider,
     llm_api_key: fields.llm_api_key,
-    ...(partial.llm_model ? { llm_model: partial.llm_model } : {}),
+    ...(typeof fields.llm_model === "string" && fields.llm_model
+      ? { llm_model: fields.llm_model }
+      : {}),
+    ...(typeof fields.llm_base_url === "string" && fields.llm_base_url
+      ? { llm_base_url: fields.llm_base_url }
+      : {}),
   };
 }
 
@@ -261,10 +321,16 @@ export const initCommand = defineCommand({
       description:
         "Model id the key is checked with and saved as llm.model (Azure: deployment name; needed for azure and bedrock)",
     },
+    "llm-base-url": { type: "string", description: "Custom LLM server base URL (skip prompt)" },
+    "llm-protocol": {
+      type: "string",
+      description:
+        "Custom LLM protocol: openai_compatible|anthropic_compatible|ollama (skip prompt)",
+    },
     defaults: {
       type: "boolean",
       description:
-        "Never prompt: fill anything still missing with local defaults (mock LLM provider, tenant 'Local', admin email from git config)",
+        "Never prompt: use the local workspace name and git email when omitted. Choose the LLM provider explicitly.",
     },
   },
   async run({ args }) {
@@ -309,26 +375,56 @@ export const initCommand = defineCommand({
       }
       partial.llm_provider = llmProvider as LlmProvider;
     }
-    if (llmApiKey) partial.llm_api_key = llmApiKey;
+    if (partial.llm_provider === "mock") partial.llm_api_key = LOCAL_DEFAULT_LLM_API_KEY;
+    else if (llmApiKey) partial.llm_api_key = llmApiKey;
     const llmModel = args["llm-model"] as string | undefined;
     if (llmModel) partial.llm_model = llmModel;
+    const llmBaseUrl = args["llm-base-url"] as string | undefined;
+    const llmProtocol = args["llm-protocol"] as string | undefined;
+    if (llmBaseUrl) partial.llm_base_url = llmBaseUrl;
+    if (llmProtocol) {
+      if (!CONNECTION_PROTOCOLS.some((kind) => kind === llmProtocol)) {
+        process.stderr.write(
+          "subkit init: --llm-protocol must be openai_compatible, anthropic_compatible, or ollama\n",
+        );
+        process.exit(2);
+      }
+      if (partial.llm_provider && partial.llm_provider !== llmProtocol) {
+        process.stderr.write("subkit init: --llm-provider and --llm-protocol disagree\n");
+        process.exit(2);
+      }
+      partial.llm_provider = llmProtocol as LlmProvider;
+    }
+    const custom = CONNECTION_PROTOCOLS.some((kind) => kind === partial.llm_provider);
+    if (custom && args.defaults) partial.llm_api_key ??= "";
+    if (args.defaults && custom && (!partial.llm_base_url || !partial.llm_model)) {
+      process.stderr.write(
+        "subkit init: custom protocols require --llm-base-url and --llm-model\n",
+      );
+      process.exit(2);
+    }
 
     if (args.defaults) {
       partial.admin_email ??= gitConfigEmail() ?? LOCAL_DEFAULT_ADMIN_EMAIL;
       partial.tenant_name ??= LOCAL_DEFAULT_TENANT_NAME;
-      partial.llm_provider ??= LOCAL_DEFAULT_LLM_PROVIDER;
-      partial.llm_api_key ??=
-        partial.llm_provider === LOCAL_DEFAULT_LLM_PROVIDER ? LOCAL_DEFAULT_LLM_API_KEY : "";
-      if (!partial.llm_api_key) {
+      if (!partial.llm_provider) {
+        process.stderr.write("subkit init: --defaults requires an explicit --llm-provider\n");
+        process.exit(2);
+      }
+      if (!partial.llm_api_key && !custom) {
         process.stderr.write(
-          `subkit init: --defaults needs --llm-api-key when --llm-provider is ${partial.llm_provider}; only 'mock' has a usable placeholder\n`,
+          `subkit init: --defaults needs --llm-api-key when --llm-provider is ${partial.llm_provider}\n`,
         );
         process.exit(2);
       }
     }
 
     const fullyHeadless =
-      partial.admin_email && partial.tenant_name && partial.llm_provider && partial.llm_api_key;
+      partial.admin_email &&
+      partial.tenant_name &&
+      partial.llm_provider &&
+      partial.llm_api_key !== undefined &&
+      (!custom || (partial.llm_base_url && partial.llm_model));
 
     const payload = fullyHeadless ? (partial as SetupPayload) : await promptForMissing(partial);
     if (!payload) {

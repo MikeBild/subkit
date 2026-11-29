@@ -1,5 +1,6 @@
-import { type ModelMessage, streamText, type ToolSet } from "ai";
+import { type ModelMessage, stepCountIs, streamText, type ToolSet } from "ai";
 import { actorFields } from "../../llm/accounting/index.ts";
+import { loadConnectionLanguageModel, type ModelRouteTarget } from "../../llm/index.ts";
 import { isReasoningModel } from "../../llm/runtime/ai-sdk-model.ts";
 import {
   type CacheBlocks,
@@ -38,12 +39,12 @@ import {
 import { now } from "../../utils/clock.ts";
 import { abortTimeout, isLateStage, repairAttribution, turnBudgetMs } from "../core/loop.ts";
 import { turnToolChoice } from "../intent-detector.ts";
+import { withNamedConnectionTrust } from "../model-trust.ts";
 import { type ConversationTool, listTools } from "../tools/index.ts";
 import { taskRunAllowsWebSearch, taskRunMarkerOf } from "../tools/sdk-wrap/task-run-guard.ts";
 import { LlmTimeoutError, timeoutPhaseOf } from "../turn-failure.ts";
 import { assertConversationTurn } from "../turns.ts";
 import { MAX_REPAIRS_PER_TURN, resolveLanguageModel } from "./model-resolver.ts";
-import { conversationMessages } from "./shared.ts";
 import { finishAttemptStep } from "./step-finish.ts";
 import { prepareAttemptStep } from "./step-prepare.ts";
 import { consumeAttemptStream } from "./stream.ts";
@@ -161,15 +162,47 @@ function logPromptPrefix(
 export async function runAttempt(
   env: TurnEnv,
   state: TurnState,
-  modelId: string,
-  provider: ModelRoute["provider"],
-  prebuiltMessages?: ModelMessage[],
+  target: ModelRouteTarget,
+  prebuiltMessages: ModelMessage[],
 ): Promise<void> {
-  const { p, events, stepRouterSignals } = env;
+  const { p } = env;
+  await assertConversationTurn(env.abort.signal);
+  if (target.connection_id) {
+    const connection = await loadConnectionLanguageModel(
+      p.db,
+      p.tenant_id,
+      target.connection_id,
+      target.model,
+    );
+    return withNamedConnectionTrust(p.tenant_id, connection.kind, connection.baseUrl, () =>
+      streamAttempt(
+        env,
+        state,
+        target,
+        connection.model,
+        prebuiltMessages,
+        !connection.baseUrl && connection.kind === "anthropic",
+        connection.quote,
+      ),
+    );
+  }
+  const model = await resolveLanguageModel(target.provider, target.model, p.tenant_id, p.db);
+  return streamAttempt(env, state, target, model, prebuiltMessages, true);
+}
+
+async function streamAttempt(
+  env: TurnEnv,
+  state: TurnState,
+  target: ModelRouteTarget,
+  resolvedModel: Attempt["resolvedModel"],
+  historyMessages: ModelMessage[],
+  nativeWebSearch: boolean,
+  quote?: Attempt["quote"],
+): Promise<void> {
+  const { p, events, stepRouterSignals, textOnly } = env;
+  const { model: modelId, provider, connection_id } = target;
   await assertConversationTurn(env.abort.signal);
   const startedAt = now();
-  const historyMessages = prebuiltMessages ?? (await conversationMessages(p));
-  const resolvedModel = await resolveLanguageModel(provider, modelId, p.tenant_id, p.db);
   const budgetMs = turnBudgetMs(env.budget);
   const firstChunkTimeoutMs = firstChunkTimeoutMsOverride ?? CONVERSE_FIRST_CHUNK_TIMEOUT_MS;
   const streamStartedAt = now();
@@ -187,6 +220,8 @@ export async function runAttempt(
   for (const t of listTools()) toolsByName[t.name] = t;
   const attempt: Attempt = {
     modelId,
+    connection_id,
+    quote,
     provider,
     resolvedModel,
     baselineIndex: attemptMessages.length,
@@ -212,6 +247,8 @@ export async function runAttempt(
   attempt.thinkingThisTurn = thinkingDecision.enabled;
   const webSearchSetting = nativeWebSearchSetting(p.tenant_id);
   const webSearchEnabled =
+    !textOnly &&
+    nativeWebSearch &&
     taskRunAllowsWebSearch(taskRunMarkerOf(env.ctx)) &&
     anthropicWebSearchApplies(provider, modelId, webSearchSetting);
   const turnTools: ToolSet = webSearchEnabled
@@ -224,12 +261,17 @@ export async function runAttempt(
     instructions: systemMessages,
     messages: attemptMessages,
     allowSystemInMessages: true,
-    tools: turnTools,
-    toolOrder: [],
-    toolChoice: turnToolChoice(env.preferredTool, env.forceNoTools),
+    ...(textOnly
+      ? {}
+      : {
+          tools: turnTools,
+          toolOrder: [],
+          toolChoice: turnToolChoice(env.preferredTool, env.forceNoTools),
+        }),
     reasoning: thinkingDecision.effort,
     ...attemptProviderOptions(env, provider, cacheSupported, turnStageReadOnly),
     experimental_repairToolCall: ({ toolCall, tools: callTools, error, messages, system }) => {
+      if (textOnly) return Promise.resolve(null);
       if (attempt.turnRepairCount >= MAX_REPAIRS_PER_TURN) {
         recordConversationRepair({ kind: "capped" });
         logger.warn({
@@ -263,8 +305,8 @@ export async function runAttempt(
         },
       });
     },
-    prepareStep: (step) => prepareAttemptStep(env, state, attempt, step),
-    stopWhen: env.stopWhen,
+    prepareStep: (step) => (textOnly ? {} : prepareAttemptStep(env, state, attempt, step)),
+    stopWhen: textOnly ? stepCountIs(1) : env.stopWhen,
     maxRetries: 2,
     abortSignal: env.abort.signal,
     timeout: { totalMs: budgetMs, firstChunkMs: firstChunkTimeoutMs },

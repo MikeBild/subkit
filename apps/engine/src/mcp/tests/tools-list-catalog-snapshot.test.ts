@@ -24,6 +24,7 @@ async function staticToolNames(apiKey: string): Promise<string[]> {
 
 const PRODUCT_TOOLS = [
   "abort_task_run",
+  "ai_connection_status",
   "authenticate",
   "call_connector",
   "cannot_help",
@@ -113,6 +114,7 @@ const PRODUCT_TOOLS = [
 
 const AUTHORING_TOOLS = [
   "abort_task_run",
+  "ai_connection_status",
   "analyze_scrape_target",
   "approve_skill_candidate",
   "authenticate",
@@ -226,6 +228,7 @@ const AUTHORING_TOOLS = [
 
 const ADMIN_TOOLS = [
   "abort_task_run",
+  "ai_connection_status",
   "analyze_knowledge_source",
   "analyze_scrape_target",
   "apply_package_import",

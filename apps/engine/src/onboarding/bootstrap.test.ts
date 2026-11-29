@@ -1,14 +1,14 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { auditLog } from "../db/schema/audit.ts";
 import { engineSettings, tenants } from "../db/schema/identity.ts";
-import { runtimeSecretVersions, workflows } from "../db/schema/index.ts";
+import { llmConnections, runtimeSecretVersions, workflows } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
+import { readAiRoleRoutes } from "../llm/persistence/role-routes.ts";
 import { type SeededRoleIds, seedBuiltinRolesAndPermissions } from "../rbac/seed.ts";
+import { startBootstrapTestRuntime } from "../test-helpers/bootstrap-runtime.ts";
 import { getTestNow } from "../test-helpers/determinism/clock.ts";
 import { DEMO_WORKFLOWS } from "./demo-seed.ts";
-
-const clearCache = (): void => {};
 
 const acceptingProbe = async () => ({ ok: true as const, model: "probe-model" });
 const refusingProbe = async () => ({
@@ -31,31 +31,24 @@ import {
   deriveTenantSlug,
   isBootstrapPending,
   LLM_UNREACHABLE_HINT,
+  readBootstrapStatus,
   run,
 } from "./bootstrap.ts";
 
 let tdb: TestDb;
 let rbacIds: SeededRoleIds;
-
-beforeAll(async () => {
-  tdb = await createTestDb("onboarding-bootstrap");
-  rbacIds = await seedBuiltinRolesAndPermissions(tdb.db);
-});
-
-afterAll(async () => {
-  await tdb.cleanup();
-});
-
-async function resetWorld(): Promise<void> {
-  await tdb.db.delete(auditLog);
-  await tdb.db.delete(engineSettings);
-  await tdb.db.delete(tenants);
-  _resetRateLimitForTests();
-  clearCache();
-}
+let stopRuntime: () => Promise<void>;
 
 beforeEach(async () => {
-  await resetWorld();
+  tdb = await createTestDb("onboarding-bootstrap");
+  rbacIds = await seedBuiltinRolesAndPermissions(tdb.db);
+  stopRuntime = await startBootstrapTestRuntime(tdb);
+  _resetRateLimitForTests();
+});
+
+afterEach(async () => {
+  await stopRuntime();
+  await tdb.cleanup();
 });
 
 describe("isBootstrapPending", () => {
@@ -239,10 +232,26 @@ describe("consume() — single-use enforcement + 410 lockout", () => {
     );
     await _internal.writeSetting(tdb.db, BOOTSTRAP_TOKEN_KEY, {
       token_sha256: envelope!.token_sha256,
-      expires_at_ms: getTestNow() - 1_000,
+      expires_at_ms: getTestNow(),
     });
 
     const captured: string[] = [];
+    expect(await readBootstrapStatus(tdb.db)).toEqual({ pending: true, token_expired: true });
+    const unrelated = await consume(
+      tdb.db,
+      rbacIds,
+      {},
+      {
+        token: "incorrect",
+        ip: "127.0.0.1",
+        stdout: { write: (chunk) => captured.push(chunk) },
+      },
+    );
+    expect(unrelated).toMatchObject({ status: "failed", code: "invalid_token" });
+    expect(captured).toEqual([]);
+    expect(await _internal.readSetting(tdb.db, BOOTSTRAP_TOKEN_KEY)).toMatchObject({
+      token_sha256: envelope!.token_sha256,
+    });
     const outcome = await consume(
       tdb.db,
       rbacIds,
@@ -356,6 +365,7 @@ describe("buildBootstrapBanner", () => {
   test("includes the literal token + the subkit init command + an iso expiry", () => {
     const expires = new Date("2030-01-01T00:00:00.000Z");
     const out = buildBootstrapBanner("abc123", expires);
+    expect(out).toMatch(/Open http:\/\/localhost:\d+\/setup\?token=abc123/);
     expect(out).toContain("subkit init --token abc123");
     expect(out).toContain("2030-01-01T00:00:00.000Z");
     expect(out).toContain("docker exec <container> subkit init --token abc123");
@@ -403,6 +413,24 @@ describe("consume() — the LLM key is checked live before anything is saved", (
     const outcome = await consume(tdb.db, rbacIds, payload, { token, probe: acceptingProbe });
     expect(outcome.status).toBe("ok");
     expect(await tdb.db.select().from(tenants)).toHaveLength(1);
+    const [tenant] = await tdb.db.select().from(tenants);
+    if (!tenant) throw new Error("missing bootstrap tenant");
+    const [connection] = await tdb.db
+      .select({
+        name: llmConnections.name,
+        kind: llmConnections.kind,
+        secret: llmConnections.secret_name,
+      })
+      .from(llmConnections);
+    expect(connection).toMatchObject({
+      name: "Anthropic",
+      kind: "anthropic",
+      secret: `tenants.${tenant.id}.settings.llm.api_key`,
+    });
+    expect((await readAiRoleRoutes(tdb.db, tenant.id)).map((route) => route.role).sort()).toEqual([
+      "chat",
+      "summarize",
+    ]);
   });
 
   test("the probe sees the provider and key that would be saved", async () => {

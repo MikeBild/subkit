@@ -275,6 +275,7 @@ export interface LlmGroupView {
   cacheSavings: number;
   modelName: string | null;
   modelPrice: ModelPrice | null;
+  recordedCosts?: boolean;
   conversation: { title: string | null; ownerId: string | null; updatedAt: string } | null;
   buckets: LlmBucketView[];
 }
@@ -383,6 +384,10 @@ export function llmGroups(envelope: unknown): LlmGroupView[] {
         cacheSavings: cost.saved,
         modelName: typeof group.model_name === "string" ? group.model_name : null,
         modelPrice: modelPriceOf(group.model_price),
+        ...(isRecord(group.cost) &&
+        (group.cost.rates_basis === "recorded" || group.cost.rates_basis === "mixed")
+          ? { recordedCosts: true }
+          : {}),
         conversation: conversationOf(group.conversation),
         buckets: bucketsOf(group.buckets),
       },
@@ -765,6 +770,8 @@ export function failureRows(envelope: unknown): FailureRow[] {
 }
 
 interface CsvLabels {
+  connection: string;
+  region: string;
   period: string;
   origin: string;
   model: string;
@@ -801,9 +808,11 @@ export function usageCsv(envelope: unknown, unit: BucketUnit, labels: CsvLabels)
       String(bucket.tokens.cacheCreation),
       bucket.cost === null ? "" : String(bucket.cost),
       bucket.cost === null ? "" : currency,
+      group.key.connection ?? "",
+      group.key.region ?? "",
     ]),
   );
-  const order = (line: string[]) => `${line[0]}|${line[1]}|${line[2]}`;
+  const order = (line: string[]) => [line[0], line[1], line[2], ...line.slice(-2)].join("|");
   lines.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
   const header = [
     labels.period,
@@ -816,6 +825,8 @@ export function usageCsv(envelope: unknown, unit: BucketUnit, labels: CsvLabels)
     labels.cacheWritten,
     labels.cost,
     labels.currency,
+    labels.connection,
+    labels.region,
   ];
   return [header, ...lines].map((line) => line.map(csvCell).join(",")).join("\r\n");
 }

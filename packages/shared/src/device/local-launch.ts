@@ -10,3 +10,10 @@ export const LOCAL_WORKSPACE_PATHS = {
   workers: "/v1/local-workspace/workers",
   activity: "/v1/local-workspace/activity",
 } as const;
+
+export interface LocalAiStatus {
+  provider: string | null;
+  configured: boolean;
+  restore_model?: string | null;
+  tools: boolean | null;
+}

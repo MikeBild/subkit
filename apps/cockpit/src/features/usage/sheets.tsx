@@ -465,7 +465,8 @@ function ModelSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
   const name = group?.modelName ?? id;
   const price = group?.modelPrice ?? null;
   const failed = group ? failedOf(group.results) : 0;
-  const unpriced = group !== null && price === null;
+  const unpriced =
+    group !== null && (group.unpricedCalls > 0 || (price === null && !group.recordedCosts));
   const perSecond = new Intl.NumberFormat(locale === "de" ? "de-DE" : "en-US", {
     maximumFractionDigits: 1,
   });
@@ -486,9 +487,11 @@ function ModelSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
           >
             <CircleExclamationPoint aria-hidden="true" className="size-4 text-warning" />
             <span className="min-w-0 flex-1">
-              {t("usage.sheet.modelUnpriced", { count: ctx.format.count(group?.calls ?? 0) })}
+              {t(group?.recordedCosts ? "usage.sheet.callsUnpriced" : "usage.sheet.modelUnpriced", {
+                count: ctx.format.count(group?.unpricedCalls || group?.calls || 0),
+              })}
             </span>
-            {ctx.canWriteSettings && ctx.priceSettingReadable ? (
+            {group?.recordedCosts ? null : ctx.canWriteSettings && ctx.priceSettingReadable ? (
               <ActionButton size="sm" onClick={() => ctx.setPrice(id)} testId="usage-price-open">
                 {t("usage.price.action")}
               </ActionButton>
@@ -563,7 +566,12 @@ function ModelSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
               items={[
                 {
                   label: t("usage.tech.priceSource"),
-                  value: price ? t("usage.tech.priceKnown") : t("usage.tech.priceNone"),
+                  value:
+                    group?.recordedCosts && group.unpricedCalls < group.calls
+                      ? t("usage.tech.recordedPrice")
+                      : price
+                        ? t("usage.tech.priceKnown")
+                        : t("usage.tech.priceNone"),
                 },
               ]}
             />

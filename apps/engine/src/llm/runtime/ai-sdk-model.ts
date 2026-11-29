@@ -1,6 +1,7 @@
 import {
   generateText,
   jsonSchema,
+  type LanguageModelUsage,
   type ModelMessage,
   NoObjectGeneratedError,
   NoSuchToolError,
@@ -27,6 +28,7 @@ import type {
   SubkitLlmToolWithContext,
   SubkitLlmUsage,
 } from "./base-types.ts";
+import { costOfConnectionCalls } from "./connection-pricing.ts";
 import { maybeWrapForDevtools } from "./devtools-wrap.ts";
 import {
   GENERATION_ABORT_INPUT_SCHEMA,
@@ -100,8 +102,16 @@ function withCurrentDate(messages: SubkitLlmMessage[]): SubkitLlmMessage[] {
   return [...messages.slice(0, at), stamp, ...messages.slice(at)];
 }
 
+export type ModelAttemptFailure = (
+  target: Pick<ResolvedModel, "modelId" | "connectionId">,
+  error: unknown,
+  terminal: boolean,
+  metered?: { usage: SubkitLlmUsage; connection_cost: SubkitLlmAnsweredBy["connection_cost"] },
+) => Promise<void>;
+
 interface AiSdkModelOptions extends ModelInitOptions {
-  fallback?: ModelInitOptions;
+  onAttemptFailure?: ModelAttemptFailure | undefined;
+  fallback?: ModelInitOptions | ModelInitOptions[];
   maxRetries?: number;
   callTimeoutMs?: number;
   generateTextFn?: typeof generateText;
@@ -151,11 +161,24 @@ export function usageOf(usage: AiSdkUsage | undefined, providerMetadata: unknown
   };
 }
 
+function stepCostUsage(step: {
+  usage?: LanguageModelUsage | undefined;
+  providerMetadata?: unknown;
+}) {
+  const usage = usageOf(step.usage, step.providerMetadata);
+  return {
+    prompt_tokens: step.usage?.inputTokens,
+    completion_tokens: step.usage?.outputTokens,
+    cache_read_tokens: usage.cache_read_tokens,
+    cache_creation_tokens: usage.cache_creation_tokens,
+  };
+}
+
 export class AiSdkModel implements SubkitLlm {
   public contextLength: number;
   public modelId: string;
   private resolved: ResolvedModel | null = null;
-  private fallbackResolved: ResolvedModel | null = null;
+  private readonly fallbacks: ResolvedModel[] = [];
   private readonly opts: AiSdkModelOptions;
   private readonly gt: typeof generateText;
   private initPromise: Promise<void> | null = null;
@@ -172,17 +195,17 @@ export class AiSdkModel implements SubkitLlm {
   }
 
   private async ensureInit(): Promise<ResolvedModel> {
-    if (this.resolved) return this.resolved;
     if (!this.initPromise) {
       this.initPromise = (async () => {
         const initial = await initializeModel(this.opts);
         this.resolved = { ...initial, model: await maybeWrapForDevtools(initial.model) };
         this.modelId = this.resolved.modelId;
         this.contextLength = contextLengthFor(this.modelId);
-        if (this.opts.fallback) {
+        const fallback = this.opts.fallback;
+        for (const option of Array.isArray(fallback) ? fallback : fallback ? [fallback] : []) {
           try {
-            const fb = await initializeModel(this.opts.fallback);
-            this.fallbackResolved = { ...fb, model: await maybeWrapForDevtools(fb.model) };
+            const fb = await initializeModel(option);
+            this.fallbacks.push({ ...fb, model: await maybeWrapForDevtools(fb.model) });
           } catch (err) {
             logger.warn({
               module: "llm",
@@ -254,8 +277,6 @@ export class AiSdkModel implements SubkitLlm {
       allowSystemInMessages: true,
     };
     if (params.signal) callOpts.abortSignal = params.signal;
-    if (params.temperature !== undefined && !isReasoningModel(primary.modelId))
-      callOpts.temperature = params.temperature;
     if (params.tools) callOpts.tools = params.tools;
     if (params.output) {
       callOpts.output = params.output;
@@ -277,59 +298,76 @@ export class AiSdkModel implements SubkitLlm {
         includeRuntimeContext: Object.fromEntries(Object.keys(rc).map((k) => [k, true])),
       };
     }
-    try {
-      const result = await instrument({
-        module: "llm",
-        action: "model.call",
-        fields: { model: primary.modelId },
-        fn: () => this.gt(callOpts),
-      });
-      return { result, model_used: primary.modelId, fell_back: false };
-    } catch (err) {
-      if (isAbortError(err)) throw new LlmCallAbortedError(timeoutMs, isCallerAborted());
-      if (
-        !this.fallbackResolved ||
-        !shouldFallBack(err, primary.provider, this.fallbackResolved.provider)
-      ) {
-        throw err;
-      }
-      const kind = classifyProviderError(err);
-      recordLlmFallbackInvocation({
-        from: primary.modelId,
-        to: this.fallbackResolved.modelId,
-        reason: kind,
-      });
-      logger.warn({
-        module: "llm",
-        action: "fallback.triggered",
-        kind,
-        primary: primary.modelId,
-        fallback: this.fallbackResolved.modelId,
-      });
-      const { temperature: _primaryTemperature, ...sharedOpts } = callOpts;
-      const fbOpts: GenerateTextOptions = {
-        ...sharedOpts,
-        model: this.fallbackResolved.model,
-      };
-      const fallbackModelId = this.fallbackResolved.modelId;
-      if (params.temperature !== undefined && !isReasoningModel(fallbackModelId))
-        fbOpts.temperature = params.temperature;
+    let executedTool = false;
+    callOpts.onToolExecutionStart = () => {
+      executedTool = true;
+    };
+    let firstError: string | undefined;
+    let fallbackIndex = 0;
+    let current = primary;
+    for (;;) {
+      const opts = { ...callOpts, model: current.model };
+      if (params.temperature !== undefined && !isReasoningModel(current.modelId))
+        opts.temperature = params.temperature;
       try {
         const result = await instrument({
           module: "llm",
           action: "model.call",
-          fields: { model: fallbackModelId },
-          fn: () => this.gt(fbOpts),
+          fields: { model: current.modelId },
+          fn: () => this.gt(opts),
         });
         return {
           result,
-          model_used: fallbackModelId,
-          fell_back: true,
-          primary_error: err instanceof Error ? err.message : String(err),
+          model_used: current.modelId,
+          provider_used: current.provider,
+          connection_id: current.connectionId,
+          ...(current.connectionId
+            ? {
+                connection_cost: costOfConnectionCalls(
+                  current.quote,
+                  (result.steps?.length ? result.steps : [result]).map(stepCostUsage),
+                ),
+              }
+            : {}),
+          fell_back: fallbackIndex > 0,
+          ...(firstError !== undefined ? { primary_error: firstError } : {}),
         };
-      } catch (fbErr) {
-        if (isAbortError(fbErr)) throw new LlmCallAbortedError(timeoutMs, isCallerAborted());
-        throw fbErr;
+      } catch (err) {
+        const aborted = isAbortError(err) || isCallerAborted();
+        const next = this.fallbacks[fallbackIndex];
+        const retry =
+          !aborted &&
+          !executedTool &&
+          next &&
+          shouldFallBack(
+            err,
+            current.connectionId ?? current.provider,
+            next.connectionId ?? next.provider,
+          );
+        const metered =
+          NoObjectGeneratedError.isInstance(err) && err.usage
+            ? {
+                usage: usageOf(err.usage, undefined),
+                connection_cost: costOfConnectionCalls(current.quote, [
+                  stepCostUsage({ usage: err.usage }),
+                ]),
+              }
+            : undefined;
+        await this.opts.onAttemptFailure?.(current, err, !retry, metered);
+        if (aborted) throw new LlmCallAbortedError(timeoutMs, isCallerAborted());
+        if (!retry) throw err;
+        const kind = classifyProviderError(err);
+        recordLlmFallbackInvocation({ from: current.modelId, to: next.modelId, reason: kind });
+        logger.warn({
+          module: "llm",
+          action: "fallback.triggered",
+          kind,
+          primary: current.modelId,
+          fallback: next.modelId,
+        });
+        firstError ??= err instanceof Error ? err.message : String(err);
+        fallbackIndex += 1;
+        current = next;
       }
     }
   }
@@ -361,7 +399,7 @@ export class AiSdkModel implements SubkitLlm {
       response: result.text,
       messages: newMessages,
       finish_reason: (result.finishReason ?? "stop") as SubkitLlmResponse["finish_reason"],
-      usage: usageOf(result.usage, result.providerMetadata),
+      usage: usageOf(result.totalUsage ?? result.usage, result.providerMetadata),
     };
   }
 
@@ -411,7 +449,7 @@ export class AiSdkModel implements SubkitLlm {
       result.response?.messages ??
       []) as unknown as SubkitLlmMessage[];
     const messages = [...seeded, ...responseMessages];
-    const usage = usageOf(result.usage, result.providerMetadata);
+    const usage = usageOf(result.totalUsage ?? result.usage, result.providerMetadata);
     const steps = result.steps?.length ?? 1;
 
     const refusal = refusalOf(result.toolCalls);

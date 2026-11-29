@@ -48,7 +48,12 @@ async function sampleRunCost(db: Db, tenantId: string, filter: SQL): Promise<Run
     sql`llm_usage.tenant_id = ${tenantId}`,
     sql`llm_usage join ${sampledRuns(tenantId, filter)} on sampled_runs.id = llm_usage.execution_id`,
   );
-  return { runs, amount: cost.amount, unpriced_models: cost.unpriced_models };
+  return {
+    runs,
+    rates_basis: cost.rates_basis,
+    amount: cost.amount,
+    unpriced_models: cost.unpriced_models,
+  };
 }
 
 async function currentVersionId(db: Db, tenantId: string, workflowId: string) {

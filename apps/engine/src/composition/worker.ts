@@ -79,6 +79,11 @@ export async function startWorker(db: Db, deps: WorkerDeps): Promise<Worker> {
   }
 
   await hydrateChat(db, deps);
+  if (getConfig().platform.telegram.mode === "polling") {
+    const { startTelegramPolling } = await lifetime.step(() => import("../chat/index.ts"));
+    const stopTelegramPolling = await lifetime.step(() => startTelegramPolling(db, boss));
+    lifetime.registerStop(stopTelegramPolling);
+  }
   await recoverExecutions(db, boss, deps);
   await reapWaits(db, boss, lifetime);
   await startEventListener(db, boss, lifetime);

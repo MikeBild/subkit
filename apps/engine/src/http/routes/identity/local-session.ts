@@ -13,6 +13,7 @@ import {
   LocalSessionRequestSchema,
   type LocalWorkspace,
   launchSecretMatches,
+  localAiStatus,
   localHostAllowed,
   unavailableLocally,
 } from "../../../identity/index.ts";
@@ -164,6 +165,7 @@ export function registerLocalSessionRoute(
             cockpit_path: cockpitPath,
             created,
             owner_created: owner.created,
+            ai_access: await localAiStatus(db, owner.tenant_id),
           },
           200,
           { "set-cookie": cookie, "cache-control": "no-store" },

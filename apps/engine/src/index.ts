@@ -1,4 +1,4 @@
-export {};
+import "reflect-metadata";
 
 if (process.argv.includes("--sandbox-worker")) {
   const { runSandboxWorker } = await import("./sandboxes/quickjs/worker.ts");

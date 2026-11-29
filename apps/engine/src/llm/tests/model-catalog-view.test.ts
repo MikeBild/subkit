@@ -4,6 +4,7 @@ import {
   catalogModelProvider,
   MODEL_BADGE_OUTPUT_PRICE,
   modelCatalogView,
+  unqualifyModelId,
 } from "../model-catalog-view.ts";
 
 const price = (model: string, input: number, output: number) => ({
@@ -15,6 +16,13 @@ const price = (model: string, input: number, output: number) => ({
 });
 
 describe("modelCatalogView", () => {
+  test("removes provider qualifiers while preserving model tags and deployment ids", () => {
+    expect(unqualifyModelId("qwen2.5:0.5b")).toBe("qwen2.5:0.5b");
+    expect(unqualifyModelId("openai:qwen2.5:0.5b")).toBe("qwen2.5:0.5b");
+    expect(unqualifyModelId("us.anthropic.claude-v2:0")).toBe("us.anthropic.claude-v2:0");
+    expect(catalogModelProvider("custom:gpt-4o")).toBeNull();
+  });
+
   test("recognises normalized OpenAI o-series ids without claiming custom names", () => {
     expect(catalogModelProvider("openai:o3-mini")).toBe("openai");
     expect(catalogModelProvider("o3")).toBe("openai");

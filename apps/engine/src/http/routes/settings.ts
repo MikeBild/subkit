@@ -1,6 +1,17 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import {
+  createAiConnectionOperation,
+  deleteAiConnectionOperation,
+  listAiConnectionModelsOperation,
+  listAiConnectionsOperation,
+  listAiRoleRoutesOperation,
+  setAiRoleRouteOperation,
+  testAiConnectionOperation,
+  updateAiConnectionOperation,
+} from "../../api/index.ts";
 import { toHonoRoute } from "../../api/operations/hono.ts";
 import {
+  discoverLocalAiModelsOperation,
   getSettingOperation,
   listSettingsModelCatalogOperation,
   listSettingsOperation,
@@ -16,7 +27,16 @@ const HOSTED_SETTINGS_PATHS = [
 
 export function registerSettingsRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, listSettingsOperation);
+  toHonoRoute(app, listAiConnectionsOperation);
+  toHonoRoute(app, listAiRoleRoutesOperation);
+  toHonoRoute(app, setAiRoleRouteOperation);
+  toHonoRoute(app, listAiConnectionModelsOperation);
+  toHonoRoute(app, createAiConnectionOperation);
+  toHonoRoute(app, updateAiConnectionOperation);
+  toHonoRoute(app, testAiConnectionOperation);
+  toHonoRoute(app, deleteAiConnectionOperation);
   toHonoRoute(app, listSettingsModelCatalogOperation);
+  toHonoRoute(app, discoverLocalAiModelsOperation);
   toHonoRoute(app, getSettingOperation);
 
   for (const prefix of HOSTED_SETTINGS_PATHS) {

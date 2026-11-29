@@ -4,6 +4,7 @@ import { NAVIGATION } from "@/app/navigation";
 import {
   ALL_ROUTE_PATHS,
   CATALOG_RESOURCES,
+  INSTANCE_SETUP_ROUTE,
   INTAKE_ROUTES,
   INVITE_ROUTE,
   movedTarget,
@@ -48,10 +49,15 @@ describe("cockpit route table", () => {
     }
   });
 
-  test("recovery, welcome and invitation stand alone, outside the authenticated router", () => {
+  test("recovery, welcome, invitation and instance setup stand alone, outside the authenticated router", () => {
     const source = readFileSync(new URL("../main.tsx", import.meta.url), "utf8");
     const router = readFileSync(new URL("./router.tsx", import.meta.url), "utf8");
-    expect([...STANDALONE_ROUTES]).toEqual([RECOVERY_ROUTE, WELCOME_ROUTE, INVITE_ROUTE]);
+    expect([...STANDALONE_ROUTES]).toEqual([
+      RECOVERY_ROUTE,
+      WELCOME_ROUTE,
+      INVITE_ROUTE,
+      INSTANCE_SETUP_ROUTE,
+    ]);
     expect(source).toContain(
       "STANDALONE_ROUTES.find((route) => window.location.pathname === absolute(route))",
     );
@@ -59,6 +65,7 @@ describe("cockpit route table", () => {
       ["RECOVERY_ROUTE", "IdentityRecoveryPage"],
       ["WELCOME_ROUTE", "WelcomePage"],
       ["INVITE_ROUTE", "InvitePage"],
+      ["INSTANCE_SETUP_ROUTE", "InstanceSetupPage"],
     ]) {
       expect(source).toContain(`[${route}]: ${page},`);
       expect(router).not.toContain(page);

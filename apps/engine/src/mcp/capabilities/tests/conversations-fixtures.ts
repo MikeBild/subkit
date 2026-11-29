@@ -6,11 +6,11 @@ import { conversationTurns, users } from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { resetMockProvider } from "../../../llm/mock-provider.ts";
 import { startBoss, stopBoss } from "../../../queue/index.ts";
-import { ensureTestConfig } from "../../../queue/tests/test-config.ts";
 import { builtinRoleId } from "../../../rbac/roles.ts";
 import { testEnv } from "../../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../../test-helpers/determinism/ids.ts";
 import { seedTenant, seedWorkflow as seedWorkflowRow } from "../../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../../test-helpers/test-config.ts";
 
 export let nextIntakeUuid = createDeterministicUuidFactory(0x1a2b_3c4d);
 

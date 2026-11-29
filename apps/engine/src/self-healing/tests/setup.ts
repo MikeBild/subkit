@@ -12,6 +12,7 @@ import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { seedConnector, seedTenant, seedWorkflow } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 
 export interface SelfHealingTestCtx {
   testDb: TestDb;
@@ -75,6 +76,7 @@ export async function resetSeedDag(ctx: SelfHealingTestCtx): Promise<void> {
 }
 
 export async function createSelfHealingCtx(label: string): Promise<SelfHealingTestCtx> {
+  await ensureTestConfig();
   testEnv.LLM_PROVIDER = "mock";
   resetMockProvider();
   const testDb = await createTestDb(`heal_${label}`);

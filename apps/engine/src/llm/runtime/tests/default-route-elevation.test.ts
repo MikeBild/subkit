@@ -11,7 +11,13 @@ let dir: string;
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "subkit-default-route-"));
   const cfgPath = join(dir, "subkit.config.json");
-  writeFileSync(cfgPath, JSON.stringify({ database: { url: "postgres://x:y@127.0.0.1:5432/z" } }));
+  writeFileSync(
+    cfgPath,
+    JSON.stringify({
+      database: { url: "postgres://x:y@127.0.0.1:5432/z" },
+      llm: { providers: { anthropic: { api_key: "test-key" } } },
+    }),
+  );
   _resetConfigForTests();
   await loadConfig({
     env: { DATABASE_URL: "postgres://x:y@127.0.0.1:5432/z", NODE_ENV: "test" },

@@ -1,6 +1,6 @@
 import { type Actor, AuditAction } from "../audit/index.ts";
 import type { Executor } from "../db/index.ts";
-import { embeddingsAvailable, embedTexts } from "../embeddings/index.ts";
+import { workspaceEmbedder } from "../embeddings/index.ts";
 import { errorFields, logger } from "../logging/index.ts";
 import {
   absorbedReplay,
@@ -32,11 +32,6 @@ export interface IntakeDedupeDeps {
   readonly embedder?: IntakeEmbedder;
 }
 
-const localEmbedder: IntakeEmbedder = {
-  available: () => embeddingsAvailable(),
-  embed: (texts) => embedTexts(texts),
-};
-
 export async function similarOpenIntakeItem(
   db: Executor,
   p: {
@@ -46,9 +41,10 @@ export async function similarOpenIntakeItem(
     body: string;
     exclude_request_id?: string | undefined;
   },
-  embedder: IntakeEmbedder = localEmbedder,
+  embedder?: IntakeEmbedder,
 ): Promise<string | null> {
-  if (!(await embedder.available().catch(() => false))) return null;
+  const activeEmbedder = embedder ?? (await workspaceEmbedder(db, p.tenant_id));
+  if (!(await activeEmbedder.available().catch(() => false))) return null;
   const candidates = await recentOpenIntakeTexts(db, {
     tenant_id: p.tenant_id,
     target: p.target,
@@ -66,7 +62,7 @@ export async function similarOpenIntakeItem(
     });
   let vectors: number[][];
   try {
-    vectors = await embedder.embed([
+    vectors = await activeEmbedder.embed([
       similarityText(p.title, p.body),
       ...candidates.map((c) => similarityText(c.title, c.body)),
     ]);

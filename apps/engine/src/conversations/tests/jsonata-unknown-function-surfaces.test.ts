@@ -1,8 +1,4 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getConfig, loadConfig } from "../../config/loader.ts";
 import { tenants } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import {
@@ -11,6 +7,7 @@ import {
   findUnknownFunctionCalls,
 } from "../../execution/jsonata-engine.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { validateWorkflowDef } from "../../workflows/validator.ts";
 import { buildGenerationPrompt, JSONATA_ARGMAX_IDIOM } from "../authoring-pipeline.ts";
 import { evaluateJsonataSite } from "../recorded-eval.ts";
@@ -19,24 +16,8 @@ import { repairTransformExpression } from "../transform-repair.ts";
 let ctx: TestDb;
 let tenant_id: string;
 
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-jsonata-unknown-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/jsonata-unknown",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
-
 beforeAll(async () => {
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   ctx = await createTestDb("jsonata_unknown_surfaces");
   const [t] = await ctx.db
     .insert(tenants)

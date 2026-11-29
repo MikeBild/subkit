@@ -1,4 +1,5 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import { CLIPPER_PERMISSIONS } from "@shared/clipper-auth";
 import { type ActorDirectory, actorDirectoryName } from "@/app/actor-directory-model";
 import type { ApiAccessSection } from "@/app/links";
 import type { Translate, TranslationKey } from "@/lib/i18n";
@@ -287,7 +288,7 @@ export function keyPresetScopes(preset: KeyScopePreset, permissions: readonly st
     (scope) =>
       scope.includes(":") &&
       (preset === "clipper"
-        ? scope === "intake:read" || scope === "intake:write"
+        ? CLIPPER_PERMISSIONS.some((permission) => permission === scope)
         : preset === "manage" ||
           scopeRisk(scope) === "reads" ||
           (preset === "run" && (scope === "workflow:run" || scope === "intake:write"))),

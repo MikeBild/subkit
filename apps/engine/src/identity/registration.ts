@@ -16,6 +16,8 @@ import {
   signIdentityProofCsrf,
 } from "./identity-proof.ts";
 
+import { suggestedDisplayName } from "./self-service.ts";
+
 const REGISTRATION: IdentityProofKind = {
   purpose: "identity_registration",
   cookie: "subkit_identity_registration",
@@ -27,7 +29,7 @@ const REGISTRATION: IdentityProofKind = {
 
 export const REGISTRATION_WELCOME_PATH = "/cockpit/welcome";
 const REGISTRATION_DEFAULT_DESTINATION = "/cockpit";
-const DISPLAY_NAME_MAX = 120;
+
 export const REGISTRATION_REDIRECT_MAX = 2048;
 export const REGISTRATION_PROBE_ATTEMPTS = 5;
 
@@ -51,10 +53,7 @@ export async function issuePendingRegistration(
   },
   db: Executor,
 ): Promise<Response> {
-  const suggested =
-    typeof input.suggested_display_name === "string"
-      ? input.suggested_display_name.trim().slice(0, DISPLAY_NAME_MAX)
-      : "";
+  const suggested = suggestedDisplayName(input.suggested_display_name);
   const issued = await issueIdentityProof(
     REGISTRATION,
     input.identity_id,

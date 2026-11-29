@@ -560,6 +560,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/setup/browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete first-run setup and sign the owner into the Cockpit */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BrowserSetupRequestBody"];
+                };
+            };
+            responses: {
+                /** @description Owner signed in with a browser session */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            redirect_to: string;
+                            master_key_backup?: string;
+                        };
+                    };
+                };
+                /** @description Payload failed Zod validation */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Token missing, expired, or did not match */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Cross-origin browser request refused */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Another first start is running right now (`in_progress`); wait for it, then retry with the same token if it failed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Bootstrap already completed; route is gone */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The LLM provider did not accept the key in a live probe call (`llm_unreachable`); nothing was saved and the token stays valid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Rate limit exceeded for this client IP */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bootstrap/status": {
         parameters: {
             query?: never;
@@ -2153,6 +2259,623 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/settings/ai/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List AI connections in the current workspace */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Connection metadata without keys */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnections"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Save a named AI connection in the current workspace */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateAiConnectionBody"];
+                };
+            };
+            responses: {
+                /** @description Named connection saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnection"];
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Name in use */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unusable endpoint */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List workspace model role assignments in fallback order */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Explicit role assignments, ordered by role and priority */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiRoleRoutes"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the ordered connections and models assigned to a workspace role */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription";
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AiRoleRouteBody"];
+                };
+            };
+            responses: {
+                /** @description Saved ordered targets. An empty list clears the assignment. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiRoleRoute"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection refused by workspace policy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/connections/{id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the chat models offered by a saved AI connection */
+        get: {
+            parameters: {
+                query?: {
+                    model?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Model identifiers returned by the configured endpoint */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnectionModels"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection or model not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection refused by workspace policy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Listing unavailable */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Model server refused or unavailable */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an AI connection and revoke its key */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Connection and key removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnectionDeletion"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection used by a model role */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Edit a workspace AI connection or rotate its key */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateAiConnectionBody"];
+                };
+            };
+            responses: {
+                /** @description Updated connection metadata */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnection"];
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Name in use, endpoint changed, or key managed by workspace AI settings */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unusable endpoint or key */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/settings/ai/connections/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Estimate or run a model capability test */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TestAiConnectionBody"];
+                };
+            };
+            responses: {
+                /** @description Estimated cost or observed capabilities */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnectionTestReport"];
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection or model not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection changed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Test unavailable or cost approval required */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Workspace budget reached */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Catalog unavailable */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/settings/catalog/models": {
         parameters: {
             query?: never;
@@ -2203,6 +2926,60 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/local-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find local model servers at the supported addresses of this engine */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reachable local model servers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LocalAiModels"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Local models are unavailable or permission is missing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -3421,7 +4198,7 @@ export interface paths {
         };
         /**
          * Compose file that runs this engine's release
-         * @description The Docker Compose topology for a self-hosted subkit: this engine's pinned image, PostgreSQL, a private S3-compatible object store, and a one-shot bucket initializer. Served verbatim from the running binary, so the image tag matches the engine you fetched it from. `MASTER_KEY` is the only value you must supply.
+         * @description The Docker Compose topology for a self-hosted subkit: this engine's pinned image, PostgreSQL, a private S3-compatible object store, and one-shot credential and bucket initializers. Served verbatim from the running binary, so the image tag matches the engine you fetched it from. A fresh installation generates its vault key and service passwords on first start.
          */
         get: {
             parameters: {
@@ -8438,6 +9215,8 @@ export interface paths {
                 /** @description Runner access token */
                 200: {
                     headers: {
+                        /** @description A value of 1 enables installation-bound vault key reports in heartbeats. */
+                        "subkit-runner-vault"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -8494,6 +9273,11 @@ export interface paths {
                 content: {
                     "application/json": {
                         runner_version: string;
+                        vault?: {
+                            /** Format: uuid */
+                            installation_id: string;
+                            keys: ("runner-key" | "local-engine:database-password" | "local-engine:master-key")[];
+                        };
                         /** @enum {string} */
                         os: "darwin" | "win32";
                         capabilities: ("files" | "browser" | "computer")[];
@@ -14518,6 +15302,7 @@ export interface paths {
                     limit?: number;
                     offset?: number | null;
                     description_source?: "llm" | "human";
+                    template_slug?: string;
                     /** @description Only connectors in this catalog block (see the `category` field on each item) */
                     category?: string;
                     /** @description Only connectors of this driver (http, graphql, postgres, s3, mcp, …) */
@@ -15066,6 +15851,271 @@ export interface paths {
                 };
                 /** @description Unprocessable entity — `details.error_code` says why: `connector_disabled` (the connector is switched off; nothing was sent), `credential_required`, `driver_not_supported_for_call_connector`, `invalid_input` or `call_failed`. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connectors/broker/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opt this Engine instance into the SubKit Cloud connector broker */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BrokerRegistrationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            instance_id: string;
+                            /** Format: uri */
+                            broker_url: string;
+                            /** Format: date-time */
+                            registered_at: string;
+                        };
+                    };
+                };
+                /** @description Invalid broker URL */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Cloud broker unavailable or rejected registration */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /** Revoke this Engine instance at the cloud connector broker */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description Cloud broker unavailable or rejected revocation */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connectors/broker/{provider}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Begin a brokered OAuth flow for an allowlisted provider */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            authorization_url: string;
+                            state: string;
+                        };
+                    };
+                };
+                /** @description Cloud broker unavailable, not registered, or rejected the request */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connectors/broker/deliveries/{deliveryId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read whether a brokered OAuth connection is ready to import */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "pending" | "ready";
+                        };
+                    };
+                };
+                /** @description Cloud broker unavailable or the delivery is no longer active */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connectors/broker/deliveries/{deliveryId}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Consume one brokered OAuth delivery into a connector vault entry */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        connector_id: string;
+                        /** @enum {string} */
+                        environment: "dev" | "prod";
+                        /** @enum {string} */
+                        provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            credential_id: string;
+                            /** @enum {string} */
+                            provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                        };
+                    };
+                };
+                /** @description Cloud broker unavailable or the delivery was already consumed */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -15944,6 +16994,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cloud-broker/instances/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a signed self-hosted instance
+         * @description Hosted broker endpoint for registered self-hosted instances. Requests are signed with the instance ES256 key; credentials are only returned as encrypted one-time deliveries.
+         */
+        post: operations["registerCloudBrokerInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cloud-broker/instances/{instanceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a registered self-hosted instance
+         * @description Hosted broker endpoint for registered self-hosted instances. Requests are signed with the instance ES256 key; credentials are only returned as encrypted one-time deliveries.
+         */
+        delete: operations["revokeCloudBrokerInstance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cloud-broker/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a brokered OAuth delivery
+         * @description Hosted broker endpoint for registered self-hosted instances. Requests are signed with the instance ES256 key; credentials are only returned as encrypted one-time deliveries.
+         */
+        post: operations["startCloudBrokerOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cloud-broker/oauth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh a brokered OAuth credential into a one-time encrypted delivery
+         * @description Hosted broker endpoint for registered self-hosted instances. Requests are signed with the instance ES256 key; credentials are only returned as encrypted one-time deliveries.
+         */
+        post: operations["refreshCloudBrokerOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cloud-broker/oauth/deliveries/{deliveryId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a provider authorization code for an encrypted delivery
+         * @description Hosted broker endpoint for registered self-hosted instances. Requests are signed with the instance ES256 key; credentials are only returned as encrypted one-time deliveries.
+         */
+        post: operations["completeCloudBrokerOAuthDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cloud-broker/oauth/deliveries/{deliveryId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read whether a brokered OAuth delivery is ready
+         * @description Hosted broker endpoint for registered self-hosted instances. Requests are signed with the instance ES256 key; credentials are only returned as encrypted one-time deliveries.
+         */
+        post: operations["cloudBrokerOAuthDeliveryStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cloud-broker/oauth/deliveries/{deliveryId}/consume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consume a one-time encrypted OAuth delivery
+         * @description Hosted broker endpoint for registered self-hosted instances. Requests are signed with the instance ES256 key; credentials are only returned as encrypted one-time deliveries.
+         */
+        post: operations["consumeCloudBrokerOAuthDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/connectors/discover": {
         parameters: {
             query?: never;
@@ -16479,6 +17669,45 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vault/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List visible secret metadata across workspace and personal stores */
+        get: {
+            parameters: {
+                query?: {
+                    source?: "vault" | "connector" | "template_client" | "ai_connection" | "ai_setting" | "chat_workspace" | "channel_setting" | "outbound_connection" | "device";
+                    scope?: "workspace" | "person" | "instance";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VaultOverview"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -21580,6 +22809,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description AI access requires setup or provider selection */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -26470,6 +27708,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/telegram/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        bot_token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Connected bot */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            bot_id: string;
+                            username: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/telegram/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Connected workspace bots */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                bot_id: string;
+                                username: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/telegram/{botId}/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    botId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Personal pairing link */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            /** Format: uri */
+                            deep_link: string;
+                            /** Format: date-time */
+                            expires_at: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/telegram/{botId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    botId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Disconnected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            deleted: true;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chat/identities": {
         parameters: {
             query?: never;
@@ -29801,6 +31210,11 @@ export interface components {
                  */
                 schema: "pass" | "drift";
             };
+            /**
+             * @description Configured AI access on the engine; informational
+             * @enum {string}
+             */
+            llm: "ok" | "unconfigured" | "ambiguous" | "mock";
             /** @description The checks that keep the engine from being ready; empty when ready */
             failing: ("lifecycle" | "database")[];
         };
@@ -29832,10 +31246,18 @@ export interface components {
             admin_email: string;
             tenant_name: string;
             /** @enum {string} */
-            llm_provider: "mock" | "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex";
+            llm_provider: "mock" | "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "openai_compatible" | "anthropic_compatible" | "ollama";
             llm_api_key: string;
+            /** Format: uri */
+            llm_base_url?: string;
+            /** @description Optional provider catalog entry selected during first-run setup */
+            llm_preset_id?: string;
             /** @description Model id (Azure: deployment name) the key is checked with and saved as llm.model; without it the provider's configured or default model is used */
             llm_model?: string;
+        };
+        BrowserSetupRequestBody: components["schemas"]["SetupRequestBody"] & {
+            admin_password: string;
+            export_master_key?: boolean;
         };
         BootstrapStatusResponse: components["schemas"]["SetupStatusResponse"] & {
             completed: boolean;
@@ -30041,7 +31463,7 @@ export interface components {
                     cache_read_per_mtok: number;
                     cache_write_per_mtok: number;
                     /** @enum {string} */
-                    price_source: "catalog" | "catalog_normalized" | "override";
+                    price_source: "catalog" | "catalog_normalized" | "override" | "connection";
                     currency: string;
                 };
                 conversation?: {
@@ -30095,6 +31517,8 @@ export interface components {
             currency: string;
             unpriced_calls: number;
             cache_savings: number;
+            /** @enum {string} */
+            rates_basis?: "current" | "recorded" | "mixed";
         };
         StatsLlmPromptCache: {
             /** @description Calls whose provider reported prompt-cache figures. */
@@ -30115,10 +31539,10 @@ export interface components {
             price_sources: {
                 model: string;
                 /** @enum {string} */
-                price_source: "catalog" | "catalog_normalized" | "override";
+                price_source: "catalog" | "catalog_normalized" | "override" | "connection";
             }[];
             /** @enum {string} */
-            rates_basis: "current";
+            rates_basis: "current" | "recorded" | "mixed";
         };
         OperatingFigures: {
             /** @enum {string} */
@@ -30482,6 +31906,136 @@ export interface components {
             default?: unknown;
             enum_values?: string[];
         };
+        AiConnections: {
+            items: components["schemas"]["AiConnection"][];
+        };
+        AiConnection: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "ai_gateway" | "openai_compatible" | "anthropic_compatible" | "ollama";
+            base_url: string | null;
+            region?: string | null;
+            has_key: boolean;
+            policy_refusal?: string | null;
+            /** Format: date-time */
+            last_test_at: string | null;
+            last_test_result: components["schemas"]["AiConnectionTestReport"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AiConnectionTestReport: {
+            model: string;
+            checks: ("streaming" | "tools" | "strict_json" | "embeddings")[];
+            context_tokens: number | null;
+            model_max_context_tokens?: number | null;
+            estimated_usd: number | null;
+            max_output_tokens_per_call: number;
+            results: {
+                streaming?: boolean | null;
+                tools?: boolean | null;
+                strict_json?: boolean | null;
+                embeddings?: boolean | null;
+            } | null;
+            suggested_roles: string[];
+        };
+        AiRoleRoutes: {
+            items: {
+                /** Format: uuid */
+                connection_id: string;
+                model: string;
+                /** @enum {string} */
+                role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription";
+                /** @enum {string} */
+                kind: "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "ai_gateway" | "openai_compatible" | "anthropic_compatible" | "ollama";
+            }[];
+        };
+        AiRoleRoute: {
+            /** @enum {string} */
+            role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription";
+            targets: {
+                /** Format: uuid */
+                connection_id: string;
+                model: string;
+            }[];
+        };
+        AiRoleRouteBody: {
+            targets: {
+                /** Format: uuid */
+                connection_id: string;
+                model: string;
+            }[];
+        };
+        AiConnectionModels: {
+            models: string[];
+            details?: {
+                model: string;
+                context_tokens: number | null;
+                advertised_tools: boolean | null;
+                advertised_embeddings: boolean | null;
+                pricing: {
+                    /** @enum {string} */
+                    currency: "USD";
+                    input_per_mtok: number;
+                    output_per_mtok: number;
+                    per_request: number | null;
+                    cache_read_per_mtok?: number;
+                    cache_write_per_mtok?: number;
+                } | null;
+            };
+        };
+        CreateAiConnectionBody: {
+            name: string;
+            /** @enum {string} */
+            kind: "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "ai_gateway" | "openai_compatible" | "anthropic_compatible" | "ollama";
+            /** @description Generate a short response with this model before saving the connection. */
+            verify_model?: string;
+            /** @description Discover and verify an unambiguous model before saving the connection. */
+            discover_model?: boolean;
+            /** Format: uri */
+            base_url?: string;
+            region?: string;
+            api_key?: string;
+            transport?: {
+                /** Format: uri */
+                proxy_url?: string;
+                ca_pem?: string;
+                client?: {
+                    certificate_pem: string;
+                    key_pem: string;
+                };
+            };
+        };
+        UpdateAiConnectionBody: {
+            name?: string;
+            /** Format: uri */
+            base_url?: string | null;
+            api_key?: string | null;
+            region?: string | null;
+            transport?: {
+                /** Format: uri */
+                proxy_url?: string;
+                ca_pem?: string;
+                client?: {
+                    certificate_pem: string;
+                    key_pem: string;
+                };
+            };
+        };
+        TestAiConnectionBody: {
+            model: string;
+            /** @default false */
+            run?: boolean;
+            max_usd?: number;
+            allow_unknown_cost?: boolean;
+        };
+        AiConnectionDeletion: {
+            /** @enum {boolean} */
+            deleted: true;
+        };
         SettingsModelCatalog: {
             currency: string;
             models: components["schemas"]["SettingsModelCatalogEntry"][];
@@ -30500,6 +32054,14 @@ export interface components {
                 economical: boolean;
                 capable: boolean;
             };
+        };
+        LocalAiModels: {
+            servers: {
+                /** Format: uri */
+                origin: string;
+                model: string;
+                models: string[];
+            }[];
         };
         SettingPutResult: {
             value?: unknown;
@@ -30695,15 +32257,18 @@ export interface components {
             workspace_name: string;
             /** @description IANA time zone, e.g. Europe/Berlin */
             timezone: string;
-            /**
-             * @description Provider whose whole access is one API key. `mock` is accepted only by a test or development engine.
-             * @enum {string}
-             */
-            llm_provider: "anthropic" | "openai" | "gemini" | "mock";
+            llm_provider: ("anthropic" | "openai" | "gemini" | "openai_compatible" | "anthropic_compatible") | ("anthropic" | "openai" | "gemini" | "mock");
             /** @description Provider key of the new workspace. It is checked with one live call, stored encrypted and never returned. */
             llm_api_key: string;
             /** @description Model identifier; missing uses the provider's default */
             llm_model?: string;
+            /** @description Shared provider catalog entry selected during setup. */
+            llm_preset?: string;
+            /**
+             * Format: uri
+             * @description Public HTTPS base URL for a compatible provider or gateway.
+             */
+            llm_base_url?: string;
         };
         UserDetail: components["schemas"]["User"] & {
             /** @description Group memberships, or null when the caller cannot read RBAC membership. */
@@ -31000,10 +32565,15 @@ export interface components {
             model: string | null;
             /** @description The workspace holds its own provider key */
             own_key: boolean;
+            /**
+             * @description Present when a production workspace selects AI test mode. Enabled means model calls return test responses.
+             * @enum {string}
+             */
+            test_responses?: "enabled" | "blocked";
         };
         WorkspaceAiAccessBody: {
             /**
-             * @description Provider whose whole access is one API key. `mock` is accepted only by a test or development engine.
+             * @description Provider whose whole access is one API key. Production engines must explicitly enable test responses to accept `mock`.
              * @enum {string}
              */
             llm_provider: "anthropic" | "openai" | "gemini" | "mock";
@@ -31480,7 +33050,7 @@ export interface components {
                 /** Format: date-time */
                 absolute_expires_at: string | null;
             };
-            /** @description First steps of a workspace; each flag is true once at least one exists: a connector, a workflow, a run, a second person, a connected client or personal API key */
+            /** @description First steps of a workspace; each flag is true once at least one exists: an enabled connector, a workflow, a running or successful saved workflow outside preview, a second person, a connected client, personal API key or chat workspace */
             start_steps: {
                 /** @description The signed-in person dismissed the first steps */
                 hidden: boolean;
@@ -36020,7 +37590,7 @@ export interface components {
             /** @description Models in the sampled runs without a price; the estimate leaves them out. */
             unpriced_models: string[];
             /** @enum {string} */
-            rates_basis: "current";
+            rates_basis: "current" | "recorded" | "mixed";
         };
         ScheduleUpsertResponse: components["schemas"]["ScheduleEntry"] & {
             /** @enum {string} */
@@ -36816,10 +38386,10 @@ export interface components {
             price_sources: {
                 model: string;
                 /** @enum {string} */
-                price_source: "catalog" | "catalog_normalized" | "override";
+                price_source: "catalog" | "catalog_normalized" | "override" | "connection";
             }[];
             /** @enum {string} */
-            rates_basis: "current";
+            rates_basis: "current" | "recorded" | "mixed";
         };
         ExecutionResolveWriteResponse: {
             /** Format: uuid */
@@ -37983,6 +39553,10 @@ export interface components {
         };
         /** @enum {string} */
         ConnectorCallMethod: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
+        BrokerRegistrationRequest: {
+            /** Format: uri */
+            broker_url: string;
+        };
         OAuthStartResponse: {
             authorization_url: string;
             state: string;
@@ -38246,6 +39820,32 @@ export interface components {
         VaultPaymentApproveBody: {
             /** @description The card's security code. It is never stored; it goes to the device once. */
             cvv: string;
+        };
+        VaultOverview: {
+            items: components["schemas"]["VaultOverviewEntry"][];
+        };
+        VaultOverviewEntry: {
+            id: string;
+            /** @enum {string} */
+            source: "vault" | "connector" | "template_client" | "ai_connection" | "ai_setting" | "chat_workspace" | "channel_setting" | "outbound_connection" | "device";
+            name: string;
+            kind: string;
+            /** @enum {string} */
+            scope: "workspace" | "person" | "instance";
+            /** Format: uuid */
+            owner_user_id: string | null;
+            /** @enum {string|null} */
+            environment: "dev" | "prod" | null;
+            /** Format: date-time */
+            last_used_at: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
+            auto_renew: boolean | null;
+            /** Format: date-time */
+            last_refreshed_at: string | null;
+            /** Format: date-time */
+            refresh_failed_at: string | null;
+            manage_path: string;
         };
         VaultItemListResponse: {
             items: components["schemas"]["VaultItem"][];
@@ -40257,6 +41857,24 @@ export interface components {
             name: string | null;
         } | null;
         ConversationRunOutcome: {
+            sample_to_save?: components["schemas"]["WorkflowDefOutput"] & unknown;
+            /** @description Exact saved sample version that this signed-in person may review for its first Test run. */
+            sample_for_review?: {
+                /** Format: uuid */
+                workflow_id: string;
+                /** Format: uuid */
+                version_id: string;
+                activation?: {
+                    expected_current_version_id: null;
+                };
+            };
+            /** @description Exact active version of this built-in sample with a Test approval and caller access. Execution rechecks authorization. */
+            approved_sample_run?: {
+                /** Format: uuid */
+                workflow_id: string;
+                /** Format: uuid */
+                version_id: string;
+            };
             /** Format: uuid */
             turn_id?: string;
             conversation: components["schemas"]["Conversation"];
@@ -40281,6 +41899,11 @@ export interface components {
             title?: string;
             step_budget?: number;
             playground?: boolean;
+            /**
+             * @description Start a private draft with built-in sample data for this task. May only be combined with title.
+             * @enum {string}
+             */
+            setup_sample?: "invoices" | "dailyNumbers" | "weekSummary" | "tickets" | "prices" | "payment";
             /** @enum {string} */
             playbook_mode?: "off" | "auto";
             intake_item_ids?: string[];
@@ -40582,6 +42205,8 @@ export interface components {
             input?: unknown;
             /** @enum {string} */
             environment?: "dev" | "prod";
+            /** @description Keep a successful whole-workflow preview as a draft until explicitly saved. */
+            preview_only?: boolean;
             include_step_results?: boolean;
             budget_ms_per_step?: number;
         };
@@ -41640,7 +43265,7 @@ export interface components {
                 environment?: "dev" | "prod";
             } | null;
             /** @enum {string} */
-            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "model_tools_missing" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed";
+            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "ai_test_responses" | "model_tools_missing" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed";
             /** @description What starts the workflow. Null unless it is held or the item is about its approval. */
             trigger: {
                 /** @enum {string} */
@@ -42158,14 +43783,16 @@ export interface components {
             updated_at: string;
         };
         /** @enum {string} */
-        ChatPlatform: "slack" | "teams" | "google_chat";
+        ChatPlatform: "slack" | "teams" | "google_chat" | "telegram";
         InstallChatWorkspace: {
-            platform: components["schemas"]["ChatPlatform"];
+            platform: components["schemas"]["ManualChatPlatform"];
             workspace_id: string;
             bot_token?: string;
             installer_platform_user_id: string;
             default_channel?: string | null;
         };
+        /** @enum {string} */
+        ManualChatPlatform: "slack" | "teams" | "google_chat";
         ChatWorkspaceListResponse: {
             items: components["schemas"]["ChatWorkspace"][];
         };
@@ -42185,7 +43812,7 @@ export interface components {
             linked_at: string;
         };
         LinkChatIdentity: {
-            platform: components["schemas"]["ChatPlatform"];
+            platform: components["schemas"]["ManualChatPlatform"];
             workspace_id: string;
             platform_user_id: string;
             /** Format: uuid */
@@ -42666,6 +44293,8 @@ export interface components {
         DiagnosticsLlmStatus: {
             provider_env: string | null;
             inferred_provider: string;
+            /** @enum {string} */
+            status: "ok" | "unconfigured" | "ambiguous" | "mock";
             fallback_provider_env: string | null;
             fallback_inferred_provider: string;
             summarize_provider_env: string | null;
@@ -43679,6 +45308,650 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    registerCloudBrokerInstance: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-subkit-instance-signature-alg": "ES256";
+                "x-subkit-instance-signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    public_key: {
+                        /** @enum {string} */
+                        kty: "EC";
+                        /** @enum {string} */
+                        crv: "P-256";
+                        x: string;
+                        y: string;
+                    };
+                    transport_public_key: {
+                        /** @enum {string} */
+                        kty: "EC";
+                        /** @enum {string} */
+                        crv: "P-256";
+                        x: string;
+                        y: string;
+                    };
+                    /** Format: date-time */
+                    issued_at: string;
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered instance */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Malformed broker request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid instance signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Unknown provider, instance, or delivery */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Replayed broker request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Revoked or expired broker resource */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Instance rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    revokeCloudBrokerInstance: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-subkit-instance-signature-alg": "ES256";
+                "x-subkit-instance-signature": string;
+            };
+            path: {
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    instance_id: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Instance revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Malformed broker request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid instance signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Unknown provider, instance, or delivery */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Replayed broker request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Revoked or expired broker resource */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Instance rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    startCloudBrokerOAuth: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-subkit-instance-signature-alg": "ES256";
+                "x-subkit-instance-signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    instance_id: string;
+                    /** @enum {string} */
+                    provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                    /** Format: uuid */
+                    delivery_id?: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Provider authorization URL and opaque delivery state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        authorization_url: string;
+                        state: string;
+                    };
+                };
+            };
+            /** @description Malformed broker request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid instance signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Unknown provider, instance, or delivery */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Replayed broker request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Revoked or expired broker resource */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Instance rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    refreshCloudBrokerOAuth: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-subkit-instance-signature-alg": "ES256";
+                "x-subkit-instance-signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    instance_id: string;
+                    /** @enum {string} */
+                    provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                    /** Format: uuid */
+                    delivery_id?: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    nonce: string;
+                    refresh_token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Encrypted one-time delivery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Malformed broker request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid instance signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Unknown provider, instance, or delivery */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Replayed broker request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Revoked or expired broker resource */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Instance rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    completeCloudBrokerOAuthDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Delivery completed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Malformed broker request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid instance signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Unknown provider, instance, or delivery */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Replayed broker request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Revoked or expired broker resource */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Instance rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    cloudBrokerOAuthDeliveryStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-subkit-instance-signature-alg": "ES256";
+                "x-subkit-instance-signature": string;
+            };
+            path: {
+                deliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    instance_id: string;
+                    /** @enum {string} */
+                    provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                    /** Format: uuid */
+                    delivery_id?: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Delivery status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "pending" | "ready";
+                    };
+                };
+            };
+            /** @description Malformed broker request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid instance signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Unknown provider, instance, or delivery */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Replayed broker request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Revoked or expired broker resource */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Instance rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    consumeCloudBrokerOAuthDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-subkit-instance-signature-alg": "ES256";
+                "x-subkit-instance-signature": string;
+            };
+            path: {
+                deliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    instance_id: string;
+                    /** @enum {string} */
+                    provider: "github" | "slack" | "notion" | "linear" | "hubspot";
+                    /** Format: uuid */
+                    delivery_id?: string;
+                    /** Format: date-time */
+                    issued_at: string;
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Encrypted OAuth credential delivery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Malformed broker request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Invalid instance signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Unknown provider, instance, or delivery */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Replayed broker request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Revoked or expired broker resource */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Instance rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
             };
         };
     };

@@ -13,6 +13,7 @@ export interface TranscribeRequest {
   readonly db: Executor;
   readonly audio: Uint8Array;
   readonly contentType: string;
+  readonly connectionId?: string | undefined;
   readonly model?: string | undefined;
   readonly language?: string | undefined;
   readonly signal?: AbortSignal | undefined;

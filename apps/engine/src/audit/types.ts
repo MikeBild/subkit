@@ -466,6 +466,7 @@ export const AuditAction = {
 
   OAUTH_CLIENT_REGISTERED: "oauth_client.registered",
   OAUTH_CLIENT_REGISTRATION_FAILED: "oauth_client.registration_failed",
+  CONNECTOR_BROKER_REVOKED: "connector.broker_revoked",
   CONNECTOR_OAUTH_CALLBACK_FAILED: "connector.oauth.callback_failed",
   CONNECTOR_OAUTH_GRANT_ISSUED: "connector.oauth.grant_issued",
   CONNECTOR_OAUTH_GRANT_CONSUMED: "connector.oauth.grant_consumed",

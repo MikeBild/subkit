@@ -1,7 +1,9 @@
 import { createAzure } from "@ai-sdk/azure";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
+import { OPENAI_DEFAULT_BASE_URL } from "@shared/llm-providers.ts";
 import { type TranscriptionModel, transcribe } from "ai";
+import { connectionPolicyRefusal, getConfig } from "../../config/index.ts";
 import type { Executor } from "../../db/index.ts";
 import { checkAndDecrement } from "../accounting/budget.ts";
 import {
@@ -10,6 +12,9 @@ import {
   TranscriptionDispatchError,
 } from "../core/transcription-failure.ts";
 import { LlmError } from "../errors.ts";
+import { readAiConnectionForRuntime } from "../persistence/connections.ts";
+import { readAiRoleRoutes } from "../persistence/role-routes.ts";
+import { connectionModel } from "./connection-model.ts";
 import { modelKeyOwner, readLlmSetting } from "./model-init.ts";
 import { assertOperatorKeyAllowed } from "./operator-key-guard.ts";
 import { fetchWithResponseTimeout, type ResponseFetch } from "./response-timeout.ts";
@@ -22,8 +27,27 @@ export const DEFAULT_TRANSCRIPTION_MODEL: Record<TranscriptionProviderId, string
   gemini: "gemini-3.5-transcribe",
 };
 
+export async function transcriptionAssignment(tenantId: string, db: Executor) {
+  const policy = getConfig(tenantId).llm.connection_policy;
+  const rows = await readAiRoleRoutes(db, tenantId, "transcription");
+  if (!rows.length && policy.allowlist === undefined && !policy.gateway_id) return undefined;
+  for (const row of rows) {
+    if (connectionPolicyRefusal(policy, { ...row, id: row.connection_id })) continue;
+    const provider =
+      row.kind === "openai_compatible" || row.kind === "openai"
+        ? ("openai" as const)
+        : row.kind === "gemini"
+          ? ("gemini" as const)
+          : null;
+    if (provider) return { provider, id: row.connection_id, model: row.model };
+  }
+  return null;
+}
+
 export interface TranscribeAudioRequest {
   readonly provider: TranscriptionProviderId;
+  readonly db?: Executor | undefined;
+  readonly connectionId?: string | undefined;
   readonly tenantId: string;
   readonly audio: Uint8Array;
   readonly model?: string | undefined;
@@ -112,7 +136,10 @@ function transcriptionModel(
   fetch: ResponseFetch,
 ): TranscriptionModel {
   if (provider === "openai")
-    return createOpenAI(keyedOptions("OPENAI_API_KEY", tenantId, fetch)).transcription(modelId);
+    return createOpenAI({
+      ...keyedOptions("OPENAI_API_KEY", tenantId, fetch),
+      baseURL: OPENAI_DEFAULT_BASE_URL,
+    }).transcription(modelId);
   if (provider === "azure")
     return createAzure(azureOptions(tenantId, fetch)).transcription(modelId);
   return createGoogleGenerativeAI(
@@ -128,8 +155,34 @@ export async function transcribeAudio(
   const attempts: TranscriptionAttempt[] = [];
   const fetch = fetchWithResponseTimeout(undefined, recordingFetch(attempts, base));
   try {
+    let model: TranscriptionModel;
+    if (request.connectionId && request.db) {
+      const assignment = await transcriptionAssignment(request.tenantId, request.db);
+      if (
+        !assignment ||
+        assignment.id !== request.connectionId ||
+        assignment.model !== modelId ||
+        assignment.provider !== request.provider
+      )
+        throw new Error("The assigned speech connection changed.");
+      const connection = await readAiConnectionForRuntime(
+        request.db,
+        request.tenantId,
+        assignment.id,
+      );
+      const named =
+        connection &&
+        connectionModel(request.db, request.tenantId, connection, modelId)?.transcription;
+      if (!named) throw new Error("The assigned AI connection does not support transcription.");
+      model = named;
+    } else {
+      const policy = getConfig(request.tenantId).llm.connection_policy;
+      if (request.connectionId || policy.gateway_id || policy.allowlist !== undefined)
+        throw new Error("This workspace requires an allowed speech connection.");
+      model = transcriptionModel(request.provider, request.tenantId, modelId, fetch);
+    }
     const result = await transcribe({
-      model: transcriptionModel(request.provider, request.tenantId, modelId, fetch),
+      model,
       audio: request.audio,
       maxRetries: 0,
       ...(request.language && request.provider !== "gemini"

@@ -97,7 +97,14 @@ export function registerOnboardingRoutes(
     const db = c.get("db");
     const completed = await completeOnboarding(c.req.raw, c.req.valid("json"), db, seedWorkspace);
     if (!completed.ok)
-      return c.json({ code: completed.code, message: completed.message }, completed.status);
+      return c.json(
+        {
+          code: completed.code,
+          message: completed.message,
+          ...("details" in completed && completed.details ? { details: completed.details } : {}),
+        },
+        completed.status,
+      );
     const session = await issueBrowserSession({
       db,
       tenantId: completed.tenant_id,

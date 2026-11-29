@@ -35,6 +35,7 @@ export { runLoopToForEachV2Backfill } from "./backfills/loop-to-for-each-v2.ts";
 export { runModelStepV1Backfill } from "./backfills/model-step-v1.ts";
 export { runRequestProtocolV1Backfill } from "./backfills/request-protocol-v1.ts";
 export * from "./boundary-proposal.ts";
+export { workflowJsonDigest } from "./canonical-json.ts";
 export * from "./catalog-view.ts";
 export * from "./connector-refs.ts";
 export {
@@ -63,6 +64,7 @@ export {
   grantWorkflowAuthority,
   MakeWorkflowAuthorityUntilRevokedSchema,
   makeWorkflowAuthorityUntilRevoked,
+  mayGrantWorkflowAuthority,
   previewWorkflowAuthority,
   requireHumanSession,
   revokeWorkflowAuthority,
@@ -94,6 +96,7 @@ export { reportBoundariesFromManifest } from "./report-delivery-proposal.ts";
 export type { RequestBoundary } from "./request-boundary.ts";
 export * from "./review-receipt.ts";
 export { normalizeWorkflowRunInput } from "./run-input.ts";
+export { annotateRuntime } from "./runtime-annotation.ts";
 export * from "./service.ts";
 export * from "./stored-definition.ts";
 export { readStoredSpec } from "./stored-spec.ts";

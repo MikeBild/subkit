@@ -1,5 +1,6 @@
 import type { StepResult, ToolSet } from "ai";
 import { actorFields, recordUsage } from "../../llm/accounting/index.ts";
+import { costOfConnectionCalls } from "../../llm/index.ts";
 import { runOutputGuard } from "../../llm/output-guard/index.ts";
 import { logger } from "../../logging/index.ts";
 import { recordLlmTokens } from "../../observability/instrumentation.ts";
@@ -64,6 +65,15 @@ async function recordStepUsage(
       tenant_id: p.tenant_id,
       flow: "converse",
       model: attempt.activeStepModel,
+      connection_id: attempt.connection_id,
+      connection_cost: costOfConnectionCalls(attempt.quote, [
+        {
+          prompt_tokens: step.usage.inputTokens,
+          completion_tokens: step.usage.outputTokens,
+          cache_read_tokens: u.cacheReadTokens,
+          cache_creation_tokens: u.cacheCreationTokens,
+        },
+      ]),
       prompt_tokens: u.inputTokens,
       completion_tokens: u.outputTokens,
       cache_read_tokens: u.cacheReadTokens,

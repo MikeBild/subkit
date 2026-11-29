@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { type Executor, getDb } from "../db/client.ts";
 import { conversations } from "../db/schema/conversations.ts";
 import { notTaskRunConversation } from "../db/task-run-conversations.ts";
-import { vectorScoreCandidates } from "../embeddings/index.ts";
+import { queryEmbedder, vectorScoreCandidates, workspaceEmbedder } from "../embeddings/index.ts";
 
 const TOPIC_MIN_COSINE = 0.425;
 
@@ -25,6 +25,7 @@ export async function suggestConversationsByTopic(
       id: conversations.id,
       title: conversations.title,
       embedding: conversations.topic_embedding,
+      embedding_model: conversations.topic_embedding_model,
     })
     .from(conversations)
     .where(
@@ -38,10 +39,13 @@ export async function suggestConversationsByTopic(
     .orderBy(desc(conversations.updated_at))
     .limit(CANDIDATE_SCAN);
 
+  const embedder = await workspaceEmbedder(db, p.tenant_id);
   const scored = await vectorScoreCandidates(
     p.message,
-    rows.map((r) => ({ item: r, embedding: r.embedding })),
-    { minCosine: TOPIC_MIN_COSINE },
+    rows
+      .filter((row) => row.embedding_model === embedder.model)
+      .map((r) => ({ item: r, embedding: r.embedding })),
+    { minCosine: TOPIC_MIN_COSINE, embedder: queryEmbedder(embedder) },
   );
   return scored.slice(0, limit).map((s) => ({
     conversation_id: s.item.id,

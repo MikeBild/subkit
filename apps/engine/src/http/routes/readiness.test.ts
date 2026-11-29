@@ -12,6 +12,7 @@ describe("readiness", () => {
         service: "subkit",
         version: "12.1.2",
         checks: { lifecycle: "pass", database: "pass", schema: "pass" },
+        llm: "unconfigured",
         failing: [],
       },
     });

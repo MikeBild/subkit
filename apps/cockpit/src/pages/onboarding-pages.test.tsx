@@ -57,64 +57,21 @@ describe("welcome", () => {
     expect(html).toContain('value="Mira Kessler"');
     expect(html).toContain("So erscheinst du für andere in deinem Arbeitsbereich.");
     expect(html).toContain("Name deines Arbeitsbereichs");
-    expect(html).toContain('value="Arbeitsbereich von Mira Kessler"');
+    expect(html).toContain('value="Arbeitsbereich von Mira"');
     expect(html).toContain("Zum Beispiel deine Firma oder dein Team. Du kannst ihn später ändern.");
     expect(html).toContain("Zeitzone");
     expect(html).toContain("Aus deinem Browser erkannt. Geplante Abläufe richten sich danach.");
   });
 
-  test("has exactly one filled button and names who is signed in", () => {
-    expect(filled(html)).toBe(1);
-    expect(html).toContain(">Loslegen<");
+  test("shows the signed-in identity and only the providers available to that workspace", () => {
     expect(html).toContain("Angemeldet als mira.kessler@example.com");
-    expect(html).toMatch(/<button type="button"[^>]*data-testid="welcome-sign-out"/);
-    expect(html).toContain(">Abmelden<");
-  });
-
-  test("has two groups under one h1: about the person and the AI access", () => {
+    expect(html).toContain('data-testid="welcome-sign-out"');
     expect(count(html, /<h1[\s>]/g)).toBe(1);
-    expect(count(html, /<h2[\s>]/g)).toBe(2);
-    expect(html.indexOf(">Über dich<")).toBeGreaterThan(-1);
-    expect(html.indexOf(">Über dich<")).toBeLessThan(html.indexOf(">KI-Zugang<"));
-    expect(html.indexOf("Zeitzone")).toBeLessThan(html.indexOf(">KI-Zugang<"));
-    expect(html).toContain(
-      "SubKit arbeitet mit dem KI-Dienst deiner Wahl. Die Nutzung rechnet der Anbieter direkt mit dir ab.",
-    );
-  });
-
-  test("offers Anthropic, OpenAI and Google as cards, Anthropic chosen", () => {
-    expect(html).toContain("KI-Anbieter");
-    const card = (provider: string) =>
-      html.match(new RegExp(`<button[^>]*data-testid="welcome-provider-${provider}"[^>]*>`))?.[0] ??
-      "";
-    expect(card("anthropic")).toContain('aria-pressed="true"');
-    expect(card("openai")).toContain('aria-pressed="false"');
-    expect(card("gemini")).toContain('aria-pressed="false"');
-    for (const text of ["Anthropic", "Claude", "OpenAI", "GPT", "Google", "Gemini"])
-      expect(html).toContain(`>${text}<`);
-    expect(count(html, /data-slot="choice-card"/g)).toBe(3);
-    expect(html).not.toMatch(/Azure|Bedrock|Vertex/);
-  });
-
-  test("asks for the API key in a hidden field that the browser does not remember", () => {
-    const input = html.match(/<input[^>]*data-testid="welcome-key"[^>]*>/)?.[0] ?? "";
-    expect(input).toContain('type="password"');
-    expect(input).toContain('autoComplete="off"');
-    expect(input).toContain('placeholder="sk-ant-…"');
-    expect(input).toContain('value=""');
-    expect(html).toContain("API-Schlüssel");
-    expect(html).toContain(
-      "Wir prüfen den Schlüssel einmal und speichern ihn verschlüsselt. Er wird nie wieder angezeigt.",
-    );
-    const toggle = html.match(/<button[^>]*data-testid="welcome-key-toggle"[^>]*>/)?.[0] ?? "";
-    expect(toggle).toContain('type="button"');
-    expect(toggle).toContain('aria-pressed="false"');
-    expect(toggle).toContain('aria-label="API-Schlüssel anzeigen"');
-    const where = html.match(/<a[^>]*data-testid="welcome-key-where"[^>]*>/)?.[0] ?? "";
-    expect(where).toContain('href="https://console.anthropic.com/settings/keys"');
-    expect(where).toContain('target="_blank"');
-    expect(where).toContain('rel="noreferrer"');
-    expect(html).toContain(">Wo finde ich den Schlüssel?<");
+    expect(html.indexOf(">Über dich<")).toBeLessThan(html.indexOf(">KI-Zugang wählen<"));
+    expect(count(html, /data-provider-id=/g)).toBe(3);
+    for (const provider of ["anthropic", "openai", "gemini"])
+      expect(html).toContain(`data-provider-id="${provider}"`);
+    expect(html).not.toMatch(/type="password"|Weitere Anbieter|Unternehmensgateway/);
   });
 
   test("keeps the key out of every browser store", async () => {
@@ -133,13 +90,10 @@ describe("welcome", () => {
       "en",
     );
     expect(en).toContain("Your name");
-    expect(en).toContain('value="Mira Kessler’s workspace"');
-    expect(en).toContain(">Get started<");
+    expect(en).toContain('value="Mira’s workspace"');
     expect(en).toContain(">About you<");
-    expect(en).toContain(">AI access<");
-    expect(en).toContain("AI provider");
-    expect(en).toContain("API key");
-    expect(en).toContain(">Where do I find the key?<");
+    expect(en).toContain(">Choose AI access<");
+    expect(count(en, /data-provider-id=/g)).toBe(3);
   });
 });
 

@@ -4,11 +4,12 @@ import {
   languageOf,
   type WorkspaceLanguage,
 } from "@shared/workspace-language.ts";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { AuditAction, auditAwait } from "../audit/index.ts";
-import type { Executor } from "../db/client.ts";
+import { type Executor, withTenantScope } from "../db/index.ts";
 import {
   apiKeys,
+  chatWorkspaces,
   connectors,
   executions,
   mcpOauthGrants,
@@ -209,11 +210,17 @@ export interface StartSteps {
 }
 
 export async function readStartSteps(tenant_id: string, db: Executor): Promise<StartSteps> {
-  const [connector, workflow, run, people, grant, key] = await Promise.all([
+  const [connector, workflow, run, people, grant, key, chat] = await Promise.all([
     db
       .select({ id: connectors.id })
       .from(connectors)
-      .where(and(eq(connectors.tenant_id, tenant_id), isNull(connectors.deleted_at)))
+      .where(
+        and(
+          eq(connectors.tenant_id, tenant_id),
+          eq(connectors.enabled, true),
+          isNull(connectors.deleted_at),
+        ),
+      )
       .limit(1),
     db
       .select({ id: workflows.id })
@@ -223,7 +230,14 @@ export async function readStartSteps(tenant_id: string, db: Executor): Promise<S
     db
       .select({ id: executions.id })
       .from(executions)
-      .where(eq(executions.tenant_id, tenant_id))
+      .where(
+        and(
+          eq(executions.tenant_id, tenant_id),
+          eq(executions.source_kind, "saved"),
+          eq(executions.hold_writes, false),
+          inArray(executions.status, ["running", "succeeded"]),
+        ),
+      )
       .limit(1),
     db
       .select({ id: users.id })
@@ -243,15 +257,23 @@ export async function readStartSteps(tenant_id: string, db: Executor): Promise<S
           eq(apiKeys.tenant_id, tenant_id),
           isNotNull(apiKeys.user_id),
           isNull(apiKeys.revoked_at),
+          or(isNull(apiKeys.expires_at), gt(apiKeys.expires_at, new Date(now()))),
         ),
       )
       .limit(1),
+    withTenantScope(db, tenant_id, (tx) =>
+      tx
+        .select({ id: chatWorkspaces.id })
+        .from(chatWorkspaces)
+        .where(eq(chatWorkspaces.tenant_id, tenant_id))
+        .limit(1),
+    ),
   ]);
   return {
     connector: connector.length > 0,
     workflow: workflow.length > 0,
     run: run.length > 0,
     people: people.length > 1,
-    client: grant.length > 0 || key.length > 0,
+    client: grant.length > 0 || key.length > 0 || chat.length > 0,
   };
 }

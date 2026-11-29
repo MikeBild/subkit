@@ -10,6 +10,7 @@ import { AuthProviderRegistry } from "../auth/registry.ts";
 import { ChatAdapterRegistry } from "../chat/registry.ts";
 import { getConfig } from "../config/loader.ts";
 import type { Config } from "../config/schema.ts";
+import type { CloudBrokerProviders } from "../connectors/index.ts";
 import type { Db } from "../db/client.ts";
 import { createDeviceRunnerProvider } from "../devices/index.ts";
 import type { LocalWorkspace } from "../identity/local-workspace.ts";
@@ -59,6 +60,7 @@ import { registerChatRoutes } from "./routes/chat.ts";
 import { registerChatIdentityRoutes } from "./routes/chat-identities.ts";
 import { registerChatSpaceRoutes } from "./routes/chat-spaces.ts";
 import { registerChatWorkspaceRoutes } from "./routes/chat-workspaces.ts";
+import { registerCloudBrokerRoutes } from "./routes/cloud-broker.ts";
 import { registerCockpitEventRoutes } from "./routes/cockpit-events.ts";
 import { registerCockpitInstallationRoutes } from "./routes/cockpit-installations.ts";
 import { registerCockpitPushRoutes } from "./routes/cockpit-push.ts";
@@ -150,6 +152,7 @@ import { registerStatusRoute } from "./routes/status.ts";
 import { registerSubscriptionRoutes } from "./routes/subscriptions.ts";
 import { registerSystemRestartRoutes } from "./routes/system-restart.ts";
 import { registerTaskRoutes } from "./routes/tasks.ts";
+import { registerTelegramRoutes } from "./routes/telegram.ts";
 import { registerTenantBrandingRoutes } from "./routes/tenant-branding.ts";
 import { registerToolApprovalRoutes } from "./routes/tool-approvals.ts";
 import { registerVaultRoutes } from "./routes/vault.ts";
@@ -165,6 +168,7 @@ export interface CreateAppOptions {
   rateLimit?: { max?: number; windowMs?: number };
   seedWorkspace?: (tenant_id: string, db: Db) => Promise<void>;
   localWorkspace?: LocalWorkspace;
+  cloudBrokerProviders?: CloudBrokerProviders;
 }
 
 export function buildDefaultRegistry(db: Db, cfg?: Config["auth"]): AuthProviderRegistry {
@@ -362,6 +366,7 @@ export function createApp(opts: CreateAppOptions): OpenAPIHono<AppEnv> {
   registerAppRoutes(app);
   registerConnectorTemplateRoutes(app);
   registerConnectorRoutes(app);
+  registerCloudBrokerRoutes(app, opts.cloudBrokerProviders ?? null);
   registerConnectorDiscoveryRoutes(app);
   registerConnectorDocsRoutes(app);
   registerVaultRoutes(app);
@@ -409,6 +414,7 @@ export function createApp(opts: CreateAppOptions): OpenAPIHono<AppEnv> {
       }),
   });
   registerChatWorkspaceRoutes(app, { registry: chatRegistry });
+  registerTelegramRoutes(app);
   registerChatIdentityRoutes(app);
   registerSlackIdentityLinkRoutes(app);
   registerChatSpaceRoutes(app);

@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { retryQuery } from "@/api/client";
 import { absolute } from "@/app/links";
 import {
+  INSTANCE_SETUP_ROUTE,
   INVITE_ROUTE,
   RECOVERY_ROUTE,
   STANDALONE_ROUTES,
@@ -21,6 +22,7 @@ import { I18nProvider } from "@/components/i18n-provider";
 import { guardDeviceState } from "@/features/pwa";
 import { offerMutationRetry } from "@/lib/action-failure";
 import { IdentityRecoveryPage } from "@/pages/identity-recovery";
+import { InstanceSetupPage } from "@/pages/instance-setup";
 import { InvitePage } from "@/pages/invite";
 import { WelcomePage } from "@/pages/welcome";
 import "./index.css";
@@ -49,6 +51,7 @@ const STANDALONE_PAGES: Record<StandaloneRoute, () => ReactElement> = {
   [RECOVERY_ROUTE]: IdentityRecoveryPage,
   [WELCOME_ROUTE]: WelcomePage,
   [INVITE_ROUTE]: InvitePage,
+  [INSTANCE_SETUP_ROUTE]: InstanceSetupPage,
 };
 
 const standalone = STANDALONE_ROUTES.find((route) => window.location.pathname === absolute(route));

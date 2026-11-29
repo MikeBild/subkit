@@ -5,6 +5,7 @@ import { createTestDb, TEST_DB_HOOK_TIMEOUT, type TestDb } from "../../db/tests/
 import * as localProvider from "../../embeddings/local-provider.ts";
 import { loadEmbeddedSkillSeeds } from "../../skills/seed.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { EMBEDDED_KNOWLEDGE_SEEDS } from "../embedded-seeds.ts";
 import { NEW_SKILL_SLUGS, src, validKnowledgeMd } from "./seed.test-helpers.ts";
 
@@ -25,6 +26,7 @@ const { searchKnowledge } = await import("../service.ts");
 
 beforeAll(async () => {
   if (skip) return;
+  await ensureTestConfig();
   dbCtx = await createTestDb("knowledge_seed");
   const [a] = await dbCtx.db
     .insert(tenants)

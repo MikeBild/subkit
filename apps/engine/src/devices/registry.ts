@@ -1,5 +1,6 @@
 import { createPublicKey } from "node:crypto";
 import type { DeviceAllowance } from "@shared/device/boundary.ts";
+import { DEVICE_VAULT_KEYS } from "@shared/device/protocol.ts";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction, type AuditActionValue } from "../audit/types.ts";
@@ -236,6 +237,40 @@ export async function revokeDevice(
     );
     return rows.length > 0;
   });
+}
+
+export async function onlineDeviceKeys(db: Executor, tenant: string, owner: string) {
+  const rows = await db
+    .select({
+      id: deviceRunners.id,
+      name: deviceRunners.device_label,
+      keys: deviceRunners.vault_keys,
+    })
+    .from(deviceRunners)
+    .innerJoin(
+      cockpitInstallations,
+      and(
+        eq(cockpitInstallations.id, deviceRunners.installation_id),
+        eq(cockpitInstallations.owner_user_id, owner),
+        eq(cockpitInstallations.tenant_id, tenant),
+        isNull(cockpitInstallations.revoked_at),
+      ),
+    )
+    .where(
+      and(
+        eq(deviceRunners.tenant_id, tenant),
+        eq(deviceRunners.owner_user_id, owner),
+        isNull(deviceRunners.revoked_at),
+        sql`${deviceRunners.last_heartbeat_at} > clock_timestamp() - (${DEVICE_ONLINE_WINDOW_MS} * interval '1 millisecond')`,
+      ),
+    );
+  return rows.flatMap((row) =>
+    DEVICE_VAULT_KEYS.filter((key) => row.keys?.includes(key)).map((key) => ({
+      deviceId: row.id,
+      name: row.name,
+      key,
+    })),
+  );
 }
 
 export interface DeviceListing {

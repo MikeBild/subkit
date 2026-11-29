@@ -162,7 +162,7 @@ function StorageQuestion({ ctx }: { ctx: GuidedContext }) {
       </p>
       <ExpertLink
         href={settingsHref(null, { section: "storage" })}
-        label={t("settings.level.areaExpert")}
+        label={t("settings.all.title")}
         onNavigate={ctx.navigate}
         className="text-xs"
         testId="settings-storage-expert"
@@ -211,6 +211,14 @@ export function AreaList({
       {area === "connections" ? (
         <>
           <ChatPlatforms ctx={ctx} />
+          <a
+            data-testid="settings-telegram-channel"
+            className="text-sm font-medium underline-offset-2 hover:underline"
+            href={absolute("/settings/telegram")}
+            onClick={inPlace(ctx, "/settings/telegram")}
+          >
+            Telegram →
+          </a>
           <StorageQuestion ctx={ctx} />
         </>
       ) : null}
@@ -239,7 +247,7 @@ export function AreaList({
         <div className="border-t pt-4">
           <ExpertLink
             href={areaExpertHref(area)}
-            label={t("settings.level.areaExpert")}
+            label={t("settings.all.title")}
             onNavigate={ctx.navigate}
             testId={`settings-area-${area}-expert`}
           />

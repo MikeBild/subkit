@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { connectors, tenants } from "../../../db/schema/index.ts";
+import { and, eq } from "drizzle-orm";
+import { connectors, tenants, vaultItems } from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { getCredentialForConnector, upsertCredential } from "../../service.ts";
 import { __resetOAuth2CacheForTests, runClientCredentialsGrant } from "../client.ts";
@@ -50,6 +51,47 @@ afterAll(async () => {
 });
 
 describe("oauth2 refresh", () => {
+  test("refreshes a brokered credential without local client credentials", async () => {
+    const credential = await upsertCredential(
+      {
+        tenant_id: tenantId,
+        connector_id: connectorId,
+        environment: "dev",
+        mode: "oauth2",
+        value: { mode: "oauth2", access_token: "broker-old", token_type: "Bearer" },
+        oauth2_refresh_token: "broker-refresh",
+        oauth2_expires_at: new Date(0),
+        actor_id: null,
+      },
+      ctx.db,
+    );
+    await ctx.db
+      .update(vaultItems)
+      .set({ fields: { broker_provider: "github" } })
+      .where(and(eq(vaultItems.id, credential.id), eq(vaultItems.tenant_id, tenantId)));
+    const fetched = await getCredentialForConnector(tenantId, connectorId, "dev", ctx.db);
+    if (fetched?.value.mode !== "oauth2") throw new Error("wrong broker credential");
+    const refreshed = await refreshIfStale(ctx.db, tenantId, fetched.row, fetched.value, {
+      brokerRefresh: async ({ provider, refresh_token }) => {
+        expect(provider).toBe("github");
+        expect(refresh_token).toBe("broker-refresh");
+        return {
+          access_token: "broker-new",
+          refresh_token: "broker-rotated",
+          expires_in: 3600,
+        };
+      },
+    });
+    expect(refreshed).toMatchObject({
+      access_token: "broker-new",
+      refresh_token: "broker-rotated",
+    });
+    await ctx.db
+      .update(vaultItems)
+      .set({ fields: {} })
+      .where(and(eq(vaultItems.id, credential.id), eq(vaultItems.tenant_id, tenantId)));
+  });
+
   test("stale token is refreshed inline and replaced in the db", async () => {
     mock.setExpiresIn(1);
     const initial = await runClientCredentialsGrant(

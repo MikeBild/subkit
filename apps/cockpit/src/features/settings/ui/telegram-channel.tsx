@@ -209,8 +209,8 @@ function Channel() {
             </button>
           </div>
           {confirming && (
-            <div>
-              <p>{t("settings.telegram.confirm")}</p>
+            <fieldset>
+              <legend>{t("settings.telegram.confirm")}</legend>
               <button
                 data-testid="telegram-disconnect-confirm"
                 type="button"
@@ -227,7 +227,7 @@ function Channel() {
               >
                 {t("settings.telegram.cancel")}
               </button>
-            </div>
+            </fieldset>
           )}
         </section>
         {failed && <p role="alert">{t("settings.telegram.failed")}</p>}

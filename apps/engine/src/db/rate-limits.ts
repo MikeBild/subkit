@@ -28,7 +28,8 @@ export function rateLimitBucketKey(
     | "admission"
     | "desktop_login"
     | "feedback"
-    | "invite_send",
+    | "invite_send"
+    | "broker_instance",
   identity: string,
 ): string {
   if (!secret) throw new Error("rate_limit_key_unavailable");

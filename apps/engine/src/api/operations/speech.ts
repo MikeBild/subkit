@@ -93,7 +93,7 @@ const status = defineOperation<Record<string, never>, SpeechStatus>({
   effect: "read",
   async handler(scope) {
     if (!scope.principal) return reject.unauthorized();
-    return getSpeechService().status(scope.tenant_id);
+    return getSpeechService().status(scope.tenant_id, scope.db);
   },
   http: {
     method: "get",
@@ -114,7 +114,7 @@ const prepare = defineOperation<Record<string, never>, SpeechStatus>({
     if (!scope.principal) return reject.unauthorized();
     const speech = getSpeechService();
     void speech.prepare();
-    return speech.status(scope.tenant_id);
+    return speech.status(scope.tenant_id, scope.db);
   },
   http: {
     method: "post",

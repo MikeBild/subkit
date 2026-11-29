@@ -7,8 +7,17 @@ audience: operator
 ---
 ## Erstes Setup
 
-Nach diesem Schritt hat deine Engine ein Admin-Konto, einen ersten Arbeitsbereich und einen geprüften KI-Anbieter, und du kannst dich im Cockpit anmelden.
-Den einmaligen Einrichtungs-Token schreibt die Engine beim ersten Start in ihr Log; der Befehl liest ihn dort aus.
+Öffne mit `docker compose logs engine` das Startprotokoll. Beim ersten Start steht dort hinter `Open` ein persönlicher Einrichtungslink, der 15 Minuten gültig ist. Wer ihn besitzt, kann den ersten Arbeitsbereich einrichten. Öffne den Link auf dem Rechner, auf dem SubKit läuft, oder über die HTTPS-Adresse deiner Instanz.
+
+Gib den Namen des Arbeitsbereichs, deine Admin-E-Mail und ein Passwort mit mindestens zwölf Zeichen ein. Wähle deinen KI-Anbieter und gib seinen Schlüssel ein. SubKit prüft den Zugang. Wenn der Anbieter den Schlüssel ablehnt, kannst du ihn im selben Einrichtungsversuch korrigieren.
+
+Mit „Schlüssel sichern“ lädst du den Tresorschlüssel als Datei herunter. Bewahre sie getrennt vom Server an einem geschützten Ort auf. Zusammen mit der Datenbanksicherung ermöglicht sie das Entschlüsseln der gespeicherten Geheimnisse. Nach der Einrichtung bist du im Cockpit angemeldet und kannst die erste Aufgabe ausprobieren.
+
+### Für Automatisierung
+
+Die CLI verwendet denselben einmaligen Token und gibt einen API-Schlüssel für das Systemkonto aus.
+
+Gib bei Skripten mit `subkit init --defaults` den Anbieter über `--llm-provider` an. Für ein Gateway kannst du das Protokoll mit `--llm-protocol` setzen. Setze vor dem Beispiel `LLM_API_KEY` in deiner Shell.
 
 ```bash
 docker compose exec engine subkit init \
@@ -16,12 +25,14 @@ docker compose exec engine subkit init \
   --admin-email you@example.com \
   --tenant-name "My Org" \
   --llm-provider anthropic \
-  --llm-api-key <your-provider-key>
+  --llm-api-key "$LLM_API_KEY"
 ```
 
 Ersetze die E-Mail-Adresse, den Namen und den Schlüssel durch deine Werte.
 `subkit init` prüft den Schlüssel mit einem kleinen Testaufruf, bevor es etwas speichert.
 Lehnt der Anbieter ihn ab, stoppt das Setup ohne gespeicherte Daten. Derselbe Token funktioniert beim nächsten Versuch.
+
+Wartet die Einrichtung auf eine Engine-Replik, führe den Befehl erneut mit demselben Arbeitsbereich und derselben Admin-E-Mail aus, sobald die Engine wieder verfügbar ist. SubKit setzt die Einrichtung fort. Bei identischem KI-Zugang verwendet es die schon gespeicherte Revision. Den Admin-Schlüssel erhältst du, sobald die Konfiguration aktiv ist.
 
 Öffne `http://localhost:3000` im Browser. Die Adresse führt direkt ins Cockpit unter `/cockpit`.
 Die Übersicht der Engine mit allen Adressen für Werkzeuge und KI-Clients findest du unter `/engine`.

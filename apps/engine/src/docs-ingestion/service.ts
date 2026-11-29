@@ -19,7 +19,12 @@ import type { Executor } from "../db/client.ts";
 import { hostedQuotaError } from "../db/hosted-quota-errors.ts";
 import { connectorDocumentChunks, connectorDocuments, connectors } from "../db/schema/index.ts";
 import { isTransientDbError } from "../db/transient.ts";
-import { embeddingsAvailable, vectorScoreCandidates } from "../embeddings/index.ts";
+import {
+  queryEmbedder,
+  vectorScoreCandidates,
+  type WorkspaceEmbedder,
+  workspaceEmbedder,
+} from "../embeddings/index.ts";
 import { withTenantWork } from "../execution/index.ts";
 import { getTenant, lockActiveTenant, SelfServiceIdentityError } from "../identity/index.ts";
 import { bestPassage, fuseByReciprocalRank } from "../knowledge/index.ts";
@@ -652,8 +657,9 @@ export interface SearchHit {
 export async function searchDocs(p: SearchParams, db: Executor): Promise<SearchHit[]> {
   const limit = Math.min(Math.max(1, p.limit ?? 10), 50);
   const candidateLimit = Math.min(Math.max(limit * 5, limit), 250);
+  const embedder = await workspaceEmbedder(db, p.tenant_id);
 
-  const cacheKey = searchCacheKey(p);
+  const cacheKey = `${searchCacheKey(p)}:${embedder.model}`;
   const cached = searchCache.get(cacheKey);
   if (cached) return cached;
   const out = await db.execute(sql`
@@ -709,7 +715,7 @@ export async function searchDocs(p: SearchParams, db: Executor): Promise<SearchH
     })),
     limit,
   );
-  const fused = await fuseDocsWithVectors(db, p, hits, limit);
+  const fused = await fuseDocsWithVectors(db, p, hits, limit, embedder);
 
   log.docs.searched({
     tenant_id: p.tenant_id,
@@ -730,8 +736,9 @@ async function fuseDocsWithVectors(
   p: SearchParams,
   hits: SearchHit[],
   limit: number,
+  embedder: WorkspaceEmbedder,
 ): Promise<SearchHit[]> {
-  if (!(await embeddingsAvailable())) return hits;
+  if (!(await embedder.available())) return hits;
   const scopeOut = await db.execute(sql`
     SELECT
       cdc.id::text AS id,
@@ -740,7 +747,8 @@ async function fuseDocsWithVectors(
       cdc.path AS path,
       cdc.content AS content,
       cd.updated_at AS fetched_at,
-      cdc.embedding AS embedding
+      cdc.embedding AS embedding,
+      cdc.embedding_model AS embedding_model
     FROM connector_document_chunks cdc
     JOIN connector_documents cd ON cd.id = cdc.document_id
     WHERE cdc.tenant_id = ${p.tenant_id}
@@ -757,12 +765,16 @@ async function fuseDocsWithVectors(
     content: string;
     fetched_at: Date | string | null;
     embedding: number[] | null;
+    embedding_model: string | null;
   };
   const scopeRows =
     (scopeOut as unknown as { rows: ScopeRow[] }).rows ?? (scopeOut as unknown as ScopeRow[]);
   const scored = await vectorScoreCandidates(
     p.query,
-    scopeRows.map((r) => ({ item: r, embedding: r.embedding })),
+    scopeRows
+      .filter((row) => row.embedding_model === embedder.model)
+      .map((r) => ({ item: r, embedding: r.embedding })),
+    { embedder: queryEmbedder(embedder) },
   );
   if (scored.length === 0) return hits;
   const ftsById = new Map(hits.map((h) => [h.id, h]));

@@ -21,6 +21,7 @@ import {
 import { loadActiveConventions, NO_CONVENTIONS } from "../skills/conventions.ts";
 import { listSkills } from "../skills/service.ts";
 import { seedTenant } from "../test-helpers/seed.ts";
+import { ensureTestConfig } from "../test-helpers/test-config.ts";
 import { buildAgentBriefing } from "./briefing.ts";
 import { collectSessionLearning } from "./sessions.ts";
 
@@ -55,6 +56,7 @@ async function itemById(id: string) {
 }
 
 beforeAll(async () => {
+  await ensureTestConfig();
   testDb = await createTestDb("session-collection");
   tenantId = (
     await seedTenant(testDb.db, { slug: "session-collection", display_name: "Session collection" })

@@ -3,13 +3,16 @@ import { ChatBubble as Bubble } from "@ui/molecules/chat-bubble";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { useEffect, useRef, useState } from "react";
 import type { Setup } from "@/api/setup";
+import { useSession } from "@/app/session";
 import { Button, SectionHeading, StandalonePage } from "@/components/cockpit/patterns";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
 import { PreparedInvitation } from "./invitation";
-import { type SetupAnswers, setupKeys, setupValue } from "./model/setup-model";
+import { isSetupJob, type SetupAnswers, setupValue } from "./model/setup-model";
 import { SETUP_ICON, type SetupKey, SetupQuestion } from "./setup-question";
-import { usePairOption, useSetupFlow } from "./use-setup";
+import { SetupSample } from "./setup-sample";
+import { SetupService } from "./setup-service";
+import { useSetupFlow } from "./use-setup";
 
 export function About({
   setup: stored,
@@ -21,10 +24,10 @@ export function About({
   onLater(): void;
 }) {
   const { t } = useI18n();
+  const { permissions } = useSession();
   const a = useSetupFlow(stored, { onDone, onLater });
-  const offerPair = usePairOption(stored);
   const [setup, setSetup] = useState<SetupAnswers>(a.setup);
-  const keys = setupKeys(stored);
+  const keys: readonly SetupKey[] = ["job"];
   const [answered, setAnswered] = useState(0);
   const [editing, setEditing] = useState<SetupKey | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -115,7 +118,6 @@ export function About({
                 value={setup}
                 onDone={answer}
                 disabled={busy}
-                offerPair={offerPair}
               />
             </div>
           </div>
@@ -155,6 +157,19 @@ export function About({
                 </li>
               ))}
             </ul>
+            <SetupService
+              job={setup.job}
+              busy={busy}
+              persist={(next) => a.applySetup(setup, next)}
+            />
+            {isSetupJob(setup.job) && permissions.includes("conversation:write") && (
+              <SetupSample
+                key={setup.job}
+                job={setup.job}
+                busy={busy}
+                persist={(next) => a.applySetup(setup, next)}
+              />
+            )}
           </section>
         )}
         {a.saveError ? (
@@ -165,7 +180,7 @@ export function About({
             body={t("setup.saveFailedBody")}
             primary={{
               label: t("pattern.retry"),
-              onClick: () => a.applySetup(setup),
+              onClick: a.retrySave,
               testId: "setup-save-retry",
             }}
             rows={errorRows(a.saveError, t)}

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { _drainAuditWritesForTests, AuditAction } from "../audit/index.ts";
 import { SYSTEM_TENANT_ID } from "../audit/types.ts";
-import { _resetConfigForTests, loadConfig } from "../config/loader.ts";
+import { _resetConfigForTests, loadConfig, setConfigKey } from "../config/loader.ts";
 import { auditLog, riskSignalEdges } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { _resetRssHighWaterForTests, setDlqJobCount } from "../observability/instrumentation.ts";
@@ -32,6 +32,7 @@ beforeAll(async () => {
     env: { DATABASE_URL: testDb.url, NODE_ENV: "test" },
     configPathOverride: join(dir, "subkit.config.json"),
   });
+  await setConfigKey("llm.provider", "mock");
 });
 
 afterAll(async () => {

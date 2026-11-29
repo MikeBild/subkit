@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
-import type { ModelMessage } from "ai";
+import { type ModelMessage, pruneMessages } from "ai";
 import { countTokens } from "../accounting/index.ts";
 import type { EnhancedPrompt, LlmFlow } from "../types.ts";
 
 export const PROMPT_CACHE_TTL = "1h" as const;
+
+export function chatHistoryWithoutTools(messages: ModelMessage[]): ModelMessage[] {
+  return pruneMessages({ messages, toolCalls: "all" });
+}
 type PromptCacheTtl = typeof PROMPT_CACHE_TTL;
 
 export interface CacheBlocks {

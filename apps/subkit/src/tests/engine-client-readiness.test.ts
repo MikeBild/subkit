@@ -15,6 +15,13 @@ function clientAnswering(bodies: Record<string, unknown>): EngineClient {
 }
 
 describe("readiness EngineClient", () => {
+  test("reports the engine AI status independently of service readiness", async () => {
+    for (const llm of ["ok", "mock", "ambiguous", "unconfigured"]) {
+      const client = clientAnswering({ "/ready": { status: "ready", llm } });
+      expect(await client.ready()).toMatchObject({ status: "ready", llm });
+    }
+  });
+
   test("keeps the engine's own health and readiness answers", async () => {
     const client = clientAnswering({
       "/health": { status: "ok", service: "subkit", version: "10.4.7" },

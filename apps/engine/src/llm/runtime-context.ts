@@ -1,4 +1,4 @@
-import { getConfig } from "../config/loader.ts";
+export { engineUrlFromConfig, resolveEngineUrl } from "../config/public-origin.ts";
 
 interface RuntimeContext {
   engine_url?: string;
@@ -27,22 +27,4 @@ export function renderRuntimeContextBlock(ctx: RuntimeContext): string | null {
     '- If `engine_url` is missing from this block, you do NOT know the host — call `cannot_help(reason: "engine_url is not exposed in this turn\'s runtime context", missing_capability: "manifest.runtime_context.engine_url")` instead of inventing one.',
     "- The `tenant_slug` and `actor_email` may be quoted in human-friendly text but never used as path segments unless the user explicitly asked.",
   ].join("\n");
-}
-
-export function engineUrlFromConfig(): string | undefined {
-  try {
-    const cfg = getConfig().server.public_base_url?.replace(/\/+$/, "");
-    if (cfg && cfg.length > 0) return cfg;
-  } catch {}
-  return undefined;
-}
-
-export function resolveEngineUrl(req: Request | { url: string }): string | undefined {
-  const configured = engineUrlFromConfig();
-  if (configured) return configured;
-  try {
-    const origin = new URL(req.url).origin;
-    if (origin && origin !== "null") return origin;
-  } catch {}
-  return undefined;
 }

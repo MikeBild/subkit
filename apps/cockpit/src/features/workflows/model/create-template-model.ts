@@ -446,6 +446,7 @@ export function templateConnectorBody(
   template: Pick<ConnectorTemplate, "slug" | "name" | "driver" | "auth_type">,
   taken: ReadonlySet<string>,
   address?: string,
+  environment: "dev" | "prod" = "prod",
 ): CreateConnectorBody {
   const slug = freeSlug(template.slug, taken);
   const suffix = slug === template.slug ? "" : ` ${slug.slice(template.slug.length + 1)}`;
@@ -453,7 +454,7 @@ export function templateConnectorBody(
     name: `${template.name}${suffix}`,
     slug,
     driver: template.driver,
-    environment: "prod",
+    environment,
     auth_type: template.auth_type,
     template_slug: template.slug,
     ...(address?.trim() ? { base_url: address.trim() } : {}),

@@ -124,6 +124,8 @@ export function GrantWorkflowAuthority({
   versionId,
   activation,
   onCompleted,
+  onSetupGrant,
+  onPairRequested,
   onSingleRun,
   onAdjust,
   reviewContent,
@@ -142,6 +144,8 @@ export function GrantWorkflowAuthority({
   versionId: string;
   activation?: { expected_current_version_id: string | null };
   onCompleted?: () => void;
+  onPairRequested?: (requestId: string) => void;
+  onSetupGrant?: (versionId: string, start: boolean) => void;
   onSingleRun?: () => void;
   onAdjust?: () => void;
   reviewContent?: ReactNode;
@@ -178,7 +182,9 @@ export function GrantWorkflowAuthority({
   const [mayRunOnDevice, setMayRunOnDevice] = useState(true);
   const [runAfter, setRunAfter] = useState(false);
   const [runRequest, setRunRequest] = useState<number | undefined>(undefined);
-  const pairMode = usePairVisibility(open).hints && !activation;
+  const pairRequired = usePairVisibility(open).hints;
+  const pairMode = pairRequired && !activation;
+  const activateBeforePair = Boolean(onSetupGrant && activation && pairRequired);
   function runIfNotStarted(result: unknown) {
     const state =
       result && typeof result === "object" && "live_test" in result
@@ -289,12 +295,14 @@ export function GrantWorkflowAuthority({
       if (!isLatest(token)) throw superseded();
       let choice = approvalChoice(result, asked);
       for (let round = 0; round < 2; round++) {
-        const belongs = reviewedEnvironment({
-          choice,
-          asked,
-          pinned,
-          hint: initialEnvironment,
-        });
+        const belongs = onSetupGrant
+          ? "dev"
+          : reviewedEnvironment({
+              choice,
+              asked,
+              pinned,
+              hint: initialEnvironment,
+            });
         if (belongs === asked) break;
         asked = belongs;
         result = await preview(asked);
@@ -462,7 +470,7 @@ export function GrantWorkflowAuthority({
           ...checked,
           ...(activation ? { activation } : {}),
           ...(conversationId ? { conversation_id: conversationId } : {}),
-          ...(runAfter ? { start_run: true } : {}),
+          ...(runAfter && !onSetupGrant ? { start_run: true } : {}),
         },
       });
     },
@@ -470,13 +478,16 @@ export function GrantWorkflowAuthority({
       onCompleted?.();
       setOpen(false);
       if (pairMode) {
+        if (result && typeof result === "object" && "id" in result && typeof result.id === "string")
+          onPairRequested?.(result.id);
         void client.invalidateQueries({ queryKey: pairKeys.list(workflowId) });
         toast.success(t("ops.pair.requested"));
         return;
       }
       if (!showLiveTestResult(result))
         toast.success(t(activation ? "chat.activation.saved" : "authority.grantSaved"));
-      if (runAfter) runIfNotStarted(result);
+      if (onSetupGrant) onSetupGrant(reviewVersionId, runAfter);
+      else if (runAfter) runIfNotStarted(result);
     },
   });
   const activateOnly = useMutation({
@@ -637,13 +648,19 @@ export function GrantWorkflowAuthority({
     .flatMap((schedule) => (schedule.next_run_at ? [schedule.next_run_at] : []))
     .sort()[0];
   const canRun =
-    session.permissions.includes("workflow:run") && Boolean(review) && !unsupported && !pairMode;
+    session.permissions.includes("workflow:run") &&
+    Boolean(review) &&
+    !unsupported &&
+    !pairMode &&
+    !activateBeforePair;
   const primaryHint = t(
-    carriesOver
-      ? "authority.review.help.adopt"
-      : activation
-        ? "authority.review.help.approve"
-        : "authority.review.help.approveGrant",
+    activateBeforePair
+      ? "authority.review.help.activateOnly"
+      : carriesOver
+        ? "authority.review.help.adopt"
+        : activation
+          ? "authority.review.help.approve"
+          : "authority.review.help.approveGrant",
   );
   const title = reviewTitle(titleFacts.data ?? null);
   const replaced = review
@@ -753,10 +770,12 @@ export function GrantWorkflowAuthority({
             </Button>
           ) : undefined
         }
-        {...(carriesOver
+        {...(carriesOver || (activateBeforePair && confirmable && !incomplete)
           ? {
               submit: {
-                label: t("authority.review.adopt"),
+                label: t(
+                  activateBeforePair ? "authority.review.activateOnly" : "authority.review.adopt",
+                ),
                 pending: activateOnly.isPending,
                 disabled: busy || Boolean(activateOnly.error),
                 testId: "authority-activate-only",
@@ -764,7 +783,7 @@ export function GrantWorkflowAuthority({
               },
               onSubmit: () => activateOnly.mutate("nothing"),
             }
-          : confirmable && !device?.elsewhere
+          : confirmable && !activateBeforePair && !device?.elsewhere
             ? {
                 submit: {
                   label: t(model?.messages.approve ?? "authority.review.approve"),
@@ -813,6 +832,7 @@ export function GrantWorkflowAuthority({
                 </Button>
               )}
             {activation &&
+              !activateBeforePair &&
               review &&
               !carriesOver &&
               !incomplete &&
@@ -1037,7 +1057,7 @@ export function GrantWorkflowAuthority({
             <GrantEnvironmentDecision
               preview={decision}
               environment={environment}
-              busy={busy}
+              busy={busy || Boolean(onSetupGrant)}
               onSelect={(value) => {
                 setEnvironment(value);
                 grant.reset();

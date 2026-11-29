@@ -4,6 +4,8 @@ import { bucketStartExpr } from "./bucket-fill.ts";
 import type { BucketUnit } from "./bucket-units.ts";
 
 export const LLM_GROUP_DIMS = [
+  "connection",
+  "region",
   "model",
   "flow",
   "user",
@@ -115,6 +117,8 @@ interface LlmStatsResult {
 const LATENCY = sql`llm_usage.latency_ms::float8`;
 
 export function dimColumn(dim: LlmGroupDim): SQL {
+  if (dim === "connection") return sql`llm_usage.connection_id`;
+  if (dim === "region") return sql`llm_usage.region`;
   if (dim === "model") return sql`llm_usage.model`;
   if (dim === "user") return sql`llm_usage.user_id`;
   if (dim === "workflow") return sql`executions.workflow_id`;
@@ -284,7 +288,7 @@ export async function aggregateLlmCacheReportedByFlow(
 export async function aggregateLlm(db: Db, p: LlmStatsParams): Promise<LlmStatsResult> {
   const where = buildWhere(p);
   const bucket = llmBucketExpr(p);
-  const dims = p.groupBy.slice(0, 2);
+  const dims = p.groupBy;
 
   const dimSelects =
     dims.length > 0

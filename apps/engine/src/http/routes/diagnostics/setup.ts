@@ -122,14 +122,9 @@ function buildLlmSection(snapshot: ReturnType<typeof getConfig>): SetupSection {
   const issues: SetupIssue[] = [];
   const recommendations: string[] = [];
 
-  if (llmStatus.inferred_provider === "unconfigured") {
+  if (llmStatus.configuration_error) {
     issues.push(
-      buildIssue(
-        "llm-primary",
-        "blocker",
-        "Primary LLM route",
-        "no provider configured (set llm.provider via `subkit settings configure`)",
-      ),
+      buildIssue("llm-primary", "blocker", "Primary LLM route", llmStatus.configuration_error),
     );
     recommendations.push(
       "Run `subkit settings configure --tab llm` to set llm.provider and the matching api_key.",

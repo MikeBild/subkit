@@ -361,7 +361,7 @@ function body({
     services: setup.services,
     save_new_notes: setup.save_new_notes,
     unset: setup.unset,
-    recommended: RECOMMENDED_SETUP,
+    recommended: { ...RECOMMENDED_SETUP, notifications: setup.recommendedNotifications },
     ...(invitation
       ? {
           invitation: {

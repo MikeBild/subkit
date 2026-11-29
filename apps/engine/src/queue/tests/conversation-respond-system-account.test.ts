@@ -20,9 +20,9 @@ import { insertMcpTask } from "../../mcp/tasks/store.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { openedElicitation } from "../../test-helpers/elicitations.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { registerConversationRunTurnHandler } from "../handlers/conversation-run-turn.ts";
 import type { ConversationRunTurnJob } from "../queues.ts";
-import { ensureTestConfig } from "./test-config.ts";
 
 let ctx: EngineTestCtx;
 let run: (jobs: Job<ConversationRunTurnJob>[]) => Promise<void>;

@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import type { ChatAdapterRegistry } from "../chat/registry.ts";
 import { getConfig } from "../config/loader.ts";
+import { configuredCloudBrokerProviders } from "../connectors/index.ts";
 import { setLocalEngineOrigin } from "../credentials/index.ts";
 import type { Db } from "../db/client.ts";
 import type { EngineBootLifetime } from "../engine-boot-lifetime.ts";
@@ -29,7 +30,13 @@ export interface HttpDeps {
 export async function startHttp(db: Db, deps: HttpDeps): Promise<void> {
   const { lifetime, chatRegistry, localWorkspace, shutdown } = deps;
   lifetime.assertRunning();
-  const app = createApp({ db, chatRegistry, ...(localWorkspace ? { localWorkspace } : {}) });
+  const cloudBrokerProviders = configuredCloudBrokerProviders(getConfig());
+  const app = createApp({
+    db,
+    chatRegistry,
+    ...(localWorkspace ? { localWorkspace } : {}),
+    ...(cloudBrokerProviders ? { cloudBrokerProviders } : {}),
+  });
   const localPort = localWorkspace ? await chooseLocalPort(localWorkspace.preferredPort) : null;
   const port = localPort?.port ?? getConfig().server.port;
   if (localPort) setLocalEngineOrigin(`http://${LOCAL_LOOPBACK}:${localPort.port}`);

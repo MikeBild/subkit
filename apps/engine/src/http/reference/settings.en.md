@@ -1,0 +1,35 @@
+---
+slug: settings
+title: Settings
+summary: Look up each engine setting, its description, and its default.
+section: reference
+order: 2
+audience: public
+---
+## Manage named AI connections
+
+`subkit ai providers` lists the available presets with their IDs, groups and server addresses. Run `subkit ai connections add --preset ollama` to save a local Ollama connection. For providers such as `--preset groq`, SubKit reads the API key from a hidden prompt or standard input. For your own server, use a preset such as `--preset other-openai --base-url https://gateway.example.test/v1 --with-key`. For local servers, `localhost` refers to the computer or container running the engine.
+
+`subkit ai connections list --json` lists the connections in your workspace. To save one, run `subkit ai connections add --name "Team gateway" --kind openai_compatible --base-url https://gateway.example.test/v1 --with-key`. Enter the API key at the hidden prompt or pass it on standard input.
+
+`subkit ai connections models <id> --json` reads the model list offered by the connection. Add `--model <model-id>` to show the context window and capabilities advertised for one model. Ollama reads these from its native model metadata. OpenRouter also reports input and output prices in USD per million tokens. Missing information appears as unknown. This lookup does not generate tokens.
+
+Run `subkit ai connections edit <id> --name "Team"` to rename a connection. Use `--with-key` to rotate its key or `--remove-key` to revoke it. When switching servers with `--base-url` or restoring the provider URL with `--default-url`, replace or remove any saved key in the same command. The engine switches keys after the replacement key grants access to a protected model catalog or OpenRouter verifies it through its key API. If the check fails or the server has no protected verification endpoint, the current key stays active.
+
+For a direct connection linked to the workspace’s AI access, change or remove its key under workspace AI access. Removing the connection removes its role assignments and leaves the workspace’s key available.
+
+Run `subkit ai connections test <id> --model <model-id>` to preview the checks and their estimated cost. Add `--run` to test streaming, tool calls and strict structured output. When the model advertises embeddings, the engine checks those as well. Each check sends one short request. Use `--max-usd <amount>` to approve a known estimate or `--allow-unknown-cost` if the provider has no price for this model. The workspace spending limit applies. The connection stores the latest result and suggested roles. Test again after changing the server address or key. A timeout or authentication error leaves the affected check unverified.
+
+When the model passes the streaming check, SubKit suggests it for chat and summaries. A tested model without confirmed tool support replies in chat with text. Workflow design also requires passing the tool and structured output checks.
+
+For Ollama, the model catalog shows the maximum the model supports. After the checks, the capability report reads the context window allocated to the loaded model from the server. If the server does not report this value, the context size in the test result is unknown.
+
+`subkit ai connections remove <id>` removes the connection and revokes any key stored specifically for it. Lists and responses show connection details and whether a key is stored.
+
+Run `subkit ai roles list --json` to see model assignments in priority order. Use `subkit ai roles set chat <connection-id>/<model> <fallback-id>/<model>` to set the order. A role accepts up to three targets, including the same model on different servers. Chat, workflow authoring, judging and summarization use their respective roles. An explicit assignment takes precedence over existing settings. Run `subkit ai roles set chat --clear` to use the existing configuration for that role again. Remove a connection from all roles before deleting it.
+
+In chat or MCP, `ai_connection_status` shows the default chat model, its fallback and the latest capability checks for each connection. It requires `settings:read`. Use `get_llm_usage` to see which model answered a past call. For a named connection, the entry also includes the connection ID so you can distinguish servers that offer the same model.
+
+For named connections, usage reports and the monthly budget use the estimated cost recorded for each call. Locally installed Ollama models have no model fee. When a gateway supplies a rate, the estimate includes its token prices and per-request fee. Reports count calls with unknown cost separately. Changing or removing a connection preserves the costs already recorded.
+
+The reference below is generated from the engine configuration schema.

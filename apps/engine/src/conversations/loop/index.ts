@@ -1,5 +1,7 @@
 import { hasToolCall, stepCountIs } from "ai";
 import { withTenantWork } from "../../execution/tenant-work.ts";
+import { localModelTools } from "../../identity/index.ts";
+import { contextCapFor } from "../../llm/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
 import { runTurnAttempts } from "./attempts.ts";
@@ -20,7 +22,13 @@ import {
   noProgressRepairStopCondition,
   pausedStopCondition,
 } from "./stop-conditions.ts";
-import type { RunLoopParams, RunLoopResult, TurnEnv, TurnStopConditions } from "./types.ts";
+import type {
+  RunLoopParams,
+  RunLoopResult,
+  TurnEnv,
+  TurnSkills,
+  TurnStopConditions,
+} from "./types.ts";
 
 export {
   _setConverseFirstChunkTimeoutMsForTests,
@@ -53,30 +61,51 @@ export async function runLoop(p: RunLoopParams): Promise<RunLoopResult> {
 
 async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
   const { base, state } = await openTurn(p, p.step_budget ?? DEFAULT_BUDGET);
-  const skills = await resolveTurnSkills(base, state);
-  const { prompt, activeConnectorId, recentToolCalls } = await assembleTurnPrompt(
-    base,
-    state,
-    skills,
-  );
-  const preflight = await preflightTurn(base, prompt);
-  const palette = await resolveTurnPalette(
-    base,
-    state,
-    skills,
-    prompt,
-    activeConnectorId,
-    recentToolCalls,
-  );
-  const env: TurnEnv = {
-    ...base,
-    ...palette,
-    prompt,
-    contextCap: preflight.contextCap,
-    estimatedPromptTokens: preflight.estimatedPromptTokens,
-    stopWhen: turnStopConditions(base.budget),
-  };
-  await runTurnAttempts(env, state, preflight.messages);
+  let skills: TurnSkills | undefined;
+  const env = await runTurnAttempts(base, state, async (target) => {
+    const textOnly = target.connection_id
+      ? target.text_only === true
+      : target.provider === "openai" &&
+        (await localModelTools(p.db, p.tenant_id, target.model)) === false;
+    const attempt = {
+      ...base,
+      textOnly,
+      seedModel: target.model,
+      route: {
+        ...base.route,
+        provider: target.provider,
+        context_cap: target.context_cap ?? contextCapFor(target.model),
+      },
+    };
+    let turnSkills: TurnSkills = { loadedSkillSlugs: [], loadedSlugMembership: [] };
+    if (!textOnly) {
+      skills ??= await resolveTurnSkills(base, state);
+      turnSkills = skills;
+    }
+    const { prompt, activeConnectorId, recentToolCalls } = await assembleTurnPrompt(
+      attempt,
+      state,
+      turnSkills,
+    );
+    const palette = await resolveTurnPalette(
+      attempt,
+      state,
+      turnSkills,
+      prompt,
+      activeConnectorId,
+      recentToolCalls,
+    );
+    const preflight = await preflightTurn(attempt, prompt);
+    const env: TurnEnv = {
+      ...attempt,
+      ...palette,
+      prompt,
+      contextCap: preflight.contextCap,
+      estimatedPromptTokens: preflight.estimatedPromptTokens,
+      stopWhen: turnStopConditions(base.budget),
+    };
+    return { env, messages: preflight.messages };
+  });
   await closeTurnReply(env, state);
   await reviewTurnReply(env, state);
   const outcome = await resolveTurnOutcome(env, state);

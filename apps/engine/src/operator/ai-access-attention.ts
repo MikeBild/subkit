@@ -1,18 +1,19 @@
 import { eq } from "drizzle-orm";
 import { currentDeploymentMode } from "../config/deployment-mode.ts";
 import { tenants } from "../db/schema/index.ts";
-import { readModelServerCapability } from "../identity/local-model-probe.ts";
-import { workspaceAiAccess } from "../llm/runtime/workspace-access.ts";
+import { localModelTools } from "../identity/local-model-probe.ts";
+import { workspaceChatSetup } from "../llm/runtime/workspace-access.ts";
 import type { TenantReader } from "./attention-readers.ts";
 
 export const AI_SETTINGS_HREF = "/cockpit/settings?area=ai";
 
-function settingsItem(tenantId: string, reason: "ai_access_missing" | "model_tools_missing") {
+function settingsItem(tenantId: string, reason: AiAttentionReason) {
   const missing = reason === "ai_access_missing";
+  const mock = reason === "ai_test_responses";
   return {
     source: "ai_access" as const,
     item: {
-      id: missing ? "ai-access" : "model-tools",
+      id: missing ? "ai-access" : mock ? "ai-test-responses" : "model-tools",
       class: missing ? ("stopped" as const) : ("decide" as const),
       severity: missing ? ("critical" as const) : ("notice" as const),
       kind: "no_access" as const,
@@ -24,8 +25,10 @@ function settingsItem(tenantId: string, reason: "ai_access_missing" | "model_too
       since: null,
       deadline: null,
       detail: missing
-        ? "Without an API key, chat and workflows cannot work."
-        : "The local model server cannot call tools. Chat and tasks need that; workflows keep running.",
+        ? "Set up AI access for chat and workflows."
+        : mock
+          ? "AI test mode is selected. Switch to an AI provider for real responses."
+          : "You can chat with this model. Choose a model with tool support for actions and workflow design.",
       actions: [
         {
           verb: "open" as const,
@@ -38,15 +41,15 @@ function settingsItem(tenantId: string, reason: "ai_access_missing" | "model_too
   };
 }
 
-export type AiAttentionReason = "ai_access_missing" | "model_tools_missing";
+export type AiAttentionReason = "ai_access_missing" | "ai_test_responses" | "model_tools_missing";
 
 export function aiAttentionReason(input: {
-  selfService: boolean;
   local: boolean;
+  mock: boolean;
   configured: () => boolean;
   tools: () => Promise<boolean | null>;
 }): Promise<AiAttentionReason | null> {
-  if (!input.selfService && !input.local) return Promise.resolve(null);
+  if (input.mock) return Promise.resolve("ai_test_responses");
   if (!input.configured()) return Promise.resolve("ai_access_missing");
   if (!input.local) return Promise.resolve(null);
   return input.tools().then((tools) => (tools === false ? "model_tools_missing" : null));
@@ -59,11 +62,16 @@ export const readAiAccess: TenantReader = async (db, tenantId) => {
     .where(eq(tenants.id, tenantId))
     .limit(1);
   if (!tenant) return [];
+  const { access, route, tools } = await workspaceChatSetup(db, {
+    id: tenantId,
+    origin: tenant.origin,
+  });
   const reason = await aiAttentionReason({
-    selfService: tenant.origin === "self_service",
     local: currentDeploymentMode() === "local_workspace",
-    configured: () => workspaceAiAccess({ id: tenantId, origin: tenant.origin }).configured,
-    tools: async () => (await readModelServerCapability(db))?.tools ?? null,
+    mock: access.test_responses !== undefined,
+    configured: () => access.configured,
+    tools: async () =>
+      route || access.provider !== "openai" ? tools : localModelTools(db, tenantId, access.model),
   });
   return reason ? [settingsItem(tenantId, reason)] : [];
 };

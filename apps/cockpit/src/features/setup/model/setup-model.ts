@@ -1,4 +1,5 @@
 import { DEFAULT_QUIET_HOURS, DEFAULT_WORKING_DAYS } from "@shared/quiet-hours.ts";
+import { SETUP_JOBS, type SetupJob } from "@shared/setup-jobs.ts";
 import type { Setup, SetupEnvironment, SetupUpdate } from "@/api/setup";
 import type { Translate, TranslationKey } from "@/lib/i18n";
 import { timeZoneLabel } from "@/lib/timezones";
@@ -13,15 +14,7 @@ export function setupKeys(setup: Pick<Setup, "spend"> | undefined): SetupQuestio
   return SETUP_QUESTIONS.filter((id) => id !== "budget" || setup?.spend?.can_change === true);
 }
 
-export const SETUP_JOBS = [
-  "invoices",
-  "dailyNumbers",
-  "weekSummary",
-  "tickets",
-  "prices",
-  "payment",
-] as const;
-export type SetupJob = (typeof SETUP_JOBS)[number];
+export { SETUP_JOBS, type SetupJob };
 
 export const OTHER = "other";
 
@@ -222,12 +215,25 @@ export function setupUpdate(
   return Object.assign({}, ...keys.map((id) => questionUpdate(id, answers)));
 }
 
-export function recommendedUpdate(setup: Pick<Setup, "recommended">): SetupUpdate {
+export function firstJobUpdate(setup: Setup, answers: SetupAnswers): SetupUpdate {
+  const job = firstJob(answers);
+  const service = isSetupJob(job) ? JOB_MARK[job] : null;
   return {
-    default_environment: setup.recommended.default_environment,
-    approver: setup.recommended.approver,
-    notifications: setup.recommended.notifications,
-    critical_breakthrough: setup.recommended.critical_breakthrough,
+    ...recommendedUpdate(setup),
+    first_job: job,
+    ...(service && setup.services.length === 0 ? { services: [service] } : {}),
+  };
+}
+
+export function recommendedUpdate(setup: Pick<Setup, "recommended" | "unset">): SetupUpdate {
+  return {
+    ...(setup.unset.includes("default_environment") && {
+      default_environment: setup.recommended.default_environment,
+    }),
+    ...(setup.unset.includes("approver") && { approver: setup.recommended.approver }),
+    ...(setup.unset.includes("notifications") && {
+      notifications: setup.recommended.notifications,
+    }),
   };
 }
 
@@ -238,7 +244,7 @@ export function setupPending(setup: Pick<Setup, "unset"> | undefined): boolean {
 export const SETUP_PERMISSION = "settings:write";
 
 export function setupOffered(permissions: readonly string[]): boolean {
-  return permissions.includes(SETUP_PERMISSION);
+  return permissions.includes(SETUP_PERMISSION) || permissions.includes("workflow:run");
 }
 
 const SETUP_LATER_PREFIX = "sk-cockpit-setup-later";
@@ -435,16 +441,9 @@ export function personalStartSteps<Step extends PersonalStep>(
   const prompt = firstJobPrompt(setup, t);
   const href = prompt ? jobHref(prompt) : null;
   if (!job || !href) return ordered;
-  return [
-    {
-      id: "first-job",
-      title: t("setup.firstJob", { job }),
-      line: t("setup.firstJobHelp"),
-      href,
-      done: steps.find((step) => step.id === "workflow")?.done ?? false,
-    },
-    ...ordered,
-  ];
+  return ordered.map((step) =>
+    step.id === "run" && !step.done ? { ...step, line: t("setup.firstJob", { job }), href } : step,
+  );
 }
 
 interface Starter {

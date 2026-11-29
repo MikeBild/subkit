@@ -210,7 +210,10 @@ test("an invitation for a person who is active but never signed in is open and c
   expect(member?.auth_identity_id).toBe(authenticated.provisioned.identity.id);
 
   const signedIn = await invite("earlier-oidc");
-  await ctx.db.update(users).set({ status: "active" }).where(person(signedIn));
+  await ctx.db
+    .update(users)
+    .set({ status: "active", display_name: "Chosen name" })
+    .where(person(signedIn));
   const stranger = acceptVerifiedMembershipInvite(
     verified("earlier-stranger"),
     signedIn.invitation.view.id,
@@ -221,8 +224,14 @@ test("an invitation for a person who is active but never signed in is open and c
     verified("earlier-oidc"),
     signedIn.invitation.view.id,
     ctx.db,
+    "Provider name",
   );
   expect(accepted.membership.user_id).toBe(signedIn.user.id);
+  const [profile] = await ctx.db
+    .select({ name: users.display_name })
+    .from(users)
+    .where(person(signedIn));
+  expect(profile?.name).toBe("Chosen name");
 
   const disabled = await invite("earlier-disabled");
   await ctx.db.update(users).set({ status: "disabled" }).where(person(disabled));

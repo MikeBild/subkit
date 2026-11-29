@@ -260,7 +260,8 @@ describe("the guided settings pages", () => {
     expect(html).toContain("Was passiert, falls OpenAI ausfällt?");
     expect(html).toContain("Ist der Zugangsschlüssel für OpenAI hinterlegt?");
     expect(html).toContain("Schlüssel ersetzen");
-    expect(html).toContain("Testmodus ohne echte KI");
+    expect(html).toContain("KI-Testmodus");
+    expect(html).toContain("Erweiterte Einstellungen");
     expect(html).toContain('data-testid="settings-scope-toggle"');
     expect(visibleMarkup(html)).not.toMatch(/llm\.provider|llm\.model|\bTokens?\b(?!\))/);
     expect(filled(html)).toBe(0);

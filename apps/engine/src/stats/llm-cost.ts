@@ -1,8 +1,11 @@
 import { type SQL, sql } from "drizzle-orm";
-import { getConfig } from "../config/loader.ts";
-import type { Db } from "../db/client.ts";
+import { getConfig } from "../config/index.ts";
+import type { Db } from "../db/index.ts";
 import {
   type CostResult,
+  connectionCacheSavings,
+  connectionCostAmount,
+  connectionCostKey,
   effectiveModelPrices,
   findModelPrice,
   longContextThresholds,
@@ -10,6 +13,7 @@ import {
   type PricedTokens,
   type PriceSource,
   priceCalls,
+  recordedGroupCost,
   type SourcedModelPrice,
 } from "../llm/index.ts";
 import {
@@ -71,14 +75,23 @@ async function readKeyedPricedTokens(
           sql` + `,
         );
   const dimSelects = dims.map((d) => sql`, ${dimColumn(d)} as ${sql.raw(`dim_${d}`)}`);
-  const groupCols = [sql`1`, sql`2`, sql`3`, ...dims.map((_, index) => sql.raw(String(index + 4)))];
+  const groupCols = [
+    sql`1`,
+    sql`2`,
+    sql`3`,
+    sql`4`,
+    ...dims.map((_, index) => sql.raw(String(index + 5))),
+  ];
   const rows = (
     await db.execute(sql`
       select
         llm_usage.model as model,
         (${tier})::int as tier,
-        ${bucket ?? sql`null`} as bucket_ts
+        ${bucket ?? sql`null`} as bucket_ts,
+        ${connectionCostKey} as cost_key
         ${sql.join(dimSelects, sql``)},
+        ${connectionCostAmount} as recorded_amount,
+        ${connectionCacheSavings} as recorded_savings,
         count(*)::int as calls,
         coalesce(sum(llm_usage.prompt_tokens), 0)::float8 as prompt,
         coalesce(sum(llm_usage.completion_tokens), 0)::float8 as completion,
@@ -99,6 +112,11 @@ async function readKeyedPricedTokens(
     }
     return {
       key,
+      ...recordedGroupCost(
+        row.cost_key as Parameters<typeof recordedGroupCost>[0],
+        row.recorded_amount,
+        row.recorded_savings,
+      ),
       ts: row.bucket_ts == null ? null : new Date(row.bucket_ts as string).toISOString(),
       model: row.model == null ? "" : String(row.model),
       calls: Number(row.calls ?? 0),

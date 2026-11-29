@@ -25,6 +25,8 @@ export async function dispatchChatSpaceSlash(
   if (!candidate) {
     return `"${target}" is not a pending space — run /install-space to list them, or use \`subkit chat install-space\` for manual/Slack installs`;
   }
+  if (candidate.platform === "telegram")
+    return "Pair your Telegram account with subkit channels telegram pair.";
   try {
     const result = await ctx.client.installChatWorkspace({
       platform: candidate.platform,

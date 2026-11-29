@@ -1,4 +1,15 @@
 export { About } from "./about";
+export {
+  type InstanceAiAccess,
+  useInstanceSetupComplete,
+  useInstanceSetupStatus,
+} from "./hooks/use-instance-setup";
+export {
+  useWelcomeLeave,
+  useWelcomePending,
+  useWelcomeSession,
+  useWelcomeSubmit,
+} from "./hooks/use-welcome-api";
 export { PreparedInvitation } from "./invitation";
 export {
   answersFromSetup,
@@ -58,7 +69,6 @@ export {
 } from "./model/setup-model";
 export {
   KEY_MAX,
-  keyAfterSubmit,
   NAME_MAX,
   suggestedName,
   type WelcomeFailure,

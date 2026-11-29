@@ -1,11 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getConfig, loadConfig } from "../../config/loader.ts";
 import { tenants } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { runRecordedEval } from "../recorded-eval.ts";
 import { stepFingerprint } from "../step-fingerprint.ts";
 import { MAX_REPAIR_ATTEMPTS, repairTransformExpression } from "../transform-repair.ts";
@@ -13,24 +10,8 @@ import { MAX_REPAIR_ATTEMPTS, repairTransformExpression } from "../transform-rep
 let ctx: TestDb;
 let tenant_id: string;
 
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-transform-repair-js-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/transform-repair-js",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
-
 beforeAll(async () => {
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   ctx = await createTestDb("transform_repair_js");
   const [t] = await ctx.db
     .insert(tenants)

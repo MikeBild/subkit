@@ -1,5 +1,8 @@
 import { z } from "@hono/zod-openapi";
+import { LocalModelDiscovery } from "@shared/local-model-server.ts";
 import { getConfig } from "../../config/loader.ts";
+import { fetchWithEgressGuard, ownTargetScope } from "../../connectors/index.ts";
+import { discoverLocalModelServers } from "../../identity/index.ts";
 import { CATALOG_MODEL_PROVIDERS, modelCatalogView } from "../../llm/index.ts";
 import {
   engineOnlyReadDenial,
@@ -75,6 +78,8 @@ const SettingsModelCatalog = z
   })
   .openapi("SettingsModelCatalog");
 
+const LocalAiModels = z.object(LocalModelDiscovery.shape).openapi("LocalAiModels");
+
 export const SettingPathParam = z.object({
   path: z
     .string()
@@ -147,6 +152,54 @@ export const listSettingsModelCatalogOperation = defineOperation<
     },
     toInput: ({ query }) => query as TenantInput,
     toBody: (catalog) => catalog,
+  },
+});
+
+export const discoverLocalAiModelsOperation = defineOperation<
+  Record<string, never>,
+  z.infer<typeof LocalAiModels>
+>({
+  id: "settings.ai.discover_local_models",
+  summary: "Find local model servers at the supported addresses of this engine",
+  permission: "settings:write:global",
+  effect: "read",
+  async handler(scope) {
+    const config = getConfig();
+    if (config.auth.hosted.enabled || config.connectors.local_servers === "deny") {
+      return reject.status(
+        403,
+        "local_models_unavailable",
+        "Use a self-hosted engine or SubKit Desktop to discover local models.",
+      );
+    }
+    const fetchLocal = Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (input instanceof Request) throw new TypeError("Expected a local model URL");
+        const target = new URL(input);
+        const local = ownTargetScope(target);
+        if (!local) throw new TypeError("Expected a local model origin");
+        return fetchWithEgressGuard(
+          target,
+          { ...init, redirect: "error" },
+          { mode: "strict", tenant_id: scope.tenant_id, exec: scope.db, local_mcp: local },
+          { fetchImpl: fetch },
+        );
+      },
+      { preconnect: () => undefined },
+    );
+    return {
+      servers: await discoverLocalModelServers(fetchLocal, ["localhost", "host.docker.internal"]),
+    };
+  },
+  http: {
+    method: "post",
+    path: "/v1/settings/ai/local-models",
+    tags: ["settings"],
+    response: LocalAiModels,
+    success: { status: 200, description: "Reachable local model servers" },
+    errors: { 401: "Unauthorized", 403: "Local models are unavailable or permission is missing" },
+    toInput: () => ({}),
+    toBody: (result) => result,
   },
 });
 

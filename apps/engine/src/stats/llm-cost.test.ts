@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import { _resetConfigForTests, loadConfig } from "../config/loader.ts";
 import { llmUsage } from "../db/schema/llm.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
+import { pricedUsdWhere } from "../llm/accounting/spend.ts";
 import { effectiveModelPrices, longContextThresholds, priceCalls } from "../llm/index.ts";
 import { testEnv } from "../test-helpers/determinism/env.ts";
 import { seedTenant } from "../test-helpers/seed.ts";
@@ -107,6 +108,53 @@ describe.skipIf(skip)("cost per group", () => {
   afterAll(() => {
     _resetConfigForTests();
     rmSync(configDir, { recursive: true, force: true });
+  });
+
+  test("spend and statistics distinguish recorded, local, unknown and legacy rates for the same model", async () => {
+    const model = "claude-haiku-4-5";
+    await seed(model, [1_000_000]);
+    const receipts = [0, 0.25, 0.5, null];
+    for (const amount of receipts) {
+      await testDb.db.insert(llmUsage).values({
+        tenant_id: tenantId,
+        connection_id: crypto.randomUUID(),
+        connection_cost:
+          amount === null
+            ? null
+            : { currency: "USD", amount, cache_savings: 0, price_source: "connection" },
+        model,
+        flow: "converse",
+        prompt_tokens: 1_000_000,
+        result: "success",
+        created_at: TS,
+        month_bucket: 202401,
+      });
+    }
+    const filter = {
+      tenantId,
+      bucket: "day" as const,
+      tz: "UTC",
+      from: new Date("2024-01-01"),
+      to: new Date("2024-01-02"),
+    };
+    const expected = {
+      amount: 1.75,
+      unpriced_calls: 1,
+      unpriced_models: [model],
+      rates_basis: "mixed",
+      price_sources: [
+        { model, price_source: "catalog" },
+        { model, price_source: "connection" },
+      ],
+    };
+    expect(await readLlmWindowCost(testDb.db, filter)).toMatchObject(expected);
+    const keyed = await readLlmCostByKey(testDb.db, filter, ["model"]);
+    expect([...keyed.groups.values()]).toEqual([expect.objectContaining(expected)]);
+    expect([...keyed.buckets.values()]).toEqual([expect.objectContaining(expected)]);
+    expect(await pricedUsdWhere(testDb.db, tenantId, sql`true`)).toEqual({
+      amount: 1.75,
+      unpriced_calls: 1,
+    });
   });
 
   test("each group is priced from its own rows and the groups add up to the window", async () => {

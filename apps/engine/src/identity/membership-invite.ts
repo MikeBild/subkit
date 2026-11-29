@@ -11,6 +11,7 @@ import {
   assertTenantActive,
   getMembershipForIdentity,
   parseVerifiedSelfServiceIdentity,
+  suggestedDisplayName,
   type VerifiedSelfServiceIdentity,
 } from "./self-service.ts";
 import { linkJoinedApprover } from "./setup-preferences.ts";
@@ -170,6 +171,7 @@ export async function acceptVerifiedMembershipInvite(
   raw: VerifiedSelfServiceIdentity,
   inviteId: string,
   db: Executor,
+  nameClaim?: unknown,
 ) {
   const input = parseVerifiedSelfServiceIdentity(raw);
   return db.transaction(async (tx) => {
@@ -232,7 +234,12 @@ export async function acceptVerifiedMembershipInvite(
     if (!invite.redeemed_at) {
       await tx
         .update(users)
-        .set({ auth_identity_id: identity.id, status: "active", updated_at: timestamp })
+        .set({
+          auth_identity_id: identity.id,
+          status: "active",
+          updated_at: timestamp,
+          display_name: user.display_name?.trim() ? undefined : suggestedDisplayName(nameClaim),
+        })
         .where(and(eq(users.id, user.id), eq(users.tenant_id, invite.tenant_id)));
       await linkJoinedApprover(tx, {
         tenant_id: invite.tenant_id,

@@ -1,8 +1,4 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
-import { getConfig, loadConfig } from "../../config/loader.ts";
 import type { Db } from "../../db/client.ts";
 import {
   connectorDocumentChunks,
@@ -16,7 +12,7 @@ import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
-import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { registerConversationAbort, unregisterConversationAbort } from "../abort.ts";
 import { type AnswerActor, MODEL_RELAYED_ANSWER } from "../answer-actor.ts";
 import * as svc from "../service/index.ts";
@@ -155,18 +151,6 @@ export async function appendMessageWithTurn(
   }
 }
 
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-conv-test-"));
-  await loadConfig({
-    env: { DATABASE_URL: "postgres://placeholder/conv-test", NODE_ENV: "test" },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
-
 export interface ConversationTestCtx {
   testDb: TestDb;
   tenant_id: string;
@@ -176,8 +160,7 @@ export interface ConversationTestCtx {
 }
 
 export async function createConversationTestCtx(label: string): Promise<ConversationTestCtx> {
-  testEnv.LLM_PROVIDER = "mock";
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   resetMockProvider();
   const testDb = await createTestDb(`conv_${label}`);
 

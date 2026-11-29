@@ -1,8 +1,13 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { VAULT_KINDS } from "@shared/vault-kinds.ts";
+import { VaultOverviewQuery } from "@shared/vault-overview.ts";
 import { z } from "zod";
 import { actorOfPrincipal, isRejection, type OperationScope } from "../../api/operations/index.ts";
-import { getVaultItemOperation, listVaultItemsOperation } from "../../api/operations/vault.ts";
+import {
+  getVaultItemOperation,
+  listVaultItemsOperation,
+  vaultOverviewOperation,
+} from "../../api/operations/vault.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
 import { can, denialDetails, denialHint } from "../../rbac/index.ts";
@@ -11,7 +16,8 @@ import { zodToJsonSchema7 } from "../json-schema.ts";
 
 const ListVaultItemsInput = z
   .object({
-    scope: z.enum(["workspace", "person"]).optional(),
+    ...VaultOverviewQuery.shape,
+    overview: z.boolean().optional(),
     kind: z.enum(VAULT_KINDS).optional(),
   })
   .strict();
@@ -23,7 +29,7 @@ const NEVER_VALUES =
 
 export const listVaultItemsMcpTool: Tool = {
   name: "list_vault_items",
-  description: `List the vault items you may see, as GET /v1/vault returns them: name (the handle), kind (connector, secret, login, template_client, card, bank_account, identity, address, note), scope (workspace or person), environment, version, the connector an item belongs to, field names, metadata, origins, rotated_at and last_used_at. ${NEVER_VALUES}`,
+  description: `List the vault items you may see, as GET /v1/vault returns them: name (the handle), kind (connector, secret, login, template_client, card, bank_account, identity, address, note), scope (workspace or person), environment, version, the connector an item belongs to, field names, metadata, origins, rotated_at and last_used_at. With overview=true or a source filter, include secrets managed by other services and their management paths. Use kind only for the vault item list. ${NEVER_VALUES}`,
   inputSchema: zodToJsonSchema7(ListVaultItemsInput) as Tool["inputSchema"],
   annotations: {
     title: "Vault items",
@@ -87,6 +93,25 @@ export async function invokeListVaultItems(
   const denied = await credentialCeilingDenial(ctx);
   if (denied) return denied;
   const scope = scopeOf(ctx);
+  if (
+    parsed.data.overview ||
+    parsed.data.source !== undefined ||
+    parsed.data.scope === "instance"
+  ) {
+    if (parsed.data.kind)
+      return {
+        status: "error",
+        error_code: "invalid_args",
+        message: "Use source to filter the overview.",
+      };
+    const outcome = await vaultOverviewOperation.handler(scope, {
+      scope: parsed.data.scope,
+      source: parsed.data.source,
+    });
+    if (isRejection(outcome))
+      return { status: "error", error_code: outcome.code, message: outcome.message };
+    return { status: "ok", data: outcome };
+  }
   const outcome = await listVaultItemsOperation.handler(scope, {
     ...(parsed.data.scope ? { scope: parsed.data.scope } : {}),
     ...(parsed.data.kind ? { kind: parsed.data.kind } : {}),

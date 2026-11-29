@@ -20,7 +20,7 @@ import {
   readStartSteps,
   readTenantBranding,
 } from "../../../identity/index.ts";
-import { workspaceAiAccess } from "../../../llm/index.ts";
+import { workspaceChatSetup } from "../../../llm/index.ts";
 import { ALL_PERMISSION_NAMES, can, isOperatorPrincipal } from "../../../rbac/index.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { type AppEnv, OPENAPI_INFO } from "../../openapi.ts";
@@ -80,7 +80,7 @@ const CockpitBootstrapResponse = z
         client: z.boolean(),
       })
       .describe(
-        "First steps of a workspace; each flag is true once at least one exists: a connector, a workflow, a run, a second person, a connected client or personal API key",
+        "First steps of a workspace; each flag is true once at least one exists: an enabled connector, a workflow, a running or successful saved workflow outside preview, a second person, a connected client, personal API key or chat workspace",
       ),
     ai_access: AiAccessSchema,
     identity_memberships: z
@@ -294,10 +294,12 @@ export function registerCockpitIdentityRoutes(app: OpenAPIHono<AppEnv>): void {
           absolute_expires_at: sessionRow.absolute_expires_at?.toISOString() ?? null,
         },
         start_steps: { hidden: identityRow.start_steps_hidden_at !== null, ...startSteps },
-        ai_access: workspaceAiAccess({
-          id: identityRow.tenant_id,
-          origin: identityRow.tenant_origin,
-        }),
+        ai_access: (
+          await workspaceChatSetup(db, {
+            id: identityRow.tenant_id,
+            origin: identityRow.tenant_origin,
+          })
+        ).access,
         identity_memberships: sessionRow.auth_identity_id !== null && !payload.installation_id,
         permissions,
         csrf_token: await signBrowserCsrf(payload),

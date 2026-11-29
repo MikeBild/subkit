@@ -35,6 +35,14 @@ const BROWSER_PAGES = new Set<string>(
 );
 
 const EXCLUDED_ROUTES = new Set<string>([
+  "GET /setup",
+  "POST /v1/identity/login/password",
+  "POST /v1/identity/passkeys/register/options",
+  "POST /v1/identity/passkeys/register/verify",
+  "POST /v1/identity/login/passkey/options",
+  "POST /v1/identity/login/passkey/verify",
+  "GET /v1/cloud-broker/oauth/callback",
+  "POST /v1/chat/telegram/events",
   "GET /docs",
   "GET /openapi.json",
   "GET /metrics",

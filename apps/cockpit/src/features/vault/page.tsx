@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Panel, Pill } from "@ui/atoms/pill";
+import { Pill } from "@ui/atoms/pill";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { Eye, KeyRound, Plus, Upload } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import {
   createVaultItem,
   deleteVaultItem,
   listVaultActivity,
-  listVaultItems,
+  type OverviewItem,
   revealVaultItem,
   updateVaultItem,
   VAULT_KEY,
@@ -55,11 +55,8 @@ import {
   draftProblems,
   emptyDraft,
   emptyKey,
-  groupByKind,
   hasHandle,
   hasProblems,
-  itemsInScope,
-  itemsMatching,
   lastUsedLabel,
   revealState,
   rotateBody,
@@ -84,7 +81,18 @@ import { reportFailure } from "@/lib/action-failure";
 import { formatDateTime, formatRelativeTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { VaultActivityList, VaultRevealed } from "./detail-parts";
+import { useVaultInventory } from "./hooks/use-vault-inventory";
 import { ImportDialog } from "./import-dialog";
+import { ListGroup, ListRow } from "./list-parts";
+import {
+  isStoredSource,
+  overviewKey,
+  overviewList,
+  overviewName,
+  SOURCE_LABEL,
+  storedSource,
+} from "./model/overview";
+import { lifecycleFacts, ManagedDetail, scopeLabel, usageLabel } from "./overview-detail";
 import { clearPaymentLink, PaymentsSection } from "./payments";
 import { ValueFields } from "./value-fields";
 
@@ -96,76 +104,77 @@ const SENSITIVE = { sensitive: true } as const;
 export function VaultList({
   groups,
   onOpen,
+  managed = [],
+  onOpenManaged,
 }: {
   groups: readonly VaultGroup[];
   onOpen(item: VaultItem): void;
+  managed?: readonly OverviewItem[];
+  onOpenManaged?(item: OverviewItem): void;
 }) {
   const { t, locale } = useI18n();
   return (
     <div className="grid gap-4" data-testid="vault-list">
       {groups.map((group) => (
-        <section
-          key={group.kind}
-          className="grid gap-2"
-          aria-labelledby={`vault-group-${group.kind}`}
-          data-testid={`vault-group-${group.kind}`}
-        >
-          <SectionHeading
-            id={`vault-group-${group.kind}`}
-            className="text-sm font-semibold text-muted-foreground"
-          >
-            {t(group.label)}
-          </SectionHeading>
-          <Panel className="px-4 py-1">
-            <ul className="divide-y">
-              {group.items.map((item) => {
-                const used = lastUsedLabel(item);
-                const masked = maskedLine(item.kind, metadataOf(item));
-                return (
-                  <li key={item.id} data-testid={`vault-item-${item.name}`}>
-                    <button
-                      type="button"
-                      onClick={() => onOpen(item)}
-                      data-testid={`vault-item-${item.name}-${item.environment}-open`}
-                      className="flex w-full flex-wrap items-center gap-3 rounded-md py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-mono text-sm font-medium [overflow-wrap:anywhere]">
-                          {item.name}
-                        </span>
-                        {masked ? (
-                          <span
-                            className="block text-xs tabular-nums"
-                            data-testid={`vault-item-${item.name}-masked`}
-                          >
-                            {t(masked.key, masked.values)}
-                          </span>
-                        ) : null}
-                        <span className="block text-xs text-muted-foreground">
-                          {item.connector ? `${item.connector.display_name} · ` : null}
-                          {t("vault.version", { version: item.version })}
-                          {" · "}
-                          <span data-testid={`vault-item-${item.name}-used`}>
-                            {used.at
-                              ? t(used.key, { when: formatRelativeTime(locale, used.at) })
-                              : t(used.key)}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 flex-wrap items-center gap-2">
-                        <EnvironmentChip
-                          environment={item.environment}
-                          testId={`vault-item-${item.name}-environment`}
-                        />
-                        <Pill tone="neutral">{t(VAULT_SCOPE_LABEL[item.scope])}</Pill>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
-        </section>
+        <ListGroup key={group.kind} id={`vault-group-${group.kind}`} title={t(group.label)}>
+          {group.items.map((item) => {
+            const used = lastUsedLabel(item);
+            const masked = maskedLine(item.kind, metadataOf(item));
+            const id = `vault-item-${item.name}`;
+            return (
+              <ListRow
+                key={item.id}
+                id={id}
+                openId={`${id}-${item.environment}-open`}
+                name={item.name}
+                scope={t(VAULT_SCOPE_LABEL[item.scope])}
+                onOpen={() => onOpen(item)}
+                masked={
+                  masked && (
+                    <span className="block text-xs tabular-nums" data-testid={`${id}-masked`}>
+                      {t(masked.key, masked.values)}
+                    </span>
+                  )
+                }
+                summary={
+                  <>
+                    {item.connector ? `${item.connector.display_name} · ` : null}
+                    {t("vault.version", { version: item.version })}
+                    {" · "}
+                    <span data-testid={`${id}-used`}>
+                      {used.at
+                        ? t(used.key, { when: formatRelativeTime(locale, used.at) })
+                        : t(used.key)}
+                    </span>
+                  </>
+                }
+                environment={
+                  <EnvironmentChip environment={item.environment} testId={`${id}-environment`} />
+                }
+              />
+            );
+          })}
+        </ListGroup>
+      ))}
+      {Array.from(new Set(managed.map((item) => item.source))).map((source) => (
+        <ListGroup key={source} id={`vault-group-${source}`} title={t(SOURCE_LABEL[source])}>
+          {managed
+            .filter((item) => item.source === source)
+            .map((item) => {
+              const key = overviewKey(item);
+              return (
+                <ListRow
+                  key={key}
+                  id={`vault-managed-${key}`}
+                  openId={`vault-managed-${key}-open`}
+                  name={overviewName(item, t)}
+                  scope={t(scopeLabel(item.scope))}
+                  summary={usageLabel(item, locale, t)}
+                  onOpen={() => onOpenManaged?.(item)}
+                />
+              );
+            })}
+        </ListGroup>
       ))}
     </div>
   );
@@ -202,6 +211,7 @@ export function VaultEmpty({
 
 export function VaultDetail({
   item,
+  overview,
   permissions,
   revealed,
   secondsLeft,
@@ -215,6 +225,7 @@ export function VaultDetail({
   onOpenConnector,
 }: {
   item: VaultItem;
+  overview?: OverviewItem;
   permissions: readonly string[];
   revealed: Readonly<Record<string, string>> | null;
   secondsLeft: number;
@@ -285,6 +296,7 @@ export function VaultDetail({
       label: t("vault.detail.lastUsed"),
       value: used.at ? formatDateTime(locale, used.at) : t(used.key),
     },
+    ...lifecycleFacts(overview, locale, t),
     { label: t("vault.detail.created"), value: formatDateTime(locale, item.created_at) },
     ...(item.rotated_at
       ? [{ label: t("vault.detail.rotated"), value: formatDateTime(locale, item.rotated_at) }]
@@ -650,12 +662,14 @@ function useRevealTimer(revealedAt: number | null): number {
 
 function VaultSheet({
   item,
+  overview,
   permissions,
   onClose,
   onRotate,
   onDelete,
 }: {
   item: VaultItem | null;
+  overview?: OverviewItem;
   permissions: readonly string[];
   onClose(): void;
   onRotate(item: VaultItem): void;
@@ -716,6 +730,7 @@ function VaultSheet({
     >
       {item ? (
         <VaultDetail
+          overview={overview}
           item={item}
           permissions={permissions}
           revealed={shown?.values ?? null}
@@ -754,7 +769,9 @@ export function VaultArea() {
   const client = useQueryClient();
   const permissions = session.permissions;
   const canWriteWorkspace = canAddToWorkspace(permissions);
-  const [scope, setScope] = useState<VaultScope>("workspace");
+  const [requestedScope, setScope] = useState<OverviewItem["scope"]>("workspace");
+  const [source, setSource] = useState<OverviewItem["source"] | "all">("all");
+  const [managedKey, setManagedKey] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [linkedPayment, setLinkedPayment] = useState<string | null>(() =>
@@ -774,7 +791,7 @@ export function VaultArea() {
   const [rotating, setRotating] = useState<VaultItem | null>(null);
   const deletingConfirm = useConfirmTarget<VaultItem>();
   const deleting = deletingConfirm.target;
-  const items = useQuery({ queryKey: VAULT_KEY, queryFn: listVaultItems });
+  const { items, overview } = useVaultInventory(requestedScope);
   const refresh = () => client.invalidateQueries({ queryKey: VAULT_KEY });
   const remove = useMutation({
     mutationFn: (item: VaultItem) => deleteVaultItem(item.id),
@@ -790,12 +807,29 @@ export function VaultArea() {
     },
   });
   const all = items.data ?? [];
-  const shown = itemsMatching(itemsInScope(all, scope), search);
-  const groups = groupByKind(shown);
+  const scopeOptions: OverviewItem["scope"][] = ["workspace", "person"];
+  if (overview.data?.some((item) => item.scope === "instance")) scopeOptions.push("instance");
+  const scope = scopeOptions.includes(requestedScope) ? requestedScope : "workspace";
+  const { groups, managed, sources, selected } = overviewList(
+    all,
+    overview.data,
+    scope,
+    source,
+    search,
+    (item) => overviewName(item, t),
+  );
+  const empty = groups.length === 0 && managed.length === 0;
   const open = all.find((item) => item.id === openId) ?? null;
+  const managedItem = overview.data?.find((item) => overviewKey(item) === managedKey);
   return (
     <section className="flex flex-col gap-4" data-testid="settings-area-vault">
-      <p className="text-sm text-muted-foreground">{t("vault.intro")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(
+          overview.data?.some((item) => !isStoredSource(item.source))
+            ? "vault.overviewIntro"
+            : "vault.intro",
+        )}
+      </p>
       <PaymentsSection
         linkedId={linkedPayment}
         onLinkHandled={() => {
@@ -812,14 +846,34 @@ export function VaultArea() {
             placeholder: t("vault.search"),
             testId: "vault-search",
           }}
+          selects={
+            sources.size > 1
+              ? [
+                  {
+                    value: selected,
+                    defaultValue: "all",
+                    label: t("vault.source"),
+                    testId: "vault-source",
+                    onChange: (value) => setSource(value as typeof source),
+                    options: [
+                      { value: "all", label: t("common.all") },
+                      ...Array.from(sources, (value) => ({ value, label: t(SOURCE_LABEL[value]) })),
+                    ],
+                  },
+                ]
+              : []
+          }
           segmented={
             <SegmentedControl
               label={t("vault.filter.label")}
               value={scope}
-              onValueChange={(next) => setScope(next as VaultScope)}
-              options={(["workspace", "person"] as const).map((value) => ({
+              onValueChange={(next) => {
+                setSource("all");
+                setScope(next as OverviewItem["scope"]);
+              }}
+              options={scopeOptions.map((value) => ({
                 value,
-                label: t(VAULT_SCOPE_LABEL[value]),
+                label: t(scopeLabel(value)),
                 testId: `vault-filter-${value}`,
               }))}
               testId="vault-filter"
@@ -840,9 +894,16 @@ export function VaultArea() {
           {t("vault.add")}
         </Button>
       </div>
-      {items.isPending ? (
-        <DataState state="loading" testId="vault-loading" />
-      ) : items.isError ? (
+      {overview.isError && (
+        <DataState
+          state="error"
+          line={t("vault.overviewFailed")}
+          error={overview.error}
+          onRetry={() => void overview.refetch()}
+          testId="vault-overview-failed"
+        />
+      )}
+      {items.isError && (
         <DataState
           state="error"
           line={t("vault.loadFailed")}
@@ -850,21 +911,39 @@ export function VaultArea() {
           onRetry={() => void items.refetch()}
           testId="vault-load-failed"
         />
-      ) : groups.length === 0 && search.trim() ? (
+      )}
+      {empty && (items.isPending || overview.isPending) ? (
+        <DataState state="loading" testId="vault-loading" />
+      ) : empty && (items.isError || overview.isError) ? null : empty && search.trim() ? (
         <DataState
           state="empty"
           line={t("vault.noMatch", { search: search.trim() })}
           testId="vault-no-match"
         />
-      ) : groups.length === 0 ? (
+      ) : empty && (scope === "instance" || selected !== "all") ? (
+        <DataState state="empty" line={t("vault.noSourceMatch")} testId="vault-no-source-match" />
+      ) : empty && scope !== "instance" ? (
         <VaultEmpty
           scope={scope}
-          total={all.length}
+          total={overview.data?.length ?? all.length}
           canWriteWorkspace={canWriteWorkspace}
           onAdd={() => setAdding(true)}
         />
       ) : (
-        <VaultList groups={groups} onOpen={(item) => setOpenId(item.id)} />
+        <VaultList
+          groups={groups}
+          onOpen={(item) => setOpenId(item.id)}
+          managed={managed}
+          onOpenManaged={(item) => setManagedKey(overviewKey(item))}
+        />
+      )}
+      {managedItem && (
+        <ManagedDetail
+          key={overviewKey(managedItem)}
+          item={managedItem}
+          permissions={permissions}
+          onClose={() => setManagedKey(null)}
+        />
       )}
       <AddDialog
         open={adding}
@@ -874,6 +953,8 @@ export function VaultArea() {
           toast.success(t("vault.added", { name: item.name }));
           setAdding(false);
           setScope(item.scope);
+          setSource("all");
+          setSearch("");
           void refresh();
         }}
       />
@@ -888,6 +969,16 @@ export function VaultArea() {
         }}
       />
       <VaultSheet
+        overview={
+          open
+            ? overview.data?.find(
+                (entry) =>
+                  entry.id === open.id &&
+                  entry.scope === open.scope &&
+                  entry.source === storedSource(open.kind),
+              )
+            : undefined
+        }
         item={open}
         permissions={permissions}
         onClose={() => setOpenId(null)}

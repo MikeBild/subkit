@@ -119,13 +119,17 @@ describe("openai with an empty model", () => {
     expect(resolved.modelId).toBe("gpt-4.1-mini");
   });
 
-  test("an openai-compatible endpoint keeps the configured model", async () => {
+  test("a compatible endpoint uses its configured model for chat, fallback and suggestions", async () => {
     await useLlm({
       provider: "openai",
       model: "claude-sonnet-4-6",
       providers: { openai: { api_key: "sk-test", base_url: "http://127.0.0.1:4000/v1" } },
     });
     expect((await initializeModel()).modelId).toBe("claude-sonnet-4-6");
+    const route = await resolveModelRoute(TENANT, noTenantRow);
+    expect(route.fallback).toBe(route.primary);
+    expect(globalLlmStatus().default_fallback).toBe(route.primary);
+    expect(suggestionModelFor(route, "")).toBe(route.primary);
   });
 });
 
@@ -176,6 +180,29 @@ describe("providers without a catalog default", () => {
 });
 
 describe("summaries", () => {
+  test("an explicit summary provider works while the chat provider is ambiguous", async () => {
+    await useLlm({
+      providers: { ...OPENAI.providers, anthropic: { api_key: "sk-ant-test" } },
+      model: "old-model",
+      fallback_model: "old-fallback",
+      summarize_provider: "openai",
+      summarize_model: "gpt-4.1-nano",
+    });
+    expect(globalLlmStatus()).toMatchObject({
+      status: "ambiguous",
+      default_primary: "",
+      default_fallback: "",
+    });
+    const route = await resolveModelRoute(TENANT, noTenantRow, "summarize");
+    expect(applyFlowEnvOverrides(route, "summarize")).toMatchObject({
+      provider: "openai",
+      primary: "gpt-4.1-nano",
+    });
+    await expect(resolveModelRoute(TENANT, noTenantRow, "converse")).rejects.toMatchObject({
+      code: "ai_access_missing",
+    });
+  });
+
   test("the saved summary model is used for the summarize flow", async () => {
     await useLlm({ ...OPENAI, summarize_model: "gpt-4.1-nano" });
     const route = await resolveModelRoute(TENANT, noTenantRow);

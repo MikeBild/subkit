@@ -105,8 +105,9 @@ export async function createTemplateConnector(
   template: ConnectorTemplate,
   taken: Set<string>,
   address?: string,
+  environment?: "dev" | "prod",
 ): Promise<Connector> {
-  const body = templateConnectorBody(template, taken, address);
+  const body = templateConnectorBody(template, taken, address, environment);
   taken.add(body.slug ?? template.slug);
   return apiCall("post", "/v1/connectors", { body });
 }
@@ -471,10 +472,9 @@ export function useSolutionFlow(
   };
 }
 
-export function useConnectorFinish(): (
-  connector: Connector,
-  opts: { keyed: boolean; tab: "overview" | "tools" },
-) => Promise<void> {
+export function useConnectorFinish(
+  onCreated?: (connector: Connector) => void,
+): (connector: Connector, opts: { keyed: boolean; tab: "overview" | "tools" }) => Promise<void> {
   const { t } = useI18n();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -506,6 +506,7 @@ export function useConnectorFinish(): (
         name: connector.display_name,
       }),
     );
-    void navigate({ to: page });
+    if (onCreated) onCreated(connector);
+    else void navigate({ to: page });
   };
 }

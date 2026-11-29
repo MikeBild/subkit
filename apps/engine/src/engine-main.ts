@@ -10,7 +10,7 @@ import {
   startScheduler,
   startWorker,
 } from "./composition/index.ts";
-import { assertCryptoKeyOrExit } from "./crypto/index.ts";
+import { initializeServerMasterKey, useExistingMasterKey } from "./crypto/index.ts";
 import { closeDb, type Db, getDb, getPool } from "./db/client.ts";
 import { detectDrift, runMigrationsFromUrl } from "./db/migrate.ts";
 import { printIssuedKey, seedAtBoot } from "./db/seed.ts";
@@ -97,7 +97,6 @@ async function runServer(): Promise<void> {
     const { runProductionPreflightOrExit } = await lifetime.step(
       () => import("./preflight/runner.ts"),
     );
-    await lifetime.step(() => bootPhase("crypto_assert", () => assertCryptoKeyOrExit()));
     const db = getDb();
     engineShutdown.attachDatabase(db);
     const { assertVaultMasterKey, initializeRuntimeConfig, pinVaultMasterKey } =
@@ -113,6 +112,7 @@ async function runServer(): Promise<void> {
 
     await lifetime.step(() =>
       coordinator.registerStartup(async (tx) => {
+        await lifetime.step(() => bootPhase("crypto_assert", () => initializeServerMasterKey(tx)));
         await lifetime.step(() =>
           bootPhase("preflight", () => runProductionPreflightOrExit(db, cfg)),
         );
@@ -386,6 +386,7 @@ async function main(): Promise<void> {
     }
   }
 
+  await useExistingMasterKey();
   const preflightCli = await import("./preflight/cli-entry.ts");
   if (preflightCli.isPreflightInvocation(process.argv)) {
     await preflightCli.runPreflightCliOrExit(process.argv.slice(2), loadConfigAndReconfigureLogger);

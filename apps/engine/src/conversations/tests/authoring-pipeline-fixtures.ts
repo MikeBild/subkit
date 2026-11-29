@@ -1,14 +1,11 @@
 import { afterAll, beforeAll, beforeEach, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getConfig, loadConfig } from "../../config/loader.ts";
 import { tenants } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { withSelfHostedDriverFetchForTests } from "../../test-helpers/driver-fetch.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { _withConnectorPreflightForTests } from "../authoring-preflight.ts";
 import { createEmptyDraftDocument } from "../authoring-state/index.ts";
 import type { ToolContext } from "../tools/index.ts";
@@ -18,22 +15,6 @@ export const nextUuid = createDeterministicUuidFactory(0xa07_40);
 
 export let ctx: TestDb;
 export let tenant_id: string;
-
-export async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-authoring-pipeline-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/authoring-pipeline",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
 
 export let fetchCalls = 0;
 
@@ -106,7 +87,7 @@ export const NEVER_VALID_DEF = {
 
 export function useAuthoringPipelineSetup(): void {
   beforeAll(async () => {
-    await ensureConfigLoaded();
+    await ensureTestConfig();
     ctx = await createTestDb("authoring_pipeline");
     const [t] = await ctx.db
       .insert(tenants)

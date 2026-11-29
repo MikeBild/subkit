@@ -66,6 +66,7 @@ export const ATTENTION_REASONS = [
   "spend_limit_reached",
   "spend_limit_unset",
   "ai_access_missing",
+  "ai_test_responses",
   "model_tools_missing",
   "risk_critical",
   "task_run_failed",

@@ -281,6 +281,24 @@ describe("a saved model price", () => {
     ],
   });
 
+  test("a recorded zero is priced even without a single model-wide rate", () => {
+    const [modelGroup] = llmGroups({
+      groups: [
+        {
+          key: { model: "local" },
+          totals: { calls: 1 },
+          cost: { currency: "USD", amount: 0, unpriced_calls: 0, rates_basis: "recorded" },
+        },
+      ],
+    });
+    expect(modelGroup).toMatchObject({
+      cost: 0,
+      unpricedCalls: 0,
+      modelPrice: null,
+      recordedCosts: true,
+    });
+  });
+
   test("the old rates still in the read do not count as applied", () => {
     expect(
       modelPriceApplied(envelope({ input_per_mtok: 10, output_per_mtok: 20 }), "gpt-x", 15, 30),

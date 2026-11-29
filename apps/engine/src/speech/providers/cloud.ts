@@ -8,6 +8,8 @@ export function createCloudTranscriber(id: CloudTranscriberId): Transcriber {
     transcribe: (request: TranscribeRequest) =>
       transcribeAudio({
         provider: id,
+        db: request.db,
+        connectionId: request.connectionId,
         tenantId: request.tenantId,
         audio: request.audio,
         model: request.model,

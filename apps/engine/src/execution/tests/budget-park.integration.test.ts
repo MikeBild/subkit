@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
+import { _resetConfigForTests, loadConfig, setConfigKey } from "../../config/loader.ts";
 import {
   auditLog,
   executionSteps,
@@ -36,9 +36,10 @@ beforeAll(async () => {
   configDir = mkdtempSync(join(tmpdir(), "subkit-budget-park-"));
   _resetConfigForTests();
   await loadConfig({
-    env: { NODE_ENV: "test", DATABASE_URL: ctx.testDb.url, LLM_PROVIDER: "mock" },
+    env: { NODE_ENV: "test", DATABASE_URL: ctx.testDb.url },
     configPathOverride: join(configDir, "subkit.config.json"),
   });
+  await setConfigKey("llm.provider", "mock");
   getMockProvider().reset();
   getMockProvider().generateOverrides.workflow_step = () => ({ summary: "ok" });
   const workflow = await createWorkflowRow(ctx, {

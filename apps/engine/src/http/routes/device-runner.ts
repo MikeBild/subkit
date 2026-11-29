@@ -6,7 +6,7 @@ import {
   DeviceStopReportSchema,
   HeartbeatSchema,
 } from "@shared/device/protocol.ts";
-import { RUNNER_ROUTE_PATHS } from "@shared/device/runner-wire.ts";
+import { RUNNER_ROUTE_PATHS, RUNNER_VAULT_HEADER } from "@shared/device/runner-wire.ts";
 import {
   UPLOAD_CHUNK_MAX_BYTES,
   UploadChunkReceiptSchema,
@@ -84,6 +84,12 @@ const tokenRoute = createRoute({
   responses: {
     200: {
       description: "Runner access token",
+      headers: {
+        [RUNNER_VAULT_HEADER]: {
+          description: "A value of 1 enables installation-bound vault key reports in heartbeats.",
+          schema: { type: "string" },
+        },
+      },
       content: {
         "application/json": {
           schema: z
@@ -400,6 +406,7 @@ export function registerDeviceRunnerRoutes(app: OpenAPIHono<AppEnv>): void {
     if (!exchanged.ok) return c.json({ code: exchanged.code }, exchanged.status);
     return c.json({ access_token: exchanged.access_token, expires_at: exchanged.expires_at }, 200, {
       "cache-control": "no-store",
+      [RUNNER_VAULT_HEADER]: "1",
     });
   });
 

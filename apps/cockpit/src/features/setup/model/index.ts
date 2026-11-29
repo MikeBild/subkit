@@ -57,7 +57,6 @@ export {
 } from "./setup-model";
 export {
   KEY_MAX,
-  keyAfterSubmit,
   NAME_MAX,
   suggestedName,
   type WelcomeFailure,

@@ -15,9 +15,9 @@ import { chatEventsSeen, chatIdentities, chatWorkspaces, users } from "../../db/
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
-import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { createBoss, disposeBoss } from "../boss.ts";
 import { registerChatEventHandler } from "../handlers/chat-event.ts";
 import { CHAT_EVENT_QUEUE, type ChatEventJob } from "../queues.ts";
@@ -50,11 +50,9 @@ let tenantId: string;
 let workspaceRowId: string;
 let registry: ChatAdapterRegistry;
 let adapter: RecordingSlackAdapter;
-let previousLlmProvider: string | undefined;
 
 beforeAll(async () => {
-  previousLlmProvider = testEnv.LLM_PROVIDER;
-  testEnv.LLM_PROVIDER = "mock";
+  await ensureTestConfig();
   resetMockProvider();
   testDb = await createTestDb("chat-event-handler");
   const tenant = await seedTenant(testDb.db, { slug: "t-ce", display_name: "ChatEvent" });
@@ -106,8 +104,6 @@ afterAll(async () => {
   await disposeBoss(boss);
   await testDb.cleanup();
   resetMockProvider();
-  if (previousLlmProvider === undefined) delete testEnv.LLM_PROVIDER;
-  else testEnv.LLM_PROVIDER = previousLlmProvider;
 });
 
 describe("queue: chat.event worker", () => {

@@ -42,6 +42,8 @@ export {
   desktopSettingsBridgeOf,
   parseDesktopSettings,
 } from "./desktop-settings-model";
+export { useModelCatalog } from "./hooks/use-model-catalog";
+export { useTelegramChannelStatus } from "./hooks/use-telegram-channel";
 export {
   AI_ACCESS_REFUSAL_KEY,
   aiAccessRefusal,
@@ -209,6 +211,8 @@ export {
 export { PauseRow } from "./pause-row";
 export { SetupSection, SetupSectionPanel } from "./setup-section";
 export { StartLayoutRows } from "./start-layout-rows";
+export { AiConnectionSetup } from "./ui/ai-connection-setup";
+export { AiRoleRoutes } from "./ui/ai-role-routes";
 export type { BrandingDraftHandle } from "./ui/branding";
 export { BrandingAppearance, BrandingAttribution, BrandingWordmark } from "./ui/branding-mark";
 export { NotificationSettings, useNotificationActions } from "./ui/notification-settings";
@@ -240,6 +244,7 @@ export {
 export { RulesArea } from "./ui/settings-rules";
 export { WorkspaceArea } from "./ui/settings-workspace";
 export { WorkspaceAiArea } from "./ui/settings-workspace-ai";
+export { TelegramChannel } from "./ui/telegram-channel";
 export { WorkspaceRecovery } from "./ui/workspace-recovery";
 export { WorkspaceSwitcher } from "./ui/workspace-switcher";
 export { type PauseControl, usePauseControl } from "./use-notification-pause";

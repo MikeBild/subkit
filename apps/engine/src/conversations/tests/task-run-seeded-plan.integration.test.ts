@@ -231,6 +231,7 @@ describe("the opt-in check for result questions in other words", () => {
       env: { DATABASE_URL: db.url, NODE_ENV: "test" },
       configPathOverride: join(configDir, "subkit.config.json"),
     });
+    await setConfigKey("llm.provider", "mock");
   });
 
   afterAll(() => {

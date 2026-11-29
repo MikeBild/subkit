@@ -1,8 +1,10 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { LOCAL_WORKSPACE_PATHS } from "@shared/device/local-launch.ts";
+import { WORKSPACE_AI_PROVIDERS } from "@shared/llm-providers.ts";
 import { loopbackModelOrigin } from "@shared/local-model-server.ts";
 import { z } from "zod";
 import {
+  discoverLocalModelServers,
   ensureLocalOwner,
   exportLocalWorkspace,
   forgetModelServerCapability,
@@ -12,6 +14,7 @@ import {
   saveModelServerCapability,
   storeLocalAiAccess,
 } from "../../../identity/index.ts";
+import { ConnectionModelId } from "../../../llm/index.ts";
 import { pauseQueueWorkers, queueWorkersPaused, resumeQueueWorkers } from "../../../queue/index.ts";
 import { now } from "../../../utils/clock.ts";
 import { type AppEnv, OPENAPI_INFO } from "../../openapi.ts";
@@ -21,11 +24,17 @@ const LocalAiAccessSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("provider"),
-      provider: z.enum(["anthropic", "openai", "gemini"]),
+      provider: z.enum(WORKSPACE_AI_PROVIDERS),
       api_key: z.string().min(1).max(4096),
     })
     .strict(),
-  z.object({ kind: z.literal("model_server"), origin: z.string().min(1).max(512) }).strict(),
+  z
+    .object({
+      kind: z.literal("model_server"),
+      origin: z.string().min(1).max(512),
+      model: ConnectionModelId.optional(),
+    })
+    .strict(),
 ]);
 
 const LocalMoveSchema = z.object({ server_origin: z.string().url().max(2048) }).strict();
@@ -35,6 +44,13 @@ export function registerLocalWorkspaceRoutes(
   app: OpenAPIHono<AppEnv>,
   workspace: LocalWorkspace,
 ): void {
+  app.get(LOCAL_WORKSPACE_PATHS.ai_access, async (c) => {
+    const refused = launcherRefusal(c, workspace);
+    if (refused) return refused;
+    c.header("Cache-Control", "no-store");
+    return c.json({ servers: await discoverLocalModelServers() }, 200);
+  });
+
   app.put(LOCAL_WORKSPACE_PATHS.ai_access, async (c) => {
     const refused = launcherRefusal(c, workspace);
     if (refused) return refused;
@@ -49,7 +65,7 @@ export function registerLocalWorkspaceRoutes(
       const stored = await storeLocalAiAccess(db, owner, body);
       if (!stored.ok)
         return c.json(
-          { code: stored.code, message: "the provider did not accept the key" },
+          { code: stored.code, message: stored.message },
           stored.code === "llm_provider_unreachable" ? 502 : 422,
         );
       await forgetModelServerCapability(db);
@@ -61,13 +77,22 @@ export function registerLocalWorkspaceRoutes(
         { code: "model_server_not_loopback", message: "a model server runs on this device" },
         422,
       );
-    const capability = await probeModelServer(origin, new Date(now()));
-    await saveModelServerCapability(db, capability);
+    const capability = await probeModelServer(origin, new Date(now()), fetch, body.model);
+    if (!capability.model) {
+      return c.json(
+        {
+          code: "llm_model_unavailable",
+          message: "Start the local server with a chat model and check its address.",
+        },
+        422,
+      );
+    }
     await storeLocalAiAccess(db, owner, {
       kind: "model_server",
       origin,
       model: capability.model,
     });
+    await saveModelServerCapability(db, capability);
     return c.json(
       {
         kind: "model_server",

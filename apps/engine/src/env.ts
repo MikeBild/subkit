@@ -4,6 +4,7 @@ const text = z.string().optional();
 
 const EnvSchema = z.object({
   NODE_ENV: text,
+  SUBKIT_ALLOW_MOCK: text,
   MASTER_KEY: text,
   DATABASE_URL: text,
   ENGINE_LISTEN_HOST: text,
@@ -17,6 +18,7 @@ const EnvSchema = z.object({
   DOCKER_CONFIG: text,
   DOCKER_CONTEXT: text,
   SUBKIT_CONTAINER: text,
+  SUBKIT_HOST_PORT: text,
   ENGINE_VERSION: text,
   SUBKIT_BOOTSTRAP_KEY: text,
   SUBKIT_CONFIG: text,
@@ -135,7 +137,10 @@ const ENV_KEYS = Object.keys(EnvSchema.shape) as EnvKey[];
 
 const BootEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).optional(),
-  MASTER_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/, "MASTER_KEY must be 64 hex chars (32 bytes)"),
+  MASTER_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, "MASTER_KEY must be 64 hex chars (32 bytes)")
+    .optional(),
   PORT: z.coerce.number().int().min(1).max(65_535).optional(),
   SUBKIT_BOOTSTRAP_KEY: z.string().min(64).max(128).optional(),
   OBJECT_STORAGE_ENDPOINT: z.string().url().optional(),
@@ -271,9 +276,12 @@ export function validateEnv(): void {
   const retired = Object.keys(process.env).filter((k) => RETIRED_ENV_KEYS.has(k));
   if (retired.length > 0 && rawEnv("NODE_ENV") !== "test") {
     process.stderr.write(
-      `[env] retired env vars detected: ${retired.join(", ")}. ` +
-        `Move these into the PostgreSQL-backed settings API (Cockpit, HTTP, MCP, or \`subkit settings configure\`) — ` +
-        `they are ignored after the initial runtime revision.\n`,
+      `[env] Runtime settings found in the environment: ${retired.join(", ")}. ` +
+        `After initial setup, change these settings in the Cockpit or with \`subkit settings configure\`.\n`,
     );
   }
+}
+
+export function useFileMasterKey(value: string): void {
+  process.env.MASTER_KEY = value;
 }

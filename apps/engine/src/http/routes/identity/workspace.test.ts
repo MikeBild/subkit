@@ -5,17 +5,22 @@ import {
   apiKeys,
   auditLog,
   authIdentities,
+  chatWorkspaces,
   connectors,
+  executions,
   tenants,
   userInvites,
   users,
 } from "../../../db/schema/index.ts";
 import { issueApiKey } from "../../../identity/service.ts";
 import { builtinRoleId } from "../../../rbac/roles.ts";
+import { seedWorkflow } from "../../../test-helpers/seed.ts";
 import {
+  browserHeaders,
   ctx,
+  inviteInto,
+  inviteSignIn,
   login,
-  mock,
   providerId,
   responseCookie,
   setupBrowserMemberships,
@@ -25,15 +30,6 @@ import { browserSessionHeaders, createSecondaryTenant } from "../../tests/setup.
 setupBrowserMemberships();
 
 type Session = Awaited<ReturnType<typeof login>>;
-
-function browserHeaders(session: Session) {
-  return {
-    cookie: session.cookie,
-    "x-subkit-tenant": session.payload.tenant_id,
-    "x-subkit-csrf": session.csrf,
-    "content-type": "application/json",
-  };
-}
 
 async function bootstrap(session: Session) {
   const response = await fetch(`${ctx.baseUrl}/v1/cockpit/bootstrap`, {
@@ -45,42 +41,6 @@ async function bootstrap(session: Session) {
     tenant: { display_name: string; timezone: string; language: string; origin: string };
     start_steps: Record<"hidden" | "connector" | "workflow" | "run" | "people" | "client", boolean>;
   };
-}
-
-async function inviteInto(owner: Session, email: string) {
-  const response = await fetch(`${ctx.baseUrl}/v1/identity/users`, {
-    method: "POST",
-    headers: browserHeaders(owner),
-    body: JSON.stringify({ email, role: "member", invite: {} }),
-  });
-  expect(response.status).toBe(201);
-  return (await response.json()) as {
-    id: string;
-    status: string;
-    invite: { id: string; plaintext_token: string };
-  };
-}
-
-async function inviteSignIn(token: string, claims: { sub: string; email: string }) {
-  const start = await fetch(`${ctx.baseUrl}/v1/identity/invites/login`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token, provider_id: providerId }),
-    redirect: "manual",
-  });
-  expect(start.status).toBe(200);
-  const location = ((await start.json()) as { authorization_url: string }).authorization_url;
-  expect(location).not.toContain(token);
-  const authUrl = new URL(location);
-  const issued = mock.issueFor(
-    { ...claims, email_verified: true },
-    {
-      state: authUrl.searchParams.get("state") ?? "",
-      redirect_uri: authUrl.searchParams.get("redirect_uri") ?? "",
-    },
-  );
-  await fetch(location, { redirect: "manual" });
-  return fetch(issued.callbackUrl, { redirect: "manual", headers: { accept: "text/html" } });
 }
 
 describe("workspace settings", () => {
@@ -347,6 +307,35 @@ describe("own profile and first steps", () => {
       .set({ revoked_at: new Date(0) })
       .where(eq(apiKeys.tenant_id, owner.payload.tenant_id));
     expect((await bootstrap(owner)).start_steps.client).toBe(false);
+    const tenant_id = owner.payload.tenant_id;
+    await ctx.db.insert(chatWorkspaces).values({
+      tenant_id,
+      platform: "slack",
+      workspace_id: "steps-workspace",
+      bot_ciphertext: Buffer.alloc(16),
+      bot_iv: Buffer.alloc(12),
+      bot_auth_tag: Buffer.alloc(16),
+    });
+    expect((await bootstrap(owner)).start_steps.client).toBe(true);
+    expect((await bootstrap(other)).start_steps.client).toBe(false);
+
+    const { workflow, version } = await seedWorkflow(ctx.db, { tenant_id });
+    const base = { tenant_id, request_source: "api", execution_mode: "dev" as const };
+    await ctx.db.insert(executions).values({ ...base, source_kind: "draft", status: "succeeded" });
+    const saved = {
+      ...base,
+      source_kind: "saved",
+      workflow_id: workflow.id,
+      workflow_version_id: version.id,
+    };
+    await ctx.db.insert(executions).values([
+      { ...saved, status: "failed" },
+      { ...saved, status: "succeeded", hold_writes: true },
+    ]);
+    expect((await bootstrap(owner)).start_steps.run).toBe(false);
+    await ctx.db.insert(executions).values({ ...saved, status: "succeeded" });
+    expect((await bootstrap(owner)).start_steps.run).toBe(true);
+    expect((await bootstrap(other)).start_steps.run).toBe(false);
   });
 });
 

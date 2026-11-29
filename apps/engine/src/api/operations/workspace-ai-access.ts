@@ -12,9 +12,8 @@ import {
   type LlmAccessProbe,
   probeLlmAccess,
 } from "../../llm/runtime/access-probe.ts";
-import { modelKeyOwner } from "../../llm/runtime/model-init.ts";
+import { mockProviderAllowed, modelKeyOwner } from "../../llm/runtime/model-init.ts";
 import {
-  mockProviderAllowed,
   WORKSPACE_KEY_PROVIDERS,
   workspaceAiAccess,
   workspaceKeyModel,
@@ -31,7 +30,7 @@ import { defineOperation, type Rejection, reject } from "./index.ts";
 export const WorkspaceLlmProviderSchema = z
   .enum([...WORKSPACE_KEY_PROVIDERS, "mock"])
   .describe(
-    "Provider whose whole access is one API key. `mock` is accepted only by a test or development engine.",
+    "Provider whose whole access is one API key. Production engines must explicitly enable test responses to accept `mock`.",
   );
 
 export const WorkspaceLlmKeySchema = z.string().min(1).max(4096);
@@ -50,6 +49,12 @@ export const AiAccessSchema = z
       .nullable()
       .describe("Model the workspace chose itself; null means the provider's default"),
     own_key: z.boolean().describe("The workspace holds its own provider key"),
+    test_responses: z
+      .enum(["enabled", "blocked"])
+      .optional()
+      .describe(
+        "Present when a production workspace selects AI test mode. Enabled means model calls return test responses.",
+      ),
   })
   .openapi("AiAccess");
 

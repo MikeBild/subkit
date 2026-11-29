@@ -28,11 +28,11 @@ export class LlmSpendLimitReached extends LlmError {
   }
 }
 
+export const WORKSPACE_AI_ACCESS_MISSING =
+  "This workspace has no AI access yet. Enter your provider and API key under Settings → AI assistant.";
+
 export class LlmAccessMissing extends LlmError {
-  constructor(
-    message = "This workspace has no AI access yet. Enter your provider and API key under Settings → AI assistant.",
-    details?: Record<string, unknown>,
-  ) {
+  constructor(message = WORKSPACE_AI_ACCESS_MISSING, details?: Record<string, unknown>) {
     super("ai_access_missing", message, details);
     this.name = "LlmAccessMissing";
   }

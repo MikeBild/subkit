@@ -15,4 +15,19 @@ export const getStatusSummaryTool: ConversationTool = {
   },
 };
 
-export const statusReadTools: ConversationTool[] = [getStatusSummaryTool];
+const aiConnectionStatusTool: ConversationTool = {
+  name: "ai_connection_status",
+  description:
+    "Read this workspace’s AI access, default chat route and latest capability checks. For the model recorded for an actual call, use get_llm_usage.",
+  inputSchema: z.object({}).strict(),
+  category: "tenant_read",
+  permission: { action: "settings:read", resourceType: "settings" },
+  async execute(ctx, args) {
+    const { listAiConnectionsOperation, toConversationTool } = await import(
+      "../../../api/index.ts"
+    );
+    return toConversationTool(listAiConnectionsOperation).execute(ctx, args);
+  },
+};
+
+export const statusReadTools: ConversationTool[] = [getStatusSummaryTool, aiConnectionStatusTool];

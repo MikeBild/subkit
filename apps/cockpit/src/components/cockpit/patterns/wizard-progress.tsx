@@ -6,10 +6,14 @@ export function WizardProgress({
   steps,
   current,
   testId,
+  completedTone = "success",
+  compactMobile = false,
 }: {
   steps: readonly string[];
   current: number;
   testId: string;
+  completedTone?: "success" | "muted";
+  compactMobile?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -26,7 +30,7 @@ export function WizardProgress({
               "flex items-center gap-2",
               index === current
                 ? "font-medium text-foreground"
-                : index < current
+                : index < current && completedTone === "success"
                   ? "text-success-ink"
                   : "text-muted-foreground",
             )}
@@ -36,12 +40,16 @@ export function WizardProgress({
               className={cn(
                 "inline-grid size-5 place-items-center rounded-full border [&_svg]:size-3",
                 index === current && "border-foreground",
-                index < current && "border-emerald-500",
+                index < current && completedTone === "success" && "border-emerald-500",
               )}
             >
               {index < current ? <Check aria-hidden="true" /> : index + 1}
             </span>
-            {label}
+            {compactMobile ? (
+              <em className={cn("not-italic", index !== current && "max-sm:hidden")}>{label}</em>
+            ) : (
+              label
+            )}
           </span>
           {index < steps.length - 1 ? (
             <span aria-hidden="true" className="h-px flex-1 bg-border" />

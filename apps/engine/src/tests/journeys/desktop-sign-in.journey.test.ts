@@ -202,17 +202,20 @@ describe("the desktop app signs in through the browser and the person works with
     );
     expect(after?.paused).toBe(false);
 
-    const mute = (at: number) =>
+    const evening = new Date(2026, 5, 10, 23, 0).getTime();
+    const mute = (at: number, scheduleSupport: "local" | "server") =>
       trayMute({
         support: "server",
+        scheduleSupport,
         server: after,
         held: null,
         quietHours: QUIET,
         localPauseUntil: null,
         now: at,
       });
-    expect(mute(new Date(2026, 5, 10, 23, 0).getTime())?.reason).toBe("quiet-hours");
-    expect(mute(morning)).toBeNull();
+    expect(mute(evening, "server")).toBeNull();
+    expect(mute(evening, "local")?.reason).toBe("quiet-hours");
+    expect(mute(morning, "local")).toBeNull();
 
     expect(await auditActions("user.notifications_paused")).toHaveLength(1);
     expect(await auditActions("user.notifications_resumed")).toHaveLength(1);

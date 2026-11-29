@@ -1,6 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { ErrorSchema } from "../../api/common-schemas.ts";
-import { validateProviderSetup } from "../../llm/index.ts";
 import { loadStatusSnapshot } from "../../operator/status-snapshot.ts";
 import { NotFoundError } from "../errors.ts";
 import { requireAuth } from "../middleware/auth.ts";
@@ -103,12 +102,12 @@ export function registerStatusRoute(app: OpenAPIHono<AppEnv>): void {
           state: snapshot.spend.state,
         },
         version: OPENAPI_INFO.version,
-        llm_provider: ((report) => ({
-          detected: report.detected,
-          ok: report.ok,
-          message: report.message,
-          missing: [...report.missing],
-        }))(validateProviderSetup()),
+        llm_provider: {
+          detected: snapshot.llm_provider.detected,
+          ok: snapshot.llm_provider.ok,
+          message: snapshot.llm_provider.message,
+          missing: [...snapshot.llm_provider.missing],
+        },
       },
       200,
     );

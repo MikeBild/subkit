@@ -1,13 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getConfig, loadConfig } from "../../config/loader.ts";
 import { tenants } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { createEmptyDraftDocument } from "../authoring-state/index.ts";
 import { runRecordedEval } from "../recorded-eval.ts";
 import { stepFingerprint } from "../step-fingerprint.ts";
@@ -24,24 +21,8 @@ const nextUuid = createDeterministicUuidFactory(0xf18_10);
 let ctx: TestDb;
 let tenant_id: string;
 
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-transform-repair-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/transform-repair",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
-
 beforeAll(async () => {
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   ctx = await createTestDb("transform_repair");
   const [t] = await ctx.db
     .insert(tenants)

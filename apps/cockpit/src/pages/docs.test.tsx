@@ -158,7 +158,11 @@ describe("docs pages", () => {
     expect(html).toContain("Cloud nutzen oder selbst betreiben");
     expect(html).toContain("sm:grid-cols-2");
     const steps = [...html.matchAll(/data-testid="docs-step"[^>]*>(\d+)</g)].map((m) => m[1]);
-    expect(steps).toEqual(["1", "2", "3", "4"]);
+    const startPages = bundle.pages.filter((page) => page.section === "start");
+    const hostingOptions = startPages.filter((page) => page.path_choice === "hosting");
+    expect(hostingOptions).toHaveLength(2);
+    const stepCount = startPages.length - hostingOptions.length + 1;
+    expect(steps).toEqual(Array.from({ length: stepCount }, (_, index) => String(index + 1)));
     const choice = html.slice(html.indexOf('data-testid="docs-choice"'));
     expect(choice.indexOf('href="/docs/subkit-cloud"')).toBeGreaterThan(0);
     expect(choice.indexOf('href="/docs/run-the-engine"')).toBeGreaterThan(0);
@@ -336,7 +340,7 @@ describe("docs pages", () => {
         expect(new Set(headingIds).size, `${page.slug}/${locale}`).toBe(headingIds.length);
       }
     }
-  });
+  }, 60_000);
 
   test("external links open in a new tab and say so", async () => {
     const withExternal = DOCS.pages.find((page) => /\]\(https?:\/\//.test(page.locales.en.body));

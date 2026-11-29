@@ -22,6 +22,7 @@ export {
   type VaultImportResult,
   type VaultImportRow,
 } from "./persistence/import.ts";
+export { listVaultOverview } from "./persistence/overview.ts";
 export {
   decryptVaultItemValue,
   type ResolveForUseInput,

@@ -183,6 +183,12 @@ describe("the Cockpit reads a workspace's AI access", () => {
         model: null,
         own_key: false,
       });
+      const status = await fetch(`${ctx.baseUrl}/v1/status`, { headers });
+      expect(status.status).toBe(200);
+      expect((await status.json()).llm_provider).toMatchObject({
+        ok: false,
+        detected: "anthropic",
+      });
       const attention = await attentionFor(headers);
       expect(attention.source).toBe("answered");
       expect(attention.item).toMatchObject({
@@ -225,6 +231,9 @@ describe("the Cockpit reads a workspace's AI access", () => {
       own_key: true,
     });
     expect((await attentionFor(headers)).item).toBeNull();
+    const status = await fetch(`${ctx.baseUrl}/v1/status`, { headers });
+    expect(status.status).toBe(200);
+    expect((await status.json()).llm_provider).toMatchObject({ ok: true, detected: "anthropic" });
   });
 });
 

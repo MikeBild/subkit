@@ -32,9 +32,17 @@ const verifiedIdentitySchema = z
 
 export type VerifiedSelfServiceIdentity = z.input<typeof verifiedIdentitySchema>;
 
+const DISPLAY_NAME_MAX = 120;
+
+export function suggestedDisplayName(claim: unknown): string | undefined {
+  return typeof claim === "string"
+    ? claim.trim().slice(0, DISPLAY_NAME_MAX) || undefined
+    : undefined;
+}
+
 export const WorkspaceRegistrationSchema = z
   .object({
-    display_name: z.string().trim().min(1).max(120),
+    display_name: z.string().trim().min(1).max(DISPLAY_NAME_MAX),
     workspace_name: z.string().trim().min(1).max(120),
     timezone: z.string().min(1).max(64).refine(isIanaTimeZone, "unknown time zone"),
   })

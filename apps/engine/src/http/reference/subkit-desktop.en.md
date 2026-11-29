@@ -31,14 +31,14 @@ The table in “Cockpit as an app” shows how it differs from the installed web
 
 ### What you need
 
-- A Mac with Apple Silicon and macOS 13 or later. Intel Macs and Linux are not supported. The Windows app is coming soon.
+- A Mac with Apple silicon and macOS 13 or later, or an x64 PC with Windows 10 or 11.
 - For a server: a SubKit server of version @@DESKTOP_MIN_SERVER_VERSION@@ or later. Its address has to be reachable over `https://`; only `localhost` may use `http://`.
 - An account you can sign in to the Cockpit with in the browser, an invitation link from your invitation email, or a new account for a workspace of your own.
 - For a workspace only on your Mac: no server, but an API key of Anthropic, OpenAI or Google Gemini, or a model server on your Mac.
 
 ### Install
 
-SubKit Desktop is a signed DMG file for Macs with Apple Silicon.
+On a Mac with Apple silicon, use the signed DMG.
 
 1. Download [SubKit for Mac](https://github.com/MikeBild/subkit/releases/latest/download/subkit-desktop-mac-arm64.dmg).
 2. Open the DMG file.
@@ -49,7 +49,7 @@ SubKit Desktop is a signed DMG file for Macs with Apple Silicon.
 
 The app updates itself, so you download it only once.
 
-The Windows app is coming soon.
+On Windows, download [SubKit for Windows](https://github.com/MikeBild/subkit/releases/latest/download/subkit-desktop-win-x64.exe), run the installer, then open SubKit and follow the browser sign-in.
 
 ### Welcome and invitation link
 
@@ -121,7 +121,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Quiet hours follow the clock of your Mac.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 
@@ -236,8 +236,10 @@ With **Only on this Mac**, SubKit runs the database and the engine on your Mac, 
 1. In “Connect server”, select **Only on this Mac**.
 2. **Data folder**: keep the suggested folder or choose **Choose another folder…**. The folder has to be on this Mac and must not be synced, for example not in iCloud Drive.
 3. **You**: enter **Your name**.
-4. **AI access**: choose a **Provider** (Anthropic, OpenAI or Google Gemini) and enter its **API key**, or choose **Local model server** and enter its address, for example `http://localhost:11434`. The key is stored encrypted in your local workspace. **Set up later** skips this step; workflows without AI run anyway.
+4. **AI access**: choose a **Provider** (Anthropic, OpenAI or Google Gemini) and enter its **API key**, or choose **Local model server** and select a server found on your Mac. If it offers several models, select the chat model you want. You can also enter another local server under **Address**. The key is stored encrypted in your local workspace. **Set up later** skips this step; workflows without AI run anyway.
 5. **Setting up**: SubKit starts the database, the engine and the workspace. Then the Cockpit opens.
+
+When you switch from a local model to OpenAI in Desktop setup, SubKit checks the key directly with OpenAI. Your workspace saves the new connection once the check succeeds. If OpenAI rejects the key, the previous selection stays active.
 
 The local workspace runs while the app is open and the Mac is awake.
 
@@ -249,7 +251,9 @@ Under **Settings…** › **Local workspace** you find:
 - **Move to a server**: exports the workspace as a bundle and imports it into your server workspace (see below).
 - **Remove all local data**: stops the engine, moves the data to the Trash and forgets the keys. Workflows, runs and backups on this Mac are gone afterwards.
 
-A model on a local model server has to be able to call tools. If it cannot, you read “Model can’t call tools”: chat and tasks don’t work with it, workflows keep running. Choose another model or a provider key under **Settings** › **AI assistant** in the Cockpit.
+During setup, SubKit checks whether a model at the supplied address can return a chat response. If the server is offline, the model list is empty, or the chat check fails, the form stays open. At the next sign-in, SubKit checks the saved model again.
+
+A model without tool support can answer chat messages and summarize text in the Cockpit. For actions in chat and workflow design, choose a model with tool support under **Settings** › **AI assistant**.
 
 #### Move to a server
 
@@ -313,12 +317,11 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 
 - **Notifications only arrive while the app runs.** After **Quit SubKit** it reports nothing. For notifications without a running app, use the push of the web app.
 - **What was new during quiet hours or a pause is not reported later.** You see it in the number on the icon and in the **Needs you** list.
-- **The quiet hours of the app are its own.** The choice under **Settings › Setup** in the Cockpit applies to push in the browser, not to the app.
+- **Your schedule belongs to the workspace.** Desktop and Cockpit use the same personal schedule. Editing the times in Desktop keeps the weekdays you selected. Choose weekdays or a daily digest in the Cockpit. Older servers without personal notification settings use the local quiet hours.
 - **The app reports the items of the opened profile.** Other servers report only once you switch to them.
 - **Local steps run only while the app is open and the Mac is awake.** A run that needs the Mac waits for it and says “A run is waiting for its device to come online.”
 - **Browser and app steps run only for the person of the Mac.** From their chat or task, a run they start, or a schedule they set up.
 - **Redaction covers password fields and fields marked as sensitive.** A secret that a page or app shows as plain text stays in the screenshot.
-- **SubKit Desktop runs only on the Mac for now.** The Windows app is coming soon.
 
 ### If something does not work
 

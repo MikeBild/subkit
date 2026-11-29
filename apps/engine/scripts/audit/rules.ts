@@ -203,6 +203,7 @@ const CONVERSATIONS_ENTRY_POINTS: ReadonlySet<string> = new Set([
   `${CONVERSATIONS_PREFIX}public/context.ts`,
   `${CONVERSATIONS_PREFIX}public/elicitation.ts`,
   `${CONVERSATIONS_PREFIX}public/policy.ts`,
+  `${CONVERSATIONS_PREFIX}public/route-contracts.ts`,
   `${CONVERSATIONS_PREFIX}public/scheduled.ts`,
   `${CONVERSATIONS_PREFIX}public/tool-contract.ts`,
 ]);

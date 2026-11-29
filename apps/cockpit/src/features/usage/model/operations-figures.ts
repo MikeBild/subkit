@@ -150,7 +150,7 @@ export function windowStatsQuery(bounds: TimeSpan & { window: StatsWindow }): {
 
 export function llmStatsQuery(
   bounds: TimeSpan & { window: StatsWindow },
-  axis?: ConsumptionAxis | readonly ConsumptionAxis[],
+  axis?: ConsumptionAxis | readonly (ConsumptionAxis | "connection" | "region")[],
   filter: LlmStatsFilter = {},
 ): ReturnType<typeof windowStatsQuery> & {
   group_by?: string;

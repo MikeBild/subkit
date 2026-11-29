@@ -7,6 +7,7 @@ import {
   daysLabel,
   firstJobPrompt,
   firstJobStarter,
+  firstJobUpdate,
   JOB_SERVICES,
   OTHER,
   pairLine,
@@ -67,6 +68,23 @@ describe("the AI budget question", () => {
     );
   });
 
+  test("accepting a first job applies missing personal defaults without changing workspace settings", () => {
+    const answers = { ...answersFromSetup(admin), job: "tickets" as const };
+    expect(firstJobUpdate(admin, answers)).toEqual({
+      first_job: "tickets",
+      services: ["jira"],
+      default_environment: "dev",
+      approver: { kind: "self" },
+      notifications: { mode: "immediately" },
+    });
+    expect(
+      firstJobUpdate(
+        { ...admin, services: ["notion"], unset: [] },
+        { ...answers, job: "other", jobOther: "My report" },
+      ),
+    ).toEqual({ first_job: "My report" });
+  });
+
   test("no limit is 0 and reads as such, and the answer sets exactly that one setting", () => {
     const none = answersFromSetup({ ...admin, spend: { limit_usd: null, can_change: true } });
     expect(none.budget).toBe(0);
@@ -86,7 +104,7 @@ describe("setup answers", () => {
     expect(setupPending(undefined)).toBe(false);
   });
 
-  test("the step is offered once to people who may change settings and never to end users", () => {
+  test("the step is offered once to people who may change settings and people who can run workflows", () => {
     const builder = ["workflow:read", "settings:write"];
     const endUser = ["workflow:read", "workflow:run", "conversation:write"];
     const open = { permissions: builder, postponed: false, failed: false };
@@ -95,8 +113,8 @@ describe("setup answers", () => {
     expect(setupGateView({ ...open, setup: { unset: [] } })).toBe("passed");
     expect(setupGateView({ ...open, setup: untouched, postponed: true })).toBe("passed");
     expect(setupGateView({ ...open, setup: undefined, failed: true })).toBe("passed");
-    expect(setupGateView({ ...open, permissions: endUser, setup: untouched })).toBe("passed");
-    expect(setupGateView({ ...open, permissions: endUser, setup: undefined })).toBe("passed");
+    expect(setupGateView({ ...open, permissions: endUser, setup: untouched })).toBe("open");
+    expect(setupGateView({ ...open, permissions: endUser, setup: undefined })).toBe("checking");
   });
 
   test("not now is remembered per person and workspace, also without storage", () => {
@@ -141,7 +159,9 @@ describe("setup answers", () => {
       default_environment: "dev",
       approver: { kind: "self" },
       notifications: { mode: "immediately" },
-      critical_breakthrough: false,
+    });
+    expect(recommendedUpdate({ ...untouched, unset: ["notifications"] })).toEqual({
+      notifications: { mode: "immediately" },
     });
   });
 
@@ -300,24 +320,24 @@ describe("what the answers change on the overview and in chat", () => {
       href: "/connectors",
       done: false,
     },
-    { id: "workflow", title: "Workflow", line: "Beschreib ihn.", href: "/chat/new", done: true },
+    { id: "run", title: "Workflow starten", line: "Starte ihn.", href: "/workflows", done: false },
   ];
   const chosen = { first_job: "invoices", services: ["gmail", "google-drive", "other"] };
 
-  test("the chosen job is the first step and the chosen services lead the connector step", () => {
+  test("the chosen job guides the run step without adding another checkbox", () => {
     const personal = personalStartSteps(
       steps,
       chosen,
       t,
       (prompt) => `/chat/new?prompt=${prompt.length}`,
     );
-    expect(personal.map((step) => step.id)).toEqual(["first-job", "connector", "workflow"]);
-    expect(personal[0]).toMatchObject({
-      title: "„Rechnungen ablegen“ einrichten",
-      line: "Dein erster Auftrag. Der Chat ist schon vorbereitet.",
-      done: true,
+    expect(personal.map((step) => step.id)).toEqual(["connector", "run"]);
+    expect(personal[1]).toMatchObject({
+      title: "Workflow starten",
+      line: "„Rechnungen ablegen“ einrichten",
+      done: false,
     });
-    expect(personal[1]?.line).toBe("Zuerst: Gmail · Google Drive. Verbinde einen Dienst.");
+    expect(personal[0]?.line).toBe("Zuerst: Gmail · Google Drive. Verbinde einen Dienst.");
   });
 
   test("without a job, without the right to chat or before setup loads the steps stay as they are", () => {

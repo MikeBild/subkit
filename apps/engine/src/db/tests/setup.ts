@@ -153,10 +153,6 @@ export async function createTestDb(
     const admin2 = new Client({ connectionString: getAdminUrl() });
     await admin2.connect();
     try {
-      await admin2.query(
-        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
-        [dbName],
-      );
       const internalPool = pool as pg.Pool & {
         _clients?: pg.PoolClient[];
         _remove?: (client: pg.PoolClient, callback?: () => void) => void;
@@ -172,6 +168,10 @@ export async function createTestDb(
         internalPool._pulseQueue?.();
         await endPromise;
       }
+      await admin2.query(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
+        [dbName],
+      );
       await admin2.query(`DROP DATABASE IF EXISTS "${dbName}"`);
     } finally {
       await admin2.end();

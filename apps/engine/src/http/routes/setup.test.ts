@@ -1,18 +1,14 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type ServerType, serve } from "@hono/node-server";
 import { eq } from "drizzle-orm";
-import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
 import { auditLog } from "../../db/schema/audit.ts";
-import { engineSettings, tenants } from "../../db/schema/identity.ts";
+import { apiKeys, sessions, tenants } from "../../db/schema/identity.ts";
+import { localPasswordCredentials } from "../../db/schema/local-password.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import * as bootstrap from "../../onboarding/bootstrap.ts";
 import { _resetRateLimitForTests } from "../../onboarding/bootstrap.ts";
-
-const clearCache = (): void => {};
-
+import { startBootstrapTestRuntime } from "../../test-helpers/bootstrap-runtime.ts";
+import { TEST_MASTER_KEY } from "../../test-helpers/determinism/env.ts";
 import { createOpenApiApp } from "../openapi.ts";
 import { buildDefaultRegistry, createApp } from "../server.ts";
 import { registerSetupRoute } from "./setup.ts";
@@ -24,7 +20,7 @@ interface Ctx {
 }
 
 let ctx: Ctx;
-let configDirectory: string;
+let stopRuntime: () => Promise<void>;
 
 async function startServer(
   testDb: TestDb,
@@ -47,36 +43,24 @@ async function startServer(
   };
 }
 
-beforeAll(async () => {
-  configDirectory = mkdtempSync(join(tmpdir(), "subkit-http-setup-"));
-  await loadConfig({
-    env: { DATABASE_URL: "postgres://localhost/x", NODE_ENV: "test" },
-    configPathOverride: join(configDirectory, "subkit.config.json"),
-  });
+beforeEach(async () => {
   const testDb = await createTestDb("http-setup");
+  stopRuntime = await startBootstrapTestRuntime(testDb);
+  _resetRateLimitForTests();
   const { baseUrl, close } = await startServer(testDb);
   ctx = {
     testDb,
     baseUrl,
     cleanup: async () => {
       await close();
+      await stopRuntime();
       await testDb.cleanup();
     },
   };
 });
 
-afterAll(async () => {
+afterEach(async () => {
   await ctx.cleanup();
-  _resetConfigForTests();
-  rmSync(configDirectory, { recursive: true, force: true });
-});
-
-beforeEach(async () => {
-  await ctx.testDb.db.delete(auditLog);
-  await ctx.testDb.db.delete(engineSettings);
-  await ctx.testDb.db.delete(tenants);
-  _resetRateLimitForTests();
-  clearCache();
 });
 
 async function mintToken(): Promise<string> {
@@ -88,6 +72,22 @@ async function mintToken(): Promise<string> {
   }
   return result.plaintext_token;
 }
+
+describe("setup link", () => {
+  test("preserves the encoded token in a same-origin browser fragment", async () => {
+    const token = "a+&/=".repeat(16);
+    const res = await fetch(`${ctx.baseUrl}/setup?${new URLSearchParams({ token })}`, {
+      redirect: "manual",
+    });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    const target = new URL(res.headers.get("location")!, ctx.baseUrl);
+    expect(target.pathname).toBe("/cockpit/setup");
+    expect(target.search).toBe("");
+    expect(new URLSearchParams(target.hash.slice(1)).get("token")).toBe(token);
+  });
+});
 
 describe("GET /v1/setup", () => {
   test("returns pending=true on a fresh install", async () => {
@@ -152,6 +152,58 @@ describe("common bootstrap aliases", () => {
       completed: true,
     });
   });
+});
+
+describe("browser first-run setup", () => {
+  test.each([false, true])(
+    "signs the owner in once with explicit backup choice %s",
+    async (exportMasterKey) => {
+      const token = await mintToken();
+      const password = "a long fixture-only password";
+      const submit = (admin_password: string, origin = ctx.baseUrl) =>
+        fetch(`${ctx.baseUrl}/v1/setup/browser`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin },
+          body: JSON.stringify({
+            token,
+            admin_password,
+            export_master_key: exportMasterKey,
+            admin_email: "owner@example.test",
+            tenant_name: "Browser Setup",
+            llm_provider: "mock",
+            llm_api_key: "fixture",
+          }),
+        });
+      expect((await submit(password, "https://other.example")).status).toBe(403);
+      expect((await submit("short")).status).toBe(400);
+      const completed = await submit(password);
+      expect(completed.status).toBe(200);
+      expect(await completed.json()).toEqual({
+        redirect_to: "/cockpit/",
+        ...(exportMasterKey ? { master_key_backup: TEST_MASTER_KEY } : {}),
+      });
+      expect(completed.headers.get("cache-control")).toBe("no-store");
+      expect(
+        completed.headers.getSetCookie().some((cookie) => cookie.startsWith("subkit_session=")),
+      ).toBe(true);
+      expect((await submit(password)).status).toBe(410);
+      const [credential] = await ctx.testDb.db.select().from(localPasswordCredentials);
+      expect(credential?.password_hash).toMatch(/^\$argon2id\$/);
+      expect(await Bun.password.verify(password, credential!.password_hash)).toBe(true);
+      expect(
+        await ctx.testDb.db
+          .select()
+          .from(sessions)
+          .where(eq(sessions.user_id, credential!.user_id)),
+      ).toHaveLength(1);
+      expect(
+        await ctx.testDb.db
+          .select()
+          .from(apiKeys)
+          .where(eq(apiKeys.tenant_id, credential!.tenant_id)),
+      ).toHaveLength(0);
+    },
+  );
 });
 
 describe("POST /v1/setup", () => {

@@ -12,8 +12,7 @@ import { retryTransient } from "../db/transient.ts";
 import { DEDUP_THRESHOLD } from "../docs-ingestion/budgets.ts";
 import { fingerprintChunks } from "../docs-ingestion/chunker.ts";
 import type { FingerprintedChunk } from "../docs-ingestion/types.ts";
-import { backfillEmbeddings, embeddingsAvailable } from "../embeddings/index.ts";
-import { withTenantWork } from "../execution/index.ts";
+import { withTenantWork } from "../execution/tenant-work.ts";
 import type { PersistInlineUploadResult } from "../files/persist-inline-upload.ts";
 import { assertTenantActive, lockActiveTenant } from "../identity/index.ts";
 import { invoke } from "../llm/runtime/invoke.ts";
@@ -104,7 +103,7 @@ export async function kickSourceEmbeddingBackfill(
   try {
     await withTenantWork(tenant_id, async () => {
       await assertTenantActive(tenant_id, db);
-      if (!(await embeddingsAvailable())) return;
+      const { backfillEmbeddings } = await import("../embeddings/index.ts");
       const result = await backfillEmbeddings({ tenant_id, knowledge_source_id }, db);
       if (result.knowledge.embedded > 0) invalidateKnowledgeCache(tenant_id);
     });

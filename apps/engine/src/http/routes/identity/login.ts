@@ -1,15 +1,23 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { readJsonBody } from "@shared/read-json-body.ts";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { Context } from "hono";
 import { z } from "zod";
 import {
   accountChoiceCookie,
+  authenticateLocalPassword,
+  authenticationOptions,
   browserSessionFromRequest,
   clearBrowserSessionCookieForRequest,
+  completeAuthentication,
+  completeRegistration,
   createApiKeyProvider,
   createOidcProvider,
   isSafeBrowserRedirect,
   issueBrowserSession,
   oidcEndSessionUrl,
+  recordAuthFailure,
+  registrationOptions,
   revokeBrowserSession,
   signLoginState,
   verifyLoginState,
@@ -21,6 +29,7 @@ import {
   abandonPendingRegistration,
   clearPendingRegistrationCookie,
 } from "../../../identity/index.ts";
+import { crossOriginBrowserRequest } from "../../browser-origin.ts";
 import type { AppEnv } from "../../openapi.ts";
 import { feedbackFormLink } from "../feedback-form-page.ts";
 import { parseFormBody } from "../oauth/shared.ts";
@@ -30,6 +39,7 @@ import {
   negotiatedPageResponse,
   renderApiKeyLogin,
   renderErrorPage,
+  renderLocalLogin,
   renderProviderChoice,
   renderUnavailablePage,
   resolvePageLook,
@@ -40,6 +50,23 @@ const ApiKeyFormSchema = z.object({
   provider: z.string().min(1),
   login_state: z.string().min(1),
   api_key: z.string().min(1),
+});
+
+const LocalPasswordFormSchema = z.object({
+  tenant_slug: z.string().trim().min(1).max(120),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  password: z.string().max(1024),
+  login_state: z.string().min(1),
+});
+
+const PasskeyOptionsSchema = z.object({
+  tenant_slug: z.string().trim().min(1).max(120),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  login_state: z.string().min(1),
+});
+const PasskeyResponseSchema = z.object({
+  challenge_id: z.string().uuid(),
+  response: z.record(z.string(), z.unknown()),
 });
 
 type OidcConfig = {
@@ -124,12 +151,25 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
         ? (existingState ?? "")
         : await signLoginState({ redirect_to: DEFAULT_LOGIN_REDIRECT });
       const base = getConfig().server.public_base_url;
-      const choices = providers().map((provider) => ({
-        id: provider.id,
-        protocol: provider.protocol,
-        label: provider.label,
-        href: `${base}/v1/identity/login/start?provider=${encodeURIComponent(provider.id)}&login_state=${encodeURIComponent(state)}`,
-      }));
+      const localChoice = c.get("db")
+        ? [
+            {
+              id: "subkit",
+              protocol: "local" as const,
+              label: "SubKit",
+              href: `${base}/v1/identity/login/start?provider=subkit&login_state=${encodeURIComponent(state)}`,
+            },
+          ]
+        : [];
+      const choices = [
+        ...localChoice,
+        ...providers().map((provider) => ({
+          id: provider.id,
+          protocol: provider.protocol,
+          label: provider.label,
+          href: `${base}/v1/identity/login/start?provider=${encodeURIComponent(provider.id)}&login_state=${encodeURIComponent(state)}`,
+        })),
+      ];
       if (choices.length > 0) {
         const look = resolvePageLook(c.req.raw.headers);
         return authHtmlResponse(renderProviderChoice(choices, look, feedbackFormLink(look)));
@@ -149,6 +189,10 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
     const state = existingState ?? "";
     const loginState = existingLoginState;
     if (!loginState) return c.redirect("/v1/identity/login/start", 302);
+    if (selectedId === "subkit") {
+      if (installationId) return browserStateError(c, 400, "installation_login_requires_oidc");
+      return authHtmlResponse(renderLocalLogin(state, resolvePageLook(c.req.raw.headers)));
+    }
     const selected = providers().find((provider) => provider.id === selectedId);
     if (!selected) {
       return browserStateError(
@@ -220,6 +264,122 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
       via: "mcp_api_key",
       metadata: { api_key_id: principal.api_key_id, provider_id: selected.id },
     });
+  });
+
+  app.post("/v1/identity/login/password", async (c) => {
+    if (crossOriginBrowserRequest(c)) return c.json({ code: "csrf_rejected" }, 403);
+    const form = await parseFormBody(c.req.raw);
+    const parsed = LocalPasswordFormSchema.safeParse(Object.fromEntries(form));
+    if (!parsed.success) return c.json({ code: "invalid_request" }, 400);
+    const loginState = await verifyLoginState(parsed.data.login_state);
+    const redirectTo = safeRedirect(String(loginState?.redirect_to ?? ""));
+    if (!redirectTo) return c.json({ code: "invalid_state" }, 400);
+    const account = await authenticateLocalPassword(c.get("db"), parsed.data);
+    if (!account) {
+      recordAuthFailure(c.get("client_ip") ?? "unknown");
+      return c.json({ code: "invalid_credentials" }, 401);
+    }
+    return issueBrowserSession({
+      db: c.get("db"),
+      tenantId: account.tenantId,
+      userId: account.userId,
+      ...(account.authIdentityId ? { authIdentityId: account.authIdentityId } : {}),
+      redirectTo,
+      via: "subkit_password",
+      metadata: { provider_id: "subkit" },
+    });
+  });
+
+  app.post("/v1/identity/passkeys/register/options", async (c) => {
+    const principal = c.get("principal");
+    if (principal?.kind !== "user") return c.json({ code: "unauthorized" }, 401);
+    const account = await c.get("db").query.users.findFirst({
+      columns: { email: true },
+      where: (users, { and, eq }) =>
+        and(eq(users.tenant_id, principal.tenant_id), eq(users.id, principal.id)),
+    });
+    if (!account) return c.json({ code: "invalid_credentials" }, 401);
+    const generated = await registrationOptions(
+      c.get("db"),
+      { tenantId: principal.tenant_id, userId: principal.id, email: account.email },
+      c.req.url,
+    );
+    return c.json(generated, 200);
+  });
+
+  app.post("/v1/identity/passkeys/register/verify", async (c) => {
+    const principal = c.get("principal");
+    if (principal?.kind !== "user") return c.json({ code: "unauthorized" }, 401);
+    const parsed = PasskeyResponseSchema.safeParse(await readJsonBody(c.req));
+    if (!parsed.success) return c.json({ code: "invalid_request" }, 400);
+    const account = await c.get("db").query.users.findFirst({
+      columns: { email: true },
+      where: (users, { and, eq }) =>
+        and(eq(users.tenant_id, principal.tenant_id), eq(users.id, principal.id)),
+    });
+    if (!account) return c.json({ code: "invalid_credentials" }, 401);
+    try {
+      await completeRegistration(
+        c.get("db"),
+        { tenantId: principal.tenant_id, userId: principal.id, email: account.email },
+        c.req.url,
+        parsed.data.challenge_id,
+        parsed.data.response as unknown as RegistrationResponseJSON,
+      );
+      return c.json({ verified: true }, 200);
+    } catch {
+      return c.json({ code: "verification_failed" }, 400);
+    }
+  });
+
+  app.post("/v1/identity/login/passkey/options", async (c) => {
+    if (crossOriginBrowserRequest(c)) return c.json({ code: "csrf_rejected" }, 403);
+    const parsed = PasskeyOptionsSchema.safeParse(await readJsonBody(c.req));
+    if (!parsed.success) return c.json({ code: "invalid_request" }, 400);
+    const loginState = await verifyLoginState(parsed.data.login_state);
+    if (!safeRedirect(String(loginState?.redirect_to ?? "")))
+      return c.json({ code: "invalid_state" }, 400);
+    try {
+      return c.json(
+        await authenticationOptions(c.get("db"), {
+          tenantSlug: parsed.data.tenant_slug,
+          email: parsed.data.email,
+          loginState: parsed.data.login_state,
+          requestUrl: c.req.url,
+        }),
+      );
+    } catch {
+      recordAuthFailure(c.get("client_ip") ?? "unknown");
+      return c.json({ code: "invalid_credentials" }, 401);
+    }
+  });
+
+  app.post("/v1/identity/login/passkey/verify", async (c) => {
+    if (crossOriginBrowserRequest(c)) return c.json({ code: "csrf_rejected" }, 403);
+    const parsed = PasskeyResponseSchema.safeParse(await readJsonBody(c.req));
+    if (!parsed.success) return c.json({ code: "invalid_request" }, 400);
+    try {
+      const verified = await completeAuthentication(
+        c.get("db"),
+        c.req.url,
+        parsed.data.challenge_id,
+        parsed.data.response as unknown as AuthenticationResponseJSON,
+      );
+      const loginState = await verifyLoginState(verified.loginState);
+      const redirectTo = safeRedirect(String(loginState?.redirect_to ?? ""));
+      if (!redirectTo) return c.json({ code: "invalid_state" }, 400);
+      return issueBrowserSession({
+        db: c.get("db"),
+        tenantId: verified.tenantId,
+        userId: verified.userId,
+        redirectTo,
+        via: "subkit_passkey",
+        metadata: { provider_id: "subkit" },
+      });
+    } catch {
+      recordAuthFailure(c.get("client_ip") ?? "unknown");
+      return c.json({ code: "invalid_credentials" }, 401);
+    }
   });
 
   const finishOidc = async (c: Context<AppEnv>) => {

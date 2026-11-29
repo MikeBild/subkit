@@ -62,6 +62,8 @@ const listCommand = defineCommand({
   args: {
     limit: { type: "string", description: "Max rows", default: "50" },
     category: { type: "string", description: "Only this catalog block" },
+    template: { type: "string", description: "Only connectors bound to this template slug" },
+    environment: { type: "string", description: "Only connectors in dev or prod" },
     driver: {
       type: "string",
       description:
@@ -74,7 +76,12 @@ const listCommand = defineCommand({
     const client = makeClient();
     return withCommandErrors(
       async () => {
+        const env = args.environment;
+        if (env !== undefined && !oneOf(ENVIRONMENTS, env))
+          throw new Error("--environment must be dev or prod");
         const { items, total, categories } = await client.listConnectors({
+          ...(env ? { environment: env } : {}),
+          ...(args.template ? { template_slug: args.template } : {}),
           limit: Number(args.limit),
           ...(args.category ? { category: args.category } : {}),
           ...(args.driver ? { driver: args.driver } : {}),

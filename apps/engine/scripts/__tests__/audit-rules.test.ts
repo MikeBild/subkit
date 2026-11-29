@@ -239,6 +239,7 @@ describe("conversationsLeafHits", () => {
         imp("../conversations/public/context.ts", `${prefix}public/context.ts`),
         imp("../conversations/public/elicitation.ts", `${prefix}public/elicitation.ts`),
         imp("../conversations/public/policy.ts", `${prefix}public/policy.ts`),
+        imp("../conversations/public/route-contracts.ts", `${prefix}public/route-contracts.ts`),
         imp("../conversations/public/tool-contract.ts", `${prefix}public/tool-contract.ts`),
         imp("../conversations-extra/x.ts", "apps/engine/src/conversations-extra/x.ts"),
       ]),

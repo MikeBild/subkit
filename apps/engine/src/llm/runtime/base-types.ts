@@ -1,5 +1,6 @@
 import type { FilePart, ImagePart, TextPart, Tool } from "ai";
-import type { LlmFlow } from "../types.ts";
+import type { RecordedConnectionCost } from "../pricing.ts";
+import type { LlmFlow, LlmProviderKind } from "../types.ts";
 import type { GenerationAbort } from "./generation-abort.ts";
 
 export interface SubkitLlmMessage {
@@ -12,6 +13,9 @@ export interface SubkitLlmAnsweredBy {
   model_used: string;
   fell_back: boolean;
   primary_error?: string;
+  provider_used?: LlmProviderKind;
+  connection_id?: string | undefined;
+  connection_cost?: RecordedConnectionCost | null | undefined;
 }
 
 export interface SubkitLlmResponse extends SubkitLlmAnsweredBy {

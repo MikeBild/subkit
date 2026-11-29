@@ -59,6 +59,7 @@ const REASON_KEYS = {
   spend_limit_reached: "overview.reason.spend_limit_reached",
   spend_limit_unset: "overview.reason.spend_limit_unset",
   ai_access_missing: "overview.reason.ai_access_missing",
+  ai_test_responses: "overview.reason.ai_test_responses",
   model_tools_missing: "overview.reason.model_tools_missing",
   risk_critical: "overview.reason.risk_critical",
   task_run_failed: "overview.reason.task_run_failed",
@@ -266,6 +267,7 @@ export function attentionSentence(
     case "version_needs_repair":
       return { lead: repairSentence(item, subject, t), machine: null, since };
     case "ai_access_missing":
+    case "ai_test_responses":
     case "model_tools_missing":
       return { lead: t(reasonKey), machine: null, since };
     case "pair_approval_requested":
@@ -467,6 +469,7 @@ export function actionLabelKey(action: AttentionAction, item: AttentionItem): Tr
       if (item.reason === "spend_limit_reached") return "overview.action.openUsage";
       if (item.reason === "spend_limit_unset") return "overview.action.setUp";
       if (item.reason === "ai_access_missing") return "overview.action.setUp";
+      if (item.reason === "ai_test_responses") return "overview.action.switchAiProvider";
       if (item.reason === "model_tools_missing") return "overview.action.openSettings";
       if (item.kind.startsWith("llm_provider_")) return "overview.action.openSettings";
       if (item.subject?.kind === "connector") return "overview.action.openConnector";
@@ -597,6 +600,7 @@ const SHORT_REASON_KEYS = {
   spend_limit_reached: "overview.short.spend_limit_reached",
   spend_limit_unset: "overview.short.spend_limit_unset",
   ai_access_missing: "overview.short.ai_access_missing",
+  ai_test_responses: "overview.short.ai_test_responses",
   model_tools_missing: "overview.short.model_tools_missing",
   risk_critical: "overview.short.risk_critical",
   task_run_failed: "overview.short.task_run_failed",
@@ -653,6 +657,7 @@ const STATE_OF_REASON: Record<AttentionItem["reason"], { state: string; label: T
   spend_limit_reached: { state: "critical", label: "overview.state.budget" },
   spend_limit_unset: { state: "pending", label: "overview.state.decide" },
   ai_access_missing: { state: "pending", label: "settings.status.waiting" },
+  ai_test_responses: { state: "pending", label: "overview.state.decide" },
   model_tools_missing: { state: "pending", label: "overview.state.decide" },
   risk_critical: { state: "critical", label: "overview.state.risk" },
   task_run_failed: { state: "failed", label: "status.failed" },
@@ -730,7 +735,9 @@ export function attentionRow(
   day: (value: string) => string = (value) => value.slice(0, 10),
 ): AttentionRow {
   const name =
-    (item.reason === "ai_access_missing" || item.reason === "model_tools_missing"
+    (item.reason === "ai_access_missing" ||
+    item.reason === "ai_test_responses" ||
+    item.reason === "model_tools_missing"
       ? t("overview.object.aiAccess")
       : subjectName(item)) ||
     (item.reason === "skills_proposed"

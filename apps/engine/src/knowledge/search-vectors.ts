@@ -4,7 +4,9 @@ import {
   cosineSimilarity,
   embedQuery,
   type QueryEmbedder,
+  queryEmbedder,
   VECTOR_MIN_COSINE,
+  workspaceEmbedder,
 } from "../embeddings/index.ts";
 import { logger } from "../logging/index.ts";
 import { bestPassage } from "./core/passage.ts";
@@ -20,6 +22,7 @@ type ScanRow = {
   knowledge_source_id: string;
   ordinal: number;
   embedding: number[] | null;
+  embedding_model: string | null;
 };
 
 type WinnerRow = {
@@ -43,7 +46,7 @@ async function scanTopVectors(
   tenant_id: string,
   scopeFilter: SQL,
   queryVector: readonly number[],
-  opts: { batch: number; ceiling: number },
+  opts: { batch: number; ceiling: number; embeddingModel?: string },
 ): Promise<Array<{ item: string; score: number }>> {
   const top: Array<{ item: string; score: number }> = [];
   let after: ScanRow | null = null;
@@ -58,7 +61,8 @@ async function scanTopVectors(
           kc.id::text AS id,
           kc.knowledge_source_id::text AS knowledge_source_id,
           kc.ordinal AS ordinal,
-          kc.embedding AS embedding
+          kc.embedding AS embedding,
+          kc.embedding_model AS embedding_model
         FROM knowledge_chunks kc
         JOIN knowledge_sources ks ON ks.id = kc.knowledge_source_id
         WHERE kc.tenant_id = ${tenant_id}
@@ -70,6 +74,7 @@ async function scanTopVectors(
       `),
     );
     for (const row of rows) {
+      if (opts.embeddingModel && row.embedding_model !== opts.embeddingModel) continue;
       if (!row.embedding || row.embedding.length === 0) continue;
       const score = cosineSimilarity(queryVector, row.embedding);
       if (score >= VECTOR_MIN_COSINE) keepTopScored(top, { item: row.id, score }, VECTOR_TOP);
@@ -131,11 +136,16 @@ export async function fuseKnowledgeWithVectors(
   limit: number,
   opts: { embedder?: QueryEmbedder; batch?: number; ceiling?: number } = {},
 ): Promise<KnowledgeSearchHit[]> {
-  const queryVector = await embedQuery(p.query, opts.embedder);
+  const workspace = opts.embedder ? null : await workspaceEmbedder(db, p.tenant_id);
+  const queryVector = await embedQuery(
+    p.query,
+    workspace ? queryEmbedder(workspace) : opts.embedder,
+  );
   if (!queryVector) return hits;
   const top = await scanTopVectors(db, p.tenant_id, scopeFilter, queryVector, {
     batch: opts.batch ?? VECTOR_SCAN_BATCH,
     ceiling: opts.ceiling ?? KNOWLEDGE_VECTOR_SCAN_CEILING,
+    ...(workspace ? { embeddingModel: workspace.model } : {}),
   });
   if (top.length === 0) return hits;
   const byId = new Map(hits.map((h) => [h.id, h]));

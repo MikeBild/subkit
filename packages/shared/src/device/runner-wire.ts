@@ -1,5 +1,7 @@
 export const RUNNER_ASSERTION_AUDIENCE = "device-runner-token";
 
+export const RUNNER_VAULT_HEADER = "subkit-runner-vault";
+
 export const RUNNER_ROUTE_PREFIX = "/v1/device-runner/";
 
 export const RUNNER_ROUTE_PATHS = {

@@ -1,3 +1,5 @@
+import type { CostRateBasis } from "@shared/llm-cost.ts";
+
 interface TokenUsageBreakdown {
   prompt_tokens: number;
   completion_tokens: number;
@@ -88,14 +90,22 @@ export interface ModelPrice {
   long_context?: LongContextPrice;
 }
 
-export const PRICE_SOURCES = ["catalog", "catalog_normalized", "override"] as const;
+export const PRICE_SOURCES = ["catalog", "catalog_normalized", "override", "connection"] as const;
 export type PriceSource = (typeof PRICE_SOURCES)[number];
 
 export interface SourcedModelPrice extends ModelPrice {
   price_source: PriceSource;
 }
 
+export interface RecordedConnectionCost {
+  currency: string;
+  amount: number;
+  cache_savings: number;
+  price_source: PriceSource;
+}
+
 export interface PricedTokens extends TokenUsageBreakdown {
+  recorded_cost?: RecordedConnectionCost | null;
   model: string;
   calls?: number;
   audio_seconds?: number;
@@ -109,7 +119,7 @@ export interface CostResult {
   unpriced_calls: number;
   cache_savings: number;
   price_sources: Array<{ model: string; price_source: PriceSource }>;
-  rates_basis: "current";
+  rates_basis: CostRateBasis;
 }
 
 export function findModelPrice(
@@ -141,31 +151,40 @@ export function priceCalls(
 ): CostResult {
   const byModel = new Map(prices.map((p) => [p.model, p]));
   const unpriced = new Map<string, number>();
-  const sources = new Map<string, PriceSource>();
+  const sources = new Map<string, Set<PriceSource>>();
+  let hasRecorded = false;
+  let hasCurrent = false;
   let amount = 0;
   let savings = 0;
 
+  const addSource = (model: string, source: PriceSource) => {
+    const seen = sources.get(model) ?? new Set<PriceSource>();
+    seen.add(source);
+    sources.set(model, seen);
+  };
   for (const call of calls) {
+    if (call.recorded_cost !== undefined) {
+      hasRecorded = true;
+      const cost = call.recorded_cost;
+      if (cost && (cost.currency === currency || (cost.amount === 0 && cost.cache_savings === 0))) {
+        amount += cost.amount;
+        savings += cost.cache_savings;
+        addSource(call.model, cost.price_source);
+      } else {
+        unpriced.set(call.model, (unpriced.get(call.model) ?? 0) + (call.calls ?? 1));
+      }
+      continue;
+    }
+    hasCurrent = true;
     const found = lookupModelPrice(call.model, byModel);
     if (!found) {
       unpriced.set(call.model, (unpriced.get(call.model) ?? 0) + (call.calls ?? 1));
       continue;
     }
-    sources.set(call.model, found.source);
-    const rate = (isLongContext(call, found.rate) && found.rate.long_context) || found.rate;
-    const uncached = Math.max(
-      0,
-      call.prompt_tokens - call.cache_read_tokens - call.cache_creation_tokens,
-    );
-    amount +=
-      (uncached / 1_000_000) * rate.input_per_mtok +
-      (call.completion_tokens / 1_000_000) * rate.output_per_mtok +
-      (call.cache_read_tokens / 1_000_000) * rate.cache_read_per_mtok +
-      (call.cache_creation_tokens / 1_000_000) * rate.cache_write_per_mtok +
-      ((call.audio_seconds ?? 0) / 60) * (found.rate.audio_per_minute ?? 0);
-    savings +=
-      (call.cache_read_tokens / 1_000_000) *
-      Math.max(0, rate.input_per_mtok - rate.cache_read_per_mtok);
+    addSource(call.model, found.source);
+    const cost = costAtRate(call, found.rate);
+    amount += cost.amount;
+    savings += cost.cache_savings;
   }
 
   return {
@@ -176,12 +195,32 @@ export function priceCalls(
     cache_savings: Math.round(savings * 1e6) / 1e6,
     price_sources: [...sources.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([model, price_source]) => ({ model, price_source })),
-    rates_basis: "current",
+      .flatMap(([model, seen]) =>
+        [...seen].sort().map((price_source) => ({ model, price_source })),
+      ),
+    rates_basis: hasRecorded ? (hasCurrent ? "mixed" : "recorded") : "current",
   };
 }
 
-function isLongContext(call: PricedTokens, rate: ModelPrice): boolean {
+export function costAtRate(call: Omit<PricedTokens, "model">, price: ModelPrice) {
+  const rate = (isLongContext(call, price) && price.long_context) || price;
+  const uncached = Math.max(
+    0,
+    call.prompt_tokens - call.cache_read_tokens - call.cache_creation_tokens,
+  );
+  const amount =
+    (uncached / 1_000_000) * rate.input_per_mtok +
+    (call.completion_tokens / 1_000_000) * rate.output_per_mtok +
+    (call.cache_read_tokens / 1_000_000) * rate.cache_read_per_mtok +
+    (call.cache_creation_tokens / 1_000_000) * rate.cache_write_per_mtok +
+    ((call.audio_seconds ?? 0) / 60) * (price.audio_per_minute ?? 0);
+  const savings =
+    (call.cache_read_tokens / 1_000_000) *
+    Math.max(0, rate.input_per_mtok - rate.cache_read_per_mtok);
+  return { amount, cache_savings: savings };
+}
+
+function isLongContext(call: Omit<PricedTokens, "model">, rate: ModelPrice): boolean {
   const tier = rate.long_context;
   if (!tier) return false;
   if (call.prompt_tokens_exceed !== undefined) {

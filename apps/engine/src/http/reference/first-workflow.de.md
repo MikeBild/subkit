@@ -11,6 +11,8 @@ Am Ende dieses Kapitels hast du einen freigegebenen Workflow und einen ersten Ru
 Du beschreibst eine Aufgabe im Chat, speicherst den Workflow, gibst ihn frei, startest ihn und liest das Ergebnis.
 Das funktioniert in SubKit Cloud und auf einer selbst betriebenen Engine gleich.
 
+Willst du zuerst mit Beispieldaten arbeiten, führt dich der persönliche Einstieg bis zum ersten Testlauf. [SubKit auf dich einstellen](setup.md#subkit-auf-dich-einstellen)
+
 ### Was du brauchst
 
 - Ein SubKit-Konto in einem Arbeitsbereich.

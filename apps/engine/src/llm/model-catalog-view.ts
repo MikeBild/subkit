@@ -1,3 +1,9 @@
+import {
+  CONFIGURED_AI_PROVIDERS,
+  isWorkspaceAiProvider,
+  WORKSPACE_AI_PROVIDERS,
+  type WorkspaceAiProvider,
+} from "@shared/llm-providers.ts";
 import { modelDisplayName } from "./model-names.ts";
 import {
   effectiveModelPrices,
@@ -6,8 +12,8 @@ import {
 } from "./model-price-catalog.ts";
 import { type ModelPrice, vendorModelId } from "./pricing.ts";
 
-export const CATALOG_MODEL_PROVIDERS = ["anthropic", "openai", "gemini"] as const;
-export type CatalogModelProvider = (typeof CATALOG_MODEL_PROVIDERS)[number];
+export const CATALOG_MODEL_PROVIDERS = WORKSPACE_AI_PROVIDERS;
+export type CatalogModelProvider = WorkspaceAiProvider;
 
 export const RECOMMENDED_MODELS: Readonly<Record<CatalogModelProvider, string>> = Object.freeze({
   anthropic: "claude-sonnet-5",
@@ -37,9 +43,7 @@ export const DEFAULT_MODELS: Readonly<
   }),
 });
 
-export function isCatalogModelProvider(provider: string): provider is CatalogModelProvider {
-  return (CATALOG_MODEL_PROVIDERS as readonly string[]).includes(provider);
-}
+export const isCatalogModelProvider = isWorkspaceAiProvider;
 
 export function defaultModelFor(
   provider: string,
@@ -59,7 +63,7 @@ export function modelFamilyMismatch(provider: string, model: string): boolean {
 }
 
 interface LlmModelSettings {
-  provider: string;
+  provider: string | null;
   model?: string;
   fallback_provider?: string | null;
   fallback_model?: string;
@@ -77,7 +81,7 @@ const MODEL_SETTING_LEAVES = [
 ] as const;
 type ModelSettingLeaf = (typeof MODEL_SETTING_LEAVES)[number];
 
-function targetProviderOf(llm: LlmModelSettings, leaf: ModelSettingLeaf): string {
+function targetProviderOf(llm: LlmModelSettings, leaf: ModelSettingLeaf): string | null {
   if (leaf === "fallback_model") return llm.fallback_provider || llm.provider;
   if (leaf === "summarize_model") return llm.summarize_provider || llm.provider;
   return llm.provider;
@@ -95,7 +99,7 @@ export function modelProviderMismatch(
   const model = typeof value === "string" ? value.trim() : "";
   if (!model) return null;
   const provider = targetProviderOf(llm, leaf);
-  if (!modelFamilyMismatch(provider, model)) return null;
+  if (!provider || !modelFamilyMismatch(provider, model)) return null;
   const endpoint = (
     llm.providers as Record<string, { base_url?: unknown } | undefined> | undefined
   )?.[provider];
@@ -134,8 +138,17 @@ const PROVIDER_PREFIXES: ReadonlyArray<readonly [string, CatalogModelProvider]> 
   ["gemini-", "gemini"],
 ];
 
+export function unqualifyModelId(model: string): string {
+  const colon = model.indexOf(":");
+  if (colon < 0) return model;
+  const prefix = model.slice(0, colon);
+  return prefix === "gateway" || CONFIGURED_AI_PROVIDERS.some((provider) => provider === prefix)
+    ? model.slice(colon + 1)
+    : model;
+}
+
 export function catalogModelProvider(model: string): CatalogModelProvider | null {
-  const id = vendorModelId(model.includes(":") ? model.slice(model.indexOf(":") + 1) : model);
+  const id = vendorModelId(unqualifyModelId(model));
   for (const [prefix, provider] of PROVIDER_PREFIXES) {
     if (id.startsWith(prefix) && (prefix !== "o" || /^o\d+(?:-|$)/.test(id))) return provider;
   }

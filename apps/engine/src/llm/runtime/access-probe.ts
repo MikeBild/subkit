@@ -7,6 +7,7 @@ import {
   type DirectProviderKind,
   enforcesModelFamily,
   initializeModel,
+  mockProviderAllowed,
   ProviderMisconfiguredError,
 } from "./model-init.ts";
 
@@ -26,6 +27,7 @@ export interface LlmAccessRequest {
   provider: LlmAccessProvider;
   api_key: string;
   model?: string;
+  directOpenAi?: boolean;
 }
 
 export type LlmAccessProbe = (p: LlmAccessRequest) => Promise<LlmAccessResult>;
@@ -113,7 +115,11 @@ export async function probeLlmAccess(
   p: LlmAccessRequest,
   deps: { timeoutMs?: number; generate?: typeof generateText } = {},
 ): Promise<LlmAccessResult> {
-  if (p.provider === "mock") return { ok: true, model: null };
+  if (p.provider === "mock") {
+    return mockProviderAllowed()
+      ? { ok: true, model: null }
+      : { ok: false, model: null, code: "misconfigured", reason: "Test responses are disabled." };
+  }
   const provider = p.provider;
   const model = probeModel(provider, p.model);
   if (!model) {
@@ -130,6 +136,7 @@ export async function probeLlmAccess(
     resolved = await initializeModel({
       providerOverride: provider,
       apiKeyOverride: p.api_key,
+      ...(p.directOpenAi ? { directOpenAi: true } : {}),
       defaultModel: model,
       modelOverride: model,
     });

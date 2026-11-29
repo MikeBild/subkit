@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { ConfigSchema } from "../../src/config/schema.ts";
 import { listConfigLeaves } from "../../src/config/walk.ts";
 
 const SCRIPT = join(import.meta.dir, "..", "gen-config-example.ts");
@@ -48,9 +49,12 @@ describe("gen-config-example", () => {
   test("every secret leaf renders without credential material", () => {
     const out = runOnce();
     const parsed = JSON.parse(out) as unknown;
+    const config = ConfigSchema.parse(parsed);
+    expect(config.connectors.cloud_broker.providers).toEqual({});
     const secrets = listConfigLeaves().filter((l) => l.meta.secret);
     expect(secrets.length).toBeGreaterThan(5);
     for (const leaf of secrets) {
+      if (readDeep(config, leaf.path.slice(0, -1)) === undefined) continue;
       const value = readDeep(parsed, leaf.path);
       if (leaf.path.join(".") === "database.url") {
         expect(typeof value).toBe("string");

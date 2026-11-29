@@ -1,15 +1,22 @@
+import {
+  TASK_USAGE_ATTRIBUTIONS,
+  TASK_USAGE_NOT_INCLUDED,
+  TASK_USAGE_PERIODS,
+  type TaskUsageAttribution,
+  type TaskUsagePeriod,
+} from "@shared/task-usage.ts";
 import { and, count, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
-import type { Db } from "../db/client.ts";
-import { taskRuns } from "../db/schema/tasks.ts";
+import { type Db, taskRuns } from "../db/index.ts";
 import { type CostResult, currentMonthBucket } from "../llm/index.ts";
 import { llmFromClause, readLlmCost } from "../stats/index.ts";
 
-export const TASK_USAGE_PERIODS = ["last_run", "current_month"] as const;
-export type TaskUsagePeriod = (typeof TASK_USAGE_PERIODS)[number];
-
-export const TASK_USAGE_NOT_INCLUDED = ["workflow_run_model_calls"] as const;
-export const TASK_USAGE_ATTRIBUTIONS = ["conversation_turns", "conversation_removed"] as const;
-export type TaskUsageAttribution = (typeof TASK_USAGE_ATTRIBUTIONS)[number];
+export {
+  TASK_USAGE_ATTRIBUTIONS,
+  TASK_USAGE_NOT_INCLUDED,
+  TASK_USAGE_PERIODS,
+  type TaskUsageAttribution,
+  type TaskUsagePeriod,
+};
 
 export interface TaskUsage {
   period: TaskUsagePeriod;

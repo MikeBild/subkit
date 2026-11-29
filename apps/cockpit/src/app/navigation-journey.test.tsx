@@ -1,8 +1,8 @@
 import { expect } from "bun:test";
-import { type Journey, journeys, mount } from "./journey-fixtures";
+import { de, type Journey, journeys, mount } from "./journey-fixtures";
 import { NAVIGATION } from "./navigation";
 import { pageRoutes } from "./page-journey-fixtures";
-import { ALL_PERMISSIONS } from "./workspace-journey-fixtures";
+import { ALL_PERMISSIONS, bootstrapFor } from "./workspace-journey-fixtures";
 
 const isolated = journeys(import.meta.path);
 
@@ -91,6 +91,27 @@ isolated("Navigation › every menu item, back and forward under the plain cockp
 
 isolated("Navigation › every menu item, back and forward under an installation", async () => {
   await walkMenu(true);
+});
+
+isolated("Navigation › test responses stay visible across pages", async () => {
+  const app = await mount("/workflows", {
+    routes: pageRoutes("de", {
+      "/v1/cockpit/bootstrap": () => ({
+        ...bootstrapFor("de", ALL_PERMISSIONS),
+        ai_access: {
+          configured: true,
+          provider: "mock",
+          model: null,
+          own_key: false,
+          test_responses: "enabled",
+        },
+      }),
+    }),
+  });
+  expect(app.find("ai-test-responses")?.textContent).toBe(de("settings.ai.testResponsesEnabled"));
+  await app.click("nav-overview");
+  app.at("/");
+  expect(app.find("ai-test-responses")?.getAttribute("data-tone")).toBe("warn");
 });
 
 for (const item of ITEMS) {

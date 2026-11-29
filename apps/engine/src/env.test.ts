@@ -88,9 +88,9 @@ describe("validateEnv", () => {
     );
   });
 
-  test("refuses a missing or malformed master key and an unknown NODE_ENV", async () => {
+  test("allows the server to resolve a missing key and rejects malformed bootstrap values", async () => {
     await runWithTestEnv({ MASTER_KEY: undefined }, () =>
-      expect(() => validateEnv()).toThrow(/MASTER_KEY/),
+      expect(() => validateEnv()).not.toThrow(),
     );
     await runWithTestEnv({ MASTER_KEY: "abc" }, () =>
       expect(() => validateEnv()).toThrow(/64 hex chars/),

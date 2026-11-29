@@ -6,7 +6,7 @@ import { pickId } from "../lib/pick.ts";
 import { makeClient, withCommandErrors } from "./command-runtime.ts";
 
 type Schemas = components["schemas"];
-type ChatPlatform = Schemas["ChatPlatform"];
+type ChatPlatform = Schemas["InstallChatWorkspace"]["platform"];
 
 const CHAT_PLATFORMS: readonly ChatPlatform[] = ["slack", "teams", "google_chat"];
 
@@ -92,8 +92,8 @@ const installSpaceCommand = defineCommand({
 
         const candidate = byWorkspace.get(workspaceId);
 
-        let platform =
-          candidate?.platform ?? (args.platform ? chatPlatform(args.platform) : undefined);
+        const selected = candidate?.platform ?? args.platform;
+        let platform = selected ? chatPlatform(selected) : undefined;
         if (!platform) {
           const picked = await prompts.select({
             message: "Which platform?",

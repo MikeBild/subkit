@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { _resetConfigForTests } from "../../../config/loader.ts";
 import { testEnv } from "../../../test-helpers/determinism/env.ts";
-import { initializeModel, ProviderMisconfiguredError } from "../model-init.ts";
+import { LlmAccessMissing } from "../../errors.ts";
+import { initializeModel } from "../model-init.ts";
 
 const KEYS = [
   "AI_GATEWAY_API_KEY",
@@ -63,6 +64,6 @@ describe("provider resolution — regression for production 500s", () => {
   });
 
   it("fails loudly when neither gateway nor a provider config is present", async () => {
-    await expect(initializeModel()).rejects.toBeInstanceOf(ProviderMisconfiguredError);
+    await expect(initializeModel()).rejects.toBeInstanceOf(LlmAccessMissing);
   });
 });

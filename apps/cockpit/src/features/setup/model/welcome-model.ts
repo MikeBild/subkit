@@ -1,16 +1,25 @@
-import { AI_ACCESS_REFUSAL_KEY, aiAccessRefusal, type OwnKeyProvider } from "@/features/settings";
+import { AI_ACCESS_REFUSAL_KEY, aiAccessRefusal } from "@/features/settings";
 import { nameFromEmail } from "@/features/setup/model/display-name";
 import type { TranslationKey } from "@/lib/i18n";
 
 export const NAME_MAX = 120;
 export const KEY_MAX = 4096;
+export type HostedAiProvider =
+  | "anthropic"
+  | "openai"
+  | "gemini"
+  | "openai_compatible"
+  | "anthropic_compatible";
 
 export interface WelcomeValues {
   name: string;
   workspace: string;
   timezone: string;
-  provider: OwnKeyProvider;
+  provider: HostedAiProvider;
   key: string;
+  model?: string;
+  presetId?: string;
+  baseUrl?: string;
 }
 
 export function suggestedName(pending: {
@@ -24,20 +33,23 @@ export function suggestedName(pending: {
 }
 
 export function workspaceSuggestion(name: string, template: (name: string) => string): string {
-  const trimmed = name.trim();
-  return trimmed ? template(trimmed).slice(0, NAME_MAX) : "";
+  const firstName = name.trim().split(/\s+/, 1)[0];
+  return firstName ? template(firstName).slice(0, NAME_MAX) : "";
 }
 
 type WelcomeField = "name" | "workspace" | "timezone" | "key";
 
 export function welcomeErrors(
-  values: WelcomeValues,
+  values: Pick<WelcomeValues, "name" | "workspace" | "timezone"> &
+    Partial<Pick<WelcomeValues, "key" | "provider">>,
 ): Partial<Record<WelcomeField, TranslationKey>> {
   return {
     ...(values.name.trim() ? {} : { name: "welcome.nameError" as const }),
     ...(values.workspace.trim() ? {} : { workspace: "welcome.workspaceError" as const }),
     ...(values.timezone ? {} : { timezone: "welcome.timezoneError" as const }),
-    ...(values.key.trim() ? {} : { key: "welcome.ai.keyError" as const }),
+    ...(values.key === undefined || values.key.trim()
+      ? {}
+      : { key: "welcome.ai.keyError" as const }),
   };
 }
 
@@ -48,11 +60,10 @@ export function welcomeRequest(values: WelcomeValues) {
     timezone: values.timezone,
     llm_provider: values.provider,
     llm_api_key: values.key.trim(),
+    ...(values.presetId ? { llm_preset: values.presetId } : {}),
+    ...(values.baseUrl?.trim() ? { llm_base_url: values.baseUrl.trim() } : {}),
+    ...(values.model?.trim() ? { llm_model: values.model.trim() } : {}),
   };
-}
-
-export function keyAfterSubmit(key: string, outcome: "created" | "refused"): string {
-  return outcome === "created" ? "" : key;
 }
 
 export type WelcomeFailure =

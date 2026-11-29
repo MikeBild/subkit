@@ -1,17 +1,25 @@
+import type { LocalAiStatus } from "@shared/device/local-launch.ts";
+import type { WorkspaceAiProvider } from "@shared/llm-providers.ts";
+import { isDesktopOpenAiBaseUrl, LOCAL_MODEL_SERVER_KEY } from "@shared/local-model-server.ts";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
-import { setConfigKey } from "../config/loader.ts";
+import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/client.ts";
 import { executions, taskRuns } from "../db/schema/index.ts";
 import { type LlmAccessProbe, probeLlmAccess } from "../llm/runtime/access-probe.ts";
-import { workspaceKeyModel } from "../llm/runtime/workspace-access.ts";
+import { workspaceChatSetup, workspaceKeyModel } from "../llm/runtime/workspace-access.ts";
 import { storeWorkspaceLlmAccess } from "../runtime-config/llm-access.ts";
+import { now } from "../utils/index.ts";
+import {
+  probeModelServer,
+  readModelServerCapability,
+  saveModelServerCapability,
+} from "./local-model-probe.ts";
 import { exportTenantPackage } from "./portability/export.ts";
 import { loadStoredPackageArchive } from "./portability/registry.ts";
 
-export const LOCAL_MODEL_SERVER_KEY = "local-model-server";
-const MODEL_SERVER_BASE_URL = ["llm", "providers", "openai", "base_url"];
+export { LOCAL_MODEL_SERVER_KEY };
 
 export interface LocalOwnerRef {
   tenant_id: string;
@@ -19,8 +27,8 @@ export interface LocalOwnerRef {
 }
 
 export type LocalAiAccess =
-  | { kind: "provider"; provider: "anthropic" | "openai" | "gemini"; api_key: string }
-  | { kind: "model_server"; origin: string; model: string | null };
+  | { kind: "provider"; provider: WorkspaceAiProvider; api_key: string }
+  | { kind: "model_server"; origin: string; model: string };
 
 export type LocalAiRefusal =
   | "llm_key_rejected"
@@ -40,22 +48,30 @@ export async function storeLocalAiAccess(
   owner: LocalOwnerRef,
   access: LocalAiAccess,
   probe: LlmAccessProbe = probeLlmAccess,
-): Promise<{ ok: true } | { ok: false; code: LocalAiRefusal }> {
+): Promise<{ ok: true } | { ok: false; code: LocalAiRefusal; message: string }> {
   const actor = {
     tenant_id: owner.tenant_id,
     actor_type: "user" as const,
     actor_id: owner.user_id,
   };
   if (access.kind === "provider") {
+    const model = workspaceKeyModel(access.provider);
     const checked = await probe({
       provider: access.provider,
       api_key: access.api_key,
-      model: workspaceKeyModel(access.provider),
+      model,
+      ...(access.provider === "openai" ? { directOpenAi: true } : {}),
     });
-    if (!checked.ok) return { ok: false, code: PROBE_REFUSAL[checked.code] };
+    if (!checked.ok)
+      return { ok: false, code: PROBE_REFUSAL[checked.code], message: checked.reason };
     await storeWorkspaceLlmAccess(db, {
       tenant_id: owner.tenant_id,
-      change: { provider: access.provider, api_key: access.api_key },
+      change: {
+        provider: access.provider,
+        model,
+        api_key: access.api_key,
+        ...(access.provider === "openai" ? { desktopOpenAiBaseUrl: "" } : {}),
+      },
       actor,
       source: "local_setup",
     });
@@ -66,25 +82,63 @@ export async function storeLocalAiAccess(
     change: {
       provider: "openai",
       api_key: LOCAL_MODEL_SERVER_KEY,
-      ...(access.model ? { model: access.model } : {}),
+      model: access.model,
+      desktopOpenAiBaseUrl: `${access.origin}/v1`,
     },
     actor,
     source: "local_setup",
   });
-  const baseUrl = `${access.origin}/v1`;
-  await setConfigKey(MODEL_SERVER_BASE_URL, baseUrl, { force: true });
-  await auditAwait(
-    {
-      ...actor,
-      action: AuditAction.SETTINGS_CHANGED,
-      resource_type: "setting",
-      resource_id: MODEL_SERVER_BASE_URL.join("."),
-      after: baseUrl,
-      metadata: { scope: "global", source: "local_setup" },
-    },
-    db,
-  );
   return { ok: true };
+}
+
+export async function localAiStatus(db: Db, tenantId: string): Promise<LocalAiStatus> {
+  const { access, route, tools } = await workspaceChatSetup(db, {
+    id: tenantId,
+    origin: "self_hosted",
+  });
+  const configured = access.configured && access.provider !== "mock";
+  if (route || access.provider !== "openai")
+    return { provider: access.provider, configured, tools };
+  const openai = getConfig(tenantId).llm.providers.openai;
+  if (openai.api_key !== LOCAL_MODEL_SERVER_KEY)
+    return { provider: access.provider, configured, tools };
+  const workspace = getConfig().tenants[tenantId]?.llm;
+  const model = workspace?.providers?.openai?.model ?? workspace?.model;
+  if (!model || !openai.base_url || !isDesktopOpenAiBaseUrl(openai.base_url)) {
+    return {
+      provider: access.provider,
+      configured: false,
+      tools: null,
+      restore_model: model || null,
+    };
+  }
+  const previous = await readModelServerCapability(db);
+  const checked = await probeModelServer(
+    new URL(openai.base_url).origin,
+    new Date(now()),
+    fetch,
+    model,
+  );
+  if (
+    checked.model &&
+    (previous?.model !== model ||
+      previous.origin !== checked.origin ||
+      previous.tools !== checked.tools)
+  ) {
+    const current = getConfig(tenantId).llm.providers.openai;
+    if (
+      current.base_url === openai.base_url &&
+      current.api_key === LOCAL_MODEL_SERVER_KEY &&
+      current.model === openai.model
+    ) {
+      await saveModelServerCapability(db, checked, previous);
+    }
+  }
+  return {
+    provider: access.provider,
+    configured: checked.model !== null,
+    tools: checked.model ? checked.tools : null,
+  };
 }
 
 export async function exportLocalWorkspace(

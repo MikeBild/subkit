@@ -126,6 +126,7 @@ async function exchange(text: string, key: KeyObject): Promise<Response> {
 async function token(runner: Runner): Promise<string> {
   const response = await exchange(assertion(runner), runner.privateKey);
   expect(response.status).toBe(200);
+  expect(response.headers.get("subkit-runner-vault")).toBe("1");
   const body = (await response.json()) as { access_token: string; expires_at: string };
   const lifetime = Date.parse(body.expires_at) - Date.now(); // allow-wall-clock: token lifetime
   expect(lifetime).toBeGreaterThan(9 * 60_000);
@@ -324,10 +325,35 @@ describe("heartbeat and stop", () => {
     const studio = await enroll("Studio");
     const laptopToken = await token(laptop);
     const studioToken = await token(studio);
-    const first = await runnerPost("/v1/device-runner/heartbeat", laptopToken, heartbeat(2));
+    const inventory = async () =>
+      (
+        await server.db
+          .select({ keys: deviceRunners.vault_keys })
+          .from(deviceRunners)
+          .where(eq(deviceRunners.id, laptop.device_runner_id))
+      )[0]?.keys;
+    const vaultReport = { installation_id: laptop.session.installation_id, keys: ["runner-key"] };
+    const invalid = await runnerPost("/v1/device-runner/heartbeat", laptopToken, {
+      ...heartbeat(2),
+      vault: { ...vaultReport, keys: ["fixture-secret-never-in-inventory"] },
+    });
+    expect([400, 422]).toContain(invalid.status);
+    expect(await inventory()).toBeNull();
+    const wrong = await runnerPost("/v1/device-runner/heartbeat", laptopToken, {
+      ...heartbeat(2),
+      vault: { ...vaultReport, installation_id: studio.session.installation_id },
+    });
+    expect(wrong.status).toBe(200);
+    expect(await inventory()).toBeNull();
+    const first = await runnerPost("/v1/device-runner/heartbeat", laptopToken, {
+      ...heartbeat(2),
+      vault: vaultReport,
+    });
+    expect(await inventory()).toEqual(["runner-key"]);
     expect(await first.json()).toEqual({ stop_generation: 2 });
     const lower = await runnerPost("/v1/device-runner/heartbeat", laptopToken, heartbeat(1));
     expect(await lower.json()).toEqual({ stop_generation: 2 });
+    expect(await inventory()).toBeNull();
     const report = { generation: 3, stopped_at: new Date(Date.now()).toISOString() }; // allow-wall-clock: stop instant
     const stopped = await runnerPost("/v1/device-runner/stop", laptopToken, report);
     expect(await stopped.json()).toEqual({ stop_generation: 3, recorded: true });

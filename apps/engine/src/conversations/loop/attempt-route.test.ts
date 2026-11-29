@@ -13,10 +13,24 @@ describe("conversation attempt routing", () => {
       context_cap: 200_000,
     };
 
-    expect(resolveConversationAttemptRoutes(route, "claude-sonnet-4-6")).toEqual({
-      primary: { model: "claude-sonnet-4-6", provider: "anthropic" },
-      fallback: { model: "gpt-5.6-sol", provider: "openai" },
-    });
+    expect(resolveConversationAttemptRoutes(route, "claude-sonnet-4-6")).toEqual([
+      { model: "claude-sonnet-4-6", provider: "anthropic" },
+      { model: "gpt-5.6-sol", provider: "openai" },
+    ]);
+  });
+
+  test("an identical legacy model stays a single attempt", () => {
+    const route: ModelRoute = {
+      tenant_id: "tenant-a",
+      primary: "same",
+      fallback: "same",
+      provider: "openai",
+      fallback_provider: "openai",
+      context_cap: 1000,
+    };
+    expect(resolveConversationAttemptRoutes(route, route.primary)).toEqual([
+      { model: "same", provider: "openai" },
+    ]);
   });
 
   test("preserves same-provider fallback routing", () => {
@@ -29,7 +43,7 @@ describe("conversation attempt routing", () => {
       context_cap: 100_000,
     };
 
-    expect(resolveConversationAttemptRoutes(route, route.primary).fallback).toEqual({
+    expect(resolveConversationAttemptRoutes(route, route.primary)[1]).toEqual({
       model: "fallback",
       provider: "mock",
     });

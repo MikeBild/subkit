@@ -5,15 +5,35 @@ import pc from "picocolors";
 import { resolveProfile } from "../config.ts";
 import type { EngineClient } from "../engine-client.ts";
 import { runSettingsApp } from "../settings-ui/index.ts";
-import { makeClientFromArgs, withCommandErrors } from "./command-runtime.ts";
+import { engineCommandArgs, makeClientFromArgs, withCommandErrors } from "./command-runtime.ts";
 
 const commonArgs = {
-  "engine-url": { type: "string" as const, description: "Engine base URL" },
-  "api-key": { type: "string" as const, description: "API key" },
-  profile: { type: "string" as const, description: "Profile name" },
+  ...engineCommandArgs,
   tenant: { type: "string" as const, description: "Tenant id (writes a tenant overlay)" },
-  json: { type: "boolean" as const, description: "JSON output" },
 };
+
+const discoverLocalModelsCommand = defineCommand({
+  meta: {
+    name: "discover-local-models",
+    description: "Find supported local model servers on the engine's machine",
+  },
+  args: engineCommandArgs,
+  async run({ args }) {
+    const client = makeClientFromArgs(args);
+    return withCommandErrors(
+      async () => {
+        const result = await client.discoverLocalAiModels();
+        if (args.json) return printJson(result);
+        if (!result.servers.length) process.stdout.write("No local model servers found.\n");
+        for (const server of result.servers) {
+          for (const model of server.models ?? [server.model])
+            process.stdout.write(`${server.origin}\t${model}\n`);
+        }
+      },
+      { json: Boolean(args.json) },
+    );
+  },
+});
 
 const listCommand = defineCommand({
   meta: { name: "list", description: "List every leaf with its resolved value" },
@@ -244,5 +264,6 @@ export const settingsCommand = defineCommand({
     get: getCommand,
     set: setCommand,
     configure: configureCommand,
+    "discover-local-models": discoverLocalModelsCommand,
   },
 });

@@ -149,6 +149,33 @@ afterAll(async () => {
   await suite.cleanup();
 });
 
+test("AI status exposes saved checks without sending connection URLs or keys to the chat", async () => {
+  const response = await fetch(`${suite.http.baseUrl}/v1/settings/ai/connections`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${suite.http.apiKey}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Model service",
+      kind: "openai_compatible",
+      base_url: "https://model.example.test/v1",
+      api_key: "fixture-key-mcp-parity",
+    }),
+  });
+  expect(response.status).toBe(201);
+  const connection = await response.json();
+  const client = await suite.connect();
+  const descriptor = (await client.listTools()).tools.find(
+    (t) => t.name === "ai_connection_status",
+  );
+  expect(descriptor?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  const status = await mcp("ai_connection_status");
+  expect(status).toMatchObject({
+    access: { configured: expect.any(Boolean) },
+    connections: [{ id: connection.id, name: "Model service", last_test_result: null }],
+  });
+  expect(JSON.stringify(status)).not.toContain("model.example.test");
+  expect(JSON.stringify(status)).not.toContain("fixture-key-mcp-parity");
+});
+
 interface Figures {
   window: { from: string; to: string };
   runs: {

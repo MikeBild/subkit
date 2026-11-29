@@ -101,7 +101,9 @@ export function cockpitPushSummaryPayload(
   const fresh = items.filter((item) => !notified.has(attentionKey(item)));
   const newest = newestItem(fresh.filter((item) => OPAQUE_ATTENTION_ID.test(item.id)));
   const targets = newest ? [pushTarget(newest)] : [];
-  return cockpitPushPayload(targets, fresh.length - targets.length, buildPushSummary(fresh));
+  const paused = pausedSummary(fresh);
+  const summary = paused?.schedules_paused === fresh.length ? paused : buildPushSummary(fresh);
+  return cockpitPushPayload(targets, fresh.length - targets.length, summary);
 }
 
 function storedKeys(value: string[] | null): string[] {

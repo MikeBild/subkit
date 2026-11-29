@@ -472,6 +472,9 @@ describe("connector templates: list, detail, connect", () => {
       auth_type: "header",
       template_slug: "anthropic",
     });
+    expect(templateConnectorBody(template({}), new Set(), undefined, "dev").environment).toBe(
+      "dev",
+    );
     const second = templateConnectorBody(
       template({ base_url: null }),
       new Set(["anthropic"]),

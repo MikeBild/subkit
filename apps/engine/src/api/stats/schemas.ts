@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { COST_RATE_BASES } from "@shared/llm-cost.ts";
 import { PRICE_SOURCES } from "../../llm/index.ts";
 import { BUCKET_FILLS, BUCKET_UNITS } from "../../stats/index.ts";
 
@@ -214,6 +215,7 @@ const LlmPartCost = z
     currency: z.string(),
     unpriced_calls: z.number().int(),
     cache_savings: z.number(),
+    rates_basis: z.enum(COST_RATE_BASES).optional(),
   })
   .openapi("StatsLlmPartCost");
 
@@ -277,7 +279,7 @@ export const LlmStatsResponse = z
         price_sources: z.array(
           z.object({ model: z.string(), price_source: z.enum(PRICE_SOURCES) }),
         ),
-        rates_basis: z.literal("current"),
+        rates_basis: z.enum(COST_RATE_BASES),
       })
       .openapi("StatsLlmCost"),
   })

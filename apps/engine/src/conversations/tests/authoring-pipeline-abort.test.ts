@@ -1,8 +1,4 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getConfig, loadConfig } from "../../config/loader.ts";
 import * as discoveryModule from "../../connectors/discovery/index.ts";
 import { runDiscoveryCached } from "../../connectors/discovery/service.ts";
 import type { DiscoveryResult } from "../../connectors/discovery/types.ts";
@@ -14,6 +10,7 @@ import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { recordSuccessShape } from "../../schema-versions/index.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { withSelfHostedDriverFetchForTests } from "../../test-helpers/driver-fetch.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { runAuthoringPipeline } from "../authoring-pipeline.ts";
 import { _withConnectorPreflightForTests } from "../authoring-preflight.ts";
 import { createEmptyDraftDocument } from "../authoring-state/index.ts";
@@ -26,22 +23,6 @@ const nextUuid = createDeterministicUuidFactory(0xab_047);
 let ctx: TestDb;
 let tenant_id: string;
 let fetchCalls = 0;
-
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-authoring-abort-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/authoring-abort",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
 
 const tripwire = ((..._args: unknown[]) => {
   fetchCalls += 1;
@@ -57,7 +38,7 @@ function tw(name: string, body: () => Promise<void>) {
 }
 
 beforeAll(async () => {
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   ctx = await createTestDb("authoring_pipeline_abort");
   const [t] = await ctx.db
     .insert(tenants)

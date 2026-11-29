@@ -130,7 +130,7 @@ describe("local passkeys", () => {
     await addPasskey.click();
     await page.getByTestId("settings-question-profile-passkey").getByRole("alert").waitFor();
     await addPasskey.click();
-    const passkeyAdded = page.getByText("Passkey hinzugefügt");
+    const passkeyAdded = page.getByTestId("settings-profile-passkey-added");
     await passkeyAdded.waitFor({ state: "visible" });
     expect(await passkeyAdded.isVisible()).toBe(true);
     await context.clearCookies();

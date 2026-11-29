@@ -1,4 +1,5 @@
 import type { components } from "@cli-core/engine-api/openapi.d.ts";
+import type { VaultOverviewFilter } from "@shared/vault-overview.ts";
 import type { EngineClient } from "../engine-client.ts";
 
 export type VaultItem = components["schemas"]["VaultItem"];
@@ -8,6 +9,17 @@ export type VaultItemReveal = components["schemas"]["VaultItemReveal"];
 export type VaultItemActivity = components["schemas"]["VaultItemActivity"];
 
 export const vaultMethods = {
+  async listVaultOverview(this: EngineClient, query: VaultOverviewFilter = {}) {
+    const { data } = await this.api.GET("/v1/vault/overview", {
+      params: {
+        query: {
+          ...(query.scope ? { scope: query.scope } : {}),
+          ...(query.source ? { source: query.source } : {}),
+        },
+      },
+    });
+    return (data as components["schemas"]["VaultOverview"]).items;
+  },
   async listVaultItems(
     this: EngineClient,
     query: { scope?: "workspace" | "person"; kind?: VaultItem["kind"] } = {},

@@ -14,6 +14,7 @@ import {
   buildGoogleChatAdapterFromConfig,
   ensureChatRegistryHydrated,
 } from "../../chat/hydrate.ts";
+import { findTelegramBot, TelegramAdapter } from "../../chat/index.ts";
 import type { ChatAdapterRegistry } from "../../chat/registry.ts";
 import { PLATFORM_HAS_GLOBAL_USER_IDS } from "../../chat/types.ts";
 import { getConfig } from "../../config/loader.ts";
@@ -213,8 +214,15 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
       workspace_id: event.workspace_id,
     };
     let adapter = chatRegistry.get(key);
+    if (event.platform === "telegram" && adapter instanceof TelegramAdapter) {
+      const botId = event.workspace_id.split(":", 1)[0] ?? "";
+      const bot = await withSystemScope(db, "check current Telegram adapter", (tx) =>
+        findTelegramBot(tx, workspace.tenant_id, botId),
+      );
+      if (!bot || bot.vault_item_id !== adapter.vaultItemId) adapter = null;
+    }
     if (!adapter) {
-      await ensureChatRegistryHydrated(db, chatRegistry);
+      await ensureChatRegistryHydrated(db, chatRegistry, { force: true });
       adapter = chatRegistry.get(key);
     }
     if (!adapter) {

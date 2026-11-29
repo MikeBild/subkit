@@ -1,4 +1,5 @@
 import { emitList } from "@cli-core/format";
+import { VAULT_OVERVIEW_SOURCES, VaultOverviewQuery } from "@shared/vault-overview.ts";
 import { defineCommand } from "citty";
 import type { CredentialBody } from "../engine-client/connectors.ts";
 import type { VaultItem, VaultItemCreate } from "../engine-client/vault.ts";
@@ -236,9 +237,17 @@ const VAULT_COLUMNS = [
 ];
 
 const listCommand = defineCommand({
-  meta: { name: "list", description: "List vault items: names and metadata, never values" },
+  meta: {
+    name: "list",
+    description: "List the secrets you can see and where to manage them",
+  },
   args: {
-    scope: { type: "string", description: "workspace | person" },
+    overview: {
+      type: "boolean",
+      description: "Use the combined overview for JSON output",
+    },
+    source: { type: "string", description: VAULT_OVERVIEW_SOURCES.join(" | ") },
+    scope: { type: "string", description: "workspace | person | instance (overview)" },
     kind: {
       type: "string",
       description:
@@ -250,6 +259,22 @@ const listCommand = defineCommand({
     const client = makeClient();
     return withCommandErrors(
       async () => {
+        if (
+          args.overview ||
+          args.source !== undefined ||
+          args.scope === "instance" ||
+          (!args.json && !args.kind)
+        ) {
+          if (args.kind)
+            throw new Error("Use --source to filter the overview or --kind to filter vault items.");
+          const filter = VaultOverviewQuery.parse({ source: args.source, scope: args.scope });
+          const rows = await client.listVaultOverview(filter);
+          return emitList(
+            Boolean(args.json),
+            ["name", "source", "scope", "environment", "last_used_at", "manage_path"],
+            rows,
+          );
+        }
         const items = await client.listVaultItems({
           ...(args.scope ? { scope: args.scope as "workspace" | "person" } : {}),
           ...(args.kind ? { kind: args.kind as VaultItem["kind"] } : {}),

@@ -1,10 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import {
-  getKnowledgeSourceOperation,
-  listKnowledgeSourcesOperation,
-} from "../../../api/operations/knowledge-sources.ts";
-import { toConversationTool } from "../../../api/operations/tool.ts";
-import { availableTags, emptySearchHint } from "../../../knowledge/index.ts";
+  GetKnowledgeSourceToolInput,
+  ListKnowledgeSourcesToolInput,
+  listToolResult,
+} from "../../../api/operations/knowledge-source-tools.ts";
+import { availableTags, emptySearchHint } from "../../../knowledge/core/search-hint.ts";
 import type { ConversationTool } from "../index.ts";
 
 const SearchInput = z
@@ -18,13 +18,31 @@ const SearchInput = z
 
 const SEARCH_KNOWLEDGE_DEFAULT_LIMIT = 5;
 
-export const listKnowledgeSourcesTool: ConversationTool = toConversationTool(
-  listKnowledgeSourcesOperation,
-);
+export const listKnowledgeSourcesTool: ConversationTool = {
+  name: "list_knowledge_sources",
+  description:
+    "List the tenant's Knowledge Sources with what each covers (`description`), its catalog block (`category`, also a filter) and its tags. Use this first to decide which source covers a topic, then call search_knowledge to pull the relevant chunks.",
+  inputSchema: ListKnowledgeSourcesToolInput,
+  category: "tenant_read",
+  permission: { action: "knowledge:read", resourceType: "knowledge" },
+  async execute(ctx, args: z.infer<typeof ListKnowledgeSourcesToolInput>) {
+    return listToolResult({ items: await ctx.engineClient.knowledgeSources.list() }, args.category);
+  },
+};
 
-export const getKnowledgeSourceTool: ConversationTool = toConversationTool(
-  getKnowledgeSourceOperation,
-);
+export const getKnowledgeSourceTool: ConversationTool = {
+  name: "get_knowledge_source",
+  description: "Fetch a single knowledge source by id.",
+  inputSchema: GetKnowledgeSourceToolInput,
+  category: "tenant_read",
+  permission: { action: "knowledge:read", resourceType: "knowledge", resourceIdArg: "id" },
+  async execute(ctx, args: z.infer<typeof GetKnowledgeSourceToolInput>) {
+    const source = await ctx.engineClient.knowledgeSources.get(args.id);
+    return source
+      ? { ok: true, data: { source } }
+      : { ok: false, data: { error: "knowledge_source_not_found" } };
+  },
+};
 
 const searchKnowledgeTool: ConversationTool = {
   name: "search_knowledge",

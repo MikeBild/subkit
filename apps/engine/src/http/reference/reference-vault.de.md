@@ -11,6 +11,12 @@ audience: public
 Der Tresor ist der eine Ort für alle Geheimnisse deines Workspace: API-Keys, Logins mit Einmalcodes, Zahlungskarten, Bankkonten, Ausweisdaten, Adressen, sichere Notizen und die Zugänge deiner Connectors.
 Ein Workflow oder eine Browser-Aufgabe nennt einen Eintrag nur beim Namen. Den Wert setzt SubKit erst ein, wenn ein freigegebener Run den Schritt ausführt oder wenn du die Anmeldung oder Zahlung freigibst. Die KI sieht ihn nie.
 
+### Gemeinsame Übersicht
+
+`subkit vault list` zeigt persönliche Einträge und die für dich sichtbaren Geheimnisse des Arbeitsbereichs. Dazu gehören Schlüssel für benannte KI-Verbindungen, aktive KI-Einstellungen des Arbeitsbereichs, Slack-Bot-Tokens und ausgehende OAuth-Verbindungen. Mit `--source ai_connection` filterst du nach KI-Verbindungen und mit `--scope person` nach deinen eigenen Einträgen. Jeder Eintrag nennt die API-Adresse des zuständigen Dienstes in `manage_path`. Ablauf, letzte Nutzung und Refresh-Zeitpunkte erscheinen, wenn der Dienst diese Daten erfasst. Dieselbe Übersicht erreichst du über `GET /v1/vault/overview` und im MCP-Werkzeug `list_vault_items` mit `overview: true`. Wer die instanzweiten Einstellungen lesen darf, sieht zusätzlich die dort hinterlegten KI- und Kanalschlüssel. Mit `--scope instance` lassen sich diese getrennt auflisten. Die gemeinsame Übersicht als JSON erhältst du mit `subkit vault list --overview --json`.
+
+Unter **Nur ich** zeigt der Filter **Gerätetresor** die Systemschlüssel deiner verbundenen Desktop-Geräte. Die beiden Schlüssel der lokalen Engine siehst du in ihrem eigenen Arbeitsbereich. Dafür brauchst du Leserechte für Tresor und Geräte. Im Terminal erhältst du dieselbe Liste mit `subkit vault list --source device`.
+
 ### Was im Tresor liegt
 
 | Art | Wofür | Felder |
@@ -41,7 +47,7 @@ Jeder Eintrag hat einen Namen aus Kleinbuchstaben, Ziffern, `-` und `_`, zum Bei
 | --- | --- | --- |
 | Workspace | alle mit `vault:read`, nur Metadaten | in jedem freigegebenen Run des Workspace |
 | Nur ich | nur du | nur in Runs, die du startest |
-| Dieses Gerät | nur SubKit Desktop auf diesem Gerät | nie in Workflows; er bleibt auf dem Gerät |
+| Dieses Gerät | du siehst die Metadaten, solange das Gerät verbunden ist | nie in Workflows; er bleibt auf dem Gerät |
 
 Karten, Bankkonten und Identitäten sind immer „Nur ich“. Im Bereich Workspace lehnt SubKit sie ab, und niemand sonst kann sie nutzen, auch kein Admin.
 

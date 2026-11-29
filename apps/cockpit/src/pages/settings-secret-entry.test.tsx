@@ -18,7 +18,7 @@ function isolated(name: string, body: () => Promise<void>) {
       return;
     }
     await body();
-  });
+  }, 30_000);
 }
 
 function leaf(

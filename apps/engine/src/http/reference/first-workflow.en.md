@@ -11,6 +11,8 @@ By the end of this chapter you have an approved workflow and a first run whose s
 You describe a task in the chat, save the workflow, approve it, start it and read the result.
 It works the same in SubKit Cloud and on a self-hosted engine.
 
+To try the included sample records first, follow the personal setup through your first Test run. [Set SubKit up for yourself](setup.md#set-subkit-up-for-yourself)
+
 ### What you need
 
 - A SubKit account in a workspace.

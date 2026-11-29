@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Executor } from "../db/index.ts";
 import {
   reservationEstimateSeconds,
   settledAudioSeconds,
@@ -43,6 +44,10 @@ export interface SpeechSettings {
 
 export interface SpeechServiceDeps {
   settings(tenantId: string): SpeechSettings;
+  assignment?(
+    tenantId: string,
+    db: Executor,
+  ): Promise<{ provider: CloudTranscriberId; model: string; id: string } | null | undefined>;
   keyOwner(id: CloudTranscriberId, tenantId: string): Promise<TranscriptionKeyOwner | null>;
   spendAllows(tenantId: string): Promise<boolean>;
   readonly ledger: TranscriptionLedger;
@@ -97,10 +102,23 @@ export function createSpeechService(deps: SpeechServiceDeps) {
     ) as Record<CloudTranscriberId, TranscriptionKeyOwner | null>;
   };
 
-  const orderFor = async (tenantId: string) => {
+  const orderFor = async (tenantId: string, db: Executor) => {
     const settings = deps.settings(tenantId);
     if (settings.preference === "off")
       return { settings, owners: null, order: [] as readonly TranscriberId[] };
+    const assignment = await deps.assignment?.(tenantId, db);
+    if (assignment !== undefined) {
+      const cloud =
+        assignment &&
+        (settings.preference === "auto" || settings.preference === assignment.provider);
+      return {
+        settings: { ...settings, model: assignment?.model },
+        connectionId: assignment?.id,
+        owners: null,
+        restricted: true,
+        order: cloud ? ([assignment.provider] as const) : ([] as const),
+      };
+    }
     const owners = await keyOwners(tenantId);
     const configured = Object.fromEntries(
       CLOUD_TRANSCRIBERS.map((id) => [id, owners[id] !== null]),
@@ -178,8 +196,8 @@ export function createSpeechService(deps: SpeechServiceDeps) {
     }
   };
 
-  async function status(tenantId: string): Promise<SpeechStatus> {
-    const { settings, order } = await orderFor(tenantId);
+  async function status(tenantId: string, db: Executor): Promise<SpeechStatus> {
+    const { settings, order } = await orderFor(tenantId, db);
     const local_model = await deps.local.state();
     return {
       available: order.length > 0,
@@ -197,13 +215,18 @@ export function createSpeechService(deps: SpeechServiceDeps) {
       if (prior.kind !== "fresh")
         return answerPrior({ ...input, clientRequestId: supplied }, prior);
     }
-    const { settings, owners, order } = await orderFor(input.tenantId);
+    const { settings, owners, order, connectionId, restricted } = await orderFor(
+      input.tenantId,
+      input.db,
+    );
     if (order.length === 0)
       throw new SpeechError(
         settings.preference === "off" ? "speech_off" : "speech_unavailable",
         settings.preference === "off"
           ? "voice dictation is turned off for this workspace"
-          : "no speech-to-text service is available",
+          : restricted
+            ? "Assign a supported speech connection permitted by the workspace policy."
+            : "no speech-to-text service is available",
       );
     if (!supplied && order.some((id) => isCloud(id) && owners?.[id] === "operator")) {
       logger.info({
@@ -263,6 +286,7 @@ export function createSpeechService(deps: SpeechServiceDeps) {
         const output = await deps.transcribers[id].transcribe({
           ...request,
           model: id === "local" ? undefined : settings.model,
+          connectionId: id === "local" ? undefined : connectionId,
         });
         const duration_ms = deps.clock() - started;
         if (metered)

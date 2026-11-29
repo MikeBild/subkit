@@ -3,8 +3,9 @@ import { Panel, Pill } from "@ui/atoms/pill";
 import { FieldError } from "@ui/molecules/error-notice";
 import { SettingsRow } from "@ui/molecules/settings-row";
 import { AppWindow, Globe, ListChecks, Mail, Palette, ShieldCheck, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { apiCall } from "@/api/call";
+import { apiRequest } from "@/api/transport";
 import { absolute, peopleHref } from "@/app/links";
 import { useSession, useSessionUpdate } from "@/app/session";
 import { Button, Input, SegmentedControl, Switch } from "@/components/cockpit/patterns";
@@ -25,6 +26,83 @@ import { visibleSettingAreas } from "../model/settings-areas";
 
 const PREFERENCES: readonly LocalePreference[] = ["auto", "de", "en"];
 const THEMES: readonly Theme[] = ["system", "light", "dark"];
+
+function PasskeySetup() {
+  const { t } = useI18n();
+  const [state, setState] = useState<"idle" | "working" | "done" | "failed">("idle");
+  const addPasskey = async () => {
+    if (
+      typeof PublicKeyCredential === "undefined" ||
+      typeof PublicKeyCredential.parseCreationOptionsFromJSON !== "function"
+    ) {
+      setState("failed");
+      return;
+    }
+    setState("working");
+    try {
+      const issued = await apiRequest<{
+        challenge_id: string;
+        options: Parameters<typeof PublicKeyCredential.parseCreationOptionsFromJSON>[0];
+      }>("/v1/identity/passkeys/register/options", { method: "POST" });
+      const credential = await navigator.credentials.create({
+        publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(issued.options),
+      });
+      if (!(credential instanceof PublicKeyCredential)) throw new Error("passkey unavailable");
+      await apiRequest<{ verified: true }>("/v1/identity/passkeys/register/verify", {
+        method: "POST",
+        body: JSON.stringify({ challenge_id: issued.challenge_id, response: credential.toJSON() }),
+      });
+      setState("done");
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <div
+      className="grid grid-cols-[28px_minmax(0,1fr)] items-center gap-3.5 border-b border-border px-5 py-[18px] min-[621px]:grid-cols-[32px_minmax(0,1fr)_auto]"
+      data-testid="settings-question-profile-passkey"
+    >
+      <span aria-hidden="true" className="text-xl text-muted-foreground">
+        ⌘
+      </span>
+      <div>
+        <div className="text-base font-semibold">{t("settings.profile.passkey")}</div>
+        <div className="mt-1 text-sm text-muted-foreground">
+          {t("settings.profile.passkeyHelp")}
+        </div>
+      </div>
+      <div className="col-start-2 min-[621px]:col-auto" aria-live="polite">
+        {state === "done" ? (
+          <span
+            data-testid="settings-profile-passkey-added"
+            className="text-sm font-semibold text-green-700 dark:text-green-400"
+          >
+            {t("settings.profile.passkeyAdded")}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="rounded-lg border border-input bg-background px-3 py-2 text-base font-semibold hover:bg-muted disabled:opacity-60"
+            disabled={state === "working"}
+            onClick={() => void addPasskey()}
+            data-testid="settings-profile-passkey-add"
+          >
+            {t(
+              state === "working"
+                ? "settings.profile.passkeyAdding"
+                : "settings.profile.passkeyAdd",
+            )}
+          </button>
+        )}
+        {state === "failed" && (
+          <div className="text-sm text-destructive" role="alert">
+            {t("settings.profile.passkeyFailed")}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function ProfileArea({
   name,
@@ -267,6 +345,7 @@ export function ProfileQuestions({
             {roleLabel}
           </span>
         </SettingsRow>
+        <PasskeySetup />
         {app ? (
           <SettingsRow
             icon={AppWindow}

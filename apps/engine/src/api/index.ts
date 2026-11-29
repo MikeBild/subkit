@@ -87,6 +87,15 @@ export {
 } from "./files-schemas.ts";
 export { IntakeProposalTargetSchema } from "./intake-schemas.ts";
 export {
+  createAiConnectionOperation,
+  deleteAiConnectionOperation,
+  listAiConnectionModelsOperation,
+  listAiConnectionsOperation,
+  testAiConnectionOperation,
+  updateAiConnectionOperation,
+} from "./operations/ai-connections.ts";
+export { listAiRoleRoutesOperation, setAiRoleRouteOperation } from "./operations/ai-role-routes.ts";
+export {
   acceptApprovalRuleOperation,
   dismissApprovalRuleOperation,
   listApprovalRulesOperation,
@@ -543,6 +552,7 @@ export {
   revealVaultItemOperation,
   updateVaultItemOperation,
   vaultItemActivityOperation,
+  vaultOverviewOperation,
 } from "./operations/vault.ts";
 export {
   approveVaultPaymentOperation,

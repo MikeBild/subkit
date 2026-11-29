@@ -1,3 +1,5 @@
+import type { SetupJob } from "@shared/setup-jobs.ts";
+import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
@@ -11,10 +13,15 @@ import { getIntakeItem } from "../../knowledge/intake.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { detectConfiguredProvider } from "../../llm/runtime/model-init.ts";
 import { log } from "../../logging/index.ts";
+import { sampleWorkflow } from "../../onboarding/index.ts";
 import { can } from "../../rbac/evaluator.ts";
 import { getWorkflow } from "../../workflows/service.ts";
 import { resolveAttachmentSlugsInText } from "../attachments.ts";
-import { createEmptyDraftDocument, withFocusedExecution } from "../authoring-state/index.ts";
+import {
+  createEmptyDraftDocument,
+  withFocusedExecution,
+  withWorkflowDraft,
+} from "../authoring-state/index.ts";
 import type { ConversationVisibility } from "../core/access.ts";
 import { normalizeTaskRunMarker } from "../core/draft.ts";
 import type { ConversationSurface } from "../lifecycle-view.ts";
@@ -46,6 +53,7 @@ export interface CreateConversationParams {
   origin_client?: string | null;
   surface?: ConversationSurface | null;
   playground?: boolean;
+  setup_sample?: { job: SetupJob; language: WorkspaceLanguage };
   playbook_mode?: "off" | "auto";
   intake_item_ids?: string[] | null;
   task_run?: TaskRunMarker | null;
@@ -159,9 +167,12 @@ export async function createConversation(
   const memory = typeof p.memory === "string" ? p.memory : null;
   const focus = p.focus_execution ?? null;
   const references = await canonicalReferences(p, focus, exec);
-  const initialDraft: DraftDocument = focus
+  const baseDraft: DraftDocument = focus
     ? withFocusedExecution(createEmptyDraftDocument(), focus)
     : createEmptyDraftDocument();
+  const initialDraft = p.setup_sample
+    ? withWorkflowDraft(baseDraft, sampleWorkflow(p.setup_sample.job, p.setup_sample.language))
+    : baseDraft;
   const playground = p.playground === true;
   const targetWorkflowId = playground ? null : (p.workflow_id ?? focus?.workflow_id ?? null);
   if (playground || p.intake_item_ids?.length || taskRun) {

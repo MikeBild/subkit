@@ -9,6 +9,8 @@ import type { ConnectorCallSubject, ExternalToolSubject } from "./resume.ts";
 import type { ResumeFormField } from "./resume-form.ts";
 import type { ToolCallOutcome } from "./tools/result-payload.ts";
 
+export { PlaybookPlanSchema, PlaybookViewSchema } from "./playbook-contract.ts";
+
 export type ConversationStatus = "active" | "awaiting_input" | "committed" | "abandoned";
 
 export type ConversationRole = "user" | "assistant" | "tool" | "system";
@@ -624,7 +626,10 @@ export {
   ElicitationValidationError,
   PendingElicitationBlockedError,
 } from "./errors.ts";
+export { ToolCallPolicySchema } from "./instruction-cover/view.ts";
 export type { ConversationSurface } from "./lifecycle-view.ts";
 export type { RunLoopResult } from "./loop/types.ts";
+export { ResumeFormFieldSchema } from "./resume-form.ts";
+export { CONFIRM_PROMPT_KINDS, type ConfirmPromptKind } from "./tools/ask-user/confirm-kinds.ts";
 export type { TimeoutPhase } from "./turn-failure.ts";
 export type { WorkflowDef };

@@ -15,6 +15,7 @@ import {
   revealVaultItemOperation,
   updateVaultItemOperation,
   vaultItemActivityOperation,
+  vaultOverviewOperation,
 } from "../../api/operations/vault.ts";
 
 import { actorOf } from "../../audit/index.ts";
@@ -155,6 +156,7 @@ export function registerVaultRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, listVaultPaymentsOperation);
   toHonoRoute(app, approveVaultPaymentOperation);
   toHonoRoute(app, rejectVaultPaymentOperation);
+  toHonoRoute(app, vaultOverviewOperation);
   toHonoRoute(app, listVaultItemsOperation);
   toHonoRoute(app, createVaultItemOperation);
   toHonoRoute(app, importVaultLoginsOperation);

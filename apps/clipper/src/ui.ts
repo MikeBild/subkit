@@ -1,9 +1,9 @@
 import { apiUrl } from "./clipper.ts";
 import type { CaptureDiagnostic } from "./types.ts";
 
-export { type Copy, copy, type Language } from "./copy.ts";
+export { type Copy, copy, type Language, type WorkerCopy, workerCopy } from "./i18n.ts";
 
-import { type Copy, copy, type Language } from "./copy.ts";
+import { type Copy, copy, type Language } from "./i18n.ts";
 
 export function language(value?: string): Language {
   return value === "de" || (!value && navigator.language.toLowerCase().startsWith("de"))
@@ -49,48 +49,6 @@ export function offersHelp(values: Copy, message: string): boolean {
     values.intakeUnavailable,
   ].some((troubleshooting) => message.startsWith(troubleshooting));
 }
-
-export interface WorkerCopy {
-  page: string;
-  selection: string;
-  engineRequired: string;
-  captureFailed: string;
-  noActiveTab: string;
-  draftMissing: string;
-  draftIdentityChanged: string;
-  draftInvalid: string;
-  pageChanged: string;
-  engineChanged: string;
-}
-
-export const workerCopy: Record<Language, WorkerCopy> = {
-  de: {
-    page: "Seite in SubKit sichern",
-    selection: "Auswahl in SubKit sichern",
-    engineRequired: "Lege vor dem Erfassen eine Engine-Adresse fest.",
-    captureFailed: "Die Seite konnte nicht erfasst werden.",
-    noActiveTab: "Es ist kein aktiver Tab verfügbar.",
-    draftMissing: "Der Entwurf ist nicht mehr verfügbar.",
-    draftIdentityChanged: "Der Entwurf gehört nicht mehr zu dieser Seite oder Engine.",
-    draftInvalid: "Der Entwurf ist ungültig.",
-    pageChanged: "Die Seite hat sich während der Erfassung geändert. Erfasse sie erneut.",
-    engineChanged:
-      "Die Engine-Adresse hat sich während der Erfassung geändert. Erfasse die Seite erneut.",
-  },
-  en: {
-    page: "Save page to SubKit",
-    selection: "Save selection to SubKit",
-    engineRequired: "Set an engine address before capturing.",
-    captureFailed: "The page could not be captured.",
-    noActiveTab: "No active tab is available.",
-    draftMissing: "The draft is no longer available.",
-    draftIdentityChanged: "The draft identity changed.",
-    draftInvalid: "The draft is invalid.",
-    pageChanged: "The page changed while it was being captured. Capture it again.",
-    engineChanged:
-      "The engine address changed while the page was being captured. Capture it again.",
-  },
-};
 
 export function intakeReviewPrompt(values: Copy, collection: string): string {
   return values.reviewPrompt.replace("{collection}", collection);

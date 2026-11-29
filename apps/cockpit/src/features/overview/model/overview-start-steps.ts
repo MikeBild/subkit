@@ -1,5 +1,5 @@
 import type { Bootstrap } from "@/api/client";
-import { apiAccessHref, chatNewHref, connectorsHref, peopleHref, workflowsHref } from "@/app/links";
+import { apiAccessHref, connectorsHref, workflowsHref } from "@/app/links";
 import type { TranslationKey } from "@/lib/i18n";
 
 type StartStepId = keyof Omit<Bootstrap["start_steps"], "hidden">;
@@ -25,22 +25,10 @@ const STEPS: readonly {
     href: (can) => (can("connector:write") ? connectorsHref() : null),
   },
   {
-    id: "workflow",
-    title: "startSteps.workflow.title",
-    line: "startSteps.workflow.line",
-    href: (can) => (can("conversation:write") ? chatNewHref() : null),
-  },
-  {
     id: "run",
     title: "startSteps.run.title",
     line: "startSteps.run.line",
     href: (can) => (can("workflow:read") ? workflowsHref() : null),
-  },
-  {
-    id: "people",
-    title: "startSteps.people.title",
-    line: "startSteps.people.line",
-    href: (can) => (can("identity:write") ? peopleHref() : null),
   },
   {
     id: "client",

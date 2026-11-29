@@ -1,3 +1,9 @@
+import {
+  AI_PROVIDER_KEY_PAGES,
+  isWorkspaceAiProvider,
+  WORKSPACE_AI_PROVIDERS,
+  type WorkspaceAiProvider,
+} from "@shared/llm-providers.ts";
 import type { TranslationKey } from "@/lib/i18n";
 
 export const PROVIDER_MARK: Readonly<Record<string, string>> = {
@@ -10,18 +16,10 @@ export const PROVIDER_MARK: Readonly<Record<string, string>> = {
   ai_gateway: "GW",
 };
 
-export const PROVIDER_KEY_PAGES: Readonly<Record<string, string>> = {
-  openai: "https://platform.openai.com/api-keys",
-  anthropic: "https://console.anthropic.com/settings/keys",
-  gemini: "https://aistudio.google.com/apikey",
-};
-
-export const OWN_KEY_PROVIDERS = ["anthropic", "openai", "gemini"] as const;
-export type OwnKeyProvider = (typeof OWN_KEY_PROVIDERS)[number];
-
-export function isOwnKeyProvider(value: string | null | undefined): value is OwnKeyProvider {
-  return (OWN_KEY_PROVIDERS as readonly string[]).includes(value ?? "");
-}
+export const PROVIDER_KEY_PAGES = AI_PROVIDER_KEY_PAGES;
+export const OWN_KEY_PROVIDERS = WORKSPACE_AI_PROVIDERS;
+export type OwnKeyProvider = WorkspaceAiProvider;
+export const isOwnKeyProvider = isWorkspaceAiProvider;
 
 export const OWN_KEY_PROVIDER_COPY: Readonly<
   Record<OwnKeyProvider, { name: TranslationKey; line: TranslationKey; placeholder: string }>

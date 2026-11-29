@@ -1,13 +1,16 @@
 import { z } from "@hono/zod-openapi";
 import { VAULT_ENTRY_KINDS, VAULT_KINDS } from "@shared/vault-kinds.ts";
+import { VaultOverviewEntry, VaultOverviewQuery } from "@shared/vault-overview.ts";
 import { actorOf } from "../../audit/actor.ts";
 import { AuditAction } from "../../audit/types.ts";
+import { can, principalHolds } from "../../rbac/index.ts";
 import {
   createVaultItem,
   deleteVaultItem,
   getVaultItem,
   importVaultLogins,
   listVaultItems,
+  listVaultOverview,
   normalizeItemName,
   parseKindValue,
   revealVaultItem,
@@ -271,6 +274,64 @@ async function withViewer<T>(
 function actor(scope: OperationScope) {
   return scope.principal ? actorOf(scope.principal) : null;
 }
+
+export const vaultOverviewOperation = defineOperation<
+  z.infer<typeof VaultOverviewQuery>,
+  { items: VaultOverviewEntry[] }
+>({
+  id: "vault.overview",
+  summary: "List visible secret metadata across workspace and personal stores",
+  permission: null,
+  effect: "read",
+  async handler(scope, filter) {
+    const principal = scope.principal;
+    if (!principal) return reject.unauthorized();
+    const granted = new Set<string>();
+    const decision = await can(scope.db, {
+      tenant_id: scope.tenant_id,
+      principal,
+      permission: "vault:read",
+    });
+    if (decision.source === "credential_ceiling" && !decision.allow)
+      return reject.forbidden("The credential does not grant vault access.");
+    if (decision.allow) {
+      granted.add("vault:read");
+      if (
+        principal.kind === "user" &&
+        (!filter.scope || filter.scope === "person") &&
+        (!filter.source || filter.source === "device")
+      ) {
+        if (await principalHolds(scope.db, principal, "device:read")) granted.add("device:read");
+      }
+      if (filter.scope !== "person") {
+        for (const permission of [
+          "connection:read",
+          "settings:read",
+          "settings:read:global",
+          "chat_workspace:read",
+        ]) {
+          if (await principalHolds(scope.db, principal, permission)) granted.add(permission);
+        }
+      }
+    }
+    const viewer = {
+      user_id: principal.kind === "user" ? principal.id : null,
+      permissions: granted,
+    };
+    return { items: await listVaultOverview(scope.db, scope.tenant_id, viewer, filter) };
+  },
+  http: {
+    method: "get",
+    path: "/v1/vault/overview",
+    tags: TAGS,
+    query: z.object(VaultOverviewQuery.shape),
+    response: z
+      .object({ items: z.array(z.object(VaultOverviewEntry.shape).openapi("VaultOverviewEntry")) })
+      .openapi("VaultOverview"),
+    toInput: ({ query }) => query as z.infer<typeof VaultOverviewQuery>,
+    toBody: (result) => result,
+  },
+});
 
 export const listVaultItemsOperation = defineOperation<
   z.infer<typeof VaultListQuery>,

@@ -1,4 +1,9 @@
-import { readLlmSetting, transcriptionKeyOwner, transcriptionSpendAllows } from "../llm/index.ts";
+import {
+  readLlmSetting,
+  transcriptionAssignment,
+  transcriptionKeyOwner,
+  transcriptionSpendAllows,
+} from "../llm/index.ts";
 import { createModelStore } from "./local/model-store.ts";
 import { createWhisperWorkerClient, defaultWhisperWorker } from "./local/whisper-client.ts";
 import { createCloudTranscriber } from "./providers/cloud.ts";
@@ -21,6 +26,7 @@ function createDefaultSpeechService(): SpeechService {
       model: readLlmSetting("TRANSCRIPTION_MODEL", tenantId),
       primaryProvider: readLlmSetting("LLM_PROVIDER", tenantId) ?? "",
     }),
+    assignment: transcriptionAssignment,
     keyOwner: (id, tenantId) => transcriptionKeyOwner(id, tenantId),
     spendAllows: (tenantId) => transcriptionSpendAllows(tenantId),
     ledger: transcriptionLedger,

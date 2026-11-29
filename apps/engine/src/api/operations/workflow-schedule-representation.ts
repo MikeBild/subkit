@@ -1,6 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import { AUTHORITY_REFUSAL_CODES } from "@shared/authority-refusal.ts";
-import { COST_PROJECTION_BASES, COST_PROJECTION_STATES } from "../../scheduler/index.ts";
+import {
+  COST_PROJECTION_BASES,
+  COST_PROJECTION_STATES,
+  COST_RATE_BASES,
+} from "@shared/llm-cost.ts";
 
 const ScheduleAdmissionHold = z
   .object({
@@ -61,7 +65,7 @@ export const ScheduleCostProjectionSchema = z
     unpriced_models: z
       .array(z.string())
       .describe("Models in the sampled runs without a price; the estimate leaves them out."),
-    rates_basis: z.literal("current"),
+    rates_basis: z.enum(COST_RATE_BASES),
   })
   .describe(
     "Projected model cost a month: the average priced model cost per finished run times runs a month. Prices are the current model rates.",

@@ -10,7 +10,7 @@ import {
   signBrowserSession,
 } from "../../auth/browser-session.ts";
 import { generateAccessToken } from "../../auth/oauth/tokens.ts";
-import { _resetConfigForTests, getConfig, loadConfig } from "../../config/loader.ts";
+import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
 import type { Config } from "../../config/schema.ts";
 import type { Db } from "../../db/client.ts";
 import {
@@ -27,19 +27,8 @@ import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { claimOperatorTenantIfUnassigned } from "../../rbac/operator.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { configureHostedPolicyForTests } from "../../test-helpers/hosted-policy.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { buildDefaultRegistry, createApp } from "../server.ts";
-
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-http-test-"));
-  await loadConfig({
-    env: { DATABASE_URL: "postgres://placeholder/http-test", NODE_ENV: "test" },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
 
 export { _resetConfigForTests };
 
@@ -51,7 +40,10 @@ export async function loadAuthProvidersForTest(
   const dir = mkdtempSync(join(tmpdir(), "subkit-auth-providers-test-"));
   const file = join(dir, "subkit.config.json");
   const enable_signup = opts.enableSignup ?? true;
-  await writeFile(file, JSON.stringify({ auth: { providers, enable_signup } }));
+  await writeFile(
+    file,
+    JSON.stringify({ auth: { providers, enable_signup }, llm: { provider: "mock" } }),
+  );
   await loadConfig({
     env: { DATABASE_URL: databaseUrl, NODE_ENV: "test" },
     configPathOverride: file,
@@ -112,7 +104,7 @@ export async function createHttpTestServer(
   label: string,
   opts?: CreateHttpTestServerOptions,
 ): Promise<HttpTestServer> {
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   const testDb = await createTestDb(`http-${label}`);
 
   let ownerIdentityId: string | undefined;

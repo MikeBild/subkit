@@ -11,7 +11,8 @@ import {
   SelfServiceIdentityError,
 } from "../identity/index.ts";
 import { log } from "../logging/index.ts";
-import { EMBEDDING_MODEL, embedChunkTextsPaced } from "./local-provider.ts";
+import { workspaceEmbedder } from "./adapters/workspace-provider.ts";
+import { EMBEDDING_MODEL, type embedChunkTextsPaced } from "./local-provider.ts";
 
 function extractMessageText(content: unknown): string {
   if (typeof content === "string") return content;
@@ -70,6 +71,7 @@ async function backfillKnowledge(
   opts: ScopedBackfillOptions,
   budget: BatchBudget,
   embed: typeof embedChunkTextsPaced,
+  embeddingModel: string,
 ): Promise<BackfillResult> {
   let scanned = 0;
   let embedded = 0;
@@ -85,7 +87,10 @@ async function backfillKnowledge(
         .from(knowledgeChunks)
         .where(
           and(
-            isNull(knowledgeChunks.embedding),
+            or(
+              isNull(knowledgeChunks.embedding),
+              sql`${knowledgeChunks.embedding_model} IS DISTINCT FROM ${embeddingModel}`,
+            ),
             eq(knowledgeChunks.tenant_id, opts.tenant_id),
             opts.knowledge_source_id
               ? eq(knowledgeChunks.knowledge_source_id, opts.knowledge_source_id)
@@ -107,12 +112,15 @@ async function backfillKnowledge(
         if (!vec || !row) continue;
         const updated = await tx
           .update(knowledgeChunks)
-          .set({ embedding: vec, embedding_model: EMBEDDING_MODEL })
+          .set({ embedding: vec, embedding_model: embeddingModel })
           .where(
             and(
               eq(knowledgeChunks.tenant_id, opts.tenant_id),
               eq(knowledgeChunks.id, row.id),
-              isNull(knowledgeChunks.embedding),
+              or(
+                isNull(knowledgeChunks.embedding),
+                sql`${knowledgeChunks.embedding_model} IS DISTINCT FROM ${embeddingModel}`,
+              ),
             ),
           )
           .returning({ id: knowledgeChunks.id });
@@ -128,6 +136,7 @@ async function backfillDocs(
   opts: ScopedBackfillOptions,
   budget: BatchBudget,
   embed: typeof embedChunkTextsPaced,
+  embeddingModel: string,
 ): Promise<BackfillResult> {
   let scanned = 0;
   let embedded = 0;
@@ -143,7 +152,10 @@ async function backfillDocs(
         .from(connectorDocumentChunks)
         .where(
           and(
-            isNull(connectorDocumentChunks.embedding),
+            or(
+              isNull(connectorDocumentChunks.embedding),
+              sql`${connectorDocumentChunks.embedding_model} IS DISTINCT FROM ${embeddingModel}`,
+            ),
             eq(connectorDocumentChunks.tenant_id, opts.tenant_id),
             opts.connector_id
               ? eq(connectorDocumentChunks.connector_id, opts.connector_id)
@@ -165,12 +177,15 @@ async function backfillDocs(
         if (!vec || !row) continue;
         const updated = await tx
           .update(connectorDocumentChunks)
-          .set({ embedding: vec, embedding_model: EMBEDDING_MODEL })
+          .set({ embedding: vec, embedding_model: embeddingModel })
           .where(
             and(
               eq(connectorDocumentChunks.tenant_id, opts.tenant_id),
               eq(connectorDocumentChunks.id, row.id),
-              isNull(connectorDocumentChunks.embedding),
+              or(
+                isNull(connectorDocumentChunks.embedding),
+                sql`${connectorDocumentChunks.embedding_model} IS DISTINCT FROM ${embeddingModel}`,
+              ),
             ),
           )
           .returning({ id: connectorDocumentChunks.id });
@@ -186,6 +201,7 @@ async function backfillConversationTopics(
   opts: ScopedBackfillOptions,
   budget: BatchBudget,
   embed: typeof embedChunkTextsPaced,
+  embeddingModel: string,
 ): Promise<BackfillResult> {
   let scanned = 0;
   let embedded = 0;
@@ -201,7 +217,10 @@ async function backfillConversationTopics(
         .from(conversations)
         .where(
           and(
-            isNull(conversations.topic_embedding),
+            or(
+              isNull(conversations.topic_embedding),
+              sql`${conversations.topic_embedding_model} IS DISTINCT FROM ${embeddingModel}`,
+            ),
             eq(conversations.tenant_id, opts.tenant_id),
             sql`EXISTS (SELECT 1 FROM ${conversationMessages} WHERE ${conversationMessages.tenant_id} = ${conversations.tenant_id} AND ${conversationMessages.conversation_id} = ${conversations.id} AND ${conversationMessages.role} = 'user')`,
           ),
@@ -238,12 +257,15 @@ async function backfillConversationTopics(
         if (!vec || !row) continue;
         const updated = await tx
           .update(conversations)
-          .set({ topic_embedding: vec, topic_embedding_model: EMBEDDING_MODEL })
+          .set({ topic_embedding: vec, topic_embedding_model: embeddingModel })
           .where(
             and(
               eq(conversations.tenant_id, opts.tenant_id),
               eq(conversations.id, row.id),
-              isNull(conversations.topic_embedding),
+              or(
+                isNull(conversations.topic_embedding),
+                sql`${conversations.topic_embedding_model} IS DISTINCT FROM ${embeddingModel}`,
+              ),
             ),
           )
           .returning({ id: conversations.id });
@@ -262,7 +284,6 @@ export async function backfillEmbeddings(
   const db = exec ?? getDb();
   if ((opts.knowledge_source_id || opts.connector_id) && !opts.tenant_id)
     throw new Error("embedding_backfill_tenant_required");
-  const embed = dependencies.embed ?? embedChunkTextsPaced;
   const cap = opts.maxBatches ?? Number.POSITIVE_INFINITY;
   const budgets = {
     knowledge: { remaining: cap },
@@ -276,12 +297,16 @@ export async function backfillEmbeddings(
     withTenantWork(tenantId, async () => {
       await assertTenantActive(tenantId, db);
       const scoped = { ...opts, tenant_id: tenantId };
+      const configured = dependencies.embed ? null : await workspaceEmbedder(db, tenantId);
+      if (configured && !(await configured.available())) return;
+      const embed = dependencies.embed ?? configured!.embed;
+      const embeddingModel = configured?.model ?? EMBEDDING_MODEL;
       for (const [run, budget, result] of [
         [backfillKnowledge, budgets.knowledge, knowledge],
         [backfillDocs, budgets.docs, docs],
         [backfillConversationTopics, budgets.conversations, convTopics],
       ] as const) {
-        const batch = await run(db, scoped, budget, embed);
+        const batch = await run(db, scoped, budget, embed, embeddingModel);
         result.scanned += batch.scanned;
         result.embedded += batch.embedded;
       }

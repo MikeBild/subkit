@@ -6,7 +6,8 @@ import type { DecryptedCredential } from "../../credentials/index.ts";
 import type { Executor } from "../../db/index.ts";
 import { type EnvKey, readEnv } from "../../env.ts";
 import { logger } from "../../logging/index.ts";
-import { type McpConnectorRow, McpPreflightError, type McpStdioRow } from "./registry.ts";
+import { McpPreflightError } from "./errors.ts";
+import type { McpConnectorRow, McpStdioRow } from "./registry.ts";
 import { type StdioLimits, stdioGate, stdioLimits } from "./stdio-host.ts";
 import { type StdioCommandDisplay, stdioCommandDisplay } from "./stdio-identity.ts";
 

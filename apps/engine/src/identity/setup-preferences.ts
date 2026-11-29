@@ -1,6 +1,8 @@
+import { DEFAULT_QUIET_HOURS } from "@shared/quiet-hours.ts";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { AuditAction, auditAwait } from "../audit/index.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
+import { getConfig, isConfigLoaded } from "../config/index.ts";
 import type { Executor } from "../db/client.ts";
 import {
   type NotificationSchedulePreference,
@@ -22,7 +24,6 @@ export const RECOMMENDED_SETUP = {
   ask_before_writing: false,
   default_environment: "dev",
   approver: { kind: "self" },
-  notifications: { mode: "immediately" },
   critical_breakthrough: false,
 } as const;
 
@@ -51,6 +52,7 @@ export interface SetupPreferences {
   default_environment: SetupEnvironment;
   approver: SetupApprover;
   notifications: NotificationSchedulePreference;
+  recommendedNotifications: NotificationSchedulePreference;
   timezone: string | null;
   critical_breakthrough: boolean;
   first_job: string | null;
@@ -88,7 +90,21 @@ function approverOf(row: UserSetupPreferencesRow | undefined): SetupApprover | n
   };
 }
 
-export function setupFromRow(row: UserSetupPreferencesRow | undefined): SetupPreferences {
+function defaultSchedule(tenantId: string): NotificationSchedulePreference {
+  const config = isConfigLoaded() ? getConfig() : undefined;
+  const overlay = config?.tenants[tenantId]?.notifications?.push;
+  const global = config?.notifications.push;
+  const start = overlay?.quietHoursStart ?? global?.quietHoursStart ?? DEFAULT_QUIET_HOURS.start;
+  const end = overlay?.quietHoursEnd ?? global?.quietHoursEnd ?? DEFAULT_QUIET_HOURS.end;
+  if (!start || !end || start === end) return { mode: "immediately" };
+  return { mode: "working_hours", from: end, to: start, days: [1, 2, 3, 4, 5, 6, 7] };
+}
+
+function setupFromRow(
+  row: UserSetupPreferencesRow | undefined,
+  tenantId: string,
+): SetupPreferences {
+  const recommendedNotifications = defaultSchedule(tenantId);
   const approver = approverOf(row);
   const unset: SetupPreferences["unset"] = [];
   if (!row?.default_environment) unset.push("default_environment");
@@ -98,7 +114,8 @@ export function setupFromRow(row: UserSetupPreferencesRow | undefined): SetupPre
     ask_before_writing: row?.ask_before_writing ?? RECOMMENDED_SETUP.ask_before_writing,
     default_environment: row?.default_environment ?? RECOMMENDED_SETUP.default_environment,
     approver: approver ?? RECOMMENDED_SETUP.approver,
-    notifications: row?.notification_schedule ?? RECOMMENDED_SETUP.notifications,
+    notifications: row?.notification_schedule ?? recommendedNotifications,
+    recommendedNotifications,
     timezone: row?.timezone ?? null,
     critical_breakthrough: row?.critical_breakthrough ?? RECOMMENDED_SETUP.critical_breakthrough,
     first_job: row?.first_job ?? null,
@@ -130,7 +147,7 @@ export async function readSetupPreferences(
   db: Executor,
   owner: SetupOwner,
 ): Promise<SetupPreferences> {
-  return setupFromRow(await findRow(db, owner));
+  return setupFromRow(await findRow(db, owner), owner.tenant_id);
 }
 
 export async function storedAskBeforeWriting(db: Executor, owner: SetupOwner): Promise<boolean> {
@@ -198,7 +215,7 @@ export async function readPushPreference(db: Executor, owner: SetupOwner): Promi
       ? row.approver_user_id
       : null;
   return {
-    schedule: row?.notification_schedule ?? RECOMMENDED_SETUP.notifications,
+    schedule: row?.notification_schedule ?? defaultSchedule(owner.tenant_id),
     timezone:
       personal && isTimeZone(personal) ? personal : isTimeZone(workspace) ? workspace : "UTC",
     critical_breakthrough: row?.critical_breakthrough ?? false,
@@ -419,7 +436,7 @@ export async function writeSetupPreferences(
         set: { ...values, updated_at: sql`now()` },
       })
       .returning();
-    const after = setupFromRow(row);
+    const after = setupFromRow(row, owner.tenant_id);
     await auditAwait(
       {
         tenant_id: owner.tenant_id,
@@ -429,7 +446,7 @@ export async function writeSetupPreferences(
         resource_type: "user",
         resource_id: owner.user_id,
         result: "success",
-        before: audited(setupFromRow(before)),
+        before: audited(setupFromRow(before, owner.tenant_id)),
         after: audited(after),
         metadata: { source: "own_setup", fields: Object.keys(patch).sort() },
       },

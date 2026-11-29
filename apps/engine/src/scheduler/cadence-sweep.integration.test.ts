@@ -11,6 +11,7 @@ import { SKILL_CANDIDATE_ANALYZE_QUEUE } from "../queue/handlers/skill-candidate
 import { runSkillCandidateAnalysisSweep } from "../skill-candidates/scheduled/skill-candidate-analyze-runner.ts";
 import { getTestNow } from "../test-helpers/determinism/clock.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
+import { ensureTestConfig } from "../test-helpers/test-config.ts";
 import { runTenantCadenceSweep } from "./cadence-sweep.ts";
 import { SWEEP_PAGE_LIMIT } from "./sweep-cursor.ts";
 
@@ -36,6 +37,7 @@ async function seed(count: number) {
 }
 
 beforeAll(async () => {
+  await ensureTestConfig();
   fixture = await createTestDb("cadence_sweep");
   boss = await createBoss({ connectionString: fixture.url, schema: "cadence_jobs" });
 }, TEST_DB_HOOK_TIMEOUT);

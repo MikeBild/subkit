@@ -180,7 +180,7 @@ export function prepareAttemptStep(
     });
     if (!decision) return elision ? { messages: elision.messages } : {};
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};
-    if (decision.modelId && decision.modelId !== modelId) {
+    if (!env.route.targets && decision.modelId && decision.modelId !== modelId) {
       const swapped = await swapStepModel(
         env,
         attempt,

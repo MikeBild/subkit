@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ResolvedPrincipal } from "../auth/types.ts";
-import { _resetConfigForTests, loadConfig } from "../config/loader.ts";
+import { _resetConfigForTests, loadConfig, setConfigKey } from "../config/loader.ts";
 import { secretNames } from "../credentials/connections/index.ts";
 import {
   connectors,
@@ -127,6 +127,7 @@ export function useAttentionTenant(): void {
       env: { DATABASE_URL: testDb.url, NODE_ENV: "test" },
       configPathOverride: configPath,
     });
+    await setConfigKey("llm.provider", "mock");
     resetMetricsRegistryForTests();
 
     const [tenant] = await db

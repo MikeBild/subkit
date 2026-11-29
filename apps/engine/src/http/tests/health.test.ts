@@ -70,6 +70,7 @@ describe("GET /ready", () => {
       service: "subkit",
       version: expect.any(String),
       checks: { lifecycle: "pass", database: "pass", schema: "pass" },
+      llm: expect.stringMatching(/^(ok|unconfigured|ambiguous|mock)$/),
       failing: [],
     });
   });
@@ -85,6 +86,7 @@ describe("GET /ready", () => {
       service: "subkit",
       version: expect.any(String),
       checks: { lifecycle: "pass", database: "fail", schema: "pass" },
+      llm: expect.stringMatching(/^(ok|unconfigured|ambiguous|mock)$/),
       failing: ["database"],
     });
   });
@@ -102,6 +104,7 @@ describe("GET /ready", () => {
         service: "subkit",
         version: expect.any(String),
         checks: { lifecycle: "fail", database: "pass", schema: "pass" },
+        llm: expect.stringMatching(/^(ok|unconfigured|ambiguous|mock)$/),
         failing: ["lifecycle"],
       });
     } finally {

@@ -4,6 +4,11 @@ export const settingsAiEn = {
     "The provider supplies the AI. It bills you for the use, not SubKit.",
   "settings.ai.provider.later": "You can switch at any time later.",
   "settings.ai.provider.selected": "Selected",
+  "settings.ai.provider.switch": "Switch",
+  "settings.ai.testResponsesEnabled": "AI test mode is active. SubKit replies with sample text.",
+  "settings.ai.testResponsesBlocked":
+    "AI test mode is selected. Test responses are blocked here. Choose an AI provider for this workspace.",
+  "settings.ai.provider.storedKey": "A key for {provider} is already stored.",
   "settings.ai.provider.openai": "OpenAI",
   "settings.ai.provider.openai.line": "The company behind ChatGPT. A good start for most people.",
   "settings.ai.provider.anthropic": "Anthropic",
@@ -23,11 +28,10 @@ export const settingsAiEn = {
   "settings.ai.provider.ai_gateway": "AI gateway",
   "settings.ai.provider.ai_gateway.line":
     "One collection point for many providers with one access. Usually your IT sets it up.",
-  "settings.ai.provider.mock": "Test mode without real AI",
+  "settings.ai.provider.mock": "AI test mode",
   "settings.ai.provider.mock.line":
-    "Answers with sample texts and costs nothing. For trying out, not for real work.",
-  "settings.ai.provider.mockHint":
-    "In test mode every answer is made up. Workflows that need the AI then deliver no real results.",
+    "SubKit simulates AI responses with sample text. There are no model charges.",
+  "settings.ai.provider.mockHint": "Choose an AI provider to use a model for chat and workflows.",
   "settings.ai.provider.itHint":
     "For this provider you need a few details from your IT. We ask for them right below.",
   "settings.ai.azure.resource": "Resource name",
@@ -90,7 +94,7 @@ export const settingsAiEn = {
   "settings.ai.key.readOnly": "Stored (only administrators can replace it)",
   "settings.ai.key.mock": "In test mode you need no key.",
   "settings.ai.key.elsewhere":
-    "This provider signs in with details from your IT. You find them under all settings of this area.",
+    "This provider signs in with details from your IT. You can find them under “Advanced settings”.",
 } as const;
 
 export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
@@ -99,6 +103,12 @@ export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
     "Der Anbieter liefert die KI. Er stellt dir die Nutzung in Rechnung, nicht SubKit.",
   "settings.ai.provider.later": "Du kannst später jederzeit wechseln.",
   "settings.ai.provider.selected": "Ausgewählt",
+  "settings.ai.provider.switch": "Umstellen",
+  "settings.ai.testResponsesEnabled":
+    "Der KI-Testmodus ist aktiv. SubKit antwortet mit Beispieltexten.",
+  "settings.ai.testResponsesBlocked":
+    "Der KI-Testmodus ist ausgewählt. Testantworten sind hier gesperrt. Wähle einen KI-Anbieter für diesen Arbeitsbereich.",
+  "settings.ai.provider.storedKey": "Für {provider} ist bereits ein Schlüssel hinterlegt.",
   "settings.ai.provider.openai": "OpenAI",
   "settings.ai.provider.openai.line": "Die Firma hinter ChatGPT. Ein guter Start für die meisten.",
   "settings.ai.provider.anthropic": "Anthropic",
@@ -118,11 +128,11 @@ export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
   "settings.ai.provider.ai_gateway": "KI-Gateway",
   "settings.ai.provider.ai_gateway.line":
     "Eine Sammelstelle für viele Anbieter mit einem Zugang. Meist richtet sie deine IT ein.",
-  "settings.ai.provider.mock": "Testmodus ohne echte KI",
+  "settings.ai.provider.mock": "KI-Testmodus",
   "settings.ai.provider.mock.line":
-    "Antwortet mit Beispieltexten und kostet nichts. Zum Ausprobieren, nicht für echte Arbeit.",
+    "SubKit simuliert KI-Antworten mit Beispieltexten. Dafür fallen keine Modellkosten an.",
   "settings.ai.provider.mockHint":
-    "Im Testmodus sind alle Antworten erfunden. Workflows, die die KI brauchen, liefern dann keine echten Ergebnisse.",
+    "Wähle einen KI-Anbieter, wenn Chat und Workflows mit einem KI-Modell arbeiten sollen.",
   "settings.ai.provider.itHint":
     "Für diesen Anbieter brauchst du ein paar Angaben von deiner IT. Wir fragen sie gleich ab.",
   "settings.ai.azure.resource": "Name der Ressource",
@@ -187,5 +197,5 @@ export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
   "settings.ai.key.readOnly": "Hinterlegt (nur Administratoren können ihn ersetzen)",
   "settings.ai.key.mock": "Im Testmodus brauchst du keinen Schlüssel.",
   "settings.ai.key.elsewhere":
-    "Dieser Anbieter meldet sich mit Angaben deiner IT an. Du findest sie unter allen Einstellungen dieses Bereichs.",
+    "Dieser Anbieter meldet sich mit Angaben deiner IT an. Du findest sie unter „Erweiterte Einstellungen“.",
 };

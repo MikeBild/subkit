@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { PlaybookPlanSchema } from "../conversations/public/authoring.ts";
+import { PlaybookPlanSchema } from "../conversations/types.ts";
 import { WorkflowEffectManifestSchema } from "../workflows/effect-manifest.ts";
 import { TASK_RUN_FAILURE_CODES } from "./core/failure-codes.ts";
 

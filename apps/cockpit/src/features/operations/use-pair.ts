@@ -12,12 +12,21 @@ export function usePairVisibility(enabled: boolean, chosen = false): PairVisibil
   return pairVisibility(policy.isError ? null : policy.data, chosen);
 }
 
-export function usePairApprovals(workflowId: string, enabled: boolean) {
+export function usePairApprovals(
+  workflowId: string,
+  enabled: boolean,
+  watch?: { requestId: string; interval: number },
+) {
   const client = useQueryClient();
   const list = useQuery({
     queryKey: pairKeys.list(workflowId),
     enabled,
     retry: false,
+    refetchInterval: ({ state }) => {
+      if (!watch) return false;
+      const request = state.data?.items.find((item) => item.id === watch.requestId);
+      return request && request.state !== "pending" ? false : watch.interval;
+    },
     queryFn: () =>
       apiCall("get", "/v1/workflows/{id}/pair-approvals", { path: { id: workflowId } }),
   });
@@ -46,6 +55,7 @@ export function usePairApprovals(workflowId: string, enabled: boolean) {
     items: list.isError ? [] : (list.data?.items ?? []),
     loading: enabled && list.isPending,
     failed: list.isError,
+    refresh: list.refetch,
     act: (requestId: string, action: PairAction) => act.mutate({ requestId, action }),
     pending: act.isPending ? (act.variables?.action ?? null) : null,
     error: act.error,

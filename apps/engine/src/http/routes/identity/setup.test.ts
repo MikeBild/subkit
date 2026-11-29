@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { AuditAction } from "../../../audit/types.ts";
+import { setConfigKey } from "../../../config/index.ts";
 import {
   auditLog,
   tenants,
@@ -9,23 +10,21 @@ import {
   users,
 } from "../../../db/schema/index.ts";
 import { createInvitedUser } from "../../../identity/provisioning.ts";
-import { issueApiKey } from "../../../identity/service.ts";
-import { activeApprover, linkJoinedApprover } from "../../../identity/setup-preferences.ts";
+import {
+  activeApprover,
+  linkJoinedApprover,
+  readPushPreference,
+} from "../../../identity/setup-preferences.ts";
 import { builtinRoleId } from "../../../rbac/roles.ts";
-import { ctx, login, setupBrowserMemberships } from "../../tests/memberships-fixtures.ts";
+import {
+  ctx,
+  browserHeaders as headers,
+  login,
+  setupBrowserMemberships,
+} from "../../tests/memberships-fixtures.ts";
+import { memberKey } from "../../tests/setup-member-fixtures.ts";
 
 setupBrowserMemberships();
-
-type Session = Awaited<ReturnType<typeof login>>;
-
-function headers(session: Session) {
-  return {
-    cookie: session.cookie,
-    "x-subkit-tenant": session.payload.tenant_id,
-    "x-subkit-csrf": session.csrf,
-    "content-type": "application/json",
-  };
-}
 
 async function getSetup(auth: Record<string, string>) {
   const response = await fetch(`${ctx.baseUrl}/v1/identity/me/setup`, { headers: auth });
@@ -50,32 +49,6 @@ async function memberOf(tenant_id: string, label: string) {
   return member;
 }
 
-async function memberKey(tenant_id: string, label: string) {
-  const [member] = await ctx.db
-    .insert(users)
-    .values({
-      tenant_id,
-      email: `${label}@example.test`,
-      role_id: await builtinRoleId(ctx.db, "member"),
-    })
-    .returning();
-  if (!member) throw new Error("member missing");
-  const key = await issueApiKey(
-    {
-      issuer: { kind: "system" },
-      tenant_id,
-      owner_kind: "user",
-      owner_id: member.id,
-      actor_id: null,
-    },
-    ctx.db,
-  );
-  return {
-    member,
-    auth: { authorization: `Bearer ${key.plaintext}`, "content-type": "application/json" },
-  };
-}
-
 describe("setup choices of the signed-in person", () => {
   test("an untouched setup answers with the recommended values and names them as unset", async () => {
     const owner = await login("setup-fresh");
@@ -85,7 +58,12 @@ describe("setup choices of the signed-in person", () => {
       ask_before_writing: false,
       default_environment: "dev",
       approver: { kind: "self" },
-      notifications: { mode: "immediately" },
+      notifications: {
+        mode: "working_hours",
+        from: "07:00",
+        to: "22:00",
+        days: [1, 2, 3, 4, 5, 6, 7],
+      },
       timezone: null,
       critical_breakthrough: false,
       first_job: null,
@@ -96,12 +74,69 @@ describe("setup choices of the signed-in person", () => {
         ask_before_writing: false,
         default_environment: "dev",
         approver: { kind: "self" },
-        notifications: { mode: "immediately" },
+        notifications: {
+          mode: "working_hours",
+          from: "07:00",
+          to: "22:00",
+          days: [1, 2, 3, 4, 5, 6, 7],
+        },
         critical_breakthrough: false,
       },
       spend: { limit_usd: 50, can_change: true },
       updated_at: null,
     });
+  });
+
+  test("workspace quiet hours reach both setup and delivery until the person overrides them", async () => {
+    const owner = await login("setup-default-hours");
+    const tenantId = owner.payload.tenant_id;
+    const auth = headers(owner);
+    const person = { tenant_id: tenantId, user_id: owner.payload.user_id };
+    await setConfigKey("notifications.push.quietHoursStart", "12:30", { tenantId });
+    await setConfigKey("notifications.push.quietHoursEnd", "14:30", { tenantId });
+    const inherited = {
+      mode: "working_hours" as const,
+      from: "14:30",
+      to: "12:30",
+      days: [1, 2, 3, 4, 5, 6, 7],
+    };
+    expect((await getSetup(auth)).body).toMatchObject({
+      notifications: inherited,
+      recommended: { notifications: inherited },
+    });
+    expect((await readPushPreference(ctx.db, person)).schedule).toEqual(inherited);
+    expect(
+      (await putSetup(auth, { notifications: { mode: "daily_digest", at: "09:15" } })).status,
+    ).toBe(200);
+    await setConfigKey("notifications.push.quietHoursEnd", "", { tenantId });
+    expect((await getSetup(auth)).body).toMatchObject({
+      notifications: { mode: "daily_digest", at: "09:15" },
+      recommended: { notifications: { mode: "immediately" } },
+    });
+    expect((await readPushPreference(ctx.db, person)).schedule).toEqual({
+      mode: "daily_digest",
+      at: "09:15",
+    });
+  });
+
+  test("an end user saves a first task without changing the owner's setup or workspace budget", async () => {
+    const owner = await login("setup-first-task");
+    const { auth } = await memberKey(owner.payload.tenant_id, "first-task-end-user", "enduser");
+    const choice = {
+      first_job: "tickets",
+      services: ["jira", "github"],
+      default_environment: "dev",
+      approver: { kind: "self" },
+      notifications: { mode: "immediately" },
+    };
+    expect((await putSetup(auth, choice)).status).toBe(200);
+    expect((await getSetup(auth)).body).toMatchObject({
+      first_job: "tickets",
+      unset: [],
+      spend: { can_change: false },
+    });
+    expect((await getSetup(headers(owner))).body.first_job).toBeNull();
+    expect((await putSetup(auth, { monthly_spend_usd: 200 })).status).toBe(403);
   });
 
   test("a hosted workspace sets its own AI budget in setup", async () => {

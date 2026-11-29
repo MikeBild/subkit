@@ -1,5 +1,6 @@
 export * from "./accounting/index.ts";
 export { cacheReadReported } from "./core/cache-reporting.ts";
+export { runNoticeDue } from "./core/spend-budget.ts";
 export {
   TranscriptionDispatchError,
   type TranscriptionFailureOutcome,
@@ -11,6 +12,7 @@ export {
   settledAudioSeconds,
 } from "./core/transcription-reservation.ts";
 export * from "./errors.ts";
+export { LlmAccessMissing } from "./errors.ts";
 export { runExtractFlow } from "./flows/extract.ts";
 export { runGenerateFlow } from "./flows/generate.ts";
 export type { PatchProposal } from "./flows/repair.ts";
@@ -34,6 +36,21 @@ export {
   MODEL_PRICE_CATALOG_CURRENCY,
 } from "./model-price-catalog.ts";
 export {
+  bindAiConnectionToWorkspaceCredential,
+  createAiConnection,
+  deleteAiConnection,
+  listAiConnections,
+  readAiConnectionForRuntime,
+  updateAiConnection,
+} from "./persistence/connections.ts";
+export {
+  connectionCacheSavings,
+  connectionCostAmount,
+  connectionCostKey,
+  recordedGroupCost,
+} from "./persistence/recorded-cost.ts";
+export { readAiRoleRoutes, replaceAiRoleRoute } from "./persistence/role-routes.ts";
+export {
   priorTranscription,
   reconcileTranscription,
   releaseTranscription,
@@ -53,12 +70,35 @@ export {
   type PricedTokens,
   type PriceSource,
   priceCalls,
+  type RecordedConnectionCost,
   type SourcedModelPrice,
 } from "./pricing.ts";
 export * from "./provider-errors.ts";
+export { chatHistoryWithoutTools } from "./runtime/cache-blocks.ts";
+export { testConnectionCapabilities } from "./runtime/connection-capability-test.ts";
+export {
+  AiConnectionKeyRejected,
+  AiConnectionModelSelectionRequired,
+  AiConnectionProbeFailed,
+  connectionModel,
+  createVerifiedAiConnection,
+  loadConnectionLanguageModel,
+} from "./runtime/connection-model.ts";
+export {
+  listAiConnectionModels,
+  testAiConnectionReplacementKey,
+} from "./runtime/connection-model-catalog.ts";
+export {
+  ConnectionModelId,
+  parseConnectionModelCatalog,
+  readModelList,
+} from "./runtime/connection-model-response.ts";
+export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connection-pricing.ts";
 export * from "./runtime/context-assembler.ts";
 export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
+export { namedModelRoute } from "./runtime/role-route.ts";
+export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
 export * from "./runtime/transcription.ts";
 export * from "./runtime/workspace-access.ts";
 export * from "./runtime-context.ts";

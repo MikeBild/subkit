@@ -1,4 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _resetConfigForTests, loadConfig, setConfigKey } from "../config/loader.ts";
 import {
   connectors,
   executionSteps,
@@ -30,6 +34,12 @@ let workflow_id: string;
 beforeAll(async () => {
   testDb = await createTestDb("operator_digest");
   const db = testDb.db;
+  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-operator-digest-"));
+  await loadConfig({
+    env: { DATABASE_URL: testDb.url, NODE_ENV: "test" },
+    configPathOverride: join(dir, "subkit.config.json"),
+  });
+  await setConfigKey("llm.provider", "mock");
 
   tenant_id = (await seedTenant(db, { slug: "t-digest", display_name: "Digest" })).id;
 
@@ -128,6 +138,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  _resetConfigForTests();
   await testDb.cleanup();
 });
 

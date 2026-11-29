@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
+import { _resetConfigForTests, loadConfig, setConfigKey } from "../../config/loader.ts";
 import {
   connectorDocumentChunks,
   connectorDocuments,
@@ -10,7 +10,6 @@ import {
   tenants,
 } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
-import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { resetMockProvider } from "../mock-provider.ts";
 
 export interface LlmTestCtx {
@@ -28,7 +27,6 @@ export interface LlmTestCtx {
 }
 
 export async function createLlmTestCtx(label: string): Promise<LlmTestCtx> {
-  testEnv.LLM_PROVIDER = "mock";
   resetMockProvider();
   const testDb = await createTestDb(`llm_${label}`);
 
@@ -38,6 +36,7 @@ export async function createLlmTestCtx(label: string): Promise<LlmTestCtx> {
     env: { DATABASE_URL: "postgres://x", NODE_ENV: "test" },
     configPathOverride: join(configDir, "subkit.config.json"),
   });
+  await setConfigKey("llm.provider", "mock");
 
   const [tenant] = await testDb.db
     .insert(tenants)

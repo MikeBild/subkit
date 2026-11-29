@@ -233,4 +233,4 @@ export function readModelList(response: Response): Promise<unknown> {
 export type AiConnectionModelsResult =
   | { status: "ok"; models: string[]; details?: ModelDetails }
   | { status: "policy_refused"; reason: string }
-  | { status: "missing" | "model_missing" | "unsupported" | "unreachable" };
+  | { status: "missing" | "model_missing" | "unsupported" | "unreachable" | "key_rejected" };

@@ -56,6 +56,7 @@ export function recordFailedUsage(
   actor: ActorFields,
   failure: {
     model: string;
+    connection_id?: string | undefined;
     prompt_tokens: number;
     result: "error" | "key_rejected" | "quota_exhausted";
     error: string;
@@ -66,6 +67,7 @@ export function recordFailedUsage(
       tenant_id: p.tenant_id,
       flow: "converse",
       model: failure.model,
+      connection_id: failure.connection_id,
       prompt_tokens: failure.prompt_tokens,
       completion_tokens: 0,
       latency_ms: 0,

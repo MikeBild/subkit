@@ -21,6 +21,7 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-10 px-4 py-2",
+        choice: "h-auto w-full justify-start whitespace-normal p-4 text-left",
         xs: "h-6 gap-1 px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
         sm: "h-10 gap-1.5 px-3 text-xs",
         lg: "h-10 px-8",

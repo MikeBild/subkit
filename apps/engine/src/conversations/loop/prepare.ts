@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { conversations } from "../../db/schema/index.ts";
 import { engineClientActorType, monthlyUsage } from "../../llm/accounting/index.ts";
-import { resolveModelRoute } from "../../llm/runtime/invoke.ts";
+import { namedModelRoute, resolveModelRoute } from "../../llm/index.ts";
 import type { StepRouterSignals } from "../../llm/runtime/step-router.ts";
 import { engineUrlFromConfig } from "../../llm/runtime-context.ts";
 import { log, logger } from "../../logging/index.ts";
@@ -162,8 +162,14 @@ export async function openTurn(
     ...(p.elicitationBridge ? { elicitationBridge: p.elicitationBridge } : {}),
   };
 
-  const route = await resolveModelRoute(p.tenant_id, p.db);
-  const seedModel = p.model_override ?? route.primary;
+  const role = taskRun
+    ? "background"
+    : detectedIntent.startNewWorkflow || hasInProgressWorkflowDraft(state.draft)
+      ? "authoring"
+      : "chat";
+  const assigned = await namedModelRoute(p.db, p.tenant_id, role);
+  const route = assigned ?? (await resolveModelRoute(p.tenant_id, p.db));
+  const seedModel = assigned ? assigned.primary : (p.model_override ?? route.primary);
 
   const stepRouterSignals: StepRouterSignals = {
     hadRepairThisTurn: false,

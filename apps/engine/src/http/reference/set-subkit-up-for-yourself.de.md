@@ -1,44 +1,38 @@
 ---
 slug: set-subkit-up-for-yourself
 title: SubKit auf dich einstellen
-summary: Beantworte fünf Fragen und lege fest, wie SubKit für dich arbeitet.
+summary: Wähle deine erste Aufgabe und passe deine persönlichen Einstellungen an.
 section: work
 order: 13
 audience: public
 ---
 ## SubKit auf dich einstellen
 
-Dieses Kapitel ist für alle, die zum ersten Mal ins Cockpit kommen oder ihre Voreinstellungen ändern wollen.
-Danach hast du den Schritt „So arbeitet SubKit für dich“ beantwortet und weißt, was jede der fünf Antworten einstellt und wo du sie später änderst.
+Beim ersten Einstieg wählst du die Aufgabe, die SubKit dir abnehmen soll. Dafür brauchst du Ausführungsrechte für Workflows oder Schreibrechte für Einstellungen.
 
-### Was du brauchst
+1. Wähle eine Aufgabe aus den Vorschlägen oder beschreibe sie in eigenen Worten.
+2. Prüfe die Auswahl und wähle **So übernehmen**. Für eine vorgeschlagene Aufgabe merkt sich SubKit den ersten passenden Dienst, wenn du bisher keinen ausgewählt hast. Hast du Leserechte für Verbindungen, kannst du einen vorhandenen Zugang in der Testumgebung öffnen. Mit Schreibrechten kannst du bei Bedarf die passende Dienstvorlage direkt hier einrichten.
 
-- Ein Konto in einem Arbeitsbereich mit der Rolle Administrator oder Mitglied. Der Schritt erscheint nur mit dem Recht `settings:write`. Anwender sehen ihn nie.
-- Zwei Minuten Zeit. Jede Frage hat eine empfohlene Antwort.
+Für eine der sechs vorgeschlagenen Aufgaben kannst du **Erst mit Beispieldaten ausprobieren** wählen. SubKit zeigt das Ergebnis mit mitgelieferten Daten direkt in der Aufgabenwahl. Über **Entwurf im Chat öffnen** kannst du an diesem Entwurf weiterarbeiten. Ist genau diese Beispielversion für dich in der Testumgebung freigegeben, erscheint **Freigegebenes Beispiel im Test starten**. Nach dem Start öffnet sich der Chat zu diesem Lauf.
 
-### Den Schritt „So arbeitet SubKit für dich“ beantworten
+Wer Workflows anlegen und freigeben darf, kann in einem leeren Arbeitsbereich **Geprüften Entwurf speichern** wählen und die angezeigte Version für Test freigeben. Bei Vier-Augen-Freigabe aktivierst du zuerst den Entwurf und sendest dann die Freigabeanfrage. Lass den Einstieg geöffnet. Sobald die zweite Person zugestimmt hat, erscheint der Startknopf.
 
-Der Schritt erscheint einmal, nach deiner ersten Anmeldung in einem Arbeitsbereich.
+Mit **Jetzt nicht** überspringst du den Schritt. Für offene Fragen zu Umgebung, Freigeber und Benachrichtigungen übernimmt SubKit die empfohlenen Werte. Deine bisherigen Antworten gelten weiter.
 
-1. Lies die Frage und wähle eine Antwort. Was jede Antwort bewirkt, steht unter **Einstellungen** › **Einrichtung** in der Zeile „Stellt ein: …“. Die empfohlene Antwort trägt den Zusatz **empfohlen**.
-2. Wähle **Weiter**, bis alle fünf Fragen beantwortet sind.
-3. Prüfe die Zusammenfassung „Das stelle ich für dich ein“. Mit **Ändern** korrigierst du eine einzelne Antwort.
-4. Wähle **So übernehmen**.
+Auf der Übersicht zeigt **Erste Schritte** den Fortschritt deines Arbeitsbereichs. Du siehst die Schritte, für die du berechtigt bist: einen Dienst verbinden, den ersten Workflow starten und einen zweiten Kanal verbinden. Der Lauf bekommt sein Häkchen, sobald ein gespeicherter Workflow läuft oder erfolgreich abgeschlossen wurde. Eine Entwurfsprobe zählt dabei nicht.
 
-Mit **Jetzt nicht** überspringst du den Schritt. SubKit übernimmt dann die empfohlenen Einstellungen und fragt nicht noch einmal.
-
-### Die fünf Antworten und was sie einstellen
+### Deine persönlichen Einstellungen
 
 | Frage | Auswahl | Stellt ein |
 | --- | --- | --- |
-| „Was soll SubKit als Erstes für dich erledigen?“ | **Rechnungen ablegen**, **Tageszahlen per Mail**, **Woche zusammenfassen**, **Offene Tickets auflisten**, **Preisseite beobachten**, **Nach Zahlung Zugang freischalten** oder **Etwas anderes** mit eigenem Text | Den ersten Vorschlag im Chat und den ersten Punkt der „Ersten Schritte“. |
+| „Was soll SubKit dir abnehmen?“ | **Rechnungen ablegen**, **Tageszahlen per Mail**, **Woche zusammenfassen**, **Offene Tickets auflisten**, **Preisseite beobachten**, **Nach Zahlung Zugang freischalten** oder **Etwas anderes** mit eigenem Text | Den ersten Vorschlag im Chat und den Vorschlag zum ersten Workflow-Lauf auf der Übersicht. |
 | „Welche Dienste nutzt du dafür?“ | Gmail, Google Drive, Google Sheets, Slack, Jira, GitHub, Notion, HubSpot, Stripe oder **Anderer Dienst** | Welche Connectors die „Ersten Schritte“ zuerst anbieten. |
 | „Wer gibt frei, was SubKit tun darf?“ | **Ich selbst** (empfohlen), **Jemand anderes im Team** oder **Wir zu zweit: einer baut, einer gibt frei**, jeweils mit E-Mail-Adresse | Wer Freigabe-Hinweise bekommt, ob eine Einladung vorbereitet wird und, bei „Wir zu zweit“, ob jede Workflow-Freigabe zwei Personen braucht. |
 | „Wo soll Neues zuerst laufen?“ | **Erst im Test** (empfohlen) oder **Direkt im Echtbetrieb** | Die Standardumgebung für neue Workflows und Aufgaben. |
 | „Wann darf SubKit dich benachrichtigen?“ | **Sofort** (empfohlen), **Nur zu meinen Arbeitszeiten** oder **Einmal täglich als Zusammenfassung** | Benachrichtigungen und Ruhezeiten. |
 | „Wie viel darf SubKit im Monat für KI ausgeben?“ (nur Administratoren) | **20 $**, **50 $** (empfohlen), **200 $** oder **Ohne Grenze** | Das monatliche KI-Budget des Arbeitsbereichs. |
 
-Als Administratorin oder Administrator bekommst du diese sechste Frage. Das KI-Budget gilt für den ganzen Arbeitsbereich; was bei 80 % und 100 % passiert, steht in „Nutzung und Kosten im Blick“. Unter **Einstellungen** › **Einrichtung** führt diese Zeile zu **Einstellungen** › **Budget**, der einen Stelle, an der das Budget geändert wird.
+Das Budget findest du in den Einstellungen des Arbeitsbereichs. Das KI-Budget gilt für den ganzen Arbeitsbereich; was bei 80 % und 100 % passiert, steht in „Nutzung und Kosten im Blick“. Unter **Einstellungen** › **Einrichtung** führt diese Zeile zu **Einstellungen** › **Budget**, der einen Stelle, an der das Budget geändert wird.
 
 Die ersten beiden Antworten ändern nur, was dir das Cockpit zuerst vorschlägt. Sie verbinden keinen Dienst und legen keinen Workflow an. Die anderen drei ändern, wie SubKit arbeitet:
 
@@ -135,7 +129,7 @@ Gut zu wissen:
 | „Deine Einrichtung konnte nicht geladen werden“ | Wähle **Erneut versuchen**. |
 | „Gib eine gültige E-Mail-Adresse ein, zum Beispiel anna@example.com.“ | Prüfe die Adresse der Person, die freigeben soll. |
 | „Wähl mindestens einen Dienst.“ | Wähle einen Dienst oder **Anderer Dienst**. |
-| Der Schritt erscheint nicht | Du hast ihn schon beantwortet oder mit **Jetzt nicht** übersprungen, oder dir fehlt `settings:write`. Deine Antworten stehen unter **Einstellungen › Einrichtung**. |
+| Der Schritt erscheint nicht | Du hast ihn schon beantwortet oder mit **Jetzt nicht** übersprungen, oder dir fehlen sowohl `workflow:run` als auch `settings:write`. Deine Antworten stehen unter **Einstellungen › Einrichtung**. |
 | „Du hast die Höchstzahl an Notizen in Verwendung erreicht. Archiviere oder vergiss zuerst eine.“ | Archiviere oder vergiss eine Notiz, die du nicht mehr brauchst. |
 | „Der Text sieht aus, als enthielte er ein Passwort, einen Schlüssel oder ein Token. So etwas steht nie in Notizen.“ | Entferne das Passwort, den Schlüssel oder das Token aus dem Text. |
 | „Zu diesem Thema ist eine neuere Notiz in Verwendung. Archiviere oder vergiss zuerst diese.“ | Archiviere oder vergiss die neuere Notiz und versuch es dann erneut. |

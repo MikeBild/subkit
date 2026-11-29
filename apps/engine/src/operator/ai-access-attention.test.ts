@@ -2,15 +2,17 @@ import { describe, expect, test } from "bun:test";
 import { aiAttentionReason } from "./ai-access-attention.ts";
 
 const base = {
-  selfService: false,
+  mock: false,
   local: true,
   configured: () => true,
   tools: async () => true as boolean | null,
 };
 
 describe("AI access attention", () => {
-  test("a self-hosted server workspace is not asked", async () => {
-    expect(await aiAttentionReason({ ...base, local: false, configured: () => false })).toBeNull();
+  test("a self-hosted server workspace without AI access needs it", async () => {
+    expect(await aiAttentionReason({ ...base, local: false, configured: () => false })).toBe(
+      "ai_access_missing",
+    );
   });
 
   test("a self-service or local workspace without AI access needs it", async () => {
@@ -18,11 +20,14 @@ describe("AI access attention", () => {
       await aiAttentionReason({
         ...base,
         local: false,
-        selfService: true,
         configured: () => false,
       }),
     ).toBe("ai_access_missing");
     expect(await aiAttentionReason({ ...base, configured: () => false })).toBe("ai_access_missing");
+  });
+
+  test("test responses are visible even when expressly enabled", async () => {
+    expect(await aiAttentionReason({ ...base, mock: true })).toBe("ai_test_responses");
   });
 
   test("a local model server without tool calls is named, an unchecked one is not", async () => {
@@ -35,7 +40,6 @@ describe("AI access attention", () => {
       await aiAttentionReason({
         ...base,
         local: false,
-        selfService: true,
         tools: async () => false,
       }),
     ).toBeNull();

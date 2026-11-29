@@ -37,6 +37,7 @@ for (const scenario of [
         { mode: 0o755 },
       );
       const shardScript = workflow
+        .slice(workflow.indexOf("      - name: Run this shard of every test file, isolated"))
         .split("        run: |\n")[1]
         .split("      - name:")[0]
         .replace(/^ {10}/gm, "");

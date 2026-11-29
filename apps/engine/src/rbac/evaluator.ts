@@ -473,11 +473,13 @@ export async function principalHolds(
   db: Executor,
   principal: ResolvedPrincipal,
   permission: string,
+  resource?: PermissionCheck["resource"],
 ): Promise<boolean> {
   const decision = await can(db, {
     tenant_id: principal.tenant_id,
     principal,
     permission,
+    ...(resource ? { resource } : {}),
     quiet: true,
   });
   return decision.allow;

@@ -1,4 +1,10 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  useRouterState,
+} from "@tanstack/react-router";
 import { NotFoundPage, RouteErrorPage } from "@/components/failure-state";
 import { ConnectorsPage } from "@/features/connectors";
 import {
@@ -13,6 +19,7 @@ import {
   SourcesPage,
 } from "@/features/knowledge";
 import { NotesPage } from "@/features/notes";
+import { TelegramChannel } from "@/features/settings";
 import { UsagePage } from "@/features/usage";
 import { ApiAccessPage } from "@/pages/api-access";
 import { AuditPage } from "@/pages/audit";
@@ -36,7 +43,13 @@ import {
 import { useSession } from "./session";
 import { AppShell } from "./shell";
 
-const rootRoute = createRootRoute({ component: AppShell, notFoundComponent: NotFoundPage });
+function CockpitRoot() {
+  const channelAssistant = useRouterState({
+    select: (state) => state.matches.some((match) => match.routeId === "/settings/telegram"),
+  });
+  return channelAssistant ? <Outlet /> : <AppShell />;
+}
+const rootRoute = createRootRoute({ component: CockpitRoot, notFoundComponent: NotFoundPage });
 
 const [CHAT_PATH, NEW_CHAT_PATH, CONVERSATION_PATH] = CHAT_ROUTES;
 
@@ -52,6 +65,7 @@ const PAGE_COMPONENTS: Record<PageRoute, () => React.ReactElement> = {
   "/usage": UsagePage,
   "/api-access": ApiAccessPage,
   "/settings": SettingsPage,
+  "/settings/telegram": TelegramChannel,
 };
 
 const dedicatedRoutes = PAGE_ROUTES.map((path) =>

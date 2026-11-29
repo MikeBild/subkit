@@ -7,8 +7,17 @@ audience: operator
 ---
 ## First-run setup
 
-After this step your engine has an admin account, a first workspace and a verified AI provider, and you can sign in to the Cockpit.
-The engine writes the one-time setup token to its log on first start; the command reads it from there.
+Run `docker compose logs engine` and open the setup link printed after `Open` on first start. Anyone with this link can create the first workspace. It is valid for 15 minutes. Open it on the machine running SubKit or use the HTTPS address of your instance.
+
+Enter the workspace name, your admin email and a password of at least twelve characters. Select your AI provider and enter its key. SubKit checks the connection. If the provider rejects the key, correct it and try again with the same setup link.
+
+Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task.
+
+### For automation
+
+The CLI uses the same one-time token and issues an API key for the system account.
+
+For scripts that use `subkit init --defaults`, pass the provider explicitly with `--llm-provider` or use `--llm-protocol` for a gateway. Set `LLM_API_KEY` in your shell before running the example.
 
 ```bash
 docker compose exec engine subkit init \
@@ -16,12 +25,14 @@ docker compose exec engine subkit init \
   --admin-email you@example.com \
   --tenant-name "My Org" \
   --llm-provider anthropic \
-  --llm-api-key <your-provider-key>
+  --llm-api-key "$LLM_API_KEY"
 ```
 
 Replace the email address, the name and the key with your own values.
 `subkit init` checks the key with one small test call before it saves anything.
 If the provider refuses it, the setup stops and nothing is stored. The same token works for the next try.
+
+If setup is waiting for an engine replica, run the command again with the same workspace and admin email once the engine is available. SubKit resumes setup and reuses the saved revision when the AI access details match. You receive the admin key once the configuration is active.
 
 Open `http://localhost:3000` in your browser. The address takes you straight to the Cockpit at `/cockpit`.
 The engine index, with every address for tools and AI clients, is at `/engine`.

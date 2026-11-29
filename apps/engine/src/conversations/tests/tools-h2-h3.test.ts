@@ -82,6 +82,7 @@ describe("conversation tools — registration", () => {
     "get_task_run",
     "run_task",
     "abort_task_run",
+    "ai_connection_status",
     "save_task",
     "schedule_task_check",
     "load_skill",

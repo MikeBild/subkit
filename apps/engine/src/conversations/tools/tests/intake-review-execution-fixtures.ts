@@ -8,6 +8,7 @@ import { EngineClient } from "../../../engine-client/index.ts";
 import { createIntakeItem, createSessionIntakeItem } from "../../../knowledge/index.ts";
 import { builtinRoleId } from "../../../rbac/roles.ts";
 import { createDeterministicUuidFactory } from "../../../test-helpers/determinism/ids.ts";
+import { ensureTestConfig } from "../../../test-helpers/test-config.ts";
 import { createEmptyDraftDocument } from "../../authoring-state/index.ts";
 import type { ConversationTool, ToolContext } from "../index.ts";
 import type { wrapOne } from "../sdk-wrap/invoke.ts";
@@ -147,6 +148,7 @@ export async function executeWrapped(
 
 export function useIntakeReviewExecutionSetup(): void {
   beforeAll(async () => {
+    await ensureTestConfig();
     tdb = await createTestDb("intake-review-execution");
     db = tdb.db as unknown as Db;
     const [tenant] = await tdb.db

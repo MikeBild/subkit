@@ -19,6 +19,7 @@
 </p>
 
 <p align="center">
+  <a href="https://subkit.mikebild.dev/en/documentation/self-host-hostinger/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/button-hostinger-dark.webp" /><img src=".github/readme/button-hostinger.webp" alt="Deploy on Hostinger" width="200" /></picture></a>
   <a href="https://subkit.mikebild.dev/en/documentation/telegram/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/button-telegram-dark.webp" /><img src=".github/readme/button-telegram.webp" alt="Chat on Telegram" width="200" /></picture></a>
 </p>
 

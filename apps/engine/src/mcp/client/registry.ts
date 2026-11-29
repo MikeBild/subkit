@@ -1,7 +1,6 @@
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { scrubString } from "@shared/index.ts";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { z } from "zod";
 import { recordConnectorMcpClientRegistered } from "../../audit/recorders/index.ts";
 import { EgressBlockedError } from "../../connectors/egress-guard.ts";
 import { setConnectorHealth } from "../../connectors/health-state.ts";
@@ -10,7 +9,9 @@ import { classifyLocalTarget } from "../../connectors/local-egress.ts";
 import type { Db, Executor } from "../../db/index.ts";
 import { connectorMcpSessions, connectors } from "../../db/schema/index.ts";
 import type { RequestSource } from "../../observability/service-metadata.ts";
+import { type McpAuthConfig, McpAuthConfigSchema } from "./auth-config.ts";
 import { containerLoopbackHint } from "./container-hint.ts";
+import { McpPreflightError, type McpPreflightErrorCode } from "./errors.ts";
 import {
   STDIO_IDENTITY_PREFIX,
   type StdioCommandSpec,
@@ -21,44 +22,7 @@ import {
 
 export const MCP_CREDENTIAL_ENVIRONMENT = "prod" as const;
 
-export interface McpAuthConfig {
-  kind:
-    | "none"
-    | "bearer"
-    | "basic"
-    | "header"
-    | "oauth2"
-    | "oauth2_client_credentials"
-    | "oauth2_private_key_jwt";
-  issuer?: string;
-  client_id?: string;
-  scope?: string;
-  algorithm?: string;
-  redirect_uri?: string;
-  token_endpoint_auth_method?: "none" | "client_secret_basic" | "client_secret_post";
-}
-
-export const McpAuthConfigSchema = z
-  .object({
-    kind: z.enum([
-      "none",
-      "bearer",
-      "basic",
-      "header",
-      "oauth2",
-      "oauth2_client_credentials",
-      "oauth2_private_key_jwt",
-    ]),
-    issuer: z.string().url().optional(),
-    client_id: z.string().optional(),
-    scope: z.string().optional(),
-    algorithm: z.string().optional(),
-    redirect_uri: z.string().url().optional(),
-    token_endpoint_auth_method: z
-      .enum(["none", "client_secret_basic", "client_secret_post"])
-      .optional(),
-  })
-  .strict();
+export { type McpAuthConfig, McpAuthConfigSchema } from "./auth-config.ts";
 
 export interface McpConnectorRow {
   id: string;
@@ -199,26 +163,7 @@ export function redactUpstreamDetail(message: string): string {
     : sanitized;
 }
 
-export class McpPreflightError extends Error {
-  constructor(
-    readonly error_code: McpPreflightErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "McpPreflightError";
-  }
-}
-
-export type McpPreflightErrorCode =
-  | "credential_missing"
-  | "credential_invalid"
-  | "config_incomplete"
-  | "mcp_transport_unsupported"
-  | "mcp_stdio_disabled"
-  | "mcp_stdio_unavailable_in_container"
-  | "mcp_stdio_capacity"
-  | "mcp_stdio_start_failed"
-  | "mcp_local_command_unconfirmed";
+export { McpPreflightError, type McpPreflightErrorCode } from "./errors.ts";
 
 type McpHandshakeErrorCode =
   | McpPreflightErrorCode

@@ -65,6 +65,7 @@ const ListConnectorsQuery = z
     limit: z.coerce.number().int().positive().max(1000).optional(),
     offset: z.coerce.number().int().min(0).optional(),
     description_source: z.enum(["llm", "human"]).optional(),
+    template_slug: z.string().min(1).max(120).optional(),
     category: z
       .string()
       .optional()
@@ -78,6 +79,8 @@ const ListConnectorsQuery = z
 
 const ListConnectorsToolInput = z
   .object({
+    template_slug: ListConnectorsQuery.shape.template_slug,
+    environment: ListConnectorsQuery.shape.environment,
     category: z
       .string()
       .optional()
@@ -110,6 +113,7 @@ type Placeholders = Awaited<ReturnType<typeof describeConnectorPlaceholders>>;
 function listOptionsFromQuery(q: ListQuery): ListOptions {
   const opts: ListOptions = {};
   if (q.environment) opts.environment = q.environment;
+  if (q.template_slug) opts.template_slug = q.template_slug;
   if (q.category) opts.category = q.category;
   if (q.description_source) opts.description_source = q.description_source;
   if (q.driver) opts.driver = q.driver;
@@ -221,6 +225,8 @@ export const listConnectorsOperation = defineOperation<ConnectorListInput, Conne
       const args = raw as ListToolArgs;
       return {
         options: {
+          ...(args.template_slug !== undefined ? { template_slug: args.template_slug } : {}),
+          ...(args.environment !== undefined ? { environment: args.environment } : {}),
           ...(args.category !== undefined ? { category: args.category } : {}),
           ...(args.driver !== undefined ? { driver: args.driver } : {}),
         },

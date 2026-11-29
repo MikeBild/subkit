@@ -13,16 +13,15 @@ Datenbank, Dateien und Schlüssel bleiben auf deinem Server.
 
 ### Kurz und knapp
 
-1. Installiere Docker mit Compose und OpenSSL auf deinem Server.
+1. Installiere Docker mit Compose auf deinem Server.
 2. Lade die [`docker-compose.yml`](https://github.com/MikeBild/subkit/releases/latest/download/docker-compose.yml) des neuesten Releases in ein leeres Verzeichnis.
-3. Erzeuge die `.env` mit `MASTER_KEY` und `SUBKIT_DB_PASSWORD`, mit dem Befehl weiter unten.
-4. Starte alles mit `docker compose pull && docker compose up -d --wait`.
-5. Leg das Admin-Konto an und verbinde deinen KI-Schlüssel mit `docker compose exec engine subkit init`, wie unter „Erstes Setup“ beschrieben.
-6. Öffne `http://localhost:3000`. Du landest im Cockpit.
+3. Starte alles mit `docker compose pull && docker compose up -d --wait`.
+4. Öffne mit `docker compose logs engine` das Startprotokoll und folge dem Link hinter `Open`.
+5. Lege Arbeitsbereich und Admin-Konto an und verbinde deinen KI-Anbieter wie unter „Erstes Setup“ beschrieben.
 
 Die Details folgen.
 
-Du brauchst Docker mit Compose, OpenSSL und eine POSIX-Shell.
+Du brauchst Docker mit Compose und für die folgenden Befehle eine POSIX-Shell.
 Lade die `docker-compose.yml` in ein eigenes Verzeichnis. Sie kommt immer aus dem neuesten Release und startet das Engine-Image dieses Release:
 
 ```bash
@@ -34,21 +33,7 @@ Jede Einstellung mit ihrem Standardwert steht in der [`subkit.config.example.jso
 Nutze nur veröffentlichte Release-Images. Schlägt das Laden des Images fehl, ist die Installation nicht fertig, auch wenn andere Dienste starten.
 Kombiniere kein älteres Image mit einer neueren Compose-Datei.
 
-Erzeuge die Installationsgeheimnisse einmalig vor dem ersten Start. Der Befehl überschreibt keine bestehende `.env` und macht sie nur für ihren Eigentümer lesbar:
-
-```bash
-(
-  set -eu
-  umask 077
-  set -C
-  install_master_key=$(openssl rand -hex 32)
-  install_database_password=$(openssl rand -hex 32)
-  printf 'MASTER_KEY=%s\nSUBKIT_DB_PASSWORD=%s\n' \
-    "$install_master_key" "$install_database_password" > .env
-)
-```
-
-Starte die Installation, nachdem der Befehl erfolgreich war:
+Beim ersten Start erzeugt Compose den Tresorschlüssel im Volume `subkit_keys` und das PostgreSQL-Passwort in `subkit_db_credentials`. Für einen neuen Objektspeicher erzeugt Compose ein zufälliges S3-Passwort. Es liegt im Volume `subkit_object_data` unter `.subkit/s3.json` und ist im vollständigen Objektarchiv enthalten. Eine frische Installation braucht dafür keine `.env`. Wer bereits `MASTER_KEY` oder `SUBKIT_DB_PASSWORD` gesetzt hat, behält diese Werte beim Upgrade bei.
 
 ```bash
 docker compose pull && docker compose up -d --wait
@@ -57,10 +42,25 @@ curl -fsS http://localhost:3000/health
 
 Danach richtest du Admin-Konto und KI-Anbieter ein, wie in „Erstes Setup“ beschrieben.
 
+Bei einer frischen Compose-Installation kannst du einen API-Key in `.env` hinterlegen: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY`.
+Die Engine übernimmt ihn beim Anlegen der ersten Konfigurationsrevision in die verschlüsselten Einstellungen.
+Ist genau ein Anbieter vollständig eingerichtet und keine Route gewählt, verwendet die Engine diesen Anbieter.
+Sind mehrere Anbieter eingerichtet, wählst du unter **Einstellungen → KI-Zugang** einen aus.
+Bei einer bestehenden Installation änderst du die gespeicherten Einstellungen.
+Das Feld `llm` unter `/ready` zeigt den KI-Status. Auch ohne KI-Zugang bleibt die Engine für die Einrichtung bereit.
+
+Ist auf einer bestehenden Instanz der KI-Testmodus ausgewählt, zeigt das Cockpit unter **Einstellungen → KI-Zugang**, für welche Anbieter bereits ein Schlüssel hinterlegt ist. Wähle auf der gewünschten Anbieterkarte **Umstellen** und speichere die Änderung.
+
+Im Produktivbetrieb sperrt die Engine KI-Aufrufe im KI-Testmodus. Für eine bewusste Vorführung kann der Betreiber Testantworten mit `llm.allow_mock` freigeben. Solange der KI-Testmodus ausgewählt ist, zeigt das Cockpit auf jeder Seite an, ob Testantworten aktiv oder KI-Aufrufe gesperrt sind.
+
+Mit `subkit settings discover-local-models` findest du als Betreiber bereits laufende Modell-Server auf dem Rechner der Engine. Für Skripte gibt es `--json`. Die Suche prüft die Standardports auf Loopback und an der Host-Adresse von Docker. Sie zeigt pro Server die Adresse und seine verfügbaren Modelle an. Im JSON enthält `models` die Liste und `model` den ersten Eintrag. Die aktuelle Auswahl bleibt erhalten.
+
 ### Schlüssel und Passwörter schützen
 
+Beim direkten Start der Engine hat ein gesetzter `MASTER_KEY` Vorrang. Ohne Vorgabe erzeugt die Engine für eine neue Datenbank die Datei `/var/lib/subkit/keys/master.key` mit Modus `0600`. Ist `STATE_DIRECTORY` gesetzt, verwendet sie das Unterverzeichnis `keys` des ersten dort genannten Verzeichnisses. Sichere die Datei verschlüsselt. Bei einer bestehenden Installation musst du den ursprünglichen Schlüssel wiederherstellen. Auch `engine --preflight` verwendet diese Datei.
+
 `MASTER_KEY` verschlüsselt alle gespeicherten Geheimnisse. Geht er verloren, sind diese Geheimnisse nicht mehr lesbar.
-Bewahre deshalb ein verschlüsseltes Backup der `.env` außerhalb des Installationsverzeichnisses auf.
+Bewahre deshalb ein verschlüsseltes Backup des Tresorschlüssels und deiner gegebenenfalls vorhandenen `.env` außerhalb des Installationsverzeichnisses auf.
 Erzeuge den `MASTER_KEY` für eine bestehende Datenbank nie neu.
 
 Lass auch das Datenbankpasswort unverändert, wenn du das Datenbank-Volume weiterverwendest.
@@ -87,7 +87,7 @@ API und Datenbank sind anfangs nur über Loopback erreichbar, also nur vom Serve
 Schließe das erste Setup lokal ab, bevor du die API freigibst.
 Für Zugriff von außen brauchst du HTTPS und eine Zugriffskontrolle. Gib Datenbank und Objektspeicher nie öffentlich frei.
 
-Für eine Wiederherstellung brauchst du Datenbank, Objektspeicherdaten, `.env`, die passende Compose-Datei und die Image-Identität zusammen.
+Für eine Wiederherstellung brauchst du Datenbank, Objektspeicherdaten, Tresorschlüssel, gegebenenfalls `.env`, die passende Compose-Datei und die Image-Identität zusammen.
 Teste die Wiederherstellung in einer separaten Installation, bevor du dich auf ein Backup verlässt oder ein Upgrade machst. Die Schritte stehen unter „Backup und Wiederherstellung“.
 
 ### Arbeitsbereiche in der Datenbank trennen
@@ -155,13 +155,14 @@ Dump, Objektarchiv und `.env` enthalten sensible Daten.
 
 1. Erfasse die Identität des laufenden Engine-Images mit `docker inspect --format '{{.Image}}' "$(docker compose ps -q engine)"`.
    Bewahre dieses Image in einer erreichbaren Registry oder mit `docker image save` auf, zusammen
-   mit `docker-compose.yml` und `.env`. Verlass dich für die Wiederherstellung nicht auf einen veränderlichen Tag.
+   mit `docker-compose.yml` und einer gegebenenfalls vorhandenen `.env`. Verlass dich für die Wiederherstellung nicht auf einen veränderlichen Tag.
 2. Stoppe schreibende Dienste mit `docker compose stop engine`. Sichere PostgreSQL mit
    `docker compose exec -T -e PGOPTIONS='-c subkit.rls_scope=system' postgres pg_dump --enable-row-security -U subkit -d subkit -Fc > /path/to/backup/postgres.dump`.
    Prüfe den Exit-Status, bevor du weitermachst. Lass die Engine gestoppt, bis beide Datenspeicher gesichert sind.
    Bei einer eigenen PostgreSQL-Datenbank sicherst du genauso: Ein Login, der kein Superuser ist, bricht sonst
    mit „query would be affected by row-level security policy“ ab. Übergib deshalb `--enable-row-security` und den
    System-Scope über `PGOPTIONS`. Mit so einem Login gilt dasselbe `PGOPTIONS` auch für `pg_restore`.
+   Wenn Compose den Schlüssel erzeugt hat, kopiere ihn aus der gestoppten Engine in das verschlüsselte Backup: `docker compose cp engine:/var/lib/subkit/keys/master.key /path/to/backup/master.key`. Bei einem selbst gesetzten Schlüssel sichere dessen Original.
 3. Stoppe den Objektspeicher mit `docker compose stop object-store`. Ermittle sein genaues Volume
    mit `docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -aq object-store)"`.
    Archiviere es schreibgeschützt mit `docker run --rm --network none -v <object-volume>:/data:ro --entrypoint tar oven/bun:@@BUN_VERSION@@-debian -C /data -cf - . > /path/to/backup/objects.tar`.
@@ -173,7 +174,7 @@ Dump, Objektarchiv und `.env` enthalten sensible Daten.
 Teste die Wiederherstellung in einem separaten Verzeichnis. Nutze dort für **jeden** Compose-Befehl unten `docker compose -p subkit-recovery`.
 Prüfe vorher, dass es unter diesem Projektnamen noch keine Container oder Volumes gibt; sonst wähle einen anderen, unbenutzten Namen.
 
-Kopiere die gesicherte Compose-Datei und die `.env` hinein und behalte `MASTER_KEY` und Datenbankpasswort bei.
+Kopiere die gesicherte Compose-Datei und eine gegebenenfalls vorhandene `.env` hinein. Beim Import des Dumps in eine frische Datenbank kann Compose ein neues Datenbankpasswort erzeugen. Wenn du stattdessen das bestehende PostgreSQL-Volume weiterverwendest, brauchst du auch das zugehörige Volume `subkit_db_credentials` oder das ursprüngliche Passwort.
 Wähle das gesicherte Engine-Image mit `SUBKIT_IMAGE` und setze freie Loopback-Ports über `SUBKIT_HOST_PORT` und `SUBKIT_DB_PORT`.
 Verbinde die Testinstallation nicht mit externen Diensten, die Daten schreiben.
 
@@ -184,6 +185,14 @@ Lass sie aktiv, bis du wiederhergestellte Zeitpläne, Trigger und Connector-Rech
 networks:
   default:
     internal: true
+```
+
+Wenn dein Backup eine `master.key` enthält, spiele sie vor dem ersten Start in das neue Schlüsselvolume ein.
+
+```bash
+docker compose -p subkit-recovery run --rm --no-deps -T --entrypoint sh secrets-init \
+  -ec 'umask 077; set -C; cat > /var/lib/subkit/keys/master.key; chown 1001:1001 /var/lib/subkit/keys/master.key' \
+  < /path/to/backup/master.key
 ```
 
 1. Lege neuen Speicher mit `docker compose -p subkit-recovery create postgres object-store` an.

@@ -15,7 +15,7 @@ import {
   seedBuiltinRolesAndPermissions,
 } from "../rbac/seed.ts";
 import { lockCatalogVocabulary } from "./catalog-vocabulary.ts";
-import type { Db } from "./client.ts";
+import type { Db, Transaction } from "./client.ts";
 import { apiKeys, skills, systemAccounts, tenants, users } from "./schema/index.ts";
 
 const DEFAULT_TENANT_SLUG = "default";
@@ -52,13 +52,64 @@ export interface TenantBootstrapPayload {
   tenant_name: string;
   tenant_slug: string;
   create_metrics_key?: boolean;
+  defer_admin_key?: boolean;
 }
 
 interface TenantBootstrapResult {
+  system_account_id: string;
   tenant_id: string;
   user_id: string;
   api_key: { plaintext: string; prefix: string } | null;
   issued_keys: IssuedKey[];
+}
+
+export async function issueBootstrapAdminKey(
+  tx: Transaction,
+  tenantId: string,
+  systemAccountId: string,
+) {
+  await lockActiveTenant(tenantId, tx);
+  const existingAdminKey = await tx
+    .select({ id: apiKeys.id })
+    .from(apiKeys)
+    .where(
+      and(
+        eq(apiKeys.tenant_id, tenantId),
+        eq(apiKeys.system_account_id, systemAccountId),
+        isNull(apiKeys.revoked_at),
+      ),
+    )
+    .limit(1);
+  if (existingAdminKey.length > 0) return null;
+  const key = generateApiKey();
+  const [apiKey] = await tx
+    .insert(apiKeys)
+    .values({
+      tenant_id: tenantId,
+      system_account_id: systemAccountId,
+      prefix: key.prefix,
+      token_sha256: key.hash,
+      scopes: ["*"],
+    })
+    .returning();
+  if (!apiKey) throw new Error("seed: bootstrap api_key insert returned no row");
+  await auditAwait(
+    {
+      tenant_id: tenantId,
+      actor_type: "system",
+      action: AuditAction.API_KEY_ISSUED,
+      resource_type: "api_key",
+      resource_id: apiKey.id,
+      result: "success",
+      metadata: {
+        system_account_id: systemAccountId,
+        prefix: key.prefix,
+        source: "bootstrap",
+      },
+    },
+    tx,
+  );
+  return { plaintext: key.plaintext, prefix: key.prefix };
 }
 
 export async function seedTenantBootstrap(
@@ -179,48 +230,15 @@ export async function seedTenantBootstrap(
       );
     }
 
-    // tenant-filter:exempt — bootstrap path; system_account_id FK is tenant-scoped and uniqueness is anchored by it
-    const existingAdminKey = await tx
-      .select({ id: apiKeys.id })
-      .from(apiKeys)
-      .where(and(eq(apiKeys.system_account_id, sysAcct.id), isNull(apiKeys.revoked_at)))
-      .limit(1);
-    if (existingAdminKey.length === 0) {
-      const key = generateApiKey();
-      const [apiKey] = await tx
-        .insert(apiKeys)
-        .values({
-          tenant_id: tenant.id,
-          system_account_id: sysAcct.id,
-          prefix: key.prefix,
-          token_sha256: key.hash,
-          scopes: ["*"],
-        })
-        .returning();
-      if (!apiKey) throw new Error("seed: bootstrap api_key insert returned no row");
-      await auditAwait(
-        {
-          tenant_id: tenant.id,
-          actor_type: "system",
-          action: AuditAction.API_KEY_ISSUED,
-          resource_type: "api_key",
-          resource_id: apiKey.id,
-          result: "success",
-          metadata: {
-            system_account_id: sysAcct.id,
-            prefix: key.prefix,
-            source: "bootstrap",
-          },
-        },
-        tx,
-      );
+    if (!payload.defer_admin_key)
+      adminApiKey = await issueBootstrapAdminKey(tx, tenant.id, sysAcct.id);
+    if (adminApiKey) {
       issued.push({
         label: `${BOOTSTRAP_SYS_ACCOUNT_NAME} (admin)`,
-        plaintext: key.plaintext,
+        plaintext: adminApiKey.plaintext,
         tenant: slug,
         usage: `Admin key for tenant "${slug}". Use with: subkit login --api-key <key>`,
       });
-      adminApiKey = { plaintext: key.plaintext, prefix: key.prefix };
     }
 
     if (createMetricsKey) {
@@ -317,6 +335,7 @@ export async function seedTenantBootstrap(
     return {
       tenant_id: tenant.id,
       user_id: user.id,
+      system_account_id: sysAcct.id,
       api_key: adminApiKey,
       issued_keys: issued,
     };

@@ -6,6 +6,7 @@ import {
   countModelMessagesTokens,
 } from "../../llm/accounting/index.ts";
 import { LlmContextTooLarge, LlmSpendLimitReached } from "../../llm/errors.ts";
+import { chatHistoryWithoutTools } from "../../llm/index.ts";
 import { recordConversationBudgetReport } from "../../llm/runtime/conversation-budget-report.ts";
 import { logger } from "../../logging/index.ts";
 import { recordLlmSpendLimitReached } from "../../observability/instrumentation.ts";
@@ -56,9 +57,11 @@ export async function preflightTurn(
   prompt: AssembledPrompt,
 ): Promise<TurnPreflight> {
   const { p, route, seedModel, budget } = base;
-  let messages = await timePhaseAsync("converse.build_model_messages", () =>
-    conversationMessages(p),
-  );
+  const history = async () => {
+    const messages = await conversationMessages(p);
+    return base.textOnly ? chatHistoryWithoutTools(messages) : messages;
+  };
+  let messages = await timePhaseAsync("converse.build_model_messages", history);
   let messageTokens = timePhase("converse.count_message_tokens", () =>
     countModelMessagesTokens(messages),
   );
@@ -68,7 +71,7 @@ export async function preflightTurn(
     budget,
   );
 
-  const contextCap = contextCapFor(seedModel);
+  const contextCap = route.targets ? route.context_cap : contextCapFor(seedModel);
   recordConversationBudgetReport(p.tenant_id, p.conversation_id, {
     cap_tokens: Math.min(route.context_cap, contextCap),
     total_tokens: prompt.token_counts.total,
@@ -87,7 +90,7 @@ export async function preflightTurn(
       p.db,
     );
     if (compaction.messages_collapsed > 0) {
-      messages = await conversationMessages(p);
+      messages = await history();
       messageTokens = countModelMessagesTokens(messages);
       const before = estimatedPromptTokens;
       ({ estimatedPromptTokens, estimated } = turnTokenEstimate(

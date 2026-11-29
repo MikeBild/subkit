@@ -2,8 +2,15 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { generateText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { _resetConfigForTests, loadConfig, setConfigKey } from "../../../config/loader.ts";
+import { seedLlmEnvironment } from "../../../config/llm-env.ts";
+import {
+  _resetConfigForTests,
+  installRuntimeConfig,
+  loadConfig,
+  setConfigKey,
+} from "../../../config/loader.ts";
 import { withContext } from "../../../logging/context.ts";
 import { testEnv } from "../../../test-helpers/determinism/env.ts";
 import {
@@ -15,10 +22,12 @@ import {
   sendsToolInputExamplesNatively,
   withToolInputExamples,
 } from "../model-init.ts";
+import { workspaceAiAccess } from "../workspace-access.ts";
 
 const SAVED_ENV: Record<string, string | undefined> = {};
 const TRACKED = [
   "AI_GATEWAY_API_KEY",
+  "NODE_ENV",
   "AI_GATEWAY_MODEL",
   "LLM_PROVIDER",
   "ANTHROPIC_API_KEY",
@@ -86,6 +95,77 @@ describe("initializeModel", () => {
     const r = await initializeModel();
     expect(r.provider).toBe("mock");
     expect(r.model).toBe("mock:never-dispatched");
+  });
+
+  it("uses a lone Anthropic key with an initialized engine configuration", async () => {
+    configDir = mkdtempSync(join(tmpdir(), "subkit-model-init-"));
+    const config = await loadConfig({
+      configPathOverride: join(configDir, "subkit.config.json"),
+      env: { DATABASE_URL: "postgresql://localhost/subkit" },
+    });
+    installRuntimeConfig(seedLlmEnvironment(config, { ANTHROPIC_API_KEY: "sk-ant-test" }));
+
+    const received: { path: string; key: string | null }[] = [];
+    const transport = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        received.push({
+          path: new URL(request.url).pathname,
+          key: request.headers.get("x-api-key"),
+        });
+        return Response.json({
+          id: "msg-test",
+          type: "message",
+          role: "assistant",
+          model: "claude-sonnet-4-6",
+          content: [{ type: "text", text: "ok" }],
+          stop_reason: "end_turn",
+          stop_sequence: null,
+          usage: { input_tokens: 3, output_tokens: 1 },
+        });
+      },
+    });
+    try {
+      await setConfigKey("llm.providers.anthropic.base_url", new URL("/v1", transport.url).href, {
+        force: true,
+      });
+      const result = await initializeModel();
+      expect(result.provider).toBe("anthropic");
+      expect(result.modelId).not.toBe("");
+      const reply = await generateText({ model: result.model, prompt: "Reply with OK." });
+      expect(reply.text).toBe("ok");
+      expect(received).toEqual([{ path: "/v1/messages", key: "sk-ant-test" }]);
+    } finally {
+      await transport.stop(true);
+    }
+    expect(detectConfiguredProvider({ providerEnvVar: "LLM_FALLBACK_PROVIDER" })).toBe(
+      "unconfigured",
+    );
+  });
+
+  it("rejects stored mock in production until the operator enables it", async () => {
+    testEnv.NODE_ENV = "production";
+    configDir = mkdtempSync(join(tmpdir(), "subkit-model-init-"));
+    await loadConfig({
+      configPathOverride: join(configDir, "subkit.config.json"),
+      env: { DATABASE_URL: "postgresql://localhost/subkit" },
+    });
+    await setConfigKey("llm.provider", "mock", { force: true });
+    await setConfigKey("llm.providers.anthropic.api_key", "sk-ant-test", { force: true });
+    await expect(initializeModel()).rejects.toThrow("test responses are disabled");
+    const workspace = { id: "tenant-a", origin: "self_hosted" } as const;
+    expect(workspaceAiAccess(workspace)).toMatchObject({
+      configured: false,
+      test_responses: "blocked",
+    });
+
+    await setConfigKey("llm.allow_mock", true, { force: true });
+    expect((await initializeModel()).provider).toBe("mock");
+    expect(workspaceAiAccess(workspace)).toMatchObject({
+      configured: true,
+      test_responses: "enabled",
+    });
   });
 
   it("rejects a model tenant that differs from the authenticated context", async () => {
@@ -177,8 +257,8 @@ describe("initializeModel", () => {
     await expect(initializeModel()).rejects.toBeInstanceOf(ProviderMisconfiguredError);
   });
 
-  it("throws when neither gateway nor a provider env is configured", async () => {
-    await expect(initializeModel()).rejects.toBeInstanceOf(ProviderMisconfiguredError);
+  it("asks for AI access when neither gateway nor a provider is configured", async () => {
+    await expect(initializeModel()).rejects.toMatchObject({ code: "ai_access_missing" });
   });
 
   it("honours providerEnvVar override for mock", async () => {
@@ -199,7 +279,7 @@ describe("initializeModel", () => {
     await setConfigKey("llm.api_key", "tenant-ant-key", { tenantId: "tenant-a", force: true });
     await setConfigKey("llm.model", "claude-sonnet-4-5", { tenantId: "tenant-a", force: true });
 
-    expect(detectConfiguredProvider()).toBe("mock");
+    expect(detectConfiguredProvider()).toBe("unconfigured");
     expect(detectConfiguredProvider({ tenantId: "tenant-a" })).toBe("anthropic");
 
     const r = await initializeModel({ tenantId: "tenant-a" });

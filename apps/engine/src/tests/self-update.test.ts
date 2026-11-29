@@ -20,6 +20,7 @@ import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { runRollback, runSelfUpdate } from "../self-update.ts";
 import { testEnv } from "../test-helpers/determinism/env.ts";
 import { createDeterministicHexFactory, getTestNow } from "../test-helpers/determinism/index.ts";
+import { ensureTestConfig } from "../test-helpers/test-config.ts";
 
 const detHex = createDeterministicHexFactory(151);
 
@@ -42,6 +43,7 @@ let stdoutOutput = "";
 const originalStdoutWrite = process.stdout.write;
 
 beforeAll(async () => {
+  await ensureTestConfig();
   testDb = await createTestDb("engine-self-update");
   savedDatabaseUrl = testEnv.DATABASE_URL;
   testEnv.DATABASE_URL = testDb.url;

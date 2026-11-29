@@ -132,7 +132,13 @@ export async function assembleEnhancedPrompt(
   const cap = Math.min(p.max_tokens, contextCapFor(p.model ?? "default"));
 
   const authorStep = p.flow === "workflow_step";
-  const basePrompt = await basePromptFor(p.flow, p.surface, p.authoring_hint, p.system);
+  const basePrompt = await basePromptFor(
+    p.flow,
+    p.surface,
+    p.authoring_hint,
+    p.system,
+    p.text_only_chat,
+  );
   const baseSystem = applyRuntimeTemplate(basePrompt.content, p.runtime_context);
   const baseVolatile = basePrompt.volatile
     ? applyRuntimeTemplate(basePrompt.volatile, p.runtime_context)
@@ -141,18 +147,19 @@ export async function assembleEnhancedPrompt(
   const scopedConnectorIds = [
     ...new Set([...(p.connector_id ? [p.connector_id] : []), ...(p.connector_ids ?? [])]),
   ];
-  const skillsApplicable = authorStep
-    ? []
-    : await retrieveApplicableSkills(
-        {
-          tenant_id: p.tenant_id,
-          ...(scopedConnectorIds.length > 0 ? { connector_ids: scopedConnectorIds } : {}),
-          ...(p.workflow_id ? { workflow_ids: [p.workflow_id] } : {}),
-          ...(p.flow === "generate" ? { include_template_bound: true } : {}),
-          audience,
-        },
-        db,
-      );
+  const skillsApplicable =
+    authorStep || p.text_only_chat
+      ? []
+      : await retrieveApplicableSkills(
+          {
+            tenant_id: p.tenant_id,
+            ...(scopedConnectorIds.length > 0 ? { connector_ids: scopedConnectorIds } : {}),
+            ...(p.workflow_id ? { workflow_ids: [p.workflow_id] } : {}),
+            ...(p.flow === "generate" ? { include_template_bound: true } : {}),
+            audience,
+          },
+          db,
+        );
 
   const generating = p.flow === "generate";
   const skillIndexMode = generating ? "guidance" : "interactive";

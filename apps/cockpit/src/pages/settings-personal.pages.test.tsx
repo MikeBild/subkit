@@ -6,6 +6,8 @@ import { SettingsAreaFrame } from "@/features/settings/ui/settings-frame";
 import { ProfileQuestions } from "@/features/settings/ui/settings-profile";
 import { WorkspaceQuestions } from "@/features/settings/ui/settings-workspace";
 
+import { settingsPersonalDe } from "@/lib/i18n/settings-personal";
+
 const count = (html: string, pattern: RegExp) => html.match(pattern)?.length ?? 0;
 const filled = (html: string) => count(html, /<button[^>]*data-variant="default"/g);
 
@@ -62,7 +64,7 @@ describe("the fixed area list for a hosted owner", () => {
 
   test("shows no expert list, no way back to an overview and no purpose line", () => {
     const html = frame();
-    expect(html).not.toContain("Alle Einstellungen (für Fachleute)");
+    expect(html).not.toContain("Erweiterte Einstellungen");
     expect(html).not.toContain("settings-all-areas");
     expect(html).not.toContain("Nur für dich.");
     expect(filled(html)).toBe(0);
@@ -109,6 +111,13 @@ describe("Dein Profil", () => {
     const html = profile();
     expect(filled(html)).toBe(0);
     expect(html).not.toContain('data-slot="save-bar"');
+  });
+
+  test("offers passkey registration from the regular profile area", () => {
+    const html = profile();
+    expect(html).toContain(`>${settingsPersonalDe["settings.profile.passkey"]}<`);
+    expect(html).toContain('data-testid="settings-profile-passkey-add"');
+    expect(html).toContain(`>${settingsPersonalDe["settings.profile.passkeyAdd"]}<`);
   });
 
   test("the role links to People only for who may open it", () => {

@@ -1,33 +1,28 @@
-import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { OpenAPIHono, RouteHandler } from "@hono/zod-openapi";
 import { createRoute, z } from "@hono/zod-openapi";
+import type { Context } from "hono";
 import { ErrorSchema } from "../../api/common-schemas.ts";
+import { issueBrowserSession, LocalPasswordSchema, setLocalPassword } from "../../auth/index.ts";
+import { getConfig } from "../../config/index.ts";
+import { parseMasterKeyHex } from "../../crypto/index.ts";
 import { getDb } from "../../db/client.ts";
+import { readEnv } from "../../env.ts";
 import {
-  BOOTSTRAP_LLM_PROVIDERS,
+  BootstrapSetupPayloadSchema,
   consume,
-  isBootstrapPending,
-  isBootstrapTokenExpired,
+  consumeWithCredentials,
   type LlmAccessProbe,
+  readBootstrapStatus,
 } from "../../onboarding/index.ts";
 import { seedBuiltinRolesAndPermissions } from "../../rbac/index.ts";
+import { crossOriginBrowserRequest } from "../browser-origin.ts";
 import type { AppEnv } from "../openapi.ts";
+import { cockpitLocation } from "./root.ts";
 
 const SetupRequestBody = z
   .object({
     token: z.string().min(64).max(128),
-    admin_email: z.string().email().min(3).max(254),
-    tenant_name: z.string().min(1).max(120),
-    llm_provider: z.enum(BOOTSTRAP_LLM_PROVIDERS),
-    llm_api_key: z.string().min(1).max(4096),
-    llm_model: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .optional()
-      .describe(
-        "Model id (Azure: deployment name) the key is checked with and saved as llm.model; without it the provider's configured or default model is used",
-      ),
+    ...BootstrapSetupPayloadSchema.shape,
   })
   .openapi("SetupRequestBody");
 
@@ -136,42 +131,128 @@ const bootstrapCompleteRoute = createRoute({
   responses: postRoute.responses,
 });
 
+const browserSetupRoute = createRoute({
+  method: "post",
+  path: "/v1/setup/browser",
+  tags: ["setup"],
+  summary: "Complete first-run setup and sign the owner into the Cockpit",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: SetupRequestBody.extend({
+            admin_password: z.string().max(1024),
+            export_master_key: z.boolean().optional(),
+          }).openapi("BrowserSetupRequestBody"),
+        },
+      },
+    },
+  },
+  responses: {
+    ...postRoute.responses,
+    200: {
+      description: "Owner signed in with a browser session",
+      content: {
+        "application/json": {
+          schema: z.object({
+            redirect_to: z.string(),
+            master_key_backup: z
+              .string()
+              .regex(/^[a-f0-9]{64}$/)
+              .optional(),
+          }),
+        },
+      },
+    },
+    403: {
+      description: "Cross-origin browser request refused",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+  },
+});
+
+type SetupFailure = Extract<Awaited<ReturnType<typeof consume>>, { status: "failed" }>;
+function setupFailure(c: Context<AppEnv>, outcome: SetupFailure) {
+  switch (outcome.code) {
+    case "gone":
+      return c.json({ code: "gone", message: outcome.message }, 410);
+    case "rate_limited":
+      return c.json({ code: "rate_limit_exceeded", message: outcome.message }, 429);
+    case "invalid_token":
+    case "token_expired":
+      return c.json(
+        {
+          code: outcome.code,
+          message: outcome.message,
+          ...(outcome.hint ? { hint: outcome.hint } : {}),
+        },
+        401,
+      );
+    case "validation_failed":
+      return c.json({ code: "validation_failed", message: outcome.message }, 400);
+    case "in_progress":
+      return c.json(
+        {
+          code: outcome.code,
+          message: outcome.message,
+          ...(outcome.hint ? { hint: outcome.hint } : {}),
+        },
+        409,
+      );
+    case "llm_unreachable":
+      return c.json(
+        {
+          code: outcome.code,
+          message: outcome.message,
+          ...(outcome.hint ? { hint: outcome.hint } : {}),
+        },
+        422,
+      );
+    case "key_rejected":
+      return c.json({ code: outcome.code, message: outcome.message }, 422);
+    case "model_selection_required":
+      return c.json(
+        {
+          code: outcome.code,
+          message: outcome.message,
+          ...(outcome.details ? { details: outcome.details } : {}),
+        },
+        422,
+      );
+  }
+}
+
 export function registerSetupRoute(
   app: OpenAPIHono<AppEnv>,
   deps: { probe?: LlmAccessProbe } = {},
 ): void {
-  app.openapi(statusRoute, async (c) => {
-    const db = c.get("db") ?? getDb();
-    const pending = await isBootstrapPending(db);
-    const token_expired = pending ? await isBootstrapTokenExpired(db) : false;
-    return c.json({ pending, token_expired }, 200);
+  app.get("/setup", (c) => {
+    const token = c.req.query("token");
+    const fragment = token ? `#${new URLSearchParams({ token })}` : "";
+    c.header("cache-control", "no-store");
+    c.header("referrer-policy", "no-referrer");
+    return c.redirect(`./cockpit/setup${fragment}`, 303);
   });
 
-  app.openapi(postRoute, async (c) => {
+  app.openapi(statusRoute, async (c) => {
     const db = c.get("db") ?? getDb();
-    const body = c.req.valid("json");
+    return c.json(await readBootstrapStatus(db), 200);
+  });
+
+  const completeSetup: RouteHandler<typeof postRoute, AppEnv> = async (c) => {
+    const db = c.get("db") ?? getDb();
+    const { token, ...payload } = c.req.valid("json");
     const ip = c.get("client_ip") ?? "unknown";
     const userAgent = c.req.raw.headers.get("user-agent");
 
     const rbacIds = await seedBuiltinRolesAndPermissions(db);
 
-    const outcome = await consume(
-      db,
-      rbacIds,
-      {
-        admin_email: body.admin_email,
-        tenant_name: body.tenant_name,
-        llm_provider: body.llm_provider,
-        llm_api_key: body.llm_api_key,
-        ...(body.llm_model ? { llm_model: body.llm_model } : {}),
-      },
-      {
-        token: body.token,
-        ip,
-        user_agent: userAgent,
-        ...(deps.probe ? { probe: deps.probe } : {}),
-      },
-    );
+    const outcome = await consume(db, rbacIds, payload, {
+      token,
+      ip,
+      user_agent: userAgent,
+      ...(deps.probe ? { probe: deps.probe } : {}),
+    });
 
     if (outcome.status === "ok") {
       return c.json(
@@ -185,118 +266,72 @@ export function registerSetupRoute(
       );
     }
 
-    switch (outcome.code) {
-      case "gone":
-        return c.json({ code: "gone", message: outcome.message }, 410);
-      case "rate_limited":
-        return c.json({ code: "rate_limit_exceeded", message: outcome.message }, 429);
-      case "invalid_token":
-      case "token_expired":
-        return c.json(
-          {
-            code: outcome.code,
-            message: outcome.message,
-            ...(outcome.hint ? { hint: outcome.hint } : {}),
-          },
-          401,
-        );
-      case "validation_failed":
-        return c.json({ code: "validation_failed", message: outcome.message }, 400);
-      case "in_progress":
-        return c.json(
-          {
-            code: outcome.code,
-            message: outcome.message,
-            ...(outcome.hint ? { hint: outcome.hint } : {}),
-          },
-          409,
-        );
-      case "llm_unreachable":
-        return c.json(
-          {
-            code: outcome.code,
-            message: outcome.message,
-            ...(outcome.hint ? { hint: outcome.hint } : {}),
-          },
-          422,
-        );
-    }
+    return setupFailure(c, outcome);
+  };
+  app.openapi(postRoute, completeSetup);
+
+  app.openapi(browserSetupRoute, async (c) => {
+    c.header("cache-control", "no-store");
+    if (crossOriginBrowserRequest(c))
+      return c.json({ code: "csrf_rejected", message: "cross-origin setup is not allowed" }, 403);
+    const { token, admin_password, export_master_key, ...payload } = c.req.valid("json");
+    if (!LocalPasswordSchema.safeParse(admin_password).success)
+      return c.json(
+        {
+          code: "invalid_password",
+          message:
+            "Choose a password of 12 to 1024 characters containing at least one non-whitespace character.",
+        },
+        400,
+      );
+    const db = c.get("db") ?? getDb();
+    const roles = await seedBuiltinRolesAndPermissions(db);
+    const redirectTo = `${cockpitLocation(getConfig().server.public_base_url ?? "")}/`;
+    const outcome = await consumeWithCredentials(
+      db,
+      roles,
+      payload,
+      {
+        token,
+        ip: c.get("client_ip") ?? "unknown",
+        user_agent: c.req.header("user-agent") ?? null,
+        ...(deps.probe ? { probe: deps.probe } : {}),
+      },
+      async (tx, owner) => {
+        const tenantId = owner.tenant_id;
+        const userId = owner.user_id;
+        await setLocalPassword(tx, { tenantId, userId, password: admin_password });
+        const session = await issueBrowserSession({
+          db: tx,
+          tenantId,
+          userId,
+          redirectTo,
+          via: "self_host_setup",
+        });
+        if (session.status !== 302) throw new Error("could not open the initial owner session");
+        return {
+          cookies: session.headers.getSetCookie(),
+          ...(export_master_key
+            ? { master_key_backup: parseMasterKeyHex(readEnv("MASTER_KEY") ?? "").toString("hex") }
+            : {}),
+        };
+      },
+    );
+    if (outcome.status === "failed") return setupFailure(c, outcome);
+    for (const cookie of outcome.cookies) c.header("set-cookie", cookie, { append: true });
+    return c.json(
+      {
+        redirect_to: redirectTo,
+        ...(outcome.master_key_backup ? { master_key_backup: outcome.master_key_backup } : {}),
+      },
+      200,
+    );
   });
 
   app.openapi(bootstrapStatusRoute, async (c) => {
     const db = c.get("db") ?? getDb();
-    const pending = await isBootstrapPending(db);
-    const token_expired = pending ? await isBootstrapTokenExpired(db) : false;
-    return c.json({ pending, completed: !pending, token_expired }, 200);
+    const status = await readBootstrapStatus(db);
+    return c.json({ ...status, completed: !status.pending }, 200);
   });
-
-  app.openapi(bootstrapCompleteRoute, async (c) => {
-    const db = c.get("db") ?? getDb();
-    const body = c.req.valid("json");
-    const rbacIds = await seedBuiltinRolesAndPermissions(db);
-    const outcome = await consume(
-      db,
-      rbacIds,
-      {
-        admin_email: body.admin_email,
-        tenant_name: body.tenant_name,
-        llm_provider: body.llm_provider,
-        llm_api_key: body.llm_api_key,
-        ...(body.llm_model ? { llm_model: body.llm_model } : {}),
-      },
-      {
-        token: body.token,
-        ip: c.get("client_ip") ?? "unknown",
-        user_agent: c.req.raw.headers.get("user-agent"),
-        ...(deps.probe ? { probe: deps.probe } : {}),
-      },
-    );
-    if (outcome.status === "ok") {
-      return c.json(
-        {
-          tenant_id: outcome.tenant_id,
-          user_id: outcome.user_id,
-          api_key: outcome.api_key_plaintext,
-          api_key_prefix: outcome.api_key_prefix,
-        },
-        200,
-      );
-    }
-    switch (outcome.code) {
-      case "gone":
-        return c.json({ code: "gone", message: outcome.message }, 410);
-      case "rate_limited":
-        return c.json({ code: "rate_limit_exceeded", message: outcome.message }, 429);
-      case "invalid_token":
-      case "token_expired":
-        return c.json(
-          {
-            code: outcome.code,
-            message: outcome.message,
-            ...(outcome.hint ? { hint: outcome.hint } : {}),
-          },
-          401,
-        );
-      case "validation_failed":
-        return c.json({ code: "validation_failed", message: outcome.message }, 400);
-      case "in_progress":
-        return c.json(
-          {
-            code: outcome.code,
-            message: outcome.message,
-            ...(outcome.hint ? { hint: outcome.hint } : {}),
-          },
-          409,
-        );
-      case "llm_unreachable":
-        return c.json(
-          {
-            code: outcome.code,
-            message: outcome.message,
-            ...(outcome.hint ? { hint: outcome.hint } : {}),
-          },
-          422,
-        );
-    }
-  });
+  app.openapi(bootstrapCompleteRoute, completeSetup);
 }

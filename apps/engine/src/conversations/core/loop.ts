@@ -210,14 +210,6 @@ export function streamErrorTimeoutBudget(input: {
   return input.phase === "first_chunk" ? input.firstChunkMs : null;
 }
 
-export function fallsBack(input: {
-  fallbackModel: string | null | undefined;
-  seedModel: string;
-  eligible: () => boolean;
-}): boolean {
-  return input.fallbackModel !== input.seedModel && input.eligible();
-}
-
 export function repairAttribution(tool: string, error: unknown) {
   const errKind =
     error && typeof error === "object" && "name" in error

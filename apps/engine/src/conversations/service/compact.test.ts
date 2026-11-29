@@ -1,9 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { and, eq, sql } from "drizzle-orm";
-import { getConfig, loadConfig } from "../../config/loader.ts";
 import {
   auditLog,
   conversationMessages,
@@ -18,6 +14,7 @@ import {
   METRIC_NAMES,
   resetMetricsRegistryForTests,
 } from "../../observability/metrics.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import type { ConversationMessageRecord } from "../types.ts";
 import {
   buildCompactionPrompt,
@@ -34,24 +31,8 @@ const REDACTED_PAT = "***REDACTED:pat***";
 let ctx: TestDb;
 let tenant_id: string;
 
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-compact-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/compact",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
-
 beforeAll(async () => {
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   ctx = await createTestDb("conversation_compact");
   const [t] = await ctx.db
     .insert(tenants)

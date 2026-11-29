@@ -236,7 +236,7 @@ export class EngineClient {
   }
 
   private isSensitiveRequestBodyPath(path: string): boolean {
-    return /\/elicitations\/[^/]+\/respond$/.test(path);
+    return /\/elicitations\/[^/]+\/respond$/.test(path) || path === "/v1/channels/telegram/connect";
   }
 
   async requestBytes(path: string): Promise<Uint8Array> {

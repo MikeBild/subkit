@@ -1,3 +1,8 @@
+import type {
+  COST_PROJECTION_BASES,
+  COST_PROJECTION_STATES,
+  CostRateBasis,
+} from "@shared/llm-cost.ts";
 import { calendarGateSkipReason, readCalendarGates } from "./calendar-gates.ts";
 import { cronOccurrencesWithin, parseCronExpression } from "./cron.ts";
 
@@ -7,13 +12,13 @@ const MONTHS_PER_YEAR = 12;
 const MONTH_MS = YEAR_MS / MONTHS_PER_YEAR;
 export const OCCURRENCE_CAP = 10_000;
 
-export const COST_PROJECTION_STATES = ["estimated", "no_history", "unknown_rhythm"] as const;
-export const COST_PROJECTION_BASES = ["version", "workflow"] as const;
+export { COST_PROJECTION_BASES, COST_PROJECTION_STATES } from "@shared/llm-cost.ts";
 
 export type CostProjectionState = (typeof COST_PROJECTION_STATES)[number];
 export type CostProjectionBasis = (typeof COST_PROJECTION_BASES)[number];
 
 export interface RunCostSample {
+  readonly rates_basis?: CostRateBasis;
   readonly runs: number;
   readonly amount: number;
   readonly unpriced_models: readonly string[];
@@ -28,7 +33,7 @@ export interface ScheduleCostProjection {
   readonly monthly_amount: number | null;
   readonly currency: string;
   readonly unpriced_models: string[];
-  readonly rates_basis: "current";
+  readonly rates_basis: CostRateBasis;
 }
 
 interface RhythmInput {
@@ -89,6 +94,7 @@ export function projectScheduleCost(p: {
   const perRun = sample.amount / sample.runs;
   return {
     ...base,
+    rates_basis: sample.rates_basis ?? "current",
     state: p.runs_per_month === null ? "unknown_rhythm" : "estimated",
     basis,
     runs_sampled: sample.runs,

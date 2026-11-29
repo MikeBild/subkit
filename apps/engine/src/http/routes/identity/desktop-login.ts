@@ -30,9 +30,9 @@ import {
   verifyDesktopLoginConfirmation,
   verifyDesktopLoginRequest,
 } from "../../../auth/index.ts";
-import { getConfig } from "../../../config/loader.ts";
 import { createOrReuseDesktopInstallation, findCockpitIdentity } from "../../../identity/index.ts";
 import { logger, withContext } from "../../../logging/index.ts";
+import { crossOriginBrowserRequest } from "../../browser-origin.ts";
 import type { AppEnv } from "../../openapi.ts";
 import {
   createSharedRateLimiter,
@@ -161,22 +161,6 @@ function tooManyRequests(c: Context<AppEnv>, retryAfterSeconds: number) {
   c.header("Retry-After", String(retryAfterSeconds));
   c.header("Cache-Control", "no-store");
   return c.json({ code: "rate_limit_exceeded", message: "too many requests" }, 429);
-}
-
-function publicOrigin(): string | null {
-  try {
-    return new URL(getConfig().server.public_base_url).origin;
-  } catch {
-    return null;
-  }
-}
-
-function crossOriginBrowserRequest(c: Context<AppEnv>): boolean {
-  const site = c.req.header("sec-fetch-site");
-  if (site === "cross-site" || site === "same-site") return true;
-  const origin = c.req.header("origin");
-  if (!origin) return false;
-  return origin !== new URL(c.req.url).origin && origin !== publicOrigin();
 }
 
 async function rootBrowserSession(

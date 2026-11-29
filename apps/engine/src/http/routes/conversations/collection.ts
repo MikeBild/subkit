@@ -30,6 +30,7 @@ import {
   unregisterConversationAbort,
 } from "../../../conversations/public/lifecycle.ts";
 import * as intake from "../../../knowledge/index.ts";
+import { setupSampleActions } from "../../../onboarding/index.ts";
 import { BadRequestError, NotFoundError } from "../../errors.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { ensurePermission } from "../../middleware/require-permission.ts";
@@ -58,6 +59,10 @@ const createRouteSpec = createRoute({
     400: { description: "Bad request", content: { "application/json": { schema: ErrorSchema } } },
     403: { description: "Forbidden", content: { "application/json": { schema: ErrorSchema } } },
     404: { description: "Not found", content: { "application/json": { schema: ErrorSchema } } },
+    409: {
+      description: "AI access requires setup or provider selection",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
   },
 });
 
@@ -77,6 +82,7 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
     const principal = requireAuth(c);
     const db = c.get("db");
     const body = c.req.valid("json");
+    if (body.setup_sample) await ensurePermission(c, "conversation:write", undefined);
     const referencedIntakeItemIds = body.references
       ?.filter((reference) => reference.type === "intake_item")
       .map((reference) => reference.id);
@@ -115,6 +121,14 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
       ...(body.model ? { model: body.model } : {}),
       ...(body.title ? { title: body.title } : {}),
       ...(body.playbook_mode ? { playbook_mode: body.playbook_mode } : {}),
+      ...(body.setup_sample
+        ? {
+            setup_sample: {
+              job: body.setup_sample,
+              language: conversationLocale(c.req.header("cookie"), c.req.header("accept-language")),
+            },
+          }
+        : {}),
       ...(body.playground ? { playground: body.playground } : {}),
       ...(intakeItemIds.length ? { intake_item_ids: intakeItemIds } : {}),
       ...(body.references && body.references.length > 0 ? { references: body.references } : {}),
@@ -162,6 +176,15 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
       }
     };
 
+    const sampleRun = createParams.setup_sample
+      ? await setupSampleActions(
+          db,
+          principal,
+          createParams.setup_sample.job,
+          c.req.raw,
+          createParams.setup_sample.language,
+        )
+      : null;
     if (wantsSSE(c.req.header("accept"))) {
       return streamSSE(c, async (stream) => {
         let createdId: string | null = null;
@@ -170,7 +193,7 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
           createdId = created.conversation.id;
           await stream.writeSSE({
             event: "conversation_started",
-            data: JSON.stringify({ conversation: created.conversation }),
+            data: JSON.stringify({ conversation: created.conversation, ...sampleRun }),
           });
           if (!created.initial_message) {
             await stream.writeSSE(
@@ -200,10 +223,13 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
     const created = await createConversation(createParams, db);
     if (!created.initial_message) {
       return c.json(
-        serializeConversation({
-          conversation: created.conversation,
-          result: { events: [], status: "active" },
-        }),
+        {
+          ...serializeConversation({
+            conversation: created.conversation,
+            result: { events: [], status: "active" },
+          }),
+          ...sampleRun,
+        },
         201,
       );
     }

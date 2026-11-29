@@ -1,12 +1,12 @@
 import type { EngineClient } from "../engine-client.ts";
 import type { ApiBody, ApiQuery } from "./http.ts";
 
-export type ChatPlatform = "slack" | "teams" | "google_chat";
+export type ChatPlatform = ApiBody<"/v1/chat/workspaces", "post">["platform"];
 
 interface ChatWorkspaceWire {
   id: string;
   tenant_id: string;
-  platform: ChatPlatform;
+  platform: ChatPlatform | "telegram";
   workspace_id: string;
   default_channel: string | null;
   created_at: string;
@@ -14,7 +14,7 @@ interface ChatWorkspaceWire {
 }
 
 export interface PendingChatSpaceWire {
-  platform: ChatPlatform;
+  platform: ChatPlatform | "telegram";
   workspace_id: string;
   display_name: string | null;
   installer_platform_user_id: string;

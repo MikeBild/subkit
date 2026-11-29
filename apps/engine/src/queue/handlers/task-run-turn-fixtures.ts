@@ -33,9 +33,9 @@ import {
 } from "../../tasks/index.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { TASK_RUN_TURN_QUEUE } from "../queues.ts";
 import { createQueueCtx, type QueueTestCtx } from "../tests/setup.ts";
-import { ensureTestConfig } from "../tests/test-config.ts";
 import {
   handleTaskRunTurnJob,
   registerTaskRunTurnListener,

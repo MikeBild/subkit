@@ -17,6 +17,7 @@ export {
   enrollDeviceRunner,
   listDevices,
   mirrorDeviceAllowances,
+  onlineDeviceKeys,
   revokeDevice,
   revokeDeviceRunnersForInstallation,
 } from "./registry.ts";

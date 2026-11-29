@@ -17,11 +17,94 @@ export type SettingsListResponse = Pick<Schemas["SettingsListResponse"], "items"
 
 export type SettingPutResult = Schemas["SettingPutResult"];
 
+export type CreateAiConnectionBody = Schemas["CreateAiConnectionBody"];
+
+export type UpdateAiConnectionBody = Schemas["UpdateAiConnectionBody"];
+
 export type EngineRestartStatus = Schemas["EngineRestartStatus"];
 
 export type EngineRestartAccepted = Schemas["EngineRestartAccepted"];
 
 export const settingsMethods = {
+  async listAiRoles(this: EngineClient): Promise<Schemas["AiRoleRoutes"]> {
+    const { data } = await this.api.GET("/v1/settings/ai/roles");
+    return data as Schemas["AiRoleRoutes"];
+  },
+
+  async setAiRole(
+    this: EngineClient,
+    role: Schemas["AiRoleRoute"]["role"],
+    targets: Schemas["AiRoleRouteBody"]["targets"],
+  ): Promise<Schemas["AiRoleRoute"]> {
+    const { data } = await this.api.PUT("/v1/settings/ai/roles/{role}", {
+      params: { path: { role } },
+      body: { targets },
+    });
+    return data as Schemas["AiRoleRoute"];
+  },
+
+  async testAiConnection(
+    this: EngineClient,
+    id: string,
+    body: Schemas["TestAiConnectionBody"],
+  ): Promise<Schemas["AiConnectionTestReport"]> {
+    const { data } = await this.api.POST("/v1/settings/ai/connections/{id}/test", {
+      params: { path: { id } },
+      body,
+    });
+    return data as Schemas["AiConnectionTestReport"];
+  },
+
+  async listAiConnectionModels(
+    this: EngineClient,
+    id: string,
+    model?: string,
+  ): Promise<Schemas["AiConnectionModels"]> {
+    const { data } = await this.api.GET("/v1/settings/ai/connections/{id}/models", {
+      params: { path: { id }, ...(model ? { query: { model } } : {}) },
+    });
+    return data as Schemas["AiConnectionModels"];
+  },
+  async listAiConnections(this: EngineClient): Promise<Schemas["AiConnections"]> {
+    const { data } = await this.api.GET("/v1/settings/ai/connections");
+    return data as Schemas["AiConnections"];
+  },
+
+  async createAiConnection(
+    this: EngineClient,
+    body: CreateAiConnectionBody,
+  ): Promise<Schemas["AiConnection"]> {
+    const { data } = await this.api.POST("/v1/settings/ai/connections", { body });
+    return data as Schemas["AiConnection"];
+  },
+
+  async updateAiConnection(
+    this: EngineClient,
+    id: string,
+    body: UpdateAiConnectionBody,
+  ): Promise<Schemas["AiConnection"]> {
+    const { data } = await this.api.PATCH("/v1/settings/ai/connections/{id}", {
+      params: { path: { id } },
+      body,
+    });
+    return data as Schemas["AiConnection"];
+  },
+
+  async deleteAiConnection(
+    this: EngineClient,
+    id: string,
+  ): Promise<Schemas["AiConnectionDeletion"]> {
+    const { data } = await this.api.DELETE("/v1/settings/ai/connections/{id}", {
+      params: { path: { id } },
+    });
+    return data as Schemas["AiConnectionDeletion"];
+  },
+
+  async discoverLocalAiModels(this: EngineClient): Promise<Schemas["LocalAiModels"]> {
+    const { data } = await this.api.POST("/v1/settings/ai/local-models");
+    return data as Schemas["LocalAiModels"];
+  },
+
   async requestEngineRestart(this: EngineClient): Promise<EngineRestartAccepted> {
     const { data } = await this.api.POST("/v1/system/restart");
     return data as EngineRestartAccepted;

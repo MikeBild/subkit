@@ -239,9 +239,9 @@ describe("Web Clipper privacy", () => {
       const clipper = loadChapters(referenceDir, lang).find((c) => c.slug === "web-clipper");
       const keyLine = clipper?.body
         .split("\n")
-        .find((line) => /^- \*\*(Your API key|Dein API-Schlüssel)\*\*/.test(line));
+        .find((line) => line.includes("`intake:read`, `intake:write`"));
       expect(keyLine).toBeDefined();
-      expect(keyLine).toContain("`intake:read`, `intake:write`");
+      expect(keyLine).toContain(lang === "de" ? "Clips anderer Personen" : "other people's clips");
       expect(keyLine).not.toMatch(/grants only collecting|erlaubt nur das Sammeln/);
     });
   }
@@ -294,12 +294,18 @@ describe("docs bundle", () => {
     }
   });
 
-  test("prepends the German intro to the English body of generated pages", () => {
+  test("retains each localized introduction before the same generated reference", () => {
     const generated = bundle.pages.filter((p) => p.generated);
     expect(generated.map((p) => p.slug)).toEqual(["cli", "settings", "connectors"]);
+    const english = loadChapters(referenceDir, "en");
     for (const page of generated) {
       const intro = german.find((c) => c.slug === page.slug)?.body.trimEnd() ?? "";
-      expect(page.locales.de.body, page.slug).toBe(`${intro}\n\n${page.locales.en.body}`);
+      const enIntro = english.find((c) => c.slug === page.slug)?.body.trimEnd();
+      const enPrefix = enIntro ? `${enIntro}\n\n` : "";
+      expect(page.locales.en.body.startsWith(enPrefix), page.slug).toBe(true);
+      const reference = page.locales.en.body.slice(enPrefix.length);
+      expect(reference.trim().length).toBeGreaterThan(0);
+      expect(page.locales.de.body, page.slug).toBe(`${intro}\n\n${reference}`);
     }
   });
 

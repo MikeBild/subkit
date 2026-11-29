@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { translate } from "@/lib/i18n";
 import {
-  keyAfterSubmit,
   suggestedName,
   type WelcomeValues,
   welcomeErrors,
@@ -34,7 +33,7 @@ describe("welcome prefill", () => {
   });
 
   test("the workspace name follows the name and stays empty without one", () => {
-    expect(workspaceSuggestion("Mira Kessler", template)).toBe("Arbeitsbereich von Mira Kessler");
+    expect(workspaceSuggestion("Mira Kessler", template)).toBe("Arbeitsbereich von Mira");
     expect(workspaceSuggestion("  ", template)).toBe("");
     expect(workspaceSuggestion("x".repeat(200), template).length).toBe(120);
   });
@@ -65,6 +64,23 @@ describe("welcome validation", () => {
       llm_api_key: "AIza-1",
     });
   });
+
+  test("the request keeps the selected catalog entry and public gateway URL together", () => {
+    expect(
+      welcomeRequest({
+        ...FILLED,
+        provider: "openai_compatible",
+        presetId: "other-openai",
+        baseUrl: "https://gateway.example.test/v1 ",
+        model: "chat-example",
+      }),
+    ).toMatchObject({
+      llm_provider: "openai_compatible",
+      llm_preset: "other-openai",
+      llm_base_url: "https://gateway.example.test/v1",
+      llm_model: "chat-example",
+    });
+  });
 });
 
 describe("welcome refusals", () => {
@@ -83,11 +99,6 @@ describe("welcome refusals", () => {
     expect(translate("de", welcomeFailureKey("unavailable"))).toBe(
       "Gerade können keine neuen Arbeitsbereiche angelegt werden. Versuch es später noch einmal.",
     );
-  });
-
-  test("the key stays in the form after a refusal and leaves it once the workspace exists", () => {
-    expect(keyAfterSubmit("sk-ant-fixture", "refused")).toBe("sk-ant-fixture");
-    expect(keyAfterSubmit("sk-ant-fixture", "created")).toBe("");
   });
 
   test("a rejected key is named next to the key field", () => {

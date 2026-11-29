@@ -35,6 +35,46 @@ describe("subkit init — citty surface", () => {
 });
 
 describe("runInit — happy path", () => {
+  test("sends the canonical custom-gateway provider, URL, model and key unchanged", async () => {
+    let body: Record<string, unknown> | null = null;
+    const result = await runInit({
+      payload: {
+        token: "g".repeat(64),
+        admin_email: "admin@example.test",
+        tenant_name: "Workspace",
+        llm_provider: "openai_compatible",
+        llm_base_url: "https://gateway.example/v1",
+        llm_model: "team-model",
+        llm_api_key: "gateway-key",
+      },
+      engine_url: "http://engine.test",
+      profile: "gateway",
+      out: () => undefined,
+      err: () => undefined,
+      saveProfileImpl: (() => undefined) as typeof import("../../config.ts").saveProfile,
+      fetchImpl: (async (_url, init) => {
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            tenant_id: "11111111-1111-1111-1111-111111111111",
+            user_id: "22222222-2222-2222-222222222222",
+            api_key: "key",
+            api_key_prefix: "key",
+          }),
+          { status: 200 },
+        );
+      }) as typeof fetch,
+    });
+    expect(result.exitCode).toBe(0);
+    expect(body).toMatchObject({
+      llm_provider: "openai_compatible",
+      llm_base_url: "https://gateway.example/v1",
+      llm_model: "team-model",
+      llm_api_key: "gateway-key",
+    });
+    expect(body).not.toHaveProperty("llm_protocol");
+  });
+
   test("posts to /v1/setup, saves the profile, returns exit code 0", async () => {
     let capturedRequest: { url: string; init: RequestInit } | null = null;
     let savedProfile: { name: string; api_key: string; engine_url: string } | null = null;

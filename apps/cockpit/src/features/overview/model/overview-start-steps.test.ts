@@ -31,39 +31,29 @@ function session(
 }
 
 describe("the first steps on the overview", () => {
-  test("an owner sees five steps in the decided order, each leading to its place", () => {
+  test("an owner sees three steps in the decided order, each leading to its place", () => {
     const steps = startSteps(session(OWNER));
-    expect(steps.map((step) => step.id)).toEqual([
-      "connector",
-      "workflow",
-      "run",
-      "people",
-      "client",
-    ]);
+    expect(steps.map((step) => step.id)).toEqual(["connector", "run", "client"]);
     expect(steps.map((step) => step.href)).toEqual([
       "/connectors",
-      "/chat/new",
       "/workflows",
-      "/settings?area=people",
       "/api-access?section=clients",
     ]);
     expect(steps.map((step) => translate("de", step.title))).toEqual([
       "Einen Dienst verbinden",
-      "Ersten Workflow beschreiben",
-      "Einmal ausprobieren",
-      "Kolleginnen und Kollegen einladen",
-      "Claude oder die Kommandozeile verbinden",
+      "Ersten Workflow starten",
+      "Einen zweiten Kanal verbinden",
     ]);
   });
 
   test("the done flags come from the session, never from the browser", () => {
     const steps = startSteps(session(OWNER, { connector: true, run: true }));
-    expect(steps.map((step) => step.done)).toEqual([true, false, true, false, false]);
+    expect(steps.map((step) => step.done)).toEqual([true, true, false]);
   });
 
   test("a step the person may not perform is left out", () => {
     const member = startSteps(session(["conversation:write", "workflow:read", "api_key:read"]));
-    expect(member.map((step) => step.id)).toEqual(["workflow", "run", "client"]);
+    expect(member.map((step) => step.id)).toEqual(["run", "client"]);
     expect(member.at(-1)?.href).toBe("/api-access?section=keys");
   });
 

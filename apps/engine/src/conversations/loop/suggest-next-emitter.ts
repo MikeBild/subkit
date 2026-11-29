@@ -5,13 +5,9 @@ import { conversationMessages } from "../../db/schema/index.ts";
 import { stripFileSentinelsForDisplay } from "../../files/sentinel.ts";
 import { recordUsage } from "../../llm/index.ts";
 import { isCatalogModelProvider } from "../../llm/model-catalog-view.ts";
-import { AiSdkModel } from "../../llm/runtime/ai-sdk-model.ts";
-import { resolveModelRoute } from "../../llm/runtime/invoke.ts";
-import {
-  detectConfiguredProvider,
-  modelForProvider,
-  ProviderMisconfiguredError,
-} from "../../llm/runtime/model-init.ts";
+import type { AiSdkModel } from "../../llm/runtime/ai-sdk-model.ts";
+import { resolveModelRoute, sdkModelForRoute } from "../../llm/runtime/invoke.ts";
+import { modelForProvider, ProviderMisconfiguredError } from "../../llm/runtime/model-init.ts";
 import type { RecentMessage } from "../../llm/runtime/suggestion-prompt.ts";
 import type { ModelRoute } from "../../llm/types.ts";
 import { logger } from "../../logging/index.ts";
@@ -249,29 +245,15 @@ export function suggestionModelFor(
 
 function suggestNextModelInvoker(db: Db | undefined): SuggestNextModelInvoker {
   return async (call: SuggestNextModelInvocation): Promise<SuggestNextModelResult> => {
-    if (detectConfiguredProvider({ tenantId: call.tenant_id }) === "mock") return { text: null };
     let model: AiSdkModel;
     try {
-      const route = await resolveModelRoute(call.tenant_id, db);
+      const route = await resolveModelRoute(call.tenant_id, db, "suggest_next");
       if (route.provider === "mock") return { text: null };
       const suggestionModel = suggestionModelFor(
         route,
         getConfig(call.tenant_id).llm.suggestion_model,
       );
-      model = new AiSdkModel({
-        ...(db ? { exec: db } : {}),
-        tenantId: call.tenant_id,
-        providerOverride: route.provider,
-        defaultModel: suggestionModel,
-        modelOverride: suggestionModel,
-        fallback: {
-          ...(db ? { exec: db } : {}),
-          tenantId: call.tenant_id,
-          providerOverride: route.fallback_provider,
-          defaultModel: route.fallback,
-          modelOverride: route.fallback,
-        },
-      });
+      model = sdkModelForRoute(db, route, suggestionModel);
     } catch (err) {
       return modelInitFailed(err);
     }
@@ -290,6 +272,8 @@ function suggestNextModelInvoker(db: Db | undefined): SuggestNextModelInvoker {
     return {
       text: result.response || null,
       model: result.model_used,
+      connection_id: result.connection_id,
+      connection_cost: result.connection_cost,
       usage: result.usage,
       latency_ms: Math.round(performance.now() - startedAt),
     };

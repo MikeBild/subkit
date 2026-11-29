@@ -18,6 +18,7 @@ import {
 import { logger } from "../../../logging/index.ts";
 import type { RequestSource } from "../../../observability/index.ts";
 import { getBoss } from "../../../queue/index.ts";
+import { endUserMayStartSavedWorkflow } from "../../../rbac/index.ts";
 import { now } from "../../../utils/index.ts";
 import { normalizeWorkflowRunInput } from "../../../workflows/index.ts";
 import { BadRequestError, HttpError, NotFoundError } from "../../errors.ts";
@@ -102,11 +103,8 @@ export async function enforceSavedWorkflowAllowlist(
   workflow_id: string,
   db: AppEnv["Variables"]["db"],
 ): Promise<void> {
-  if (!principal.roles?.includes("enduser")) return;
-
+  if (endUserMayStartSavedWorkflow(principal, workflow_id)) return;
   const allow = principal.allowed_workflows;
-  const permitted = allow === "all" || (Array.isArray(allow) && allow.includes(workflow_id));
-  if (permitted) return;
 
   try {
     await auditAwait(

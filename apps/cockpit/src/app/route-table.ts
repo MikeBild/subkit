@@ -1,6 +1,13 @@
 import { peopleHref, settingsHref } from "./links";
 
-export const PAGE_ROUTES = ["/", "/audit", "/usage", "/api-access", "/settings"] as const;
+export const PAGE_ROUTES = [
+  "/",
+  "/audit",
+  "/usage",
+  "/api-access",
+  "/settings",
+  "/settings/telegram",
+] as const;
 
 export type PageRoute = (typeof PAGE_ROUTES)[number];
 
@@ -10,7 +17,14 @@ export const WELCOME_ROUTE = "/welcome";
 
 export const INVITE_ROUTE = "/invite";
 
-export const STANDALONE_ROUTES = [RECOVERY_ROUTE, WELCOME_ROUTE, INVITE_ROUTE] as const;
+export const INSTANCE_SETUP_ROUTE = "/setup";
+
+export const STANDALONE_ROUTES = [
+  RECOVERY_ROUTE,
+  WELCOME_ROUTE,
+  INVITE_ROUTE,
+  INSTANCE_SETUP_ROUTE,
+] as const;
 
 export type StandaloneRoute = (typeof STANDALONE_ROUTES)[number];
 

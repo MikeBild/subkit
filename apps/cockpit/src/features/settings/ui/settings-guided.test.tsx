@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { render } from "@/components/cockpit/patterns/test-utils";
 import { recommendedModel } from "@/features/settings/model/settings-catalog";
 import type { SettingItem } from "@/features/settings/model/settings-model";
+import { settingsAiDe } from "@/lib/i18n/settings-ai";
 import { AiArea, fallbackChange, providerSwitchChanges, summarizeChange } from "./settings-ai";
 import { type GuidedContext, GuidedRows } from "./settings-guided";
 
@@ -60,6 +61,56 @@ function ctx(overrides: Partial<GuidedContext> = {}): GuidedContext {
     ...overrides,
   };
 }
+
+describe("switching from AI test mode", () => {
+  const providers = ["mock", "openai", "anthropic", "bedrock", "vertex"];
+  const stored = (path: string, value: string | null = "***") =>
+    leaf(path, value, { kind: "string", sensitive: true, source: "global" });
+  const saved = (provider: string) =>
+    leaf("llm.provider", provider, { kind: "enum", enum_values: providers });
+  const context = (list: SettingItem[], options: Partial<GuidedContext> = {}) =>
+    ctx({ items: list, globalItems: list, effectiveItems: list, ...options });
+
+  test("identifies every provider with its own stored credential and keeps the saved selection", () => {
+    const base = context([
+      saved("mock"),
+      stored("llm.providers.anthropic.api_key"),
+      stored("llm.providers.openai.api_key"),
+      stored("llm.providers.bedrock.secret_access_key"),
+      stored("llm.providers.vertex.private_key"),
+    ]);
+    const html = render(<AiArea ctx={base} />);
+    for (const provider of ["Anthropic", "OpenAI", "AWS Bedrock", "Google Vertex"]) {
+      expect(html).toContain(
+        settingsAiDe["settings.ai.provider.storedKey"].replace("{provider}", provider),
+      );
+    }
+    expect(html.match(/>Umstellen</g)).toHaveLength(4);
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-testid="settings-ai-provider-mock"/);
+    expect(render(<AiArea ctx={base} />, "en")).toContain("A key for Anthropic is already stored.");
+    expect(providerSwitchChanges(base, "anthropic")).toEqual([["llm.provider", "anthropic"]]);
+  });
+
+  test("leaves the ordinary cards alone for unassigned keys, drafts and real providers", () => {
+    const generic = context([
+      saved("mock"),
+      stored("llm.api_key"),
+      stored("llm.providers.openai.api_key", null),
+    ]);
+    const real = context([saved("openai"), stored("llm.providers.openai.api_key")]);
+    for (const fixture of [generic, real, { ...real, drafts: { "llm.provider": "mock" } }]) {
+      expect(render(<AiArea ctx={fixture} />)).not.toContain(">Umstellen<");
+    }
+    const readOnly = context([saved("mock"), stored("llm.providers.anthropic.api_key")], {
+      canWrite: false,
+    });
+    const html = render(<AiArea ctx={readOnly} />);
+    expect(html).toContain(
+      settingsAiDe["settings.ai.provider.storedKey"].replace("{provider}", "Anthropic"),
+    );
+    expect(html).not.toContain(">Umstellen<");
+  });
+});
 
 describe("the replacement provider", () => {
   test("switching or turning it off clears the replacement model", () => {

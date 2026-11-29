@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
-import { ensureTestConfig } from "../../../queue/tests/test-config.ts";
 import { testEnv } from "../../../test-helpers/determinism/env.ts";
 import { seedTenant } from "../../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../../test-helpers/test-config.ts";
 import { resetMockProvider } from "../../mock-provider.ts";
 import type { LlmFlow, ModelRoute } from "../../types.ts";
 import { applyFlowEnvOverrides, applyFlowModelElevation, invoke } from "../invoke.ts";

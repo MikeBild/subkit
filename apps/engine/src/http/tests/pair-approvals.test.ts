@@ -211,6 +211,75 @@ test("two different people approve the same boundary, then it takes effect", asy
   });
 });
 
+test("a first setup sample requires two people before the Test run is offered", async () => {
+  const sample = () =>
+    call("/v1/conversations", browserHeaders, "POST", { setup_sample: "tickets" });
+  const initial = await sample();
+  expect(initial.status).toBe(201);
+  const saved = await call("/v1/workflows/drafts", browserHeaders, "POST", {
+    definition: initial.body.sample_to_save,
+  });
+  expect(saved.status).toBe(201);
+  const base = `/v1/workflows/${saved.body.workflow_id}`;
+  const version = saved.body.version_id;
+  const current = await sample();
+  expect(current.body.sample_for_review).toMatchObject({
+    version_id: version,
+    activation: { expected_current_version_id: null },
+  });
+  const preview = await call(
+    `${base}/versions/${version}/authority-preview?environment=dev`,
+    browserHeaders,
+  );
+  const bounds = {
+    workflow_version_id: version,
+    execution_environment: "dev",
+    expected_manifest_digest: preview.body.digest,
+  };
+  const activated = await call(`${base}/activate-draft`, browserHeaders, "POST", {
+    ...bounds,
+    expected_current_version_id: null,
+  });
+  expect(activated.status).toBe(200);
+  const active = await sample();
+  expect(active.body.sample_for_review).toEqual({
+    workflow_id: saved.body.workflow_id,
+    version_id: version,
+  });
+  const manifest = await call(
+    `${base}/versions/${version}/authority-preview?environment=dev`,
+    browserHeaders,
+  );
+  const requested = await call(`${base}/pair-approvals`, browserHeaders, "POST", {
+    ...bounds,
+    expected_manifest_digest: manifest.body.digest,
+    ...(manifest.body.suggested_bounds as Record<string, unknown>),
+  });
+  expect(requested.status).toBe(201);
+  expect((await sample()).body.approved_sample_run).toBeUndefined();
+  const approval = `${base}/pair-approvals/${requested.body.id}/approve`;
+  expect((await call(approval, browserHeaders, "POST")).status).toBe(403);
+  expect((await call(approval, bert.headers, "POST")).status).toBe(201);
+  const ready = await sample();
+  expect(ready.body.approved_sample_run).toEqual({
+    workflow_id: saved.body.workflow_id,
+    version_id: version,
+  });
+  const run = await call(
+    "/v1/executions",
+    { ...browserHeaders, "x-subkit-environment": "dev" },
+    "POST",
+    {
+      source: "saved",
+      workflow_id: saved.body.workflow_id,
+      version_id: version,
+      hold_writes: false,
+    },
+  );
+  expect(run.status).toBe(200);
+  expect(run.body).toMatchObject({ status: "succeeded", output: ["DEMO-12"] });
+});
+
 test("a request nobody approved in time expires and grants nothing", async () => {
   const f = await fixture();
   const first = await call(`${f.base}/pair-approvals`, browserHeaders, "POST", f.body);

@@ -87,7 +87,7 @@ function mapLlmError(c: Context<AppEnv>, err: unknown): Response | null {
   if (quota) return envelope(c, quota.status, quota.code, quota.message);
   if (err instanceof LlmAccessMissing) {
     return envelope(c, 409, err.code, err.message, {
-      hint: "open Settings → AI assistant in the Cockpit and enter your provider and API key, then retry",
+      hint: "open Settings → AI assistant in the Cockpit, check the provider selection and key, then retry",
     });
   }
   if (err instanceof Error && err.name === "ProviderMisconfiguredError") {

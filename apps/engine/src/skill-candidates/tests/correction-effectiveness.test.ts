@@ -25,6 +25,7 @@ import {
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { measureCorrectionEffectiveness } from "../correction-effectiveness.ts";
 import { collectCorrectionIntake } from "../correction-intake.ts";
 
@@ -38,6 +39,7 @@ let testDb: TestDb;
 
 beforeAll(async () => {
   if (skip) return;
+  await ensureTestConfig();
   testDb = await createTestDb("correction_effectiveness");
 }, 60_000);
 

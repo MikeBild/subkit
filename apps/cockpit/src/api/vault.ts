@@ -20,6 +20,13 @@ export async function listVaultItems(): Promise<VaultItem[]> {
   return (await apiCall("get", "/v1/vault", {})).items;
 }
 
+export type OverviewItem = components["schemas"]["VaultOverviewEntry"];
+export const VAULT_OVERVIEW_KEY = [...VAULT_KEY, "overview"] as const;
+
+export async function listVaultOverview(): Promise<OverviewItem[]> {
+  return (await apiCall("get", "/v1/vault/overview", {})).items;
+}
+
 export function createVaultItem(body: VaultItemCreate): Promise<VaultItem> {
   return apiCall("post", "/v1/vault", { body });
 }

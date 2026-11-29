@@ -1,12 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { getConfig, loadConfig } from "../../../config/loader.ts";
 import { tenants } from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { getMockProvider, resetMockProvider } from "../../../llm/mock-provider.ts";
 import { createDeterministicUuidFactory } from "../../../test-helpers/determinism/ids.ts";
+import { ensureTestConfig } from "../../../test-helpers/test-config.ts";
 import { MAX_PIPELINE_REPAIRS, MAX_REPAIR_FINDINGS, runRecordedEval } from "../../recorded-eval.ts";
 import { stepFingerprint } from "../../step-fingerprint.ts";
 import type { DraftDocument } from "../../types.ts";
@@ -15,24 +12,8 @@ let ctx: TestDb;
 let tenant_id: string;
 const nextUuid = createDeterministicUuidFactory(0xca9);
 
-async function ensureConfigLoaded(): Promise<void> {
-  try {
-    getConfig();
-    return;
-  } catch {}
-  const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-receval-cap-"));
-  await loadConfig({
-    env: {
-      DATABASE_URL: "postgres://placeholder/receval-cap",
-      NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
-    },
-    configPathOverride: join(dir, "subkit.config.json"),
-  });
-}
-
 beforeAll(async () => {
-  await ensureConfigLoaded();
+  await ensureTestConfig();
   ctx = await createTestDb("recorded_eval_repair_cap");
   const [t] = await ctx.db
     .insert(tenants)

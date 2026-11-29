@@ -183,6 +183,19 @@ function guide(): PageSpec {
 }
 
 describe("checkDocs", () => {
+  test("checks README catalog counts, desktop support and localized chapter links", () => {
+    paths.readme = join(root, "README.md");
+    writeFileSync(
+      paths.readme,
+      "12 connector templates, 0 ready-made recipes. macOS 13+ and Apple silicon. https://subkit.mikebild.dev/en/documentation/stale/",
+    );
+    const issues = run().filter((finding) => finding.rule === "readme");
+    expect(issues.map((issue) => issue.detail)).toEqual([
+      "catalog contains 2 connector templates",
+      "missing or outdated product fact: Windows 10 or 11 (x64)",
+      "unknown documentation chapter: stale (en)",
+    ]);
+  });
   test("accepts the minimal valid tree", () => {
     expect(run()).toEqual([]);
   });

@@ -3,6 +3,7 @@ import { collectSessionLearning } from "../../agent/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { cutOverLearningCandidates } from "../learning-cutover.ts";
 
 const skip = testEnv.REQUIRES_PG === "0";
@@ -25,6 +26,7 @@ let ctx: TestDb;
 
 beforeAll(async () => {
   if (skip) return;
+  await ensureTestConfig();
   ctx = await createTestDb("learning_cutover");
 }, 60_000);
 

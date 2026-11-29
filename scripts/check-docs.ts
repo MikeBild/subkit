@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { join } from "node:path";
 import { type DocsBundle, DocsBundleSchema, LLMS_PAGE_PATHS } from "@shared/llms-index.ts";
 import { SECRET_PATTERNS } from "@shared/redaction.ts";
+import { catalogCounts } from "./lib/catalog-counts.ts";
 import {
   DOCS_IMAGE_NAME,
   headingCounts,
@@ -17,6 +18,7 @@ export interface DocsPaths {
   llmsDir: string;
   seedDir: string;
   templates: string;
+  readme?: string;
 }
 
 export interface CheckOptions {
@@ -35,6 +37,7 @@ export interface Finding {
     | "image"
     | "translation"
     | "address"
+    | "readme"
     | "llms-paths";
   file: string;
   detail: string;
@@ -52,6 +55,7 @@ export const REPOSITORY_PATHS: DocsPaths = {
   llmsDir: join(ROOT, "apps/engine/src/http/llms"),
   seedDir: join(ROOT, "apps/engine/src/knowledge/seeds"),
   templates: join(ROOT, "apps/engine/src/connectors/templates.json"),
+  readme: join(ROOT, "README.md"),
 };
 
 const IMAGE_MAX_BYTES = 250_000;
@@ -597,6 +601,7 @@ export function checkDocs(paths: DocsPaths, options: CheckOptions = {}): Finding
     ...generatedSeeds(paths.seedDir),
   ];
   return [
+    ...(paths.readme ? checkReadme(paths.readme, paths.templates, paths.referenceDir) : []),
     ...artifacts.flatMap((a) => privacyFindings(a, vendors)),
     ...linkFindings(bundle, docsFile, llmsFull, llmsFile),
     ...imageFindings(bundle, paths, docsFile, vendors, options.version ?? rootVersion()),
@@ -604,6 +609,35 @@ export function checkDocs(paths: DocsPaths, options: CheckOptions = {}): Finding
     ...addressFindings(bundle, paths.referenceDir, docsFile),
     ...llmsPathFindings(bundle, options.llmsPagePaths ?? LLMS_PAGE_PATHS, docsFile),
   ];
+}
+
+function checkReadme(file: string, templatesPath: string, referenceDir: string): Finding[] {
+  const text = readFileSync(file, "utf8");
+  const counts = catalogCounts(JSON.parse(readFileSync(templatesPath, "utf8")));
+  const findings: Finding[] = [];
+  for (const [label, expected] of [
+    ["connector templates", counts.templates],
+    ["ready-made recipes", counts.recipes],
+  ] as const) {
+    const mentions = [...text.matchAll(new RegExp(`\\b(\\d+) ${label}\\b`, "g"))];
+    if (!mentions.length || mentions.some((match) => Number(match[1]) !== expected))
+      findings.push({ rule: "readme", file, detail: `catalog contains ${expected} ${label}` });
+  }
+  for (const fact of ["macOS 13+", "Apple silicon", "Windows 10 or 11 (x64)"]) {
+    if (!text.includes(fact))
+      findings.push({ rule: "readme", file, detail: `missing or outdated product fact: ${fact}` });
+  }
+  for (const [, locale, slug] of text.matchAll(
+    /https:\/\/subkit\.mikebild\.dev\/(de|en)\/documentation\/([a-z0-9-]+)\//g,
+  )) {
+    if (!existsSync(join(referenceDir, `${slug}.${locale}.md`)))
+      findings.push({
+        rule: "readme",
+        file,
+        detail: `unknown documentation chapter: ${slug} (${locale})`,
+      });
+  }
+  return findings;
 }
 
 function main(): void {

@@ -10,8 +10,8 @@ import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { createQueueCtx, type QueueTestCtx } from "../tests/setup.ts";
-import { ensureTestConfig } from "../tests/test-config.ts";
 import {
   enqueueConversationRunTurn as enqueueRawConversationRunTurn,
   registerConversationRunTurnHandler,

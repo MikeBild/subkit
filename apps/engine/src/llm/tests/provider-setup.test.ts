@@ -54,6 +54,16 @@ describe("validateProviderSetup", () => {
     expect(report.missing).toEqual([]);
   });
 
+  test("two complete providers require a choice", () => {
+    testEnv.ANTHROPIC_API_KEY = "sk-ant-test";
+    testEnv.OPENAI_API_KEY = "sk-test";
+    expect(validateProviderSetup()).toMatchObject({
+      detected: "unconfigured",
+      status: "ambiguous",
+      ok: false,
+    });
+  });
+
   test("bedrock missing AWS_REGION surfaces the missing key", () => {
     testEnv.LLM_PROVIDER = "bedrock";
     const report = validateProviderSetup();

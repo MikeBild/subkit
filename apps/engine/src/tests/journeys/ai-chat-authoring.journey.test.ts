@@ -7,7 +7,7 @@ import { type ServerType, serve } from "@hono/node-server";
 import { and, eq } from "drizzle-orm";
 import { ChatAdapterRegistry } from "../../chat/registry.ts";
 import { SlackAdapter } from "../../chat/slack/adapter.ts";
-import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
+import { _resetConfigForTests, loadConfig, setConfigKey } from "../../config/loader.ts";
 import { connectors, conversations, workflows } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { buildDefaultRegistry, createApp } from "../../http/server.ts";
@@ -44,9 +44,10 @@ beforeAll(async () => {
   const testDb = await createTestDb("j-chat-ai");
   configDirectory = mkdtempSync(join(tmpdir(), "subkit-chat-journey-"));
   await loadConfig({
-    env: { DATABASE_URL: testDb.url, NODE_ENV: "test", LLM_PROVIDER: "mock" },
+    env: { DATABASE_URL: testDb.url, NODE_ENV: "test" },
     configPathOverride: join(configDirectory, "subkit.config.json"),
   });
+  await setConfigKey("llm.provider", "mock");
   const { apiKeys, systemAccounts, users } = await import("../../db/schema/index.ts");
   const { createHash, randomBytes } = await import("node:crypto");
 

@@ -13,11 +13,11 @@ export function toolRetry(
   return { retry: { attempt: failures, of: MAX_CONSECUTIVE_FAILURES - 1 } };
 }
 
-export function fallbackRetryActivity(): TurnEvent {
+export function fallbackRetryActivity(attempt = 1, of = 1): TurnEvent {
   return {
     type: "activity",
     phase: "composing",
     label: "retrying with the fallback model",
-    retry: { attempt: 1, of: 1 },
+    retry: { attempt, of },
   };
 }

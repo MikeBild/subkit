@@ -98,6 +98,8 @@ describe("isGermanTextScope", () => {
       "apps/cockpit/src/lib/i18n/overview.ts",
       "apps/desktop/src/shared/i18n.ts",
       "packages/ui/src/i18n/de.ts",
+      "apps/clipper/src/i18n.ts",
+      "apps/clipper/store/listing.json",
       "apps/engine/src/http/reference/subkit-desktop.de.md",
       "apps/engine/src/http/llms/docs.json",
       "vendor/notices/manifest.json",

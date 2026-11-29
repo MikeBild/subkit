@@ -9,8 +9,6 @@ apps/clipper/public/options.html                                                
 apps/clipper/public/popup.html                                                                8
 apps/clipper/src/service-worker.test.ts                                                       4
 apps/clipper/src/ui.test.ts                                                                   4
-apps/clipper/src/ui.ts                                                                        56
-apps/clipper/store/listing.json                                                               9
 apps/cockpit/public/installation-worker.js                                                    1
 apps/cockpit/public/worker-notify.js                                                          9
 apps/cockpit/src/app/attention-bell.test.tsx                                                  1

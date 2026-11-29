@@ -401,7 +401,7 @@ describe("the export", () => {
         cost: { currency: "USD" },
         groups: [
           group(
-            { flow: "workflow_step", model: "gpt" },
+            { flow: "workflow_step", model: "gpt", connection: "gateway", region: "eu-central-1" },
             { buckets: [{ ts: "2026-10-20T00:00:00.000Z", cost: 1.5, calls: 2, tokens: 10 }] },
           ),
           group(
@@ -422,13 +422,15 @@ describe("the export", () => {
         cacheWritten: "In Cache geschrieben",
         cost: "Kosten",
         currency: "Währung",
+        connection: "KI-Verbindungs-ID",
+        region: "Region",
         originName: (origin) => (origin === "chat" ? "Chat" : "Workflow-Runs"),
       },
     );
     expect(csv.split("\r\n")).toEqual([
-      "Tag,Herkunft,Modell,KI-Aufrufe,Eingabe-Token,Ausgabe-Token,Aus Cache gelesen,In Cache geschrieben,Kosten,Währung",
-      '2026-10-19,Chat,"own, eigenes",1,0,0,0,0,,',
-      "2026-10-20,Workflow-Runs,gpt,2,0,0,0,0,1.5,USD",
+      "Tag,Herkunft,Modell,KI-Aufrufe,Eingabe-Token,Ausgabe-Token,Aus Cache gelesen,In Cache geschrieben,Kosten,Währung,KI-Verbindungs-ID,Region",
+      '2026-10-19,Chat,"own, eigenes",1,0,0,0,0,,,,',
+      "2026-10-20,Workflow-Runs,gpt,2,0,0,0,0,1.5,USD,gateway,eu-central-1",
     ]);
   });
 });

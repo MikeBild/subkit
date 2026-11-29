@@ -10,6 +10,7 @@ import {
   findChatWorkspace,
   installChatWorkspace,
   listChatWorkspaces,
+  ManualChatPlatform,
   removeChatWorkspace,
   SlackAdapter,
 } from "../../chat/index.ts";
@@ -43,7 +44,7 @@ const ChatWorkspaceListResponse = z
 
 const InstallChatWorkspaceSchema = z
   .object({
-    platform: ChatPlatformZodEnum,
+    platform: ManualChatPlatform,
     workspace_id: z.string().min(1),
     bot_token: z.string().min(1).optional(),
     installer_platform_user_id: z.string().min(1),
@@ -74,7 +75,7 @@ function rowToOutput(row: ChatWorkspaceRow): z.infer<typeof ChatWorkspaceSchema>
   return {
     id: row.id,
     tenant_id: row.tenant_id,
-    platform: row.platform as "slack" | "teams" | "google_chat",
+    platform: row.platform as "slack" | "teams" | "google_chat" | "telegram",
     workspace_id: row.workspace_id,
     default_channel: row.default_channel,
     created_at: row.created_at.toISOString(),
@@ -226,7 +227,7 @@ export function registerChatWorkspaceRoutes(
 
     deps.registry.unregister({
       tenant_id: row.tenant_id,
-      platform: row.platform as "slack" | "teams" | "google_chat",
+      platform: row.platform as "slack" | "teams" | "google_chat" | "telegram",
       workspace_id: row.workspace_id,
     });
 

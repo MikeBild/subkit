@@ -11,6 +11,12 @@ audience: public
 The vault is the one place for every secret in your workspace: API keys, logins with one-time codes, payment cards, bank accounts, identity documents, addresses, secure notes and the credentials of your connectors.
 A workflow or a browser task names an item only by its handle. SubKit fills in the value when an approved run executes the step or when you approve the sign-in or payment. The AI never sees it.
 
+### Combined overview
+
+`subkit vault list` lists your personal items and the workspace secrets you can see. These include named AI connection keys, active workspace AI settings, Slack bot tokens and outbound OAuth connections. Use `--source ai_connection` to filter by AI connection or `--scope person` for your own items. Each entry includes the responsible service’s API path in `manage_path`. Expiry, last use and refresh timestamps appear when the service records them. The same overview is available through `GET /v1/vault/overview` and the MCP tool `list_vault_items` with `overview: true`. Readers with access to engine-wide settings also see the AI and chat credentials stored at instance level. Use `--scope instance` to list them separately. Use `subkit vault list --overview --json` for the combined overview as JSON.
+
+Under **Only me**, filter by **Device vault** to see the system keys on your connected desktop devices. The two local engine keys appear in their own workspace. This requires read access to both the vault and devices. In the terminal, use `subkit vault list --source device`.
+
 ### What the vault holds
 
 | Kind | For | Fields |
@@ -41,7 +47,7 @@ Every item has a name of lowercase letters, digits, `-` and `_`, for example `cr
 | --- | --- | --- |
 | Workspace | everyone with `vault:read`, metadata only | in every approved run of the workspace |
 | Only me | only you | only in runs you start |
-| This device | only SubKit Desktop on this device | never in workflows; it stays on the device |
+| This device | you can see the metadata while the device is connected | never in workflows; it stays on the device |
 
 Cards, bank accounts and identities are always “Only me”. SubKit refuses them in the workspace scope, and nobody else can use them, not even an admin.
 

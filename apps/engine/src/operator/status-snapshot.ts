@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { connectors, llmUsage, skills, tenants } from "../db/schema/index.ts";
 import { readSpend, type SpendReading } from "../llm/accounting/spend.ts";
-import { monthlyUsage, monthlyUsageForUser } from "../llm/index.ts";
+import { monthlyUsage, monthlyUsageForUser, workspaceChatSetup } from "../llm/index.ts";
 
 interface StatusUserUsage {
   tokens_today: number;
@@ -11,6 +11,7 @@ interface StatusUserUsage {
 
 interface StatusSnapshot {
   tenant_slug: string | null;
+  llm_provider: Awaited<ReturnType<typeof workspaceChatSetup>>["setup"];
   connectors_count: number;
   skills_count: number;
   tokens_today: number;
@@ -65,12 +66,22 @@ export async function loadStatusSnapshot(
       .select({ total: sql<number>`coalesce(sum(${llmUsage.total_tokens}), 0)::int` })
       .from(llmUsage)
       .where(and(eq(llmUsage.tenant_id, tenantId), sql`${llmUsage.created_at} >= ${startOfDay}`)),
-    db.select({ slug: tenants.slug }).from(tenants).where(eq(tenants.id, tenantId)).limit(1),
+    db
+      .select({ slug: tenants.slug, origin: tenants.origin })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1),
     monthlyUsage(tenantId, db),
     readSpend(tenantId, db, now),
   ]);
   return {
     tenant_slug: tenantRow[0]?.slug ?? null,
+    llm_provider: (
+      await workspaceChatSetup(db, {
+        id: tenantId,
+        origin: tenantRow[0]?.origin ?? "self_service",
+      })
+    ).setup,
     connectors_count: Number(connectorRow[0]?.n ?? 0),
     skills_count: Number(skillsRow[0]?.n ?? 0),
     tokens_today: Number(todayRow[0]?.total ?? 0),

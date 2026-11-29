@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { cosineSimilarity } from "../local-provider.ts";
 import { type QueryEmbedder, vectorScoreCandidates } from "../vector-rerank.ts";
 
 const stub = (q: number[]): QueryEmbedder => ({
@@ -33,5 +34,9 @@ describe("vectorScoreCandidates", () => {
       embedder: stub([1, 0, 0]),
     });
     expect(scored).toEqual([]);
+  });
+
+  test("never compares vectors with different dimensions", () => {
+    expect(cosineSimilarity([1, 0], [1, 0, 0])).toBe(0);
   });
 });

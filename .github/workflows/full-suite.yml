@@ -54,6 +54,15 @@ jobs:
       - name: Install expect and the PostgreSQL 18 client (retry transient apt failures)
         run: for attempt in 1 2 3; do sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && sudo apt-get install -y expect postgresql-client-18 && echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH" && exit 0; sleep 20; done; exit 1
       - run: bun run build assets
+      - name: Verify first-run flows in Chromium
+        if: matrix.shard == 1
+        run: |
+          bunx --no-install playwright install --with-deps chromium
+          bun test tests/e2e/hosted-provider-setup.e2e.test.ts
+          bun test tests/e2e/hosted-gateway-settings.e2e.test.ts
+          bun test tests/e2e/self-host-browser-setup.e2e.test.ts
+          bun test tests/e2e/invited-first-run.e2e.test.ts
+          bun test tests/e2e/telegram-channel.e2e.test.ts
       - run: bun run build subkit --skip-deps
       - name: Run this shard of every test file, isolated
         env:

@@ -116,6 +116,7 @@ const NEED_VISUAL: Record<AttentionReason, { tone: Tone; icon: NeedIcon }> = {
   spend_limit_reached: { tone: "danger", icon: "budget" },
   spend_limit_unset: { tone: "info", icon: "budget" },
   ai_access_missing: { tone: "warning", icon: "key" },
+  ai_test_responses: { tone: "warning", icon: "key" },
   model_tools_missing: { tone: "warning", icon: "key" },
   risk_critical: { tone: "danger", icon: "risk" },
   task_run_failed: { tone: "danger", icon: "failed" },

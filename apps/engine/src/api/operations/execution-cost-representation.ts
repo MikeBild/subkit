@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { COST_RATE_BASES } from "@shared/llm-cost.ts";
 import { PRICE_SOURCES } from "../../llm/pricing.ts";
 
 const ExecutionCostPerFlow = z
@@ -34,7 +35,7 @@ export const ExecutionCost = z
           price_sources: z.array(
             z.object({ model: z.string(), price_source: z.enum(PRICE_SOURCES) }),
           ),
-          rates_basis: z.literal("current"),
+          rates_basis: z.enum(COST_RATE_BASES),
         })
         .openapi("ExecutionCostMoney"),
     }),

@@ -10,6 +10,8 @@ const GATED: Readonly<Record<string, string>> = {
   "conversations/loop/suggest-next-emitter.ts": "finalizeTurn suppresses it through budget_guard",
   "llm/runtime/ai-sdk-model.ts": "the model wrapper; its callers are gated",
   "llm/runtime/base-types.ts": "type declarations only",
+  "llm/runtime/connection-capability-test.ts": "each approved probe passes checkAndDecrement",
+  "llm/runtime/connection-model.ts": "connection verification passes checkAndDecrement",
   "llm/runtime/invoke.ts": "every flow passes checkAndDecrement",
   "llm/runtime/repair-tool-call.ts": "repairs a tool call inside an admitted turn",
 };

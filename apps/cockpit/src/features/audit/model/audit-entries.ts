@@ -287,6 +287,8 @@ const RESOURCE_KEYS: Record<string, TranslationKey> = {
   operator_health_digest: "audit.resource.healthDigest",
   mcp_external_tool: "audit.resource.externalMcpTool",
   log_ring: "audit.resource.logRing",
+  llm_connection: "audit.resource.llmConnection",
+  llm_role_route: "audit.resource.llmRoleRoute",
   connector_template: "audit.resource.connectorTemplate",
   connector_template_credential: "audit.resource.connectorTemplateCredential",
   cli_notification_inbox: "audit.resource.cliInbox",

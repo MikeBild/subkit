@@ -8,6 +8,7 @@ import type {
   AuthoringSurfaceMode,
 } from "../conversations/types.ts";
 import type { Skill } from "../skills/types.ts";
+import type { RecordedConnectionCost } from "./pricing.ts";
 import type { ProviderKind } from "./runtime/model-init.ts";
 
 export type LlmFlow =
@@ -28,6 +29,14 @@ export type LlmFlow =
 
 export type LlmProviderKind = ProviderKind;
 
+export interface ModelRouteTarget {
+  model: string;
+  provider: LlmProviderKind;
+  connection_id?: string;
+  context_cap?: number;
+  text_only?: boolean;
+}
+
 export interface ModelRoute {
   tenant_id: string;
   primary: string;
@@ -35,6 +44,7 @@ export interface ModelRoute {
   provider: LlmProviderKind;
   fallback_provider: LlmProviderKind;
   context_cap: number;
+  targets?: ModelRouteTarget[];
 }
 
 export interface UserTurn {
@@ -96,6 +106,7 @@ export interface AuthoringPromptHint {
 }
 
 export interface AssembleContextParams {
+  text_only_chat?: boolean;
   tenant_id: string;
   flow: LlmFlow;
   connector_id?: string;
@@ -154,8 +165,10 @@ export interface EnhancedPrompt {
 
 export interface LlmCallLogEntry {
   tenant_id: string;
-  flow: LlmFlow;
+  flow: LlmFlow | "capability_test";
   model: string;
+  connection_id?: string | undefined;
+  connection_cost?: RecordedConnectionCost | null | undefined;
   prompt_tokens: number;
   completion_tokens: number;
   cache_read_tokens?: number;

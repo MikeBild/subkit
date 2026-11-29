@@ -8,6 +8,7 @@ import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { createKnowledgeSource, kickSourceEmbeddingBackfill } from "../../knowledge/service.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { backfillEmbeddings } from "../backfill.ts";
 
 const skip = testEnv.REQUIRES_PG === "0";
@@ -101,6 +102,7 @@ let testDb: TestDb;
 
 beforeAll(async () => {
   if (skip) return;
+  await ensureTestConfig();
   testDb = await createTestDb("backfill-scoping");
 });
 

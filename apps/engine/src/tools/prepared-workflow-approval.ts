@@ -5,7 +5,7 @@ import { executionSteps, executions, workflows } from "../db/schema/index.ts";
 import {
   PreparedRequestProofSchema,
   PreparedRequestReviewSchema,
-} from "../execution/prepared-request.ts";
+} from "../execution/prepared-request-schemas.ts";
 import { workflowJsonDigest } from "../workflows/canonical-json.ts";
 
 export const PreparedWorkflowBindingSchema = z

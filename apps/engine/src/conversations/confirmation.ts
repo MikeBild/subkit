@@ -21,7 +21,7 @@ import {
 import { type PolicyDecideInput, type PolicyDecision, policyDecide } from "../tools/policy.ts";
 import type { ConfirmReason, ToolCategory, ToolModeRule, ToolPolicyMode } from "../tools/types.ts";
 import type { ConversationSurface } from "./lifecycle-view.ts";
-import { writesModelChecked } from "./model-trust.ts";
+import { namedConnectionChecked, writesModelChecked } from "./model-trust.ts";
 import type { ToolEffect, ToolPrecheck, ToolResult } from "./tools/index.ts";
 
 export type ConfirmationState =
@@ -375,6 +375,8 @@ export function writesModelUnchecked(tenantId: string, askBeforeWriting: boolean
   if (askBeforeWriting) return false;
   const mode = currentDeploymentMode();
   if (mode !== "local_workspace") return false;
+  const checked = namedConnectionChecked(tenantId);
+  if (checked !== undefined) return !checked;
   try {
     return !writesModelChecked(mode, getConfig(tenantId).llm);
   } catch {

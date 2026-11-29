@@ -3,15 +3,24 @@ import { exitCodeFor, isEngineError, wasReported } from "@cli-core/errors";
 import { compatibilityWarning } from "@cli-core/release/compatibility.ts";
 import { startUpdateNotifier } from "@cli-core/update-notifier.ts";
 import { VERSION } from "@cli-core/version.ts";
-import { type CommandDef, defineCommand, runCommand, type SubCommandsDef, showUsage } from "citty";
+import {
+  type CommandDef,
+  defineCommand,
+  runCommand,
+  runMain,
+  type SubCommandsDef,
+  showUsage,
+} from "citty";
 import pc from "picocolors";
 import { agentCommand } from "./commands/agent.ts";
+import { aiCommand } from "./commands/ai.ts";
 import { apiKeysCommand } from "./commands/apikeys.ts";
 import { appsCommand } from "./commands/apps.ts";
 import { auditCommand } from "./commands/audit.ts";
 import { authCommand } from "./commands/auth.ts";
 import { brandingCommand } from "./commands/branding.ts";
 import { categoriesCommand } from "./commands/categories.ts";
+import { channelsCommand } from "./commands/channels.ts";
 import { chatCommand } from "./commands/chat.ts";
 import { clipperCommand } from "./commands/clipper.ts";
 import { connectorTemplatesCommand } from "./commands/connector-templates.ts";
@@ -218,7 +227,7 @@ const logoutCommand = defineCommand({
 });
 
 const statusCommand = defineCommand({
-  meta: { name: "status", description: "Print the active profile + engine reachability" },
+  meta: { name: "status", description: "Print the active profile, engine readiness and AI status" },
   args: { ...commonArgs },
   async run({ args }) {
     const profile = resolveProfile({
@@ -237,7 +246,6 @@ const statusCommand = defineCommand({
     );
     if (!profile.api_key) {
       process.stdout.write(`  run 'subkit login' to authenticate.\n`);
-      return;
     }
     try {
       const client = new EngineClient({
@@ -247,6 +255,7 @@ const statusCommand = defineCommand({
       });
       const [h, ready] = await Promise.all([client.health(), client.ready()]);
       process.stdout.write(`  engine_ok    live=${h.status} ready=${ready.status}\n`);
+      if (ready.llm) process.stdout.write(`  llm          ${ready.llm}\n`);
     } catch (err) {
       process.stdout.write(
         `  engine_ok    unreachable (${err instanceof Error ? err.message : String(err)})\n`,
@@ -451,6 +460,7 @@ const mainCommand = defineCommand({
     doctor: doctorCommand,
     logs: logsCommand,
     settings: settingsCommand,
+    ai: aiCommand,
     branding: brandingCommand,
     extract: extractCommand,
     files: filesCommand,
@@ -461,6 +471,7 @@ const mainCommand = defineCommand({
     connectors: connectorsCommand,
     categories: categoriesCommand,
     chat: chatCommand,
+    channels: channelsCommand,
     clipper: clipperCommand,
     "connector-templates": connectorTemplatesCommand,
     vault: vaultCommand,
@@ -616,6 +627,7 @@ export const SUB_COMMANDS: Record<string, SubEntry> = {
   doctor: { command: doctorCommand },
   logs: { command: logsCommand, requires: "audit:read" },
   settings: { command: settingsCommand, requires: "settings:read" },
+  ai: { command: aiCommand, requires: "settings:read" },
   branding: { command: brandingCommand },
   extract: { command: extractCommand, requires: "conversation:write" },
   files: { command: filesCommand, requires: "file:read" },
@@ -626,6 +638,7 @@ export const SUB_COMMANDS: Record<string, SubEntry> = {
   connectors: { command: connectorsCommand, requires: "connector:read" },
   categories: { command: categoriesCommand, requires: "workflow:read" },
   chat: { command: chatCommand, requires: "chat_workspace:read" },
+  channels: { command: channelsCommand, requires: "chat_workspace:read" },
   clipper: { command: clipperCommand },
   "connector-templates": { command: connectorTemplatesCommand, requires: "connector:read" },
   vault: { command: vaultCommand },
@@ -684,21 +697,15 @@ async function dispatch(): Promise<void> {
     process.stdout.write(`${VERSION}\n`);
     return;
   }
+  const {
+    leading,
+    command: first,
+    rest,
+  } = splitLeadingOptions(rawArgs, mainCommand.args as Record<string, { type?: string }>);
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
-    const positionals = rawArgs.filter((a) => !a.startsWith("-"));
-    const topName = positionals[0];
-    const topEntry = topName ? SUB_COMMANDS[topName] : undefined;
-    if (topEntry) {
-      const topCmd = topEntry.command as CommandDef & {
-        subCommands?: Record<string, CommandDef>;
-      };
-      const subName = positionals[1];
-      const leafCmd = subName && topCmd.subCommands ? topCmd.subCommands[subName] : undefined;
-      if (leafCmd) {
-        await showUsage(leafCmd, topCmd);
-      } else {
-        await showUsage(topCmd);
-      }
+    if (first && SUB_COMMANDS[first]) {
+      const helpRoot = defineCommand({ subCommands: { [first]: SUB_COMMANDS[first].command } });
+      await runMain(helpRoot, { rawArgs: [first, ...rest, "--help"] });
       return;
     }
     const personaHint = loadConfig().profiles[loadConfig().active_profile]?.persona_hint ?? null;
@@ -714,11 +721,6 @@ async function dispatch(): Promise<void> {
     await showUsage(filteredMain);
     return;
   }
-  const {
-    leading,
-    command: first,
-    rest,
-  } = splitLeadingOptions(rawArgs, mainCommand.args as Record<string, { type?: string }>);
   const sub = first ? SUB_COMMANDS[first] : undefined;
   const profile = profileOption(rawArgs);
   if (profile) process.env.SUBKIT_PROFILE = profile;

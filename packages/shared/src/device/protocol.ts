@@ -157,9 +157,23 @@ export const DEVICE_OS = ["darwin", "win32"] as const;
 export const DeviceOsSchema = z.enum(DEVICE_OS);
 export type DeviceOs = z.infer<typeof DeviceOsSchema>;
 
+export const LOCAL_ENGINE_VAULT_KEYS = [
+  "local-engine:database-password",
+  "local-engine:master-key",
+] as const;
+export const DEVICE_VAULT_KEYS = ["runner-key", ...LOCAL_ENGINE_VAULT_KEYS] as const;
+export const DeviceVaultKeysSchema = z
+  .array(z.enum(DEVICE_VAULT_KEYS))
+  .max(DEVICE_VAULT_KEYS.length);
+export const DeviceVaultReportSchema = z
+  .object({ installation_id: z.uuid(), keys: DeviceVaultKeysSchema })
+  .strict();
+export type DeviceVaultKey = (typeof DEVICE_VAULT_KEYS)[number];
+
 export const HeartbeatSchema = z
   .object({
     runner_version: z.string().min(1),
+    vault: DeviceVaultReportSchema.optional(),
     os: DeviceOsSchema,
     capabilities: z.array(DeviceCapabilitySchema),
     personal: z.array(DeviceCapabilitySchema),

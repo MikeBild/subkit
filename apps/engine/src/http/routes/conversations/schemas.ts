@@ -1,15 +1,18 @@
 import { z } from "@hono/zod-openapi";
 import { CONVERSATION_REFERENCE_TYPES } from "@shared/conversation-reference.ts";
 import { LOCAL_CONFIRMATION_KIND, LOCAL_CONFIRMATION_PROMPT } from "@shared/device/confirmation.ts";
-import type { ConversationTurnOutcome } from "../../../conversations/public/authoring.ts";
+import { SETUP_JOBS } from "@shared/setup-jobs.ts";
+import { resolveEngineUrl } from "../../../config/index.ts";
 import {
   CONFIRM_PROMPT_KINDS,
   type ConfirmPromptKind,
+  type ConversationTurnOutcome,
   PlaybookViewSchema,
   ResumeFormFieldSchema,
-} from "../../../conversations/public/authoring.ts";
-import { ToolCallPolicySchema } from "../../../conversations/public/policy.ts";
-import { resolveEngineUrl } from "../../../llm/index.ts";
+  ToolCallPolicySchema,
+} from "../../../conversations/public/route-contracts.ts";
+import { WorkflowDefSchema } from "../../../workflows/index.ts";
+import { CitationSchema, UIMessageSchema } from "./message-schemas.ts";
 
 export function buildRuntimeContextFromRequest(
   c: { req: { raw: Request } },
@@ -110,32 +113,7 @@ export const ConversationListResponse = z
   .object({ items: z.array(ConversationSchema), total: z.number().int().nonnegative() })
   .openapi("ConversationListResponse");
 
-export const CitationSchema = z
-  .object({
-    source_type: z.enum([
-      "knowledge_chunk",
-      "connector_doc",
-      "product_doc",
-      "knowledge_source",
-      "skill",
-    ]),
-    id: z.string(),
-    source_name: z.string().optional(),
-    excerpt: z.string().optional(),
-  })
-  .openapi("Citation");
-
-const UIMessageSchema = z
-  .object({
-    id: z.string(),
-    role: z.string(),
-    parts: z.array(z.unknown()),
-    model: z.string().nullable(),
-    created_at: z.string(),
-    origin: z.enum(["task_run_continuation"]).optional(),
-    citations: z.array(CitationSchema).optional(),
-  })
-  .openapi("UIMessage");
+export { CitationSchema };
 
 const ConversationToolCallSchema = z
   .object({
@@ -296,10 +274,22 @@ export const CreateBody = z
     title: z.string().optional(),
     step_budget: z.number().int().min(1).max(64).optional(),
     playground: z.boolean().optional(),
+    setup_sample: z
+      .enum(SETUP_JOBS)
+      .optional()
+      .describe(
+        "Start a private draft with built-in sample data for this task. May only be combined with title.",
+      ),
     playbook_mode: z.enum(["off", "auto"]).optional(),
     intake_item_ids: z.array(z.string().uuid()).min(1).max(100).optional(),
     references: ReferencesField,
   })
+  .refine(
+    (body) =>
+      !body.setup_sample ||
+      Object.keys(body).every((key) => key === "setup_sample" || key === "title"),
+    { message: "A setup sample starts a separate draft and can only be combined with title." },
+  )
   .openapi("CreateConversationBody");
 
 export const AppendMessageBody = z
@@ -354,8 +344,23 @@ export const CompactConversationResponse = z
   })
   .openapi("CompactConversationResponse");
 
+const SampleVersion = z.object({ workflow_id: z.string().uuid(), version_id: z.string().uuid() });
+
 export const RunOutcomeSchema = z
   .object({
+    sample_to_save: WorkflowDefSchema.optional().describe(
+      "Built-in sample shown in this conversation, available to save as an inert draft.",
+    ),
+    sample_for_review: SampleVersion.extend({
+      activation: z.object({ expected_current_version_id: z.null() }).optional(),
+    })
+      .optional()
+      .describe(
+        "Exact saved sample version that this signed-in person may review for its first Test run.",
+      ),
+    approved_sample_run: SampleVersion.optional().describe(
+      "Exact active version of this built-in sample with a Test approval and caller access. Execution rechecks authorization.",
+    ),
     turn_id: z.string().uuid().optional(),
     conversation: ConversationSchema,
     events: z.array(z.any()),

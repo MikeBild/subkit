@@ -30,6 +30,8 @@ import { SaveNotesSwitch } from "@/features/notes";
 import type { BrandingDraftHandle, GuidedContext } from "@/features/settings";
 import {
   AiArea,
+  AiConnectionSetup,
+  AiRoleRoutes,
   AreaList,
   applySettingsPatch,
   areaStatus,
@@ -43,7 +45,6 @@ import {
   isPersonalArea,
   LaunchAtLoginRow,
   LocalDevicesQuestion,
-  modelCatalogQueryKey,
   NO_SETTING_DRAFTS,
   NotificationSettings,
   Notifications,
@@ -102,6 +103,7 @@ import {
   UpdatesPanel,
   UsageNote,
   useDesktopSettings,
+  useModelCatalog,
   useNotificationActions,
   useRestartOffer,
   useSettingsDrafts,
@@ -200,6 +202,7 @@ export function SettingsPage() {
   const [failed, setFailed] = useState<{ reason: string | null } | null>(null);
   const [restartOpen, setRestartOpen] = useState(false);
   const [restartNowOpen, setRestartNowOpen] = useState(false);
+  const [workspaceRoleEditor, setWorkspaceRoleEditor] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const restartNow = useRestartOffer();
   const live = useLiveQueryOptions();
@@ -215,6 +218,27 @@ export function SettingsPage() {
     enabled: tenantReadable,
     ...live,
   });
+  const workspaceConnections = useQuery({
+    queryKey: ["admin", "settings", "ai-connections", tenantId],
+    queryFn: () => apiCall("get", "/v1/settings/ai/connections", {}),
+    enabled: workspaceAi && permissions.includes("settings:read"),
+    retry: false,
+  });
+  const workspaceRoles = useQuery({
+    queryKey: ["admin", "settings", "ai-roles", tenantId],
+    queryFn: () => apiCall("get", "/v1/settings/ai/roles", {}),
+    enabled: workspaceAi && permissions.includes("settings:read"),
+    retry: false,
+  });
+  const namedWorkspaceConnection = useMemo(() => {
+    const target = workspaceRoles.data?.items.find((item) => item.role === "chat");
+    if (!target) return null;
+    const connection = workspaceConnections.data?.items.find(
+      (candidate) => candidate.id === target.connection_id,
+    );
+    if (!connection || !connection.has_key || connection.policy_refusal) return null;
+    return { name: connection.name, model: target.model };
+  }, [workspaceConnections.data?.items, workspaceRoles.data?.items]);
   const globalItems = cockpitSettings(query.data?.items ?? []);
   const tenantItems =
     tenantReadable && tenantQuery.data ? cockpitSettings(tenantQuery.data.items) : null;
@@ -227,14 +251,7 @@ export function SettingsPage() {
         ? effectiveItems
         : globalItems;
   const catalogTenant = scope === "tenant" ? tenantId : null;
-  const catalog = useQuery({
-    queryKey: modelCatalogQueryKey(catalogTenant),
-    queryFn: () =>
-      apiCall("get", "/v1/settings/catalog/models", {
-        query: catalogTenant ? { tenant: catalogTenant } : {},
-      }),
-    enabled: engineShown,
-  });
+  const catalog = useModelCatalog(catalogTenant, engineShown);
   const draftState = useSettingsDrafts(globalItems);
   const { pending } = draftState;
   const changed = useMemo(() => changedSettings(globalItems, pending), [globalItems, pending]);
@@ -357,6 +374,9 @@ export function SettingsPage() {
           client.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY }),
           client.invalidateQueries({ queryKey: RESTART_STATUS_QUERY_KEY }),
           client.invalidateQueries({ queryKey: ["usage-status"] }),
+          ...(savingNow.some((entry) => entry.item.path.startsWith("llm."))
+            ? [sessionUpdate.refresh(), client.invalidateQueries({ queryKey: ["attention"] })]
+            : []),
         ]);
         draftState.clear(saved);
       }
@@ -548,12 +568,32 @@ export function SettingsPage() {
         ) : workspaceAi && level.kind === "area" && level.area === "ai" ? (
           frame(
             "ai",
-            <WorkspaceAiArea
-              drafts={personal}
-              keyInvalid={personalChange.invalid.includes("aiKey")}
-              disabled={save.isPending}
-              onChange={editPersonal}
-            />,
+            <>
+              <WorkspaceAiArea
+                drafts={personal}
+                keyInvalid={personalChange.invalid.includes("aiKey")}
+                disabled={save.isPending}
+                onChange={editPersonal}
+                namedConnection={namedWorkspaceConnection}
+                onManageNamed={() => setWorkspaceRoleEditor(true)}
+              />
+              {permissions.includes("settings:read") ? (
+                workspaceRoleEditor ? (
+                  <div className="mt-5">
+                    <WorkspaceRoles />
+                  </div>
+                ) : (
+                  <details className="mt-5">
+                    <summary className="cursor-pointer text-sm font-medium">
+                      {t("settings.all.title")}
+                    </summary>
+                    <div className="mt-4">
+                      <WorkspaceRoles />
+                    </div>
+                  </details>
+                )
+              ) : null}
+            </>,
           )
         ) : !engineShown ? (
           frame("notifications", <NotificationRules />)
@@ -655,6 +695,17 @@ export function SettingsPage() {
   );
 }
 
+function WorkspaceRoles() {
+  const { permissions, tenant } = useSession();
+  if (!permissions.includes("settings:read")) return null;
+  return (
+    <AiRoleRoutes
+      key={tenant.id}
+      canWrite={permissions.includes("settings:write") && permissions.includes("identity:write")}
+    />
+  );
+}
+
 function GuidedArea({
   area,
   ctx,
@@ -669,6 +720,10 @@ function GuidedArea({
     return (
       <div className="grid gap-5">
         <AiArea ctx={ctx} />
+        {session.permissions.includes("settings:write") &&
+        session.permissions.includes("identity:write") ? (
+          <AiConnectionSetup />
+        ) : null}
         {session.permissions.includes("stats:read") ? <UsageNote /> : null}
       </div>
     );
@@ -921,6 +976,7 @@ function AllSettings({
                 items={sectionItems(selectedSection)}
                 testId={`settings-section-${selectedSection}`}
               >
+                {selectedSection === "llm" ? <WorkspaceRoles /> : null}
                 {sectionItems(selectedSection).map(renderRow)}
               </SettingsSection>
             )}

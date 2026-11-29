@@ -173,5 +173,6 @@ export type {
   GateRecord,
   RunLoopResult,
   TimeoutPhase,
+  WorkflowDraftDocument,
 } from "./types.ts";
 export { ConversationTurnInProgressError } from "./types.ts";

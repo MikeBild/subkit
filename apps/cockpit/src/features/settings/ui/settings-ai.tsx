@@ -17,7 +17,7 @@ import {
 import { moneyText } from "@/features/settings/model/settings-units";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { PROVIDER_KEY_PAGES, PROVIDER_MARK } from "../model/ai-providers";
+import { isOwnKeyProvider, PROVIDER_KEY_PAGES, PROVIDER_MARK } from "../model/ai-providers";
 import { providerKeyPath } from "../model/settings-areas";
 import { type ModelCatalogEntry, modelsFor, recommendedModel } from "../model/settings-catalog";
 import { settingSecretStored } from "../model/settings-model";
@@ -99,6 +99,15 @@ export function providerSwitchChanges(
   return [["llm.provider", provider], ...cleared.map((path): [string, string] => [path, ""])];
 }
 
+function providerCredentialStored(ctx: GuidedContext, provider: string): boolean {
+  const credential =
+    provider === "bedrock" ? "llm.providers.bedrock.secret_access_key" : providerKeyPath(provider);
+  const key = guidedItem(ctx, credential);
+  if (key && settingSecretStored(key)) return true;
+  const privateKey = provider === "vertex" && guidedItem(ctx, "llm.providers.vertex.private_key");
+  return Boolean(privateKey && settingSecretStored(privateKey));
+}
+
 function ProviderCards({ ctx }: { ctx: GuidedContext }) {
   const { t } = useI18n();
   const item = guidedItem(ctx, "llm.provider");
@@ -112,6 +121,11 @@ function ProviderCards({ ctx }: { ctx: GuidedContext }) {
       {options.map((provider) => {
         const selected = provider === current;
         const mock = provider === "mock";
+        const switchFromTest =
+          !mock &&
+          current === "mock" &&
+          item?.value === "mock" &&
+          providerCredentialStored(ctx, provider);
         return (
           <button
             key={provider}
@@ -140,10 +154,14 @@ function ProviderCards({ ctx }: { ctx: GuidedContext }) {
                 <Chip className="border-ring text-ring" testId="settings-ai-provider-selected">
                   {t("settings.ai.provider.selected")}
                 </Chip>
+              ) : switchFromTest && !disabled ? (
+                <Chip>{t("settings.ai.provider.switch")}</Chip>
               ) : null}
             </span>
             <span className="text-[13px] leading-[18px] text-muted-foreground">
-              {providerLine(provider, t)}
+              {switchFromTest
+                ? t("settings.ai.provider.storedKey", { provider: providerName(provider, t) })
+                : providerLine(provider, t)}
             </span>
           </button>
         );
@@ -546,7 +564,7 @@ function KeyRow({
   const generalKey = primary ? guidedItem(ctx, "llm.api_key") : undefined;
   const covered = !settingSecretStored(item) && generalKey && settingSecretStored(generalKey);
   const draft = ctx.drafts[path];
-  const page = PROVIDER_KEY_PAGES[provider];
+  const page = isOwnKeyProvider(provider) ? PROVIDER_KEY_PAGES[provider] : undefined;
   return (
     <div className="grid gap-1.5" data-testid={`settings-ai-key-${provider}`}>
       {primary ? null : <span className="text-xs font-medium">{name}</span>}
@@ -640,7 +658,9 @@ export function AiArea({ ctx }: { ctx: GuidedContext }) {
       {provider && !mock ? <SuggestionQuestion ctx={ctx} provider={provider} /> : null}
       {provider ? (
         <Question
-          title={t("settings.ai.key.question", { provider: name })}
+          title={
+            mock ? t("settings.auth.apiKey") : t("settings.ai.key.question", { provider: name })
+          }
           help={mock ? undefined : t("settings.ai.key.help", { provider: name })}
           testId="settings-ai-key"
         >
@@ -659,7 +679,7 @@ export function AiArea({ ctx }: { ctx: GuidedContext }) {
       <div className="border-t pt-4">
         <ExpertLink
           href={settingsHref(null, { section: "llm" })}
-          label={t("settings.level.areaExpert")}
+          label={t("settings.all.title")}
           onNavigate={ctx.navigate}
           testId="settings-area-ai-expert"
         />
