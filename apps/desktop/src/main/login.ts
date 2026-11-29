@@ -48,14 +48,18 @@ export class LoginController {
     const state = createState();
     const timer = setTimeout(() => this.fail("expired"), LOGIN_TIMEOUT_MS);
     this.pending = { origin, descriptor, verifier: pkce.verifier, state, timer };
-    const url = loginStartUrl(origin, descriptor.desktop.login, {
-      challenge: pkce.challenge,
-      state,
-      deviceId: this.hooks.deviceId(origin),
-      deviceLabel: this.hooks.deviceLabel(),
-      callback: this.hooks.callback(),
-      appVersion: this.hooks.appVersion(),
-    });
+    const { login } = descriptor.desktop;
+    const url = this.guarded("login.start", origin, () =>
+      loginStartUrl(origin, login, {
+        challenge: pkce.challenge,
+        state,
+        deviceId: this.hooks.deviceId(origin),
+        deviceLabel: this.hooks.deviceLabel(),
+        callback: this.hooks.callback(),
+        appVersion: this.hooks.appVersion(),
+      }),
+    );
+    if (url === null) return;
     try {
       await shell.openExternal(invite ? inviteJoinUrl(invite, url) : url);
       this.hooks.onPhase({ phase: "waiting", origin });
@@ -101,8 +105,21 @@ export class LoginController {
       return true;
     }
     this.hooks.onPhase({ phase: "idle" });
-    this.hooks.onSignedIn(origin, descriptor, result.session);
+    this.guarded("login.signed-in", origin, () =>
+      this.hooks.onSignedIn(origin, descriptor, result.session),
+    );
     return true;
+  }
+
+  private guarded<T>(scope: string, origin: string, run: () => T): T | null {
+    try {
+      return run();
+    } catch (error) {
+      this.hooks.onError(scope, error);
+      this.clear();
+      this.hooks.onPhase({ phase: "failed", origin, reason: "interrupted" });
+      return null;
+    }
   }
 
   private clear(): void {

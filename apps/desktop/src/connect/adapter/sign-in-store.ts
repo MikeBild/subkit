@@ -8,6 +8,7 @@ import {
   INITIAL_STATE,
   type SignInState,
   signInAnswered,
+  signInFailed,
   viewOf,
   type WindowView,
 } from "../domain/index.ts";
@@ -51,7 +52,7 @@ export function createSignInStore(bridge: ConnectBridge, options: StoreOptions =
       case "login":
         bridge.login(effect.origin).then(
           (result) => apply(signInAnswered(result)),
-          () => apply(signInAnswered(null)),
+          () => apply(signInFailed(effect.origin)),
         );
         return;
       case "cancelLogin":

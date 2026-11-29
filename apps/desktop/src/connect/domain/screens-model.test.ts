@@ -228,6 +228,7 @@ describe("connect flow: server check", () => {
       "outdated",
       "unreachable",
       "browser-failed",
+      "interrupted",
     ] as const) {
       const model = signInFor({ phase: "failed", origin: ORIGIN, reason }, ORIGIN);
       if (model.phase !== "failed") throw new Error("expected a failure");

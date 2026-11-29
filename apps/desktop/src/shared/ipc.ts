@@ -106,7 +106,11 @@ export type LoginPhase =
   | { phase: "idle" }
   | { phase: "waiting"; origin: string }
   | { phase: "exchanging"; origin: string }
-  | { phase: "failed"; origin: string; reason: ExchangeFailure | "cancelled" | "browser-failed" };
+  | {
+      phase: "failed";
+      origin: string;
+      reason: ExchangeFailure | "cancelled" | "browser-failed" | "interrupted";
+    };
 
 export type ConnectNotice = AuthFailure | "offline";
 

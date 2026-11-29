@@ -4,6 +4,7 @@ import type {
   ConnectState,
   ConnectView,
   LocalFinishInput,
+  LoginPhase,
   ReportInput,
   SettingsPatch,
 } from "../../shared/ipc.ts";
@@ -99,6 +100,8 @@ export type Event =
   | { type: "VersionCheckFailed"; requestId: number }
   | { type: "SignInTargetChosen"; origin: string; serverVersion: string | null }
   | { type: "SignInRefused"; result: CheckResult }
+  | { type: "SignInStarted" }
+  | { type: "SignInFailed"; origin: string }
   | { type: "WentBack"; to: FlowStep }
   | { type: "ReloginDismissed" }
   | { type: "ConnectStarted"; path: "server" | "create" }
@@ -164,6 +167,10 @@ const NOTHING: Decision = { events: [], effects: [] };
 
 function only(...effects: Effect[]): Decision {
   return { events: [], effects };
+}
+
+function startLogin(origin: string, ...before: Effect[]): Decision {
+  return { events: [{ type: "SignInStarted" }], effects: [...before, { kind: "login", origin }] };
 }
 
 function check(state: SignInState, address: string, requestId: number): Decision {
@@ -250,7 +257,7 @@ export function decide(state: SignInState, command: Command, context: DecideCont
       return { events: [{ type: "SignInTargetChosen", origin, serverVersion }], effects: [] };
     }
     case "StartSignIn":
-      return only({ kind: "login", origin: command.origin });
+      return startLogin(command.origin);
     case "CancelSignIn":
       return only({ kind: "cancelLogin" });
     case "GoBack": {
@@ -299,7 +306,7 @@ export function decide(state: SignInState, command: Command, context: DecideCont
     case "ActOnNotice": {
       const { action } = command;
       if (action.kind === "recheck") return check(state, state.flow.address, context.requestId);
-      if (action.kind === "sign-in") return only({ kind: "login", origin: action.origin });
+      if (action.kind === "sign-in") return startLogin(action.origin);
       return only({ kind: "openProfile", profileId: action.profileId });
     }
     case "ToggleSettings":
@@ -456,7 +463,7 @@ export function decideLocal(state: SignInState, command: LocalCommand): Decision
       return busy || !state.main?.local.configured ? NOTHING : only({ kind: "localRemoveAll" });
     case "LocalMoveSignIn":
       return state.main?.local.moved
-        ? only({ kind: "showView", view: "connect" }, { kind: "login", origin: command.origin })
+        ? startLogin(command.origin, { kind: "showView", view: "connect" })
         : NOTHING;
   }
 }
@@ -501,6 +508,10 @@ export function evolve(state: SignInState, event: Event): SignInState {
           target: { origin: event.origin, serverVersion: event.serverVersion },
         },
       };
+    case "SignInStarted":
+      return { ...state, flow: { ...flow, failedSignIn: null } };
+    case "SignInFailed":
+      return { ...state, flow: { ...flow, failedSignIn: event.origin } };
     case "SignInRefused":
       return {
         ...state,
@@ -605,7 +616,11 @@ export function evolve(state: SignInState, event: Event): SignInState {
       const fresh = (restart || !state.main) && base.address === "";
       const prefilled = fresh ? { ...base, address: event.state.defaultServer ?? "" } : base;
       const nav = viewChanged(prefilled.nav, state.main?.view ?? null, event.state.view);
-      return { main: event.state, flow: forcedStep(event.state, { ...prefilled, nav }) };
+      const failedSignIn = loginRunning(event.state.login) ? null : prefilled.failedSignIn;
+      return {
+        main: event.state,
+        flow: forcedStep(event.state, { ...prefilled, nav, failedSignIn }),
+      };
     }
   }
 }
@@ -669,6 +684,14 @@ export function viewOf(state: SignInState): WindowView | null {
     frame: frameFor(screen, state.flow.path, firstSetup(main)),
     nav: isDirectView(main.view) ? directNavFor(main.view, main, state.flow.nav) : null,
   };
+}
+
+function loginRunning(login: LoginPhase): boolean {
+  return login.phase === "waiting" || login.phase === "exchanging";
+}
+
+export function signInFailed(origin: string): Event[] {
+  return [{ type: "SignInFailed", origin }];
 }
 
 export function signInAnswered(result: CheckResult | null): Event[] {

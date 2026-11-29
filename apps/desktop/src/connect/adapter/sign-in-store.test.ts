@@ -180,7 +180,7 @@ describe("sign-in store over the preload bridge", () => {
     expect(store.getState().flow.check).toEqual({ phase: "failed" });
   });
 
-  test("a refused sign-in returns to the server step, a thrown one changes nothing", async () => {
+  test("a refused sign-in returns to the server step, a thrown one shows the failed notice", async () => {
     const refused: CheckResult = { ...compatible, status: "app-too-old", minAppVersion: "12.0.0" };
     const stub = stubBridge({ login: () => Promise.resolve(refused) });
     const store = createSignInStore(stub.bridge);
@@ -193,10 +193,10 @@ describe("sign-in store over the preload bridge", () => {
     const broken = stubBridge({ login: () => Promise.reject(new Error("ipc")) });
     const other = createSignInStore(broken.bridge);
     await settle();
-    const before = other.getState();
     other.dispatch({ type: "StartSignIn", origin: ORIGIN });
     await settle();
-    expect(other.getState()).toBe(before);
+    expect(broken.calls).toEqual([["login", ORIGIN]]);
+    expect(other.getState().flow.failedSignIn).toBe(ORIGIN);
   });
 
   test("every other effect is exactly one bridge call", async () => {
