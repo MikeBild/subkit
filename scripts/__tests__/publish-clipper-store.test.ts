@@ -226,6 +226,25 @@ describe("publishToStore", () => {
     ]);
   });
 
+  test("recovers a verified synchronous upload when no async status exists", async () => {
+    const run = store([
+      [200, { access_token: "token" }],
+      [
+        200,
+        {
+          publishedItemRevisionStatus: {
+            state: "PUBLISHED",
+            distributionChannels: [{ crxVersion: "13.4.0" }],
+          },
+        },
+      ],
+      [400, { error: { message: "Store requires a dashboard update" } }],
+    ]);
+    await expect(submitExistingUpload(credentials, run.deps, "14.0.0")).rejects.toThrow(
+      "Store requires a dashboard update",
+    );
+  });
+
   test("reports an older submission instead of treating it as the expected version", async () => {
     const run = store([
       [200, { access_token: "token" }],
