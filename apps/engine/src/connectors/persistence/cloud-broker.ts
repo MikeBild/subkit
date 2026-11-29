@@ -288,6 +288,7 @@ export async function brokerDeliveryStatus(input: {
   now?: Date;
 }): Promise<"pending" | "ready"> {
   const now = input.now ?? new Date();
+  // tenant-filter:exempt — broker deliveries belong to the signing instance and are filtered by its verified ID.
   const [row] = await input.db
     .select({
       expires_at: cloudBrokerDeliveries.expires_at,
