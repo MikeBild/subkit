@@ -176,6 +176,10 @@
 
 <p align="center"><a href="https://subkit.mikebild.dev/en/documentation/settings/">Set up AI connections</a></p>
 
+<p align="center">
+  <a href="https://subkit.mikebild.dev/en/documentation/settings/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/cockpit-ai-connections-dark.webp" /><img src=".github/readme/cockpit-ai-connections.webp" alt="AI access shows a connected Anthropic-compatible gateway and its verified example model." width="100%" /></picture></a>
+</p>
+
 <br />
 
 <p align="center">
