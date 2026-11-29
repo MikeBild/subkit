@@ -8,7 +8,13 @@ import { parseSecretReference } from "@shared/vault-handle.ts";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { connectionPolicyRefusal, getConfig } from "../../config/index.ts";
-import { type Executor, llmConnections, withTenantScope } from "../../db/index.ts";
+import {
+  type Executor,
+  hostedQuotaError,
+  llmConnections,
+  retryTransient,
+  withTenantScope,
+} from "../../db/index.ts";
 import {
   createSecretVersion,
   getDeep,
@@ -179,11 +185,14 @@ export async function bindAiConnectionToWorkspaceCredential(
   );
 }
 
-export async function createAiConnection(
-  db: Executor,
-  actor: ConnectionActor,
-  input: NewAiConnection,
-) {
+export function createAiConnection(db: Executor, actor: ConnectionActor, input: NewAiConnection) {
+  return retryTransient(() => persistAiConnection(db, actor, input), {
+    label: "create_ai_connection",
+    shouldRetry: (error) => hostedQuotaError(error)?.code === "40001",
+  });
+}
+
+async function persistAiConnection(db: Executor, actor: ConnectionActor, input: NewAiConnection) {
   return withTenantScope(db, actor.tenant_id, (scoped) =>
     scoped.transaction(async (tx) => {
       const [created] = await tx

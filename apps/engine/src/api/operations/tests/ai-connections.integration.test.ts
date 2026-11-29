@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getConfig, installRuntimeConfig } from "../../../config/index.ts";
 import {
   auditLog,
@@ -8,6 +8,7 @@ import {
   runtimeSecretVersions,
 } from "../../../db/schema/index.ts";
 import { createSecondaryTenant } from "../../../http/tests/setup.ts";
+import { logRing } from "../../../observability/log-ring.ts";
 import { readSecretVersion, revokeSecretVersion } from "../../../runtime-config/index.ts";
 
 import { createAiSettingsTestServer } from "./ai-settings-fixture.ts";
@@ -527,9 +528,27 @@ describe("named AI connections", () => {
     };
     installRuntimeConfig(config);
     const save = (body: unknown) => hosted.request("POST", "", body);
+    let onRetry!: () => void;
+    const firstRetry = new Promise<void>((resolve) => {
+      onRetry = resolve;
+    });
+    const unsubscribe = logRing.subscribe((entry) => {
+      if (entry.action === "retry_transient" && entry.fields.label === "create_ai_connection")
+        onRetry();
+    });
     try {
       const input = { name: "Workspace provider", kind: "openai", api_key: canary };
-      const created = await save(input);
+      const { saving } = await hosted.db.transaction(async (holder) => {
+        await holder.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${hosted.tenantId}::text,741937))`,
+        );
+        const saving = save(input);
+        expect(
+          await Promise.race([firstRetry.then(() => "retried"), saving.then(() => "finished")]),
+        ).toBe("retried");
+        return { saving };
+      });
+      const created = await saving;
       const createdBody = (await created.json()) as { code?: unknown };
       expect({
         status: created.status,
@@ -550,6 +569,7 @@ describe("named AI connections", () => {
       });
       expect(privateEndpoint.status).toBe(422);
     } finally {
+      unsubscribe();
       await hosted.cleanup();
       installRuntimeConfig(previous);
     }
