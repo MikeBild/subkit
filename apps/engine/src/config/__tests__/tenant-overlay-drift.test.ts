@@ -26,6 +26,8 @@ const unwrapSchema = (schema: z.ZodTypeAny): z.ZodTypeAny => {
 };
 
 const overlayLeafPaths = (schema: z.ZodTypeAny, prefix: string[] = []): string[] => {
+  const meta = (schema as { meta?: () => Record<string, unknown> | undefined }).meta?.();
+  if (meta?.structural) return [prefix.join(".")];
   const definition = definitionOf(unwrapSchema(schema));
   return definition.type === "object" && definition.shape
     ? Object.entries(definition.shape).flatMap(([key, child]) =>
@@ -52,7 +54,7 @@ describe("tenant overlay drift", () => {
     });
   });
 
-  test("TenantOverlaySchema accepts exactly the tenant-scoped config leaves", () => {
+  test("accepts tenant-scoped settings and the loopback-only Desktop endpoint", () => {
     const tenantScopedLeaves = listConfigLeaves()
       .filter((leaf) => leaf.meta.scope === "tenant")
       .map(dottedPath)
@@ -61,7 +63,13 @@ describe("tenant overlay drift", () => {
     expect({
       missingFromOverlay: tenantScopedLeaves.filter((path) => !acceptedLeaves.includes(path)),
       notTenantScoped: acceptedLeaves.filter((path) => !tenantScopedLeaves.includes(path)),
-    }).toEqual({ missingFromOverlay: [], notTenantScoped: [] });
+    }).toEqual({ missingFromOverlay: [], notTenantScoped: ["llm.providers.openai.base_url"] });
+    const parseEndpoint = (base_url: string) =>
+      tenantOverlaySchema.safeParse({
+        llm: { providers: { openai: { base_url } } },
+      }).success;
+    expect(parseEndpoint("http://127.0.0.1:11434/v1")).toBe(true);
+    expect(parseEndpoint("https://external.example/v1")).toBe(false);
   });
 
   test("a tenant override of llm.reasoning_effort survives overlay parsing", () => {

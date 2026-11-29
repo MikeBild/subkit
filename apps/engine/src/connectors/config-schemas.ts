@@ -1,7 +1,7 @@
 import { posix, win32 } from "node:path";
 import { z } from "zod";
 import { SignedJwtConfigSchema } from "../credentials/signed-jwt.ts";
-import { type McpAuthConfig, McpAuthConfigSchema } from "../mcp/client/registry.ts";
+import { type McpAuthConfig, McpAuthConfigSchema } from "../mcp/client/auth-config.ts";
 import { SftpAuthConfigSchema } from "./core/sftp-auth.ts";
 import { ProbeEndpointSchema } from "./templates.ts";
 import {

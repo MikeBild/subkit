@@ -1,7 +1,11 @@
+export { connectionPolicyRefusal } from "./ai-connection-policy.ts";
+export { applyGatewayHeaders } from "./ai-gateway-headers.ts";
 export type { DeploymentMode } from "./deployment-mode.ts";
 export { currentDeploymentMode } from "./deployment-mode.ts";
+export { LLM_ENV_CONFIG_PATHS, seedLlmEnvironment } from "./llm-env.ts";
 export {
   _resetConfigForTests,
+  bindDesktopOpenAiEndpoint,
   getConfig,
   getDiagnostics,
   installRuntimeConfig,
@@ -18,6 +22,7 @@ export {
   PROCESS_BINDING_PATHS,
   processBindingRefusal,
 } from "./process-bindings.ts";
+export { engineUrlFromConfig, resolveEngineUrl } from "./public-origin.ts";
 export type {
   AuthProviderConfig,
   Config,

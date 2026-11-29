@@ -50,6 +50,46 @@ function readDeep(source: unknown, leafPath: readonly string[]): unknown {
   return cursor;
 }
 
+function schemaInner(schema: ConfigLeaf["schema"]): ConfigLeaf["schema"] {
+  let current = schema;
+  for (let index = 0; index < 32; index += 1) {
+    const def = (current as { def?: { type?: string; innerType?: ConfigLeaf["schema"] } }).def;
+    if (
+      !def?.innerType ||
+      !["default", "prefault", "optional", "nullable"].includes(def.type ?? "")
+    )
+      return current;
+    current = def.innerType;
+  }
+  return current;
+}
+
+function schemaIsSecret(schema: ConfigLeaf["schema"]): boolean {
+  let current = schema;
+  for (let index = 0; index < 32; index += 1) {
+    const meta = (current as { meta?: () => Record<string, unknown> | undefined }).meta?.();
+    if (meta?.secret === true) return true;
+    const def = (current as { def?: { innerType?: ConfigLeaf["schema"] } }).def;
+    if (!def?.innerType) return false;
+    current = def.innerType;
+  }
+  return false;
+}
+
+function maskStructuralSecrets(schema: ConfigLeaf["schema"], value: unknown): unknown {
+  if (schemaIsSecret(schema)) return maskedSettingValue(true, value);
+  const inner = schemaInner(schema);
+  const shape = (inner as { def?: { shape?: Record<string, ConfigLeaf["schema"]> } }).def?.shape;
+  if (!shape || typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(record).map(([key, entry]) => [
+      key,
+      shape[key] ? maskStructuralSecrets(shape[key], entry) : entry,
+    ]),
+  );
+}
+
 export function maskedSettingValue(secret: boolean, value: unknown): unknown {
   if (!secret || value === undefined || value === null || value === "") return value;
   return "***";
@@ -57,6 +97,7 @@ export function maskedSettingValue(secret: boolean, value: unknown): unknown {
 
 function shownValue(leaf: ConfigLeaf, value: unknown): unknown {
   if (value === undefined || value === null) return null;
+  if (leaf.meta.structural) return maskStructuralSecrets(leaf.schema, value);
   return maskedSettingValue(!!leaf.meta.secret, value);
 }
 

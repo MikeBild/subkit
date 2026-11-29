@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { and, eq, like } from "drizzle-orm";
 import { SYSTEM_TENANT_ID } from "../audit/types.ts";
 import { _resetConfigForTests, getConfig, loadConfig } from "../config/loader.ts";
-import { auditLog, runtimeConfigReplicas, runtimeSecretVersions } from "../db/schema/index.ts";
+import {
+  auditLog,
+  runtimeConfigReplicas,
+  runtimeSecretVersions,
+  tenants,
+} from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { provisionSelfServiceTenant } from "../identity/self-service.ts";
 import { testEnv } from "../test-helpers/determinism/env.ts";
@@ -19,6 +24,7 @@ import {
   getRuntimeConfigState,
   getRuntimeRevision,
   initializeRuntimeConfig,
+  prepareRuntimeConfig,
   RuntimeConfigConflictError,
   RuntimeConfigPendingError,
   saveRuntimeConfigPatch,
@@ -84,6 +90,57 @@ function store(tenantId: string, apiKey: string) {
     source: "test",
   });
 }
+
+test("a Desktop endpoint, model and key activate together in one workspace revision", async () => {
+  const [tenant] = await tdb.db
+    .insert(tenants)
+    .values({ slug: "desktop-ai", display_name: "Desktop" })
+    .returning({ id: tenants.id });
+  if (!tenant) throw new Error("missing Desktop workspace");
+  const endpoint = getConfig().llm.providers.openai.base_url;
+  const save = (model: string, api_key: string, desktopOpenAiBaseUrl: string) =>
+    persistLlmAccess(tdb.db, {
+      tenant_id: tenant.id,
+      restricted: true,
+      change: { provider: "openai", model, api_key, desktopOpenAiBaseUrl },
+      actor: { tenant_id: tenant.id, actor_type: "system", actor_id: null },
+      source: "local_setup",
+    });
+  const original = await getRuntimeConfigState(tdb.db);
+  await save("local-model", "local-model-server", "http://localhost:1234/v1");
+  const local = await getRuntimeConfigState(tdb.db);
+  expect(local.active_revision).toBe(original.active_revision + 1);
+  expect(getConfig(tenant.id).llm.providers.openai).toMatchObject({
+    base_url: "http://localhost:1234/v1",
+    model: "local-model",
+    api_key: "local-model-server",
+  });
+  expect(getConfig(first).llm.providers.openai.base_url).toBe(endpoint);
+  await save("gpt-4o", "fixture-cloud-key", "");
+  const cloud = await getRuntimeConfigState(tdb.db);
+  expect(cloud.active_revision).toBe(local.active_revision + 1);
+  expect(getConfig(tenant.id).llm.providers.openai).toMatchObject({
+    base_url: "",
+    model: "gpt-4o",
+    api_key: "fixture-cloud-key",
+  });
+  const stored = await getRuntimeRevision(tdb.db, cloud.active_revision);
+  expect(JSON.stringify(stored.document)).not.toContain("fixture-cloud-key");
+  const reloaded = await prepareRuntimeConfig(tdb.db, stored);
+  expect(reloaded.tenants[tenant.id]?.llm).toMatchObject({
+    provider: "openai",
+    model: "gpt-4o",
+    api_key: "fixture-cloud-key",
+    providers: { openai: { base_url: "" } },
+  });
+  expect(getConfig().llm.providers.openai.base_url).toBe(endpoint);
+  await expect(
+    save("gpt-4o", "fixture-rejected-key", "https://other.example/v1"),
+  ).rejects.toThrow();
+  expect((await getRuntimeConfigState(tdb.db)).active_revision).toBe(cloud.active_revision);
+  expect(getConfig(tenant.id).llm.providers.openai.api_key).toBe("fixture-cloud-key");
+  expect(await keyVersions(tenant.id)).toHaveLength(1);
+});
 
 function keyVersions(tenantId: string) {
   // tenant-filter:exempt — the fixture reads one workspace's versions from the product-global secret registry.

@@ -44,6 +44,14 @@ describe("loadConfig", () => {
     expect(cfg.server.port).toBe(3000);
   });
 
+  test("the public deployment URL seeds the first-run link and provider callbacks", async () => {
+    await loadFresh({
+      DATABASE_URL: "postgres://localhost/test",
+      SUBKIT_PUBLIC_BASE_URL: "https://subkit.example.test",
+    });
+    expect(getConfig().server.public_base_url).toBe("https://subkit.example.test");
+  });
+
   test("Upraft object-storage bootstrap aliases seed revision-one values", async () => {
     await loadFresh({
       DATABASE_URL: "postgres://localhost/test",

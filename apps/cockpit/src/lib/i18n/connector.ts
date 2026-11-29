@@ -333,6 +333,15 @@ export const connectorEn = {
   "connectorLocal.error.notStdio": "This connector starts no local command. Reload the page.",
   "connectorLocal.banner.askAdmin": "Ask an administrator to check and allow this command.",
   "connectorLocal.approval.command": "Local command: {command}",
+  "connectorBroker.connect": "Connect {service}",
+  "connectorBroker.title": "Connect {service}",
+  "connectorBroker.description":
+    "Sign in in the opened window. SubKit will finish the connection afterwards.",
+  "connectorBroker.open": "Open sign-in window",
+  "connectorBroker.waiting": "Waiting for sign-in …",
+  "connectorBroker.retry": "Try again",
+  "connectorBroker.close": "Close",
+  "connectorBroker.failed": "The connection could not be completed.",
 } as const;
 
 export const connectorDe: Record<keyof typeof connectorEn, string> = {
@@ -681,4 +690,13 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorLocal.banner.askAdmin":
     "Bitte einen Administrator, diesen Befehl zu prüfen und zu erlauben.",
   "connectorLocal.approval.command": "Lokaler Befehl: {command}",
+  "connectorBroker.connect": "{service} verbinden",
+  "connectorBroker.title": "{service} verbinden",
+  "connectorBroker.description":
+    "Melde dich im geöffneten Fenster an. SubKit übernimmt die Verbindung danach.",
+  "connectorBroker.open": "Anmeldefenster öffnen",
+  "connectorBroker.waiting": "Warte auf die Anmeldung …",
+  "connectorBroker.retry": "Erneut versuchen",
+  "connectorBroker.close": "Schließen",
+  "connectorBroker.failed": "Die Verbindung konnte nicht abgeschlossen werden.",
 };

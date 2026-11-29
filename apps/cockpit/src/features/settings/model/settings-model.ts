@@ -1,3 +1,4 @@
+import { brokerProviderNames, brokerProviderSlugs } from "@shared/broker-providers.ts";
 import type { Translate } from "@/lib/i18n";
 import { CATALOGS, type TranslationKey } from "@/lib/i18n";
 import { sameJsonValue as sameSettingValue } from "@/lib/json-value";
@@ -91,7 +92,21 @@ export function settingSectionOf(path: string): string {
   return path.split(".")[0] || "other";
 }
 
+function brokerProvider(path: string) {
+  const match = /^connectors\.cloud_broker\.(providers|provider_secrets)\.([^.]+)$/.exec(path);
+  const id = brokerProviderSlugs.find((value) => value === match?.[2]);
+  return id ? { id, secret: match?.[1] === "provider_secrets" } : null;
+}
+
 export function settingLabel(path: string, t: Translate): CatalogLabel {
+  const broker = brokerProvider(path);
+  if (broker)
+    return {
+      text: t(broker.secret ? "settings.brokerSecret" : "settings.brokerApp", {
+        provider: brokerProviderNames[broker.id],
+      }),
+      machine: false,
+    };
   const key = `settings.leaf.${path}`;
   return Object.hasOwn(CATALOGS.en, key)
     ? { text: t(key as TranslationKey), machine: false }
@@ -249,6 +264,8 @@ export function settingUnit(path: string): TranslationKey | null {
 }
 
 export function settingHelpKey(path: string): TranslationKey | null {
+  const broker = brokerProvider(path);
+  if (broker) return broker.secret ? "settings.brokerSecretHelp" : "settings.brokerAppHelp";
   const key = `settings.help.${path}`;
   return Object.hasOwn(CATALOGS.en, key) ? (key as TranslationKey) : null;
 }

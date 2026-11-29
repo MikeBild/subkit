@@ -1,5 +1,9 @@
+import { CONFIGURED_AI_PROVIDERS } from "@shared/llm-providers.ts";
+import { isDesktopOpenAiBaseUrl } from "@shared/local-model-server.ts";
 import { DEFAULT_QUIET_HOURS } from "@shared/quiet-hours.ts";
 import { z } from "zod";
+import { AiConnectionPolicy } from "./ai-connection-policy.ts";
+import { GatewayHeaders } from "./ai-gateway-headers.ts";
 import { hostedRegistrationPolicyError } from "./hosted-registration-policy.ts";
 
 export type FieldScope = "global" | "tenant";
@@ -13,18 +17,11 @@ export interface FieldMeta {
   [extra: string]: unknown;
 }
 
-const LLM_PROVIDERS = [
-  "mock",
-  "anthropic",
-  "openai",
-  "gemini",
-  "azure",
-  "bedrock",
-  "vertex",
-  "ai_gateway",
-] as const;
-
-const LlmProvider = z.enum(LLM_PROVIDERS);
+const LlmProvider = z.enum(CONFIGURED_AI_PROVIDERS);
+const CostCenter = z
+  .string()
+  .max(128)
+  .regex(/^[\x20-\x7e]*$/);
 const TranscriptionProvider = z.enum(["auto", "openai", "azure", "gemini", "local", "off"]);
 
 const ReasoningEffort = z.enum(["default", "none", "low", "medium", "high"]);
@@ -337,7 +334,26 @@ const HostedMoney = z
 
 const LlmSection = z
   .object({
-    provider: LlmProvider.default("mock").describe("Primary LLM provider").meta(tenant()),
+    connection_policy: AiConnectionPolicy.default({})
+      .describe("Allowed named AI connections and required workspace gateway.")
+      .meta(tenant({ structural: true, runtimeEditable: true })),
+    gateway_headers: GatewayHeaders.default({})
+      .describe(
+        "Chargeback headers by AI connection ID. Use {workspace}, {run_id}, {workflow}, {user} or {cost_center} for request metadata.",
+      )
+      .meta(tenant({ structural: true, runtimeEditable: true })),
+    cost_center: CostCenter.default("")
+      .describe("Workspace cost center sent to a configured AI gateway.")
+      .meta(tenant()),
+    provider: LlmProvider.nullable()
+      .default(null)
+      .describe("Primary LLM provider; null selects a single configured provider")
+      .meta(tenant()),
+    allow_mock: z
+      .boolean()
+      .default(false)
+      .describe("Allow explicitly configured test responses in production")
+      .meta(global()),
     model: z.string().default("").describe("Primary model identifier").meta(tenant()),
     api_key: z
       .string()
@@ -782,6 +798,23 @@ const PlatformSection = z
       })
       .prefault({})
       .describe("Google Chat"),
+    telegram: z
+      .object({
+        mode: z
+          .enum(["polling", "webhook"])
+          .default("polling")
+          .meta(global({ requiresRestart: true }))
+          .describe("Telegram transport mode. Bot tokens remain in the tenant Vault."),
+        webhook_url: z
+          .string()
+          .url()
+          .or(z.literal(""))
+          .default("")
+          .meta(global({ requiresRestart: true }))
+          .describe("Public callback URL when mode is webhook; no credential is stored here."),
+      })
+      .prefault({})
+      .describe("Telegram transport metadata; bot credentials are Vault secrets"),
   })
   .prefault({})
   .describe("Chat platform integrations");
@@ -1353,10 +1386,14 @@ const NotificationsSection = z
           .describe("Minimum elapsed turn seconds before a notification fires.")
           .meta(tenant()),
         quietHoursStart: QuietHoursStringSchema.default(DEFAULT_QUIET_HOURS.start)
-          .describe("Quiet-hours window start (HH:MM, local TZ). Empty disables the window.")
+          .describe(
+            "Default start of quiet hours (HH:MM) until a person chooses a schedule. Empty disables the default window.",
+          )
           .meta(tenant()),
         quietHoursEnd: QuietHoursStringSchema.default(DEFAULT_QUIET_HOURS.end)
-          .describe("Quiet-hours window end (HH:MM, local TZ). Empty disables the window.")
+          .describe(
+            "Default end of quiet hours (HH:MM) until a person chooses a schedule. Empty disables the default window.",
+          )
           .meta(tenant()),
       })
       .prefault({}),
@@ -1654,8 +1691,59 @@ export const ConnectorsMcpSection = z
   .prefault({})
   .describe("External MCP connector client pool");
 
+const CloudBrokerProviderConfig = z
+  .object({
+    client_id: z.string().min(1),
+    authorization_url: z.url(),
+    token_url: z.url(),
+    scopes: z.string().default(""),
+  })
+  .strict()
+  .meta(global({ structural: true, runtimeEditable: true, requiresRestart: true }));
+
+const CloudBrokerProviderSecrets = z.object({
+  github: z
+    .string()
+    .default("")
+    .meta(global({ secret: true, requiresRestart: true })),
+  slack: z
+    .string()
+    .default("")
+    .meta(global({ secret: true, requiresRestart: true })),
+  notion: z
+    .string()
+    .default("")
+    .meta(global({ secret: true, requiresRestart: true })),
+  linear: z
+    .string()
+    .default("")
+    .meta(global({ secret: true, requiresRestart: true })),
+  hubspot: z
+    .string()
+    .default("")
+    .meta(global({ secret: true, requiresRestart: true })),
+});
+
 const ConnectorsSection = z
   .object({
+    cloud_broker: z
+      .object({
+        enabled: z
+          .boolean()
+          .default(false)
+          .meta(global({ requiresRestart: true })),
+        providers: z
+          .object({
+            github: CloudBrokerProviderConfig.optional(),
+            slack: CloudBrokerProviderConfig.optional(),
+            notion: CloudBrokerProviderConfig.optional(),
+            linear: CloudBrokerProviderConfig.optional(),
+            hubspot: CloudBrokerProviderConfig.optional(),
+          })
+          .prefault({}),
+        provider_secrets: CloudBrokerProviderSecrets.prefault({}),
+      })
+      .prefault({}),
     local_servers: z
       .enum(["allow", "deny"])
       .default("allow")
@@ -1674,7 +1762,10 @@ const TenantOverlaySchema = z
   .object({
     llm: z
       .object({
-        provider: LlmProvider.optional(),
+        connection_policy: AiConnectionPolicy.optional().meta(tenant({ structural: true })),
+        gateway_headers: GatewayHeaders.optional(),
+        cost_center: CostCenter.optional(),
+        provider: LlmProvider.nullable().optional(),
         model: z.string().optional(),
         api_key: z.string().optional(),
         fallback_provider: LlmProvider.nullable().optional(),
@@ -1694,7 +1785,11 @@ const TenantOverlaySchema = z
               .object({ api_key: z.string().optional(), model: z.string().optional() })
               .optional(),
             openai: z
-              .object({ api_key: z.string().optional(), model: z.string().optional() })
+              .object({
+                api_key: z.string().optional(),
+                model: z.string().optional(),
+                base_url: z.string().refine(isDesktopOpenAiBaseUrl).optional(),
+              })
               .optional(),
             gemini: z
               .object({ api_key: z.string().optional(), model: z.string().optional() })

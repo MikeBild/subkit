@@ -375,6 +375,7 @@ export async function listConnectors(
   tenant_id: string,
   opts: {
     environment?: Environment;
+    template_slug?: string;
     category?: string;
     driver?: string;
     kind?: "oauth" | "mcp" | "key";
@@ -394,6 +395,7 @@ export async function listConnectors(
 ): Promise<ListResult<ConnectorView>> {
   const tenantConds = [eq(connectors.tenant_id, tenant_id), isNull(connectors.deleted_at)];
   if (opts.environment) tenantConds.push(eq(connectors.environment, opts.environment));
+  if (opts.template_slug) tenantConds.push(eq(connectors.template_slug, opts.template_slug));
   if (opts.category) tenantConds.push(eq(connectors.category, opts.category));
   if (opts.description_source)
     tenantConds.push(eq(connectors.description_source, opts.description_source));

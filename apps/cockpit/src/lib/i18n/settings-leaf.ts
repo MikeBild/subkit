@@ -1,4 +1,13 @@
 export const settingsLeafEn = {
+  "settings.leaf.llm.connection_policy": "Allowed AI connections",
+  "settings.leaf.llm.gateway_headers": "Gateway request headers",
+  "settings.leaf.llm.cost_center": "Workspace cost center",
+  "settings.leaf.platform.telegram.mode": "Telegram connection mode",
+  "settings.leaf.platform.telegram.webhook_url": "Telegram webhook URL",
+  "settings.leaf.connectors.cloud_broker.enabled": "Enable the OAuth broker",
+  "settings.brokerApp": "{provider} OAuth app",
+  "settings.brokerSecret": "{provider} OAuth app secret",
+  "settings.leaf.llm.allow_mock": "Allow AI test responses",
   "settings.leaf.llm.provider": "Primary provider",
   "settings.leaf.auth.hosted.enabled": "Hosted browser authentication",
   "settings.leaf.auth.hosted.registration_enabled": "Public hosted registration",
@@ -150,6 +159,15 @@ export const settingsLeafEn = {
 } as const;
 
 export const settingsLeafDe: Record<keyof typeof settingsLeafEn, string> = {
+  "settings.leaf.llm.connection_policy": "Erlaubte KI-Verbindungen",
+  "settings.leaf.llm.gateway_headers": "Anfrage-Header für Gateways",
+  "settings.leaf.llm.cost_center": "Kostenstelle des Arbeitsbereichs",
+  "settings.leaf.platform.telegram.mode": "Verbindungsart für Telegram",
+  "settings.leaf.platform.telegram.webhook_url": "Webhook-URL für Telegram",
+  "settings.leaf.connectors.cloud_broker.enabled": "OAuth-Broker aktivieren",
+  "settings.brokerApp": "OAuth-App für {provider}",
+  "settings.brokerSecret": "Geheimer Schlüssel der OAuth-App für {provider}",
+  "settings.leaf.llm.allow_mock": "KI-Testantworten erlauben",
   "settings.leaf.llm.provider": "Primärer Anbieter",
   "settings.leaf.auth.hosted.enabled": "Hosted-Browseranmeldung",
   "settings.leaf.auth.hosted.registration_enabled": "Öffentliche Hosted-Registrierung",

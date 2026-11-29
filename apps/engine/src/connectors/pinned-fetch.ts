@@ -19,7 +19,13 @@ export async function fetchPinnedOrigin(
   address: { address: string; family: number },
   init: RequestInit,
   fetchImpl: typeof fetch,
-  localTls: { ca?: string; rejectUnauthorized?: boolean } | null = null,
+  localTls: {
+    ca?: string;
+    cert?: string;
+    key?: string;
+    rejectUnauthorized?: boolean;
+  } | null = null,
+  proxyUrl: string | null = null,
 ): Promise<Response> {
   for (const name of [
     "HTTP_PROXY",
@@ -29,7 +35,7 @@ export async function fetchPinnedOrigin(
     "https_proxy",
     "all_proxy",
   ] as const) {
-    if (readEnv(name)?.trim())
+    if (!proxyUrl && readEnv(name)?.trim())
       throw new EgressBlockedError("proxy_environment_unsupported", target.hostname);
   }
   const pinned = new URL(target);
@@ -43,7 +49,7 @@ export async function fetchPinnedOrigin(
     ...standard,
     headers,
     redirect: "manual" as const,
-    proxy: false as const,
+    proxy: proxyUrl ? { url: proxyUrl, respectNoProxy: false } : false,
     ...(target.protocol === "https:"
       ? {
           tls: {

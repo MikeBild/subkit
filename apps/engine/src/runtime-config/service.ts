@@ -1,14 +1,11 @@
-import {
-  containsSecretReference,
-  parseSecretReference,
-  secretReference,
-} from "@shared/vault-handle.ts";
+import { parseSecretReference, secretReference } from "@shared/vault-handle.ts";
 import { and, desc, eq, gte, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { SYSTEM_TENANT_ID } from "../audit/types.ts";
+import { seedLlmEnvironment } from "../config/index.ts";
 import { getConfig, installRuntimeConfig, modelSettingMismatch } from "../config/loader.ts";
-import { bindProcessBindings, processBindingRefusal } from "../config/process-bindings.ts";
+import { bindProcessBindings } from "../config/process-bindings.ts";
 import { type Config, ConfigSchema } from "../config/schema.ts";
-import { dottedPath, findLeafByPath, listConfigLeaves, setDeep } from "../config/walk.ts";
+import { dottedPath, listConfigLeaves, setDeep } from "../config/walk.ts";
 import { decryptSecret, encryptSecret } from "../crypto/index.ts";
 import type { Db, Executor, Transaction } from "../db/client.ts";
 import {
@@ -17,6 +14,7 @@ import {
   runtimeConfigState,
   runtimeSecretVersions,
 } from "../db/schema/index.ts";
+import { envSnapshot } from "../env.ts";
 import { logger } from "../logging/index.ts";
 import { failRuntimeActivation } from "./activation-failure.ts";
 import { type AppBoundaryActor, recordAppBoundaryActivation } from "./app-boundary-audit.ts";
@@ -42,10 +40,16 @@ import {
   revisionChangesOnlyTenant,
 } from "./document.ts";
 import { assertNoHostedTenantOverlays } from "./hosted-overlays.ts";
+import { applyDocumentPatch, type RuntimeConfigPatch } from "./patch-document.ts";
+import { assertAiConnectionKeyUnused } from "./persistence/ai-connection-secret.ts";
 import { SECRET_VERSION_COLUMNS } from "./secret-columns.ts";
-import { assertSecretName, ownsTenantSettingSecret } from "./secret-reference.ts";
+import { assertSecretName } from "./secret-reference.ts";
 import { insertRuntimeSecretVersion } from "./secret-write.ts";
-import { ensureRuntimeState, runtimeStateColumns } from "./state-columns.ts";
+import {
+  ensureRuntimeState,
+  lockRuntimeConfigState,
+  runtimeStateColumns,
+} from "./state-columns.ts";
 
 export { runtimeStateColumns } from "./state-columns.ts";
 
@@ -418,7 +422,7 @@ async function initializeRuntimeConfigOnce(
       return { active, savedRevision };
     }
 
-    const parsed = ConfigSchema.parse(seed);
+    const parsed = ConfigSchema.parse(seedLlmEnvironment(seed, envSnapshot()));
     parsed.database.url = DATABASE_URL_BOOTSTRAP_SENTINEL;
     const document = await externalizeSeedSecrets(
       tx,
@@ -507,53 +511,28 @@ export async function listRuntimeRevisions(db: Executor, limit = 50): Promise<Ru
   return rows.map(toRevision);
 }
 
-function normalizeChanges(changes: Record<string, unknown>): Array<[string, unknown]> {
-  const entries = Object.entries(changes);
-  if (entries.length === 0) {
-    throw new RuntimeConfigValidationError("changes must contain at least one dotted setting path");
-  }
-  return entries;
+export async function saveRuntimeConfigPatch(
+  db: Executor,
+  args: RuntimeConfigPatch & { expected_revision: number; created_by: string | null },
+): Promise<RuntimeConfigStateView> {
+  return saveRuntimeConfigPatches(db, args, [args]);
 }
 
-export async function saveRuntimeConfigPatch(
-  db: Db,
-  args: {
-    expected_revision: number;
-    changes: Record<string, unknown>;
-    scope: "global" | "tenant";
-    tenant_id?: string;
-    created_by: string | null;
-    restrict_to_tenant?: string;
-  },
+export async function saveRuntimeConfigPatches(
+  db: Executor,
+  args: { expected_revision: number; created_by: string | null },
+  patches: readonly [RuntimeConfigPatch, ...RuntimeConfigPatch[]],
 ): Promise<RuntimeConfigStateView> {
-  if (args.scope === "tenant" && !args.tenant_id) {
-    throw new RuntimeConfigValidationError("tenant_id is required when scope=tenant");
-  }
-  if (
-    args.restrict_to_tenant !== undefined &&
-    (args.scope !== "tenant" || args.tenant_id !== args.restrict_to_tenant)
-  ) {
+  const restricted = patches.some((patch) => patch.restrict_to_tenant !== undefined);
+  if (restricted && patches.length > 1) {
     throw new RuntimeConfigValidationError(
-      "a tenant-restricted change may only write that tenant's own settings",
+      "a tenant-restricted revision may contain only one workspace patch",
     );
   }
-  if (args.scope === "global" && args.tenant_id) {
-    throw new RuntimeConfigValidationError("tenant_id is only valid when scope=tenant");
-  }
-  const entries = normalizeChanges(args.changes);
-
   const result = await db.transaction(async (tx) => {
-    // tenant-filter:exempt — the canonical active/desired pointer is product-global.
-    const [state] = await tx
-      .select(runtimeStateColumns)
-      .from(runtimeConfigState)
-      .where(eq(runtimeConfigState.key, CONFIG_STATE_KEY))
-      .for("update");
-    if (!state?.active_revision) {
-      throw new RuntimeConfigNotFoundError("runtime config is not initialized");
-    }
-    const baseRevision = state.desired_revision ?? state.active_revision;
-    if (args.restrict_to_tenant !== undefined && baseRevision !== state.active_revision) {
+    const state = await lockRuntimeConfigState(tx);
+    const baseRevision = state.saved_revision;
+    if (restricted && baseRevision !== state.active_revision) {
       throw new RuntimeConfigPendingError();
     }
     if (baseRevision !== args.expected_revision) {
@@ -564,40 +543,7 @@ export async function saveRuntimeConfigPatch(
     const base = await requireRevision(tx, baseRevision);
     const document = clone(base.document);
 
-    for (const [path, value] of entries) {
-      const leaf = findLeafByPath(path);
-      if (!leaf) throw new RuntimeConfigValidationError(`unknown setting path: ${path}`);
-      const processBinding = processBindingRefusal(path);
-      if (processBinding) throw new RuntimeConfigValidationError(processBinding);
-      const leafScope = leaf.meta.scope ?? "global";
-      if (args.scope === "tenant" && leafScope !== "tenant") {
-        throw new RuntimeConfigValidationError(
-          `${path} has scope=${leafScope} and cannot be changed with scope=${args.scope}`,
-        );
-      }
-      if (leaf.meta.secret && (typeof value !== "string" || !parseSecretReference(value))) {
-        throw new RuntimeConfigValidationError(
-          `${path} is secret; create a secret version and pass its immutable secret:// reference`,
-        );
-      }
-      if (
-        leaf.meta.secret &&
-        args.restrict_to_tenant !== undefined &&
-        !ownsTenantSettingSecret(value, args.restrict_to_tenant, leaf.path)
-      ) {
-        throw new RuntimeConfigValidationError(
-          `${path} is secret; send the plaintext value so the engine stores it as this workspace's own secret`,
-        );
-      }
-      if (!leaf.meta.secret && containsSecretReference(value)) {
-        throw new RuntimeConfigValidationError(
-          `${path} is not secret and cannot contain a secret:// reference`,
-        );
-      }
-      const targetPath =
-        args.scope === "tenant" ? ["tenants", args.tenant_id!, ...leaf.path] : leaf.path;
-      setDeep(document, targetPath, value);
-    }
+    for (const patch of patches) applyDocumentPatch(document, patch);
 
     const active =
       state.active_revision === base.revision
@@ -606,9 +552,11 @@ export async function saveRuntimeConfigPatch(
     const pendingRestart = restartFieldsDiffering(active.document, document);
 
     const resolved = await validateAndResolveDocument(tx, document);
-    for (const [path, value] of entries) {
-      const mismatch = modelSettingMismatch(resolved, path.split("."), value, args.tenant_id);
-      if (mismatch) throw new RuntimeConfigValidationError(mismatch);
+    for (const patch of patches) {
+      for (const [path, value] of Object.entries(patch.changes)) {
+        const mismatch = modelSettingMismatch(resolved, path.split("."), value, patch.tenant_id);
+        if (mismatch) throw new RuntimeConfigValidationError(mismatch);
+      }
     }
     const digest = configDigest(document);
     const [created] = await tx
@@ -673,6 +621,7 @@ export async function revokeSecretVersion(
         throw new RuntimeSecretInUseError(`${reference} is referenced by saved or active settings`);
       }
     }
+    await assertAiConnectionKeyUnused(tx, args.name, args.version);
     const revokedAt = new Date();
     const [revoked] = await tx
       .update(runtimeSecretVersions)

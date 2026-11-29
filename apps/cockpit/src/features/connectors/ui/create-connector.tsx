@@ -271,16 +271,20 @@ export function CreateConnectorDialog({
   onOpenChange,
   canChat,
   start = { way: "how" },
+  environment,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
   canChat: boolean;
   start?: ConnectorWizardStart;
+  environment?: "dev" | "prod";
+  onCreated?: (connector: CreatedConnector) => void;
 }) {
   const { t, tn } = useI18n();
   const session = useSession();
   const callbackUrl = session.oauth_callback_url;
-  const finish = useConnectorFinish();
+  const finish = useConnectorFinish(onCreated);
   const [wizard, dispatch] = useReducer(createWizardReducer, start, freshCreateWizard);
   const { step, error } = wizard;
   const {
@@ -340,6 +344,7 @@ export function CreateConnectorDialog({
         picked,
         await takenConnectorSlugs(),
         templateNeedsAddress(picked) ? address : undefined,
+        environment,
       );
       const keyed = templateSignIn(picked) === "key";
       if (keyed) {
@@ -393,6 +398,7 @@ export function CreateConnectorDialog({
           command,
           tls,
         }),
+        ...(environment ? { environment } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
       };
       const connector = await apiCall("post", "/v1/connectors", {

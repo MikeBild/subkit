@@ -1,3 +1,5 @@
+import { brokerProviderNames } from "@shared/broker-providers.ts";
+
 export const LABEL_BY_PATH: Readonly<Record<string, string>> = {
   "log.level": "Log level",
   "log.format": "Log format",
@@ -24,6 +26,10 @@ export const LABEL_BY_PATH: Readonly<Record<string, string>> = {
   "database.idle_timeout_ms": "Postgres idle connection timeout",
   "database.keepalive_delay_ms": "Postgres keepalive delay",
 
+  "llm.allow_mock": "Allow AI test responses",
+  "llm.connection_policy": "Allowed AI connections and required gateway",
+  "llm.gateway_headers": "Gateway request headers",
+  "llm.cost_center": "AI cost center",
   "llm.provider": "Primary AI provider",
   "llm.model": "Primary AI model",
   "llm.api_key": "Primary API key",
@@ -94,6 +100,8 @@ export const LABEL_BY_PATH: Readonly<Record<string, string>> = {
   "auth.mcp_oauth.authorization_code_ttl_seconds": "MCP OAuth authorization code TTL (seconds)",
   "auth.mcp_oauth.scopes_supported": "MCP OAuth advertised scopes",
 
+  "platform.telegram.mode": "Telegram delivery mode",
+  "platform.telegram.webhook_url": "Telegram webhook URL",
   "platform.slack.signing_secret": "Slack signing secret",
   "platform.slack.client_id": "Slack client ID",
   "platform.slack.client_secret": "Slack client secret",
@@ -184,6 +192,13 @@ export const LABEL_BY_PATH: Readonly<Record<string, string>> = {
   "notifications.push.quietHoursStart": "Quiet hours start (HH:MM)",
   "notifications.push.quietHoursEnd": "Quiet hours end (HH:MM)",
 
+  "connectors.cloud_broker.enabled": "Enable the cloud connection broker",
+  ...Object.fromEntries(
+    Object.entries(brokerProviderNames).flatMap(([id, name]) => [
+      [`connectors.cloud_broker.providers.${id}`, `${name} OAuth application`],
+      [`connectors.cloud_broker.provider_secrets.${id}`, `${name} OAuth app secret`],
+    ]),
+  ),
   "connectors.local_servers": "Local connector addresses",
   "connectors.http.max_response_bytes": "Max response size (bytes)",
   "connectors.mcp.per_server_manifest_byte_cap": "External MCP manifest cap",

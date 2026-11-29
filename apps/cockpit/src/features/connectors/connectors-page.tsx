@@ -412,8 +412,8 @@ function Card({
 type BrokerProvider = (typeof brokerProviderSlugs)[number];
 
 function brokerProvider(connector: ConnectorCard): BrokerProvider | null {
-  const candidate = `${connector.account} ${connector.name}`.toLowerCase();
-  return brokerProviderSlugs.find((provider) => candidate.includes(provider)) ?? null;
+  if (connector.method !== "account") return null;
+  return brokerProviderSlugs.find((provider) => connector.account === provider) ?? null;
 }
 
 function BrokerSignIn({
@@ -427,32 +427,9 @@ function BrokerSignIn({
   open: boolean;
   onOpenChange(open: boolean): void;
 }) {
-  const { locale } = useI18n();
+  const { t } = useI18n();
   const service = brokerProviderNames[provider];
-  const copy =
-    locale === "de"
-      ? {
-          connect: `${service} verbinden`,
-          title: `${service} verbinden`,
-          description:
-            "Melde dich im geöffneten Fenster an. SubKit übernimmt die Verbindung danach.",
-          open: "Anmeldefenster öffnen",
-          waiting: "Warte auf die Anmeldung …",
-          retry: "Erneut versuchen",
-          close: "Schließen",
-          failed: "Die Verbindung konnte nicht abgeschlossen werden.",
-        }
-      : {
-          connect: `Connect ${service}`,
-          title: `Connect ${service}`,
-          description:
-            "Sign in in the opened window. SubKit will finish the connection afterwards.",
-          open: "Open sign-in window",
-          waiting: "Waiting for sign-in …",
-          retry: "Try again",
-          close: "Close",
-          failed: "The connection could not be completed.",
-        };
+  const text = (key: "connectorBroker.connect" | "connectorBroker.title") => t(key, { service });
   const completed = useCallback(() => onOpenChange(false), [onOpenChange]);
   const { authorizationUrl, failed, isStarting, reset, retry } = useBrokerSignIn({
     connector,
@@ -479,17 +456,21 @@ function BrokerSignIn({
         className="mt-2"
         onClick={() => onOpenChange(true)}
       >
-        {copy.connect}
+        {text("connectorBroker.connect")}
       </Button>
       <Dialog open={open} onOpenChange={close}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{copy.title}</DialogTitle>
-            <DialogDescription>{failed ? copy.failed : copy.description}</DialogDescription>
+            <DialogTitle>{text("connectorBroker.title")}</DialogTitle>
+            <DialogDescription>
+              {failed ? t("connectorBroker.failed") : t("connectorBroker.description")}
+            </DialogDescription>
           </DialogHeader>
           {!failed ? (
             <p className="text-sm text-muted-foreground" role="status">
-              {isStarting || !authorizationUrl ? copy.waiting : copy.description}
+              {isStarting || !authorizationUrl
+                ? t("connectorBroker.waiting")
+                : t("connectorBroker.description")}
             </p>
           ) : null}
           <DialogFooter>
@@ -499,15 +480,15 @@ function BrokerSignIn({
               variant="ghost"
               onClick={() => close(false)}
             >
-              {copy.close}
+              {t("connectorBroker.close")}
             </Button>
             {failed ? (
               <Button data-testid="connector-broker-retry" type="button" onClick={retry}>
-                {copy.retry}
+                {t("connectorBroker.retry")}
               </Button>
             ) : authorizationUrl ? (
               <Button data-testid="connector-broker-open" type="button" onClick={reopen}>
-                {copy.open}
+                {t("connectorBroker.open")}
               </Button>
             ) : null}
           </DialogFooter>

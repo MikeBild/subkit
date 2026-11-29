@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
+import { LLM_ENV_CONFIG_PATHS } from "../llm-env.ts";
 import { dottedPath, listConfigLeaves } from "../walk.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..", "..", "..");
@@ -17,18 +18,7 @@ const BOOT_ONLY_LEAVES = new Set<string>([
 ]);
 
 function loadEnvToConfigPath(): Set<string> {
-  const text = readFileSync(join(SRC_ROOT, "llm", "runtime", "model-init.ts"), "utf8");
-  const out = new Set<string>();
-  const pattern = /^\s*[A-Z_]+:\s*\[(.+?)\],\s*$/gm;
-  let m: RegExpExecArray | null;
-  // biome-ignore lint/suspicious/noAssignInExpressions: regex iteration pattern
-  while ((m = pattern.exec(text)) !== null) {
-    const literal = m[1];
-    if (!literal) continue;
-    const segs = [...literal.matchAll(/"([^"]+)"/g)].map((mm) => mm[1] as string);
-    if (segs.length > 0) out.add(segs.join("."));
-  }
-  return out;
+  return new Set(Object.values(LLM_ENV_CONFIG_PATHS).map((path) => path.join(".")));
 }
 
 async function loadAllSourceText(): Promise<string> {
@@ -75,7 +65,7 @@ describe("config coverage matrix — every schema leaf has a live consumer", () 
     }
   });
 
-  test("every entry in ENV_TO_CONFIG_PATH points at a real leaf", () => {
+  test("every entry in LLM_ENV_CONFIG_PATHS points at a real leaf", () => {
     const envMap = loadEnvToConfigPath();
     expect(envMap.size).toBeGreaterThan(20);
     const validLeaves = new Set(listConfigLeaves().map((l) => dottedPath(l)));
@@ -83,8 +73,9 @@ describe("config coverage matrix — every schema leaf has a live consumer", () 
     for (const path of envMap) {
       if (!validLeaves.has(path)) stale.push(path);
     }
-    expect(stale, `ENV_TO_CONFIG_PATH points at non-existent leaves: ${stale.join(", ")}`).toEqual(
-      [],
-    );
+    expect(
+      stale,
+      `LLM_ENV_CONFIG_PATHS points at non-existent leaves: ${stale.join(", ")}`,
+    ).toEqual([]);
   });
 });

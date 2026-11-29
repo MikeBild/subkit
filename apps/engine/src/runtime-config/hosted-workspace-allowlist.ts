@@ -8,6 +8,12 @@ export const HOSTED_WORKSPACE_ALLOWLIST = {
 export type HostedWorkspaceSetting = (typeof HOSTED_WORKSPACE_ALLOWLIST.settings)[number];
 
 export function hostedWorkspaceSecretAllowed(name: string, tenantId: string): boolean {
+  const connectionPrefix = `tenants.${tenantId}.settings.llm.connections.`;
+  if (name.startsWith(connectionPrefix)) {
+    return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.api_key$/.test(
+      name.slice(connectionPrefix.length),
+    );
+  }
   return HOSTED_WORKSPACE_ALLOWLIST.secrets.some(
     (leaf) => name === settingSecretName(tenantId, leaf.split(".")),
   );

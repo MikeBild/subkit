@@ -114,6 +114,6 @@ describe(`tenant overlay strip sweep — ${GLOBAL_LEAVES.length} global leaves, 
     const { getConfig } = await import("../loader.ts");
     expect(getConfig("tenant-z").server.port).toBe(3000);
     expect(getConfig("tenant-z").llm.provider).toBe("anthropic");
-    expect(getConfig().llm.provider).toBe("mock");
+    expect(getConfig().llm.provider).toBeNull();
   });
 });

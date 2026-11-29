@@ -10,6 +10,7 @@ import {
 import { requirePermission } from "../../middleware/require-permission.ts";
 import type { AppEnv } from "../../openapi.ts";
 import { registerAuthoringRoutes } from "./authoring.ts";
+import { registerBrokerRoutes } from "./broker.ts";
 import { registerCollectionRoutes } from "./collection.ts";
 import { registerCredentialsSetupRoutes } from "./credentials-setup.ts";
 import { registerConnectorMcpRoutes } from "./mcp.ts";
@@ -29,6 +30,7 @@ export function registerConnectorRoutes(app: OpenAPIHono<AppEnv>): void {
   registerPromotionRoutes(app);
   toHonoRoute(app, confirmLocalCommandOperation);
   toHonoRoute(app, callConnectorOperation);
+  registerBrokerRoutes(app);
   registerOAuthRoutes(app);
   toHonoRoute(app, getConnectorCredentialOperation);
   toHonoRoute(app, attachConnectorCredentialsOperation);

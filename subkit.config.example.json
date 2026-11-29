@@ -33,7 +33,11 @@
     "keepalive_delay_ms": 10000
   },
   "llm": {
-    "provider": "mock",
+    "connection_policy": {},
+    "gateway_headers": {},
+    "cost_center": "",
+    "provider": null,
+    "allow_mock": false,
     "model": "",
     "api_key": "",
     "fallback_provider": null,
@@ -144,6 +148,10 @@
       "private_key": "",
       "audience": "",
       "sync_turn_timeout_ms": 25000
+    },
+    "telegram": {
+      "mode": "polling",
+      "webhook_url": ""
     }
   },
   "storage": {
@@ -269,6 +277,17 @@
     }
   },
   "connectors": {
+    "cloud_broker": {
+      "enabled": false,
+      "providers": {},
+      "provider_secrets": {
+        "github": "",
+        "slack": "",
+        "notion": "",
+        "linear": "",
+        "hubspot": ""
+      }
+    },
     "local_servers": "allow",
     "web_scraper": {
       "runtime": {

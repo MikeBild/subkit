@@ -1,4 +1,18 @@
 export const settingsHelpEn = {
+  "settings.help.llm.connection_policy":
+    "Choose which AI connections this workspace may use and whether a gateway is required.",
+  "settings.help.llm.gateway_headers":
+    "Choose the headers sent to each gateway, for example the workspace or cost center.",
+  "settings.help.llm.cost_center": "Used in gateway headers that include the cost center.",
+  "settings.help.platform.telegram.mode":
+    "Polling fetches messages. A webhook receives them at a public URL. Restart to apply.",
+  "settings.help.platform.telegram.webhook_url":
+    "Public HTTPS address where Telegram delivers updates in webhook mode. Restart to apply.",
+  "settings.help.connectors.cloud_broker.enabled":
+    "Use the configured OAuth apps to connect self-hosted instances. Restart to apply.",
+  "settings.brokerSecretHelp": "Enter the client secret from the OAuth app and restart the engine.",
+  "settings.brokerAppHelp":
+    "Configures the app used to sign in to this service. Restart the engine to apply changes.",
   "settings.help.auth.hosted.enabled":
     "Enable identity-first hosted browser authentication for explicitly selected providers. Requires a restart.",
   "settings.help.auth.hosted.registration_enabled":
@@ -70,6 +84,7 @@ export const settingsHelpEn = {
     "The model the primary provider runs. Empty uses that provider's own default model.",
   "settings.help.llm.output_guard":
     "What happens when a reply trips the safety check: soft rewrites and logs, hard stops the reply, off skips the check. Never off in production.",
+  "settings.help.llm.allow_mock": "Allows simulated responses when AI test mode is selected.",
   "settings.help.llm.provider":
     "The AI provider every conversation and authoring step uses first. Its key must be stored under that provider below.",
   "settings.help.llm.providers.ai_gateway.api_key":
@@ -174,6 +189,22 @@ export const settingsHelpEn = {
 } as const;
 
 export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
+  "settings.help.llm.connection_policy":
+    "Lege fest, welche KI-Verbindungen dieser Arbeitsbereich nutzen darf und ob ein Gateway Pflicht ist.",
+  "settings.help.llm.gateway_headers":
+    "Lege je Gateway fest, welche Header mitgesendet werden, etwa Arbeitsbereich oder Kostenstelle.",
+  "settings.help.llm.cost_center":
+    "Wird in Gateway-Headern verwendet, die die Kostenstelle enthalten.",
+  "settings.help.platform.telegram.mode":
+    "Polling ruft Nachrichten ab. Ein Webhook empfängt sie an einer öffentlichen URL. Wirksam nach Neustart.",
+  "settings.help.platform.telegram.webhook_url":
+    "Öffentliche HTTPS-Adresse für Telegram-Nachrichten im Webhook-Modus. Wirksam nach Neustart.",
+  "settings.help.connectors.cloud_broker.enabled":
+    "Verwendet die eingerichteten OAuth-Apps für Verbindungen von Self-Host-Instanzen. Wirksam nach Neustart.",
+  "settings.brokerSecretHelp":
+    "Gib den geheimen Schlüssel der OAuth-App ein und starte die Engine neu.",
+  "settings.brokerAppHelp":
+    "Legt die App für die Anmeldung bei diesem Dienst fest. Starte die Engine nach Änderungen neu.",
   "settings.help.auth.hosted.enabled":
     "Aktiviert die identitätsbasierte Hosted-Browseranmeldung für ausdrücklich ausgewählte Anbieter. Erfordert einen Neustart.",
   "settings.help.auth.hosted.registration_enabled":
@@ -245,6 +276,8 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
     "Das Modell, das der Hauptanbieter verwendet. Leer: das Standardmodell des Anbieters.",
   "settings.help.llm.output_guard":
     "Was geschieht, wenn eine Antwort die Sicherheitsprüfung auslöst: „soft“ schreibt um und protokolliert, „hard“ bricht ab, „off“ prüft nicht. Im Betrieb nie „off“.",
+  "settings.help.llm.allow_mock":
+    "Erlaubt simulierte Antworten, wenn der KI-Testmodus ausgewählt ist.",
   "settings.help.llm.provider":
     "Der KI-Anbieter, den jedes Gespräch und jeder Entwurf zuerst nutzt. Sein Schlüssel muss weiter unten beim Anbieter hinterlegt sein.",
   "settings.help.llm.providers.ai_gateway.api_key":

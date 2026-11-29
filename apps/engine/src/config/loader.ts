@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { LOCAL_MODEL_SERVER_KEY } from "@shared/local-model-server.ts";
 import type { z } from "zod";
 import { envSnapshot, readEnv } from "../env.ts";
 import { isModelSettingLeaf, modelProviderMismatch } from "../llm/model-catalog-view.ts";
@@ -73,6 +74,8 @@ function collectBootstrapEnvSeeds(
 ): Record<string, unknown> {
   const seeds: Record<string, unknown> = {};
   if (env.DATABASE_URL) setDeep(seeds, ["database", "url"], env.DATABASE_URL);
+  if (env.SUBKIT_PUBLIC_BASE_URL)
+    setDeep(seeds, ["server", "public_base_url"], env.SUBKIT_PUBLIC_BASE_URL);
   if (env.PORT) {
     const port = Number(env.PORT);
     if (!Number.isInteger(port) || port < 1 || port > 65_535) {
@@ -234,7 +237,15 @@ function applyTenantOverlay(global: Config, tenantId: string): Config {
   const overlay = global.tenants?.[tenantId];
   if (!overlay) return global;
   const merged = deepMergeReplaceArrays(global, overlay) as Config;
+  const openai = overlay.llm?.providers?.openai;
+  if (openai?.base_url !== undefined) {
+    const workspaceKey =
+      openai.api_key ?? (overlay.llm?.provider === "openai" ? overlay.llm.api_key : undefined);
+    if (!workspaceKey) merged.llm.providers.openai.base_url = global.llm.providers.openai.base_url;
+    else if (workspaceKey !== LOCAL_MODEL_SERVER_KEY) merged.llm.providers.openai.base_url = "";
+  }
   const provider = merged.llm.provider;
+  if (!provider) return merged;
   const target = getDeep(merged, ["llm", "providers", provider]);
   if (!target || typeof target !== "object") return merged;
   const fields: Record<string, unknown> = {};
@@ -279,6 +290,7 @@ function mirrorGenericLlmKey(
   opts: { overwriteApiKey?: boolean; overwriteModel?: boolean } = {},
 ): void {
   const provider = cfg.llm.provider;
+  if (!provider) return;
   const providers = cfg.llm.providers as Record<
     string,
     { api_key?: string; model?: string } | undefined
@@ -564,6 +576,46 @@ async function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+export function bindDesktopOpenAiEndpoint(
+  document: Record<string, unknown>,
+  tenantId: string | undefined,
+  baseUrl: string,
+  changes: Record<string, unknown>,
+): void {
+  if (
+    !tenantId ||
+    changes["llm.provider"] !== "openai" ||
+    !changes["llm.api_key"] ||
+    typeof changes["llm.model"] !== "string"
+  ) {
+    throw new ConfigLoaderError("Desktop AI setup requires a workspace, model and workspace key");
+  }
+  setDeep(document, ["tenants", tenantId, "llm", "providers", "openai"], { base_url: baseUrl });
+}
+
+export async function setDesktopOpenAiAccess(
+  tenantId: string,
+  apiKey: string,
+  model: string,
+  baseUrl: string,
+): Promise<void> {
+  await withWriteLock(async () => {
+    const state = _state;
+    if (!state) throw new ConfigLoaderError("Desktop AI setup requires a loaded configuration");
+    const document = structuredClone(state.config) as unknown as Record<string, unknown>;
+    const changes = { "llm.provider": "openai", "llm.api_key": apiKey, "llm.model": model };
+    for (const [path, value] of Object.entries(changes)) {
+      setDeep(document, ["tenants", tenantId, ...path.split(".")], value);
+    }
+    bindDesktopOpenAiEndpoint(document, tenantId, baseUrl, changes);
+    const config = parseConfigDocument(document);
+    const mismatch = modelSettingMismatch(config, ["llm", "model"], model, tenantId);
+    if (mismatch) throw new ValidationError(mismatch, ["llm", "model"], "string");
+    if (!state.statelessRuntime) await atomicWrite(state.configPath, serialize(config));
+    state.config = config;
+  });
+}
+
 export async function setConfigKey(
   leafPathInput: string | string[],
   value: unknown,
@@ -634,7 +686,8 @@ export async function setConfigKey(
       ) {
         const provider = applyTenantOverlay(updatedConfig, opts.tenantId).llm.provider;
         const targetLeaf = leafPath[1];
-        setDeep(newOverlay, ["llm", "providers", provider, targetLeaf], validatedValue);
+        if (provider)
+          setDeep(newOverlay, ["llm", "providers", provider, targetLeaf], validatedValue);
       }
     } else {
       const next = JSON.parse(JSON.stringify(state.config)) as Config;

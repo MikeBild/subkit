@@ -26,6 +26,7 @@ describe("listConfigLeaves", () => {
       "llm.providers.anthropic.api_key",
       "auth.session.secret",
       "platform.slack.signing_secret",
+      "connectors.cloud_broker.provider_secrets.github",
       "storage.object_store.access_key_id",
       "observability.langfuse.secret_key",
     ];
@@ -45,6 +46,15 @@ describe("listConfigLeaves", () => {
     expect(leaf!.meta.runtimeEditable).toBe(true);
     expect(leaf!.meta.secret).toBeUndefined();
     expect(leaf!.meta.requiresRestart).toBeUndefined();
+  });
+
+  test("cloud broker service configuration keeps its client secret as a separate leaf", () => {
+    const provider = findLeafByPath("connectors.cloud_broker.providers.github");
+    const secret = findLeafByPath("connectors.cloud_broker.provider_secrets.github");
+    expect(provider?.kind).toBe("json");
+    expect(provider?.meta.secret).toBeUndefined();
+    expect(secret?.kind).toBe("string");
+    expect(secret?.meta.secret).toBe(true);
   });
 
   test("tenant-scoped leaves match the documented set", () => {

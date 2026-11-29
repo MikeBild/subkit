@@ -6,7 +6,7 @@ export {
   RuntimeConfigPendingError,
 } from "./contracts.ts";
 export { RuntimeConfigCoordinator } from "./coordinator.ts";
-export { configDigest } from "./document.ts";
+export { configDigest, getDeep } from "./document.ts";
 export type { LlmAccessChange } from "./llm-access.ts";
 export { llmKeySecretName, persistLlmAccess, storeWorkspaceLlmAccess } from "./llm-access.ts";
 export { waitOutWorkspaceChange } from "./pending-engine-change.ts";
@@ -27,6 +27,7 @@ export {
   shutdownExitCode,
 } from "./restart.ts";
 export { SECRET_VERSION_COLUMNS } from "./secret-columns.ts";
+export { settingSecretName } from "./secret-reference.ts";
 export {
   activateRuntimeRevision,
   assertVaultProducersStopped,

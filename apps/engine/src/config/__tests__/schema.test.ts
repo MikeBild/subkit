@@ -75,7 +75,7 @@ describe("ConfigSchema", () => {
     expect(result.data.log.level).toBe("info");
     expect(result.data.log.format).toBe("ndjson");
     expect(result.data.server.port).toBe(3000);
-    expect(result.data.llm.provider).toBe("mock");
+    expect(result.data.llm.provider).toBeNull();
     expect(result.data.llm.providers.anthropic.api_key).toBe("");
     expect(result.data.egress.mode).toBeNull();
     expect(result.data.egress.provider_hosts_extra).toEqual([]);

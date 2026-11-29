@@ -39,8 +39,20 @@ export function useBrokerSignIn({
   useEffect(() => {
     if (!open || !deliveryId) return;
     let cancelled = false;
-    const importConnection = async () => {
+    const expiresAt = Date.now() + 5 * 60_000;
+    const advance = async () => {
       try {
+        const state = await apiCall(
+          "post",
+          "/v1/connectors/broker/deliveries/{deliveryId}/status",
+          { path: { deliveryId }, body: { provider } },
+        );
+        if (cancelled) return;
+        if (state.status === "pending") {
+          if (Date.now() >= expiresAt) setFailed(true);
+          else window.setTimeout(() => void advance(), 1500);
+          return;
+        }
         await apiCall("post", "/v1/connectors/broker/deliveries/{deliveryId}/import", {
           path: { deliveryId },
           body: {
@@ -55,14 +67,12 @@ export function useBrokerSignIn({
         setAuthorizationUrl(null);
         onCompleted();
       } catch {
-        // A delivery is deliberately unavailable until the provider callback completes.
+        if (!cancelled) setFailed(true);
       }
     };
-    void importConnection();
-    const timer = window.setInterval(() => void importConnection(), 1500);
+    void advance();
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
     };
   }, [client, connector.env, connector.id, deliveryId, onCompleted, open, provider]);
 

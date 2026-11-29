@@ -65,7 +65,7 @@ describe("consumer read-back per subsystem", () => {
       force: true,
     });
     const { detectConfiguredProvider } = await import("../../llm/runtime/model-init.ts");
-    expect(detectConfiguredProvider()).toBe("mock");
+    expect(detectConfiguredProvider()).toBe("anthropic");
 
     await setConfigKey("llm.provider", "anthropic", { force: true });
     expect(detectConfiguredProvider()).toBe("anthropic");

@@ -35,13 +35,31 @@ export async function fetchWithEgressGuard(
   url: URL | string,
   init: RequestInit,
   context: EgressGuardContext,
-  dependencies: { fetchImpl: typeof fetch; lookupImpl?: EgressLookup },
+  dependencies: {
+    fetchImpl: typeof fetch;
+    lookupImpl?: EgressLookup;
+    tls?: { ca?: string; cert?: string; key?: string };
+    proxy_url?: string;
+  },
 ): Promise<Response> {
   context = await resolveTenantEgressContext(context);
   if (resolveEgressGuardMode(context) === "permissive") {
     return dependencies.fetchImpl(url, withLocalTls(new URL(url), init, context));
   }
   let target = new URL(url);
+  let pinnedProxy: string | null = null;
+  if (dependencies.proxy_url) {
+    const proxy = new URL(dependencies.proxy_url);
+    if (!["http:", "https:"].includes(proxy.protocol) || proxy.username || proxy.password)
+      throw new EgressBlockedError("proxy_invalid", proxy.hostname);
+    const proxyAddresses = await resolveAllowedEgressAddresses(proxy, context, dependencies);
+    const peer = proxyAddresses.find((candidate) => candidate.family === 4) ?? proxyAddresses[0];
+    if (!peer) throw new EgressBlockedError("dns_resolution_failed", proxy.hostname);
+    proxy.hostname = peer.family === 6 ? `[${peer.address}]` : peer.address;
+    if (proxy.protocol === "https:" && dependencies.tls)
+      throw new EgressBlockedError("proxy_tls_context_unsupported", proxy.hostname);
+    pinnedProxy = proxy.href;
+  }
   const request = { ...init };
   for (let hop = 0; hop <= 10; hop++) {
     if (!["https:", "http:"].includes(target.protocol)) {
@@ -59,7 +77,9 @@ export async function fetchWithEgressGuard(
       address,
       request,
       dependencies.fetchImpl,
-      context.local_mcp_granted === true ? localTlsOptions(target, context.local_mcp) : null,
+      dependencies.tls ??
+        (context.local_mcp_granted === true ? localTlsOptions(target, context.local_mcp) : null),
+      pinnedProxy,
     );
     if (![301, 302, 303, 307, 308].includes(response.status) || init.redirect === "manual") {
       return response;

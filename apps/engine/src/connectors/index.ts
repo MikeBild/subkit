@@ -3,7 +3,24 @@ export {
   type McpIssuerDiscovery,
 } from "./adapters/mcp-issuer-discovery.ts";
 export { runProbePathV1Backfill } from "./backfills/probe-path-v1.ts";
+export {
+  BrokerRegistrationError,
+  brokerProviderSlugs,
+  consumeBrokerDeliveryFromCloud,
+  importBrokerDeliveryToConnector,
+  readBrokerDeliveryStatus,
+  refreshBrokerOAuth,
+  registerBrokerInstance,
+  revokeBrokerInstance,
+  startBrokerOAuth,
+} from "./broker.ts";
 export * from "./circuit-breaker.ts";
+export { BrokerRegistration, BrokerRevocation, BrokerStart } from "./cloud-broker.ts";
+export {
+  type CloudBrokerProvider,
+  type CloudBrokerProviders,
+  configuredCloudBrokerProviders,
+} from "./cloud-broker-providers.ts";
 export * from "./config-schemas.ts";
 export { validateConnectorAuthType, validateSftpAuthConsistency } from "./core/config-policy.ts";
 export { resolveSigV4Target } from "./core/http-request.ts";
@@ -28,6 +45,7 @@ export {
   assertEgressAllowedResolved,
   EgressBlockedError,
   type EgressGuardContext,
+  isPrivateOrLoopback,
 } from "./egress-guard.ts";
 export * from "./health.ts";
 export * from "./health-state.ts";
@@ -41,6 +59,16 @@ export * from "./oauth-start.ts";
 export * from "./oauth-start-grant.ts";
 export * from "./oauth-states.ts";
 export * from "./observations.ts";
+export {
+  authenticateCloudBrokerRequest,
+  brokerDeliveryStatus,
+  CloudBrokerError,
+  completeBrokerDelivery,
+  consumeBrokerDelivery,
+  registerCloudBrokerInstance,
+  reserveBrokerOAuthStart,
+  revokeCloudBrokerInstance,
+} from "./persistence/cloud-broker.ts";
 export { loadRecordLinks } from "./persistence/record-links.ts";
 export { assertPostgresDsnEgress, postgresPoolConfiguration } from "./postgres-egress.ts";
 export * from "./promotion.ts";

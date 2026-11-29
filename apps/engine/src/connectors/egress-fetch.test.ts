@@ -212,3 +212,19 @@ test("IPv6-only destinations are dialed as IP literals with their original Host"
   });
   expect(target).toBe("https://[2606:4700:4700::1111]/path");
 });
+
+test("an explicitly configured proxy uses its approved address and ignores ambient proxy exclusions", async () => {
+  let proxy: unknown;
+  await fetchWithEgressGuard("https://target.example.test/path", {}, strict, {
+    proxy_url: "http://proxy.example.test:8080",
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
+    fetchImpl: Object.assign(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        proxy = init && "proxy" in init ? init.proxy : undefined;
+        return new Response("done");
+      },
+      { preconnect: () => {} },
+    ),
+  });
+  expect(proxy).toEqual({ url: "http://93.184.216.34:8080/", respectNoProxy: false });
+});

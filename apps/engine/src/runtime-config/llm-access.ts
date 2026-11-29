@@ -1,8 +1,8 @@
 import { parseSecretReference, secretReference } from "@shared/vault-handle.ts";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction, type AuditActorType } from "../audit/types.ts";
-import { getConfig, setConfigKey } from "../config/loader.ts";
-import type { Db } from "../db/client.ts";
+import { getConfig, setConfigKey, setDesktopOpenAiAccess } from "../config/loader.ts";
+import type { Db, Executor } from "../db/client.ts";
 import { readEnv } from "../env.ts";
 import { logger } from "../logging/index.ts";
 import {
@@ -12,22 +12,25 @@ import {
 } from "./contracts.ts";
 import { getDeep } from "./document.ts";
 import { HOSTED_WORKSPACE_ALLOWLIST } from "./hosted-workspace-allowlist.ts";
+import type { RuntimeConfigPatch } from "./patch-document.ts";
 import { waitOutWorkspaceChange } from "./pending-engine-change.ts";
+import { updateWorkspaceConnectionSecretVersion } from "./persistence/ai-connection-secret.ts";
 import { settingSecretName } from "./secret-reference.ts";
 import { removeUnreferencedSecretVersion } from "./secret-removal.ts";
 import {
   activateRuntimeRevision,
   createSecretVersion,
-  getRuntimeConfigState,
   getRuntimeRevision,
-  saveRuntimeConfigPatch,
+  saveRuntimeConfigPatches,
 } from "./service.ts";
 import { maskedSettingValue } from "./settings-read.ts";
+import { lockRuntimeConfigState } from "./state-columns.ts";
 
 export interface LlmAccessChange {
   provider: string;
   api_key?: string;
   model?: string;
+  desktopOpenAiBaseUrl?: string;
 }
 
 interface LlmAccessActor {
@@ -39,6 +42,8 @@ interface LlmAccessActor {
 interface PersistLlmAccess {
   tenant_id?: string;
   restricted?: boolean;
+  initializeInstanceDefault?: true;
+  replaceInstanceDefaultAt?: number;
   change: LlmAccessChange;
   actor: LlmAccessActor;
   source: string;
@@ -50,7 +55,7 @@ const RACED_SAVE_ATTEMPTS = 5;
 const RACED_SAVE_BACKOFF_MS = 50;
 
 function auditSecret(
-  db: Db,
+  db: Executor,
   input: PersistLlmAccess,
   action: typeof AuditAction.SECRET_VERSION_CREATED | typeof AuditAction.SECRET_VERSION_REVOKED,
   secret: { name: string; version: number },
@@ -98,88 +103,139 @@ export function llmKeySecretName(tenantId: string | undefined): string {
   return settingSecretName(tenantId, ["llm", "api_key"]);
 }
 
-async function storedKeyVersion(
-  db: Db,
-  revision: number,
-  tenantId: string,
-): Promise<{ name: string; version: number } | null> {
-  const { document } = await getRuntimeRevision(db, revision);
-  const stored = getDeep(document, ["tenants", tenantId, "llm", "api_key"]);
-  const parsed = typeof stored === "string" ? parseSecretReference(stored) : null;
-  return parsed?.name === llmKeySecretName(tenantId) ? parsed : null;
-}
-
-async function saveLlmAccess(
-  db: Db,
-  input: PersistLlmAccess,
-  restricted: boolean,
-  keyVersion: () => Promise<SecretVersion | null>,
-) {
+async function saveLlmAccess(db: Executor, input: PersistLlmAccess, restricted: boolean) {
   const { change, actor, tenant_id: tenantId } = input;
   for (let attempt = 1; ; attempt += 1) {
-    if (restricted) await waitOutWorkspaceChange(db);
-    const state = await getRuntimeConfigState(db);
-    const previousKey = tenantId
-      ? await storedKeyVersion(db, state.saved_revision, tenantId)
-      : null;
-    const changes: Record<string, unknown> = { "llm.provider": change.provider };
-    if (change.model !== undefined) changes["llm.model"] = change.model;
-    const key = await keyVersion();
-    if (key) changes["llm.api_key"] = key.reference;
+    if (restricted || input.initializeInstanceDefault) await waitOutWorkspaceChange(db);
     try {
-      const saved = await saveRuntimeConfigPatch(db, {
-        expected_revision: state.saved_revision,
-        changes,
-        scope: tenantId ? "tenant" : "global",
-        created_by: actor.actor_id,
-        ...(tenantId ? { tenant_id: tenantId } : {}),
-        ...(restricted ? { restrict_to_tenant: tenantId } : {}),
+      return await db.transaction(async (tx) => {
+        const state = await lockRuntimeConfigState(tx);
+        if (
+          (restricted || input.initializeInstanceDefault) &&
+          state.saved_revision !== state.active_revision
+        )
+          throw new RuntimeConfigPendingError();
+        const { document } = await getRuntimeRevision(tx, state.saved_revision);
+        const replaced: { name: string; version: number }[] = [];
+        const created: SecretVersion[] = [];
+        const patchFor = async (scopeTenant?: string): Promise<RuntimeConfigPatch> => {
+          const changes: Record<string, unknown> = { "llm.provider": change.provider };
+          if (change.model !== undefined) changes["llm.model"] = change.model;
+          if (change.api_key !== undefined) {
+            const prefix = scopeTenant ? ["tenants", scopeTenant] : [];
+            const stored = getDeep(document, [...prefix, "llm", "api_key"]);
+            const previous = typeof stored === "string" ? parseSecretReference(stored) : null;
+            const name = llmKeySecretName(scopeTenant);
+            if (previous?.name === name) replaced.push(previous);
+            const key = await createSecretVersion(tx, {
+              name,
+              value: change.api_key,
+              created_by: actor.actor_id,
+            });
+            created.push(key);
+            await auditSecret(tx, input, AuditAction.SECRET_VERSION_CREATED, key);
+            changes["llm.api_key"] = key.reference;
+          }
+          if (!scopeTenant && input.initializeInstanceDefault) {
+            for (const field of ["api_key", "model"]) {
+              const specific = ["llm", "providers", change.provider, field];
+              const value = changes[`llm.${field}`];
+              if (value !== undefined && getDeep(document, specific))
+                changes[specific.join(".")] = value;
+            }
+          }
+          return scopeTenant
+            ? { scope: "tenant", tenant_id: scopeTenant, changes }
+            : { scope: "global", changes };
+        };
+        const patch = await patchFor(tenantId);
+        if (restricted && tenantId) patch.restrict_to_tenant = tenantId;
+        if (change.desktopOpenAiBaseUrl !== undefined)
+          patch.desktopOpenAiBaseUrl = change.desktopOpenAiBaseUrl;
+        const patches: [RuntimeConfigPatch, ...RuntimeConfigPatch[]] = [patch];
+        if (
+          input.initializeInstanceDefault &&
+          tenantId &&
+          !restricted &&
+          change.provider !== "mock" &&
+          (getDeep(document, ["llm", "provider"]) == null ||
+            input.replaceInstanceDefaultAt === state.active_revision)
+        ) {
+          patches.push(await patchFor());
+        }
+        const saved = await saveRuntimeConfigPatches(
+          tx,
+          {
+            expected_revision: state.saved_revision,
+            created_by: actor.actor_id,
+          },
+          patches,
+        );
+        return { saved, replaced, created, initializedInstanceDefault: patches.length === 2 };
       });
-      return { saved, previousKey };
     } catch (error) {
       const raced =
         error instanceof RuntimeConfigConflictError || error instanceof RuntimeConfigPendingError;
-      if (!restricted || !raced || attempt >= RACED_SAVE_ATTEMPTS) throw error;
+      if (
+        (!restricted && !input.initializeInstanceDefault) ||
+        !raced ||
+        attempt >= RACED_SAVE_ATTEMPTS
+      )
+        throw error;
       await Bun.sleep(RACED_SAVE_BACKOFF_MS * attempt);
     }
   }
 }
 
-export async function persistLlmAccess(db: Db, input: PersistLlmAccess): Promise<void> {
-  const { change, actor, tenant_id: tenantId } = input;
-  const restricted = input.restricted === true && tenantId !== undefined;
-  const key: { created: SecretVersion | null } = { created: null };
-  const keyVersion = async (): Promise<SecretVersion | null> => {
-    if (key.created || change.api_key === undefined) return key.created;
-    key.created = await createSecretVersion(db, {
-      name: llmKeySecretName(tenantId),
-      value: change.api_key,
-      created_by: actor.actor_id,
-    });
-    await auditSecret(db, input, AuditAction.SECRET_VERSION_CREATED, key.created);
-    return key.created;
+export async function stageLlmAccess(db: Executor, input: PersistLlmAccess) {
+  const restricted = input.restricted === true && input.tenant_id !== undefined;
+  const staged = await saveLlmAccess(db, input, restricted);
+  return {
+    revision: staged.saved.saved_revision,
+    initializedInstanceDefault: staged.initializedInstanceDefault,
+    activate: (engine: Db) => activateLlmAccess(engine, input, staged),
   };
-  let previousKey: { name: string; version: number } | null;
+}
+
+export async function persistLlmAccess(db: Db, input: PersistLlmAccess): Promise<void> {
+  const { activate } = await stageLlmAccess(db, input);
+  await activate(db);
+}
+
+async function activateLlmAccess(
+  db: Db,
+  input: PersistLlmAccess,
+  { saved, replaced, created }: Awaited<ReturnType<typeof saveLlmAccess>>,
+): Promise<void> {
+  const { change, actor, tenant_id: tenantId } = input;
   try {
-    const stored = await saveLlmAccess(db, input, restricted, keyVersion);
-    previousKey = stored.previousKey;
     const activated = await activateRuntimeRevision(
       db,
-      stored.saved.saved_revision,
+      saved.saved_revision,
       { ...actor, source: input.source },
-      restricted ? { restrict_to_tenant: tenantId } : {},
+      input.restricted && tenantId ? { restrict_to_tenant: tenantId } : {},
     );
     if (activated.activation_status !== "active") {
       throw new Error(`llm access activation failed: ${activated.activation_status}`);
     }
   } catch (error) {
-    if (key.created) await removeSecret(db, input, key.created, "not_activated");
+    for (const key of created) await removeSecret(db, input, key, "not_activated");
     throw error;
   }
-  if (key.created && previousKey && previousKey.version !== key.created.version) {
-    await removeSecret(db, input, previousKey, "superseded");
+  if (tenantId) {
+    const { document } = await getRuntimeRevision(db, saved.saved_revision);
+    const reference = getDeep(document, ["tenants", tenantId, "llm", "api_key"]);
+    const credential = typeof reference === "string" ? parseSecretReference(reference) : null;
+    if (credential?.name === llmKeySecretName(tenantId))
+      await updateWorkspaceConnectionSecretVersion(
+        db,
+        tenantId,
+        credential.name,
+        credential.version,
+      );
   }
-  await untilAppliedHere(tenantId, change);
+  for (const key of replaced) await removeSecret(db, input, key, "superseded");
+  await untilLlmAccessApplied(tenantId, change);
 }
 
 const APPLY_WAIT_MS = 5_000;
@@ -188,24 +244,40 @@ function appliedHere(tenantId: string | undefined, change: LlmAccessChange): boo
   const config = getConfig();
   const llm = tenantId ? config.tenants[tenantId]?.llm : config.llm;
   return (
+    (change.desktopOpenAiBaseUrl === undefined ||
+      (tenantId !== undefined &&
+        config.tenants[tenantId]?.llm?.providers?.openai?.base_url ===
+          change.desktopOpenAiBaseUrl)) &&
     llm?.provider === change.provider &&
     (change.api_key === undefined || llm.api_key === change.api_key) &&
     (change.model === undefined || llm.model === change.model)
   );
 }
 
-async function untilAppliedHere(
+export async function untilLlmAccessApplied(
   tenantId: string | undefined,
   change: LlmAccessChange,
 ): Promise<void> {
   const deadline = Date.now() + APPLY_WAIT_MS;
   while (!appliedHere(tenantId, change) && Date.now() < deadline) await Bun.sleep(50);
+  if (!appliedHere(tenantId, change))
+    throw new RuntimeConfigConflictError("the active AI configuration has not reached this engine");
 }
 
 async function applyWorkspaceLlmAccessInProcess(
   tenantId: string,
   change: LlmAccessChange,
 ): Promise<void> {
+  if (change.desktopOpenAiBaseUrl !== undefined) {
+    if (change.provider !== "openai" || !change.api_key || change.model === undefined)
+      throw new Error("Desktop AI setup requires an OpenAI-compatible model and key");
+    return setDesktopOpenAiAccess(
+      tenantId,
+      change.api_key,
+      change.model,
+      change.desktopOpenAiBaseUrl,
+    );
+  }
   const options = { tenantId, force: true };
   await setConfigKey(["llm", "provider"], change.provider, options);
   if (change.model !== undefined) await setConfigKey(["llm", "model"], change.model, options);
@@ -219,6 +291,7 @@ function workspaceLlmValues(tenantId: string): Record<string, unknown> {
   return {
     "llm.provider": overlay?.provider,
     "llm.model": overlay?.model,
+    "llm.providers.openai.base_url": overlay?.providers?.openai?.base_url,
     "llm.api_key": overlay?.api_key,
   };
 }
@@ -242,9 +315,10 @@ export async function storeWorkspaceLlmAccess(
   const after: Record<string, unknown> = {
     "llm.provider": change.provider,
     "llm.model": change.model,
+    "llm.providers.openai.base_url": change.desktopOpenAiBaseUrl,
     "llm.api_key": change.api_key,
   };
-  for (const path of HOSTED_WORKSPACE_ALLOWLIST.settings) {
+  for (const path of Object.keys(after)) {
     if (after[path] === undefined) continue;
     const secret = (HOSTED_WORKSPACE_ALLOWLIST.secrets as readonly string[]).includes(path);
     await auditAwait(

@@ -58,6 +58,10 @@ export function sampleConfigLeaf(leaf: ConfigLeaf, salt: number): unknown {
       break;
     case "json": {
       const samples: Record<string, unknown> = {
+        "llm.connection_policy": { allowlist: [{ group: "direct" }] },
+        "llm.gateway_headers": {
+          "00000000-0000-4000-8000-000000000001": { "X-Cost-Center": "{cost_center}" },
+        },
         "auth.providers": [
           { protocol: "api_key", id: "api-key", label: "SubKit API key" },
           {
@@ -87,6 +91,17 @@ export function sampleConfigLeaf(leaf: ConfigLeaf, salt: number): unknown {
           },
         ],
       };
+      if (path.startsWith("connectors.cloud_broker.providers.")) {
+        candidates = [
+          {
+            client_id: `client-${salt}`,
+            authorization_url: `https://authorize.example.test/${salt}`,
+            token_url: `https://token.example.test/${salt}`,
+            scopes: "read",
+          },
+        ];
+        break;
+      }
       if (!(path in samples)) throw new Error(`no structural sample for ${path}`);
       candidates = [samples[path]];
       break;
