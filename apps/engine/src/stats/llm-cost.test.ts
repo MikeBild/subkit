@@ -9,8 +9,11 @@ import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { pricedUsdWhere } from "../llm/accounting/spend.ts";
 import { effectiveModelPrices, longContextThresholds, priceCalls } from "../llm/index.ts";
 import { testEnv } from "../test-helpers/determinism/env.ts";
+import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
 import { seedTenant } from "../test-helpers/seed.ts";
 import { readLlmCostByKey, readLlmWindowCost, readPricedTokens } from "./llm-cost.ts";
+
+const nextId = createDeterministicUuidFactory(7);
 
 const skip = testEnv.REQUIRES_PG === "0";
 
@@ -117,7 +120,7 @@ describe.skipIf(skip)("cost per group", () => {
     for (const amount of receipts) {
       await testDb.db.insert(llmUsage).values({
         tenant_id: tenantId,
-        connection_id: crypto.randomUUID(),
+        connection_id: nextId(),
         connection_cost:
           amount === null
             ? null

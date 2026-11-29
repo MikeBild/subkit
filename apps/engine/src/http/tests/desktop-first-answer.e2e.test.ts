@@ -7,6 +7,7 @@ import { getConfig, installRuntimeConfig } from "../../config/loader.ts";
 import { conversationMessages, conversationTurns } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { createPowerState } from "../../scheduler/power-state.ts";
+import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import { stubProviderHttp } from "../../test-helpers/provider-http.ts";
 import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { buildDefaultRegistry, createApp } from "../server.ts";
@@ -145,21 +146,26 @@ test("a fresh Desktop profile reaches its first non-mock answer without advanced
     expect(body.conversation.id).toBeString();
     let saved: Array<{ role: string; content: unknown }> = [];
     let turnState: string | undefined;
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      saved = await database.db
-        .select({ role: conversationMessages.role, content: conversationMessages.content })
-        .from(conversationMessages)
-        .where(eq(conversationMessages.conversation_id, body.conversation.id));
-      [turnState] = (
-        await database.db
-          .select({ state: conversationTurns.state })
-          .from(conversationTurns)
-          .where(eq(conversationTurns.conversation_id, body.conversation.id))
-      ).map((turn) => turn.state);
-      if (saved.some((message) => message.role === "assistant")) break;
-      if (turnState === "failed" || turnState === "cancelled") break;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    await waitFor(
+      async () => {
+        saved = await database.db
+          .select({ role: conversationMessages.role, content: conversationMessages.content })
+          .from(conversationMessages)
+          .where(eq(conversationMessages.conversation_id, body.conversation.id));
+        [turnState] = (
+          await database.db
+            .select({ state: conversationTurns.state })
+            .from(conversationTurns)
+            .where(eq(conversationTurns.conversation_id, body.conversation.id))
+        ).map((turn) => turn.state);
+        return (
+          turnState === "failed" ||
+          turnState === "cancelled" ||
+          (turnState === "completed" && saved.some((message) => message.role === "assistant"))
+        );
+      },
+      { tries: 100, sleepMs: 100, label: "desktop first chat turn" },
+    );
     expect(turnState).toBe("completed");
     expect(saved.some((message) => message.role === "assistant")).toBe(true);
     expect(JSON.stringify(saved)).toContain(FIRST_ANSWER);

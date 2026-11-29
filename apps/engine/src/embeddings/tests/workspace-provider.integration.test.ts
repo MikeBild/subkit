@@ -4,7 +4,10 @@ import { createHttpTestServer } from "../../http/tests/setup.ts";
 import { LlmAccessMissing } from "../../llm/errors.ts";
 import { createAiConnection, updateAiConnection } from "../../llm/persistence/connections.ts";
 import { replaceAiRoleRoute } from "../../llm/persistence/role-routes.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { embedTextsForWorkspace, queryEmbedder, workspaceEmbedder } from "../index.ts";
+
+const nextId = createDeterministicUuidFactory(5);
 
 let context: Awaited<ReturnType<typeof createHttpTestServer>>;
 
@@ -174,7 +177,7 @@ describe("workspace embedding routes", () => {
       ).toBe("saved");
       const config = structuredClone(previous);
       config.tenants[context.tenantId] = {
-        llm: { connection_policy: { gateway_id: crypto.randomUUID() } },
+        llm: { connection_policy: { gateway_id: nextId() } },
       };
       installRuntimeConfig(config);
 

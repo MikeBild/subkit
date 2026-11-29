@@ -17,9 +17,12 @@ import { createOrReuseDesktopInstallation } from "../../identity/index.ts";
 import { bindAiConnectionToWorkspaceCredential } from "../../llm/persistence/connections.ts";
 import { invokeListVaultItems } from "../../mcp/tools/vault.ts";
 import { createSecretVersion, initializeRuntimeConfig } from "../../runtime-config/index.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { adminPrincipal } from "../../test-helpers/principals.ts";
 import { seedConnector } from "../../test-helpers/seed.ts";
 import { createHttpTestServer, createSecondaryTenant, type HttpTestServer } from "./setup.ts";
+
+const nextId = createDeterministicUuidFactory(6);
 
 const cliHome = mkdtempSync(join(tmpdir(), "subkit-vault-overview-"));
 let ctx: HttpTestServer;
@@ -171,7 +174,7 @@ test("lists each stored source once, follows active key references and enforces 
     created_at: used,
   });
   const { installation } = await createOrReuseDesktopInstallation(db, tenantId, ctx.userId, {
-    device_id: crypto.randomUUID(),
+    device_id: nextId(),
     device_label: "Office laptop",
   });
   const [device] = await db
@@ -292,7 +295,7 @@ test("lists each stored source once, follows active key references and enforces 
     other.tenantId,
     other.member.userId,
     {
-      device_id: crypto.randomUUID(),
+      device_id: nextId(),
       device_label: "Member laptop",
     },
   );

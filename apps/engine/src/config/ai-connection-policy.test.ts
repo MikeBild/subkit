@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
+import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
 import { AiConnectionPolicy, connectionPolicyRefusal } from "./ai-connection-policy.ts";
 
+const nextId = createDeterministicUuidFactory(4);
+
 const gateway = {
-  id: crypto.randomUUID(),
+  id: nextId(),
   kind: "openai_compatible" as const,
   base_url: "https://openrouter.ai/api/v1",
   region: "eu-west",
@@ -33,10 +36,7 @@ test("enforces gateway and allowlist independently including an empty allowlist"
   expect(connectionPolicyRefusal({}, gateway)).toBeNull();
   expect(connectionPolicyRefusal({ allowlist: [] }, gateway)).toBeTruthy();
   expect(
-    connectionPolicyRefusal(
-      { gateway_id: crypto.randomUUID(), allowlist: [{ region: "eu-west" }] },
-      gateway,
-    ),
+    connectionPolicyRefusal({ gateway_id: nextId(), allowlist: [{ region: "eu-west" }] }, gateway),
   ).toBeTruthy();
   expect(
     connectionPolicyRefusal(

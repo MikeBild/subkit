@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { telegramApprovalAction } from "./approval.ts";
 import { TelegramBotApi } from "./bot-api.ts";
+
+const nextId = createDeterministicUuidFactory(2);
 
 test("approval buttons fit Telegram's callback limit and retain both identifiers", async () => {
   const buttons: { callback_data: string }[] = [];
@@ -9,11 +12,11 @@ test("approval buttons fit Telegram's callback limit and retain both identifiers
     return Response.json({ ok: true, result: { message_id: 9 } });
   });
   const card = {
-    tenant_id: crypto.randomUUID(),
+    tenant_id: nextId(),
     workspace_id: "bot:123",
     channel_id: "456",
-    approval_id: crypto.randomUUID(),
-    conversation_id: crypto.randomUUID(),
+    approval_id: nextId(),
+    conversation_id: nextId(),
     summary: "Run once?",
   };
   expect(await api.send("456", card.summary, card)).toEqual({ message_id: 9 });

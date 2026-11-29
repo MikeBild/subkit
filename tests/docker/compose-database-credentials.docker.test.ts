@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
 import { resolve } from "node:path";
 
@@ -8,8 +7,8 @@ test.each([
   { kind: "supplied", password: "test-@:/?#% $ special" },
 ])(
   "PostgreSQL accepts the $kind engine credential across a restart",
-  async ({ password }) => {
-    const project = `subkit-db-test-${randomUUID()}`;
+  async ({ kind, password }) => {
+    const project = `subkit-db-test-${process.pid}-${kind}`;
     const prefix = [
       "docker",
       "compose",

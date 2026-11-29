@@ -8,12 +8,15 @@ import {
 import { setConfigKey } from "../../config/loader.ts";
 import { TEST_DB_HOOK_TIMEOUT } from "../../db/tests/setup.ts";
 import type { HttpTestServer } from "../../http/tests/setup.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import {
   mintSessionCookie,
   seedSession,
   setupMcpOauthServer,
   teardownMcpOauthServer,
 } from "./mcp-oauth-test-helpers.ts";
+
+const nextId = createDeterministicUuidFactory(1);
 
 let ctx: HttpTestServer;
 let prior: string;
@@ -88,7 +91,7 @@ test("clipper browser approval, collection, renewal and sign-out use a scoped se
   const item = await api.request<{ id: string }>("/v1/intake/items", {
     method: "POST",
     body: JSON.stringify({
-      client_request_id: crypto.randomUUID(),
+      client_request_id: nextId(),
       category: "recording",
       title: "Clipper sample",
       source_url: "https://example.test/article",
