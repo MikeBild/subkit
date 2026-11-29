@@ -68,10 +68,12 @@ describe("welcome", () => {
     expect(html).toContain('data-testid="welcome-sign-out"');
     expect(count(html, /<h1[\s>]/g)).toBe(1);
     expect(html.indexOf(">Über dich<")).toBeLessThan(html.indexOf(">KI-Zugang wählen<"));
-    expect(count(html, /data-provider-id=/g)).toBe(3);
-    for (const provider of ["anthropic", "openai", "gemini"])
+    expect(count(html, /data-provider-id=/g)).toBe(4);
+    for (const provider of ["anthropic", "openai", "gemini", "other-openai"])
       expect(html).toContain(`data-provider-id="${provider}"`);
-    expect(html).not.toMatch(/type="password"|Weitere Anbieter|Unternehmensgateway/);
+    expect(html).toContain(">Eigener Modellserver oder Gateway<");
+    expect(html).toContain(">Weitere Anbieter<");
+    expect(html).not.toMatch(/type="password"/);
   });
 
   test("keeps the key out of every browser store", async () => {
@@ -93,7 +95,7 @@ describe("welcome", () => {
     expect(en).toContain('value="Mira’s workspace"');
     expect(en).toContain(">About you<");
     expect(en).toContain(">Choose AI access<");
-    expect(count(en, /data-provider-id=/g)).toBe(3);
+    expect(count(en, /data-provider-id=/g)).toBe(4);
   });
 });
 

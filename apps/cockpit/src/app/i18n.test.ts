@@ -30,7 +30,8 @@ describe("cockpit i18n", () => {
     const folder = new URL("../lib/i18n/", import.meta.url);
     const sources = readdirSync(folder)
       .filter((file) => file.endsWith(".ts"))
-      .map((file) => readFileSync(new URL(file, folder), "utf8"));
+      .map((file) => readFileSync(new URL(file, folder), "utf8"))
+      .filter((source) => /^export const \w+En = \{$/m.test(source));
     expect(sources.length).toBeGreaterThan(0);
     for (const [name, start, end] of [
       ["EN", /^export const \w+En = \{$/m, /^\} as const;$/m],

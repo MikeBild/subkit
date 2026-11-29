@@ -301,9 +301,13 @@ describe("docs bundle", () => {
     for (const page of generated) {
       const intro = german.find((c) => c.slug === page.slug)?.body.trimEnd() ?? "";
       const enIntro = english.find((c) => c.slug === page.slug)?.body.trimEnd();
-      const enPrefix = enIntro ? `${enIntro}\n\n` : "";
-      expect(page.locales.en.body.startsWith(enPrefix), page.slug).toBe(true);
-      const reference = page.locales.en.body.slice(enPrefix.length);
+      const body = page.locales.en.body;
+      expect(body.startsWith("# "), page.slug).toBe(true);
+      if (enIntro) {
+        expect(body.slice(body.indexOf("\n## ") + 1).startsWith(enIntro), page.slug).toBe(true);
+        expect(body.split(enIntro)).toHaveLength(2);
+      }
+      const reference = enIntro ? body.replace(`${enIntro}\n\n`, "") : body;
       expect(reference.trim().length).toBeGreaterThan(0);
       expect(page.locales.de.body, page.slug).toBe(`${intro}\n\n${reference}`);
     }

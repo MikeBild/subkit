@@ -282,6 +282,16 @@ describe("/v1/diagnostics/setup", () => {
         "The usage pseudonymization secret belongs to the observability diagnostic surface; the bootstrap setup view intentionally never exposes it.",
       "mcp.api_key":
         "MCP routes have their own diagnostic; /v1/diagnostics/setup is intentionally narrower.",
+      "connectors.cloud_broker.provider_secrets.github":
+        "Broker OAuth app credentials are managed with their matching provider endpoint and are intentionally absent from the bootstrap setup view.",
+      "connectors.cloud_broker.provider_secrets.slack":
+        "Broker OAuth app credentials are managed with their matching provider endpoint and are intentionally absent from the bootstrap setup view.",
+      "connectors.cloud_broker.provider_secrets.notion":
+        "Broker OAuth app credentials are managed with their matching provider endpoint and are intentionally absent from the bootstrap setup view.",
+      "connectors.cloud_broker.provider_secrets.linear":
+        "Broker OAuth app credentials are managed with their matching provider endpoint and are intentionally absent from the bootstrap setup view.",
+      "connectors.cloud_broker.provider_secrets.hubspot":
+        "Broker OAuth app credentials are managed with their matching provider endpoint and are intentionally absent from the bootstrap setup view.",
       "llm.providers.bedrock.session_token":
         "Optional STS-issued session token; surfaced only when the operator wires temporary AWS credentials. Rarely set in subkit deployments — the diagnostic stays clean for the long-lived-credential 90% case.",
       "llm.providers.vertex.private_key":
