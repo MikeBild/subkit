@@ -61,7 +61,7 @@ describe("release manifest workflow", () => {
     const release = WORKFLOW.split("\n  docs:")[0] ?? "";
     const publish = steps[stepIndex("Publish verified GitHub release")]?.run ?? "";
     expect(publish).toMatch(
-      /if \[ "\$GITHUB_EVENT_NAME" = "push" \]; then\s+gh release edit "\$TAG" --draft=false --latest=false\s+else\s+echo "::warning::[^"]*desktop-release with \$TAG[^"]*"\s+gh release edit "\$TAG" --draft=false --latest\s+fi/,
+      /if \[ "\$GITHUB_EVENT_NAME" = "push" \] \|\| \[ "\$WAIT_FOR_DESKTOP" = "true" \]; then\s+gh release edit "\$TAG" --draft=false --latest=false\s+else\s+echo "::warning::[^"]*desktop-release with \$TAG[^"]*"\s+gh release edit "\$TAG" --draft=false --latest\s+fi/,
     );
     expect(release.match(/--latest(?!=false)/g)?.length).toBe(1);
     expect(release).not.toContain("make_latest");

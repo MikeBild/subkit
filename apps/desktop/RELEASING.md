@@ -213,8 +213,8 @@ Therefore:
 failed, `DESKTOP_RELEASE_AUTO` is `false`, signing values are missing or the `release` run
 failed after publishing. It changes nothing when the release is still a draft, is a
 prerelease, or a newer release exists. A manual `desktop-release` run with a tag ends with the
-same job. A `release` run started by hand does not start `desktop-release`, so it marks the
-release latest itself, with a warning to run `desktop-release` with the tag. When the warning says desktop assets are missing, fix the cause and run
+same job. A manual `release` run with `wait_for_desktop` leaves promotion to that job.
+Without this option, the manual run marks the release latest immediately and warns. When the warning says desktop assets are missing, fix the cause and run
 `desktop-release` with the tag again: the updater then finds the version.
 
 When the updater finds no feed (a 404 on `releases/latest` or on `latest-mac.yml`), the app

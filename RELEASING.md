@@ -69,8 +69,9 @@ image and the binaries. The desktop app follows with its own workflow, see
    marks it latest only once the SubKit Desktop assets are attached; when they are missing it fails
    and the previous release stays latest, so `releases/latest/download/…` never serves a release without them (see
    [apps/desktop/RELEASING.md](apps/desktop/RELEASING.md#when-a-release-becomes-latest)).
-   A `release` run started by hand marks the release latest at once and warns; run
-   `desktop-release` with the tag yourself.
+   For a manual recovery, select `wait_for_desktop`, then start `desktop-release` with the same tag
+   once the core release is published. The hosting overlay comes from the release workflow commit.
+   The engine, standard Compose file, CLI and verification evidence come from the product tag.
 8. After the `release` workflow has published, check the deployed engine:
 
    ```sh

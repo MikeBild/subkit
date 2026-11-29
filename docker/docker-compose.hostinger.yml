@@ -1,5 +1,5 @@
 # The release workflow merges this with the standard Compose file.
-x-subkit-url: &public-url https://${SUBKIT_DOMAIN:-${SUBKIT_PUBLIC_IP:?Set SUBKIT_DOMAIN or SUBKIT_PUBLIC_IP}.sslip.io}
+x-subkit-url: &public-url https://${SUBKIT_DOMAIN:-${SUBKIT_PUBLIC_IP:-}.sslip.io}
 services:
   postgres:
     ports: !reset []
@@ -18,6 +18,16 @@ services:
     mem_limit: 256m
     environment:
       SUBKIT_PUBLIC_BASE_URL: *public-url
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$$SUBKIT_PUBLIC_BASE_URL" = "https://.sslip.io" ]; then
+          echo "Set SUBKIT_DOMAIN or SUBKIT_PUBLIC_IP" >&2
+          exit 1
+        fi
+        exec /entrypoint.sh "$$@"
+      - --
     command:
       - --entrypoints.web.address=:80
       - --entrypoints.web.http.redirections.entrypoint.to=websecure

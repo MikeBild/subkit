@@ -8,6 +8,10 @@ on:
       tag:
         description: "Tag to release"
         required: true
+      wait_for_desktop:
+        description: "Keep the current latest release until desktop-release promotes the new downloads"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -181,14 +185,16 @@ jobs:
           docker cp "$id:/usr/local/share/subkit/THIRD_PARTY_NOTICES.txt" assets/THIRD_PARTY_NOTICES.txt
           docker rm "$id"
           cp docker-compose.yml assets/docker-compose.yml
-          docker compose -f docker-compose.yml -f docker/docker-compose.hostinger.yml config --no-interpolate --no-normalize --no-path-resolution > assets/hostinger-compose.yml
+          git show "${GITHUB_SHA}:docker/docker-compose.hostinger.yml" > "$RUNNER_TEMP/hostinger-overlay.yml"
+          docker compose -f docker-compose.yml -f "$RUNNER_TEMP/hostinger-overlay.yml" config --no-interpolate --no-normalize --no-path-resolution > assets/hostinger-compose.yml
           jq -er '.[] | select(.name == "traefik") | .files[] | "\(.sha256)  vendor/notices/\(.path)"' vendor/notices/manifest.json | sha256sum --check
+          echo "# Hosting manifest source: $GITHUB_SHA" >> assets/hostinger-compose.yml
           sed 's/^/# /' vendor/notices/traefik__LICENSE.md >> assets/hostinger-compose.yml
-          SUBKIT_DOMAIN=subkit.example.test docker compose -p subkit -f assets/hostinger-compose.yml config --format json |
+          env -u SUBKIT_PUBLIC_IP SUBKIT_DOMAIN=subkit.example.test docker compose --env-file /dev/null -p subkit -f assets/hostinger-compose.yml config --format json |
             jq -e '.services.engine.environment.SUBKIT_PUBLIC_BASE_URL == "https://subkit.example.test" and
                    .services.traefik.environment.SUBKIT_PUBLIC_BASE_URL == .services.engine.environment.SUBKIT_PUBLIC_BASE_URL and
                    ([.services | to_entries[] | select(.value.ports) | .key] == ["traefik"])'
-          SUBKIT_PUBLIC_IP=192.0.2.1 docker compose -p subkit -f assets/hostinger-compose.yml config --format json |
+          env -u SUBKIT_DOMAIN SUBKIT_PUBLIC_IP=192.0.2.1 docker compose --env-file /dev/null -p subkit -f assets/hostinger-compose.yml config --format json |
             jq -e '.services.engine.environment.SUBKIT_PUBLIC_BASE_URL == "https://192.0.2.1.sslip.io"'
           cp subkit.config.example.json assets/subkit.config.example.json
           cp scripts/install.sh assets/install.sh
@@ -304,10 +310,11 @@ jobs:
       # the release latest itself.
       - name: Publish verified GitHub release
         env:
+          WAIT_FOR_DESKTOP: ${{ inputs.wait_for_desktop }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] || [ "$WAIT_FOR_DESKTOP" = "true" ]; then
             gh release edit "$TAG" --draft=false --latest=false
           else
             echo "::warning::this release run was started by hand and does not start desktop-release, so $TAG becomes the latest release now, before its SubKit Desktop assets exist. Run desktop-release with $TAG to attach them. See apps/desktop/RELEASING.md."
