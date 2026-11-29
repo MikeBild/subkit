@@ -7,6 +7,11 @@ fi
 if [ -n "${MASTER_KEY_FILE:-}" ] && [ -r "$MASTER_KEY_FILE" ]; then
   export MASTER_KEY="$(cat "$MASTER_KEY_FILE")"
 fi
+if [ -n "${OBJECT_STORAGE_SECRET_ACCESS_KEY_FILE:-}" ]; then
+  OBJECT_STORAGE_SECRET_ACCESS_KEY="$(cat "$OBJECT_STORAGE_SECRET_ACCESS_KEY_FILE")"
+  [ -n "$OBJECT_STORAGE_SECRET_ACCESS_KEY" ] || { echo "Object store key file is empty" >&2; exit 64; }
+  export OBJECT_STORAGE_SECRET_ACCESS_KEY
+fi
 if [ -z "${DATABASE_URL:-}" ] && [ -n "${UPRAFT_DB_PRIMARY_URL:-}" ]; then
   export DATABASE_URL="$UPRAFT_DB_PRIMARY_URL"
 fi

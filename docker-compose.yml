@@ -9,35 +9,153 @@ x-logging: &default-logging
 volumes:
   subkit_pgdata:
   subkit_object_data:
-
-configs:
-  object_store_identities:
-    content: |
-      {
-        "identities": [
-          {
-            "name": "subkit",
-            "credentials": [
-              { "accessKey": "subkit", "secretKey": "subkit-object-local-only" }
-            ],
-            "actions": ["Admin", "Read", "Write", "List", "Tagging"]
-          }
-        ]
-      }
+  subkit_keys:
+  subkit_db_credentials:
 
 services:
+  secrets-init:
+    image: postgres:18.6-trixie@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
+    environment:
+      MASTER_KEY: ${MASTER_KEY:-}
+      SUBKIT_DB_PASSWORD: ${SUBKIT_DB_PASSWORD:-}
+    volumes:
+      - subkit_keys:/var/lib/subkit/keys
+      - subkit_pgdata:/existing-postgres:ro
+      - subkit_object_data:/objects
+      - subkit_db_credentials:/db-credentials
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        umask 077
+        cd /var/lib/subkit/keys
+        valid_key() {
+          case "$$1" in *[!0-9a-fA-F]*) return 1 ;; esac
+          [ "$${#1}" -eq 64 ]
+        }
+        (
+          if [ -n "$${MASTER_KEY:-}" ]; then
+            if ! valid_key "$$MASTER_KEY"; then
+              echo "MASTER_KEY must contain 64 hexadecimal characters." >&2
+              exit 1
+            fi
+            target=provided-master.key
+          else
+            target=master.key
+            if [ -e "$$target" ]; then
+              if [ ! -f "$$target" ] || [ -L "$$target" ] || ! valid_key "$$(cat "$$target")"; then
+                echo "Restore the original master.key from backup." >&2
+                exit 1
+              fi
+              chmod 600 "$$target"
+              chown 1001:1001 "$$target"
+              exit 0
+            fi
+            if [ -s /existing-postgres/pgdata/PG_VERSION ]; then
+              echo "PostgreSQL already contains data. Restore the original subkit_keys volume or supply the original MASTER_KEY." >&2
+              exit 1
+            fi
+          fi
+          temp=$$(mktemp .master-key.XXXXXX)
+          trap 'rm -f "$$temp"' EXIT
+          if [ -n "$${MASTER_KEY:-}" ]; then
+            printf '%s\n' "$$MASTER_KEY" > "$$temp"
+          else
+            openssl rand -hex 32 > "$$temp"
+          fi
+          chown 1001:1001 "$$temp"
+          if [ "$$target" = master.key ]; then
+            ln "$$temp" "$$target" || test -f "$$target"
+          else
+            mv -f "$$temp" "$$target"
+          fi
+        )
+        # Keep the identity with the object volume so its normal backup restores it.
+        identity=/objects/.subkit/s3.json
+        if [ ! -e "$$identity" ]; then
+          if [ -f object-store.key ]; then
+            secret=$$(cat object-store.key)
+            valid_key "$$secret" || [ "$$secret" = subkit-object-local-only ] || exit 1
+          elif [ -n "$$(find /objects -path /objects/.subkit -prune -o -type f -print -quit)" ]; then
+            if [ -d /objects/.subkit ]; then
+              echo "Restore the object store identity from the object volume backup." >&2
+              exit 1
+            fi
+            # The previously distributed Compose used this identity on existing stores.
+            secret=subkit-object-local-only
+          else
+            secret=$$(openssl rand -hex 32)
+          fi
+          mkdir -p /objects/.subkit
+          (
+            candidate=$$(mktemp /objects/.subkit/.identity.XXXXXX)
+            trap 'rm -f "$$candidate"' EXIT
+            printf '{"identities":[{"name":"subkit","credentials":[{"accessKey":"subkit","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' "$$secret" > "$$candidate"
+            ln "$$candidate" "$$identity" || test -f "$$identity"
+          )
+        fi
+        (
+          candidate=$$(mktemp .object-secret.XXXXXX)
+          trap 'rm -f "$$candidate"' EXIT
+          perl -MJSON::PP -0777 -ne '
+            my $$secret = decode_json($$_)->{identities}[0]{credentials}[0]{secretKey};
+            die "Invalid object store identity" unless defined $$secret && length $$secret;
+            print $$secret;
+          ' "$$identity" > "$$candidate"
+          chown 1001:1001 "$$candidate"
+          mv -f "$$candidate" object-store.key
+        )
+        password_file=/db-credentials/password
+        temp=$$(mktemp /db-credentials/.password.XXXXXX)
+        uri=$$(mktemp .database-url.XXXXXX)
+        trap 'rm -f "$$temp" "$$uri"' EXIT
+        if [ -n "$${SUBKIT_DB_PASSWORD:-}" ]; then
+          password_file=/db-credentials/provided-password
+          printf '%s' "$$SUBKIT_DB_PASSWORD" > "$$temp"
+          chown postgres:postgres "$$temp"
+          mv -f "$$temp" "$$password_file"
+        elif [ ! -e "$$password_file" ]; then
+          if [ -s /existing-postgres/pgdata/PG_VERSION ]; then
+            if [ -e database.url ]; then
+              echo "Restore the original database password or supply SUBKIT_DB_PASSWORD." >&2
+              exit 1
+            fi
+            # Existing releases used this password when no override was set.
+            printf '%s' 'subkit-local-only' > "$$temp"
+          else
+            openssl rand -hex 32 > "$$temp"
+          fi
+          chown postgres:postgres "$$temp"
+          ln "$$temp" "$$password_file" || test -f "$$password_file"
+        fi
+        test -s "$$password_file"
+        # PostgreSQL's file_env strips trailing newlines. Encode the same bytes for the URI.
+        perl -0777 -ne '
+          s/\n+\z//;
+          die "empty database password" unless length;
+          s/([^A-Za-z0-9._~-])/sprintf("%%%02X", ord($$1))/ge;
+          print "postgres://subkit:", $$_, "\@postgres:5432/subkit\n";
+        ' "$$password_file" > "$$uri"
+        chown 1001:1001 "$$uri"
+        mv -f "$$uri" database.url
+
   postgres:
     image: postgres:18.6-trixie@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
     restart: unless-stopped
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
     environment:
       POSTGRES_USER: subkit
-      POSTGRES_PASSWORD: ${SUBKIT_DB_PASSWORD:-subkit-local-only}
+      POSTGRES_PASSWORD_FILE: /run/subkit-db/${SUBKIT_DB_PASSWORD:+provided-}password
       POSTGRES_DB: subkit
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "127.0.0.1:${SUBKIT_DB_PORT:-5432}:5432"
     volumes:
       - subkit_pgdata:/var/lib/postgresql/data
+      - subkit_db_credentials:/run/subkit-db:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U subkit -d subkit"]
       interval: 5s
@@ -49,10 +167,10 @@ services:
   object-store:
     image: chrislusf/seaweedfs@sha256:bb05d66d2963b1cc48073190781c3dd29e2c4c88a2ae2986bf58e38c86d89c6e
     restart: unless-stopped
-    command: server -dir=/data -master.volumePreallocate=false -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json
-    configs:
-      - source: object_store_identities
-        target: /etc/seaweedfs/s3.json
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
+    command: server -dir=/data -master.volumePreallocate=false -s3 -s3.port=9000 -s3.config=/data/.subkit/s3.json
     volumes:
       - subkit_object_data:/data
     healthcheck:
@@ -83,17 +201,33 @@ services:
         condition: service_healthy
       object-store-init:
         condition: service_completed_successfully
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        OBJECT_STORAGE_SECRET_ACCESS_KEY=$$(cat "$$OBJECT_STORAGE_SECRET_ACCESS_KEY_FILE")
+        export OBJECT_STORAGE_SECRET_ACCESS_KEY
+        exec /usr/local/bin/subkit-entrypoint.sh "$$@"
+      - --
     environment:
-      DATABASE_URL: postgres://subkit:${SUBKIT_DB_PASSWORD:-subkit-local-only}@postgres:5432/subkit
+      DATABASE_URL_FILE: /var/lib/subkit/keys/database.url
       MASTER_KEY: ${MASTER_KEY:-}
+      MASTER_KEY_FILE: /var/lib/subkit/keys/${MASTER_KEY:+provided-}master.key
+      SUBKIT_HOST_PORT: ${SUBKIT_HOST_PORT:-3000}
       SUBKIT_BOOTSTRAP_KEY:
+      SUBKIT_ALLOW_MOCK:
+      ANTHROPIC_API_KEY:
+      OPENAI_API_KEY:
+      GEMINI_API_KEY:
       NODE_ENV: production
       OBJECT_STORAGE_ENDPOINT: http://object-store:9000
       OBJECT_STORAGE_REGION: us-east-1
       OBJECT_STORAGE_BUCKET: subkit
+      OBJECT_STORAGE_SECRET_ACCESS_KEY_FILE: /var/lib/subkit/keys/object-store.key
       OBJECT_STORAGE_ACCESS_KEY_ID: subkit
-      OBJECT_STORAGE_SECRET_ACCESS_KEY: subkit-object-local-only
       OBJECT_STORAGE_PATH_STYLE: "true"
+    volumes:
+      - subkit_keys:/var/lib/subkit/keys:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

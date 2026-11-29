@@ -60,6 +60,7 @@ services:
     environment:
       DATABASE_URL: postgres://subkit:subkit-test@postgres:5432/subkit
       NODE_ENV: production
+      SUBKIT_ALLOW_MOCK: "1"
       MASTER_KEY: "00000000000000000000000000000000000000000000000000000000000000aa"
       SUBKIT_BOOTSTRAP_KEY: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       OBJECT_STORAGE_ENDPOINT: http://object-store:9000

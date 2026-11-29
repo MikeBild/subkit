@@ -49,14 +49,17 @@ describe("start-local ↔ the seeded starter workflows", () => {
 });
 
 describe("subkit init --defaults ↔ the engine's setup contract", () => {
-  test("the flag exists and fills every payload field", () => {
+  test("defaults fill local fields but require an explicit provider", () => {
     expect(initSource).toContain("defaults:");
-    for (const field of ["admin_email", "tenant_name", "llm_provider", "llm_api_key"]) {
+    for (const field of ["admin_email", "tenant_name"]) {
       expect(initSource).toContain(`partial.${field} ??=`);
     }
+    expect(initSource).not.toContain("partial.llm_provider ??=");
+    expect(initSource).toContain("--defaults needs --llm-api-key");
+    expect(initSource).toContain("--defaults requires an explicit --llm-provider");
   });
 
-  test("the default provider is one the engine accepts", () => {
+  test("the engine accepts the explicitly selected demo provider", () => {
     expect(BOOTSTRAP_LLM_PROVIDERS as readonly string[]).toContain("mock");
   });
 
@@ -70,14 +73,16 @@ describe("subkit init --defaults ↔ the engine's setup contract", () => {
     expect(parsed.success).toBe(true);
   });
 
-  test("an empty key would be rejected — the placeholder is load-bearing", () => {
+  test("a local model server can be configured without a key", () => {
     const parsed = BootstrapSetupPayloadSchema.safeParse({
       admin_email: LOCAL_DEFAULT_ADMIN_EMAIL,
       tenant_name: LOCAL_DEFAULT_TENANT_NAME,
-      llm_provider: LOCAL_DEFAULT_LLM_PROVIDER,
+      llm_provider: "ollama",
+      llm_base_url: "http://localhost:11434",
+      llm_model: "local-model",
       llm_api_key: "",
     });
-    expect(parsed.success).toBe(false);
+    expect(parsed.success).toBe(true);
   });
 });
 

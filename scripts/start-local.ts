@@ -98,7 +98,7 @@ async function main(): Promise<void> {
     cwd: ROOT,
     encoding: "utf8",
     stdio: ["ignore", "inherit", "inherit"],
-    env: { ...process.env, SUBKIT_BOOTSTRAP_KEY: bootstrapKey },
+    env: { ...process.env, SUBKIT_BOOTSTRAP_KEY: bootstrapKey, SUBKIT_ALLOW_MOCK: "1" },
   });
   if (up.status !== 0) fail("docker compose up failed");
 
