@@ -19,6 +19,17 @@ export interface StoreCredentials {
 
 export type UploadState = "SUCCEEDED" | "IN_PROGRESS" | "FAILED" | "NOT_FOUND" | "UNKNOWN";
 
+export interface RevisionStatus {
+  state?: unknown;
+  distributionChannels?: unknown;
+}
+
+export interface StoreStatus {
+  lastAsyncUploadState?: unknown;
+  submittedItemRevisionStatus?: RevisionStatus;
+  publishedItemRevisionStatus?: RevisionStatus;
+}
+
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://chromewebstore.googleapis.com";
 
@@ -68,10 +79,105 @@ export interface PublishDeps {
   log(line: string): void;
 }
 
+function failureDetail(body: Record<string, unknown>): string {
+  const error = body.error;
+  if (!error || typeof error !== "object") return "";
+  const message = (error as Record<string, unknown>).message;
+  return typeof message === "string" ? `: ${message.slice(0, 500)}` : "";
+}
+
 async function json(response: Response, step: string): Promise<Record<string, unknown>> {
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) throw new Error(`Chrome Web Store ${step} failed with HTTP ${response.status}`);
+  if (!response.ok)
+    throw new Error(
+      `Chrome Web Store ${step} failed with HTTP ${response.status}${failureDetail(body)}`,
+    );
   return body;
+}
+
+async function accessToken(
+  credentials: StoreCredentials,
+  deps: PublishDeps,
+  urls: ReturnType<typeof storeUrls>,
+) {
+  const token = await json(
+    await deps.fetch(urls.token, { method: "POST", body: tokenRequestBody(credentials) }),
+    "token exchange",
+  );
+  if (typeof token.access_token !== "string") {
+    throw new Error("Chrome Web Store token exchange returned no access token");
+  }
+  return token.access_token;
+}
+
+function distributionVersions(revision: RevisionStatus | undefined): string[] {
+  if (!Array.isArray(revision?.distributionChannels)) return [];
+  return revision.distributionChannels.flatMap((channel) => {
+    if (!channel || typeof channel !== "object") return [];
+    const version = (channel as Record<string, unknown>).crxVersion;
+    return typeof version === "string" ? [version] : [];
+  });
+}
+
+function revisionDescription(revision: RevisionStatus | undefined): string {
+  const state = typeof revision?.state === "string" ? revision.state : "UNKNOWN";
+  const versions = distributionVersions(revision);
+  return `${state} (${versions.length > 0 ? versions.join(", ") : "no package version"})`;
+}
+
+function checkedRevision(
+  revision: RevisionStatus | undefined,
+  expectedVersion: string,
+  kind: "submitted" | "published",
+): "PENDING_REVIEW" | "STAGED" | "PUBLISHED" | null {
+  if (!revision) return null;
+  const versions = distributionVersions(revision);
+  if (!versions.includes(expectedVersion)) {
+    throw new Error(
+      `Chrome Web Store ${kind} revision does not contain ${expectedVersion}: ${revisionDescription(revision)}`,
+    );
+  }
+  if (
+    revision.state === "PENDING_REVIEW" ||
+    revision.state === "STAGED" ||
+    revision.state === "PUBLISHED"
+  ) {
+    return revision.state;
+  }
+  throw new Error(`Chrome Web Store ${kind} revision is ${revisionDescription(revision)}`);
+}
+
+async function fetchStatus(
+  credentials: StoreCredentials,
+  deps: PublishDeps,
+  token: string,
+): Promise<StoreStatus> {
+  const { status } = storeUrls(credentials);
+  return (await json(
+    await deps.fetch(status, { method: "GET", headers: { Authorization: `Bearer ${token}` } }),
+    "status",
+  )) as StoreStatus;
+}
+
+function describeStatus(
+  status: StoreStatus,
+  expectedVersion: string,
+): "ready" | "submitted" | "published" {
+  const submitted = checkedRevision(
+    status.submittedItemRevisionStatus,
+    expectedVersion,
+    "submitted",
+  );
+  if (submitted) return "submitted";
+  const published = checkedRevision(
+    status.publishedItemRevisionStatus,
+    expectedVersion,
+    "published",
+  );
+  if (published) return "published";
+  const upload = uploadState(status.lastAsyncUploadState);
+  if (upload === "SUCCEEDED") return "ready";
+  throw new Error(`Chrome Web Store has no ready upload for ${expectedVersion} (${upload})`);
 }
 
 export async function publishToStore(
@@ -81,14 +187,8 @@ export async function publishToStore(
   polls = 30,
 ): Promise<void> {
   const urls = storeUrls(credentials);
-  const token = await json(
-    await deps.fetch(urls.token, { method: "POST", body: tokenRequestBody(credentials) }),
-    "token exchange",
-  );
-  if (typeof token.access_token !== "string") {
-    throw new Error("Chrome Web Store token exchange returned no access token");
-  }
-  const headers = { Authorization: `Bearer ${token.access_token}` };
+  const token = await accessToken(credentials, deps, urls);
+  const headers = { Authorization: `Bearer ${token}` };
   const uploaded = await json(
     await deps.fetch(urls.upload, {
       method: "POST",
@@ -109,17 +209,69 @@ export async function publishToStore(
   deps.log("Chrome Web Store: submitted for review");
 }
 
+export async function submitExistingUpload(
+  credentials: StoreCredentials,
+  deps: PublishDeps,
+  expectedVersion: string,
+): Promise<void> {
+  const urls = storeUrls(credentials);
+  const token = await accessToken(credentials, deps, urls);
+  const before = describeStatus(await fetchStatus(credentials, deps, token), expectedVersion);
+  if (before !== "ready") {
+    deps.log(`Chrome Web Store: ${before} ${expectedVersion}`);
+    return;
+  }
+  await json(
+    await deps.fetch(urls.publish, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+    "publish",
+  );
+  deps.log("Chrome Web Store: submitted for review");
+  const after = describeStatus(await fetchStatus(credentials, deps, token), expectedVersion);
+  if (after === "ready")
+    throw new Error(`Chrome Web Store did not create a submission for ${expectedVersion}`);
+  deps.log(`Chrome Web Store: ${after} ${expectedVersion}`);
+}
+
+export async function inspectExistingUpload(
+  credentials: StoreCredentials,
+  deps: PublishDeps,
+  expectedVersion: string,
+): Promise<void> {
+  const urls = storeUrls(credentials);
+  const state = describeStatus(
+    await fetchStatus(credentials, deps, await accessToken(credentials, deps, urls)),
+    expectedVersion,
+  );
+  deps.log(`Chrome Web Store: ${state} ${expectedVersion}`);
+}
+
 if (import.meta.main) {
-  const archivePath = process.argv[2];
-  if (!archivePath) throw new Error("usage: bun scripts/publish-clipper-store.ts <clipper.zip>");
+  const [action, versionFlag, expectedVersion] = process.argv.slice(2);
+  const archivePath = action;
+  if (!archivePath)
+    throw new Error(
+      "usage: bun scripts/publish-clipper-store.ts <clipper.zip> | --status --version <version> | --submit-existing-upload --version <version>",
+    );
   const credentials = storeCredentials(process.env);
   if (!credentials) {
     process.stdout.write("Chrome Web Store: no secrets configured, skipped\n");
   } else {
-    await publishToStore(credentials, new Uint8Array(await readFile(archivePath)), {
+    const deps = {
       fetch: (url, init) => fetch(url, init),
       wait: (ms) => Bun.sleep(ms),
       log: (line) => process.stdout.write(`${line}\n`),
-    });
+    };
+    if (archivePath === "--status") {
+      if (versionFlag !== "--version" || !expectedVersion)
+        throw new Error("--status requires --version");
+      await inspectExistingUpload(credentials, deps, expectedVersion);
+    } else if (archivePath === "--submit-existing-upload") {
+      if (versionFlag !== "--version" || !expectedVersion)
+        throw new Error("--submit-existing-upload requires --version");
+      await submitExistingUpload(credentials, deps, expectedVersion);
+    } else await publishToStore(credentials, new Uint8Array(await readFile(archivePath)), deps);
   }
 }

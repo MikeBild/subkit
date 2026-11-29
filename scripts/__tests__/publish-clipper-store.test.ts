@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  inspectExistingUpload,
   type PublishDeps,
   publishToStore,
   STORE_SECRETS,
   storeCredentials,
   storeUrls,
+  submitExistingUpload,
   tokenRequestBody,
   uploadState,
 } from "../publish-clipper-store.ts";
@@ -145,16 +147,102 @@ describe("publishToStore", () => {
       "Chrome Web Store token exchange failed with HTTP 400",
     );
   });
+
+  test("reports a store validation message without exposing the complete response", async () => {
+    const run = store([
+      [200, { access_token: "token" }],
+      [200, { uploadState: "SUCCEEDED" }],
+      [400, { error: { message: "Complete the privacy fields", internal: "secret detail" } }],
+    ]);
+    await expect(publishToStore(credentials, new Uint8Array([1]), run.deps)).rejects.toThrow(
+      "Chrome Web Store publish failed with HTTP 400: Complete the privacy fields",
+    );
+  });
+
+  test("reports an expected revision already under review", async () => {
+    const run = store([
+      [200, { access_token: "token" }],
+      [
+        200,
+        {
+          submittedItemRevisionStatus: {
+            state: "PENDING_REVIEW",
+            distributionChannels: [{ crxVersion: "14.0.0" }],
+          },
+        },
+      ],
+    ]);
+    await inspectExistingUpload(credentials, run.deps, "14.0.0");
+    expect(run.calls).toHaveLength(2);
+    expect(run.logs).toEqual(["Chrome Web Store: submitted 14.0.0"]);
+  });
+
+  test("submits a trusted ready upload and verifies the expected submitted revision", async () => {
+    const run = store([
+      [200, { access_token: "token" }],
+      [200, { lastAsyncUploadState: "SUCCEEDED" }],
+      [200, {}],
+      [
+        200,
+        {
+          submittedItemRevisionStatus: {
+            state: "PENDING_REVIEW",
+            distributionChannels: [{ crxVersion: "14.0.0" }],
+          },
+        },
+      ],
+    ]);
+    await submitExistingUpload(credentials, run.deps, "14.0.0");
+    expect(run.calls.map((call) => call.method)).toEqual(["POST", "GET", "POST", "GET"]);
+    expect(run.logs).toEqual([
+      "Chrome Web Store: submitted for review",
+      "Chrome Web Store: submitted 14.0.0",
+    ]);
+  });
+
+  test("reports an older submission instead of treating it as the expected version", async () => {
+    const run = store([
+      [200, { access_token: "token" }],
+      [
+        200,
+        {
+          submittedItemRevisionStatus: {
+            state: "PENDING_REVIEW",
+            distributionChannels: [{ crxVersion: "13.4.0" }],
+          },
+        },
+      ],
+    ]);
+    await expect(inspectExistingUpload(credentials, run.deps, "14.0.0")).rejects.toThrow(
+      "Chrome Web Store submitted revision does not contain 14.0.0: PENDING_REVIEW (13.4.0)",
+    );
+  });
 });
 
 describe("release workflow", () => {
   const workflow = readFileSync(join(ROOT, ".github/workflows/release.yml"), "utf8");
+  const recovery = readFileSync(join(ROOT, ".github/workflows/clipper-store-recovery.yml"), "utf8");
 
   test("passes every store secret to the publish step after the release is public", () => {
     const publish = workflow.indexOf("scripts/publish-clipper-store.ts assets/subkit-clipper.zip");
     expect(publish).toBeGreaterThan(workflow.indexOf('gh release edit "$TAG" --draft=false'));
     for (const name of STORE_SECRETS) {
       expect(workflow).toContain(`${name}: \${{ secrets.${name} }}`);
+    }
+  });
+
+  test("reads first and verifies the immutable release archive before a trusted recovery", () => {
+    expect(recovery).toContain("inputs.operation == 'diagnose'");
+    expect(recovery).toContain("inputs.operation == 'submit-existing'");
+    expect(recovery).toContain('gh release download "v$VERSION"');
+    expect(recovery).toContain("sha256sum --strict --check SHA256SUMS --ignore-missing");
+    expect(recovery).toContain("release signature does not match the updater public key");
+    expect(recovery).toContain('unzip -p "$archive/subkit-clipper.zip" manifest.json');
+    expect(recovery).toContain("RELEASE_COMMIT: $tag_commit");
+    expect(recovery).toContain("publish-clipper-store.ts --submit-existing-upload --version");
+    expect(recovery).toContain('publish-clipper-store.ts --status --version "$VERSION"');
+    for (const name of STORE_SECRETS) {
+      expect(recovery).toContain(`${name}: \${{ secrets.${name} }}`);
     }
   });
 });

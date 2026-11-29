@@ -1,0 +1,101 @@
+name: recover Web Clipper submission
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released extension version to inspect, without a leading v"
+        required: true
+      operation:
+        description: "Diagnose reads status only. Submit existing verifies the release archive and upload evidence first."
+        required: true
+        type: choice
+        options:
+          - diagnose
+          - submit-existing
+      release_run_id:
+        description: "Required for submit-existing. The release run that uploaded this version."
+        required: false
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: clipper-store-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Verify the requested release version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be a semantic version without v" >&2; exit 1; }
+          [ "$(git show "v$VERSION:package.json" | jq -r '.version')" = "$VERSION" ] || { echo "::error::tag v$VERSION does not contain package version $VERSION" >&2; exit 1; }
+
+      - name: Verify the immutable release archive
+        if: ${{ inputs.operation == 'submit-existing' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/clipper-release"
+          mkdir -p "$archive"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$archive" --pattern subkit-clipper.zip --pattern SHA256SUMS --pattern SHA256SUMS.sig
+          (cd "$archive" && sha256sum --strict --check SHA256SUMS --ignore-missing)
+          # shellcheck disable=SC2016
+          RELEASE_DOWNLOAD_DIR="$archive" bun -e 'import { verify } from "node:crypto"; import { readFileSync } from "node:fs"; import { RELEASE_PUBLIC_KEY } from "./packages/cli-core/src/release-public-key.ts"; const dir = process.env.RELEASE_DOWNLOAD_DIR; if (!dir || !verify(null, readFileSync(`${dir}/SHA256SUMS`), RELEASE_PUBLIC_KEY, readFileSync(`${dir}/SHA256SUMS.sig`))) throw new Error("release signature does not match the updater public key");'
+          unzip -p "$archive/subkit-clipper.zip" manifest.json | jq -e --arg version "$VERSION" '.version == $version' > /dev/null
+
+      - name: Verify trusted existing-upload evidence
+        if: ${{ inputs.operation == 'submit-existing' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::submit-existing requires release_run_id" >&2; exit 1; }
+          tag_commit=$(git rev-parse "v$VERSION^{commit}")
+          gh run view "$RELEASE_RUN_ID" --repo "$GITHUB_REPOSITORY" --json workflowName > "$RUNNER_TEMP/release-run.json"
+          [ "$(jq -r '.workflowName' "$RUNNER_TEMP/release-run.json")" = "release" ] || { echo "::error::release_run_id is not a release workflow" >&2; exit 1; }
+          gh run view "$RELEASE_RUN_ID" --repo "$GITHUB_REPOSITORY" --log > "$RUNNER_TEMP/release-run.log"
+          grep -F "RELEASE_COMMIT: $tag_commit" "$RUNNER_TEMP/release-run.log" > /dev/null
+          grep -F "Chrome Web Store: upload succeeded" "$RUNNER_TEMP/release-run.log" > /dev/null
+
+      - name: Inspect the processed Web Clipper upload
+        if: ${{ inputs.operation == 'diagnose' }}
+        env:
+          CHROME_WEB_STORE_CLIENT_ID: ${{ secrets.CHROME_WEB_STORE_CLIENT_ID }}
+          CHROME_WEB_STORE_CLIENT_SECRET: ${{ secrets.CHROME_WEB_STORE_CLIENT_SECRET }}
+          CHROME_WEB_STORE_REFRESH_TOKEN: ${{ secrets.CHROME_WEB_STORE_REFRESH_TOKEN }}
+          CHROME_WEB_STORE_PUBLISHER_ID: ${{ secrets.CHROME_WEB_STORE_PUBLISHER_ID }}
+          VERSION: ${{ inputs.version }}
+        run: bun scripts/publish-clipper-store.ts --status --version "$VERSION"
+
+      - name: Submit the verified existing Web Clipper upload
+        if: ${{ inputs.operation == 'submit-existing' }}
+        env:
+          CHROME_WEB_STORE_CLIENT_ID: ${{ secrets.CHROME_WEB_STORE_CLIENT_ID }}
+          CHROME_WEB_STORE_CLIENT_SECRET: ${{ secrets.CHROME_WEB_STORE_CLIENT_SECRET }}
+          CHROME_WEB_STORE_REFRESH_TOKEN: ${{ secrets.CHROME_WEB_STORE_REFRESH_TOKEN }}
+          CHROME_WEB_STORE_PUBLISHER_ID: ${{ secrets.CHROME_WEB_STORE_PUBLISHER_ID }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          bun scripts/publish-clipper-store.ts --submit-existing-upload --version "$VERSION"
+          bun scripts/publish-clipper-store.ts --status --version "$VERSION"
+
