@@ -10,6 +10,7 @@ import {
   renderConsentPage,
   renderErrorPage,
   renderInvalidReturnPage,
+  renderLocalLogin,
   renderNotFoundPage,
   renderProviderChoice,
   renderServerErrorPage,
@@ -400,6 +401,16 @@ test("API key sign-in returns to the same authorization attempt and retains esca
   const actions = html.match(/<div class="actions"[^>]*>[\s\S]*?<\/div>/g) ?? [];
   expect(actions).toHaveLength(1);
   expect(actions[0]?.indexOf("Zurück")).toBeLessThan(actions[0]?.indexOf(">Anmelden<") ?? -1);
+});
+
+test("local password and passkey sign-in share the escaped login state from the form", () => {
+  const html = renderLocalLogin("state&amp;value", EN);
+  expect(html).toContain('name="login_state" value="state&amp;amp;value"');
+  expect(html).toContain('<script type="module" src="/v1/identity/login/passkey.js"></script>');
+  expect(html).toContain(
+    'id="passkey-error" role="alert" hidden>The passkey could not be verified.</p>',
+  );
+  expect(html).not.toContain("login_state:'state");
 });
 
 test("an unassigned company account has its own error outcome", () => {

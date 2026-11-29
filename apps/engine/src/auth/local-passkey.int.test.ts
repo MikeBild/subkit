@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createServer, type Server } from "node:http";
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, chromium } from "playwright";
 import {
   browserSessionHeaders,
   createHttpTestServer,
@@ -52,26 +52,6 @@ async function exposeTestServerToContainer(): Promise<void> {
     browserProxy?.once("error", reject);
     browserProxy?.listen(49085, "0.0.0.0", () => resolve());
   });
-}
-
-async function post(
-  page: Page,
-  path: string,
-  body?: unknown,
-  redirect: RequestRedirect = "manual",
-) {
-  return page.evaluate(
-    async ({ path, body, redirect }) => {
-      const response = await fetch(path, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-subkit-csrf": window.name },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        redirect,
-      });
-      return { status: response.status, body: await response.json().catch(() => null) };
-    },
-    { path, body, redirect },
-  );
 }
 
 beforeAll(async () => {
@@ -135,37 +115,30 @@ describe("local passkeys", () => {
     expect(await passkeyAdded.isVisible()).toBe(true);
     await context.clearCookies();
 
-    const state = await signLoginState({ redirect_to: "/cockpit" });
+    const target = "/cockpit/settings?area=profile";
+    const state = await signLoginState({ redirect_to: target });
     const account = await ctx.db.query.users.findFirst({
       columns: { email: true },
       where: (users, { eq }) => eq(users.id, ctx.userId),
     });
     if (!account) throw new Error("missing test user");
-    const loginOptions = await post(page, "/v1/identity/login/passkey/options", {
-      tenant_slug: `t-local-passkey`,
-      email: account.email,
-      login_state: state,
-    });
-    expect(loginOptions.status).toBe(200);
-    const assertion = await page.evaluate(
-      async (options) => {
-        const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options);
-        const credential = await navigator.credentials.get({ publicKey });
-        if (!(credential instanceof PublicKeyCredential)) throw new Error("no passkey assertion");
-        return credential.toJSON();
-      },
-      (loginOptions.body as { options: PublicKeyCredentialRequestOptionsJSON }).options,
+    const loginPage = await page.goto(
+      `${browserUrl()}/v1/identity/login/start?provider=subkit&login_state=${encodeURIComponent(state)}`,
     );
-    const signedIn = await post(
-      page,
-      "/v1/identity/login/passkey/verify",
-      {
-        challenge_id: (loginOptions.body as { challenge_id: string }).challenge_id,
-        response: assertion,
-      },
-      "follow",
+    expect(loginPage?.headers()["content-security-policy"]).toContain("script-src 'self'");
+    expect(loginPage?.headers()["content-security-policy"]).toContain("connect-src 'self'");
+    await page.locator('input[name="tenant_slug"]').fill("t-local-passkey");
+    await page.locator('input[name="email"]').fill(account.email);
+    const verified = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/v1/identity/login/passkey/verify") &&
+        response.request().method() === "POST",
     );
-    expect(signedIn.status).toBe(200);
+    await page.locator("#passkey-login").click();
+    const response = await verified;
+    expect(response.status()).toBe(200);
+    await page.waitForURL(/\/cockpit/);
+    expect(`${new URL(page.url()).pathname}${new URL(page.url()).search}`).toBe(target);
     expect((await context.cookies()).some((cookie) => cookie.name === "subkit_session")).toBe(true);
     await context.close();
   }, 120_000);

@@ -62,3 +62,8 @@ declare module "*/clipper/manifest.json" {
   const manifest: unknown;
   export default manifest;
 }
+
+declare module "*.browser.js" {
+  const source: string;
+  export default source;
+}

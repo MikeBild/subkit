@@ -35,6 +35,7 @@ import { feedbackFormLink } from "../feedback-form-page.ts";
 import { parseFormBody } from "../oauth/shared.ts";
 import {
   authHtmlResponse,
+  localLoginHtmlResponse,
   NEGOTIATED_VARY,
   negotiatedPageResponse,
   renderApiKeyLogin,
@@ -45,6 +46,8 @@ import {
   resolvePageLook,
   wantsHtmlPage,
 } from "../oauth/ui.ts";
+
+import passkeyLoginScript from "./passkey-login.browser.js" with { type: "text" };
 
 const ApiKeyFormSchema = z.object({
   provider: z.string().min(1),
@@ -136,6 +139,14 @@ function oidcProvider(config: OidcConfig, db: Db, installationId?: string) {
 }
 
 export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
+  app.get("/v1/identity/login/passkey.js", (c) =>
+    c.body(passkeyLoginScript, 200, {
+      "cache-control": "no-cache",
+      "content-type": "application/javascript; charset=utf-8",
+      "x-content-type-options": "nosniff",
+    }),
+  );
+
   app.get("/v1/identity/login/start", async (c) => {
     const selectedId = c.req.query("provider");
     const existingState = c.req.query("login_state");
@@ -191,7 +202,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
     if (!loginState) return c.redirect("/v1/identity/login/start", 302);
     if (selectedId === "subkit") {
       if (installationId) return browserStateError(c, 400, "installation_login_requires_oidc");
-      return authHtmlResponse(renderLocalLogin(state, resolvePageLook(c.req.raw.headers)));
+      return localLoginHtmlResponse(renderLocalLogin(state, resolvePageLook(c.req.raw.headers)));
     }
     const selected = providers().find((provider) => provider.id === selectedId);
     if (!selected) {
@@ -368,7 +379,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
       const loginState = await verifyLoginState(verified.loginState);
       const redirectTo = safeRedirect(String(loginState?.redirect_to ?? ""));
       if (!redirectTo) return c.json({ code: "invalid_state" }, 400);
-      return issueBrowserSession({
+      const session = await issueBrowserSession({
         db: c.get("db"),
         tenantId: verified.tenantId,
         userId: verified.userId,
@@ -376,6 +387,12 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
         via: "subkit_passkey",
         metadata: { provider_id: "subkit" },
       });
+      if (!wantsJson(c) || session.status !== 302) return session;
+      const headers = new Headers(session.headers);
+      headers.delete("location");
+      headers.set("content-type", "application/json");
+      headers.set("cache-control", "no-store");
+      return new Response(JSON.stringify({ redirect_to: redirectTo }), { status: 200, headers });
     } catch {
       recordAuthFailure(c.get("client_ip") ?? "unknown");
       return c.json({ code: "invalid_credentials" }, 401);

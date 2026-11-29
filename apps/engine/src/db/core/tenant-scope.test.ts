@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 import migrationSql from "../migrations/0010_tenant_row_security_force.sql" with { type: "text" };
 import ownedResourcesSql from "../migrations/0017_owned_resources.sql" with { type: "text" };
 import vaultUsesSql from "../migrations/0021_vault_uses.sql" with { type: "text" };
+import connectionsSql from "../migrations/0022_llm_connections.sql" with { type: "text" };
+import routesSql from "../migrations/0024_llm_role_routes.sql" with { type: "text" };
+import passwordsSql from "../migrations/0028_local_password_credentials.sql" with { type: "text" };
+import passkeysSql from "../migrations/0029_local_passkeys.sql" with { type: "text" };
 import {
   decideScopeEntry,
   decideTenantRolePreflight,
@@ -86,7 +90,20 @@ describe("decideScopeEntry", () => {
 
 describe("row scope policy", () => {
   test("the migration files are exactly what the builder renders", () => {
+    const laterPolicies = {
+      llm_connections: connectionsSql,
+      llm_role_routes: routesSql,
+      local_password_credentials: passwordsSql,
+      local_passkeys: passkeysSql,
+      local_passkey_challenges: passkeysSql,
+    };
+    for (const [table, sql] of Object.entries(laterPolicies)) {
+      for (const statement of rowScopePolicyStatements([table]).slice(2)) {
+        expect(sql).toContain(statement);
+      }
+    }
     const later = [
+      ...Object.keys(laterPolicies),
       "webhook_held_deliveries",
       "owned_resources",
       "vault_uses",

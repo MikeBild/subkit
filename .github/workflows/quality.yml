@@ -50,6 +50,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y expect
       - run: bun run build assets
       - run: bun run build subkit --skip-deps
+      - run: bunx --no-install playwright install --with-deps chromium
       - run: bun run quality coverage
       - name: Retain global coverage evidence
         if: always()

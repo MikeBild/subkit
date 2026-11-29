@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ROW_SCOPED_TABLES } from "../../src/db/core/tenant-scope.ts";
 import { parseSource } from "../audit/imports.ts";
 import { isRowScopeScope, ROW_SCOPED_EXPORTS, rowScopeHits } from "../audit/row-scope.ts";
 
@@ -20,7 +21,10 @@ describe("row scope rule", () => {
     expect(ROW_SCOPED_EXPORTS.get("vaultUses")).toBe("vault_uses");
     expect(ROW_SCOPED_EXPORTS.get("vaultSecretTickets")).toBe("vault_secret_tickets");
     expect(ROW_SCOPED_EXPORTS.get("vaultPayments")).toBe("vault_payments");
-    expect(ROW_SCOPED_EXPORTS.size).toBe(14);
+    expect(ROW_SCOPED_EXPORTS.get("llmConnections")).toBe("llm_connections");
+    expect(ROW_SCOPED_EXPORTS.get("llmRoleRoutes")).toBe("llm_role_routes");
+    expect(ROW_SCOPED_EXPORTS.get("localPasskeys")).toBe("local_passkeys");
+    expect([...ROW_SCOPED_EXPORTS.values()].sort()).toEqual([...ROW_SCOPED_TABLES].sort());
   });
 
   test("flags a deliberately unscoped query on a row-scoped table", () => {

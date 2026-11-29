@@ -275,6 +275,17 @@ export function authHtmlResponse(html: string, status = 200): Response {
   return new Response(html, { status, headers: { ...HTML_PAGE_HEADERS } });
 }
 
+export function localLoginHtmlResponse(html: string, status = 200): Response {
+  return new Response(html, {
+    status,
+    headers: {
+      ...HTML_PAGE_HEADERS,
+      "content-security-policy":
+        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    },
+  });
+}
+
 export function negotiatedPageResponse(html: string, status: number): Response {
   return new Response(html, { status, headers: { ...HTML_PAGE_HEADERS, vary: NEGOTIATED_VARY } });
 }
@@ -412,15 +423,20 @@ export function renderProviderChoice(
   });
 }
 
+const PASSKEY_LOGIN_SCRIPT = '<script type="module" src="/v1/identity/login/passkey.js"></script>';
+
 export function renderLocalLogin(state: string, look: PageLook): string {
   const de = look.locale === "de";
   const back = `/v1/identity/login/start?login_state=${encodeURIComponent(state)}`;
   const safeState = escapeHtml(state);
+  const passkeyError = escapeHtml(
+    de ? "Der Passkey konnte nicht bestätigt werden." : "The passkey could not be verified.",
+  );
   return renderSinglePage({
     look,
     surface: "auth",
     context: PAGE_COPY[look.locale].oauthContext,
-    body: `${pageHead({ title: de ? "Mit lokalem Konto anmelden" : "Sign in with local account", slot: "auth-heading", line: de ? "Nutze dein Passwort oder einen Passkey für diesen SubKit-Server." : "Use your password or a passkey for this SubKit server." })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${safeState}"><label class="field">${de ? "Arbeitsbereich" : "Workspace"}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">E-Mail<input type="email" name="email" autocomplete="username webauthn" required></label><label class="field">${de ? "Passwort" : "Password"}<input type="password" name="password" autocomplete="current-password" required></label>${pageActions(`${linkButton(back, de ? "Zurück" : "Back", "outline", ' data-testid="auth-local-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form><div class="stack"><button class="button outline" type="button" id="passkey-login">${de ? "Mit Passkey anmelden" : "Sign in with passkey"}</button><p class="error" id="passkey-error" role="alert" hidden></p></div><script type="module">const form=document.querySelector('#local-password-login');const button=document.querySelector('#passkey-login');const error=document.querySelector('#passkey-error');button?.addEventListener('click',async()=>{const data=new FormData(form);const body={tenant_slug:data.get('tenant_slug'),email:data.get('email'),login_state:'${safeState}'};try{const start=await fetch('/v1/identity/login/passkey/options',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!start.ok)throw new Error();const issued=await start.json();const credential=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(issued.options)});if(!(credential instanceof PublicKeyCredential))throw new Error();const finish=await fetch('/v1/identity/login/passkey/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challenge_id:issued.challenge_id,response:credential.toJSON()}),redirect:'manual'});if(finish.status!==302)throw new Error();location.assign(finish.headers.get('location')||'/cockpit')}catch{error.hidden=false;error.textContent='${de ? "Der Passkey konnte nicht bestätigt werden." : "The passkey could not be verified."}'}});</script>`,
+    body: `${pageHead({ title: de ? "Mit lokalem Konto anmelden" : "Sign in with local account", slot: "auth-heading", line: de ? "Nutze dein Passwort oder einen Passkey für diesen SubKit-Server." : "Use your password or a passkey for this SubKit server." })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${safeState}"><label class="field">${de ? "Arbeitsbereich" : "Workspace"}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">E-Mail<input type="email" name="email" autocomplete="username webauthn" required></label><label class="field">${de ? "Passwort" : "Password"}<input type="password" name="password" autocomplete="current-password" required></label>${pageActions(`${linkButton(back, de ? "Zurück" : "Back", "outline", ' data-testid="auth-local-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form><div class="stack"><button class="button outline" type="button" id="passkey-login">${de ? "Mit Passkey anmelden" : "Sign in with passkey"}</button><p class="error" id="passkey-error" role="alert" hidden>${passkeyError}</p></div>${PASSKEY_LOGIN_SCRIPT}`,
   });
 }
 
