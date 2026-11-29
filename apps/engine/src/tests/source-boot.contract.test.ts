@@ -78,10 +78,11 @@ test("source engine boots worker, scheduler and HTTP, then shuts down on SIGTERM
   expect(output).toContain('"action":"consumer.installed"');
   const health = await fetch(`http://127.0.0.1:${port}/health`);
   expect(health.status).toBe(200);
+  await health.arrayBuffer();
 
   owned.child.kill("SIGTERM");
   const result = await owned.completed;
-  expect(result.timedOut).toBe(false);
+  expect(result.timedOut, output).toBe(false);
   expect(result.exitCode, output).toBe(0);
   expect(output).toContain('"action":"shutdown.complete"');
 }, 120_000);
