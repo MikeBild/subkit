@@ -14,6 +14,8 @@ permissions:
 
 env:
   ONNXRUNTIME_NODE_INSTALL: skip
+  # The isolated test runner assigns a fresh HOME to each file.
+  PLAYWRIGHT_BROWSERS_PATH: /tmp/subkit-playwright-browsers
 
 jobs:
   coverage:

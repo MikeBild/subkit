@@ -13,6 +13,8 @@ concurrency:
 
 env:
   ONNXRUNTIME_NODE_INSTALL: skip
+  # The isolated test runner assigns a fresh HOME to each file.
+  PLAYWRIGHT_BROWSERS_PATH: /tmp/subkit-playwright-browsers
   LANG: C.UTF-8
   LC_ALL: C.UTF-8
   TZ: UTC
