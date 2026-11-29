@@ -77,7 +77,7 @@ Die Anmeldung läuft in deinem Browser, nicht in der App. So nutzt du die Anmeld
 2. Melde dich im Browser am Cockpit an, falls du es dort noch nicht bist.
 3. Lies die Seite „Bei SubKit Desktop anmelden“. Sie nennt den Namen deines Macs, den Arbeitsbereich und das Konto, zum Beispiel „SubKit Desktop auf MacBook-Anna möchte sich bei Brennwerk anmelden.“ und „Angemeldet als anna@example.com“.
 4. Wähle **Anmelden**. Fahre nur fort, wenn du diese Anmeldung gerade selbst in der App auf diesem Gerät gestartet hast.
-5. Der Browser gibt an die App zurück. Du liest „Gerät registriert“ mit Gerätename, Server und Status. **SubKit öffnen** öffnet das Cockpit.
+5. Kehre zur App zurück. Beantworte bei der ersten Anmeldung die unten beschriebenen Einrichtungsfragen. Du liest „Gerät registriert“ mit Gerätename, Server und Status. **SubKit öffnen** öffnet das Cockpit.
 
 Mit **Abbrechen** auf der Seite im Browser oder **Abbrechen** in der App passiert nichts: Es entsteht kein Profil und kein Gerät.
 Die Seite im Browser gilt 10 Minuten. Danach startest du die Anmeldung in der App neu.

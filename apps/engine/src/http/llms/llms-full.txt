@@ -3814,7 +3814,7 @@ The sign-in happens in your browser, not in the app. That way you use the sign-i
 2. Sign in to the Cockpit in the browser if you are not signed in there yet.
 3. Read the page “Sign in to SubKit Desktop”. It names your Mac, the workspace and the account, for example “SubKit Desktop on MacBook-Anna is asking to sign in to Brennwerk.” and “Signed in as anna@example.com”.
 4. Select **Sign in**. Continue only if you just started this sign-in yourself in the app on this device.
-5. The browser hands back to the app. You read “Device registered” with the device name, the server and the status. **Open SubKit** opens the Cockpit.
+5. Return to the app. On first sign-in, answer the setup questions below. You read “Device registered” with the device name, the server and the status. **Open SubKit** opens the Cockpit.
 
 With **Cancel** on the page in the browser or **Cancel** in the app, nothing happens: no profile and no device is created.
 The page in the browser is valid for 10 minutes. After that, start the sign-in again in the app.
