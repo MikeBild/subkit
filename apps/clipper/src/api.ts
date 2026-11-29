@@ -73,6 +73,8 @@ export class IntakeApi {
   async request<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await fetch(apiUrl(this.engineUrl, path), {
       ...init,
+      credentials: "omit",
+      redirect: "error",
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
         "Content-Type": "application/json",

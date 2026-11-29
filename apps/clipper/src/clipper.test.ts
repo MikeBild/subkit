@@ -215,7 +215,9 @@ test("a key stored on the device by an earlier install moves to session storage"
     apiKey: "sk_old",
   });
   expect(JSON.stringify(storage.local.values)).not.toContain("sk_old");
-  expect(storage.session.values).toEqual({ apiKey: "sk_old" });
+  expect(storage.session.values).toEqual({
+    apiKey: { engineUrl: "https://engine.example", apiKey: "sk_old" },
+  });
 });
 
 test("a key entered in this session wins over one left on the device", async () => {

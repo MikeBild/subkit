@@ -78,27 +78,21 @@ To update:
 1. Download the new ZIP file and unpack it into the same folder, replacing the old files. With the CLI, update the CLI first, then run `subkit clipper install` again.
 2. On `chrome://extensions`, reload the "SubKit Clipper" extension.
 
-The engine address and language stay. Paste the API key again after the reload.
+The engine address and language stay. Sign in again after reloading if needed.
 
 ### Connect it to your engine
 
-The Web Clipper signs in with its own API key.
+1. Open the Web Clipper settings with the gear (⚙) and check the **Engine address**.
+2. Select **Sign in with browser** and allow Chrome to access that address.
+3. Sign in to SubKit and allow **SubKit Web Clipper** to read categories and collect content. The sign-in window closes and the Clipper checks the connection.
 
-1. In the Cockpit, open **API access**.
-2. Select **Create key** and pick the **Web Clipper** preset. It grants exactly `intake:read` and `intake:write`.
+**Sign out** removes the credential from the extension. For browser sign-in, SubKit also revokes the session on the server.
 
-   !["Create key" dialog with the Web Clipper preset, which grants only View and Edit on collected items](images/web-clipper-api-key.en.webp)
+#### Connect with an API key
 
-3. Copy the key and keep it in a password manager.
-4. In the Web Clipper, select the gear icon (⚙). The settings open in a new tab.
-5. Check the **Engine address** and paste the key into **API key**.
-6. Select **Save connection**.
-7. Allow access when Chrome asks for it.
+For an older engine, enter an API key under **Advanced settings** and select **Save connection**. In the Cockpit, open **API access** and create a key with the **Web Clipper** preset. It includes `intake:read` and `intake:write`.
 
-The Web Clipper checks the connection, loads your categories and confirms that the key may save items.
-After a browser restart, paste the key again; "Privacy" explains why.
-
-If the engine address changes, you need the key for the new engine. **Clear API key** removes the key from the extension.
+![Create key dialog with the Web Clipper preset](images/web-clipper-api-key.en.webp)
 
 ### Collect a page
 
@@ -145,7 +139,7 @@ It also keeps the source address, author and publish date when the page provides
 
 - **Destination:** items and the daily update check go only to the engine you configured. For a transcript, the Web Clipper may also load the page and captions directly from YouTube.
 - **Credentials are redacted:** before saving, SubKit replaces recognizable credentials (API keys, tokens, private keys, signed-link signatures) with a marker. The values are never stored. Personal data is kept, so don't clip pages that show passwords or keys.
-- **Your API key** sits only in the browser's session storage and is never written to your device. That is why you paste it again after a browser restart or a reload of the extension. A key from the **Web Clipper** preset only views and edits collected items (`intake:read`, `intake:write`), including other people's clips in this workspace. Revoke it in the Cockpit when you no longer need it.
+- **Your credentials** stay in the browser’s session storage. Sign in again after restarting the browser.
 - **What the key can reach:** the **Web Clipper** preset grants only viewing and editing collected items (`intake:read`, `intake:write`), including other people's clips in your workspace. Revoke the key in the Cockpit when you no longer need it.
 - **Originals stay:** the engine keeps the original captured snapshot. Later edits do not overwrite it, and the item stays linked to the knowledge or skill made from it.
 - **Visibility:** items follow the permissions of your workspace. Categories are shared, not private.
@@ -159,9 +153,9 @@ If a capture from the context menu or the shortcut fails, the Web Clipper opens 
 
 | What you see | What to do |
 | --- | --- |
-| "Set an engine address and API key first. …" or "Set an engine address before capturing." | Enter both in the settings (⚙) and save. After a browser restart, paste the key again. |
-| "The API key is invalid or expired. …" | Create a new key with the **Web Clipper** preset under **API access** and save it in the settings. |
-| "The API key lacks intake:read. …" or "… lacks intake:write. …" | Create a key with the **Web Clipper** preset under **API access**. Your draft stays. |
+| “Sign in through the connection settings” | Open settings (⚙), check the address and select **Sign in with browser**. |
+| “Your sign-in is invalid or has expired.” | Sign in again. If you entered a key manually, you can replace it under **Advanced settings**. |
+| “Your account cannot read categories” or “Your account cannot collect clips” | Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved. |
 | "The SubKit API could not be reached. …" | Check the engine address, your internet connection and whether Chrome may access the address. |
 | "Use an HTTPS address or HTTP on localhost." | Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |
 | "Allow access to this engine to save the connection." | Save again and allow access when Chrome asks. |

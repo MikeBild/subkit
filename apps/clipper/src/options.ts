@@ -1,6 +1,8 @@
 import { connectionErrorMessage, IntakeApi } from "./api.ts";
+import { browserLogin } from "./browser-login.ts";
 import { chromeApi, sendRuntimeMessage } from "./chrome-api.ts";
-import { loadSettings, normalizeEngineUrl, parseInstallConfig, saveSettings } from "./clipper.ts";
+import { loadSettings, normalizeEngineUrl, parseInstallConfig } from "./clipper.ts";
+import { changeConnection, connectionLock, loadConnection } from "./connection.ts";
 import type { Copy } from "./ui.ts";
 import { applyText, copy, language as resolveLanguage, showHelpLink } from "./ui.ts";
 import { showUpdateNotice } from "./update-notice.ts";
@@ -12,7 +14,8 @@ const language = document.querySelector<HTMLSelectElement>("#language");
 const status = document.querySelector<HTMLElement>("#status");
 const clearKey = document.querySelector<HTMLButtonElement>("#clear-key");
 const help = document.querySelector<HTMLAnchorElement>("#help");
-let initialEngineUrl = "";
+const signIn = document.querySelector<HTMLButtonElement>("#sign-in");
+const saveKey = document.querySelector<HTMLButtonElement>("#save-key");
 let text: Copy = copy.de;
 
 function setStatus(message: string, isError = false): void {
@@ -37,16 +40,22 @@ async function installUrl(): Promise<string | undefined> {
 async function initialize(): Promise<void> {
   const settings = await loadSettings(chromeApi.storage);
   const initialUrl = settings.engineUrl || (await installUrl());
-  initialEngineUrl = initialUrl || "";
+  if (clearKey) clearKey.hidden = !settings.apiKey;
   if (engineUrl) engineUrl.value = initialUrl || "";
-  if (apiKey) apiKey.value = settings.apiKey || "";
+
   const selectedLanguage = resolveLanguage(settings.language);
   if (language) language.value = selectedLanguage;
   applyLanguage(selectedLanguage);
   showHelpLink(help, initialUrl);
   void showUpdateNotice(settings.engineUrl, text);
   if (settings.engineUrl && settings.apiKey) {
-    await verifyConnection(settings.engineUrl, settings.apiKey);
+    try {
+      const active = await loadConnection(chromeApi.storage);
+      if (active.engineUrl && active.apiKey)
+        await verifyConnection(active.engineUrl, active.apiKey);
+    } catch {
+      setStatus(text.invalidApiKey, true);
+    }
   }
 }
 
@@ -75,46 +84,88 @@ form?.addEventListener("submit", async (event) => {
     setStatus(text.invalidEngine, true);
     return;
   }
+  const manual = event.submitter === saveKey;
+  const key = manual ? apiKey?.value.trim() : undefined;
+  if (manual && !key) {
+    setStatus(text.keyRequired, true);
+    return;
+  }
+  const lang = language?.value === "en" ? "en" : "de";
+  applyLanguage(lang);
+  setBusy(true);
   try {
     const origin = new URL(nextUrl).origin;
     const granted = await chromeApi.permissions.request({ origins: [`${origin}/*`] });
-    if (!granted) throw new Error(text.permissionDenied);
+    if (!granted) {
+      setStatus(text.permissionDenied, true);
+      return;
+    }
     const oldSettings = await loadSettings(chromeApi.storage);
-    const urlChanged = oldSettings.engineUrl !== nextUrl;
-    const enteredKey = apiKey?.value.trim() || undefined;
-    if (urlChanged && !enteredKey) throw new Error(text.keyRequired);
-    await saveSettings(chromeApi.storage, {
-      engineUrl: nextUrl,
-      ...(enteredKey ? { apiKey: enteredKey } : {}),
-      language: language?.value === "en" ? "en" : "de",
-    });
+    if (!manual) setStatus(text.signingIn);
+    const session = manual
+      ? undefined
+      : await browserLogin(nextUrl, chromeApi.identity, chromeApi.storage);
+    const revoked = await changeConnection(
+      chromeApi.storage,
+      { engineUrl: nextUrl, language: lang, ...(key ? { apiKey: key } : {}) },
+      session,
+    );
+    if (apiKey) apiKey.value = "";
+    if (clearKey) clearKey.hidden = false;
     if (oldSettings.engineUrl && new URL(oldSettings.engineUrl).origin !== origin) {
       await chromeApi.permissions.remove({
         origins: [`${new URL(oldSettings.engineUrl).origin}/*`],
       });
     }
-    initialEngineUrl = nextUrl;
-    applyLanguage(language?.value === "en" ? "en" : "de");
     showHelpLink(help, nextUrl);
     void showUpdateNotice(nextUrl, text);
     await sendRuntimeMessage({ type: "settings-updated" });
-    await verifyConnection(nextUrl, enteredKey || oldSettings.apiKey || "");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : text.invalidEngine, true);
+    await verifyConnection(nextUrl, session?.accessToken ?? key ?? "");
+    if (!revoked) setStatus(text.revocationFailed, true);
+  } catch {
+    setStatus(manual ? text.connectionFailed : text.signInFailed, true);
+  } finally {
+    setBusy(false);
   }
 });
 
+function setBusy(busy: boolean): void {
+  for (const control of [signIn, saveKey, engineUrl, language, clearKey, apiKey])
+    if (control) control.disabled = busy;
+}
+
 engineUrl?.addEventListener("input", () => {
-  if (engineUrl.value.trim() !== initialEngineUrl && apiKey) apiKey.value = "";
+  if (apiKey) apiKey.value = "";
+});
+
+language?.addEventListener("change", async () => {
+  const lang = language.value === "en" ? "en" : "de";
+  applyLanguage(lang);
+  await navigator.locks.request(connectionLock, async () => {
+    const saved = await chromeApi.storage.local.get("settings");
+    const current = saved.settings as { engineUrl?: string } | undefined;
+    await chromeApi.storage.local.set({
+      settings: { engineUrl: current?.engineUrl, language: lang },
+    });
+  });
+  await sendRuntimeMessage({ type: "settings-updated" });
 });
 
 clearKey?.addEventListener("click", async () => {
-  const settings = await loadSettings(chromeApi.storage);
-  const { apiKey: _, ...withoutKey } = settings;
-  await saveSettings(chromeApi.storage, withoutKey);
-  if (apiKey) apiKey.value = "";
-  await sendRuntimeMessage({ type: "settings-updated" });
-  setStatus(text.keyCleared);
+  setBusy(true);
+  try {
+    const stored = await loadSettings(chromeApi.storage);
+    const { apiKey: _, ...settings } = stored;
+    const revoked = await changeConnection(chromeApi.storage, settings);
+    if (apiKey) apiKey.value = "";
+    clearKey.hidden = true;
+    await sendRuntimeMessage({ type: "settings-updated" });
+    setStatus(revoked ? text.keyCleared : text.revocationFailed, !revoked);
+  } catch {
+    setStatus(text.connectionFailed, true);
+  } finally {
+    setBusy(false);
+  }
 });
 
 void initialize();

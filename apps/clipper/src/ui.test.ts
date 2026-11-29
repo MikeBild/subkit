@@ -159,19 +159,13 @@ function cockpitLabels(key: string): { en: string; de: string } {
   return { en, de };
 }
 
-test("missing intake write names the Cockpit key preset and page labels", () => {
+test("manual sign-in names the Cockpit key preset and page labels", () => {
   const preset = cockpitLabels("apiKeys.preset.clipper");
   const page = cockpitLabels("nav.apiAccess");
-  for (const key of [
-    "invalidApiKey",
-    "missingIntakeReadPermission",
-    "missingIntakeWritePermission",
-  ] as const) {
-    expect(copy.de[key]).toContain(`„${preset.de}“`);
-    expect(copy.de[key]).toContain(`„${page.de}“`);
-    expect(copy.en[key]).toContain(`“${preset.en}”`);
-    expect(copy.en[key]).toContain(`“${page.en}”`);
-  }
+  expect(copy.de.manualHelp).toContain(`„${preset.de}“`);
+  expect(copy.de.manualHelp).toContain(`„${page.de}“`);
+  expect(copy.en.manualHelp).toContain(`“${preset.en}”`);
+  expect(copy.en.manualHelp).toContain(`“${page.en}”`);
 });
 
 test("guide explains recapture merging and the duplicate clip refusal", () => {

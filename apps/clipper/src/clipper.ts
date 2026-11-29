@@ -1,3 +1,4 @@
+import type { ClipperSession } from "./browser-login.ts";
 import type { CapturedClip, ClipMetadata, Draft, Settings, WriteAttempt } from "./types.ts";
 
 const settingsKey = "settings";
@@ -123,30 +124,47 @@ type StorageArea = {
 
 export type SettingsStorage = { local: StorageArea; session: StorageArea };
 
-async function sessionApiKey(storage: SettingsStorage): Promise<string | undefined> {
-  const value = (await storage.session.get(apiKeyKey))[apiKeyKey];
-  return typeof value === "string" && value ? value : undefined;
+type StoredCredential = string | { engineUrl: string; apiKey: string } | ClipperSession;
+
+export async function sessionCredential(storage: SettingsStorage) {
+  return (await storage.session.get(apiKeyKey))[apiKeyKey] as StoredCredential | undefined;
 }
 
 export async function loadSettings(storage: SettingsStorage): Promise<Settings> {
   const stored = (await storage.local.get(settingsKey))[settingsKey];
   const settings = stored && typeof stored === "object" ? (stored as Settings) : {};
   const { apiKey: persistedKey, ...persisted } = settings;
+  let credential = await sessionCredential(storage);
   if ("apiKey" in settings) {
-    if (typeof persistedKey === "string" && persistedKey && !(await sessionApiKey(storage))) {
-      await storage.session.set({ [apiKeyKey]: persistedKey });
+    if (!credential && persistedKey && persisted.engineUrl) {
+      credential = { engineUrl: persisted.engineUrl, apiKey: persistedKey };
+      await storage.session.set({ [apiKeyKey]: credential });
     }
     await storage.local.set({ [settingsKey]: persisted });
   }
-  const apiKey = await sessionApiKey(storage);
+  const apiKey =
+    typeof credential === "string"
+      ? credential
+      : credential && credential.engineUrl === persisted.engineUrl
+        ? "apiKey" in credential
+          ? credential.apiKey
+          : credential.accessToken
+        : undefined;
   return { ...persisted, ...(apiKey ? { apiKey } : {}) };
 }
 
-export async function saveSettings(storage: SettingsStorage, settings: Settings): Promise<void> {
+export async function saveSettings(
+  storage: SettingsStorage,
+  settings: Settings,
+  login?: ClipperSession,
+): Promise<void> {
   const { apiKey, ...persisted } = settings;
-  await storage.local.set({ [settingsKey]: persisted });
-  if (apiKey) await storage.session.set({ [apiKeyKey]: apiKey });
+  if (login && login.engineUrl !== persisted.engineUrl) throw new Error("Sign-in engine mismatch");
+  const next =
+    login ?? (apiKey && persisted.engineUrl ? { engineUrl: persisted.engineUrl, apiKey } : null);
+  if (next) await storage.session.set({ [apiKeyKey]: next });
   else await storage.session.remove(apiKeyKey);
+  await storage.local.set({ [settingsKey]: persisted });
 }
 
 type DraftStorage = StorageArea;

@@ -5,6 +5,10 @@ import type { InstallType } from "./update.ts";
 type StorageRecord = Record<string, unknown>;
 
 interface ChromeApi {
+  identity: {
+    getRedirectURL(path: string): string;
+    launchWebAuthFlow(details: { url: string; interactive: true }): Promise<string | undefined>;
+  };
   storage: {
     local: {
       get(keys?: string | string[] | StorageRecord): Promise<StorageRecord>;

@@ -5,7 +5,7 @@ const originalNavigator = globalThis.navigator;
 const originalDocument = (globalThis as { document?: unknown }).document;
 const originalFetch = globalThis.fetch;
 
-const languageField = { value: "" };
+const languageField = { value: "", addEventListener() {} };
 const root = { lang: "" };
 const fields: Record<string, unknown> = { "#language": languageField };
 

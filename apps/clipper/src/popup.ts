@@ -8,6 +8,7 @@ import {
 } from "./api.ts";
 import { chromeApi, sendRuntimeMessage } from "./chrome-api.ts";
 import { apiUrl, isDraftForEngine, loadSettings, normalizeSourceUrl } from "./clipper.ts";
+import { loadConnection } from "./connection.ts";
 import { intakeSubmission } from "./intake.ts";
 import type { CaptureError, Draft } from "./types.ts";
 import {
@@ -442,7 +443,7 @@ async function loadCategories(): Promise<void> {
   if (categoryInput) categoryInput.hidden = true;
   updateBusyState();
   try {
-    const settings = await loadSettings(chromeApi.storage);
+    const settings = await loadConnection(chromeApi.storage);
     if (request !== categoryLoad) return;
     if (
       !settings.engineUrl ||
@@ -519,7 +520,7 @@ async function save(): Promise<void> {
   updateBusyState();
   try {
     let current = await persist();
-    const settings = await loadSettings(chromeApi.storage);
+    const settings = await loadConnection(chromeApi.storage);
     if (!current || !settings.engineUrl || !settings.apiKey) {
       await chromeApi.runtime.openOptionsPage();
       return;

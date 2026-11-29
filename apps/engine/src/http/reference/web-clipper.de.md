@@ -78,27 +78,21 @@ So aktualisierst du:
 1. Lade die neue ZIP-Datei herunter und entpacke sie in denselben Ordner, sodass sie die alten Dateien ersetzt. Mit der CLI aktualisierst du zuerst die CLI und führst dann `subkit clipper install` erneut aus.
 2. Lade die Erweiterung „SubKit Clipper“ auf `chrome://extensions` neu.
 
-Engine-Adresse und Sprache bleiben erhalten. Den API-Schlüssel fügst du nach dem Neuladen erneut ein.
+Engine-Adresse und Sprache bleiben erhalten. Nach dem Neuladen meldest du dich bei Bedarf erneut an.
 
 ### Mit deiner Engine verbinden
 
-Der Web Clipper meldet sich mit einem eigenen API-Schlüssel an.
+1. Öffne über das Zahnrad (⚙) die Einstellungen des Web Clippers und prüfe die **Engine-Adresse**.
+2. Wähle **Im Browser anmelden** und erlaube Chrome den Zugriff auf diese Adresse.
+3. Melde dich bei SubKit an und erlaube dem **SubKit Web Clipper**, Kategorien zu lesen und Inhalte zu sammeln. Das Anmeldefenster schließt sich. Der Clipper prüft die Verbindung.
 
-1. Öffne im Cockpit **API-Zugang**.
-2. Wähle **Schlüssel erstellen** und die Vorlage **Web Clipper**. Sie gewährt genau `intake:read` und `intake:write`.
+Mit **Abmelden** entfernst du den Zugang aus der Erweiterung. Bei der Browseranmeldung widerruft SubKit auch die Sitzung auf dem Server.
 
-   ![Dialog „Schlüssel erstellen“ mit der Vorlage Web Clipper, die nur Anzeigen und Bearbeiten für gesammelte Einträge erlaubt](images/web-clipper-api-key.de.webp)
+#### Verbindung mit einem API-Schlüssel
 
-3. Kopiere den Schlüssel und bewahre ihn in einem Passwortmanager auf.
-4. Wähle im Web Clipper das Zahnrad (⚙). Die Einstellungen öffnen sich in einem neuen Tab.
-5. Prüfe die **Engine-Adresse** und füge den Schlüssel unter **API-Schlüssel** ein.
-6. Wähle **Verbindung speichern**.
-7. Erlaube den Zugriff, wenn Chrome danach fragt.
+Für eine ältere Engine kannst du unter **Erweiterte Einstellungen** einen API-Schlüssel eingeben und **Verbindung speichern** wählen. Einen passenden Schlüssel erstellst du im Cockpit unter **API-Zugang** mit der Vorlage **Web Clipper**. Sie umfasst `intake:read` und `intake:write`.
 
-Der Web Clipper prüft die Verbindung, lädt deine Kategorien und bestätigt, dass der Schlüssel Einträge speichern darf.
-Nach einem Neustart des Browsers fügst du den Schlüssel erneut ein; warum, steht unter „Datenschutz“.
-
-Ändert sich die Engine-Adresse, brauchst du den Schlüssel der neuen Engine. **API-Schlüssel löschen** entfernt den Schlüssel aus der Erweiterung.
+![Dialog „Schlüssel erstellen“ mit der Vorlage Web Clipper](images/web-clipper-api-key.de.webp)
 
 ### Eine Seite sammeln
 
@@ -145,7 +139,7 @@ Dazu kommen Quelladresse, Autor und Veröffentlichungsdatum, sofern die Seite si
 
 - **Ziel:** Einträge und die tägliche Update-Prüfung gehen nur an die Engine, die du eingestellt hast. Für ein Transkript lädt der Web Clipper eventuell Seite und Untertitel direkt von YouTube.
 - **Zugangsdaten werden geschwärzt:** Vor dem Speichern ersetzt SubKit erkennbare Zugangsdaten (API-Schlüssel, Tokens, private Schlüssel, Signaturen signierter Links) durch eine Markierung. Die Werte werden nie gespeichert. Personenbezogene Daten bleiben erhalten; sammle deshalb keine Seiten, die Passwörter oder Schlüssel zeigen.
-- **Dein API-Schlüssel** liegt nur im Sitzungsspeicher des Browsers und wird nie auf dein Gerät geschrieben. Deshalb fügst du ihn nach einem Neustart des Browsers oder einem Neuladen der Erweiterung erneut ein. Ein Schlüssel aus der Vorlage **Web Clipper** darf nur gesammelte Einträge ansehen und bearbeiten (`intake:read`, `intake:write`), auch die Clips anderer in diesem Arbeitsbereich. Widerrufe ihn im Cockpit, wenn du ihn nicht mehr brauchst.
+- **Deine Zugangsdaten** liegen nur im Sitzungsspeicher des Browsers. Nach einem Neustart meldest du dich erneut an.
 - **Reichweite des Schlüssels:** Die Vorlage **Web Clipper** erlaubt nur Anzeigen und Bearbeiten gesammelter Einträge (`intake:read`, `intake:write`), auch der Clips anderer Personen in deinem Arbeitsbereich. Widerrufe den Schlüssel im Cockpit, wenn du ihn nicht mehr brauchst.
 - **Originale bleiben:** Die Engine bewahrt den ursprünglich erfassten Stand. Spätere Änderungen überschreiben ihn nicht, und der Eintrag bleibt mit dem daraus entstandenen Wissen oder Skill verknüpft.
 - **Sichtbarkeit:** Einträge folgen den Rechten deines Arbeitsbereichs. Kategorien sind gemeinsam, nicht privat.
@@ -159,9 +153,9 @@ Schlägt eine Erfassung per Kontextmenü oder Tastenkürzel fehl, öffnet der We
 
 | Was du siehst | Was du tust |
 | --- | --- |
-| „Lege zuerst eine Engine-Adresse und einen API-Schlüssel fest. …“ oder „Lege vor dem Erfassen eine Engine-Adresse fest.“ | Trage beides in den Einstellungen (⚙) ein und speichere. Nach einem Neustart des Browsers fügst du den Schlüssel erneut ein. |
-| „Der API-Schlüssel ist ungültig oder abgelaufen. …“ | Erstelle unter **API-Zugang** einen neuen Schlüssel mit der Vorlage **Web Clipper** und speichere ihn in den Einstellungen. |
-| „Dem API-Schlüssel fehlt intake:read. …“ oder „… fehlt intake:write. …“ | Erstelle unter **API-Zugang** einen Schlüssel mit der Vorlage **Web Clipper**. Dein Entwurf bleibt erhalten. |
+| „Melde dich in den Verbindungseinstellungen an“ | Öffne die Einstellungen (⚙), prüfe die Adresse und wähle **Im Browser anmelden**. |
+| „Die Anmeldung ist ungültig oder abgelaufen.“ | Melde dich erneut an. Bei einem manuell hinterlegten Schlüssel kannst du unter **Erweiterte Einstellungen** einen neuen hinterlegen. |
+| „Dein Zugang darf keine Kategorien lesen“ oder „Dein Zugang darf keine Clips sammeln“ | Bitte die Arbeitsbereichsverwaltung um `intake:read` und `intake:write`. Dein Entwurf bleibt erhalten. |
 | „Die SubKit-API ist nicht erreichbar. …“ | Prüfe Engine-Adresse und Internetverbindung und ob Chrome auf die Adresse zugreifen darf. |
 | „Nutze HTTPS oder HTTP auf localhost.“ | Nutze `https://`, oder `http://` nur mit `localhost`, `127.0.0.1` oder `[::1]`. Die Adresse darf keinen Benutzernamen, kein Passwort, keine `?query` und kein `#fragment` enthalten. |
 | „Erlaube den Zugriff auf diese Engine, um die Verbindung zu speichern.“ | Speichere erneut und erlaube den Zugriff, wenn Chrome fragt. |
