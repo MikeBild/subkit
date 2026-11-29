@@ -47,7 +47,8 @@ export class LoginController {
     const pkce = createPkcePair();
     const state = createState();
     const timer = setTimeout(() => this.fail("expired"), LOGIN_TIMEOUT_MS);
-    this.pending = { origin, descriptor, verifier: pkce.verifier, state, timer };
+    const attempt: Pending = { origin, descriptor, verifier: pkce.verifier, state, timer };
+    this.pending = attempt;
     const { login } = descriptor.desktop;
     const url = this.guarded("login.start", origin, () =>
       loginStartUrl(origin, login, {
@@ -60,12 +61,12 @@ export class LoginController {
       }),
     );
     if (url === null) return;
+    this.hooks.onPhase({ phase: "waiting", origin });
     try {
       await shell.openExternal(invite ? inviteJoinUrl(invite, url) : url);
-      this.hooks.onPhase({ phase: "waiting", origin });
     } catch (error) {
       this.hooks.onError("login.open-browser", error);
-      this.fail("browser-failed");
+      if (this.pending === attempt) this.fail("browser-failed");
     }
   }
 

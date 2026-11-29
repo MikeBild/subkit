@@ -4,11 +4,13 @@ import type { LoginPhase } from "../shared/ipc.ts";
 import { DEFAULT_LOGIN_PATHS, type ServiceDescriptor } from "../shared/server-contract.ts";
 
 const opened: string[] = [];
+let opening: Promise<void> = Promise.resolve();
 
 mock.module("electron", () => ({
   shell: {
     openExternal: async (url: string) => {
       opened.push(url);
+      await opening;
     },
   },
   net: { fetch: async () => new Response(null, { status: 500 }) },
@@ -98,5 +100,44 @@ describe("desktop sign-in controller", () => {
     await login.handle({ kind: "callback", code: "code-2", state });
     expect(phases.at(-1)).toEqual({ phase: "idle" });
     expect(errors).toEqual([]);
+  });
+
+  test("the app waits for the browser as soon as it opens, however long that takes", async () => {
+    const { login, phases } = controller();
+    let up = () => {};
+    opening = new Promise<void>((resolve) => {
+      up = resolve;
+    });
+    const started = login.start(ORIGIN, descriptor);
+    expect(phases).toEqual([{ phase: "waiting", origin: ORIGIN }]);
+    const state = stateOf(opened.at(-1));
+    await login.handle({ kind: "callback", code: "code-1", state } as never);
+    const settled = [...phases];
+    up();
+    await started;
+    opening = Promise.resolve();
+    expect(phases).toEqual(settled);
+    expect(phases.at(-1)).toEqual({ phase: "idle" });
+  });
+
+  test("a browser that fails to open ends only its own attempt", async () => {
+    const { login, phases, errors } = controller();
+    let refuse = (_: Error) => {};
+    opening = new Promise<void>((_, reject) => {
+      refuse = reject;
+    });
+    const first = login.start(ORIGIN, descriptor);
+    const refused = opening;
+    opening = Promise.resolve();
+    await login.start(ORIGIN, descriptor);
+    refuse(new Error("no browser"));
+    await first;
+    await refused.catch(() => {});
+    expect(errors).toEqual(["login.open-browser"]);
+    expect(phases.at(-1)).toEqual({ phase: "waiting", origin: ORIGIN });
+    opening = Promise.reject(new Error("no browser"));
+    await login.start(ORIGIN, descriptor);
+    opening = Promise.resolve();
+    expect(phases.at(-1)).toEqual({ phase: "failed", origin: ORIGIN, reason: "browser-failed" });
   });
 });
