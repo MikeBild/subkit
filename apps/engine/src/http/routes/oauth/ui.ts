@@ -259,36 +259,13 @@ export function renderResultPage(result: ResultPage, look: PageLook): string {
   });
 }
 
-export const HTML_PAGE_HEADERS = {
-  "content-type": "text/html; charset=utf-8",
-  "cache-control": "private,no-store",
-  "content-security-policy":
-    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
-  "x-content-type-options": "nosniff",
-  "x-frame-options": "DENY",
-  "referrer-policy": "no-referrer",
-} as const;
-
-export const NEGOTIATED_VARY = "Accept, Cookie";
-
-export function authHtmlResponse(html: string, status = 200): Response {
-  return new Response(html, { status, headers: { ...HTML_PAGE_HEADERS } });
-}
-
-export function localLoginHtmlResponse(html: string, status = 200): Response {
-  return new Response(html, {
-    status,
-    headers: {
-      ...HTML_PAGE_HEADERS,
-      "content-security-policy":
-        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
-    },
-  });
-}
-
-export function negotiatedPageResponse(html: string, status: number): Response {
-  return new Response(html, { status, headers: { ...HTML_PAGE_HEADERS, vary: NEGOTIATED_VARY } });
-}
+export {
+  authHtmlResponse,
+  HTML_PAGE_HEADERS,
+  localLoginHtmlResponse,
+  NEGOTIATED_VARY,
+  negotiatedPageResponse,
+} from "./html-response.ts";
 
 export type SignInError =
   | "installation_login_requires_oidc"
