@@ -17,6 +17,7 @@ import { zodToJsonSchema7 } from "../../../mcp/json-schema.ts";
 import { builtinRoleId } from "../../../rbac/roles.ts";
 import { createSkill } from "../../../skills/service.ts";
 import { makeToolCtx, seedTenant } from "../../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../../test-helpers/test-config.ts";
 import { makeTestPrincipal } from "../../../tools/tests/_helpers.ts";
 
 const GOLDEN_PATH = new URL("./fixtures/tools-intake.golden.json", import.meta.url).pathname;
@@ -222,6 +223,7 @@ function auditRows() {
 }
 
 beforeAll(async () => {
+  await ensureTestConfig();
   tdb = await createTestDb("tools_intake_golden");
   db = tdb.db as unknown as Db;
   tenantId = (await seedTenant(db, { slug: "tools-intake-golden" })).id;

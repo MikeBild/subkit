@@ -11,6 +11,7 @@ import { createIntakeItem, patchIntakeItem } from "../../../knowledge/index.ts";
 import { builtinRoleId } from "../../../rbac/roles.ts";
 import { emptyRoleId } from "../../../test-helpers/roles.ts";
 import { makeToolCtx, seedTenant } from "../../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../../test-helpers/test-config.ts";
 import { makeTestPrincipal } from "../../../tools/tests/_helpers.ts";
 
 const GOLDEN_PATH = new URL("./fixtures/tools-intake-discard.golden.json", import.meta.url)
@@ -137,6 +138,7 @@ function auditRows(action: string) {
 }
 
 beforeAll(async () => {
+  await ensureTestConfig();
   tdb = await createTestDb("tools_intake_discard_golden");
   db = tdb.db as unknown as Db;
   tenantId = (await seedTenant(db, { slug: "tools-intake-discard-golden" })).id;
