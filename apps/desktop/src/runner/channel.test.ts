@@ -37,6 +37,42 @@ const token = () =>
   });
 
 describe("createHttpChannel", () => {
+  test.each([false, true])("negotiates vault reporting with the engine (%s)", async (supported) => {
+    const server = fakeServer({
+      "POST /v1/device-runner/token": () => {
+        const response = token();
+        if (supported) response.headers.set("subkit-runner-vault", "1");
+        return response;
+      },
+      "POST /v1/device-runner/heartbeat": () => new Response(null, { status: 204 }),
+    });
+    const channel = createHttpChannel({
+      origin: ORIGIN,
+      deviceRunnerId: "r1",
+      sign: async () => "signature",
+      fetch: server.fetcher,
+      now: () => NOW,
+      locale: "en",
+    });
+    const vault = {
+      installation_id: "00000000-0000-4000-8000-000000000001",
+      keys: ["runner-key" as const],
+    };
+    await channel.heartbeat({
+      runner_version: "1",
+      os: "darwin",
+      capabilities: [],
+      personal: [],
+      permissions: {},
+      allowances_digest: "digest",
+      generation: 0,
+      vault,
+    });
+    expect(JSON.parse(server.calls.at(-1)?.body ?? "{}").vault).toEqual(
+      supported ? vault : undefined,
+    );
+  });
+
   test("exchanges a signed assertion for a token and reuses it", async () => {
     const keys = generateKeyPairSync("ed25519");
     const pem = keys.privateKey.export({ format: "pem", type: "pkcs8" }).toString();

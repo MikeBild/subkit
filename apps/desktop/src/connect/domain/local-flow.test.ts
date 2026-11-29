@@ -89,6 +89,8 @@ describe("choosing to run SubKit only on this Mac", () => {
     expect(viewOf(next.state)?.screen).toMatchObject({ kind: "local", step: 1 });
     const ai = run(next.state, { type: "LocalNext" });
     expect(ai.effects).toEqual([]);
+    expect(run(next.state, { type: "LocalDiscover" }).effects).toEqual([]);
+    expect(run(ai.state, { type: "LocalDiscover" }).effects).toEqual([{ kind: "localDiscover" }]);
     expect(viewOf(ai.state)?.screen).toMatchObject({ step: 2 });
   });
 
@@ -134,9 +136,8 @@ describe("choosing to run SubKit only on this Mac", () => {
       ai: { kind: "provider" as const, provider: "anthropic" as const, key: "sk-x" },
     };
     const finished = run(atAi, { type: "LocalFinish", input }).state;
-    expect(viewOf(received(finished, { error: "keyRejected" }))?.screen).toMatchObject({
-      step: 2,
-    });
+    for (const error of ["keyRejected", "providerUnavailable", "modelUnavailable"] as const)
+      expect(viewOf(received(finished, { error }))?.screen).toMatchObject({ step: 2 });
     expect(viewOf(received(finished, { error: "folder" }))?.screen).toMatchObject({ step: 0 });
     expect(viewOf(received(finished, { error: "disk" }))?.screen).toMatchObject({ step: 3 });
   });

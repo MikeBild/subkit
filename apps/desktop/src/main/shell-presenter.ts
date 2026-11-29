@@ -36,7 +36,7 @@ export class ShellPresenter {
       settings: {
         locale: settings.locale,
         launchAtLogin: core.settings.launchAtLogin(),
-        quietHours: settings.quietHours,
+        quietHours: core.pause.quietHours(),
         notifications: settings.notifications,
         shareDiagnostics: settings.shareDiagnostics,
       },

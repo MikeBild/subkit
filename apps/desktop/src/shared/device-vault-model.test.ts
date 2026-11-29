@@ -7,6 +7,7 @@ import {
   parseDeviceVault,
   putDeviceVaultEntry,
   removeDeviceVaultEntry,
+  workspaceVaultKeys,
 } from "./device-vault-model.ts";
 
 const T1 = "2026-11-21T10:00:00.000Z";
@@ -17,6 +18,30 @@ describe("device vault model", () => {
     expect(deviceVaultKindOf("runner-key:https://a.example")).toBe("system");
     expect(deviceVaultKindOf("local-engine:master-key")).toBe("system");
     expect(deviceVaultKindOf("crm-token")).toBe("secret");
+  });
+
+  test("the report contains only key types for this server and its local workspace", () => {
+    const local = "http://127.0.0.1:45000";
+    const remote = "https://team.example";
+    let document = emptyDeviceVault();
+    for (const name of [
+      `runner-key:${local}`,
+      `runner-key:${remote}`,
+      "local-engine:master-key",
+      "local-engine:database-password",
+      "crm-token",
+    ]) {
+      document = putDeviceVaultEntry(document, name, "sealed-canary", T1);
+    }
+    const items = deviceVaultItems(document);
+    expect(workspaceVaultKeys(items, remote, local)).toEqual(["runner-key"]);
+    expect(workspaceVaultKeys(items, local, null)).toEqual(["runner-key"]);
+    expect(workspaceVaultKeys(items, "https://other.example", local)).toEqual([]);
+    expect(workspaceVaultKeys(items, local, local)).toEqual([
+      "runner-key",
+      "local-engine:database-password",
+      "local-engine:master-key",
+    ]);
   });
 
   test("the file names its schema", () => {

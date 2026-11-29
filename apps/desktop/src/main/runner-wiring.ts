@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { join } from "node:path";
 import { backoffDelay } from "@shared/backoff.ts";
 import type { DeviceCapability } from "@shared/device/protocol.ts";
+import { workspaceVaultKeys } from "../shared/device-vault-model.ts";
 import type { Locale } from "../shared/i18n.ts";
 import {
   type ComputerSnapshot,
@@ -38,6 +39,8 @@ export interface RunnerTarget {
   readonly api: WorkspaceApi;
   readonly origin: string;
   readonly profileId: string;
+  readonly installationId: string | null;
+  readonly localWorkspaceOrigin: string | null;
 }
 
 export interface RunnerWiringOptions {
@@ -136,7 +139,7 @@ export class RunnerWiring {
     if (this.revoked.has(device)) return;
     const browser = this.options.browser(runnerId);
     const capabilities = this.capabilities(browser);
-    const key = `${device}\u0000${capabilities.join(",")}\u0000${browser?.sites.length ?? 0}`;
+    const key = `${device}\u0000${target.installationId ?? ""}\u0000${target.localWorkspaceOrigin ?? ""}\u0000${capabilities.join(",")}\u0000${browser?.sites.length ?? 0}`;
     if (this.running?.key === key) return;
     await this.shutdown();
     this.running = { key, host: this.hostFor(target, runnerId, device, capabilities, browser) };
@@ -195,6 +198,12 @@ export class RunnerWiring {
       script: this.options.script,
       config: {
         server_origin: target.origin,
+        vault: target.installationId
+          ? {
+              installation_id: target.installationId,
+              keys: workspaceVaultKeys(vault.list(), target.origin, target.localWorkspaceOrigin),
+            }
+          : undefined,
         device_runner_id: runnerId,
         ledger_path: join(dir, "ledger.json"),
         runner_version: this.options.version,

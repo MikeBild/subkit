@@ -194,6 +194,7 @@ const REASON_KEYS = {
   spend_warning: "notify.reason.spend_warning",
   spend_limit_reached: "notify.reason.spend_limit_reached",
   spend_limit_unset: "notify.reason.spend_limit_unset",
+  ai_test_responses: "notify.reason.ai_test_responses",
   ai_access_missing: "notify.reason.ai_access_missing",
   model_tools_missing: "notify.reason.model_tools_missing",
   risk_critical: "notify.reason.risk_critical",

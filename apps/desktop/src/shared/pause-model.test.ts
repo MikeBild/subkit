@@ -92,8 +92,9 @@ describe("tray mute", () => {
     });
   });
 
-  test("the device's quiet hours still count", () => {
-    expect(trayMute({ ...base, quietHours })?.reason).toBe("quiet-hours");
+  test("only older servers use the device quiet hours", () => {
+    expect(trayMute({ ...base, quietHours })).toBeNull();
+    expect(trayMute({ ...base, support: "local", quietHours })?.reason).toBe("quiet-hours");
     expect(trayMute(base)).toBeNull();
   });
 

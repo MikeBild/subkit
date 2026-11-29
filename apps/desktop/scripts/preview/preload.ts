@@ -47,6 +47,7 @@ const connect: ConnectBridge = {
   openPermissionSettings: async () => {},
   restartApp: async () => {},
   localPickDataFolder: async () => {},
+  localDiscover: async () => {},
   localBegin: async () => {},
   localFinish: async () => {},
   localCancel: async () => {},

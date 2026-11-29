@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, watch } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, unwatchFile, watchFile } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -27,14 +27,15 @@ function processClient(overrides: Partial<AgentBrowserProcessOptions> = {}) {
 
 const live = () => new AbortController().signal;
 
-function appears(path: string): Promise<void> {
+function fixtureReady(path: string): Promise<void> {
   return new Promise((resolve) => {
-    if (existsSync(path)) return resolve();
-    const watcher = watch(work, () => {
-      if (!existsSync(path)) return;
-      watcher.close();
+    const check = () => {
+      if (!statSync(path, { throwIfNoEntry: false })?.size) return;
+      unwatchFile(path, check);
       resolve();
-    });
+    };
+    watchFile(path, { interval: 20 }, check);
+    check();
   });
 }
 
@@ -162,17 +163,17 @@ describe("agent-browser process", () => {
     });
     const controller = new AbortController();
     const pending = client.call("agent_browser_wait_ms", { ms: 20_000 }, controller.signal);
-    await appears(marker);
+    await fixtureReady(marker);
     const pid = Number(readFileSync(marker, "utf8"));
     const started = performance.now();
     controller.abort();
     expect(await pending).toEqual({ ok: false, code: "stopped", error: "Stopped." });
-    expect(performance.now() - started).toBeLessThan(1000);
     const gone = new Promise<void>((resolve) => {
       const check = () => (alive(pid) ? setImmediate(check) : resolve());
       check();
     });
     await gone;
+    expect(performance.now() - started).toBeLessThan(1000);
     expect(alive(pid)).toBe(false);
   });
 

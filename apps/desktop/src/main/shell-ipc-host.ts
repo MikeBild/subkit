@@ -37,6 +37,7 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
       if (device.permissions.relaunch()) core.quit();
     },
     showView: (view) => {
+      if (view === "settings") void core.pause.loadHours();
       core.state = { ...core.state, view };
       core.render();
     },

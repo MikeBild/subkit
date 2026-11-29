@@ -44,6 +44,8 @@ export interface DeviceTarget {
   api: WorkspaceApi;
   origin: string;
   profileId: string;
+  installationId: string | null;
+  localWorkspaceOrigin: string | null;
 }
 
 export interface DeviceGlueOptions {

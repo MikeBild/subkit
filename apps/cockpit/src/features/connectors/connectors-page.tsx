@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { brokerProviderNames, brokerProviderSlugs } from "@shared/broker-providers.ts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Panel, Pill } from "@ui/atoms/pill";
 import { PageSkeleton } from "@ui/atoms/skeleton";
@@ -7,8 +8,16 @@ import { EmptyState } from "@ui/molecules/empty-state";
 import { EnvChip } from "@ui/molecules/env-chip";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { StatusStrip } from "@ui/molecules/status-strip";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@ui/organisms/dialog";
 import { Bot, KeyRound, LockKeyhole, Plug, UserRound } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
 import { absolute, chatNewHref, connectorHref } from "@/app/links";
 import { subscribeLiveFrames } from "@/app/live-events";
@@ -25,12 +34,12 @@ import { Screen } from "@/components/cockpit/patterns/screen";
 import { SectionHeading } from "@/components/cockpit/patterns/section";
 import { ForbiddenState } from "@/components/failure-state";
 import { useCatalogAiCount } from "@/features/catalog";
-import { connectorSignIn, signInFailure } from "@/features/connectors/api/connector-sign-in";
+import { useBrokerSignIn } from "@/features/connectors/hooks/use-broker-sign-in";
+import { useConnectorCardActions } from "@/features/connectors/hooks/use-connector-card-actions";
 import { driverLabel } from "@/features/connectors/model/connector-labels";
 import { allPages, ChatMenu, useLegacySearch, usePageMenu } from "@/features/knowledge";
 import { CreateAction } from "@/features/workflows";
 import { humanizeCategory } from "@/features/workflows/model";
-import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { categoryCounts, sortRows } from "@/lib/list-state";
 import { plural } from "@/lib/plural";
@@ -51,7 +60,6 @@ import {
   signinStrip,
   sortCards,
   type TestOutcome,
-  testOutcome,
   usageBySlug,
 } from "./model/connectors-model";
 import { ConnectorOnboarding } from "./ui/connector-onboarding";
@@ -269,6 +277,7 @@ function ConnectorsScreen() {
                           c={c}
                           signin={signins.get(c.id)}
                           canTest={can("connector:write") || can("connector:read")}
+                          canBrokerSignIn={can("connector:oauth") && can("vault:write")}
                         />
                       </li>
                     ))}
@@ -287,39 +296,24 @@ function ConnectorsScreen() {
 function Card({
   c,
   canTest,
+  canBrokerSignIn,
   signin,
 }: {
   c: ConnectorCard;
   canTest: boolean;
+  canBrokerSignIn: boolean;
   signin?: SigninFinished | undefined;
 }) {
   const { t, dateTime } = useI18n();
   const navigate = useNavigate();
   const [tested, setTested] = useState<TestOutcome | null>(null);
+  const [brokerSignIn, setBrokerSignIn] = useState(false);
   const tone = HEALTH_TONE[c.health];
-  const test = useMutation({
-    mutationFn: () => apiCall("post", "/v1/connectors/{id}/test", { path: { id: c.id } }),
-    onSuccess: (r) => setTested(testOutcome(r, c.health)),
-    onError: () => setTested("failed"),
-  });
-  const signIn = useMutation({
-    mutationFn: async (): Promise<{ authorization_url: string } | null> => {
-      const route = connectorSignIn(
-        await apiCall("get", "/v1/connectors/{id}", { path: { id: c.id } }),
-      );
-      if (!route) return null;
-      return route.kind === "mcp"
-        ? apiCall("post", "/v1/connectors/{id}/mcp/authorize", { path: { id: c.id } })
-        : apiCall("post", "/v1/connectors/{id}/oauth/start", { path: { id: c.id } });
-    },
-    onSuccess: (r) => {
-      if (r?.authorization_url) window.location.assign(r.authorization_url);
-      else void navigate({ to: connectorHref(c.id) });
-    },
-    onError: (error) => {
-      reportFailure(signInFailure(error, t), error);
-      void navigate({ to: connectorHref(c.id) });
-    },
+  const { signIn, test } = useConnectorCardActions({
+    connector: c,
+    navigate,
+    t,
+    onTested: setTested,
   });
   return (
     <Panel className="flex h-full flex-col gap-3">
@@ -402,7 +396,123 @@ function Card({
             {t(`cn.tested.${tested}`)}
           </p>
         )}
+        {brokerProvider(c) && canBrokerSignIn ? (
+          <BrokerSignIn
+            connector={c}
+            provider={brokerProvider(c)!}
+            open={brokerSignIn}
+            onOpenChange={setBrokerSignIn}
+          />
+        ) : null}
       </div>
     </Panel>
+  );
+}
+
+type BrokerProvider = (typeof brokerProviderSlugs)[number];
+
+function brokerProvider(connector: ConnectorCard): BrokerProvider | null {
+  const candidate = `${connector.account} ${connector.name}`.toLowerCase();
+  return brokerProviderSlugs.find((provider) => candidate.includes(provider)) ?? null;
+}
+
+function BrokerSignIn({
+  connector,
+  provider,
+  open,
+  onOpenChange,
+}: {
+  connector: ConnectorCard;
+  provider: BrokerProvider;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+}) {
+  const { locale } = useI18n();
+  const service = brokerProviderNames[provider];
+  const copy =
+    locale === "de"
+      ? {
+          connect: `${service} verbinden`,
+          title: `${service} verbinden`,
+          description:
+            "Melde dich im geöffneten Fenster an. SubKit übernimmt die Verbindung danach.",
+          open: "Anmeldefenster öffnen",
+          waiting: "Warte auf die Anmeldung …",
+          retry: "Erneut versuchen",
+          close: "Schließen",
+          failed: "Die Verbindung konnte nicht abgeschlossen werden.",
+        }
+      : {
+          connect: `Connect ${service}`,
+          title: `Connect ${service}`,
+          description:
+            "Sign in in the opened window. SubKit will finish the connection afterwards.",
+          open: "Open sign-in window",
+          waiting: "Waiting for sign-in …",
+          retry: "Try again",
+          close: "Close",
+          failed: "The connection could not be completed.",
+        };
+  const completed = useCallback(() => onOpenChange(false), [onOpenChange]);
+  const { authorizationUrl, failed, isStarting, reset, retry } = useBrokerSignIn({
+    connector,
+    provider,
+    open,
+    onCompleted: completed,
+  });
+
+  const close = (next: boolean) => {
+    if (!next) {
+      reset();
+    }
+    onOpenChange(next);
+  };
+  const reopen = () => {
+    if (authorizationUrl) window.open(authorizationUrl, "_blank", "noopener,noreferrer");
+  };
+  return (
+    <>
+      <Button
+        data-testid={`connector-broker-${provider}`}
+        size="sm"
+        variant="outline"
+        className="mt-2"
+        onClick={() => onOpenChange(true)}
+      >
+        {copy.connect}
+      </Button>
+      <Dialog open={open} onOpenChange={close}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription>{failed ? copy.failed : copy.description}</DialogDescription>
+          </DialogHeader>
+          {!failed ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {isStarting || !authorizationUrl ? copy.waiting : copy.description}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              data-testid="connector-broker-close"
+              type="button"
+              variant="ghost"
+              onClick={() => close(false)}
+            >
+              {copy.close}
+            </Button>
+            {failed ? (
+              <Button data-testid="connector-broker-retry" type="button" onClick={retry}>
+                {copy.retry}
+              </Button>
+            ) : authorizationUrl ? (
+              <Button data-testid="connector-broker-open" type="button" onClick={reopen}>
+                {copy.open}
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

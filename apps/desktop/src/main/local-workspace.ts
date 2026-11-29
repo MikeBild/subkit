@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { access, constants, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { LOCAL_ENGINE_VAULT_KEYS } from "@shared/device/protocol.ts";
 import { type BrowserWindow, dialog, powerMonitor, type Session, shell } from "electron";
 import { tailLines } from "../shared/app-log.ts";
 import { BUNDLE_ENGINE_LINES, type LocalStatus } from "../shared/diagnostics.ts";
@@ -32,7 +33,6 @@ import { readJson, writeJsonAtomic } from "./store.ts";
 import type { SecretVault } from "./vault.ts";
 
 const WORKSPACE = "default";
-const VAULT_ENTRIES = ["local-engine:database-password", "local-engine:master-key"] as const;
 
 interface LocalConfig {
   folder: string | null;
@@ -70,7 +70,8 @@ function parseConfig(raw: unknown): LocalConfig {
     folder: text(item.folder),
     deviceId: text(item.deviceId) ?? randomUUID(),
     configured: item.configured === true,
-    aiConfigured: item.aiConfigured !== false,
+    aiConfigured:
+      item.aiConfigured === true || (item.aiConfigured === undefined && item.configured === true),
     modelServer: text(item.modelServer),
     origin: text(item.origin),
     moved: moved && text(moved.server) && text(moved.bundle) ? moved : null,
@@ -107,6 +108,8 @@ export class LocalWorkspaceController {
   private size: number | null = null;
   private power: PowerReport | null = null;
   private modelTools: boolean | null = null;
+  private modelServers: LocalView["modelServers"] = null;
+  private scanning: LocalLauncher | null = null;
   private recovering = false;
   private pending: LocalSignIn | null = null;
 
@@ -163,6 +166,7 @@ export class LocalWorkspaceController {
       moved,
       aiConfigured: this.config.aiConfigured,
       modelTools: this.modelTools,
+      modelServers: this.modelServers,
     };
   }
 
@@ -204,17 +208,39 @@ export class LocalWorkspaceController {
     this.changed();
   }
 
-  private secret(name: (typeof VAULT_ENTRIES)[number], create: () => string): string {
+  private secret(name: (typeof LOCAL_ENGINE_VAULT_KEYS)[number], create: () => string): string {
     const value = this.host.vault.get(name) ?? create();
     if (this.host.vault.get(name) !== value) this.host.vault.set(name, value);
     this.host.onSecret(value);
     return value;
   }
 
+  private signedLocalInstallation: string | null = null;
+
+  vaultOriginFor(installation: string | null): string | null {
+    return installation && installation === this.signedLocalInstallation
+      ? (this.launcher?.origin ?? null)
+      : null;
+  }
+
   private adopt(session: LocalEngineSession): LocalLauncher {
     this.host.onSecret(session.launchSecret);
+    this.signedLocalInstallation = null;
     this.launcher = new LocalLauncher(session, this.host.sessionFor);
+    this.modelServers = null;
+    void this.discoverModels();
     return this.launcher;
+  }
+
+  async discoverModels(): Promise<void> {
+    const launcher = this.launcher;
+    if (!launcher || this.config.configured || this.scanning === launcher) return;
+    this.scanning = launcher;
+    const servers = await launcher.discoverModels().catch(() => null);
+    if (this.scanning === launcher) this.scanning = null;
+    if (this.launcher !== launcher || this.config.configured) return;
+    this.modelServers = servers;
+    this.changed();
   }
 
   async pickFolder(): Promise<void> {
@@ -322,21 +348,39 @@ export class LocalWorkspaceController {
       deviceLabel: this.host.deviceLabel(),
       name,
     });
-    if (this.config.modelServer)
-      await this.storeAi({ kind: "model", origin: this.config.modelServer });
+    if (signed.ai) {
+      this.modelTools = signed.ai.tools;
+      this.config = { ...this.config, aiConfigured: signed.ai.configured };
+    }
+    const restoreModel = signed.ai?.restore_model;
+    if (this.config.modelServer && (!signed.ai?.provider || restoreModel !== undefined)) {
+      const restored = await this.storeAi({
+        kind: "model",
+        origin: this.config.modelServer,
+        ...(restoreModel ? { model: restoreModel } : {}),
+      });
+      this.config = {
+        ...this.config,
+        aiConfigured: restored.accepted,
+        modelServer: restored.accepted && signed.ai ? null : this.config.modelServer,
+      };
+    } else if (signed.ai) {
+      this.config = { ...this.config, modelServer: null };
+    }
     const previousOrigin = this.config.origin !== signed.origin ? this.config.origin : null;
+    if (this.launcher === launcher) this.signedLocalInstallation = signed.installationId;
     this.config = { ...this.config, origin: signed.origin };
     this.save();
     return { ...signed, previousOrigin };
   }
 
-  private async storeAi(ai: AiAccessInput): Promise<boolean> {
+  private async storeAi(ai: AiAccessInput) {
     const launcher = this.launcher;
-    if (!launcher) return false;
+    if (!launcher) throw new Error("the local engine is not running");
     if (ai.kind === "provider") this.host.onSecret(ai.key);
     const stored = await launcher.storeAi(ai);
     if (stored.accepted) this.modelTools = ai.kind === "model" ? stored.tools : null;
-    return stored.accepted;
+    return stored;
   }
 
   async finish(input: LocalFinishInput): Promise<void> {
@@ -348,8 +392,9 @@ export class LocalWorkspaceController {
       if (!starting) throw new Error("local mode is not available");
       await starting;
       this.pending ??= await this.signIn(input.name);
-      if (input.ai && !(await this.storeAi(input.ai))) {
-        this.error = "keyRejected";
+      const stored = input.ai ? await this.storeAi(input.ai) : null;
+      if (stored && !stored.accepted) {
+        this.error = stored.error;
         this.working = false;
         this.changed();
         return;
@@ -357,8 +402,8 @@ export class LocalWorkspaceController {
       this.config = {
         ...this.config,
         configured: true,
-        aiConfigured: input.ai !== null,
-        modelServer: input.ai?.kind === "model" ? input.ai.origin : null,
+        aiConfigured: input.ai !== null || this.config.aiConfigured,
+        modelServer: null,
       };
       this.save();
       this.handOver(this.pending, true);
@@ -385,6 +430,7 @@ export class LocalWorkspaceController {
     this.engine = null;
     this.starting = null;
     this.launcher = null;
+    this.modelServers = null;
     if (engine) await engine.stop().catch((error) => this.host.onError("local.stop", error));
   }
 
@@ -460,7 +506,7 @@ export class LocalWorkspaceController {
       await this.stop();
       const data = dirname(this.layout().root);
       if (existsSync(data)) await shell.trashItem(data);
-      for (const name of VAULT_ENTRIES) this.host.vault.set(name, null);
+      for (const name of LOCAL_ENGINE_VAULT_KEYS) this.host.vault.set(name, null);
       const origin = this.config.origin;
       rmSync(this.configPath, { force: true });
       this.config = parseConfig(null);

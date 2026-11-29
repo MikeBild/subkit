@@ -14,6 +14,7 @@ import {
   STEP_LABEL,
   skipInput,
   stepName,
+  withDiscoveredModels,
 } from "./local-setup-model.ts";
 
 const screen = (patch: Partial<LocalSetupModel> = {}): LocalSetupModel => ({
@@ -35,6 +36,8 @@ const KINDS: LocalErrorKind[] = [
   "permission",
   "folder",
   "keyRejected",
+  "providerUnavailable",
+  "modelUnavailable",
   "database",
   "version",
   "failed",
@@ -43,6 +46,34 @@ const KINDS: LocalErrorKind[] = [
 ];
 
 describe("the setup form", () => {
+  test("automatic selection needs a single model and preserves manual edits after late discovery", () => {
+    const form = { ...INITIAL_FORM, name: "Anna", aiKind: "model" as const };
+    const one = { origin: "http://localhost:1234", model: "small", models: ["small"] };
+    const other = { origin: "http://localhost:8000", model: "fast", models: ["fast", "precise"] };
+    expect(finishInput(withDiscoveredModels(form, [one]))?.ai).toEqual({
+      kind: "model",
+      origin: one.origin,
+      model: "small",
+    });
+    const multiple = withDiscoveredModels(form, [one, other]);
+    expect(canContinue(screen({ step: 2 }), multiple)).toBe(false);
+    expect(finishInput(multiple)).toBeNull();
+    const selected = editForm(form, { field: "origin", value: other.origin });
+    expect(finishInput(withDiscoveredModels(selected, [one, other]))).toBeNull();
+    const exact = editForm(selected, { field: "model", origin: other.origin, value: "precise" });
+    expect(finishInput(withDiscoveredModels(exact, [one, other]))?.ai).toEqual({
+      kind: "model",
+      origin: other.origin,
+      model: "precise",
+    });
+    for (const origin of ["http://localhost:11434", "http://localhost:8188", ""]) {
+      const manual = editForm(exact, { field: "origin", value: origin });
+      const displayed = withDiscoveredModels(manual, [one]);
+      expect(displayed.origin).toBe(origin);
+      expect(displayed.model).toBeUndefined();
+    }
+  });
+
   test("switching the kind of AI access drops a typed key", () => {
     const typed = editForm(INITIAL_FORM, { field: "key", value: "sk-1" });
     expect(editForm(typed, { field: "aiKind", value: "model" })).toMatchObject({
@@ -94,6 +125,9 @@ describe("the setup form", () => {
     expect(aiFieldError(INITIAL_FORM, "keyRejected")).toBe("workspace.keyError");
     const model = { ...INITIAL_FORM, aiKind: "model" as const };
     expect(aiFieldError(model, "keyRejected")).toBeNull();
+    expect(aiFieldError(model, "modelUnavailable")).toBe("workspace.modelError");
+    expect(aiFieldError(INITIAL_FORM, "modelUnavailable")).toBeNull();
+    expect(aiFieldError(INITIAL_FORM, "providerUnavailable")).toBe("workspace.providerError");
     expect(aiFieldError({ ...model, aiError: true }, null)).toBe("workspace.originError");
     expect(aiFieldError({ ...INITIAL_FORM, aiError: true }, null)).toBe("workspace.keyError");
   });
@@ -159,6 +193,14 @@ describe("copy and remedies", () => {
         { title: "workspace.err.keyRejected.title", body: "workspace.keyError", remedy: "retry" },
       ],
       [
+        "providerUnavailable",
+        { title: "workspace.provider", body: "workspace.providerError", remedy: "retry" },
+      ],
+      [
+        "modelUnavailable",
+        { title: "workspace.model", body: "workspace.modelError", remedy: "retry" },
+      ],
+      [
         "database",
         {
           title: "workspace.err.database.title",
@@ -211,6 +253,8 @@ describe("form edits change exactly their field", () => {
     expect(editForm(failed, { field: "origin", value: "o" })).toEqual({
       ...failed,
       origin: "o",
+      originEdited: true,
+      model: undefined,
       aiError: false,
     });
     expect(editForm(failed, { field: "name", value: "Anna" })).toEqual({ ...failed, name: "Anna" });
@@ -237,4 +281,14 @@ describe("setting up AI later", () => {
     expect(skipInput({ ...INITIAL_FORM, name: " Anna " })).toEqual({ name: "Anna", ai: null });
     expect(skipInput(INITIAL_FORM)).toBeNull();
   });
+});
+
+test("reports the unfinished setup phase when the previous phase completed", () => {
+  expect(errorCopy("failed", "engine")).toEqual({
+    title: "startup.engine.title",
+    body: "startup.engine.next",
+    remedy: "retry",
+  });
+  expect(errorCopy("failed", "workspace").title).toBe("workspace.err.setup.title");
+  expect(errorCopy("disk", "engine")).toEqual(errorCopy("disk"));
 });

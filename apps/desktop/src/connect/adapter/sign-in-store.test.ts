@@ -127,6 +127,7 @@ function stubBridge(
     ) as ConnectBridge["openPermissionSettings"],
     restartApp: record("restartApp") as ConnectBridge["restartApp"],
     localPickDataFolder: record("localPickDataFolder") as ConnectBridge["localPickDataFolder"],
+    localDiscover: record("localDiscover") as ConnectBridge["localDiscover"],
     localBegin: record("localBegin") as ConnectBridge["localBegin"],
     localFinish: record("localFinish") as ConnectBridge["localFinish"],
     localCancel: record("localCancel") as ConnectBridge["localCancel"],

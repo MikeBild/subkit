@@ -133,6 +133,7 @@ export class LocalWorkspaceShell {
   registerIpc(handle: IpcHandle): void {
     const local = this.controller;
     handle(CONNECT_CHANNELS.localPickDataFolder, () => local.pickFolder());
+    handle(CONNECT_CHANNELS.localDiscover, () => local.discoverModels());
     handle(CONNECT_CHANNELS.localBegin, () => void local.begin());
     handle(CONNECT_CHANNELS.localFinish, (raw) => {
       const input = parseFinishInput(raw);

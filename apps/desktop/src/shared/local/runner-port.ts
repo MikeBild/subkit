@@ -3,6 +3,7 @@ import {
   DeviceCapabilitySchema,
   DeviceOsSchema,
   DeviceStopReportSchema,
+  DeviceVaultReportSchema,
 } from "@shared/device/protocol.ts";
 import { z } from "zod";
 import { COMPUTER_OFF, ComputerSnapshotSchema } from "./computer-allowances.ts";
@@ -26,6 +27,7 @@ export type RunnerBrowserConfig = z.infer<typeof RunnerBrowserConfigSchema>;
 export const RunnerConfigSchema = z
   .object({
     server_origin: z.url(),
+    vault: DeviceVaultReportSchema.optional(),
     device_runner_id: z.string().min(1),
     ledger_path: z.string().min(1),
     runner_version: z.string().min(1),

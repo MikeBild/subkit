@@ -336,6 +336,10 @@ const MESSAGES = {
     de: "Das KI-Budget ist erreicht. Chat und Aufgaben pausieren.",
     en: "The AI budget is reached. Chat and tasks pause.",
   },
+  "notify.reason.ai_test_responses": {
+    de: "Der KI-Testmodus ist ausgewählt. Wähle in den Einstellungen deinen KI-Anbieter.",
+    en: "AI test mode is selected. Choose your AI provider in settings.",
+  },
   "notify.reason.ai_access_missing": {
     de: "Der KI-Zugang fehlt.",
     en: "The AI access is missing.",
@@ -903,7 +907,33 @@ const MESSAGES = {
     de: "Der Anbieter hat den Schlüssel nicht angenommen. Prüf ihn und versuch es noch einmal.",
     en: "The provider didn’t accept the key. Check it and try again.",
   },
+  "workspace.noServers": {
+    de: "Kein lokales Chatmodell gefunden",
+    en: "No local chat model found",
+  },
+  "workspace.installOllama": { de: "Ollama für Mac laden", en: "Download Ollama for Mac" },
+  "workspace.pullModel": {
+    de: "Öffne Ollama. Lade dann im Terminal ein kleines Chatmodell und suche erneut.",
+    en: "Open Ollama. Then download a small chat model in Terminal and search again.",
+  },
+  "workspace.scanAgain": { de: "Erneut suchen", en: "Search again" },
+  "workspace.copyFailed": {
+    de: "Markiere und kopiere den Befehl.",
+    en: "Select and copy the command.",
+  },
+  "workspace.foundServers": { de: "Gefundene Modell-Server", en: "Model servers found" },
+  "workspace.chatModel": { de: "Chatmodell", en: "Chat model" },
+  "workspace.chooseModel": { de: "Modell wählen", en: "Choose a model" },
+  "workspace.modelCount": { de: "{count} Modelle", en: "{count} models" },
   "workspace.address": { de: "Adresse", en: "Address" },
+  "workspace.modelError": {
+    de: "Der Server hat keine Chatantwort geliefert. Starte ihn mit einem Chatmodell und prüfe die Adresse.",
+    en: "The server couldn’t answer a chat request. Start it with a chat model and check the address.",
+  },
+  "workspace.providerError": {
+    de: "Der Anbieter konnte die Testanfrage nicht beantworten. Prüfe den Zugang und versuche es erneut.",
+    en: "The provider couldn’t answer the test request. Check your access and try again.",
+  },
   "workspace.originError": {
     de: "Gib die Adresse des Modell-Servers auf diesem Mac ein, etwa http://localhost:11434, ohne Pfad.",
     en: "Enter the address of the model server on this Mac, such as http://localhost:11434, without a path.",
@@ -995,13 +1025,17 @@ const MESSAGES = {
     en: "SubKit can’t write to this folder. Choose another folder. Nothing was changed.",
   },
   "workspace.err.folder.title": { de: "Ordner nicht geeignet", en: "Folder not suitable" },
+  "workspace.err.setup.title": {
+    de: "Der Arbeitsbereich konnte nicht eingerichtet werden",
+    en: "The workspace could not be set up",
+  },
   "workspace.err.failed.title": {
     de: "Lokaler Arbeitsbereich startet nicht",
     en: "Local workspace doesn’t start",
   },
   "workspace.err.failed.body": {
-    de: "Datenbank oder Engine sind nicht gestartet. Nichts wurde geändert.",
-    en: "The database or the engine didn’t start. Nothing was changed.",
+    de: "Versuche die Einrichtung erneut.",
+    en: "Try setting up the workspace again.",
   },
   "workspace.err.database.title": {
     de: "Die Datenbank startet nicht",
@@ -1079,8 +1113,8 @@ const MESSAGES = {
     en: "Model can’t call tools",
   },
   "workspace.modelTools.body": {
-    de: "Chat und Aufgaben funktionieren mit diesem Modell nicht, Workflows laufen weiter. Wähle in den Einstellungen ein Modell mit Werkzeugaufrufen oder einen Anbieter-Schlüssel.",
-    en: "Chat and tasks don’t work with this model; workflows keep running. In Settings, choose a model that calls tools or a provider key.",
+    de: "Du kannst mit diesem Modell chatten. Für Aktionen und Workflow-Entwürfe wähle in den Einstellungen ein Modell mit Werkzeugaufrufen.",
+    en: "You can chat with this model. For actions and workflow design, choose a model with tool support in Settings.",
   },
   "workspace.aiMissing.title": { de: "KI-Zugang fehlt", en: "AI access missing" },
   "workspace.aiMissing.body": {

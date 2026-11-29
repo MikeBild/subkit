@@ -6,7 +6,7 @@ import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
 
 mock.module("@/app/session", () => ({
   loginHref,
-  useSession: () => ({ permissions: ["connector:read"] }),
+  useSession: () => ({ permissions: ["connector:read", "connector:oauth", "vault:write"] }),
   useSessionUpdate: () => () => {},
 }));
 const { ConnectorsPage } = await import("./index");
@@ -45,6 +45,7 @@ test("a connector that needs sign-in shows the re-sign-in notice first; healthy 
     );
     expect(markup.indexOf("HubSpot")).toBeLessThan(markup.indexOf("Gmail"));
     expect(markup).toContain("Neu anmelden");
+    expect(markup).toContain('data-testid="connector-broker-hubspot"');
     expect(markup).toContain("Echtbetrieb");
     expect(markup).toContain('data-testid="cn-test"');
     expect(markup).toContain('data-testid="kn-search"');

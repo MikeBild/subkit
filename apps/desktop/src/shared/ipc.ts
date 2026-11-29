@@ -1,4 +1,5 @@
 import type { FolderAccess } from "@shared/device/boundary.ts";
+import type { DiscoveredModelServer } from "@shared/local-model-server.ts";
 import type { DesktopDiagnostics } from "./diagnostics.ts";
 import type { Locale, LocaleSetting, MessageKey } from "./i18n.ts";
 import type { InviteCheck } from "./invite-link.ts";
@@ -43,6 +44,7 @@ export const CONNECT_CHANNELS = {
   restartApp: "connect:restart-app",
   localPickDataFolder: "connect:local-pick-data-folder",
   localBegin: "connect:local-begin",
+  localDiscover: "connect:local-discover",
   localFinish: "connect:local-finish",
   localCancel: "connect:local-cancel",
   localOpen: "connect:local-open",
@@ -166,6 +168,7 @@ export interface LocalView {
   moved: LocalMoved | null;
   aiConfigured: boolean;
   modelTools: boolean | null;
+  modelServers: DiscoveredModelServer[] | null;
 }
 
 export const LOCAL_UNAVAILABLE: LocalView = {
@@ -183,6 +186,7 @@ export const LOCAL_UNAVAILABLE: LocalView = {
   moved: null,
   aiConfigured: false,
   modelTools: null,
+  modelServers: null,
 };
 
 export interface LocalFinishInput {
@@ -281,6 +285,7 @@ export interface ConnectBridge {
   restartApp(): Promise<void>;
   localPickDataFolder(): Promise<void>;
   localBegin(): Promise<void>;
+  localDiscover(): Promise<void>;
   localFinish(input: LocalFinishInput): Promise<void>;
   localCancel(): Promise<void>;
   localOpen(): Promise<void>;

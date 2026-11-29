@@ -2,8 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   CAPTURE_WINDOW,
   COCKPIT_WINDOW,
+  CONNECT_WINDOW,
   captureBounds,
+  initialConnectWindowSize,
   initialWindowSize,
+  minimumConnectWindowSize,
   overlayBounds,
   PILL_WINDOW,
   pillBounds,
@@ -20,6 +23,25 @@ describe("app window frame", () => {
     expect(initialWindowSize({ width: 600, height: 400 })).toEqual({
       width: COCKPIT_WINDOW.minWidth,
       height: COCKPIT_WINDOW.minHeight,
+    });
+  });
+
+  test("gives the connection flow room for its final result without exceeding the display", () => {
+    expect(initialConnectWindowSize({ width: 1512, height: 957 })).toEqual({
+      width: CONNECT_WINDOW.width,
+      height: CONNECT_WINDOW.height,
+    });
+    expect(initialConnectWindowSize({ width: 480, height: 640 })).toEqual({
+      width: 480,
+      height: 640,
+    });
+    expect(minimumConnectWindowSize({ width: 480, height: 640 })).toEqual({
+      minWidth: 420,
+      minHeight: CONNECT_WINDOW.minHeight,
+    });
+    expect(minimumConnectWindowSize({ width: 360, height: 500 })).toEqual({
+      minWidth: 360,
+      minHeight: 500,
     });
   });
 

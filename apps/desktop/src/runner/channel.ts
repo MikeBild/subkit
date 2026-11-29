@@ -7,7 +7,7 @@ import {
   type DeviceStopReport,
   type Heartbeat,
 } from "@shared/device/protocol.ts";
-import { RUNNER_ROUTES } from "@shared/device/runner-wire.ts";
+import { RUNNER_ROUTES, RUNNER_VAULT_HEADER } from "@shared/device/runner-wire.ts";
 import {
   RUNNER_UPLOAD_ROUTES,
   type UploadCommit,
@@ -59,6 +59,7 @@ export interface HttpChannelOptions {
 
 export function createHttpChannel(options: HttpChannelOptions): RunnerChannel {
   let token: RunnerToken | null = null;
+  let supportsVaultReport = false;
   const nonce = options.nonce ?? (() => randomBytes(16).toString("base64url"));
   const url = (path: string) => new URL(path, options.origin).toString();
 
@@ -78,6 +79,7 @@ export function createHttpChannel(options: HttpChannelOptions): RunnerChannel {
       redirect: "error",
     });
     if (!response.ok) throw new ChannelError(response.status, "The runner token was refused.");
+    supportsVaultReport = response.headers.get(RUNNER_VAULT_HEADER) === "1";
     token = TokenResponseSchema.parse(await response.json());
     return token.access_token;
   };
@@ -124,7 +126,13 @@ export function createHttpChannel(options: HttpChannelOptions): RunnerChannel {
   };
 
   return {
-    heartbeat: (body) => expectOk(RUNNER_ROUTES.heartbeat, body),
+    async heartbeat({ vault, ...body }) {
+      await accessToken();
+      await expectOk(
+        RUNNER_ROUTES.heartbeat,
+        supportsVaultReport && vault ? { ...body, vault } : body,
+      );
+    },
     reportStop: (report) => expectOk(RUNNER_ROUTES.stop, report),
     async claim(commandId) {
       const response = await send("POST", RUNNER_ROUTES.claim(commandId), null);

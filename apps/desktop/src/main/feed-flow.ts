@@ -74,6 +74,7 @@ export class FeedFlow {
   stop(): void {
     this.feed?.stop();
     this.feed = null;
+    this.core.pause.reset();
   }
 
   refresh(): void {
@@ -112,6 +113,7 @@ export class FeedFlow {
     const change = model.connectionChanged(this.core.state, next);
     if (change.cameOnline) {
       void this.core.pause.load();
+      void this.core.pause.loadHours();
       void this.checkCompatibility();
     }
     this.core.state = change.session;

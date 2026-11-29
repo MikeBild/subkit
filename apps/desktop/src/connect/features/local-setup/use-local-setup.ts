@@ -8,6 +8,7 @@ import {
   INITIAL_FORM,
   type SetupForm,
   skipInput,
+  withDiscoveredModels,
 } from "./local-setup-model.ts";
 
 export interface LocalSetupActions {
@@ -23,10 +24,11 @@ export interface LocalSetupActions {
 }
 
 export function useLocalSetup(): { s: LocalSetupModel; form: SetupForm; a: LocalSetupActions } {
-  const { view, dispatch } = useSignIn();
-  const [form, setForm] = useState<SetupForm>(INITIAL_FORM);
+  const { view, main, dispatch } = useSignIn();
+  const [draft, setForm] = useState<SetupForm>(INITIAL_FORM);
   if (view?.screen.kind !== "local") throw new Error("LocalSetup needs the local step");
   const s = view.screen;
+  const form = withDiscoveredModels(draft, main?.local.modelServers ?? []);
   const edit = (change: FormChange) => setForm((current) => editForm(current, change));
   return {
     s,

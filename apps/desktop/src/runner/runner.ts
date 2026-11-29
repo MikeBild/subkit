@@ -207,6 +207,7 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
     return {
       generation,
       runner_version: config.runner_version,
+      vault: config.vault,
       os: config.os,
       capabilities: config.capabilities,
       personal: personalCapabilities(config.capabilities, files.personal_enabled),

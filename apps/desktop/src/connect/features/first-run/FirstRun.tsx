@@ -189,7 +189,7 @@ export function WorkspaceChoice() {
             data-testid={`first-run-workspace-${workspace.tenantId}`}
             variant={choice === workspace.tenantId ? "secondary" : "outline"}
             aria-pressed={choice === workspace.tenantId}
-            className="h-auto w-full justify-start whitespace-normal p-4 text-left"
+            size="choice"
             onClick={() => setChoice(workspace.tenantId)}
           >
             <Building2 className="size-5 shrink-0" aria-hidden />

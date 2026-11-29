@@ -62,7 +62,17 @@ export class Shell implements ShellCore {
     target: () => {
       const profile = activeProfile(this.store.data);
       const api = this.sessions.workspaceApi();
-      return api && profile ? { api, origin: profile.serverOrigin, profileId: profile.id } : null;
+      return api && profile
+        ? {
+            api,
+            origin: profile.serverOrigin,
+            profileId: profile.id,
+            installationId: profile.installationId,
+            localWorkspaceOrigin: this.localWorkspace.controller.vaultOriginFor(
+              profile.installationId,
+            ),
+          }
+        : null;
     },
     render: () => this.render(),
     showPermissions: () => this.showConnect("permissions"),
@@ -100,6 +110,7 @@ export class Shell implements ShellCore {
     dialogParent: () => this.windows.all().find((window) => window.isVisible()) ?? null,
   });
   readonly settings = new SettingsFlow({
+    changeHours: (hours) => this.pause.changeHours(hours),
     data: () => this.store.data,
     update: (change) => this.store.update(change),
     locale: () => this.locale(),
@@ -208,6 +219,7 @@ export class Shell implements ShellCore {
   }
 
   showConnect(view: ConnectView): void {
+    if (view === "settings") void this.pause.loadHours();
     this.state = model.connectShown(this.state, view);
     this.revealConnect();
   }

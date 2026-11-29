@@ -46,6 +46,7 @@ const bridge: ConnectBridge = {
     ipcRenderer.invoke(CONNECT_CHANNELS.openPermissionSettings, String(key)),
   restartApp: () => ipcRenderer.invoke(CONNECT_CHANNELS.restartApp),
   localPickDataFolder: () => ipcRenderer.invoke(CONNECT_CHANNELS.localPickDataFolder),
+  localDiscover: () => ipcRenderer.invoke(CONNECT_CHANNELS.localDiscover),
   localBegin: () => ipcRenderer.invoke(CONNECT_CHANNELS.localBegin),
   localFinish: (input) => ipcRenderer.invoke(CONNECT_CHANNELS.localFinish, input),
   localCancel: () => ipcRenderer.invoke(CONNECT_CHANNELS.localCancel),

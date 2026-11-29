@@ -75,6 +75,7 @@ export type Command =
   | { type: "LocalNext" }
   | { type: "LocalBack" }
   | { type: "LocalFinish"; input: LocalFinishInput }
+  | { type: "LocalDiscover" }
   | { type: "LocalRetry" }
   | { type: "LocalOpen" }
   | { type: "LocalBackup" }
@@ -140,6 +141,7 @@ export type Effect =
   | { kind: "openPermissionSettings"; key: PermissionKey }
   | { kind: "restartApp" }
   | { kind: "localPickDataFolder" }
+  | { kind: "localDiscover" }
   | { kind: "localBegin" }
   | { kind: "localFinish"; input: LocalFinishInput }
   | { kind: "localCancel" }
@@ -412,6 +414,7 @@ type LocalCommand = Extract<
       | "LocalNext"
       | "LocalBack"
       | "LocalFinish"
+      | "LocalDiscover"
       | "LocalRetry"
       | "LocalOpen"
       | "LocalBackup"
@@ -449,6 +452,8 @@ export function decideLocal(state: SignInState, command: LocalCommand): Decision
       return local?.step === 2
         ? stepTo(LAST_SETUP_STEP, { kind: "localFinish", input: command.input })
         : NOTHING;
+    case "LocalDiscover":
+      return local?.step === 2 ? only({ kind: "localDiscover" }) : NOTHING;
     case "LocalRetry":
       return local?.error ? only({ kind: "localBegin" }) : NOTHING;
     case "LocalOpen":

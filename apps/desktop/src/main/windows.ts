@@ -1,9 +1,16 @@
 import { join } from "node:path";
+import { OLLAMA_PRESET } from "@shared/llm-providers.ts";
 import { app, BrowserWindow, nativeImage, nativeTheme, screen } from "electron";
 import { CONNECT_URL, isConnectUrl } from "../shared/app-url.ts";
 import type { Profile } from "../shared/profiles.ts";
 import { decideNavigation } from "../shared/server-address.ts";
-import { COCKPIT_WINDOW, initialWindowSize, windowBackground } from "../shared/window-frame.ts";
+import {
+  COCKPIT_WINDOW,
+  initialConnectWindowSize,
+  initialWindowSize,
+  minimumConnectWindowSize,
+  windowBackground,
+} from "../shared/window-frame.ts";
 import { appLog } from "./app-log.ts";
 import { guardWebContents, securePreferences } from "./hardening.ts";
 
@@ -29,11 +36,10 @@ export function partitionFor(profileId: string): string {
 }
 
 export function createConnectWindow(): BrowserWindow {
+  const workArea = screen.getPrimaryDisplay().workAreaSize;
   const window = new BrowserWindow({
-    width: 520,
-    height: 720,
-    minWidth: 420,
-    minHeight: 560,
+    ...initialConnectWindowSize(workArea),
+    ...minimumConnectWindowSize(workArea),
     show: false,
     title: app.name,
     icon: PATHS.icon,
@@ -42,7 +48,10 @@ export function createConnectWindow(): BrowserWindow {
     maximizable: false,
     webPreferences: securePreferences(PATHS.connectPreload, CONNECT_PARTITION),
   });
-  guardWebContents(window.webContents, (url) => (isConnectUrl(url) ? "allow" : "deny"));
+  guardWebContents(window.webContents, (url) => {
+    if (isConnectUrl(url)) return "allow";
+    return url === OLLAMA_PRESET.macDownload ? "external" : "deny";
+  });
   appLog.info("window.connect.created");
   window.webContents.on("did-fail-load", (_event, code, description, _url, isMainFrame) => {
     if (isMainFrame && code !== -3)

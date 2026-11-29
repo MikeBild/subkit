@@ -1,4 +1,5 @@
 export const COCKPIT_WINDOW = { width: 1280, height: 800, minWidth: 880, minHeight: 600 };
+export const CONNECT_WINDOW = { width: 520, height: 800, minWidth: 420, minHeight: 560 };
 
 export const WINDOW_BACKGROUND = { light: "#ffffff", dark: "#020618" };
 
@@ -13,6 +14,26 @@ export function initialWindowSize(workArea: { width: number; height: number }): 
   return {
     width: Math.max(COCKPIT_WINDOW.minWidth, Math.min(COCKPIT_WINDOW.width, workArea.width)),
     height: Math.max(COCKPIT_WINDOW.minHeight, Math.min(COCKPIT_WINDOW.height, workArea.height)),
+  };
+}
+
+export function initialConnectWindowSize(workArea: { width: number; height: number }): {
+  width: number;
+  height: number;
+} {
+  return {
+    width: Math.min(CONNECT_WINDOW.width, workArea.width),
+    height: Math.min(CONNECT_WINDOW.height, workArea.height),
+  };
+}
+
+export function minimumConnectWindowSize(workArea: { width: number; height: number }): {
+  minWidth: number;
+  minHeight: number;
+} {
+  return {
+    minWidth: Math.min(CONNECT_WINDOW.minWidth, workArea.width),
+    minHeight: Math.min(CONNECT_WINDOW.minHeight, workArea.height),
   };
 }
 

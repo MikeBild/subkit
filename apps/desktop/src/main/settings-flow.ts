@@ -10,6 +10,7 @@ import { showNotification } from "./notify.ts";
 export interface SettingsFlowOptions {
   data: () => StoreData;
   update: (change: (data: StoreData) => StoreData) => void;
+  changeHours: (hours: Settings["quietHours"]) => boolean;
   locale: () => Locale;
   updateState: () => UpdateState;
   completed: (step: OnboardingStep) => void;
@@ -46,6 +47,8 @@ export class SettingsFlow {
 
   change(input: Record<string, unknown>): void {
     const merged = parseSettings({ ...this.settings(), ...input });
+    if (input.quietHours !== undefined && this.options.changeHours(merged.quietHours))
+      merged.quietHours = this.settings().quietHours;
     const launch = merged.launchAtLogin !== this.settings().launchAtLogin;
     this.patch({ ...merged, pauseUntil: this.settings().pauseUntil });
     if (launch) this.setLaunch(merged.launchAtLogin);

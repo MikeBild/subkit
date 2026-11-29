@@ -56,6 +56,7 @@ export function freshHeld(held: Held | null, now: number): Held | null {
 
 export interface PauseInputs {
   support: PauseSupport;
+  scheduleSupport?: PauseSupport;
   server: NotificationPauseBody | null;
   held: Held | null;
   quietHours: QuietHours;
@@ -65,15 +66,20 @@ export interface PauseInputs {
 
 export function trayMute(input: PauseInputs): Mute | null {
   const now = new Date(input.now);
-  if (input.support !== "server")
-    return currentMute({ quietHours: input.quietHours, pauseUntil: input.localPauseUntil }, now);
-  const pause = pauseState(input.server, input.now);
+  const pause = pauseState(input.support === "server" ? input.server : null, input.now);
   if (pause.kind === "until") return { reason: "paused", until: new Date(pause.until) };
   if (pause.kind === "until_resumed") return { reason: "paused", until: null };
+  const localPause = input.support === "server" ? null : input.localPauseUntil;
+  if (localPause !== null && localPause > input.now)
+    return { reason: "paused", until: new Date(localPause) };
+  const scheduleSupport =
+    input.scheduleSupport === "unknown" ? input.support : (input.scheduleSupport ?? input.support);
+  if (scheduleSupport !== "server")
+    return currentMute({ quietHours: input.quietHours, pauseUntil: null }, now);
   const held = freshHeld(input.held, input.now);
   if (held?.by === "schedule")
     return { reason: "quiet-hours", until: held.until === null ? null : new Date(held.until) };
-  return currentMute({ quietHours: input.quietHours, pauseUntil: null }, now);
+  return null;
 }
 
 export type PauseRequest =

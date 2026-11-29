@@ -1,3 +1,6 @@
+import { DEVICE_VAULT_KEYS, type DeviceVaultKey } from "@shared/device/protocol.ts";
+import { runnerKeyName } from "./local/enrollment-model.ts";
+
 export const DEVICE_VAULT_SCHEMA = "subkit-device-vault.v1";
 
 export type DeviceVaultKind = "system" | "secret";
@@ -95,4 +98,17 @@ export function deviceVaultItems(document: DeviceVaultDocument): DeviceVaultItem
       removable: entry.kind === "secret",
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function workspaceVaultKeys(
+  items: readonly DeviceVaultItemView[],
+  origin: string,
+  localWorkspaceOrigin: string | null,
+): DeviceVaultKey[] {
+  const names = new Set(items.filter((item) => item.kind === "system").map((item) => item.name));
+  return DEVICE_VAULT_KEYS.filter((key) =>
+    key === "runner-key"
+      ? names.has(runnerKeyName(origin))
+      : origin === localWorkspaceOrigin && names.has(key),
+  );
 }

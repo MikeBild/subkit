@@ -12,7 +12,7 @@
     "build": "bun run scripts/build.ts",
     "dev": "bun run scripts/build.ts && electron .",
     "start": "electron .",
-    "test": "bun test src",
+    "test": "bun test --isolate src",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "package": "bun run scripts/package.ts",
     "notices": "bun run scripts/notices.ts"

@@ -16,7 +16,9 @@ import {
 import { SettingsRow } from "@ui/molecules/settings-row";
 import { StepFooter } from "@ui/molecules/step-footer";
 import { Building2, Cpu, Database, Folder, KeyRound, Server, User } from "lucide-react";
+import { isAiSetupError } from "../../../shared/local/local-workspace-model.ts";
 import { useSignIn } from "../../adapter/index.ts";
+import { LocalModelOptions } from "./LocalModelOptions.tsx";
 import {
   type AiKind,
   aiFieldError,
@@ -42,7 +44,9 @@ export function LocalSetup() {
   const { main, t, dispatch } = useSignIn();
   const current = stepName(s.step);
   const fieldError = aiFieldError(form, s.error);
-  const copy = s.error && s.error !== "keyRejected" ? errorCopy(s.error) : null;
+  const unfinishedPhase =
+    s.step === 3 ? s.rows.find((row) => row.state !== "done")?.phase : undefined;
+  const copy = s.error && !isAiSetupError(s.error) ? errorCopy(s.error, unfinishedPhase) : null;
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
@@ -151,6 +155,7 @@ export function LocalSetup() {
               </div>
             ) : (
               <div>
+                <LocalModelOptions form={form} edit={a.edit} />
                 <Label htmlFor="local-origin">{t("workspace.address")}</Label>
                 <Input
                   data-testid="local-origin"

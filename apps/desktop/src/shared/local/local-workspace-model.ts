@@ -1,4 +1,5 @@
-import { loopbackModelOrigin } from "@shared/local-model-server.ts";
+import { WORKSPACE_AI_PROVIDERS, type WorkspaceAiProvider } from "@shared/llm-providers.ts";
+import { ConnectionModelId, loopbackModelOrigin } from "@shared/local-model-server.ts";
 import { localBundle, platformCapabilities } from "../platform-capabilities.ts";
 import { normalizeServerAddress } from "../server-address.ts";
 import type { BackupReason, SupervisorPhase } from "./supervisor-model.ts";
@@ -10,12 +11,18 @@ export const LAST_SETUP_STEP = LOCAL_SETUP_STEPS.length - 1;
 export const SETUP_PHASES = ["database", "engine", "workspace"] as const;
 export type SetupPhase = (typeof SETUP_PHASES)[number];
 
+export type AiSetupError = "keyRejected" | "modelUnavailable" | "providerUnavailable";
+
+export function isAiSetupError(error: LocalErrorKind | null): error is AiSetupError {
+  return error === "keyRejected" || error === "modelUnavailable" || error === "providerUnavailable";
+}
+
 export type LocalErrorKind =
   | "port"
   | "disk"
   | "permission"
   | "folder"
-  | "keyRejected"
+  | AiSetupError
   | "database"
   | "version"
   | "failed"
@@ -79,10 +86,10 @@ export function classifyLocalFailure(reason: string): LocalErrorKind {
 
 export type AiAccessInput =
   | { kind: "provider"; provider: AiProvider; key: string }
-  | { kind: "model"; origin: string };
+  | { kind: "model"; origin: string; model?: string };
 
-export const AI_PROVIDERS = ["anthropic", "openai", "gemini"] as const;
-export type AiProvider = (typeof AI_PROVIDERS)[number];
+export const AI_PROVIDERS = WORKSPACE_AI_PROVIDERS;
+export type AiProvider = WorkspaceAiProvider;
 
 export const OWNER_NAME_MAX = 120;
 
@@ -99,6 +106,7 @@ export function parseFinishInput(raw: unknown): { name: string; ai: AiAccessInpu
     provider?: unknown;
     key?: unknown;
     origin?: unknown;
+    model?: unknown;
   };
   const name = ownerName(String(input.name ?? ""));
   if (!name) return null;
@@ -112,7 +120,9 @@ export function parseFinishInput(raw: unknown): { name: string; ai: AiAccessInpu
   }
   if (ai.kind !== "model") return null;
   const origin = loopbackModelOrigin(String(ai.origin));
-  return origin ? { name, ai: { kind: "model", origin } } : null;
+  const model = ConnectionModelId.optional().safeParse(ai.model);
+  if (!origin || !model.success) return null;
+  return { name, ai: { kind: "model", origin, ...(model.data ? { model: model.data } : {}) } };
 }
 
 export interface BackupRow {

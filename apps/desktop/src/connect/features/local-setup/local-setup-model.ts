@@ -1,4 +1,5 @@
-import { loopbackModelOrigin } from "../../../../../../packages/shared/src/local-model-server.ts";
+import { OLLAMA_PRESET } from "@shared/llm-providers.ts";
+import { type DiscoveredModelServer, loopbackModelOrigin } from "@shared/local-model-server.ts";
 import type { MessageKey } from "../../../shared/i18n.ts";
 import type { LocalFinishInput } from "../../../shared/ipc.ts";
 import {
@@ -19,10 +20,12 @@ export interface SetupForm {
   provider: AiProvider;
   key: string;
   origin: string;
+  originEdited: boolean;
+  model?: string | undefined;
   aiError: boolean;
 }
 
-export const DEFAULT_MODEL_SERVER = "http://localhost:11434";
+export const DEFAULT_MODEL_SERVER = OLLAMA_PRESET.defaultBaseUrl;
 
 export const INITIAL_FORM: SetupForm = {
   name: "",
@@ -30,6 +33,7 @@ export const INITIAL_FORM: SetupForm = {
   provider: "anthropic",
   key: "",
   origin: DEFAULT_MODEL_SERVER,
+  originEdited: false,
   aiError: false,
 };
 
@@ -39,6 +43,7 @@ export type FormChange =
   | { field: "provider"; value: AiProvider }
   | { field: "key"; value: string }
   | { field: "origin"; value: string }
+  | { field: "model"; origin: string; value: string }
   | { field: "aiError"; value: boolean };
 
 export function editForm(form: SetupForm, change: FormChange): SetupForm {
@@ -54,10 +59,34 @@ export function editForm(form: SetupForm, change: FormChange): SetupForm {
     case "key":
       return { ...form, key: change.value, aiError: false };
     case "origin":
-      return { ...form, origin: change.value, aiError: false };
+      return {
+        ...form,
+        origin: change.value,
+        originEdited: true,
+        model: undefined,
+        aiError: false,
+      };
+    case "model":
+      return {
+        ...form,
+        origin: change.origin,
+        originEdited: true,
+        model: change.value,
+        aiError: false,
+      };
     case "aiError":
       return { ...form, aiError: change.value };
   }
+}
+
+export function withDiscoveredModels(form: SetupForm, servers: DiscoveredModelServer[]): SetupForm {
+  const first = servers[0];
+  if (form.aiKind !== "model" || !first) return form;
+  const suggestion = servers.length === 1 ? first.origin : "";
+  const origin = form.originEdited ? form.origin : suggestion;
+  const available = servers.find((server) => server.origin === loopbackModelOrigin(origin))?.models;
+  const model = form.model ?? (available && (available.length === 1 ? available[0] : ""));
+  return { ...form, origin, model };
 }
 
 export function stepName(step: number): LocalSetupStep {
@@ -72,7 +101,8 @@ export function finishInput(form: SetupForm): LocalFinishInput | null {
     return key ? { name, ai: { kind: "provider", provider: form.provider, key } } : null;
   }
   const origin = loopbackModelOrigin(form.origin);
-  return origin ? { name, ai: { kind: "model", origin } } : null;
+  if (!origin || form.model === "") return null;
+  return { name, ai: { kind: "model", origin, ...(form.model ? { model: form.model } : {}) } };
 }
 
 export function skipInput(form: SetupForm): LocalFinishInput | null {
@@ -87,7 +117,9 @@ export function canContinue(screen: LocalSetupModel, form: SetupForm): boolean {
     case 1:
       return ownerName(form.name) !== null;
     case 2:
-      return form.aiKind === "provider" ? form.key.trim() !== "" : form.origin.trim() !== "";
+      return form.aiKind === "provider"
+        ? form.key.trim() !== ""
+        : form.origin.trim() !== "" && form.model !== "";
     default:
       return screen.done && screen.error === null;
   }
@@ -95,6 +127,9 @@ export function canContinue(screen: LocalSetupModel, form: SetupForm): boolean {
 
 export function aiFieldError(form: SetupForm, error: LocalErrorKind | null): MessageKey | null {
   if (form.aiKind === "provider" && error === "keyRejected") return "workspace.keyError";
+  if (form.aiKind === "model" && error === "modelUnavailable") return "workspace.modelError";
+  if (form.aiKind === "provider" && error === "providerUnavailable")
+    return "workspace.providerError";
   if (!form.aiError) return null;
   return form.aiKind === "provider" ? "workspace.keyError" : "workspace.originError";
 }
@@ -107,7 +142,7 @@ export interface ErrorCopy {
   remedy: SetupRemedy;
 }
 
-export function errorCopy(kind: LocalErrorKind): ErrorCopy {
+export function errorCopy(kind: LocalErrorKind, phase?: SetupPhase): ErrorCopy {
   switch (kind) {
     case "port":
       return { title: "workspace.err.port.title", body: "workspace.err.port.body", remedy: "port" };
@@ -129,6 +164,10 @@ export function errorCopy(kind: LocalErrorKind): ErrorCopy {
         body: "workspace.folderError",
         remedy: "folder",
       };
+    case "modelUnavailable":
+      return { title: "workspace.model", body: "workspace.modelError", remedy: "retry" };
+    case "providerUnavailable":
+      return { title: "workspace.provider", body: "workspace.providerError", remedy: "retry" };
     case "keyRejected":
       return {
         title: "workspace.err.keyRejected.title",
@@ -160,6 +199,10 @@ export function errorCopy(kind: LocalErrorKind): ErrorCopy {
         remedy: "retry",
       };
     case "failed":
+      if (phase === "engine")
+        return { title: "startup.engine.title", body: "startup.engine.next", remedy: "retry" };
+      if (phase === "workspace")
+        return { title: "workspace.err.setup.title", body: null, remedy: "retry" };
       return {
         title: "workspace.err.failed.title",
         body: "workspace.err.failed.body",
@@ -174,6 +217,8 @@ export const ERROR_CODES: Record<LocalErrorKind, string> = {
   permission: "local_permission_denied",
   folder: "local_folder_refused",
   keyRejected: "llm_key_rejected",
+  modelUnavailable: "llm_model_unavailable",
+  providerUnavailable: "llm_provider_unavailable",
   database: "local_database_failed",
   version: "local_version_newer",
   failed: "local_start_failed",

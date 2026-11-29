@@ -100,6 +100,9 @@ export function createSignInStore(bridge: ConnectBridge, options: StoreOptions =
       case "localPickDataFolder":
         void bridge.localPickDataFolder();
         return;
+      case "localDiscover":
+        void bridge.localDiscover();
+        return;
       case "localBegin":
         void bridge.localBegin();
         return;

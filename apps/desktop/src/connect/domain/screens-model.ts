@@ -7,6 +7,7 @@ import type {
   ProfileSummary,
 } from "../../shared/ipc.ts";
 import {
+  isAiSetupError,
   LAST_SETUP_STEP,
   type LocalErrorKind,
   type PhaseRow,
@@ -435,7 +436,7 @@ export function forcedStep(state: ConnectState, ui: FlowUi): FlowUi {
   if (ui.step !== "local") return ui;
   const { error } = state.local;
   if (error === "folder" && ui.localStep > 0) return { ...ui, localStep: 0 };
-  if (error === "keyRejected" && ui.localStep > 2) return { ...ui, localStep: 2 };
+  if (isAiSetupError(error) && ui.localStep > 2) return { ...ui, localStep: 2 };
   return ui;
 }
 
