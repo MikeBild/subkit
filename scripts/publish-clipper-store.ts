@@ -169,15 +169,25 @@ function describeStatus(
     "submitted",
   );
   if (submitted) return "submitted";
-  const published = checkedRevision(
-    status.publishedItemRevisionStatus,
-    expectedVersion,
-    "published",
-  );
-  if (published) return "published";
   const upload = uploadState(status.lastAsyncUploadState);
+  const published = status.publishedItemRevisionStatus;
+  if (published && distributionVersions(published).includes(expectedVersion)) {
+    const state = checkedRevision(published, expectedVersion, "published");
+    if (state) return "published";
+  }
   if (upload === "SUCCEEDED") return "ready";
+  if (published) {
+    throw new Error(
+      `Chrome Web Store published revision does not contain ${expectedVersion}: ${revisionDescription(published)}`,
+    );
+  }
   throw new Error(`Chrome Web Store has no ready upload for ${expectedVersion} (${upload})`);
+}
+
+function logStatus(deps: PublishDeps, status: StoreStatus): void {
+  deps.log(
+    `Chrome Web Store: upload ${uploadState(status.lastAsyncUploadState)}; submitted ${revisionDescription(status.submittedItemRevisionStatus)}; published ${revisionDescription(status.publishedItemRevisionStatus)}`,
+  );
 }
 
 export async function publishToStore(
@@ -216,7 +226,9 @@ export async function submitExistingUpload(
 ): Promise<void> {
   const urls = storeUrls(credentials);
   const token = await accessToken(credentials, deps, urls);
-  const before = describeStatus(await fetchStatus(credentials, deps, token), expectedVersion);
+  const beforeStatus = await fetchStatus(credentials, deps, token);
+  logStatus(deps, beforeStatus);
+  const before = describeStatus(beforeStatus, expectedVersion);
   if (before !== "ready") {
     deps.log(`Chrome Web Store: ${before} ${expectedVersion}`);
     return;
@@ -229,7 +241,9 @@ export async function submitExistingUpload(
     "publish",
   );
   deps.log("Chrome Web Store: submitted for review");
-  const after = describeStatus(await fetchStatus(credentials, deps, token), expectedVersion);
+  const afterStatus = await fetchStatus(credentials, deps, token);
+  logStatus(deps, afterStatus);
+  const after = describeStatus(afterStatus, expectedVersion);
   if (after === "ready")
     throw new Error(`Chrome Web Store did not create a submission for ${expectedVersion}`);
   deps.log(`Chrome Web Store: ${after} ${expectedVersion}`);
@@ -241,10 +255,9 @@ export async function inspectExistingUpload(
   expectedVersion: string,
 ): Promise<void> {
   const urls = storeUrls(credentials);
-  const state = describeStatus(
-    await fetchStatus(credentials, deps, await accessToken(credentials, deps, urls)),
-    expectedVersion,
-  );
+  const status = await fetchStatus(credentials, deps, await accessToken(credentials, deps, urls));
+  logStatus(deps, status);
+  const state = describeStatus(status, expectedVersion);
   deps.log(`Chrome Web Store: ${state} ${expectedVersion}`);
 }
 

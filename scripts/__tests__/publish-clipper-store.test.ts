@@ -174,7 +174,10 @@ describe("publishToStore", () => {
     ]);
     await inspectExistingUpload(credentials, run.deps, "14.0.0");
     expect(run.calls).toHaveLength(2);
-    expect(run.logs).toEqual(["Chrome Web Store: submitted 14.0.0"]);
+    expect(run.logs).toEqual([
+      "Chrome Web Store: upload UNKNOWN; submitted PENDING_REVIEW (14.0.0); published UNKNOWN (no package version)",
+      "Chrome Web Store: submitted 14.0.0",
+    ]);
   });
 
   test("submits a trusted ready upload and verifies the expected submitted revision", async () => {
@@ -195,8 +198,31 @@ describe("publishToStore", () => {
     await submitExistingUpload(credentials, run.deps, "14.0.0");
     expect(run.calls.map((call) => call.method)).toEqual(["POST", "GET", "POST", "GET"]);
     expect(run.logs).toEqual([
+      "Chrome Web Store: upload SUCCEEDED; submitted UNKNOWN (no package version); published UNKNOWN (no package version)",
       "Chrome Web Store: submitted for review",
+      "Chrome Web Store: upload UNKNOWN; submitted PENDING_REVIEW (14.0.0); published UNKNOWN (no package version)",
       "Chrome Web Store: submitted 14.0.0",
+    ]);
+  });
+
+  test("treats a successful new upload as ready beside an older published revision", async () => {
+    const run = store([
+      [200, { access_token: "token" }],
+      [
+        200,
+        {
+          lastAsyncUploadState: "SUCCEEDED",
+          publishedItemRevisionStatus: {
+            state: "PUBLISHED",
+            distributionChannels: [{ crxVersion: "13.4.0" }],
+          },
+        },
+      ],
+    ]);
+    await inspectExistingUpload(credentials, run.deps, "14.0.0");
+    expect(run.logs).toEqual([
+      "Chrome Web Store: upload SUCCEEDED; submitted UNKNOWN (no package version); published PUBLISHED (13.4.0)",
+      "Chrome Web Store: ready 14.0.0",
     ]);
   });
 
