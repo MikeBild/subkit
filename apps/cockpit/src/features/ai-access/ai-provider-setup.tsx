@@ -430,6 +430,7 @@ function ProviderForm({
             <summary className="cursor-pointer text-muted-foreground">{copy.advanced}</summary>
             <button
               type="button"
+              data-testid="ai-provider-set-model"
               className="mt-2 text-sm font-medium underline underline-offset-4"
               onClick={() => setManualModel(true)}
             >
