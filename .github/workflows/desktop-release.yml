@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
+      already_published: ${{ steps.existing.outputs.already_published }}
       revision: ${{ steps.resolve.outputs.revision }}
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
@@ -137,20 +138,35 @@ jobs:
             exit 1
           fi
 
-      - name: Require the published release without desktop artifacts
+      - name: Check the published release for desktop artifacts
+        id: existing
         if: ${{ steps.resolve.outputs.dry_run != 'true' }}
         env:
+          BUILD_WINDOWS: ${{ steps.platforms.outputs.windows }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           release=$(gh release view "$REQUESTED_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets) || { echo "::error::no release exists for $REQUESTED_TAG; this workflow never creates one" >&2; exit 1; }
           [ "$(jq -r '.isDraft' <<<"$release")" = "false" ] || { echo "::error::the release of $REQUESTED_TAG is still a draft" >&2; exit 1; }
           existing=$(jq -r '[.assets[].name | select(test("^(subkit-desktop-|latest(-mac)?\\.yml$|SHA256SUMS-desktop)"))] | join(" ")' <<<"$release")
+          if [ -n "$existing" ] && [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+            if [ "$latest" = "$REQUESTED_TAG" ] && jq -e --arg windows "$BUILD_WINDOWS" '
+              [.assets[] | select(.state == "uploaded" and .size > 0) | .name] as $names
+              | (["latest-mac.yml", "subkit-desktop-mac-arm64.dmg", "SHA256SUMS-desktop", "SHA256SUMS-desktop.sig"] - $names | length == 0)
+              and (if $windows == "true" or ($names | index("latest.yml") or index("subkit-desktop-win-x64.exe"))
+                   then (["latest.yml", "subkit-desktop-win-x64.exe"] - $names | length == 0) else true end)
+            ' <<<"$release" >/dev/null; then
+              echo "Desktop installers for $REQUESTED_TAG have already been published and promoted."
+              echo "already_published=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           [ -z "$existing" ] || { echo "::error::the release of $REQUESTED_TAG already carries desktop artifacts: $existing" >&2; exit 1; }
 
   engine-darwin:
     needs: resolve
-    if: ${{ needs.resolve.outputs.macos == 'true' }}
+    if: ${{ needs.resolve.outputs.macos == 'true' && needs.resolve.outputs.already_published != 'true' }}
     runs-on: macos-15
     timeout-minutes: 150
     env:
@@ -232,7 +248,7 @@ jobs:
 
   engine-windows:
     needs: resolve
-    if: ${{ needs.resolve.outputs.windows == 'true' }}
+    if: ${{ needs.resolve.outputs.windows == 'true' && needs.resolve.outputs.already_published != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -731,7 +747,7 @@ jobs:
   # leaves the previous release latest; rerun desktop-release for the tag to promote it.
   promote:
     needs: [resolve, publish]
-    if: ${{ !cancelled() && needs.resolve.outputs.dry_run != 'true' && ((github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.tag != '' && !inputs.unsigned_dry_run)) }}
+    if: ${{ !cancelled() && needs.resolve.outputs.already_published != 'true' && needs.resolve.outputs.dry_run != 'true' && ((github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.tag != '' && !inputs.unsigned_dry_run)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
