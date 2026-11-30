@@ -63,6 +63,11 @@ export function createToolSelection() {
     const priority = [forced, ...ALWAYS_AVAILABLE, ...requested, ...unlocked].filter(
       (name): name is string => name !== null && allowed.has(name),
     );
-    return [...new Set([SEARCH_TOOL, ...priority, ...eligible])].slice(0, PROVIDER_TOOL_LIMIT);
+    const connected =
+      routed === undefined ? eligible.filter((name) => name.startsWith("mcp_")) : [];
+    return [...new Set([SEARCH_TOOL, ...priority, ...connected, ...eligible])].slice(
+      0,
+      PROVIDER_TOOL_LIMIT,
+    );
   };
 }
