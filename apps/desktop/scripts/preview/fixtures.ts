@@ -185,6 +185,7 @@ const LOCAL_SETUP = {
 };
 
 const LOCAL_AI_STEP: PreviewStep[] = [
+  START,
   { click: "connect-choice-local" },
   { click: "local-next" },
   { type: "Anna Schmidt", into: "local-name" },
