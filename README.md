@@ -125,7 +125,7 @@
     <td width="50%" valign="top"><strong>You decide what becomes knowledge.</strong><br />Make it a source or a skill, or drop it. Nothing is adopted on its own.</td>
   </tr>
   <tr>
-    <td valign="top"><strong>Skills teach your house rules.</strong><br />Reusable instructions for chat and for drafting workflows.</td>
+    <td valign="top"><strong>Skills teach your house rules.</strong><br />Chat and workflow drafting use progressive disclosure. SubKit starts with skill names and descriptions, loads the instructions it needs, and opens individual references or templates on demand.</td>
     <td valign="top"><strong>Shared across the team.</strong><br />Sources and skills are versioned. Every search hit names its source.</td>
   </tr>
 </table>
