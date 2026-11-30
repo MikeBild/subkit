@@ -1,5 +1,4 @@
 import { z } from "@hono/zod-openapi";
-import { invoke } from "../../llm/index.ts";
 import { can } from "../../rbac/index.ts";
 import { getSkill } from "../../skills/index.ts";
 import { rankCatalog } from "../../utils/index.ts";
@@ -49,6 +48,7 @@ export const previewSkillOperation = defineOperation<z.infer<typeof Input>, z.in
         description: [s.description],
         category: [s.category],
       }));
+      const { invoke } = await import("../../llm/index.ts");
       const run = (instructions: string) =>
         invoke(
           {

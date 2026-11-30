@@ -1,11 +1,6 @@
-import {
-  createSkillOperation,
-  publishSkillOperation,
-  reviseSkillOperation,
-  toConversationTool,
-} from "../../../../api/index.ts";
 import type { ConversationTool } from "../../index.ts";
 import { intakeTools } from "../intake.ts";
+import { skillAuthoringTools } from "../skills.ts";
 import { analyzeKnowledgeSourceTool } from "./analyze-knowledge-source.ts";
 import {
   approvePatchCandidateTool,
@@ -68,21 +63,7 @@ export const ALL_ENGINE_API_WRITE_TOOLS: ConversationTool[] = [
   createApiKeyTool,
   createKnowledgeSourceTool,
   analyzeKnowledgeSourceTool,
-  {
-    ...toConversationTool(createSkillOperation),
-    authoring_only: true,
-    visible_when_readonly: true,
-  },
-  {
-    ...toConversationTool(reviseSkillOperation),
-    authoring_only: true,
-    visible_when_readonly: true,
-  },
-  {
-    ...toConversationTool(publishSkillOperation),
-    authoring_only: true,
-    visible_when_readonly: true,
-  },
+  ...skillAuthoringTools,
   updateSkillTool,
   deleteSkillTool,
   updateWorkflowTool,

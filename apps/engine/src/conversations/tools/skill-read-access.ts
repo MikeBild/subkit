@@ -10,7 +10,6 @@ export async function skillReadAccess(ctx: ToolContext): Promise<(id: string) =>
     principal,
     permission: "skill:read",
     resource_type: "skill",
-    quiet: true,
   });
   return access.allows;
 }

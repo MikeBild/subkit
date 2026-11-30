@@ -15,7 +15,6 @@ export async function listActivePromptSkills(
     principal,
     permission: "skill:read",
     resource_type: "skill",
-    quiet: true,
   });
   if (!access.any) return [];
   const rows = await db
