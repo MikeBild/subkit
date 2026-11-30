@@ -62,10 +62,14 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 14
     labels: [dependencies]
 
   - package-ecosystem: docker-compose
     directories: ["/", "/docker"]
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 14
     labels: [dependencies]
