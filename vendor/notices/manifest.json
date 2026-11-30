@@ -14,12 +14,12 @@
   },
   {
     "name": "@ai-sdk/provider-utils",
-    "version": "5.0.82",
+    "version": "5.0.85",
     "files": [
       {
         "path": "@ai-sdk__provider-utils__tag-license.txt",
         "sha256": "b4f9adb7c568904834d0dd6cc98d16c390d21ca32fc17ae7a267715269bd5529",
-        "source": "https://github.com/vercel/ai/blob/f35668be8bd5fffafb1461f34c5d4b1ca9a43beb/LICENSE"
+        "source": "https://github.com/vercel/ai/blob/0411a13df36b20bf6c67c82c1056e99d0e48257b/LICENSE"
       }
     ],
     "qualification": "Version-bound notice source; legal distribution approval remains separate."
@@ -62,20 +62,20 @@
   },
   {
     "name": "onnxruntime-common",
-    "version": "1.24.0-dev.20251116-b39e144322",
+    "version": "1.31.0-dev.20260911-2a43ec07e",
     "files": [
       {
         "path": "onnxruntime-common-LICENSE",
         "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
-        "source": "https://raw.githubusercontent.com/microsoft/onnxruntime/b39e14432259d5f579f34c3e338f1f70aa368f01/LICENSE"
+        "source": "https://raw.githubusercontent.com/microsoft/onnxruntime/b7804b056c30aa35c1748f8e4e239d0e2ff25d6d/LICENSE"
       },
       {
         "path": "onnxruntime-common-ThirdPartyNotices.txt",
         "sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
-        "source": "https://raw.githubusercontent.com/microsoft/onnxruntime/b39e14432259d5f579f34c3e338f1f70aa368f01/ThirdPartyNotices.txt"
+        "source": "https://raw.githubusercontent.com/microsoft/onnxruntime/b7804b056c30aa35c1748f8e4e239d0e2ff25d6d/ThirdPartyNotices.txt"
       }
     ],
-    "qualification": "Upstream commit matched to the development version suffix; binary build provenance and full native notice coverage remain unverified."
+    "qualification": "The dev build names upstream commit 2a43ec07e, which is not publicly reachable; the MIT license and third-party notices are carried over from the last verified upstream commit b7804b056c30aa35c1748f8e4e239d0e2ff25d6d. Binary build provenance and full native notice coverage remain unverified."
   },
   {
     "name": "onnxruntime-web",
@@ -324,15 +324,15 @@
   },
   {
     "name": "@napi-rs/canvas-darwin-arm64",
-    "version": "0.1.80",
+    "version": "1.1.1",
     "files": [
       {
-        "path": "@napi-rs__canvas__LICENSE.txt",
-        "sha256": "8802fecf9da4367bc23bcf20b21cc143785fc6c92b152f3fa7fbe6ce08d344d6",
-        "source": "node_modules/.bun/@napi-rs+canvas@0.1.80/node_modules/@napi-rs/canvas/LICENSE"
+        "path": "@napi-rs__canvas-1.1.1__LICENSE.txt",
+        "sha256": "0b8e3b4f0042f33677406344854c1dcce3a2878eb3a3f6baee58c6f5752655ce",
+        "source": "https://github.com/Brooooooklyn/canvas/blob/v1.1.1/LICENSE"
       }
     ],
-    "qualification": "Version-bound notice source; the platform package ships no license file and carries the MIT license of @napi-rs/canvas 0.1.80. Legal distribution approval remains separate."
+    "qualification": "The platform package ships no license file; its package metadata declares MIT and the v1.1.1 upstream license is included. Legal distribution approval remains separate."
   },
   {
     "name": "@napi-rs/canvas-darwin-x64",
@@ -348,14 +348,14 @@
   },
   {
     "name": "@napi-rs/canvas-win32-x64-msvc",
-    "version": "0.1.80",
+    "version": "1.1.1",
     "files": [
       {
-        "path": "@napi-rs__canvas__LICENSE.txt",
-        "sha256": "8802fecf9da4367bc23bcf20b21cc143785fc6c92b152f3fa7fbe6ce08d344d6",
-        "source": "node_modules/.bun/@napi-rs+canvas@0.1.80/node_modules/@napi-rs/canvas/LICENSE"
+        "path": "@napi-rs__canvas-1.1.1__LICENSE.txt",
+        "sha256": "0b8e3b4f0042f33677406344854c1dcce3a2878eb3a3f6baee58c6f5752655ce",
+        "source": "https://github.com/Brooooooklyn/canvas/blob/v1.1.1/LICENSE"
       }
     ],
-    "qualification": "Version-bound notice source; the platform package ships no license file and carries the MIT license of @napi-rs/canvas 0.1.80. Legal distribution approval remains separate."
+    "qualification": "The platform package ships no license file; its package metadata declares MIT and the v1.1.1 upstream license is included. Legal distribution approval remains separate."
   }
 ]

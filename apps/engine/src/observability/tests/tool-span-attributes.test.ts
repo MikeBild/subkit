@@ -2,14 +2,16 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { context, trace } from "@opentelemetry/api";
 import {
   InMemorySpanExporter,
-  NodeTracerProvider,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-node";
+  StackContextManager,
+  TracerProvider,
+} from "@opentelemetry/sdk-trace";
 import { enrichActiveSpan, toolSpanAttributes } from "../tracing.ts";
 
 const exporter = new InMemorySpanExporter();
-const provider = new NodeTracerProvider({ spanProcessors: [new SimpleSpanProcessor(exporter)] });
-provider.register();
+const provider = new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] });
+trace.setGlobalTracerProvider(provider);
+context.setGlobalContextManager(new StackContextManager().enable());
 
 afterAll(async () => {
   await provider.shutdown();

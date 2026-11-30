@@ -1,11 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import {
-  ResourceListChangedNotificationSchema,
-  ResourceUpdatedNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { createEngineCtx, type EngineTestCtx } from "../../execution/tests/setup.ts";
 import { PubSubEmitter } from "../../pubsub/emitter.ts";
@@ -39,10 +34,10 @@ async function session(owner: ResolvedPrincipal, emitter: PubSubEmitter) {
   const client = new Client({ name: "resource-isolation-client", version: "0.0.0" });
   const received: string[] = [];
   let listChanged = 0;
-  client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (event) => {
+  client.setNotificationHandler("notifications/resources/updated", async (event) => {
     received.push(event.params.uri);
   });
-  client.setNotificationHandler(ResourceListChangedNotificationSchema, async () => {
+  client.setNotificationHandler("notifications/resources/list_changed", async () => {
     listChanged++;
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

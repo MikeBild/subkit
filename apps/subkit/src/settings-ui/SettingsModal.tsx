@@ -32,7 +32,7 @@ export function pickInitialOuter(
 ): number {
   if (!initialTab) return 0;
   const idx = tabs.findIndex((t) => t.toLowerCase() === initialTab.toLowerCase());
-  return idx >= 0 ? idx : 0;
+  return Math.max(idx, 0);
 }
 
 export const SettingsModal: React.FC<Props> = ({

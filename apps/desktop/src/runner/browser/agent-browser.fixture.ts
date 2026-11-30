@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 
 const [, , mcp, call, tool, json, toolsFlag, toolsValue] = process.argv;
-const version = process.env.FAKE_AGENT_BROWSER_VERSION ?? "0.43.0";
+const version = process.env.FAKE_AGENT_BROWSER_VERSION ?? "0.45.0";
 
 function answer(response: unknown, isError = false): void {
   process.stdout.write(

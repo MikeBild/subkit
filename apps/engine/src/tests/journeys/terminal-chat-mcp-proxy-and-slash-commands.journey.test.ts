@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { initialSessionState, type SkSessionState } from "@cli-core/index.ts";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
 import type { ResolvedProfile } from "../../../../subkit/src/config.ts";
 import { EngineClient } from "../../../../subkit/src/engine-client.ts";
 import { handleSlash } from "../../../../subkit/src/repl/slash/handler.ts";
@@ -41,7 +40,7 @@ describe("the subkit terminal chat proxies MCP and answers slash commands", () =
         { capabilities: { tools: {} } },
       );
 
-      server.setRequestHandler(ListToolsRequestSchema, async () => ({
+      server.setRequestHandler("tools/list", async () => ({
         tools: [
           { name: "sk.ping", description: "ping", inputSchema: { type: "object", properties: {} } },
           {
@@ -84,7 +83,7 @@ describe("the subkit terminal chat proxies MCP and answers slash commands", () =
         ],
       }));
 
-      server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      server.setRequestHandler("tools/call", async (request) => {
         const name = request.params.name;
         const args = (request.params.arguments ?? {}) as Record<string, unknown>;
         try {

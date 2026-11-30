@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  ClientCredentialsProvider,
   type OAuthClientProvider,
   auth as sdkAuth,
-} from "@modelcontextprotocol/sdk/client/auth.js";
-import { ClientCredentialsProvider } from "@modelcontextprotocol/sdk/client/auth-extensions.js";
+} from "@modelcontextprotocol/client";
 import { _withDriverFetchForTests } from "../../connectors/drivers/fetch-seam.ts";
 import {
   _withEgressLookupForTests,

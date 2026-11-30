@@ -1,5 +1,5 @@
 # Burndown allowlist for the audit-invariants `vendor_sdk_in_adapters` check.
-# Rule: runtime import of drizzle-orm or pg outside db/, */persistence/ or */adapters/; pg-boss outside queue/boss.ts; @modelcontextprotocol/sdk outside mcp/client/, mcp/transports/ or mcp/server.ts; ai or @ai-sdk/* outside llm/runtime/ (type-only imports are allowed); move the call behind a port in an adapter.
+# Rule: runtime import of drizzle-orm or pg outside db/, */persistence/ or */adapters/; pg-boss outside queue/boss.ts; @modelcontextprotocol/* outside mcp/client/, mcp/transports/ or mcp/server.ts; ai or @ai-sdk/* outside llm/runtime/ (type-only imports are allowed); move the call behind a port in an adapter.
 # Format: <path from repo root>  <budget in imports>. A listed file fails once it exceeds its budget;
 # an unlisted file fails at the first hit. Budgets only shrink: fix the file, then run
 # `bun run apps/engine/scripts/audit-invariants.ts --update-baseline` (lowers budgets, drops fixed files).

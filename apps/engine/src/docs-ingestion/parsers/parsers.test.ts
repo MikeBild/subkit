@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { gzipSync } from "node:zlib";
 import {
   buildDocxFixture,
+  buildPasswordProtectedPdfFixture,
   buildPdfFixture,
+  buildPdfPagesFixture,
   buildPdfTableFixture,
   buildPptxFixture,
   buildXlsxFixture,
@@ -46,6 +48,17 @@ describe("binary parsers: parse", () => {
     expect(result.text).toContain("Hello PDF world");
   });
 
+  test("pdf preserves page order with the public page separator", async () => {
+    const result = await parseBinaryFile(
+      buildPdfPagesFixture(["First page", "Second page"]),
+      "pdf",
+    );
+    expect(result.format).toBe("pdf");
+    if (result.format !== "pdf") throw new Error("unreachable");
+    expect(result.pages).toBe(2);
+    expect(result.text).toBe("First page\n\n---\n\nSecond page");
+  });
+
   test("docx returns markdown with the heading text", async () => {
     const docx = await buildDocxFixture("My Heading", "First paragraph.");
     const result = await parseBinaryFile(docx, "docx");
@@ -82,6 +95,12 @@ describe("binary parsers: parse", () => {
 
   test("pdf with invalid header throws BinaryParseError", async () => {
     await expect(parseBinaryFile(Buffer.from("not a pdf"), "pdf")).rejects.toBeInstanceOf(
+      BinaryParseError,
+    );
+  });
+
+  test("password-protected PDF fails safely without a password callback", async () => {
+    await expect(parseBinaryFile(buildPasswordProtectedPdfFixture(), "pdf")).rejects.toBeInstanceOf(
       BinaryParseError,
     );
   });
@@ -238,6 +257,23 @@ describe("pdf table extraction", () => {
     ]);
     expect(parsed.text).toContain("| Name | Amount | Status |");
     expect(parsed.text).toContain("| Alpha | 100 | paid |");
+  });
+
+  test("aligned multi-column text without vector rules remains ordinary text", async () => {
+    const pdf = buildPdfTableFixture(
+      [
+        ["Name", "Amount", "Status"],
+        ["Alpha", "100", "paid"],
+        ["Beta", "250", "open"],
+      ],
+      false,
+    );
+    const parsed = await parseBinaryFile(pdf, "pdf");
+    expect(parsed.format).toBe("pdf");
+    if (parsed.format !== "pdf") throw new Error("unreachable");
+    expect(parsed.tables).toEqual([]);
+    expect(parsed.text).toContain("Alpha");
+    expect(parsed.text).not.toContain("| Name | Amount | Status |");
   });
 
   test("pdf without tables keeps plain text and an empty tables array", async () => {

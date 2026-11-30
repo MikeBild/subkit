@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { auth as authorize } from "@modelcontextprotocol/sdk/client/auth.js";
+import { auth as authorize } from "@modelcontextprotocol/client";
 import {
   getCredentialForConnector,
   rotateOAuth2Tokens,
@@ -103,7 +103,7 @@ for (const kind of ["oauth2_client_credentials", "oauth2_private_key_jwt"] as co
         },
       });
       if (scenario === "changed") {
-        await expect(result).rejects.toThrow("bound to authorization server");
+        await expect(result).rejects.toThrow("credentials are bound to");
         expect(tokenRequests).toBe(0);
       } else {
         expect(await result).toBe("AUTHORIZED");

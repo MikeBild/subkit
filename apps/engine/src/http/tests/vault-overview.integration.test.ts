@@ -43,7 +43,7 @@ function request(path: string, key: string, body?: Record<string, unknown>) {
   });
 }
 async function overview(key: string, query = "") {
-  const response = await request("/v1/vault/overview" + query, key);
+  const response = await request(`/v1/vault/overview${query}`, key);
   const raw = await response.text();
   expect(response.status, raw).toBe(200);
   expect(raw).not.toContain(canary);
@@ -63,7 +63,7 @@ test("lists each stored source once, follows active key references and enforces 
   });
   await createSecretVersion(db, {
     name: `tenants.${tenantId}.settings.llm.api_key`,
-    value: canary + "-unused",
+    value: `${canary}-unused`,
     created_by: null,
   });
   expect(

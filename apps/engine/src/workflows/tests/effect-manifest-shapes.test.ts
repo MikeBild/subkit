@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { workflowJsonDigest } from "../canonical-json.ts";
 import {
   compileWorkflowEffectManifest,
   type ResolvedEffectBinding,

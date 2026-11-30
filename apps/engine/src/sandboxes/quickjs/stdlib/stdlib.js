@@ -775,14 +775,16 @@
       );
     }
     const n = Number(value);
-    if (!isFinite(n)) throw new Error("sk.fmt.number: value is not a finite number");
+    if (!Number.isFinite(n)) throw new Error("sk.fmt.number: value is not a finite number");
     const digits = opts.digits === undefined || opts.digits === null ? 0 : Number(opts.digits);
     if (!(digits >= 0 && digits <= 20)) throw new Error("sk.fmt.number: digits must be 0..20");
-    const grouping = opts.grouping === false ? false : true;
+    const grouping = opts.grouping !== false;
     const magnitude = Math.abs(n);
-    const shifted = Number(magnitude + "e" + digits);
-    const rounded = isFinite(shifted) ? Number(Math.round(shifted) + "e-" + digits) : magnitude;
-    const fixed = (isFinite(rounded) ? rounded : magnitude).toFixed(digits);
+    const shifted = Number(`${magnitude}e${digits}`);
+    const rounded = Number.isFinite(shifted)
+      ? Number(`${Math.round(shifted)}e-${digits}`)
+      : magnitude;
+    const fixed = (Number.isFinite(rounded) ? rounded : magnitude).toFixed(digits);
     const parts = fixed.split(".");
     const whole = grouping ? groupDigits(parts[0], sep.group) : parts[0];
     return (n < 0 ? "-" : "") + whole + (digits > 0 ? sep.decimal + parts[1] : "");
@@ -873,7 +875,7 @@
     const hour = hasTime ? Number(m[4]) : 0;
     const minute = hasTime ? Number(m[5]) : 0;
     const second = m[6] === undefined ? 0 : Number(m[6]);
-    const millis = m[7] === undefined ? 0 : Number((m[7] + "00").slice(0, 3));
+    const millis = m[7] === undefined ? 0 : Number(`${m[7]}00`.slice(0, 3));
     const base = new Date(Date.UTC(2000, month, day, hour, minute, second, millis));
     base.setUTCFullYear(year);
     const f = utcFields(base.getTime());
@@ -899,14 +901,14 @@
 
   function pad(n, width) {
     let s = String(n);
-    while (s.length < width) s = "0" + s;
+    while (s.length < width) s = `0${s}`;
     return s;
   }
 
   function formatOffset(offsetMs) {
     if (offsetMs === 0) return "Z";
     const total = Math.abs(offsetMs) / 60000;
-    return (offsetMs < 0 ? "-" : "+") + pad(Math.floor(total / 60), 2) + ":" + pad(total % 60, 2);
+    return `${(offsetMs < 0 ? "-" : "+") + pad(Math.floor(total / 60), 2)}:${pad(total % 60, 2)}`;
   }
 
   const DATE_TOKENS = [
@@ -931,7 +933,7 @@
     const opts = options || {};
     const known = Object.keys(DATE_ZONES).join(", ");
     if (opts.tz === undefined || opts.tz === null) {
-      throw new Error("sk.fmt.date: options.tz is required; known: " + known);
+      throw new Error(`sk.fmt.date: options.tz is required; known: ${known}`);
     }
     const zoneOffset = Object.hasOwn(DATE_ZONES, opts.tz) ? DATE_ZONES[opts.tz] : null;
     if (!zoneOffset) {
@@ -1009,7 +1011,7 @@
         );
       }
       if (parsed.dateOnly && TIME_TOKENS.indexOf(run) !== -1) {
-        throw new Error('sk.fmt.date: a date-only value has no time for token "' + run + '"');
+        throw new Error(`sk.fmt.date: a date-only value has no time for token "${run}"`);
       }
       out += values[run];
       i += run.length;

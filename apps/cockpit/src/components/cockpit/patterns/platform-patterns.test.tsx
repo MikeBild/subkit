@@ -379,7 +379,7 @@ describe("actions", () => {
     expect(html).toContain('data-testid="go"');
     expect(html).toContain('data-variant="default"');
     expect(html).toContain("max-sm:basis-full");
-    expect(render(<>{renderAction(<span>own</span>)}</>)).toBe("<span>own</span>");
+    expect(render(renderAction(<span>own</span>))).toBe("<span>own</span>");
   });
 
   test("menu entries carry their data attributes", () => {

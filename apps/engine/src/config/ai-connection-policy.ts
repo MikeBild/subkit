@@ -67,7 +67,7 @@ export function connectionPolicyRefusal(
     if (!address) return false;
     if (rule.url.endsWith("/*")) {
       const prefix = normalized(rule.url.slice(0, -2));
-      return address === prefix || address.startsWith(prefix + "/");
+      return address === prefix || address.startsWith(`${prefix}/`);
     }
     return address === normalized(rule.url);
   });

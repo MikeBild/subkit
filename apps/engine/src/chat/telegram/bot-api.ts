@@ -28,7 +28,7 @@ export class TelegramBotApi {
   ): Promise<T> {
     let response: Response;
     try {
-      response = await this.transport("https://api.telegram.org/bot" + this.token + "/" + method, {
+      response = await this.transport(`https://api.telegram.org/bot${this.token}/${method}`, {
         method: "POST",
         redirect: "error",
         headers: { "content-type": "application/json" },
@@ -36,13 +36,13 @@ export class TelegramBotApi {
         signal: signal ?? AbortSignal.timeout(35_000),
       });
     } catch {
-      throw new Error("Telegram " + method + " could not reach the Bot API");
+      throw new Error(`Telegram ${method} could not reach the Bot API`);
     }
-    if (!response.ok) throw new Error("Telegram " + method + " returned HTTP " + response.status);
+    if (!response.ok) throw new Error(`Telegram ${method} returned HTTP ${response.status}`);
     const result = z
       .object({ ok: z.literal(true), result: schema })
       .safeParse(await response.json());
-    if (!result.success) throw new Error("Unexpected Telegram " + method + " response");
+    if (!result.success) throw new Error(`Unexpected Telegram ${method} response`);
     return result.data.result;
   }
 

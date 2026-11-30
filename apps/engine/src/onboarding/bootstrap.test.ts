@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { auditLog } from "../db/schema/audit.ts";
-import { engineSettings, tenants } from "../db/schema/identity.ts";
+import { tenants } from "../db/schema/identity.ts";
 import { llmConnections, runtimeSecretVersions, workflows } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { readAiRoleRoutes } from "../llm/persistence/role-routes.ts";

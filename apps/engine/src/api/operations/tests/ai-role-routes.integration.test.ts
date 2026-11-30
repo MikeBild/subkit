@@ -182,7 +182,7 @@ describe("workspace AI role routes", () => {
       expect(chat.status).toBe(201);
       const result = await chat.json();
       expect(calls).toEqual(["one", "two", "three"]);
-      expect(chargeback).toEqual([null, null, ws.tenantId + "/support"]);
+      expect(chargeback).toEqual([null, null, `${ws.tenantId}/support`]);
       expect(streamTools).toEqual([false, true, true]);
       const rows = await context.db
         .select()

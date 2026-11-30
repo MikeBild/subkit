@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { TaskSchema } from "@modelcontextprotocol/core/internal";
 import { and, eq } from "drizzle-orm";
 import { mcpTasks } from "../../db/schema/index.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
@@ -241,7 +242,10 @@ describe("MCP conversation native elicitation — real Streamable HTTP", () => {
       input: { question: "Approve rollout?" },
     });
 
-    const task = await tasksClient.experimental.tasks.getTask(taskId);
+    const task = await tasksClient.request(
+      { method: "tasks/get", params: { taskId } } as never,
+      TaskSchema,
+    );
 
     expect(taskRequests).toBe(1);
     expect(["working", "input_required", "completed"]).toContain(task.status);

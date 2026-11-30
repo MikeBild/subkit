@@ -74,8 +74,7 @@ export async function assertToolApprovalDispatch(
       denied("tool_approval_already_bound");
     const binding = decryptPreview(approval)?.prepared_workflow;
     if (
-      !binding ||
-      !binding.request_proofs ||
+      !binding?.request_proofs ||
       binding.workflow_id !== run.workflow_id ||
       binding.workflow_version_id !== run.workflow_version_id ||
       decision.workflow.current_version_id !== binding.workflow_version_id ||

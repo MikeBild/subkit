@@ -30,8 +30,8 @@ describe("vendorImportHits", () => {
       "pg",
     ]);
     expect(what("queue/handlers/run.ts", ["pg-boss"])).toEqual(["pg-boss"]);
-    expect(what("mcp/capabilities/tools.ts", ["@modelcontextprotocol/sdk/types.js"])).toEqual([
-      "@modelcontextprotocol/sdk/types.js",
+    expect(what("mcp/capabilities/tools.ts", ["@modelcontextprotocol/client"])).toEqual([
+      "@modelcontextprotocol/client",
     ]);
     expect(what("http/middleware/error.ts", ["ai", "@ai-sdk/openai"])).toEqual([
       "ai",
@@ -46,9 +46,9 @@ describe("vendorImportHits", () => {
     expect(what("connectors/drivers/postgres.ts", ["pg"])).toEqual([]);
     expect(what("pubsub/listener.ts", ["pg"])).toEqual([]);
     expect(what("queue/boss.ts", ["pg-boss"])).toEqual([]);
-    expect(what("mcp/client/pool.ts", ["@modelcontextprotocol/sdk/client/index.js"])).toEqual([]);
-    expect(what("mcp/transports/guards.ts", ["@modelcontextprotocol/sdk/types.js"])).toEqual([]);
-    expect(what("mcp/server.ts", ["@modelcontextprotocol/sdk/server/mcp.js"])).toEqual([]);
+    expect(what("mcp/client/pool.ts", ["@modelcontextprotocol/client"])).toEqual([]);
+    expect(what("mcp/transports/guards.ts", ["@modelcontextprotocol/client"])).toEqual([]);
+    expect(what("mcp/server.ts", ["@modelcontextprotocol/server"])).toEqual([]);
     expect(what("llm/runtime/model-init.ts", ["ai", "@ai-sdk/anthropic"])).toEqual([]);
   });
 

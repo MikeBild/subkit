@@ -133,11 +133,11 @@ async function main(): Promise<void> {
   }
   if (!QUIET && initOutput.trim().length > 0) {
     process.stdout.write(
-      initOutput
+      `${initOutput
         .trimEnd()
         .split("\n")
         .map((line) => `  ${line}`)
-        .join("\n") + "\n",
+        .join("\n")}\n`,
     );
   }
   say(alreadyDone ? "  already bootstrapped — reusing the existing tenant" : "  tenant ready");

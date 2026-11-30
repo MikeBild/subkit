@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import type {
-  OAuthClientProvider,
-  OAuthDiscoveryState,
-} from "@modelcontextprotocol/sdk/client/auth.js";
-import type {
+  FetchLike,
   OAuthClientInformation,
   OAuthClientInformationMixed,
   OAuthClientMetadata,
+  OAuthClientProvider,
+  OAuthDiscoveryState,
   OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
+} from "@modelcontextprotocol/client";
+import { discoverOAuthServerInfo } from "@modelcontextprotocol/client";
 import { and, desc, eq, gt } from "drizzle-orm";
 import type { LocalMcpScope } from "../../connectors/index.ts";
 import { getDriverFetch, guardedFetch } from "../../connectors/index.ts";
@@ -48,6 +48,8 @@ export interface McpDbOAuthClientProviderInput {
   interactive: boolean;
   request_source: RequestSource;
   local_mcp?: LocalMcpScope;
+  callback_code_verifier?: string;
+  callback_discovery_state?: OAuthDiscoveryState | null;
 }
 
 export class McpDbOAuthClientProvider implements OAuthClientProvider {
@@ -124,10 +126,22 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     } else this.responseCredentials.set(key, { generation, credential_id });
   }
 
-  saveDiscoveryState(state: OAuthDiscoveryState): void {
+  async saveDiscoveryState(state: OAuthDiscoveryState): Promise<void> {
     this.supportedAuthMethods =
       state.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
     this.tokenEvidence.saveDiscoveryState(state);
+    if (!this.interactive || this.callbackDiscoveryState) return;
+    await this.db
+      .update(mcpOauthStates)
+      .set({ discovery_state: state })
+      .where(
+        and(
+          eq(mcpOauthStates.tenant_id, this.tenant_id),
+          eq(mcpOauthStates.connector_id, this.connector_id),
+          eq(mcpOauthStates.state, this._state),
+          gt(mcpOauthStates.expires_at, new Date(now())),
+        ),
+      );
   }
 
   observeTokenResponse(
@@ -161,6 +175,8 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   private readonly interactive: boolean;
   private readonly request_source: RequestSource;
   private readonly local_mcp: LocalMcpScope | undefined;
+  private readonly callbackCodeVerifier: string | undefined;
+  private readonly callbackDiscoveryState: OAuthDiscoveryState | undefined;
 
   constructor(input: McpDbOAuthClientProviderInput) {
     this.local_mcp = input.local_mcp;
@@ -174,6 +190,10 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     this.auth = input.auth;
     this.interactive = input.interactive;
     this.request_source = input.request_source;
+    this.callbackCodeVerifier = input.callback_code_verifier;
+    this.callbackDiscoveryState = input.callback_discovery_state ?? undefined;
+    this.supportedAuthMethods =
+      this.callbackDiscoveryState?.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
   }
 
   get redirectUrl(): string {
@@ -299,7 +319,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     if (v.refresh_token) out.refresh_token = v.refresh_token;
     if (expiresAt) {
       const secs = Math.floor((expiresAt.getTime() - now()) / 1000);
-      out.expires_in = secs > 0 ? secs : 0;
+      out.expires_in = Math.max(secs, 0);
     }
     const key = createHash("sha256").update(v.access_token).digest("hex");
     const snapshot = resolved.credential_snapshot ?? {
@@ -438,6 +458,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
         "codeVerifier() is only available for an interactive MCP OAuth flow (no state row in the non-interactive handshake)",
       );
     }
+    if (this.callbackCodeVerifier) return this.callbackCodeVerifier;
     const rows = await this.db
       .select({ code_verifier: mcpOauthStates.code_verifier })
       .from(mcpOauthStates)
@@ -458,6 +479,25 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     return verifier;
   }
 
+  async discoveryState(): Promise<OAuthDiscoveryState | undefined> {
+    if (!this.interactive) return undefined;
+    if (this.callbackDiscoveryState) return this.callbackDiscoveryState;
+    const rows = await this.db
+      .select({ discovery_state: mcpOauthStates.discovery_state })
+      .from(mcpOauthStates)
+      .where(
+        and(
+          eq(mcpOauthStates.tenant_id, this.tenant_id),
+          eq(mcpOauthStates.connector_id, this.connector_id),
+          eq(mcpOauthStates.state, this._state),
+          gt(mcpOauthStates.expires_at, new Date(now())),
+        ),
+      )
+      .orderBy(desc(mcpOauthStates.expires_at))
+      .limit(1);
+    return rows[0]?.discovery_state ?? undefined;
+  }
+
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
     if (!this.interactive) return;
     await this.db
@@ -467,7 +507,12 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
         as_issuer: authorizationUrl.origin,
       })
       .where(
-        and(eq(mcpOauthStates.tenant_id, this.tenant_id), eq(mcpOauthStates.state, this._state)),
+        and(
+          eq(mcpOauthStates.tenant_id, this.tenant_id),
+          eq(mcpOauthStates.connector_id, this.connector_id),
+          eq(mcpOauthStates.state, this._state),
+          gt(mcpOauthStates.expires_at, new Date(now())),
+        ),
       );
   }
 
@@ -516,7 +561,12 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
         .update(mcpOauthStates)
         .set({ code_verifier: "" })
         .where(
-          and(eq(mcpOauthStates.tenant_id, this.tenant_id), eq(mcpOauthStates.state, this._state)),
+          and(
+            eq(mcpOauthStates.tenant_id, this.tenant_id),
+            eq(mcpOauthStates.connector_id, this.connector_id),
+            eq(mcpOauthStates.state, this._state),
+            gt(mcpOauthStates.expires_at, new Date(now())),
+          ),
         );
     }
   }
@@ -526,4 +576,14 @@ export function makeMcpOAuthProvider(
   input: McpDbOAuthClientProviderInput,
 ): McpDbOAuthClientProvider {
   return new McpDbOAuthClientProvider(input);
+}
+
+export async function preloadMcpOAuthDiscovery(
+  provider: McpDbOAuthClientProvider,
+  serverUrl: string | URL,
+  fetchFn: FetchLike = provider.fetch,
+): Promise<void> {
+  if ((await provider.discoveryState()) || (await provider.clientInformation())) return;
+  const state = await discoverOAuthServerInfo(serverUrl, { fetchFn });
+  await provider.saveDiscoveryState(state);
 }

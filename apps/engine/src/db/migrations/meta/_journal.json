@@ -267,6 +267,13 @@
       "when": 1796008561058,
       "tag": "0037_external_approval_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796050359754,
+      "tag": "0038_mcp_oauth_discovery_state",
+      "breakpoints": true
     }
   ]
 }

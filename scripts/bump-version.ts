@@ -83,7 +83,7 @@ console.log(`bump: package.json ${current} → ${next}`);
   const compose = readFileSync(composePath, "utf8");
   const pinned = /\$\{SUBKIT_IMAGE_TAG:-(\d+\.\d+\.\d+)\}/.exec(compose);
   if (!pinned) {
-    die("docker-compose.yml no longer pins ${SUBKIT_IMAGE_TAG:-<version>} — update this script");
+    die("docker-compose.yml is missing the default version for SUBKIT_IMAGE_TAG");
   }
   if (pinned[1] !== next) {
     writeFileSync(

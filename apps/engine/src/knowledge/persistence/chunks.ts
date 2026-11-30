@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { type Executor, knowledgeChunks, tenants } from "../../db/index.ts";
 import { type FtsConfig, ftsConfigFor } from "../core/fts-config.ts";
 

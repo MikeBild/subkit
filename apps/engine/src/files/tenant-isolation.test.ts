@@ -4,7 +4,7 @@ import type {
   ListResourcesRequest,
   ListResourcesResult,
   ReadResourceRequest,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/client";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import { apiKeys, conversations, tenants, users } from "../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.ts";

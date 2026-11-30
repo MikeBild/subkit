@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { ResourceUpdatedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { globalEmitter } from "../../pubsub/emitter.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
@@ -22,8 +21,8 @@ describe("mcp resources/subscribe live updates", () => {
     const client = await suite.connect();
 
     const received: Array<{ uri: string }> = [];
-    client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (notif) => {
-      received.push({ uri: notif.params.uri });
+    client.setNotificationHandler("notifications/resources/updated", async (notif) => {
+      received.push({ uri: (notif.params as { uri: string }).uri });
     });
 
     await client.subscribeResource({ uri: `connector://${id}` });
@@ -53,8 +52,8 @@ describe("mcp resources/subscribe live updates", () => {
     const client = await suite.connect();
 
     const received: Array<{ uri: string }> = [];
-    client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (notif) => {
-      received.push({ uri: notif.params.uri });
+    client.setNotificationHandler("notifications/resources/updated", async (notif) => {
+      received.push({ uri: (notif.params as { uri: string }).uri });
     });
     await client.subscribeResource({ uri: `connector://${subscribedId}` });
 

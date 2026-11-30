@@ -25,7 +25,7 @@ test("approval buttons fit Telegram's callback limit and retain both identifiers
     const data = buttons[index]!.callback_data;
     expect(Buffer.byteLength(data)).toBeLessThanOrEqual(64);
     expect(telegramApprovalAction(data)).toEqual({
-      action_id: verb + ":" + card.approval_id,
+      action_id: `${verb}:${card.approval_id}`,
       value: card.conversation_id,
     });
   }

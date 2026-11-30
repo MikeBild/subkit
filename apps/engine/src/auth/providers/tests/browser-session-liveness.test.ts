@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
-import { roles, sessions, users } from "../../../db/schema/index.ts";
+import { sessions, users } from "../../../db/schema/index.ts";
 import { TEST_DB_HOOK_TIMEOUT } from "../../../db/tests/setup.ts";
 import { createEngineCtx, type EngineTestCtx } from "../../../execution/tests/setup.ts";
 import { builtinRoleId } from "../../../rbac/roles.ts";

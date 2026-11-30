@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolResultSchema } from "@modelcontextprotocol/core/internal";
 import { and, count, eq, sql } from "drizzle-orm";
 import { MCP_AUTHORING_SCOPE } from "../../auth/scopes.ts";
 import {

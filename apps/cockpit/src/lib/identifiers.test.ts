@@ -46,7 +46,7 @@ describe("nameIdentifiers", () => {
   });
 
   test("a fenced payload keeps its identifier too", () => {
-    const text = '```json\n{\n  "site_ids": ["' + ID + '"]\n}\n```';
+    const text = `\`\`\`json\n{\n  "site_ids": ["${ID}"]\n}\n\`\`\``;
     expect(nameIdentifiers(text, known, HIDDEN)).toBe(text);
   });
 
@@ -106,7 +106,7 @@ describe("nameIdentifiers — a bare identifier in backticks", () => {
   });
 
   test("a fenced block holding only an identifier is still a payload", () => {
-    const text = "```\n" + ID + "\n```";
+    const text = `\`\`\`\n${ID}\n\`\`\``;
     expect(nameIdentifiers(text, known, HIDDEN)).toBe(text);
   });
 

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Client } from "@modelcontextprotocol/client";
 import { and, desc, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
 import { auditLog } from "../../db/schema/audit.ts";

@@ -174,8 +174,8 @@ describe("owned tenant routes keep their HTTP responses byte for byte", () => {
       })
       .from(auditLog)
       .where(eq(auditLog.tenant_id, ctx.tenantId));
-    actual["audit"] = JSON.stringify(rows.map((row) => scrub(row)).sort());
-    expect(actual["audit"]).toBe(golden["audit"] as string);
+    actual.audit = JSON.stringify(rows.map((row) => scrub(row)).sort());
+    expect(actual.audit).toBe(golden.audit as string);
   });
 
   test("the golden file has no stale entries", () => {

@@ -6,6 +6,7 @@ import {
   ctx,
   FAKE_ISSUER,
   FAKE_REDIRECT_URI,
+  FAKE_SERVER_URL,
   makeInteractiveProvider,
   makeNonInteractiveProvider,
   seedOAuth2Server,
@@ -56,6 +57,70 @@ describe("McpDbOAuthClientProvider.redirectToAuthorization", () => {
       .where(and(eq(mcpOauthStates.tenant_id, tenantA), eq(mcpOauthStates.state, state)))
       .limit(1);
     expect(rows[0]!.authorization_url).toBeNull();
+  });
+});
+
+describe("McpDbOAuthClientProvider.discoveryState", () => {
+  test("persists discovery state with the PKCE state and restores both after a callback claim", async () => {
+    const serverId = await seedOAuth2Server(tenantA, "discovery-callback");
+    const state = "state-discovery-callback";
+    await seedStateRow(tenantA, serverId, state);
+    const discovery = {
+      authorizationServerUrl: FAKE_ISSUER,
+      resourceMetadataUrl: `${FAKE_SERVER_URL}/.well-known/oauth-protected-resource`,
+      authorizationServerMetadata: {
+        issuer: FAKE_ISSUER,
+        authorization_endpoint: `${FAKE_ISSUER}/authorize`,
+        token_endpoint: `${FAKE_ISSUER}/token`,
+        response_types_supported: ["code"],
+      },
+    };
+    const initial = makeInteractiveProvider(tenantA, serverId, state);
+    await initial.saveCodeVerifier("pkce-discovery-callback");
+    await initial.saveDiscoveryState(discovery);
+
+    const [claimed] = await ctx.db
+      .delete(mcpOauthStates)
+      .where(
+        and(
+          eq(mcpOauthStates.tenant_id, tenantA),
+          eq(mcpOauthStates.connector_id, serverId),
+          eq(mcpOauthStates.state, state),
+        ),
+      )
+      .returning();
+    expect(claimed).toMatchObject({
+      code_verifier: "pkce-discovery-callback",
+      discovery_state: discovery,
+    });
+
+    const callback = makeMcpOAuthProvider({
+      db: ctx.db,
+      tenant_id: tenantA,
+      connector_id: serverId,
+      environment: "prod",
+      redirect_uri: FAKE_REDIRECT_URI,
+      state,
+      auth: { kind: "oauth2", issuer: FAKE_ISSUER },
+      interactive: true,
+      request_source: "api",
+      callback_code_verifier: claimed!.code_verifier,
+      callback_discovery_state: claimed!.discovery_state,
+    });
+    expect(await callback.codeVerifier()).toBe("pkce-discovery-callback");
+    expect(await callback.discoveryState()).toEqual(discovery);
+  });
+
+  test("does not load discovery state through another connector", async () => {
+    const serverA = await seedOAuth2Server(tenantA, "discovery-isolation-a");
+    const serverB = await seedOAuth2Server(tenantA, "discovery-isolation-b");
+    const state = "state-discovery-isolation";
+    await seedStateRow(tenantA, serverA, state);
+    const initial = makeInteractiveProvider(tenantA, serverA, state);
+    await initial.saveDiscoveryState({ authorizationServerUrl: FAKE_ISSUER });
+
+    const other = makeInteractiveProvider(tenantA, serverB, state);
+    expect(await other.discoveryState()).toBeUndefined();
   });
 });
 

@@ -71,13 +71,14 @@ test("another product owner cannot read the resource", async () => {
       },
       uri,
     ),
-  ).rejects.toMatchObject({ code: -32002 });
+  ).rejects.toMatchObject({ code: -32602, data: { uri } });
 });
 
 test("a generic operator cannot read the product resource", async () => {
   const { product_id: _productId, ...operator } = owner;
   await expect(readOffloadedExecutionResource(ctx.testDb.db, operator, uri)).rejects.toMatchObject({
-    code: -32002,
+    code: -32602,
+    data: { uri },
   });
 });
 
@@ -87,6 +88,7 @@ test("an offloaded resource with a sensitive result stays private", async () => 
     .set({ sensitive_result: protectExecutionPayload(body, ctx.tenantId, executionId, "result") })
     .where(and(eq(executions.tenant_id, ctx.tenantId), eq(executions.id, executionId)));
   await expect(readOffloadedExecutionResource(ctx.testDb.db, owner, uri)).rejects.toMatchObject({
-    code: -32002,
+    code: -32602,
+    data: { uri },
   });
 });

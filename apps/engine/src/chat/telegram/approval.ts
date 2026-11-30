@@ -9,8 +9,8 @@ export function telegramApprovalButtons(card: ApprovalCard) {
   return {
     inline_keyboard: [
       [
-        { text: "Approve", callback_data: "a" + data },
-        { text: "Reject", callback_data: "r" + data },
+        { text: "Approve", callback_data: `a${data}` },
+        { text: "Reject", callback_data: `r${data}` },
       ],
     ],
   };
@@ -33,7 +33,7 @@ export function telegramApprovalAction(data: string): ChatInteractionAction | nu
   if (packed.toString("base64url") !== data.slice(1)) return null;
   const verb = data.startsWith("a") ? "approve" : "reject";
   return {
-    action_id: verb + ":" + uuidFromBytes(packed.subarray(0, 16)),
+    action_id: `${verb}:${uuidFromBytes(packed.subarray(0, 16))}`,
     value: uuidFromBytes(packed.subarray(16)),
   };
 }

@@ -42,8 +42,8 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
   try {
     mkdirSync(head);
     mkdirSync(join(base, "apps/desktop"), { recursive: true });
-    writeFileSync(join(head, "shard.txt"), file + "\n");
-    writeFileSync(join(head, "delivery-tests.txt"), file + "\n");
+    writeFileSync(join(head, "shard.txt"), `${file}\n`);
+    writeFileSync(join(head, "delivery-tests.txt"), `${file}\n`);
     writeFileSync(join(root, "git"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     writeFileSync(
       join(root, "bun"),
@@ -65,7 +65,7 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
       .replace(/^ {10}/gm, "");
     const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
       cwd: head,
-      env: { ...process.env, PATH: root + ":" + process.env.PATH, BASE_SHA: "test" },
+      env: { ...process.env, PATH: `${root}:${process.env.PATH}`, BASE_SHA: "test" },
       encoding: "utf8",
     });
     expect(result.status).toBe(1);

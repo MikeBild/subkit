@@ -25,7 +25,7 @@ export function createToolSelection() {
         .filter(Boolean);
       const matches = eligible.filter((name) =>
         words.every((word) =>
-          (name + " " + (catalog[name]?.description ?? "")).toLowerCase().includes(word),
+          `${name} ${catalog[name]?.description ?? ""}`.toLowerCase().includes(word),
         ),
       );
       const page = matches.slice(offset, offset + SEARCH_PAGE_SIZE);

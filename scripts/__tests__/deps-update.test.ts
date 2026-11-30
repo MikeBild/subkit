@@ -9,7 +9,7 @@ const TABLE = `bun outdated v1.4.5 (a7733435c)
 |----------------------|---------|---------|---------|
 | lucide-react (dev)   | 1.76.0  | 1.77.0  | 1.77.0  |
 |----------------------|---------|---------|---------|
-| @hono/node-server    | 1.19.19 | 1.19.19 | 2.1.11  |
+| @hono/node-server    | 1.19.19 | 1.19.19 * | 2.1.11 * |
 |---------------------------------------------------------|
 `;
 
@@ -21,7 +21,7 @@ const dep = (name: string, current: string, update: string, latest = update): Ou
 });
 
 describe("parseOutdated", () => {
-  test("reads every row and drops the dev marker", () => {
+  test("reads every row and strips dev and release-age markers", () => {
     expect(parseOutdated(TABLE)).toEqual([
       dep("ai", "7.0.177", "7.0.179"),
       dep("lucide-react", "1.76.0", "1.77.0"),

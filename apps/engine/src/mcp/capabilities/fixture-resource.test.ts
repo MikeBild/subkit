@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { executionFixtures, executions } from "../../db/schema/index.ts";
@@ -109,20 +108,32 @@ for (const kind of ["other_owner", "generic_operator", "other_kind"] as const) {
         : kind === "other_kind"
           ? { ...owner, kind: "system_account" as const }
           : { ...owner, id: "00000000-0000-4000-8000-000000000096" };
-    await expect(read(principal, linkedUri)).rejects.toMatchObject({ code: -32002 });
+    await expect(read(principal, linkedUri)).rejects.toMatchObject({
+      code: -32602,
+      data: { uri: linkedUri },
+    });
   });
 }
 
 test("sensitive fixture refuses even its owner before payload read", async () => {
-  await expect(read(owner, sensitiveUri)).rejects.toMatchObject({ code: -32002 });
+  await expect(read(owner, sensitiveUri)).rejects.toMatchObject({
+    code: -32602,
+    data: { uri: sensitiveUri },
+  });
 });
 
 test("offload backlink without fixture execution id still enforces product ownership", async () => {
   expect(JSON.stringify(await read(owner, offloadedUri))).toContain(secret);
-  await expect(read(operator(), offloadedUri)).rejects.toMatchObject({ code: -32002 });
+  await expect(read(operator(), offloadedUri)).rejects.toMatchObject({
+    code: -32602,
+    data: { uri: offloadedUri },
+  });
 });
 
 test("unbound ordinary fixtures preserve generic reads and refuse product callers", async () => {
   expect(JSON.stringify(await read(operator(), unboundUri))).toContain(secret);
-  await expect(read(owner, unboundUri)).rejects.toMatchObject({ code: -32002 });
+  await expect(read(owner, unboundUri)).rejects.toMatchObject({
+    code: -32602,
+    data: { uri: unboundUri },
+  });
 });

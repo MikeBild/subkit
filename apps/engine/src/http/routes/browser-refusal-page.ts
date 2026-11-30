@@ -1,13 +1,6 @@
 import { REFUSAL_COPY, type RefusalKind } from "../i18n/browser-refusal.ts";
 import { escapeHtml } from "./oauth/shared.ts";
-import {
-  type AuthLocale,
-  cockpitLink,
-  type PageLook,
-  pageActions,
-  pageHead,
-  renderSinglePage,
-} from "./oauth/ui.ts";
+import { cockpitLink, type PageLook, pageActions, pageHead, renderSinglePage } from "./oauth/ui.ts";
 
 function refusalKind(code: string, status: number): RefusalKind {
   if (status === 429 || code === "rate_limit_exceeded") return "rate_limited";

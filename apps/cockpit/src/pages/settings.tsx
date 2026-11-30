@@ -239,7 +239,7 @@ export function SettingsPage() {
     const connection = workspaceConnections.data?.items.find(
       (candidate) => candidate.id === target.connection_id,
     );
-    if (!connection || !connection.has_key || connection.policy_refusal) return null;
+    if (!connection?.has_key || connection.policy_refusal) return null;
     return { name: connection.name, model: target.model };
   }, [workspaceConnections.data?.items, workspaceRoles.data?.items]);
   const globalItems = cockpitSettings(query.data?.items ?? []);

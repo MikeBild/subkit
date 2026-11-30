@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { SdkError, SdkErrorCode } from "@modelcontextprotocol/client";
 import { closeDb } from "../../db/client.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
@@ -42,7 +42,7 @@ function makeFakeClient(): McpClientLike {
       };
     },
     callTool(params) {
-      if (closed) return Promise.reject(new McpError(ErrorCode.ConnectionClosed, "closed"));
+      if (closed) return Promise.reject(new SdkError(SdkErrorCode.ConnectionClosed, "closed"));
       return new Promise((resolve, reject) => {
         const entry: Pending = {
           resolve: (value) => {
@@ -68,7 +68,7 @@ function makeFakeClient(): McpClientLike {
       closed = true;
       server.closes += 1;
       for (const p of [...inFlight]) {
-        p.reject(new McpError(ErrorCode.ConnectionClosed, "Connection closed"));
+        p.reject(new SdkError(SdkErrorCode.ConnectionClosed, "Connection closed"));
       }
     },
   } as McpClientLike;
@@ -140,7 +140,7 @@ describe("pooled MCP client shared by concurrent calls", () => {
     const slow = call("slow");
     const slowPending = await waitForPending("slow");
 
-    slowPending.reject(new McpError(ErrorCode.RequestTimeout, "Request timed out"));
+    slowPending.reject(new SdkError(SdkErrorCode.RequestTimeout, "Request timed out"));
     const slowResult = await slow;
     longPending.resolve({ content: [{ type: "text", text: "done" }], isError: false });
     const longResult = await long;

@@ -14,7 +14,7 @@ const Body = z
       .max(3)
       .refine(
         (targets) =>
-          new Set(targets.map((t) => t.connection_id.toLowerCase() + "/" + t.model)).size ===
+          new Set(targets.map((t) => `${t.connection_id.toLowerCase()}/${t.model}`)).size ===
           targets.length,
         "Each connection and model pair must be distinct",
       ),

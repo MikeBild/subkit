@@ -42,8 +42,22 @@ export async function onnxRuntimeAssets(): Promise<{ mjs: string; wasm: string }
   return (await import("./embedded-assets.ts")).ORT_ASSETS;
 }
 
+export async function localEmbeddingAssetResponse(input: unknown): Promise<Response> {
+  const { MODEL_FILE_BY_BASENAME } = await import("./embedded-assets.ts");
+  const url =
+    typeof input === "string" ? input : ((input as { url?: string } | null)?.url ?? String(input));
+  const basename = url.split("?")[0]!.split("/").pop() ?? "";
+  const file = MODEL_FILE_BY_BASENAME[basename];
+  if (!file) return new Response(null, { status: 404 });
+  const buf = await Bun.file(file).arrayBuffer();
+  return new Response(buf, {
+    status: 200,
+    headers: { "content-length": String(buf.byteLength) },
+  });
+}
+
 async function importWebBuild(): Promise<TransformersWeb> {
-  const { ORT_ASSETS, MODEL_FILE_BY_BASENAME } = await import("./embedded-assets.ts");
+  const { ORT_ASSETS } = await import("./embedded-assets.ts");
   const mod = await importTransformersWeb<TransformersWeb>();
   const { env } = mod;
   env.allowRemoteModels = true;
@@ -54,22 +68,7 @@ async function importWebBuild(): Promise<TransformersWeb> {
     wasm.numThreads = 1;
     wasm.wasmPaths = { mjs: ORT_ASSETS.mjs, wasm: ORT_ASSETS.wasm };
   }
-  env.fetch = async (input: unknown): Promise<Response> => {
-    const url =
-      typeof input === "string"
-        ? input
-        : ((input as { url?: string } | null)?.url ?? String(input));
-    const basename = url.split("?")[0]!.split("/").pop() ?? "";
-    const file = MODEL_FILE_BY_BASENAME[basename];
-    if (file) {
-      const buf = await Bun.file(file).arrayBuffer();
-      return new Response(buf, {
-        status: 200,
-        headers: { "content-length": String(buf.byteLength) },
-      });
-    }
-    return new Response(null, { status: 404 });
-  };
+  env.fetch = localEmbeddingAssetResponse;
   return mod;
 }
 

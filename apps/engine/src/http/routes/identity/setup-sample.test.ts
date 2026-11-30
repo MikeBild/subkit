@@ -89,7 +89,7 @@ describe("first sample workflow", () => {
     const created = await request("/v1/workflows", ownerHeaders, sampleWorkflow("tickets", "en"));
     expect(created.status).toBe(201);
     const workflow = await created.json();
-    const base = "/v1/workflows/" + workflow.id;
+    const base = `/v1/workflows/${workflow.id}`;
     const version = workflow.current_version_id;
     const { member, auth: restricted } = await memberKey(
       owner.payload.tenant_id,
@@ -106,7 +106,7 @@ describe("first sample workflow", () => {
       },
       ctx.db,
     );
-    const runner = { ...restricted, authorization: "Bearer " + allowed.plaintext };
+    const runner = { ...restricted, authorization: `Bearer ${allowed.plaintext}` };
     const sample = async (auth: Record<string, string>) => {
       const response = await request("/v1/conversations", auth, { setup_sample: "tickets" });
       expect(response.status).toBe(201);
@@ -128,12 +128,9 @@ describe("first sample workflow", () => {
       activation?: { expected_current_version_id: null },
     ) => {
       const manifest = await (
-        await request(
-          base + "/versions/" + version + "/authority-preview?environment=dev",
-          ownerHeaders,
-        )
+        await request(`${base}/versions/${version}/authority-preview?environment=dev`, ownerHeaders)
       ).json();
-      const grant = await request(base + "/execution-authorities", ownerHeaders, {
+      const grant = await request(`${base}/execution-authorities`, ownerHeaders, {
         workflow_version_id: version,
         execution_environment: "dev",
         expected_manifest_digest: manifest.digest,
@@ -193,7 +190,7 @@ describe("first sample workflow", () => {
       idempotent_replay: true,
     });
     const subject = "sample-invite-browser";
-    const email = subject + "@example.test";
+    const email = `${subject}@example.test`;
     const invite = await inviteInto(owner, email);
     expect(
       (await inviteSignIn(invite.invite.plaintext_token, { sub: subject, email })).status,
@@ -202,7 +199,7 @@ describe("first sample workflow", () => {
     const browserSample = await sample(browser);
     expect(browserSample.approved_sample_run).toEqual(ready.approved_sample_run);
     const browserPreview = await request(
-      "/v1/conversations/" + browserSample.conversation.id + "/preview",
+      `/v1/conversations/${browserSample.conversation.id}/preview`,
       browser,
       { environment: "dev", preview_only: true },
     );
@@ -230,7 +227,7 @@ describe("first sample workflow", () => {
     expect(chat.status).toBe(201);
     expect(await chat.json()).toMatchObject({ conversation: { target_workflow_id: workflow.id } });
     const revoke = await request(
-      base + "/execution-authorities/" + authority.id + "/revoke",
+      `${base}/execution-authorities/${authority.id}/revoke`,
       ownerHeaders,
       {},
     );
@@ -252,7 +249,7 @@ describe("first sample workflow", () => {
     const changedResponse = await request("/v1/workflows", ownerHeaders, changed);
     expect(changedResponse.status).toBe(201);
     const different = await changedResponse.json();
-    await grantVersion("/v1/workflows/" + different.id, different.current_version_id, 1);
+    await grantVersion(`/v1/workflows/${different.id}`, different.current_version_id, 1);
     const changedSample = await request("/v1/conversations", browser, { setup_sample: "prices" });
     expect(changedSample.status).toBe(201);
     expect((await changedSample.json()).approved_sample_run).toBeUndefined();

@@ -1,4 +1,4 @@
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult } from "@modelcontextprotocol/client";
 import type { RunRefusal } from "../../execution/use-cases/run-workflow.ts";
 
 function nextActions(refusal: RunRefusal): string[] {

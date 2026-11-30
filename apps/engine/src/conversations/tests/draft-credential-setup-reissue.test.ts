@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { SdkError, SdkErrorCode } from "@modelcontextprotocol/client";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
 import {
@@ -218,10 +218,10 @@ describe("a credential link is only re-issued where it can be delivered", () => 
 
 describe("a native form that times out stays open and is presented again", () => {
   test("a client timeout is recorded apart from a transport failure", () => {
-    expect(nativeDeliveryFailureCode(new McpError(ErrorCode.RequestTimeout, "timed out"))).toBe(
+    expect(nativeDeliveryFailureCode(new SdkError(SdkErrorCode.RequestTimeout, "timed out"))).toBe(
       NATIVE_DELIVERY_TIMED_OUT,
     );
-    expect(nativeDeliveryFailureCode(new McpError(ErrorCode.InternalError, "boom"))).toBe(
+    expect(nativeDeliveryFailureCode(new SdkError(SdkErrorCode.SendFailed, "boom"))).toBe(
       "transport_failed",
     );
     expect(nativeDeliveryFailureCode(new Error("socket closed"))).toBe("transport_failed");

@@ -1,4 +1,4 @@
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { resolveConnectorTemplate } from "../../connectors/template-resolver.ts";
 import type { ConnectorRecipe } from "../../connectors/templates.ts";

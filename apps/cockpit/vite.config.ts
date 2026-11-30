@@ -49,14 +49,17 @@ export default defineConfig({
     outDir: "../../assets/cockpit",
     emptyOutDir: true,
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) {
-            return "react";
-          }
-          if (id.includes("node_modules/@tanstack")) return "tanstack";
-          return undefined;
+        strictExecutionOrder: true,
+        codeSplitting: {
+          maxSize: 550_000,
+          groups: [
+            { name: "react", test: /node_modules\/(?:react(?:-dom)?|scheduler)\//, priority: 3 },
+            { name: "tanstack", test: /node_modules\/@tanstack\//, priority: 2 },
+            { name: "vendor", test: /node_modules\//, priority: 1 },
+            { name: "cockpit", test: /\/(?:apps|packages)\// },
+          ],
         },
       },
     },

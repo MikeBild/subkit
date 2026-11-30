@@ -27,12 +27,12 @@ const pin = BrowserPinSchema.parse(pinJson);
 
 describe("browser pin", () => {
   test("pins agent-browser and Chrome for Testing by version, size and SHA-256", () => {
-    expect(pin.version).toBe("0.43.0");
+    expect(pin.version).toBe("0.45.0");
     expect(pin.license).toBe("Apache-2.0");
     expect(agentBrowserDownload(pin, "darwin-arm64")).toEqual({
-      url: "https://github.com/vercel-labs/agent-browser/releases/download/v0.43.0/agent-browser-darwin-arm64",
-      bytes: 17755040,
-      sha256: "05338a8eeddf0b3f9ebf0c87a6c21aedc10685608c68618e1a8483c43eae9c3f",
+      url: "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.0/agent-browser-darwin-arm64",
+      bytes: 20087232,
+      sha256: "bdd665cddefcc61488e0ffe383d7aee33d47b7a6b5b36dc75ae10d1e827826f7",
     });
     expect(chromeDownload(pin, "darwin-arm64")).toEqual({
       url: "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-arm64/chrome-mac-arm64.zip",
@@ -64,12 +64,12 @@ describe("browser pin", () => {
     const broken = structuredClone(pinJson);
     broken.targets["darwin-arm64"].sha256 = "abc";
     expect(BrowserPinSchema.safeParse(broken).success).toBe(false);
-    for (const version of ["v0.43.0", "0.43.0-beta", "0.43"])
+    for (const version of ["v0.45.0", "0.45.0-beta", "0.43"])
       expect(BrowserPinSchema.safeParse({ ...pinJson, version }).success).toBe(false);
-    for (const version of ["10.43.0", "0.43.10"])
+    for (const version of ["10.45.0", "0.43.10"])
       expect(BrowserPinSchema.safeParse({ ...pinJson, version }).success).toBe(true);
     const ref = pinJson.license_ref;
-    for (const license_ref of ["v0.43.0", `x${ref}`, `${ref}x`])
+    for (const license_ref of ["v0.45.0", `x${ref}`, `${ref}x`])
       expect(BrowserPinSchema.safeParse({ ...pinJson, license_ref }).success).toBe(false);
     expect(BrowserPinSchema.safeParse({ ...pinJson, licenses: [] }).success).toBe(false);
     for (const file of ["../LICENSE", "x/agent-browser.LICENSE", "agent-browser.LICENSE.bak"]) {
@@ -89,7 +89,7 @@ describe("agent-browser licenses", () => {
   );
 
   test("the vendored texts match their pins at one upstream commit", () => {
-    expect(pin.license_ref).toBe("1cc19526f3641c8543d55aa6700e7c55b37ac356");
+    expect(pin.license_ref).toBe("f0a98351ec920bd826b22c98dacf8414f04b9832");
     expect(pin.licenses.map((entry) => entry.license)).toEqual([
       "Apache-2.0",
       "MPL-2.0",
@@ -106,7 +106,7 @@ describe("agent-browser licenses", () => {
 
   test("the notice names version, source, commit and each license in order", () => {
     const small = {
-      version: "0.43.0",
+      version: "0.45.0",
       source: "https://s",
       license_ref: "r".repeat(40),
       licenses: [
@@ -132,7 +132,7 @@ describe("agent-browser licenses", () => {
       [
         "",
         "================================================================================",
-        "agent-browser 0.43.0 (Apache-2.0)",
+        "agent-browser 0.45.0 (Apache-2.0)",
         "https://s",
         `License texts as of https://s/tree/${"r".repeat(40)}`,
         "The agent-browser binary ships unchanged; SubKit only re-signs it. Chrome for Testing is downloaded on first use and is not part of the app.",
@@ -149,7 +149,7 @@ describe("agent-browser licenses", () => {
         "",
       ].join("\n"),
     );
-    expect(agentBrowserNotice(small, {})).toContain("https://b/tree/c\n" + "-".repeat(80) + "\n\n");
+    expect(agentBrowserNotice(small, {})).toContain(`https://b/tree/c\n${"-".repeat(80)}\n\n`);
   });
 });
 

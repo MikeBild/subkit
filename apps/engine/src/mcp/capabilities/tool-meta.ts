@@ -1,4 +1,4 @@
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
 import { resolveToolMode } from "../../conversations/public/tool-contract.ts";
 import type { ToolCategory } from "../../tools/types.ts";
 

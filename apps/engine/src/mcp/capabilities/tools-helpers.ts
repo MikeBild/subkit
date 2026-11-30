@@ -1,4 +1,4 @@
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { listedDescription, UNCATEGORIZED } from "../../api/catalog-metadata.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";

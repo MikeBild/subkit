@@ -39,7 +39,7 @@ test("placeholder errors distinguish malformed shapes from invalid identifiers",
     ["state.x!", "bad_identifier"],
   ] as const;
   for (const [body, code] of cases) {
-    const text = "prefix ${" + body + "} suffix";
+    const text = `prefix \${${body}} suffix`;
     const result = parsePlaceholders(text);
     expect(result.tokens).toEqual([]);
     expect(result.errors).toHaveLength(1);
@@ -67,13 +67,13 @@ test("valid placeholders retain kinds, paths, raw spelling and source offsets", 
     ["state.x.y", { kind: "state", path: ["x", "y"] }],
   ] as const;
   for (const [body, token] of cases) {
-    const raw = "${" + body + "}";
-    expect(parsePlaceholders("a" + raw + "z")).toEqual({
+    const raw = `\${${body}}`;
+    expect(parsePlaceholders(`a${raw}z`)).toEqual({
       tokens: [{ ...token, path: [...token.path], raw, span: { start: 1, end: raw.length + 1 } }],
       errors: [],
     });
     expect(collectTokenNames(raw + raw)).toEqual([raw, raw]);
-    expect(stripPlaceholders("a" + raw + "b" + raw + "c")).toBe("abc");
+    expect(stripPlaceholders(`a${raw}b${raw}c`)).toBe("abc");
   }
 });
 
@@ -101,7 +101,7 @@ test("escaped and malformed delimiters cannot silently become valid substitution
     fc.property(
       fc.array(fc.constantFrom("a", "Z", "0", "_", "-"), { minLength: 1, maxLength: 30 }),
       (chars) => {
-        const raw = "${input." + chars.join("") + "}";
+        const raw = `\${input.${chars.join("")}}`;
         expect(parsePlaceholders(raw).errors).toEqual([]);
         expect(collectTokenNames(raw)).toEqual([raw]);
         expect(stripPlaceholders(raw)).toBe("");

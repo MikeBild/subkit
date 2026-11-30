@@ -477,10 +477,7 @@ export class AiSdkModel implements SubkitLlm {
     if (result.finishReason !== "stop") {
       return {
         success: false,
-        response:
-          result.finishReason === "tool-calls"
-            ? `max_attempts_exceeded after ${steps} tool steps`
-            : `LLM finished abnormally: ${result.finishReason}`,
+        response: structuredStopMessage(result, steps, maxAttempts),
         messages,
         usage,
         ...answeredBy,
@@ -493,6 +490,21 @@ export class AiSdkModel implements SubkitLlm {
     }
     return { success: true, response: value, messages, usage, ...answeredBy };
   }
+}
+
+function structuredStopMessage(
+  result: Pick<GenerateTextOutcome, "finishReason" | "stoppedBy">,
+  steps: number,
+  maxAttempts: number,
+): string {
+  if (result.stoppedBy === "approval") return "Tool execution requires approval";
+  if (result.stoppedBy === "tool-without-execute") return "Tool call requires an external result";
+  if (
+    result.finishReason === "tool-calls" &&
+    (result.stoppedBy === "stop-condition" || steps >= maxAttempts)
+  )
+    return `max_attempts_exceeded after ${steps} tool steps`;
+  return `LLM finished abnormally: ${result.finishReason}`;
 }
 
 const ABORT_TOOL_NAME = "abort";

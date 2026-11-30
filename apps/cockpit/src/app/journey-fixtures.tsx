@@ -107,6 +107,8 @@ function api(base: string, options: MountOptions, seen: string[]) {
   const keys = [...Object.keys(routes), ...Object.keys(BASE_ROUTES)];
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input), "http://localhost");
+    if (url.href === new URL("../../../engine/src/http/llms/docs.json", import.meta.url).href)
+      return json((await import("./docs-bundle")).DOCS);
     const path = url.pathname.startsWith(`${base}/api/`)
       ? url.pathname.slice(`${base}/api`.length)
       : url.pathname;

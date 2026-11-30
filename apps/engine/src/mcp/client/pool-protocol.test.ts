@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import {
+  ProtocolError,
+  ProtocolErrorCode,
+  SdkError,
+  SdkErrorCode,
+} from "@modelcontextprotocol/client";
 import { and, desc, eq } from "drizzle-orm";
 import { closeDb } from "../../db/client.ts";
 import { auditLog, connectorMcpSessions } from "../../db/schema/index.ts";
@@ -312,8 +317,8 @@ describe("MCP audit actor attribution", () => {
 describe("an McpError is the remote answering, not the socket dying", () => {
   test("structured output failing its own schema is a remote_error and evicts nothing", async () => {
     state.callTool = async () => {
-      throw new McpError(
-        ErrorCode.InvalidParams,
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidParams,
         "Structured content does not match the tool's output schema: /items/0/code must be <= 401",
       );
     };
@@ -330,7 +335,7 @@ describe("an McpError is the remote answering, not the socket dying", () => {
 
   test("a closed connection IS a transport failure and does evict", async () => {
     state.callTool = async () => {
-      throw new McpError(ErrorCode.ConnectionClosed, "connection closed");
+      throw new SdkError(SdkErrorCode.ConnectionClosed, "connection closed");
     };
     await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
     const closesBefore = state.closes;

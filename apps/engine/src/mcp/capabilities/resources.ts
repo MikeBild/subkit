@@ -1,15 +1,5 @@
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import {
-  type ErrorCode,
-  ListResourcesRequestSchema,
-  ListResourceTemplatesRequestSchema,
-  McpError,
-  ReadResourceRequestSchema,
-  type Resource,
-  type ResourceTemplate,
-  SubscribeRequestSchema,
-  UnsubscribeRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import type { Resource, ResourceTemplateType } from "@modelcontextprotocol/client";
+import type { Server } from "@modelcontextprotocol/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { UNCATEGORIZED } from "../../api/catalog-metadata.ts";
 import {
@@ -35,11 +25,10 @@ import { can } from "../../rbac/evaluator.ts";
 import * as skillCandidateSvc from "../../skill-candidates/service.ts";
 import { getObjectStore } from "../../storage/object-store.ts";
 import * as workflowSvc from "../../workflows/service.ts";
+import { resourceNotFound } from "../transports/protocol-errors.ts";
 import { renderKnowledgeResourceText } from "./knowledge-resource.ts";
 import { readOffloadedExecutionResource } from "./offloaded-resource.ts";
 import { paginate } from "./pagination.ts";
-
-const RESOURCE_NOT_FOUND = -32002 as ErrorCode;
 
 function catalogResourceDescription(
   category: string,
@@ -200,7 +189,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     resources: { listChanged: true, subscribe: true },
   });
 
-  server.setRequestHandler(ListResourcesRequestSchema, async (req) => {
+  server.setRequestHandler("resources/list", async (req) => {
     const { rows: items } = await connectorSvc.listConnectors(principal.tenant_id, {}, db);
     const resources: Resource[] = [];
     for (const cn of items) {
@@ -369,11 +358,11 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     };
   });
 
-  server.setRequestHandler(ListResourceTemplatesRequestSchema, async (req) => {
-    const templates: ResourceTemplate[] = [];
+  server.setRequestHandler("resources/templates/list", async (req) => {
+    const templates: ResourceTemplateType[] = [];
     const checks: Array<{
       permission: string;
-      template: ResourceTemplate;
+      template: ResourceTemplateType;
     }> = [
       {
         permission: "connector:read",
@@ -462,7 +451,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     };
   });
 
-  server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
+  server.setRequestHandler("resources/read", async (req) => {
     const uri = req.params.uri;
 
     if (uri === OPERATOR_HEALTH_DIGEST_URI) {
@@ -495,7 +484,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
         row = await requireLiveFileForTenant(db, principal.tenant_id, fid);
       } catch (err) {
         if (err instanceof FileNotFoundError) {
-          throw new McpError(RESOURCE_NOT_FOUND, `file not found: ${fid}`);
+          throw resourceNotFound(uri, `file not found: ${fid}`);
         }
         throw err;
       }
@@ -545,7 +534,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     if (uri.startsWith("knowledge://")) {
       const id = uri.slice("knowledge://".length);
       const ks = await knowledgeSvc.getKnowledgeSource(principal.tenant_id, id, db);
-      if (!ks) throw new McpError(RESOURCE_NOT_FOUND, `knowledge source not found: ${id}`);
+      if (!ks) throw resourceNotFound(uri, `knowledge source not found: ${id}`);
       const decision = await can(db, {
         tenant_id: principal.tenant_id,
         principal,
@@ -566,7 +555,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     if (uri.startsWith("skill-candidate://")) {
       const id = uri.slice("skill-candidate://".length);
       const sc = await skillCandidateSvc.getSkillCandidate(principal.tenant_id, id, db);
-      if (!sc) throw new McpError(RESOURCE_NOT_FOUND, `skill candidate not found: ${id}`);
+      if (!sc) throw resourceNotFound(uri, `skill candidate not found: ${id}`);
       const decision = await can(db, {
         tenant_id: principal.tenant_id,
         principal,
@@ -605,7 +594,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     if (uri.startsWith("workflow://")) {
       const id = uri.slice("workflow://".length);
       const wf = await workflowSvc.getWorkflow(principal.tenant_id, id, db);
-      if (!wf) throw new McpError(RESOURCE_NOT_FOUND, `workflow not found: ${id}`);
+      if (!wf) throw resourceNotFound(uri, `workflow not found: ${id}`);
       const decision = await can(db, {
         tenant_id: principal.tenant_id,
         principal,
@@ -681,13 +670,13 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
         )
         .limit(1);
       const row = rows[0];
-      if (!row) throw new McpError(RESOURCE_NOT_FOUND, `fixture not found: ${id}`);
+      if (!row) throw resourceNotFound(uri, `fixture not found: ${id}`);
       if (row.kind === "offload" && !row.execution_id) {
         const { body } = await readOffloadedExecutionResource(db, principal, uri);
         return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(body) }] };
       }
       if (!row.execution_id && principal.product_id)
-        throw new McpError(RESOURCE_NOT_FOUND, "fixture not found");
+        throw resourceNotFound(uri, "fixture not found");
       if (row.execution_id) {
         const [owner] = await db
           .select({
@@ -706,7 +695,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
           isSensitivePayload(owner.input) ||
           isSensitivePayload(owner.result)
         )
-          throw new McpError(RESOURCE_NOT_FOUND, "fixture not found");
+          throw resourceNotFound(uri, "fixture not found");
         const decision = await can(db, {
           tenant_id: principal.tenant_id,
           principal,
@@ -747,7 +736,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     const id = uri.slice("connector://".length);
     const cn = await connectorSvc.getConnector(principal.tenant_id, id, db);
     if (!cn) {
-      throw new McpError(RESOURCE_NOT_FOUND, `connector not found: ${id}`);
+      throw resourceNotFound(uri, `connector not found: ${id}`);
     }
     const decision = await can(db, {
       tenant_id: principal.tenant_id,
@@ -789,7 +778,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     };
   });
 
-  server.setRequestHandler(SubscribeRequestSchema, async (req) => {
+  server.setRequestHandler("resources/subscribe", async (req) => {
     const uri = req.params.uri;
     const access = subscriptionResource(uri);
     if (!access) {
@@ -824,7 +813,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
     subscribed.add(uri);
     return {};
   });
-  server.setRequestHandler(UnsubscribeRequestSchema, async (req) => {
+  server.setRequestHandler("resources/unsubscribe", async (req) => {
     subscribed.delete(req.params.uri);
     return {};
   });

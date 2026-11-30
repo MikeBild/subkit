@@ -83,7 +83,7 @@ export async function observeSubject(
   subject: string,
   generation?: number,
 ): Promise<void> {
-  provider.saveDiscoveryState({
+  await provider.saveDiscoveryState({
     authorizationServerUrl: FAKE_ISSUER,
     authorizationServerMetadata: {
       issuer: FAKE_ISSUER,
@@ -104,7 +104,7 @@ export async function saveRefreshResponse(
   provider: ReturnType<typeof makeMcpOAuthProvider>,
   tokens: Parameters<ReturnType<typeof makeMcpOAuthProvider>["saveTokens"]>[0],
 ): Promise<void> {
-  provider.saveDiscoveryState({
+  await provider.saveDiscoveryState({
     authorizationServerUrl: FAKE_ISSUER,
     authorizationServerMetadata: {
       issuer: FAKE_ISSUER,

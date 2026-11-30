@@ -1,9 +1,9 @@
-import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
-import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
+import type { OAuthClientProvider } from "@modelcontextprotocol/client";
 import {
   ClientCredentialsProvider,
   PrivateKeyJwtProvider,
-} from "@modelcontextprotocol/sdk/client/auth-extensions.js";
+  UnauthorizedError,
+} from "@modelcontextprotocol/client";
 import type { LocalMcpScope } from "../../connectors/index.ts";
 import { type EgressGuardContext, getDriverFetch, guardedFetch } from "../../connectors/index.ts";
 import type { CredentialUseSnapshot } from "../../credentials/index.ts";

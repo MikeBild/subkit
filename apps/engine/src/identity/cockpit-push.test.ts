@@ -225,7 +225,7 @@ test("every explicit session revocation also ends push", () => {
       writers += 1;
       const start = source.lastIndexOf("\n}\n", match.index);
       const endIndex = source.indexOf("\n}\n", match.index);
-      const block = source.slice(start < 0 ? 0 : start, endIndex < 0 ? source.length : endIndex);
+      const block = source.slice(Math.max(start, 0), endIndex < 0 ? source.length : endIndex);
       if (block.includes("export async function expireBrowserSession(")) continue;
       if (!block.includes("endCockpitPushForSessions(")) missing.push(file.slice(root.length));
     }

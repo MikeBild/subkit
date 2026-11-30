@@ -355,6 +355,8 @@ export function registerConnectorMcpRoutes(app: OpenAPIHono<AppEnv>): void {
         auth,
         interactive: true,
         request_source: requestSource,
+        callback_code_verifier: stateRow.code_verifier,
+        callback_discovery_state: stateRow.discovery_state,
         ...(local_mcp ? { local_mcp } : {}),
       });
       const result = await sdkAuth(provider, {

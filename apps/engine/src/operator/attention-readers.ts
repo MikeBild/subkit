@@ -339,7 +339,7 @@ async function readWorkflowFacts(
 
 function minIso(values: ReadonlyArray<string | null | undefined>): string | null {
   const present = values.filter((value): value is string => typeof value === "string");
-  return present.length === 0 ? null : present.reduce((a, b) => (b < a ? b : a));
+  return present.sort()[0] ?? null;
 }
 
 function workflowItem(fact: WorkflowFacts): Candidate {

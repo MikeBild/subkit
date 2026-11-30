@@ -211,7 +211,7 @@ describe("runner browser config", () => {
   };
   const browser = {
     cli_path: "/App/Contents/Resources/agent-browser/agent-browser",
-    version: "0.43.0",
+    version: "0.45.0",
     data_dir: "/data",
     sites: [site],
   };

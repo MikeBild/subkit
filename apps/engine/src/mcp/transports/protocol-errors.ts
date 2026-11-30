@@ -1,19 +1,22 @@
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { SdkError, SdkErrorCode } from "@modelcontextprotocol/client";
+import {
+  ProtocolError,
+  ProtocolErrorCode,
+  ResourceNotFoundError,
+} from "@modelcontextprotocol/server";
 
-const RESOURCE_NOT_FOUND = -32002 as ErrorCode;
-
-export function invalidParams(message: string): McpError {
-  return new McpError(ErrorCode.InvalidParams, message);
+export function invalidParams(message: string): ProtocolError {
+  return new ProtocolError(ProtocolErrorCode.InvalidParams, message);
 }
 
-export function resourceNotFound(message: string): McpError {
-  return new McpError(RESOURCE_NOT_FOUND, message);
+export function resourceNotFound(uri: string, message: string): ResourceNotFoundError {
+  return new ResourceNotFoundError(uri, message);
 }
 
-export function urlElicitationRequired(message: string): McpError {
-  return new McpError(ErrorCode.UrlElicitationRequired, message);
+export function urlElicitationRequired(message: string): ProtocolError {
+  return new ProtocolError(ProtocolErrorCode.UrlElicitationRequired, message);
 }
 
 export function isRequestTimeout(error: unknown): boolean {
-  return error instanceof McpError && error.code === ErrorCode.RequestTimeout;
+  return error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout;
 }

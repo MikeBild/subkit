@@ -33,9 +33,8 @@ function parseArgs(argv: string[]): { dir: string; version?: string } {
   return { dir, version };
 }
 
-async function resolveVersion(explicit?: string): Promise<string> {
+export async function resolveVersion(explicit?: string): Promise<string> {
   if (explicit) return explicit;
-  if (process.env.ENGINE_VERSION) return process.env.ENGINE_VERSION;
   const pkg = JSON.parse(await readFile(join(REPO_ROOT, "package.json"), "utf8"));
   return pkg.version as string;
 }

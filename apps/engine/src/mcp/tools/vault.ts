@@ -1,4 +1,4 @@
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
 import { VAULT_KINDS } from "@shared/vault-kinds.ts";
 import { VaultOverviewQuery } from "@shared/vault-overview.ts";
 import { z } from "zod";

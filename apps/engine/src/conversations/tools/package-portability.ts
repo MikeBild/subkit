@@ -25,7 +25,7 @@ import {
   previewPackageImport,
 } from "../../identity/index.ts";
 import { PackageItemKindSchema } from "../../identity/portability/format.ts";
-import type { ConversationTool, ToolContext, ToolResult } from "./index.ts";
+import type { ConversationTool, ToolResult } from "./index.ts";
 import { resolvePublicBaseUrl } from "./usage-guidance.ts";
 
 function instanceName(): string | null {

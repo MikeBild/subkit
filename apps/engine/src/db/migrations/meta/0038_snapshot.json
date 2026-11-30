@@ -1,6 +1,6 @@
 {
-  "id": "91982704-ed16-4a9a-8463-5262caa9ac54",
-  "prevId": "c555197b-2a70-45c4-8ad5-6b865f73f8d6",
+  "id": "85e56b33-c523-4da9-b1ee-414be52a81a9",
+  "prevId": "91982704-ed16-4a9a-8463-5262caa9ac54",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9667,6 +9667,67 @@
       },
       "isRLSEnabled": false
     },
+    "public.external_approval_policies": {
+      "name": "external_approval_policies",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "legacy_before": {
+          "name": "legacy_before",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rules": {
+          "name": "rules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "adopted": {
+          "name": "adopted",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "external_approval_policies_tenant_id_tenants_id_fk": {
+          "name": "external_approval_policies_tenant_id_tenants_id_fk",
+          "tableFrom": "external_approval_policies",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "external_approval_policy_size": {
+          "name": "external_approval_policy_size",
+          "value": "jsonb_typeof(\"external_approval_policies\".\"rules\")='array' AND jsonb_array_length(\"external_approval_policies\".\"rules\")<=4096 AND cardinality(\"external_approval_policies\".\"adopted\")<=65536"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.file_links": {
       "name": "file_links",
       "schema": "",
@@ -16145,6 +16206,12 @@
         "as_issuer": {
           "name": "as_issuer",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discovery_state": {
+          "name": "discovery_state",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -26132,67 +26199,6 @@
         "workflows_schedules_auto_pause_check": {
           "name": "workflows_schedules_auto_pause_check",
           "value": "(\"workflows_schedules\".\"paused_reason\" IS NULL AND \"workflows_schedules\".\"paused_at\" IS NULL AND \"workflows_schedules\".\"paused_failure_class\" IS NULL AND \"workflows_schedules\".\"paused_failure_count\" IS NULL) OR (\"workflows_schedules\".\"paused\" AND \"workflows_schedules\".\"paused_at\" IS NOT NULL AND \"workflows_schedules\".\"paused_reason\" = 'repeated_failures' AND char_length(\"workflows_schedules\".\"paused_failure_class\") BETWEEN 1 AND 200 AND \"workflows_schedules\".\"paused_failure_count\" >= 1)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.external_approval_policies": {
-      "name": "external_approval_policies",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "legacy_before": {
-          "name": "legacy_before",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rules": {
-          "name": "rules",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "adopted": {
-          "name": "adopted",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "external_approval_policies_tenant_id_tenants_id_fk": {
-          "name": "external_approval_policies_tenant_id_tenants_id_fk",
-          "tableFrom": "external_approval_policies",
-          "tableTo": "tenants",
-          "columnsFrom": ["tenant_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "external_approval_policy_size": {
-          "name": "external_approval_policy_size",
-          "value": "jsonb_typeof(\"external_approval_policies\".\"rules\")='array' AND jsonb_array_length(\"external_approval_policies\".\"rules\")<=4096 AND cardinality(\"external_approval_policies\".\"adopted\")<=65536"
         }
       },
       "isRLSEnabled": false

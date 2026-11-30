@@ -402,7 +402,7 @@ Before the first public release, confirm:
    offer the engine notices make. Confirm that you stand behind it for the desktop package, or
    change the text in `ffmpeg.statement` of `vendor/desktop-runtime-notices/manifest.json`.
 2. The source revision. The manifest names the FFmpeg revision pinned in the `DEPS` file of the
-   Chromium release that Electron 45.4.1 builds on. It was read from that file, not from the
+   Chromium release that Electron 45.5.0 builds on. It was read from that file, not from the
    shipped library. Update `ffmpeg`, `runtime` and the pinned files in the manifest with every
    Electron upgrade; the notices script stops when the Electron version and the manifest
    differ.

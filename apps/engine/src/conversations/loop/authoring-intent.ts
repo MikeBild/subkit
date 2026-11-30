@@ -138,7 +138,8 @@ const REPAIR_VERBS = [
   "untersuche",
 ] as const;
 
-const RUN_NOUN = String.raw`workflows?|pipelines?|runs?|executions?|steps?|lauf|läufe|laufs|ausführung(?:en)?|schritte?s?`;
+const RUN_NOUN =
+  "workflows?|pipelines?|runs?|executions?|steps?|lauf|läufe|laufs|ausführung(?:en)?|schritte?s?";
 
 const REPAIR_VERB_TO_NOUN = new RegExp(
   String.raw`\b(?:${REPAIR_VERBS.join("|")})\b[^.;!?\n]{0,${PROXIMITY_WINDOW}}(?<![\p{L}])(?:${RUN_NOUN})(?![\p{L}])`,

@@ -1,5 +1,7 @@
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import type { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type {
+  Server,
+  WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { logger } from "../../logging/index.ts";
 import { recordUsageEvent, type TrafficClass } from "../../stats/index.ts";

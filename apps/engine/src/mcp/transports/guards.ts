@@ -1,5 +1,13 @@
-import { SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
 import { getConfig } from "../../config/loader.ts";
+
+const SUPPORTED_PROTOCOL_VERSIONS = new Set([
+  "2026-07-28",
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+  "2024-10-07",
+]);
 
 type McpTransportGuardResult =
   | { ok: true }
@@ -49,7 +57,7 @@ export function validateMcpStreamableHttpRequest(req: Request): McpTransportGuar
   }
 
   const protocolVersion = req.headers.get("mcp-protocol-version");
-  if (protocolVersion !== null && !SUPPORTED_PROTOCOL_VERSIONS.includes(protocolVersion)) {
+  if (protocolVersion !== null && !SUPPORTED_PROTOCOL_VERSIONS.has(protocolVersion)) {
     return {
       ok: false,
       reason: "unsupported_protocol_version",

@@ -1,4 +1,3 @@
-import { workflowJsonDigest } from "../../canonical-json.ts";
 import { requestDigest } from "../../core/request-protocol.ts";
 import type { ResolvedEffectBinding } from "../../effect-manifest.ts";
 import { WorkflowDefSchema } from "../../types.ts";

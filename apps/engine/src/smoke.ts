@@ -1,6 +1,34 @@
 import { readEnv } from "./env.ts";
 import { logger } from "./logging/logger.ts";
 
+function pdfSmokeFixture(): Buffer {
+  const stream = "BT /F1 24 Tf 72 720 Td (PDF smoke) Tj ET";
+  const objects = [
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+    `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`,
+    "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+  ];
+  const header = "%PDF-1.4\n%âãÏÓ\n";
+  let body = "";
+  let offset = Buffer.byteLength(header, "binary");
+  const offsets = objects.map((object) => {
+    const current = offset;
+    body += object;
+    offset += Buffer.byteLength(object, "binary");
+    return current;
+  });
+  const xref = [
+    `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`,
+    ...offsets.map((current) => `${current.toString().padStart(10, "0")} 00000 n \n`),
+  ].join("");
+  return Buffer.from(
+    `${header}${body}${xref}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${Buffer.byteLength(header + body, "binary")}\n%%EOF\n`,
+    "binary",
+  );
+}
+
 export async function runSmoke(): Promise<void> {
   const node_env = readEnv("NODE_ENV") ?? "development";
   const port = Number(readEnv("PORT") ?? "3000");
@@ -64,12 +92,22 @@ export async function runSmoke(): Promise<void> {
   const { utils, write } = await import("xlsx");
   const workbook = utils.book_new();
   utils.book_append_sheet(workbook, utils.aoa_to_sheet([["amount"], [42]]), "Smoke");
-  const { parseBinaryFile } = await import("./docs-ingestion/parsers/index.ts");
+  const { parseBinaryFile } = await import("./docs-ingestion/index.ts");
   const parsed = await parseBinaryFile(
     Buffer.from(write(workbook, { type: "buffer", bookType: "xlsx" })),
     "xlsx",
   );
   if (parsed.sheets.Smoke?.[0]?.amount !== 42) throw new Error("Parser worker smoke failed");
+
+  const pdf = await parseBinaryFile(pdfSmokeFixture(), "pdf");
+  if (pdf.format !== "pdf" || !pdf.text.includes("PDF smoke"))
+    throw new Error("PDF parser smoke failed");
+
+  const { embeddingsAvailable, embedTexts } = await import("./embeddings/local-runtime.ts");
+  if (!(await embeddingsAvailable())) throw new Error("Local embedding runtime smoke failed");
+  const embeddings = await embedTexts(["offline compiled engine embedding smoke"]);
+  if (embeddings.length !== 1 || embeddings[0]?.length !== 384)
+    throw new Error("Local embedding result smoke failed");
 
   logger.info({
     module: "engine",

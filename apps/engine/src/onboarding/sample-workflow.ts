@@ -53,7 +53,7 @@ const samples: Record<SetupJob, Sample> = {
 export function sampleWorkflow(job: SetupJob, language: WorkspaceLanguage) {
   const sample = samples[job];
   return {
-    slug: `sample-${job.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase())}`,
+    slug: `sample-${job.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
     name: `${SETUP_SAMPLE_COPY[language].prefix} · ${SETUP_JOB_TITLES[job][language]}`,
     description: SETUP_SAMPLE_COPY[language].description,
     steps: [

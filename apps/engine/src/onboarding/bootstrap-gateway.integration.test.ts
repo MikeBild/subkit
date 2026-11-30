@@ -55,10 +55,8 @@ test.each([true, false])(
             choices: [],
             usage: { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 },
           };
-          const stream = [chunk, usage]
-            .map((part) => "data: " + JSON.stringify(part) + "\n\n")
-            .join("");
-          return new Response(stream + "data: [DONE]\n\n", {
+          const stream = [chunk, usage].map((part) => `data: ${JSON.stringify(part)}\n\n`).join("");
+          return new Response(`${stream}data: [DONE]\n\n`, {
             headers: { "content-type": "text/event-stream" },
           });
         }
@@ -156,7 +154,7 @@ test.each([true, false])(
       const connectInSettings = (modelId?: string) =>
         app.request("/v1/settings/ai/connections", {
           method: "POST",
-          headers: { authorization: "Bearer " + owner.api_key, "content-type": "application/json" },
+          headers: { authorization: `Bearer ${owner.api_key}`, "content-type": "application/json" },
           body: JSON.stringify({
             name: "Second server",
             kind: "openai_compatible",

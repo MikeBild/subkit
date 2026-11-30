@@ -3,12 +3,8 @@ import type { ResolvedProfile } from "./config.ts";
 import { EngineClient } from "./engine-client.ts";
 
 export async function runMcpProxy(profile: ResolvedProfile): Promise<void> {
-  const { Server } = await import("@modelcontextprotocol/sdk/server/index.js");
-  const { StdioServerTransport } = await import("@modelcontextprotocol/sdk/server/stdio.js");
-  const { CallToolRequestSchema, ListToolsRequestSchema } = await import(
-    "@modelcontextprotocol/sdk/types.js"
-  );
-
+  const { Server } = await import("@modelcontextprotocol/server");
+  const { StdioServerTransport } = await import("@modelcontextprotocol/server/stdio");
   const client = new EngineClient({
     engine_url: profile.engine_url,
     api_key: profile.api_key,
@@ -21,7 +17,7 @@ export async function runMcpProxy(profile: ResolvedProfile): Promise<void> {
     { capabilities: { tools: {} } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: "subkit_ping",
@@ -101,7 +97,7 @@ export async function runMcpProxy(profile: ResolvedProfile): Promise<void> {
     ],
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  server.setRequestHandler("tools/call", async (request) => {
     const name = request.params.name;
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     try {

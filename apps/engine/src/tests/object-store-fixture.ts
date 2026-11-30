@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { testEnv } from "../test-helpers/determinism/env.ts";
 
 const IMAGE =
-  "chrislusf/seaweedfs@sha256:bb05d66d2963b1cc48073190781c3dd29e2c4c88a2ae2986bf58e38c86d89c6e";
+  "chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9";
 
 const ACCESS_KEY = "subkit-fixture-key";
 const SECRET_KEY = "subkit-fixture-secret";

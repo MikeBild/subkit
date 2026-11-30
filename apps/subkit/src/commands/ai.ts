@@ -287,7 +287,7 @@ const test = defineCommand({
         if (args.json) return printJson(report);
         const lines = [
           report.model,
-          `Estimated cost: ${report.estimated_usd === null ? "unknown" : "USD " + report.estimated_usd}`,
+          `Estimated cost: ${report.estimated_usd === null ? "unknown" : `USD ${report.estimated_usd}`}`,
         ];
         if (report.model_max_context_tokens !== undefined) {
           lines.push(`Model maximum (tokens): ${report.model_max_context_tokens ?? "unknown"}`);

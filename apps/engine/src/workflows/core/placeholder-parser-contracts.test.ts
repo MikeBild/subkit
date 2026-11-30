@@ -58,8 +58,8 @@ test("placeholder diagnostics preserve the public message and exact source span"
     ],
   ] as const;
   for (const [body, code, message] of cases) {
-    const raw = "${" + body + "}";
-    expect(parsePlaceholders("before " + raw + " after")).toEqual({
+    const raw = `\${${body}}`;
+    expect(parsePlaceholders(`before ${raw} after`)).toEqual({
       tokens: [],
       errors: [{ code, message, span: { start: 7, end: 7 + raw.length } }],
     });
@@ -69,16 +69,16 @@ test("placeholder diagnostics preserve the public message and exact source span"
 test("balanced escaped bodies hide nested placeholders and resume at the following real token", () => {
   const escaped = "$${outer {deep} ${input.hidden}}";
   const visible = "${input.visible}";
-  const text = escaped + " / " + visible;
+  const text = `${escaped} / ${visible}`;
   expect(collectTokenNames(text)).toEqual([visible]);
-  expect(stripPlaceholders(text)).toBe(escaped + " / ");
+  expect(stripPlaceholders(text)).toBe(`${escaped} / `);
   expect(parsePlaceholders(text).tokens[0]?.span).toEqual({
     start: escaped.length + 3,
     end: text.length,
   });
   expect(parsePlaceholders("$${outer ${input.hidden}")).toEqual({ tokens: [], errors: [] });
-  expect(collectTokenNames("$$" + visible)).toEqual([visible]);
-  expect(collectTokenNames("$$ plain " + visible)).toEqual([visible]);
+  expect(collectTokenNames(`$$${visible}`)).toEqual([visible]);
+  expect(collectTokenNames(`$$ plain ${visible}`)).toEqual([visible]);
 });
 
 test("a nested opener reports its span and still preserves the partial malformed token diagnostic", () => {

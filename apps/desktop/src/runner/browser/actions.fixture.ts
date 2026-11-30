@@ -142,7 +142,7 @@ export function setup(
   const teardowns: string[] = [];
   const adapter = createBrowserAdapter({
     layout,
-    version: "0.43.0",
+    version: "0.45.0",
     clientFor: () => client,
     setRules: (next) => rules.push(next),
     refusals: { reset: () => {}, last: () => options.refusal ?? null },

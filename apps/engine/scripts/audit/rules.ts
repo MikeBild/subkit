@@ -265,8 +265,8 @@ export const VENDOR_SDKS: readonly VendorSdk[] = [
     adapter: (rest) => rest === "queue/boss.ts" || inAdapterFolder(rest),
   },
   {
-    name: "@modelcontextprotocol/sdk",
-    matches: (s) => s === "@modelcontextprotocol/sdk" || s.startsWith("@modelcontextprotocol/sdk/"),
+    name: "@modelcontextprotocol",
+    matches: (s) => s.startsWith("@modelcontextprotocol/"),
     adapter: (rest) =>
       rest.startsWith("mcp/client/") ||
       rest.startsWith("mcp/transports/") ||

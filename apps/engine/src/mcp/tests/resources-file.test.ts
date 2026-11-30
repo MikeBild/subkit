@@ -4,7 +4,7 @@ import type {
   ListResourcesResult,
   ReadResourceRequest,
   ReadResourceResult,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/client";
 import { eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { conversations, files } from "../../db/schema/index.ts";
@@ -18,12 +18,12 @@ import { registerResourcesCapability } from "../capabilities/resources.ts";
 const uuid = createDeterministicUuidFactory(0x3c9f11);
 
 type RequestHandlerEntry = {
-  schema: { shape: { method: { value: string } } };
+  method: string;
   handler: (req: unknown) => Promise<unknown>;
 };
 
 interface StubServer {
-  setRequestHandler: (schema: unknown, handler: (req: unknown) => Promise<unknown>) => void;
+  setRequestHandler: (method: string, handler: (req: unknown) => Promise<unknown>) => void;
   registerCapabilities: (caps: unknown) => void;
   sendResourceUpdated: (p: { uri: string }) => Promise<void>;
   onclose?: () => void;
@@ -34,8 +34,8 @@ function newStub(): StubServer {
   const handlers: RequestHandlerEntry[] = [];
   return {
     handlers,
-    setRequestHandler(schema, handler) {
-      handlers.push({ schema: schema as RequestHandlerEntry["schema"], handler });
+    setRequestHandler(method, handler) {
+      handlers.push({ method, handler });
     },
     registerCapabilities: () => {},
     sendResourceUpdated: async () => {},
@@ -43,7 +43,7 @@ function newStub(): StubServer {
 }
 
 function handlerFor(stub: StubServer, method: string) {
-  const e = stub.handlers.find((h) => h.schema.shape.method.value === method);
+  const e = stub.handlers.find((h) => h.method === method);
   if (!e) throw new Error(`no handler for ${method}`);
   return e.handler;
 }

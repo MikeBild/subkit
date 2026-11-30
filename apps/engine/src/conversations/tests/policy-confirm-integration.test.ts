@@ -9,7 +9,6 @@ import { confirmEnvelopeFor, policyDecide } from "../../tools/policy.ts";
 import type { ToolPolicies } from "../../tools/types.ts";
 import { getElicitation } from "../elicitations.ts";
 import {
-  APPROVAL_HANDLE_KEY as _APPROVAL_HANDLE_KEY,
   approvalHandleFromElicitationInput,
   withApprovalHandle,
   withoutApprovalHandle,

@@ -82,7 +82,7 @@ describe("browser host", () => {
     ]);
     expect(unzipped).toEqual(["pretend zip"]);
     expect(browser.state()).toBe("ready");
-    expect(runtime.version).toBe("0.43.0");
+    expect(runtime.version).toBe("0.45.0");
     expect(runtime.layout.chrome_executable).toBe(
       join(dataDir, "browser/chrome-158.0.8127.36", EXECUTABLE),
     );

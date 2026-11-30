@@ -172,7 +172,6 @@ export async function createBoss(opts: StartBossOptions): Promise<PgBoss> {
     useListenNotify: false,
     schedule: false,
     cronMonitorIntervalSeconds: 5,
-    cronWorkerIntervalSeconds: 2,
   };
   const boss = new PgBoss(bossOptions);
   ownedBossSchemas.set(boss, bossOptions.schema ?? "pgboss");

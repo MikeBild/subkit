@@ -1,6 +1,5 @@
-import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import { stripPropertyNames } from "@shared/json-schema.ts";
-import type { ZodType } from "zod";
+import { type ZodType, z } from "zod";
 
 function dropSchemaDialect(node: unknown): void {
   if (Array.isArray(node)) {
@@ -14,10 +13,7 @@ function dropSchemaDialect(node: unknown): void {
 }
 
 export function zodToJsonSchema7(schema: ZodType): Record<string, unknown> {
-  const out = toJsonSchemaCompat(schema as never, {
-    target: "jsonSchema7",
-    pipeStrategy: "output",
-  });
+  const out = z.toJSONSchema(schema, { target: "draft-07", io: "output" });
   dropSchemaDialect(out);
   return stripPropertyNames(out) as Record<string, unknown>;
 }

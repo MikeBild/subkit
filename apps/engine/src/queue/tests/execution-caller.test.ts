@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
-import { executionSteps, executions, roles, sessions, users } from "../../db/schema/index.ts";
+import { executionSteps, executions, sessions, users } from "../../db/schema/index.ts";
 import { authorizationContextFromPrincipal } from "../../execution/authorization-context.ts";
 import { createExecution } from "../../execution/state.ts";
 import {

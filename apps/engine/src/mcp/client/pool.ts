@@ -1,5 +1,9 @@
-import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import {
+  ProtocolError,
+  SdkError,
+  SdkErrorCode,
+  UnauthorizedError,
+} from "@modelcontextprotocol/client";
 import { backoffDelay } from "@shared/backoff.ts";
 import { classifyMcpToolSideEffect, type SideEffect } from "@shared/index.ts";
 import {
@@ -121,6 +125,13 @@ type ConnectClientOutcome = { pooled: PooledClient } | { pooled: null; error: st
 
 type McpAuditActor = { actor_id: string | null; actor_type?: AuditActorType };
 
+function publicHandshakeDetail(row: McpConnectorRow, message: string): string {
+  if (row.transport === "http" && message.startsWith("Error POSTing to endpoint")) {
+    return `Streamable HTTP error: ${message}`;
+  }
+  return message;
+}
+
 async function connectClient(
   db: Db,
   tenant_id: string,
@@ -214,7 +225,7 @@ async function connectClient(
       consecutive_failures: failures,
       error: message,
     });
-    return { pooled: null, error: redactUpstreamDetail(message) };
+    return { pooled: null, error: redactUpstreamDetail(publicHandshakeDetail(row, message)) };
   }
 }
 
@@ -408,10 +419,11 @@ function classifyCallFailure(
 ): "transport" | "timeout" | "remote_error" | "cancelled" {
   if (signal?.aborted === true) return "cancelled";
   if (err instanceof Error && err.name === "AbortError") return "cancelled";
-  if (err instanceof McpError) {
-    if (err.code === ErrorCode.RequestTimeout) return "timeout";
-    return err.code === ErrorCode.ConnectionClosed ? "transport" : "remote_error";
+  if (err instanceof SdkError) {
+    if (err.code === SdkErrorCode.RequestTimeout) return "timeout";
+    return err.code === SdkErrorCode.ConnectionClosed ? "transport" : "remote_error";
   }
+  if (err instanceof ProtocolError) return "remote_error";
   return "transport";
 }
 

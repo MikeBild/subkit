@@ -65,7 +65,7 @@ test("clipper browser approval, collection, renewal and sign-out use a scoped se
         expect(html).not.toContain('value="subkit:login"');
         const csrf = html.match(/name="csrf_token"\s+value="([^"]+)"/)?.[1];
         if (!csrf) throw new Error("Consent missing CSRF token");
-        const response = await fetch(ctx.baseUrl + "/v1/oauth/authorize/decision", {
+        const response = await fetch(`${ctx.baseUrl}/v1/oauth/authorize/decision`, {
           method: "POST",
           headers: { cookie },
           redirect: "manual",
@@ -107,7 +107,7 @@ test("clipper browser approval, collection, renewal and sign-out use a scoped se
   ] as const) {
     const res = await fetch(ctx.baseUrl + path, {
       method,
-      headers: { authorization: "Bearer " + session.accessToken },
+      headers: { authorization: `Bearer ${session.accessToken}` },
     });
     expect([401, 403]).toContain(res.status);
   }

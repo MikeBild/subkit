@@ -1,9 +1,8 @@
 import { afterAll, beforeAll } from "bun:test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { apiKeys } from "../../../db/schema/index.ts";
 import { generateKey as generateApiKey } from "../../../identity/api-key.ts";
 import { writeSetupPreferences } from "../../../identity/setup-preferences.ts";

@@ -62,16 +62,15 @@ export function mcpSignInStartSteps(
   const events: McpSignInEvent[] = outcome.registered_client
     ? [{ type: "sign_in_started", client_known: false }, { type: "client_registered" }]
     : [{ type: "sign_in_started", client_known: true }];
-  return events.reduce<{ ok: boolean; state: McpSignInState; path: McpSignInState[] }>(
-    (walk, event) => {
-      if (!walk.ok) return walk;
-      const step = mcpSignInTransition(walk.state, event);
-      return step.ok
-        ? { ok: true, state: step.to, path: [...walk.path, step.to] }
-        : { ...walk, ok: false };
-    },
-    { ok: true, state: from, path: [from] },
-  );
+  let state = from;
+  const path = [state];
+  for (const event of events) {
+    const step = mcpSignInTransition(state, event);
+    if (!step.ok) return { ok: false, state, path };
+    state = step.to;
+    path.push(state);
+  }
+  return { ok: true, state, path };
 }
 
 export function connectorSignsInInteractively(connector: {

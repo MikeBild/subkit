@@ -151,8 +151,7 @@ export async function enrollDeviceRunner(
       .for("update")
       .limit(1);
     if (
-      !installation ||
-      installation.kind !== "desktop" ||
+      installation?.kind !== "desktop" ||
       installation.owner_user_id !== actor.user_id ||
       !installation.device_label
     )

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { auth as authorize } from "@modelcontextprotocol/sdk/client/auth.js";
 import { insertMcpOAuthState, readMcpAuthorizationUrl } from "../../connectors/oauth-states.ts";
 import { getOAuth2ClientCredential } from "../../credentials/service.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
@@ -7,6 +6,7 @@ import { seedTenant } from "../../test-helpers/seed.ts";
 import { now } from "../../utils/clock.ts";
 import { makeMcpOAuthProvider } from "./oauth-provider.ts";
 import type { McpAuthConfig } from "./registry.ts";
+import { sdkAuth } from "./sdk-auth.ts";
 import { seedMcpConnector } from "./test-fixtures.ts";
 
 let ctx: TestDb;
@@ -91,12 +91,12 @@ test("a repeated sign-in reuses the dynamically registered client", async () => 
   const server = authorizationServer();
 
   const first = await startSignIn(connector.id, auth, "dcr-state-first");
-  expect(await authorize(first, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
+  expect(await sdkAuth(first, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
   expect(first.registeredClient).toBe(true);
   expect(server.registrations).toHaveLength(1);
 
   const second = await startSignIn(connector.id, auth, "dcr-state-second");
-  expect(await authorize(second, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
+  expect(await sdkAuth(second, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
   expect(second.registeredClient).toBe(false);
   expect(server.registrations).toHaveLength(1);
 
@@ -125,7 +125,7 @@ test("a configured public client signs in with PKCE and never registers", async 
   const server = authorizationServer();
 
   const provider = await startSignIn(connector.id, auth, "public-state");
-  expect(await authorize(provider, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
+  expect(await sdkAuth(provider, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
 
   expect(server.registrations).toHaveLength(0);
   expect(provider.registeredClient).toBe(false);
@@ -149,7 +149,7 @@ test("a server without public clients still gets a confidential registration", a
   const server = authorizationServer(["client_secret_post"]);
 
   const provider = await startSignIn(connector.id, auth, "dcr-state-confidential");
-  expect(await authorize(provider, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
+  expect(await sdkAuth(provider, { serverUrl, fetchFn: server.fetchFn })).toBe("REDIRECT");
 
   expect(server.registrations[0]?.token_endpoint_auth_method).toBe("client_secret_post");
   const stored = await getOAuth2ClientCredential(tenantId, connector.id, "prod", ctx.db);

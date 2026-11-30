@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { globalEmitter } from "../../pubsub/emitter.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
@@ -23,7 +22,7 @@ describe("mcp tools/list_changed on workflow.lifecycle", () => {
     const client = await suite.connect();
 
     let changedCount = 0;
-    client.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/tools/list_changed", async () => {
       changedCount++;
     });
 
@@ -58,7 +57,7 @@ describe("mcp tools/list_changed on workflow.lifecycle", () => {
     const client = await suite.connect();
 
     let changedCount = 0;
-    client.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/tools/list_changed", async () => {
       changedCount++;
     });
 

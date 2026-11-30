@@ -26,7 +26,7 @@ export const ChoicePrompt: React.FC<ChoicePromptProps> = ({
 }) => {
   const theme = useTheme();
   const defaultIndex = defaultValue ? options.findIndex((o) => o.value === defaultValue) : -1;
-  const [focused, setFocused] = useState(defaultIndex >= 0 ? defaultIndex : 0);
+  const [focused, setFocused] = useState(Math.max(defaultIndex, 0));
 
   useInput(
     (input, key) => {

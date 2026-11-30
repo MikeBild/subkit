@@ -186,7 +186,6 @@ function workflowTargetLifecycle(
   state: AuthoringState,
   workflow: WorkflowDraftDocument,
 ): AuthoringLifecycleState {
-  const persistedWorkflow = persistedWorkflowResource(state);
   if (workflow.steps.length === 0) {
     return state.workflow_mutation_seq > 0 &&
       checkpointStatus(state, "workflow_persisted") !== "fresh"

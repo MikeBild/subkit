@@ -257,7 +257,7 @@ export const RATCHETS: readonly Ratchet[] = [
   {
     id: "vendor_sdk_in_adapters",
     allowlist: "vendor-sdk-imports.txt",
-    rule: "runtime import of drizzle-orm or pg outside db/, */persistence/ or */adapters/; pg-boss outside queue/boss.ts; @modelcontextprotocol/sdk outside mcp/client/, mcp/transports/ or mcp/server.ts; ai or @ai-sdk/* outside llm/runtime/ (type-only imports are allowed); move the call behind a port in an adapter",
+    rule: "runtime import of drizzle-orm or pg outside db/, */persistence/ or */adapters/; pg-boss outside queue/boss.ts; @modelcontextprotocol/* outside mcp/client/, mcp/transports/ or mcp/server.ts; ai or @ai-sdk/* outside llm/runtime/ (type-only imports are allowed); move the call behind a port in an adapter",
     unit: "imports",
     measure: (cache) =>
       countBy(

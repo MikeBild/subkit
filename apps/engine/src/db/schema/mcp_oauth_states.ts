@@ -1,4 +1,5 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { OAuthDiscoveryState } from "@modelcontextprotocol/client";
+import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenantId } from "./_common.ts";
 import { connectors } from "./connectors.ts";
 import { tenants } from "./identity.ts";
@@ -16,6 +17,7 @@ export const mcpOauthStates = pgTable(
     redirect_uri: text("redirect_uri").notNull(),
     authorization_url: text("authorization_url"),
     as_issuer: text("as_issuer"),
+    discovery_state: jsonb("discovery_state").$type<OAuthDiscoveryState>(),
     requested_scopes: text("requested_scopes"),
     started_by_actor_id: uuid("started_by_actor_id"),
     started_by_actor_type: text("started_by_actor_type").$type<"user" | "system_account">(),

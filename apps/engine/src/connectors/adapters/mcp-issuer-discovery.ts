@@ -1,4 +1,4 @@
-import { discoverOAuthServerInfo } from "@modelcontextprotocol/sdk/client/auth.js";
+import { discoverOAuthServerInfo } from "@modelcontextprotocol/client";
 import type { Executor } from "../../db/index.ts";
 import { getDriverFetch } from "../drivers/fetch-seam.ts";
 import { guardedFetch } from "../egress-fetch.ts";

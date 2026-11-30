@@ -10,6 +10,7 @@ export {
   McpDbOAuthClientProvider,
   type McpDbOAuthClientProviderInput,
   makeMcpOAuthProvider,
+  preloadMcpOAuthDiscovery,
 } from "./client/oauth-provider.ts";
 export { buildMcpOAuthRedirectUri, MCP_OAUTH_CALLBACK_PATH } from "./client/oauth-redirect.ts";
 export {

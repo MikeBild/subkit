@@ -71,7 +71,12 @@ const DOCS_QUERY_KEY = ["docs-bundle"] as const;
 function useDocsBundle() {
   return useQuery({
     queryKey: DOCS_QUERY_KEY,
-    queryFn: async (): Promise<DocsBundle> => (await import("@/app/docs-bundle")).DOCS,
+    queryFn: async ({ signal }): Promise<DocsBundle> => {
+      const url = new URL("../../../engine/src/http/llms/docs.json", import.meta.url);
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error(`Documentation request failed (${response.status})`);
+      return response.json();
+    },
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
   });

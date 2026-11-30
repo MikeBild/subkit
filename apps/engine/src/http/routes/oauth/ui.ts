@@ -371,7 +371,7 @@ export function renderProviderChoice(
     .map((provider) => {
       const apiKey = provider.protocol === "api_key";
       const local = provider.protocol === "local";
-      const suffix = accounts.length > 1 ? " (" + (accounts.indexOf(provider) + 1) + ")" : "";
+      const suffix = accounts.length > 1 ? ` (${accounts.indexOf(provider) + 1})` : "";
       const label = local
         ? de
           ? "Mit lokalem Konto anmelden"

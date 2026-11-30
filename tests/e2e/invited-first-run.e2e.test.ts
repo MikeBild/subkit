@@ -65,7 +65,7 @@ test.each([
       { sub: subject, email, email_verified: true, ...(name ? { name } : {}) },
       {
         state: "",
-        redirect_uri: ctx.baseUrl + "/v1/identity/login/callback",
+        redirect_uri: `${ctx.baseUrl}/v1/identity/login/callback`,
       },
     );
 
@@ -85,7 +85,7 @@ test.each([
         const path = url.pathname.replace(/\/$/, "");
         if (screens.at(-1) !== path) screens.push(path);
       });
-      await page.goto(ctx.baseUrl + "/cockpit/invite#" + invitation.invite.plaintext_token, {
+      await page.goto(`${ctx.baseUrl}/cockpit/invite#${invitation.invite.plaintext_token}`, {
         waitUntil: "domcontentloaded",
       });
       await page.getByTestId("invite-provider-0").click();

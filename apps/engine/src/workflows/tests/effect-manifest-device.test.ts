@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { workflowJsonDigest } from "../canonical-json.ts";
 import { projectBoundaryGrowth } from "../core/authority-inheritance.ts";
 import {
   compileWorkflowEffectManifest,

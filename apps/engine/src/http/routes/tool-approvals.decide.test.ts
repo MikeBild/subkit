@@ -90,7 +90,7 @@ describe("POST /v1/tool-approvals/decide", () => {
         if (pending) results = await pending;
       }
       const result = results[0];
-      if (!result || result.status !== "fulfilled") throw new Error("approval HTTP request failed");
+      if (result?.status !== "fulfilled") throw new Error("approval HTTP request failed");
       expect(result.value.status).toBe(400);
       const html = await result.value.text();
       expect(html).toContain(locale === "de" ? "Frist abgelaufen" : "Deadline expired");

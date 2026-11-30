@@ -249,7 +249,7 @@ function unitKeyOf(guard: CallerDailyLimit, input: unknown): string {
 }
 
 function productCaller(caller: CallerContext | null): CallerContext & { productId: string } {
-  if (!caller || caller.principalKind !== "user" || !caller.productId)
+  if (caller?.principalKind !== "user" || !caller.productId)
     throw Object.assign(new Error("a caller budget needs a product user caller"), {
       code: "caller_required",
     });

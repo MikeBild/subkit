@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
 import { __test__ as guardsTest } from "../transports/guards.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
 
 let suite: McpTestSuite;
+const MCP_PROTOCOL_VERSION = "2025-11-25";
 
 beforeAll(async () => {
   suite = await startMcpTestSuite("streamable-http-guards");
@@ -19,7 +19,7 @@ function initializeBody(id: number | string = 1): string {
     id,
     method: "initialize",
     params: {
-      protocolVersion: LATEST_PROTOCOL_VERSION,
+      protocolVersion: MCP_PROTOCOL_VERSION,
       capabilities: {},
       clientInfo: { name: "guard-test", version: "0.0.0" },
     },
@@ -94,20 +94,53 @@ describe("streamable-http transport guards", () => {
     expect(body.error?.message).toContain("Unsupported protocol version");
   });
 
-  test("accepts the current MCP protocol version header on initialize", async () => {
+  test("accepts the supported MCP protocol version header on initialize", async () => {
     const res = await fetch(`${suite.http.baseUrl}/mcp`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${suite.http.apiKey}`,
         accept: "application/json, text/event-stream",
         "content-type": "application/json",
-        "mcp-protocol-version": LATEST_PROTOCOL_VERSION,
+        "mcp-protocol-version": MCP_PROTOCOL_VERSION,
       },
       body: initializeBody(),
     });
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/event-stream");
+  });
+
+  test("serves the 2026 stateless discovery request without a session lease", async () => {
+    const response = await fetch(`${suite.http.baseUrl}/mcp`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${suite.http.apiKey}`,
+        accept: "application/json",
+        "content-type": "application/json",
+        "mcp-method": "server/discover",
+        "mcp-protocol-version": "2026-07-28",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "server/discover",
+        params: {
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+              name: "stateless-guard-test",
+              version: "0.0.0",
+            },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(response.headers.has("mcp-session-id")).toBe(false);
+    const body = (await response.json()) as { result?: unknown };
+    expect(body.result).toBeDefined();
   });
 });
 

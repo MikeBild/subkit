@@ -103,8 +103,7 @@ export function reviewedRuntimeWitnesses(input: {
           : null;
     } catch {}
     if (
-      !receipt ||
-      receipt.version !== 1 ||
+      receipt?.version !== 1 ||
       receipt.status !== "passed" ||
       receipt.exit_code !== 0 ||
       receipt.source_digest !== witnessDigest(consumer, source, test, testSource) ||
@@ -120,8 +119,7 @@ export function reviewedRuntimeWitnesses(input: {
       continue;
     }
     if (
-      !manifest ||
-      manifest.format !== "subkit-verification-run" ||
+      manifest?.format !== "subkit-verification-run" ||
       manifest.version !== 1 ||
       manifest.status !== "passed" ||
       manifest.resultPath !== "result.json" ||

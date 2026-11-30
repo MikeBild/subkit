@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Task } from "@modelcontextprotocol/sdk/types.js";
-import { CallToolResultSchema, CreateTaskResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+  CallToolResultSchema,
+  CancelTaskResultSchema,
+  CreateTaskResultSchema,
+  ListTasksResultSchema,
+  TaskSchema,
+} from "@modelcontextprotocol/core/internal";
 import { and, eq } from "drizzle-orm";
 import { issueBrowserSession } from "../../auth/browser-session.ts";
 import { setConfigKey } from "../../config/loader.ts";
@@ -13,6 +18,7 @@ import { waitFor } from "../../test-helpers/determinism/wait.ts";
 
 let suite: McpTestSuite;
 let connectorId: string;
+type Task = { taskId: string; status: string; statusMessage?: string };
 
 beforeAll(async () => {
   testEnv.MASTER_KEY = "b".repeat(64);
@@ -50,7 +56,10 @@ async function pollTask(
   let settled: Task | null = null;
   await waitFor(
     async () => {
-      const task = await client.experimental.tasks.getTask(taskId);
+      const task = (await client.request(
+        { method: "tasks/get", params: { taskId } } as never,
+        TaskSchema,
+      )) as Task;
       if (task.status === "working") return false;
       settled = task;
       return true;
@@ -157,8 +166,8 @@ describe("mcp async Tasks — Tasks-capable client path", () => {
     const respondSettled = await pollTask(client, respondTaskId);
     expect(respondSettled.status).toBe("completed");
 
-    const result = (await client.experimental.tasks.getTaskResult(
-      respondTaskId,
+    const result = (await client.request(
+      { method: "tasks/result", params: { taskId: respondTaskId } } as never,
       CallToolResultSchema,
     )) as { content: Array<{ type: string; text: string }>; isError: boolean };
     expect(result.isError).toBe(false);
@@ -173,7 +182,10 @@ describe("mcp async Tasks — Tasks-capable client path", () => {
 
   test("tasks/list returns the calling tenant's tasks", async () => {
     const client = await suite.connectTasks();
-    const { tasks } = await client.experimental.tasks.listTasks();
+    const { tasks } = (await client.request(
+      { method: "tasks/list", params: {} } as never,
+      ListTasksResultSchema,
+    )) as { tasks: Task[] };
     expect(tasks.length).toBeGreaterThan(0);
     for (const t of tasks) {
       expect(["working", "input_required", "completed", "failed", "cancelled"]).toContain(t.status);
@@ -213,9 +225,15 @@ describe("mcp async Tasks — Tasks-capable client path", () => {
 
     const waiting = await pollTask(client, taskId);
     expect(waiting.status).toBe("input_required");
-    await client.experimental.tasks.cancelTask(taskId);
+    await client.request(
+      { method: "tasks/cancel", params: { taskId } } as never,
+      CancelTaskResultSchema,
+    );
 
-    const afterCancel = await client.experimental.tasks.getTask(taskId);
+    const afterCancel = (await client.request(
+      { method: "tasks/get", params: { taskId } } as never,
+      TaskSchema,
+    )) as Task;
     expect(afterCancel.status).toBe("cancelled");
   }, 60_000);
 });

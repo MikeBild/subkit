@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect } from "bun:test";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Client } from "@modelcontextprotocol/client";
 import { and, desc, eq } from "drizzle-orm";
 import { setConfigKey } from "../../config/loader.ts";
 import {

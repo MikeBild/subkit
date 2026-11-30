@@ -15,7 +15,7 @@ import {
 import { storedAskBeforeWriting } from "./setup-preferences.ts";
 
 const base = "https://api.example.test/v1";
-const operation = "POST " + base + "/responses";
+const operation = `POST ${base}/responses`;
 test("a specific operation overrides its connector and its area", () => {
   const action = { area: "http" as const, connector_id: "A", operation };
   const rules = [
@@ -24,7 +24,7 @@ test("a specific operation overrides its connector and its area", () => {
     { ...action, mode: "ask" as const },
   ];
   expect(effectiveRule(rules, action)).toBe("ask");
-  expect(effectiveRule(rules, { ...action, operation: "GET " + base })).toBe("allow");
+  expect(effectiveRule(rules, { ...action, operation: `GET ${base}` })).toBe("allow");
   expect(effectiveRule(rules, { ...action, connector_id: "B" })).toBe("ask");
   expect(httpOperation(base, "post", "/v1/responses?secret=hidden")).toBe(operation);
   expect(httpOperation(base, "POST", "https://other.example.test/v1/responses")).toBeNull();

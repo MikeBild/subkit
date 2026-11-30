@@ -40,7 +40,7 @@ export async function readOffloadedExecutionResource(
         .limit(1);
   const executionId = execution?.execution_id ?? step?.execution_id;
   const resultSha256 = execution?.result_sha256 ?? step?.result_sha256;
-  if (!executionId) throw resourceNotFound("object resource not found");
+  if (!executionId) throw resourceNotFound(uri, "object resource not found");
   const [owner] = await db
     .select({
       caller: executions.caller_context,
@@ -56,7 +56,7 @@ export async function readOffloadedExecutionResource(
     isSensitivePayload(owner.input) ||
     isSensitivePayload(owner.result)
   ) {
-    throw resourceNotFound("object resource not found");
+    throw resourceNotFound(uri, "object resource not found");
   }
 
   const decision = await can(db, {

@@ -56,7 +56,7 @@ export function httpOperation(base: string | null, method: string, path: string)
       url.password
     )
       return null;
-    return method.toUpperCase() + " " + url.origin + url.pathname;
+    return `${method.toUpperCase()} ${url.origin}${url.pathname}`;
   } catch {
     return null;
   }
@@ -96,7 +96,7 @@ export function driverOperations(driver: string): readonly string[] {
       return ["LIST", "GET", "PUT", "DELETE"];
     default:
       return driver.startsWith("local_")
-        ? DEVICE_COMMAND_KINDS.filter((kind) => kind.startsWith(driver.slice(6) + "."))
+        ? DEVICE_COMMAND_KINDS.filter((kind) => kind.startsWith(`${driver.slice(6)}.`))
         : [];
   }
 }
@@ -288,7 +288,7 @@ export async function connectorToolCall(
     const env = args.environment;
     if (env !== undefined && env !== "dev" && env !== "prod") return null;
     const connector = await findConnectorRowBySlug(db, tenant, args.connector_slug, env ?? null);
-    if (!connector || connector.driver !== "http") return null;
+    if (connector?.driver !== "http") return null;
     return {
       connector_id: connector.id,
       method: typeof args.method === "string" ? args.method : "GET",

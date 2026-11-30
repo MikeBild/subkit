@@ -162,7 +162,7 @@ export async function exchangeRunnerAssertion(
 
 function bearer(req: Request): string | null {
   const header = req.headers.get("authorization");
-  if (!header || header.slice(0, 7).toLowerCase() !== "bearer ") return null;
+  if (header?.slice(0, 7).toLowerCase() !== "bearer ") return null;
   const token = header.slice(7).trim();
   return token.startsWith(RUNNER_TOKEN_PREFIX) ? token.slice(RUNNER_TOKEN_PREFIX.length) : null;
 }

@@ -4,7 +4,7 @@ import type {
   ListResourcesResult,
   ReadResourceRequest,
   SubscribeRequest,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/client";
 import { eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
@@ -24,12 +24,12 @@ import { registerResourcesCapability } from "../capabilities/resources.ts";
 const TEST_NOW_MS = getTestNow();
 
 type RequestHandlerEntry = {
-  schema: { shape: { method: { value: string } } };
+  method: string;
   handler: (req: unknown) => Promise<unknown>;
 };
 
 interface StubServer {
-  setRequestHandler: (schema: unknown, handler: (req: unknown) => Promise<unknown>) => void;
+  setRequestHandler: (method: string, handler: (req: unknown) => Promise<unknown>) => void;
   registerCapabilities: (caps: unknown) => void;
   sendResourceUpdated: (params: { uri: string }) => Promise<void>;
   sendResourceListChanged: () => Promise<void>;
@@ -44,8 +44,8 @@ function newStubServer(): StubServer {
   return {
     handlers,
     notifications,
-    setRequestHandler(schema, handler) {
-      handlers.push({ schema: schema as RequestHandlerEntry["schema"], handler });
+    setRequestHandler(method, handler) {
+      handlers.push({ method, handler });
     },
     registerCapabilities: () => {},
     sendResourceUpdated: async ({ uri }) => {
@@ -56,7 +56,7 @@ function newStubServer(): StubServer {
 }
 
 function handlerFor(stub: StubServer, method: string): (req: unknown) => Promise<unknown> {
-  const entry = stub.handlers.find((h) => h.schema.shape.method.value === method);
+  const entry = stub.handlers.find((h) => h.method === method);
   if (!entry) throw new Error(`no handler registered for ${method}`);
   return entry.handler;
 }

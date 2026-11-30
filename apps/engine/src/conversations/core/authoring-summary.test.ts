@@ -10,23 +10,11 @@ import type {
   WorkflowDraftPreviewSummary,
 } from "../types.ts";
 import {
-  checkpointSeq,
-  checkpointStatus,
-  checkpointView,
-  computeActiveTarget,
   computeBlockedBy,
   computeConnectorMissingFields,
   computeNextAction,
   computeNextSuggestedTool,
-  computeProgressLabel,
   computeReadiness,
-  computeStage,
-  computeSurfaceMode,
-  computeWorkflowMissingFields,
-  emptySummary,
-  pendingInactiveDraft,
-  persistedResourceForKind,
-  persistedWorkflowResource,
 } from "./authoring-summary.ts";
 
 function activeConnector(): AuthoringSummary["active_target"] {

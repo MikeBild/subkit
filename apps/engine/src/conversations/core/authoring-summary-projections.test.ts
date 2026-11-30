@@ -1,23 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import { createEmptyState } from "../authoring-state/normalize.ts";
-import type {
-  AuthoringStage,
-  AuthoringSummary,
-  ConnectorDraftDocument,
-  WorkflowDraftDocument,
-} from "../types.ts";
+import type { AuthoringSummary, ConnectorDraftDocument, WorkflowDraftDocument } from "../types.ts";
 import {
   checkpointSeq,
   checkpointStatus,
   checkpointView,
   computeActiveTarget,
-  computeBlockedBy,
   computeConnectorMissingFields,
-  computeNextAction,
-  computeNextSuggestedTool,
   computeProgressLabel,
-  computeReadiness,
   computeStage,
   computeSurfaceMode,
   computeWorkflowMissingFields,
@@ -74,36 +65,6 @@ function oauth2DraftValidated(): ConnectorDraftDocument {
     validation: { ok: true, missing_fields: [], errors: [] },
     config: { oauth: { client_id: "x", client_secret: "y" } },
   };
-}
-
-function freshen<
-  K extends "connector_inspected" | "connector_validated" | "connector_authenticated",
->(state: ReturnType<typeof createEmptyState>, ...keys: K[]) {
-  for (const key of keys) state.checkpoints[key] = checkpoint(key, state.connector_mutation_seq);
-  return state;
-}
-
-function persistedWorkflowState(options: { previewed?: boolean } = {}) {
-  const state = createEmptyState("workflow");
-  const verified_at = new Date(FROZEN_NOW).toISOString();
-  state.persisted_resources = [
-    {
-      kind: "workflow",
-      id: "workflow-1",
-      slug: "github-briefing",
-      name: "github-briefing",
-      version_id: "draft-version",
-      version: 2,
-      environment: null,
-      saved_at: verified_at,
-      draft_version_id: "draft-version",
-      current_version_id: "active-version",
-      persistence_kind: "draft",
-    },
-  ];
-  state.checkpoints.workflow_persisted = checkpoint("workflow_persisted", 0);
-  if (options.previewed) state.checkpoints.workflow_previewed = checkpoint("workflow_previewed", 0);
-  return state;
 }
 
 function checkpoint(

@@ -1,6 +1,7 @@
 import { VERSION } from "@cli-core/version.ts";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { ElicitResultSchema as McpElicitResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ElicitResultSchema as McpElicitResultSchema } from "@modelcontextprotocol/core/internal";
+import { ProtocolError, ProtocolErrorCode, Server } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import type { CatalogKind } from "../api/catalog-metadata.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import {
@@ -207,8 +208,43 @@ export async function createMcpServer(p: CreateMcpServerParams): Promise<Server>
         prompts: {},
         tasks: { list: {}, cancel: {}, requests: { tools: { call: {} } } },
       },
-      taskStore,
       ...(instructions ? { instructions } : {}),
+    },
+  );
+
+  const taskIdParams = z.object({ taskId: z.string() });
+  const legacyResult = z.unknown();
+  const requireTask = async (taskId: string) => {
+    const task = await taskStore.getTask(taskId);
+    if (!task)
+      throw new ProtocolError(ProtocolErrorCode.ResourceNotFound, `task not found: ${taskId}`);
+    return task;
+  };
+  server.setRequestHandler(
+    "tasks/list",
+    { params: z.object({ cursor: z.string().optional() }), result: legacyResult },
+    async ({ cursor }) => await taskStore.listTasks(cursor),
+  );
+  server.setRequestHandler(
+    "tasks/get",
+    { params: taskIdParams, result: legacyResult },
+    async ({ taskId }) => await requireTask(taskId),
+  );
+  server.setRequestHandler(
+    "tasks/result",
+    { params: taskIdParams, result: legacyResult },
+    async ({ taskId }) => {
+      await requireTask(taskId);
+      return await taskStore.getTaskResult(taskId);
+    },
+  );
+  server.setRequestHandler(
+    "tasks/cancel",
+    { params: taskIdParams, result: legacyResult },
+    async ({ taskId }) => {
+      await requireTask(taskId);
+      await taskStore.updateTaskStatus(taskId, "cancelled");
+      return await requireTask(taskId);
     },
   );
 

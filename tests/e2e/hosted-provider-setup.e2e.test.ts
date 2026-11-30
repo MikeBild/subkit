@@ -30,7 +30,7 @@ test("a hosted owner chooses a provider, corrects a rejected key and enters the 
         httpOnly: true,
       },
     ]);
-    await page.goto(ctx.baseUrl + "/cockpit/welcome");
+    await page.goto(`${ctx.baseUrl}/cockpit/welcome`);
     await page.getByRole("button", { name: "Anthropic", exact: true }).click();
     expect(await page.locator('input[name="model"]:visible').count()).toBe(0);
     const key = page.locator('input[name="apiKey"]');

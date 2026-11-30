@@ -8,7 +8,6 @@ import { plan, type Step } from "./lib/commands.ts";
 const REPO = join(import.meta.dir, "..");
 
 function version(): string {
-  if (process.env.ENGINE_VERSION) return process.env.ENGINE_VERSION;
   return (JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")) as { version: string })
     .version;
 }

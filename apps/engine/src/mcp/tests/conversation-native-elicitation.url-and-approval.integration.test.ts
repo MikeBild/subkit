@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { ElicitationCompleteNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { and, eq } from "drizzle-orm";
 import {
   createEmptyDraftDocument,
@@ -49,7 +48,7 @@ describe("MCP conversation native elicitation — real Streamable HTTP", () => {
       expect(request.params.elicitationId).toBeTruthy();
       return { action: "accept" };
     });
-    urlClient.setNotificationHandler(ElicitationCompleteNotificationSchema, () => {
+    urlClient.setNotificationHandler("notifications/elicitation/complete", () => {
       completionNotifications += 1;
     });
     const { conversationId, elicitationId } = await seedPendingPrompt({

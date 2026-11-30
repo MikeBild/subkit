@@ -231,7 +231,10 @@ function UsageScreen() {
                           width={AXIS_WIDTH}
                           tickFormatter={axisTick}
                         />
-                        <Tooltip {...tip} formatter={(v: number) => value(v)} />
+                        <Tooltip
+                          {...tip}
+                          formatter={(v) => (typeof v === "number" ? value(v) : undefined)}
+                        />
                         <Bar
                           dataKey="cost"
                           name={perDay}
@@ -298,7 +301,10 @@ function UsageScreen() {
                         width={AXIS_WIDTH}
                         tickFormatter={axisTick}
                       />
-                      <Tooltip {...tip} formatter={(v: number) => value(v)} />
+                      <Tooltip
+                        {...tip}
+                        formatter={(v) => (typeof v === "number" ? value(v) : undefined)}
+                      />
                       {AREAS.map((k, i) => (
                         <Bar
                           key={k}

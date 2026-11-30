@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
+import type { OAuthDiscoveryState } from "@modelcontextprotocol/client";
 import {
   identityFromTokenResponse,
   type VerifiedProviderIdentity,

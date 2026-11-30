@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { workflowJsonDigest } from "./canonical-json.ts";
 import { requestDigest } from "./core/request-protocol.ts";
 import { compileWorkflowEffectManifest } from "./effect-manifest.ts";
 import { GMAIL_SEND_TARGET } from "./report-delivery-boundary.ts";

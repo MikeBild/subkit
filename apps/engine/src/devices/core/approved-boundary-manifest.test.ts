@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { workflowJsonDigest } from "../../workflows/canonical-json.ts";
 import { compileWorkflowEffectManifest } from "../../workflows/core/effect-manifest.ts";
 import { requestDigest } from "../../workflows/core/request-protocol.ts";
 import { WorkflowDefSchema } from "../../workflows/types.ts";

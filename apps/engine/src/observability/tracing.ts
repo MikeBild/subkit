@@ -1,6 +1,6 @@
 import { OpenTelemetry } from "@ai-sdk/otel";
-import { trace } from "@opentelemetry/api";
-import type { SpanExporter } from "@opentelemetry/sdk-trace-base";
+import { context, propagation, type Tracer, trace } from "@opentelemetry/api";
+import type { SpanExporter } from "@opentelemetry/sdk-trace";
 import { registerTelemetry } from "ai";
 import { getConfig } from "../config/loader.ts";
 import { logger } from "../logging/index.ts";
@@ -46,11 +46,24 @@ export function enrichActiveSpan(attrs: Record<string, string | number>): void {
   }
 }
 
+const currentAiTracer: Tracer = {
+  startSpan: (...args) => trace.getTracer("gen_ai").startSpan(...args),
+  get startActiveSpan() {
+    const tracer = trace.getTracer("gen_ai");
+    return tracer.startActiveSpan.bind(tracer);
+  },
+};
+
 let telemetryIntegrationRegistered = false;
 function ensureTelemetryIntegration(): void {
   if (telemetryIntegrationRegistered) return;
   registerTelemetry(
-    new OpenTelemetry({ enrichSpan: langfuseEnrich, usage: true, providerMetadata: true }),
+    new OpenTelemetry({
+      tracer: currentAiTracer,
+      enrichSpan: langfuseEnrich,
+      usage: true,
+      providerMetadata: true,
+    }),
   );
   telemetryIntegrationRegistered = true;
 }
@@ -145,8 +158,9 @@ async function startTracingNow(): Promise<() => Promise<void>> {
     return noop;
   }
 
-  const [{ NodeSDK, tracing }, { OTLPTraceExporter }] = await Promise.all([
+  const [{ NodeSDK }, { BatchSpanProcessor }, { OTLPTraceExporter }] = await Promise.all([
     import("@opentelemetry/sdk-node"),
+    import("@opentelemetry/sdk-trace"),
     import("@opentelemetry/exporter-trace-otlp-http"),
   ]);
 
@@ -191,7 +205,7 @@ async function startTracingNow(): Promise<() => Promise<void>> {
 
   const sdk = new NodeSDK({
     serviceName: cfg.otlp.service_name || "subkit-engine",
-    spanProcessors: exporters.map((exporter) => new tracing.BatchSpanProcessor(exporter)),
+    spanProcessors: exporters.map((exporter) => new BatchSpanProcessor({ exporter })),
   });
 
   try {
@@ -221,6 +235,9 @@ async function startTracingNow(): Promise<() => Promise<void>> {
   }
 
   const shutdown = async (): Promise<void> => {
+    trace.disable();
+    context.disable();
+    propagation.disable();
     try {
       await sdk.shutdown();
     } catch (err) {

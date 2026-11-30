@@ -79,7 +79,7 @@ test("a full hosted allowance still permits only bound installation revocation r
   );
   for (const response of sessions) {
     const rejected = await fetch(
-      ctx.baseUrl + "/cockpit/i/" + installation.id + "/api/v1/cockpit/bootstrap",
+      `${ctx.baseUrl}/cockpit/i/${installation.id}/api/v1/cockpit/bootstrap`,
       { headers: { cookie: response.headers.get("set-cookie") ?? "" } },
     );
     expect(rejected.status).toBe(403);

@@ -14,7 +14,7 @@ volumes:
 
 services:
   secrets-init:
-    image: postgres:18.6-trixie@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       MASTER_KEY: ${MASTER_KEY:-}
       SUBKIT_DB_PASSWORD: ${SUBKIT_DB_PASSWORD:-}
@@ -141,7 +141,7 @@ services:
         mv -f "$$uri" database.url
 
   postgres:
-    image: postgres:18.6-trixie@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     restart: unless-stopped
     depends_on:
       secrets-init:
@@ -165,7 +165,7 @@ services:
     logging: *default-logging
 
   object-store:
-    image: chrislusf/seaweedfs@sha256:bb05d66d2963b1cc48073190781c3dd29e2c4c88a2ae2986bf58e38c86d89c6e
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     restart: unless-stopped
     depends_on:
       secrets-init:
@@ -182,7 +182,7 @@ services:
     logging: *default-logging
 
   object-store-init:
-    image: chrislusf/seaweedfs@sha256:bb05d66d2963b1cc48073190781c3dd29e2c4c88a2ae2986bf58e38c86d89c6e
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     depends_on:
       object-store:
         condition: service_healthy

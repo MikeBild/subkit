@@ -1,15 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { generateText } from "ai";
-import { and, eq, isNotNull, like, sql } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { browserSessionFromRequest } from "../../../auth/browser-session.ts";
 import { getConfig, setConfigKey } from "../../../config/loader.ts";
 import {
   auditLog,
   authIdentities,
-  knowledgeSources,
   notificationRules,
   runtimeSecretVersions,
-  skills,
   tenants,
   users,
 } from "../../../db/schema/index.ts";

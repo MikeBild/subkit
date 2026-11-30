@@ -37,10 +37,7 @@ async function markRecoveredGroups(
   const candidates = groups.filter((group) => group.workflow_id && group.scheduled_count > 0);
   if (!candidates.length) return;
   const workflowIds = [...new Set(candidates.map((group) => group.workflow_id as string))];
-  const earliest = candidates.reduce(
-    (min, group) => (group.last_seen < min ? group.last_seen : min),
-    candidates[0]?.last_seen ?? "",
-  );
+  const earliest = candidates.map((group) => group.last_seen).sort()[0] ?? "";
 
   const latest = await db
     .select({ workflow_id: executions.workflow_id, at: max(executions.created_at) })

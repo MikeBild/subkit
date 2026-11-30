@@ -16,7 +16,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function writeWave(root: string, manifestPath: string, wave: MutationWaveManifest): void {
+function writeWave(manifestPath: string, wave: MutationWaveManifest): void {
   writeFileSync(manifestPath, JSON.stringify(wave));
 }
 
@@ -45,7 +45,7 @@ function typeOnlyFixture() {
       },
     ],
   };
-  writeWave(fixture.root, fixture.manifestPath, wave);
+  writeWave(fixture.manifestPath, wave);
   return { ...fixture, wave };
 }
 

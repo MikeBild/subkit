@@ -26,7 +26,7 @@ test("wire identity accepts only the discovered configured issuer token endpoint
   ] as const) {
     const serverId = await seedOAuth2Server(tenantA, `wire-identity-${rejection}`);
     const provider = makeInteractiveProvider(tenantA, serverId, `state-${rejection}`);
-    provider.saveDiscoveryState({
+    await provider.saveDiscoveryState({
       authorizationServerUrl:
         rejection === "authorization-server" ? "https://other.example.test" : FAKE_ISSUER,
       authorizationServerMetadata: {
@@ -63,7 +63,7 @@ test("wire identity accepts only the discovered configured issuer token endpoint
 test("conflicting token endpoint subjects for identical token material remain unknown", async () => {
   const serverId = await seedOAuth2Server(tenantA, "wire-identity-conflict");
   const provider = makeInteractiveProvider(tenantA, serverId, "state-wire-conflict");
-  provider.saveDiscoveryState({
+  await provider.saveDiscoveryState({
     authorizationServerUrl: FAKE_ISSUER,
     authorizationServerMetadata: {
       issuer: FAKE_ISSUER,
@@ -100,7 +100,7 @@ test("a refresh response cannot acquire the identity of an intervening authoriza
     token_type: "Bearer",
   });
   const automatic = makeNonInteractiveProvider(tenantA, serverId);
-  automatic.saveDiscoveryState({
+  await automatic.saveDiscoveryState({
     authorizationServerUrl: FAKE_ISSUER,
     authorizationServerMetadata: {
       issuer: FAKE_ISSUER,
@@ -150,7 +150,7 @@ test("a rejected response cannot reuse an earlier identity for the same token by
     const provider = makeInteractiveProvider(tenantA, serverId, `state-reused-${rejection}`);
     await observeSubject(provider, "reused-access", "old-account");
     if (rejection === "changed-discovery") {
-      provider.saveDiscoveryState({ authorizationServerUrl: "https://other.example.test" });
+      await provider.saveDiscoveryState({ authorizationServerUrl: "https://other.example.test" });
     } else {
       const response = Response.json({
         access_token: "reused-access",

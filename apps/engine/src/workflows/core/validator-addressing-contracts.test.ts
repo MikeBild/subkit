@@ -70,7 +70,7 @@ test("native transport blocks do not classify an unused HTTP body as their Graph
     {
       protocol: "s3",
       method: "GET",
-      url: "https://example.test/graphql?query=" + encodeURIComponent("mutation { change { id } }"),
+      url: `https://example.test/graphql?query=${encodeURIComponent("mutation { change { id } }")}`,
       s3: { key: "object" },
     },
   ]) {

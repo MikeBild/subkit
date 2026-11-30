@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { mcpRequestHeaders } from "./session.ts";
 
 describe("requests to an external MCP server", () => {

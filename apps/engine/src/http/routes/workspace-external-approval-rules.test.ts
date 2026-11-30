@@ -11,7 +11,7 @@ setupBrowserMemberships();
 test("browser admins edit only their own tenant, adopt deliberately, and detect concurrent changes", async () => {
   const admin = await login("external-rules-owner");
   const other = await login("external-rules-other");
-  const endpoint = ctx.baseUrl + "/v1/workspace/approval-rules";
+  const endpoint = `${ctx.baseUrl}/v1/workspace/approval-rules`;
   const get = (session: typeof admin) => fetch(endpoint, { headers: browserHeaders(session) });
   const put = (session: typeof admin, body: unknown) =>
     fetch(endpoint, {

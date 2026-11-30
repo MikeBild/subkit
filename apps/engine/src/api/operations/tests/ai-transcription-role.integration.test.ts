@@ -5,7 +5,7 @@ import { createAiSettingsTestServer } from "./ai-settings-fixture.ts";
 
 test("dictation sends audio only to the allowed transcription connection", async () => {
   const ctx = await createAiSettingsTestServer("assigned-speech");
-  const headers = { authorization: "Bearer " + ctx.apiKey, "content-type": "application/json" };
+  const headers = { authorization: `Bearer ${ctx.apiKey}`, "content-type": "application/json" };
   const previous = getConfig();
   const uploads: unknown[] = [];
   const server = Bun.serve({
@@ -28,7 +28,7 @@ test("dictation sends audio only to the allowed transcription connection", async
     const created = await ctx.request("POST", "", {
       name: "Speech gateway",
       kind: "openai_compatible",
-      base_url: server.url.origin + "/v1",
+      base_url: `${server.url.origin}/v1`,
       api_key: "test-audio-access",
     });
     expect(created.status).toBe(201);
@@ -36,15 +36,15 @@ test("dictation sends audio only to the allowed transcription connection", async
     const config = structuredClone(previous);
     config.llm.connection_policy = { gateway_id: id };
     installRuntimeConfig(config);
-    const role = await fetch(ctx.baseUrl + "/v1/settings/ai/roles/transcription", {
+    const role = await fetch(`${ctx.baseUrl}/v1/settings/ai/roles/transcription`, {
       method: "PUT",
       headers,
       body: JSON.stringify({ targets: [{ connection_id: id, model: "team-speech" }] }),
     });
     expect(role.status).toBe(200);
-    const status = () => fetch(ctx.baseUrl + "/v1/speech", { headers }).then((r) => r.json());
+    const status = () => fetch(`${ctx.baseUrl}/v1/speech`, { headers }).then((r) => r.json());
     const record = () =>
-      fetch(ctx.baseUrl + "/v1/speech/transcriptions", {
+      fetch(`${ctx.baseUrl}/v1/speech/transcriptions`, {
         method: "POST",
         headers,
         body: JSON.stringify({ content_type: "audio/webm", content_base64: "GkXfow==" }),

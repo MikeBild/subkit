@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { and, count, desc, eq } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 import { auditLog, executions } from "../../db/schema/index.ts";
 import { createMockServer, jsonResponse, type MockServer } from "../../execution/tests/setup.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
@@ -79,11 +79,14 @@ describe("mcp tools/call", () => {
       message?: string | undefined;
     }> = [];
 
-    const result = await client.callTool({ name: "wf_call-progress", arguments: {} }, undefined, {
-      onprogress: (item) => {
-        progress.push(item);
+    const result = await client.callTool(
+      { name: "wf_call-progress", arguments: {} },
+      {
+        onprogress: (item) => {
+          progress.push(item);
+        },
       },
-    });
+    );
 
     expect(result.isError).toBeFalsy();
     expect(
@@ -115,10 +118,13 @@ describe("mcp tools/call", () => {
       });
       const client = await suite.connect();
       const ac = new AbortController();
-      const call = client.callTool({ name: "wf_call-cancel", arguments: {} }, undefined, {
-        signal: ac.signal,
-        timeout: 10_000,
-      });
+      const call = client.callTool(
+        { name: "wf_call-cancel", arguments: {} },
+        {
+          signal: ac.signal,
+          timeout: 10_000,
+        },
+      );
 
       await waitFor(
         async () => {

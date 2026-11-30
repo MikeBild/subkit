@@ -70,7 +70,7 @@ export async function confirmLocalCommandIntent({
     );
   }
   const principal = p.principal ?? (await resolveConversationPrincipal(ctx));
-  if (!principal || principal.kind !== "user" || principal.id !== p.answer_actor.user_id) {
+  if (principal?.kind !== "user" || principal.id !== p.answer_actor.user_id) {
     return localCommandRefusal(
       "mcp_local_command_unconfirmed",
       `Nothing was started. The person who answered could not be matched to this conversation's account. ${OWNER_MUST_CONFIRM}`,

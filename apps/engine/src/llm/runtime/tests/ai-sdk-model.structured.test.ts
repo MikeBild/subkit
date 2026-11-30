@@ -22,6 +22,7 @@ interface GenerateTextStubResult {
   toolCalls?: Array<{ toolCallId: string; toolName: string; input: any }>;
   toolResults?: Array<{ toolCallId: string; output: unknown }>;
   finishReason?: string;
+  stoppedBy?: "approval" | "tool-without-execute" | "stop-condition";
   usage?: {
     inputTokens?: number;
     outputTokens?: number;
@@ -74,6 +75,7 @@ function stubResult(result: GenerateTextStubResult) {
     toolCalls: result.toolCalls ?? [],
     toolResults: result.toolResults ?? [],
     finishReason: result.finishReason ?? "stop",
+    stoppedBy: result.stoppedBy,
     usage: result.usage ?? { inputTokens: 0, outputTokens: 0 },
     response: result.response ?? {
       messages: [{ role: "assistant", content: result.text ?? "" }],
@@ -501,6 +503,22 @@ describe("AiSdkModel.generateObject — structured outcome", () => {
     const stop = call.stopWhen as (o: { steps: unknown[] }) => boolean;
     expect(stop({ steps: [{}, {}] })).toBe(false);
     expect(stop({ steps: [{}, {}, {}] })).toBe(true);
+  });
+
+  it.each([
+    ["approval", "Tool execution requires approval"],
+    ["tool-without-execute", "Tool call requires an external result"],
+  ] as const)("reports %s separately from the step limit", async (stoppedBy, message) => {
+    const stub = makeStub({ text: "", finishReason: "tool-calls", stoppedBy });
+    const model = new AiSdkModel({
+      generateTextFn: stub.fn as unknown as typeof import("ai").generateText,
+    });
+    const result = await model.generateObject({
+      messages: [{ role: "user", content: "x" }],
+      schema: keySchema,
+    });
+    expect(result.success).toBe(false);
+    expect(result.response).toBe(message);
   });
 
   it("reports the step cap when the model is still calling tools at the last step", async () => {

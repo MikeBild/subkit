@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { ListResourcesResultSchema } from "@modelcontextprotocol/core/internal";
 import { eq } from "drizzle-orm";
 import { apiKeys, executionFixtures, executions, users } from "../../db/schema/index.ts";
 import * as localProvider from "../../embeddings/local-provider.ts";
@@ -101,16 +101,25 @@ describe("mcp resources", () => {
       });
     }
     const client = await suite.connect();
-    const first = await client.listResources();
+    const first = await client.request(
+      { method: "resources/list", params: {} } as never,
+      ListResourcesResultSchema,
+    );
     expect(first.resources).toHaveLength(100);
     expect(typeof first.nextCursor).toBe("string");
-    const second = await client.listResources({ cursor: first.nextCursor });
+    const second = await client.request(
+      { method: "resources/list", params: { cursor: first.nextCursor } } as never,
+      ListResourcesResultSchema,
+    );
     expect(second.resources.length).toBeGreaterThanOrEqual(1);
     expect(second.nextCursor).toBeUndefined();
 
-    await expect(client.listResources({ cursor: "not-base64-json" })).rejects.toThrow(
-      /Invalid pagination cursor for resources\/list/,
-    );
+    await expect(
+      client.request(
+        { method: "resources/list", params: { cursor: "not-base64-json" } } as never,
+        ListResourcesResultSchema,
+      ),
+    ).rejects.toThrow(/Invalid pagination cursor for resources\/list/);
   });
 
   test("read fixture resource (offloaded wf.* payload round-trip)", async () => {
@@ -338,36 +347,48 @@ describe("mcp resources", () => {
     expect(content.text).toContain("read_knowledge");
   });
 
-  test("B1: unknown file:// URI returns JSON-RPC error code -32002", async () => {
-    const client = await suite.connect();
-    const err = await client
-      .readResource({ uri: "file://00000000-0000-0000-0000-000000000001" })
-      .catch((e: unknown) => e);
-    expect((err as { code?: number }).code).toBe(-32002);
-  });
-
-  test("B1: unknown knowledge:// URI returns JSON-RPC error code -32002", async () => {
-    const client = await suite.connect();
-    const err = await client
-      .readResource({ uri: "knowledge://00000000-0000-0000-0000-000000000002" })
-      .catch((e: unknown) => e);
-    expect((err as { code?: number }).code).toBe(-32002);
-  });
-
-  test("B1: unknown workflow:// URI returns JSON-RPC error code -32002", async () => {
-    const client = await suite.connect();
-    const err = await client
-      .readResource({ uri: "workflow://00000000-0000-0000-0000-000000000003" })
-      .catch((e: unknown) => e);
-    expect((err as { code?: number }).code).toBe(-32002);
-  });
-
-  test("B1: unknown fixture:// URI (valid UUID, no row) returns JSON-RPC error code -32002", async () => {
-    const client = await suite.connect();
-    const err = await client
-      .readResource({ uri: "fixture://00000000-0000-0000-0000-000000000004" })
-      .catch((e: unknown) => e);
-    expect((err as { code?: number }).code).toBe(-32002);
+  test("the 2025 wire preserves ResourceNotFound for every missing resource family", async () => {
+    const { plaintext } = await suite.issueApiKey(["mcp:authoring"]);
+    const endpoint = `${suite.http.baseUrl}/mcp`;
+    const headers = new Headers({
+      authorization: `Bearer ${plaintext}`,
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2025-11-25",
+    });
+    const post = (method: string, params: unknown, id: number) =>
+      fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ jsonrpc: "2.0", method, params, id }),
+      });
+    const init = await post(
+      "initialize",
+      {
+        protocolVersion: "2025-11-25",
+        clientInfo: { name: "legacy-resource-test", version: "1" },
+        capabilities: {},
+      },
+      1,
+    );
+    await init.text();
+    const session = init.headers.get("mcp-session-id");
+    if (!session) throw new Error("Missing MCP session");
+    headers.set("mcp-session-id", session);
+    try {
+      for (const scheme of ["file", "knowledge", "workflow", "fixture"]) {
+        const uri = `${scheme}://00000000-0000-0000-0000-000000000001`;
+        const res = await post("resources/read", { uri }, 2);
+        expect(res.status).toBe(200);
+        const data = (await res.text()).split("\n").find((line) => line.startsWith("data: {"));
+        expect(JSON.parse(data?.slice(6) ?? "null")).toMatchObject({
+          id: 2,
+          error: { code: -32002, data: { uri } },
+        });
+      }
+    } finally {
+      await fetch(endpoint, { method: "DELETE", headers });
+    }
   });
 
   test("P2: resources/unsubscribe removes a previously-subscribed URI and returns empty", async () => {

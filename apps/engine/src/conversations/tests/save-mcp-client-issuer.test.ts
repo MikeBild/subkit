@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { auth as authorize } from "@modelcontextprotocol/sdk/client/auth.js";
+import { auth as authorize } from "@modelcontextprotocol/client";
 import { and, eq } from "drizzle-orm";
 import { getOAuth2ClientCredential } from "../../credentials/service.ts";
 import { connectors, conversations } from "../../db/schema/index.ts";

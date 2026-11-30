@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -9,6 +9,19 @@ import {
   isTransient,
   matchesAsset,
 } from "../fetch-embedding-assets.ts";
+
+test("pins the embedded ONNX runtime to Transformers.js' required runtime", () => {
+  const root = join(import.meta.dir, "../..");
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    dependencies: Record<string, string>;
+  };
+  const transformers = JSON.parse(
+    readFileSync(join(root, "node_modules/@huggingface/transformers/package.json"), "utf8"),
+  ) as { dependencies: Record<string, string> };
+  expect(manifest.dependencies["onnxruntime-web"]).toBe(
+    transformers.dependencies["onnxruntime-web"],
+  );
+});
 
 describe("isTransient", () => {
   test("the exact failure that broke a docker build", () => {

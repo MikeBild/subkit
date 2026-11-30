@@ -1,12 +1,10 @@
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
-  ErrorCode,
-  GetPromptRequestSchema,
-  ListPromptsRequestSchema,
-  McpError,
   type Prompt,
   type PromptArgument,
-} from "@modelcontextprotocol/sdk/types.js";
+  ProtocolError,
+  ProtocolErrorCode,
+} from "@modelcontextprotocol/client";
+import type { Server } from "@modelcontextprotocol/server";
 import { and, desc, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
@@ -53,12 +51,15 @@ function validatePromptArguments(
   const provided = values ?? {};
   for (const name of Object.keys(provided)) {
     if (!declared.has(name)) {
-      throw new McpError(ErrorCode.InvalidParams, `Unknown prompt argument: ${name}`);
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown prompt argument: ${name}`);
     }
   }
   for (const arg of descriptors ?? []) {
     if (arg.required && provided[arg.name] === undefined) {
-      throw new McpError(ErrorCode.InvalidParams, `Missing required prompt argument: ${arg.name}`);
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidParams,
+        `Missing required prompt argument: ${arg.name}`,
+      );
     }
   }
   return provided;
@@ -112,7 +113,7 @@ export function registerPromptsCapability(p: RegisterPromptsParams): void {
 
   server.registerCapabilities({ prompts: { listChanged: true } });
 
-  server.setRequestHandler(ListPromptsRequestSchema, async (req) => {
+  server.setRequestHandler("prompts/list", async (req) => {
     const rows = await db
       .select()
       .from(skills)
@@ -131,10 +132,10 @@ export function registerPromptsCapability(p: RegisterPromptsParams): void {
     return { prompts: page.page, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
   });
 
-  server.setRequestHandler(GetPromptRequestSchema, async (req) => {
+  server.setRequestHandler("prompts/get", async (req) => {
     const name = req.params.name;
     if (!name.startsWith(PREFIX))
-      throw new McpError(ErrorCode.InvalidParams, `unknown prompt: ${name}`);
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `unknown prompt: ${name}`);
     const id = name.slice(PREFIX.length);
     const rows = await db
       .select()
@@ -142,7 +143,7 @@ export function registerPromptsCapability(p: RegisterPromptsParams): void {
       .where(and(eq(skills.tenant_id, principal.tenant_id), eq(skills.id, id)))
       .limit(1);
     const row = rows[0];
-    if (!row) throw new McpError(ErrorCode.InvalidParams, `prompt not found: ${id}`);
+    if (!row) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `prompt not found: ${id}`);
     const decision = await can(db, {
       tenant_id: principal.tenant_id,
       principal,

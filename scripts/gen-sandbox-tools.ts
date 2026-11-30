@@ -78,35 +78,34 @@ const packages = await Promise.all(
     return { name, version: data.version as string, license: data.license as string };
   }),
 );
-const manifest =
-  JSON.stringify(
-    {
-      sha256: createHash("sha256")
-        .update(bundleNames.map((name) => sources[name]).join("\n"))
-        .digest("hex"),
-      bytes: bundleNames.reduce((total, name) => total + Buffer.byteLength(sources[name] ?? ""), 0),
-      bundles: Object.fromEntries(
-        bundleNames.map((name) => [
-          name,
-          {
-            sha256: createHash("sha256")
-              .update(sources[name] ?? "")
-              .digest("hex"),
-            bytes: Buffer.byteLength(sources[name] ?? ""),
-          },
-        ]),
-      ),
-      packages,
-      legal_notices: [...notices].sort(),
-      js_joda_license: await Bun.file(
-        resolve(root, "node_modules", "@js-joda", "core", "LICENSE"),
-      ).text(),
-      timezone_data: "embedded full IANA dataset from the pinned timezone package",
-      polyfill_identifiers: "monotonic counter with fixed suffix; no random source",
-    },
-    null,
-    2,
-  ) + "\n";
+const manifest = `${JSON.stringify(
+  {
+    sha256: createHash("sha256")
+      .update(bundleNames.map((name) => sources[name]).join("\n"))
+      .digest("hex"),
+    bytes: bundleNames.reduce((total, name) => total + Buffer.byteLength(sources[name] ?? ""), 0),
+    bundles: Object.fromEntries(
+      bundleNames.map((name) => [
+        name,
+        {
+          sha256: createHash("sha256")
+            .update(sources[name] ?? "")
+            .digest("hex"),
+          bytes: Buffer.byteLength(sources[name] ?? ""),
+        },
+      ]),
+    ),
+    packages,
+    legal_notices: [...notices].sort(),
+    js_joda_license: await Bun.file(
+      resolve(root, "node_modules", "@js-joda", "core", "LICENSE"),
+    ).text(),
+    timezone_data: "embedded full IANA dataset from the pinned timezone package",
+    polyfill_identifiers: "monotonic counter with fixed suffix; no random source",
+  },
+  null,
+  2,
+)}\n`;
 const manifestPath = resolve(
   root,
   "apps/engine/src/sandboxes/quickjs/stdlib/helpers.manifest.json",

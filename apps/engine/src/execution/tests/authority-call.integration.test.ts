@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { executions, workflowExecutionAuthorities } from "../../db/schema/index.ts";
 import { databaseNow } from "../../test-helpers/database-clock.ts";
-import { workflowJsonDigest } from "../../workflows/canonical-json.ts";
 import { requestDigest } from "../../workflows/core/request-protocol.ts";
 import { compileWorkflowEffectManifest } from "../../workflows/effect-manifest.ts";
 import { type WorkflowDef, WorkflowDefSchema } from "../../workflows/types.ts";

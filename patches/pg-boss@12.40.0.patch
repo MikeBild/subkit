@@ -1,8 +1,8 @@
 diff --git a/dist/plans.js b/dist/plans.js
-index b398dab90aa050bf49c1ce59bc7b397570457052..ac0ab099a27bb3025c73c349af0a69a415b6878b 100644
+index f72006b648451d5dc805274f1c3e19721acd7fc1c5dbacf62f17839f2a70c0e9..0000000000000000000000000000000000000000 100644
 --- a/dist/plans.js
 +++ b/dist/plans.js
-@@ -4854,7 +4854,7 @@ export function getNextBamCommand(schema, { useLiveness = false, pendingOnly = f
+@@ -5066,7 +5066,7 @@ export function getNextBamCommand(schema, { useLiveness = false, pendingOnly = f
      WHERE l.locktype = 'relation'
        AND l.granted
        AND l.mode = 'ShareUpdateExclusiveLock'

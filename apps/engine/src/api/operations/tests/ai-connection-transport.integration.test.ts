@@ -56,7 +56,7 @@ test("stores mTLS material as connection secrets and uses it for the normal mode
         name === "server"
           ? "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth"
           : "extendedKeyUsage=clientAuth";
-      await Bun.write(join(dir, `${name}.ext`), extensions + "\n");
+      await Bun.write(join(dir, `${name}.ext`), `${extensions}\n`);
       await openssl(
         "x509",
         "-req",

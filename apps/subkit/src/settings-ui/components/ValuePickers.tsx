@@ -31,7 +31,7 @@ const PickerImpl: React.FC<PickerProps> = ({
 }) => {
   const [idx, setIdx] = useState(() => {
     const f = options.findIndex((o) => o.value === initial);
-    return f >= 0 ? f : 0;
+    return Math.max(f, 0);
   });
 
   useInput((_input, key) => {

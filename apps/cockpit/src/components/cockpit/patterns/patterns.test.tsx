@@ -340,10 +340,8 @@ describe("P12 DataState", () => {
 
 describe("P13 ConfirmDialog", () => {
   test("the title is the object and the verb, the verb lower-cased in German", () => {
-    expect(uiDicts["de"].confirm.title("Freigabe v4", "Widerrufen")).toBe(
-      "Freigabe v4 widerrufen?",
-    );
-    expect(uiDicts["en"].confirm.title("approval v4", "Revoke")).toBe("Revoke approval v4?");
+    expect(uiDicts.de.confirm.title("Freigabe v4", "Widerrufen")).toBe("Freigabe v4 widerrufen?");
+    expect(uiDicts.en.confirm.title("approval v4", "Revoke")).toBe("Revoke approval v4?");
   });
 });
 

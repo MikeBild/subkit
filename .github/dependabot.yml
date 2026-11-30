@@ -44,3 +44,28 @@ updates:
       - dependency-name: "@huggingface/transformers"
       - dependency-name: pdfjs-dist
       - dependency-name: "@opentelemetry/*"
+
+  - package-ecosystem: bun
+    directory: /apps/desktop
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 14
+    labels: [dependencies, javascript]
+    ignore:
+      # The Electron build also pins Chromium, FFmpeg and distribution notices.
+      - dependency-name: electron
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependencies]
+
+  - package-ecosystem: docker-compose
+    directories: ["/", "/docker"]
+    schedule:
+      interval: monthly
+    labels: [dependencies]

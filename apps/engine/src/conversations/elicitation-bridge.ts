@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import type { ElicitRequestFormParams } from "@modelcontextprotocol/sdk/types.js";
+import type { ElicitRequestFormParams } from "@modelcontextprotocol/client";
 
 export type ElicitRequestedSchema = ElicitRequestFormParams["requestedSchema"];
 

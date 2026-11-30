@@ -13,7 +13,6 @@ import {
   computeConnectorMissingFields,
   computeNextAction,
   computeNextSuggestedTool,
-  computeProgressLabel,
   computeReadiness,
   computeStage,
   computeWorkflowMissingFields,

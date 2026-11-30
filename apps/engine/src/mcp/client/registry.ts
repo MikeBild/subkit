@@ -1,4 +1,4 @@
-import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
+import { UnauthorizedError } from "@modelcontextprotocol/client";
 import { scrubString } from "@shared/index.ts";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { recordConnectorMcpClientRegistered } from "../../audit/recorders/index.ts";

@@ -1,4 +1,4 @@
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
 import { z } from "zod";
 import { AppIdParam, type AppSummary, type AppView } from "../../api/app-schemas.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";

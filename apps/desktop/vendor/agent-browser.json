@@ -1,8 +1,8 @@
 {
   "source": "https://github.com/vercel-labs/agent-browser",
   "license": "Apache-2.0",
-  "version": "0.43.0",
-  "license_ref": "1cc19526f3641c8543d55aa6700e7c55b37ac356",
+  "version": "0.45.0",
+  "license_ref": "f0a98351ec920bd826b22c98dacf8414f04b9832",
   "licenses": [
     {
       "component": "agent-browser",
@@ -10,7 +10,7 @@
       "file": "agent-browser.LICENSE",
       "upstream": "LICENSE",
       "sha256": "014bb31e83d5c2e76aea1cc6e82217346ab41362f32cb355ad0f5c10aa0aeaff",
-      "source": "https://github.com/vercel-labs/agent-browser/tree/1cc19526f3641c8543d55aa6700e7c55b37ac356"
+      "source": "https://github.com/vercel-labs/agent-browser/tree/f0a98351ec920bd826b22c98dacf8414f04b9832"
     },
     {
       "component": "axe-core 4.12.1, built into agent-browser",
@@ -32,8 +32,8 @@
   "targets": {
     "darwin-arm64": {
       "asset": "agent-browser-darwin-arm64",
-      "bytes": 17755040,
-      "sha256": "05338a8eeddf0b3f9ebf0c87a6c21aedc10685608c68618e1a8483c43eae9c3f"
+      "bytes": 20087232,
+      "sha256": "bdd665cddefcc61488e0ffe383d7aee33d47b7a6b5b36dc75ae10d1e827826f7"
     }
   },
   "chrome_for_testing": {

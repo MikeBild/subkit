@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
 import { z } from "zod";
 import { actorOf } from "../../audit/actor.ts";
 import { principalOrigin } from "../../auth/origin.ts";
@@ -162,6 +162,7 @@ export interface HandleConversationToolResult {
   isError: boolean;
   content: Array<{ type: "text" } & { text: string }>;
   createTaskResult?: {
+    content: Array<{ type: "text"; text: string }>;
     task: {
       taskId: string;
       status: "working";
@@ -291,6 +292,7 @@ async function backgroundTurnReserved(
       isError: false,
       content: [],
       createTaskResult: {
+        content: [],
         task: {
           taskId,
           status: "working",

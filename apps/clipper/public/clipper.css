@@ -307,6 +307,14 @@ textarea:disabled {
   font-size: 17px;
 }
 
+.draft-actions .quiet {
+  font-size: 12px;
+}
+
+.duplicate .quiet {
+  margin-right: 6px;
+}
+
 .masthead .help-link:not([hidden]) + .quiet {
   margin-left: 0;
 }
@@ -525,9 +533,6 @@ details[open] summary {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-.draft-actions .quiet {
-  font-size: 12px;
-}
 
 #clip-form[data-saved] .fields,
 #clip-form[data-saved] #save,
@@ -549,9 +554,6 @@ details[open] summary {
 .duplicate p {
   margin: 0 0 8px;
   font-size: 12px;
-}
-.duplicate .quiet {
-  margin-right: 6px;
 }
 
 .settings-page {

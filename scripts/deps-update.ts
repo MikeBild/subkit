@@ -38,9 +38,9 @@ export function parseOutdated(table: string): Outdated[] {
     .filter((cells) => cells.length >= 4 && cells[0] !== "Package")
     .map(([name = "", current = "", update = "", latest = ""]) => ({
       name: name.replace(/\s+\((?:dev|peer|optional)\)$/, ""),
-      current,
-      update,
-      latest,
+      current: current.replace(/\s+\*$/, ""),
+      update: update.replace(/\s+\*$/, ""),
+      latest: latest.replace(/\s+\*$/, ""),
     }));
 }
 

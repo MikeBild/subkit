@@ -1,4 +1,4 @@
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
 import { z } from "zod";
 import { listConnectionsOperation } from "../../api/operations/connection.ts";
 import { actorOfPrincipal, isRejection, type OperationScope } from "../../api/operations/index.ts";

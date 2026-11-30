@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { trace } from "@opentelemetry/api";
 import {
-  BasicTracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
-import { generateText, registerTelemetry } from "ai";
+  TracerProvider,
+} from "@opentelemetry/sdk-trace";
+import { generateText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { OpenTelemetry } from "../../test-helpers/otel-telemetry.ts";
 import { langfuseEnrich } from "../tracing.ts";
@@ -36,18 +35,15 @@ describe("langfuseEnrich — runtimeContext → langfuse.* attributes", () => {
 describe("OpenTelemetry integration emits Langfuse-readable spans", () => {
   test("enrichSpan attrs + GenAI-semconv usage land on the exported span", async () => {
     const exporter = new InMemorySpanExporter();
-    const provider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(exporter)],
+    const provider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter })],
     });
-    trace.setGlobalTracerProvider(provider);
-    registerTelemetry(
-      new OpenTelemetry({
-        tracer: provider.getTracer("ai"),
-        enrichSpan: langfuseEnrich,
-        usage: true,
-        providerMetadata: true,
-      }),
-    );
+    const integration = new OpenTelemetry({
+      tracer: provider.getTracer("ai"),
+      enrichSpan: langfuseEnrich,
+      usage: true,
+      providerMetadata: true,
+    });
 
     const model = new MockLanguageModelV4({
       modelId: "m",
@@ -69,6 +65,7 @@ describe("OpenTelemetry integration emits Langfuse-readable spans", () => {
       runtimeContext: { tenant_id: "T1", conversation_id: "C1", provider: "anthropic", model: "m" },
       telemetry: {
         isEnabled: true,
+        integrations: [integration],
         functionId: "converse",
         includeRuntimeContext: {
           tenant_id: true,
@@ -83,6 +80,7 @@ describe("OpenTelemetry integration emits Langfuse-readable spans", () => {
     const attrs: Record<string, unknown> = {};
     for (const s of exporter.getFinishedSpans()) Object.assign(attrs, s.attributes);
 
+    await provider.shutdown();
     expect(attrs["langfuse.session.id"]).toBe("C1");
     expect(attrs["langfuse.trace.metadata.tenant_id"]).toBe("T1");
     expect(attrs["gen_ai.usage.input_tokens"]).toBe(11);

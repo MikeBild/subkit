@@ -71,8 +71,8 @@ describe("formatting", () => {
     const workspace = { scope: "workspace", name: "crm", field: null } as const;
     expect(vaultHandleKey(person)).toBe("me.erp");
     expect(vaultHandleKey(workspace)).toBe("crm");
-    expect(formatVaultPlaceholder(person)).toBe("${secret.me.erp.password}");
-    expect(formatVaultPlaceholder(workspace)).toBe("${secret.crm}");
+    expect(formatVaultPlaceholder(person)).toBe(`\${secret.me.erp.password}`);
+    expect(formatVaultPlaceholder(workspace)).toBe(`\${secret.crm}`);
   });
 });
 

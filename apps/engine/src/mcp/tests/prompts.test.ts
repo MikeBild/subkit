@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { PromptListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ListPromptsResultSchema } from "@modelcontextprotocol/core/internal";
 import { globalEmitter } from "../../pubsub/emitter.ts";
 import { createSkill } from "../../skills/service.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
@@ -136,16 +136,25 @@ describe("mcp prompts", () => {
       });
     }
     const client = await suite.connect();
-    const first = await client.listPrompts();
+    const first = await client.request(
+      { method: "prompts/list", params: {} } as never,
+      ListPromptsResultSchema,
+    );
     expect(first.prompts).toHaveLength(100);
     expect(typeof first.nextCursor).toBe("string");
-    const second = await client.listPrompts({ cursor: first.nextCursor });
+    const second = await client.request(
+      { method: "prompts/list", params: { cursor: first.nextCursor } } as never,
+      ListPromptsResultSchema,
+    );
     expect(second.prompts.length).toBeGreaterThanOrEqual(1);
     expect(second.nextCursor).toBeUndefined();
 
-    await expect(client.listPrompts({ cursor: "not-base64-json" })).rejects.toThrow(
-      /Invalid pagination cursor for prompts\/list/,
-    );
+    await expect(
+      client.request(
+        { method: "prompts/list", params: { cursor: "not-base64-json" } } as never,
+        ListPromptsResultSchema,
+      ),
+    ).rejects.toThrow(/Invalid pagination cursor for prompts\/list/);
   });
 
   test("B2: getPrompt with a bad prefix (not skill_) returns JSON-RPC -32602", async () => {
@@ -167,7 +176,7 @@ describe("mcp prompts", () => {
   test("skill lifecycle events fire prompt list_changed only within the tenant", async () => {
     const client = await suite.connect();
     let changedCount = 0;
-    client.setNotificationHandler(PromptListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/prompts/list_changed", async () => {
       changedCount++;
     });
 

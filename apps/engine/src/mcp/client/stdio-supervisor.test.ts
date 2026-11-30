@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { Client } from "@modelcontextprotocol/client";
 import { McpPreflightError, type McpStdioRow } from "./registry.ts";
 import { __setStdioHostForTests, STDIO_CONTAINER_MESSAGE, stdioGate } from "./stdio-host.ts";
 import { stdioCommandHash } from "./stdio-identity.ts";

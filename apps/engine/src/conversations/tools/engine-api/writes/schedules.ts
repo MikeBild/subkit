@@ -131,9 +131,7 @@ export const listSchedulesTool: ConversationTool = {
           rows.map(async (row) => ({
             ...scheduleView(row),
             automation: await inspectScheduleAutomation(row, ctx.db),
-            cost_projection: await (
-              await import("../../../../scheduler/index.ts")
-            ).scheduleCostProjection(ctx.db, ctx.tenant_id, row),
+            cost_projection: await scheduleCostProjection(ctx.db, ctx.tenant_id, row),
           })),
         ),
         total,

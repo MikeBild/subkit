@@ -100,6 +100,10 @@
   },
   "overrides": [
     {
+      "includes": ["apps/clipper/src/capture.ts"],
+      "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
+    },
+    {
       "includes": ["apps/desktop/src/runner/**"],
       "linter": {
         "rules": {

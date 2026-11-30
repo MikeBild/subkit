@@ -1,14 +1,7 @@
 import { createHash } from "node:crypto";
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
-import {
-  CallToolRequestSchema,
-  type CallToolResult,
-  ListToolsRequestSchema,
-  ElicitResultSchema as McpElicitResultSchema,
-  type ServerNotification,
-  type ServerRequest,
-} from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult } from "@modelcontextprotocol/client";
+import { ElicitResultSchema as McpElicitResultSchema } from "@modelcontextprotocol/core/internal";
+import type { Server, ServerContext } from "@modelcontextprotocol/server";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { getConfig } from "../../config/loader.ts";
@@ -71,6 +64,10 @@ interface RegisterToolsParams {
   transport: "http" | "stdio";
 }
 
+function asLegacyTaskCallResult(value: unknown): CallToolResult {
+  return value as CallToolResult;
+}
+
 export function registerToolsCapability(p: RegisterToolsParams): void {
   const { server, db, principal } = p;
 
@@ -115,7 +112,7 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
     readOnly = getConfig().mcp.read_only;
   } catch {}
 
-  server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+  server.setRequestHandler("tools/list", async (request) => {
     const mode = resolveMcpMode(principal);
     const clientCaps = server.getClientCapabilities();
     const clientInfo = server.getClientVersion();
@@ -181,217 +178,108 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
     };
   });
 
-  server.setRequestHandler(
-    CallToolRequestSchema,
-    async (request, extra: RequestHandlerExtra<ServerRequest, ServerNotification>) => {
-      const name = request.params.name;
-      const args = request.params.arguments ?? {};
-      const progressToken = request.params._meta?.progressToken;
-      const envMeta = (request.params._meta as { environment?: unknown } | undefined)?.environment;
-      let requestedEnvironment: "dev" | "prod" | undefined;
-      if (typeof envMeta === "string") {
-        const normalized = envMeta.toLowerCase();
-        if (normalized === "dev" || normalized === "prod") {
-          requestedEnvironment = normalized;
-        }
+  server.setRequestHandler("tools/call", async (request, extra: ServerContext) => {
+    const name = request.params.name;
+    const args = request.params.arguments ?? {};
+    const progressToken = request.params._meta?.progressToken;
+    const envMeta = (request.params._meta as { environment?: unknown } | undefined)?.environment;
+    let requestedEnvironment: "dev" | "prod" | undefined;
+    if (typeof envMeta === "string") {
+      const normalized = envMeta.toLowerCase();
+      if (normalized === "dev" || normalized === "prod") {
+        requestedEnvironment = normalized;
       }
-      const execution_mode = principalExecutionEnvironment(principal, requestedEnvironment ?? null);
-      const idempotencyMeta = (request.params._meta as { idempotency_key?: unknown } | undefined)
-        ?.idempotency_key;
-      const started = Date.now();
-      logger.info({
-        module: "mcp",
-        action: "mcp.tool.call",
-        msg: "mcp tool call received",
-        tool: name,
-        principal_id: principal.id,
-        tenant_id: principal.tenant_id,
-        progress_token: progressToken ?? null,
-      });
+    }
+    const execution_mode = principalExecutionEnvironment(principal, requestedEnvironment ?? null);
+    const idempotencyMeta = (request.params._meta as { idempotency_key?: unknown } | undefined)
+      ?.idempotency_key;
+    const started = Date.now();
+    logger.info({
+      module: "mcp",
+      action: "mcp.tool.call",
+      msg: "mcp tool call received",
+      tool: name,
+      principal_id: principal.id,
+      tenant_id: principal.tenant_id,
+      progress_token: progressToken ?? null,
+    });
 
-      const mcpModeForCall = resolveMcpMode(principal);
-      const readOnlyForCall = !modeFlags(mcpModeForCall, readOnly).showTenantWrites;
+    const mcpModeForCall = resolveMcpMode(principal);
+    const readOnlyForCall = !modeFlags(mcpModeForCall, readOnly).showTenantWrites;
 
-      const probeEntry = getUnifiedRegistry().get(name, {
-        surface: "mcp",
-        mcpMode: mcpModeForCall,
-        readOnly: readOnlyForCall,
-      });
-      if (probeEntry) {
-        if (name === "run_workflow") {
-          const needsInput = await buildRunWorkflowNeedsInput({
-            db,
-            principal,
-            args: args as Record<string, unknown>,
-          });
-          if (needsInput) {
-            logger.info({
-              module: "mcp",
-              action: "mcp.tool.needs_input",
-              msg: "run_workflow over MCP missing required input — returned terminal needs_input",
-              tool: name,
-              duration_ms: Date.now() - started,
-              principal_id: principal.id,
-              tenant_id: principal.tenant_id,
-            });
-            return needsInput;
-          }
-        }
-        const callMeta = request.params._meta as Record<string, unknown> | undefined;
-        const invocation: ToolInvocation = {
-          surface: "mcp",
-          name,
+    const probeEntry = getUnifiedRegistry().get(name, {
+      surface: "mcp",
+      mcpMode: mcpModeForCall,
+      readOnly: readOnlyForCall,
+    });
+    if (probeEntry) {
+      if (name === "run_workflow") {
+        const needsInput = await buildRunWorkflowNeedsInput({
+          db,
+          principal,
           args: args as Record<string, unknown>,
-          ...(callMeta ? { meta: callMeta } : {}),
-        };
-        const raced = await raceInlineRun(
-          callToolViaDispatcher({
-            db,
-            principal,
-            mcpMode: mcpModeForCall,
-            readOnly: readOnlyForCall,
-            invocation,
-            clientName: server.getClientVersion()?.name,
-          }),
-          TOOLS_CALL_DEADLINE_MS,
-        );
-        if (raced.timedOut) {
-          if (name === "run_workflow") {
-            const ack = await buildRunWorkflowAsyncAck({
-              db,
-              principal,
-              workflowArg: typeof args.workflow === "string" ? args.workflow : undefined,
-              started,
-            });
-            if (ack) return ack;
-          }
-          return engineBusyResult(name, { principal, started });
-        }
-        const response = raced.result;
-        logger.info({
-          module: "mcp",
-          action: "mcp.tool.result",
-          msg: "mcp tool call completed via unified dispatcher",
-          tool: name,
-          duration_ms: Date.now() - started,
-          is_error: response.isError,
         });
-        return response;
-      }
-
-      if (isConversationToolName(name)) {
-        if (!modeFlags(resolveMcpMode(principal), readOnly).showConversationTools) {
+        if (needsInput) {
           logger.info({
             module: "mcp",
-            action: "mcp.tool.mode_denied",
-            msg: "conversation tool refused — credential does not carry authoring",
+            action: "mcp.tool.needs_input",
+            msg: "run_workflow over MCP missing required input — returned terminal needs_input",
             tool: name,
+            duration_ms: Date.now() - started,
             principal_id: principal.id,
             tenant_id: principal.tenant_id,
           });
-          return {
-            isError: true,
-            content: [
-              {
-                type: "text" as const,
-                text: CONVERSATION_TOOL_MCP_UNAVAILABLE_REASON,
-              },
-            ],
-          };
+          return needsInput;
         }
-        const playground =
-          (request.params._meta as { sk_playground?: unknown } | undefined)?.sk_playground === true;
-        const taskParamPresent = request.params.task !== undefined;
-        const clientCapabilities = server.getClientCapabilities();
-        const clientTasksCapable = clientCapabilities?.tasks !== undefined;
-        const taskAugmented = taskParamPresent && clientTasksCapable;
-        const elicitationCapabilities = clientCapabilities?.elicitation;
-        const formElicitationCapable =
-          elicitationCapabilities !== undefined &&
-          (elicitationCapabilities.form !== undefined || elicitationCapabilities.url === undefined);
-        const urlElicitationCapable = elicitationCapabilities?.url !== undefined;
-        const result = await handleConversationTool({
+      }
+      const callMeta = request.params._meta as Record<string, unknown> | undefined;
+      const invocation: ToolInvocation = {
+        surface: "mcp",
+        name,
+        args: args as Record<string, unknown>,
+        ...(callMeta ? { meta: callMeta } : {}),
+      };
+      const raced = await raceInlineRun(
+        callToolViaDispatcher({
           db,
           principal,
-          name,
-          args: args as Record<string, unknown>,
-          ...(playground ? { playground } : {}),
-          ...(taskAugmented ? { taskAugmented } : {}),
-          ...(formElicitationCapable || urlElicitationCapable
-            ? {
-                nativeElicitation: {
-                  ...(formElicitationCapable
-                    ? {
-                        elicitForm: async (params) =>
-                          await server.request(
-                            {
-                              method: "elicitation/create",
-                              params: { mode: "form", ...params },
-                            },
-                            McpElicitResultSchema,
-                            { timeout: ELICITATION_FORM_TIMEOUT_MS },
-                          ),
-                      }
-                    : {}),
-                  ...(urlElicitationCapable
-                    ? {
-                        elicitUrl: async (params) => {
-                          const unregister = registerNativeUrlElicitationCompletion(
-                            params.elicitationId,
-                            server.createElicitationCompletionNotifier(params.elicitationId),
-                          );
-                          try {
-                            const result = await server.request(
-                              { method: "elicitation/create", params },
-                              McpElicitResultSchema,
-                              { timeout: ELICITATION_FORM_TIMEOUT_MS },
-                            );
-                            if (result.action !== "accept") unregister();
-                            return result;
-                          } catch (err) {
-                            unregister();
-                            throw err;
-                          }
-                        },
-                      }
-                    : {}),
-                },
-              }
-            : {}),
-        });
-        logger.info({
-          module: "mcp",
-          action: "mcp.tool.result",
-          msg: "mcp conversation tool call completed",
-          tool: name,
-          duration_ms: Date.now() - started,
-          is_error: result.isError,
-          task_augmented: taskAugmented,
-        });
-        if (result.createTaskResult) {
-          return result.createTaskResult;
+          mcpMode: mcpModeForCall,
+          readOnly: readOnlyForCall,
+          invocation,
+          clientName: server.getClientVersion()?.name,
+        }),
+        TOOLS_CALL_DEADLINE_MS,
+      );
+      if (raced.timedOut) {
+        if (name === "run_workflow") {
+          const ack = await buildRunWorkflowAsyncAck({
+            db,
+            principal,
+            workflowArg: typeof args.workflow === "string" ? args.workflow : undefined,
+            started,
+          });
+          if (ack) return ack;
         }
-        return {
-          isError: result.isError,
-          content: result.content.map((c) => ({
-            type: "text" as const,
-            text: c.text,
-          })),
-        };
+        return engineBusyResult(name, { principal, started });
       }
+      const response = raced.result;
+      logger.info({
+        module: "mcp",
+        action: "mcp.tool.result",
+        msg: "mcp tool call completed via unified dispatcher",
+        tool: name,
+        duration_ms: Date.now() - started,
+        is_error: response.isError,
+      });
+      return response;
+    }
 
-      if (
-        mcpModeForCall === "product" &&
-        getUnifiedRegistry().get(name, {
-          surface: "mcp",
-          mcpMode: "authoring",
-          readOnly: !modeFlags("authoring", readOnly).showTenantWrites,
-        })
-      ) {
+    if (isConversationToolName(name)) {
+      if (!modeFlags(resolveMcpMode(principal), readOnly).showConversationTools) {
         logger.info({
           module: "mcp",
           action: "mcp.tool.mode_denied",
-          msg: "authoring tool refused — credential does not carry authoring",
+          msg: "conversation tool refused — credential does not carry authoring",
           tool: name,
           principal_id: principal.id,
           tenant_id: principal.tenant_id,
@@ -401,61 +289,167 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
           content: [
             {
               type: "text" as const,
-              text: JSON.stringify({
-                ok: false,
-                error_code: AUTHORING_SCOPE_REQUIRED,
-                message: authoringScopeRequiredMessage(name),
-              }),
+              text: CONVERSATION_TOOL_MCP_UNAVAILABLE_REASON,
             },
           ],
         };
       }
-
-      if (!name.startsWith(TOOL_PREFIX)) {
-        const authoringEnabled = modeFlags(mcpModeForCall, readOnly).showConversationTools;
-        logger.warn({
-          module: "mcp",
-          action: "mcp.tool.unknown",
-          msg: "tools/call for a tool not in this surface's catalog — returned terminal cannot_help",
-          tool: name,
-          principal_id: principal.id,
-          tenant_id: principal.tenant_id,
-          authoring_enabled: authoringEnabled,
-        });
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text" as const,
-              text: JSON.stringify({
-                status: "cannot_help",
-                error_code: "unknown_tool",
-                tool: name,
-                ...unknownToolGuidance(name, authoringEnabled),
-              }),
-            },
-          ],
-        };
-      }
-      return await runWorkflowToolCall({
+      const playground =
+        (request.params._meta as { sk_playground?: unknown } | undefined)?.sk_playground === true;
+      const taskParamPresent = request.params.task !== undefined;
+      const clientCapabilities = server.getClientCapabilities();
+      const clientTasksCapable = clientCapabilities?.tasks !== undefined;
+      const taskAugmented = taskParamPresent && clientTasksCapable;
+      const elicitationCapabilities = clientCapabilities?.elicitation;
+      const formElicitationCapable =
+        elicitationCapabilities !== undefined &&
+        (elicitationCapabilities.form !== undefined || elicitationCapabilities.url === undefined);
+      const urlElicitationCapable = elicitationCapabilities?.url !== undefined;
+      const result = await handleConversationTool({
         db,
         principal,
-        extra,
         name,
         args: args as Record<string, unknown>,
-        progressToken,
-        execution_mode,
-        ...(typeof idempotencyMeta === "string" ? { idempotency_key: idempotencyMeta } : {}),
-        started,
+        ...(playground ? { playground } : {}),
+        ...(taskAugmented ? { taskAugmented } : {}),
+        ...(formElicitationCapable || urlElicitationCapable
+          ? {
+              nativeElicitation: {
+                ...(formElicitationCapable
+                  ? {
+                      elicitForm: async (params) =>
+                        await server.request(
+                          {
+                            method: "elicitation/create",
+                            params: { mode: "form", ...params },
+                          },
+                          McpElicitResultSchema,
+                          { timeout: ELICITATION_FORM_TIMEOUT_MS },
+                        ),
+                    }
+                  : {}),
+                ...(urlElicitationCapable
+                  ? {
+                      elicitUrl: async (params) => {
+                        const unregister = registerNativeUrlElicitationCompletion(
+                          params.elicitationId,
+                          server.createElicitationCompletionNotifier(params.elicitationId),
+                        );
+                        try {
+                          const result = await server.request(
+                            { method: "elicitation/create", params },
+                            McpElicitResultSchema,
+                            { timeout: ELICITATION_FORM_TIMEOUT_MS },
+                          );
+                          if (result.action !== "accept") unregister();
+                          return result;
+                        } catch (err) {
+                          unregister();
+                          throw err;
+                        }
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : {}),
       });
-    },
-  );
+      logger.info({
+        module: "mcp",
+        action: "mcp.tool.result",
+        msg: "mcp conversation tool call completed",
+        tool: name,
+        duration_ms: Date.now() - started,
+        is_error: result.isError,
+        task_augmented: taskAugmented,
+      });
+      if (result.createTaskResult) {
+        return asLegacyTaskCallResult(result.createTaskResult);
+      }
+      return {
+        isError: result.isError,
+        content: result.content.map((c) => ({
+          type: "text" as const,
+          text: c.text,
+        })),
+      };
+    }
+
+    if (
+      mcpModeForCall === "product" &&
+      getUnifiedRegistry().get(name, {
+        surface: "mcp",
+        mcpMode: "authoring",
+        readOnly: !modeFlags("authoring", readOnly).showTenantWrites,
+      })
+    ) {
+      logger.info({
+        module: "mcp",
+        action: "mcp.tool.mode_denied",
+        msg: "authoring tool refused — credential does not carry authoring",
+        tool: name,
+        principal_id: principal.id,
+        tenant_id: principal.tenant_id,
+      });
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify({
+              ok: false,
+              error_code: AUTHORING_SCOPE_REQUIRED,
+              message: authoringScopeRequiredMessage(name),
+            }),
+          },
+        ],
+      };
+    }
+
+    if (!name.startsWith(TOOL_PREFIX)) {
+      const authoringEnabled = modeFlags(mcpModeForCall, readOnly).showConversationTools;
+      logger.warn({
+        module: "mcp",
+        action: "mcp.tool.unknown",
+        msg: "tools/call for a tool not in this surface's catalog — returned terminal cannot_help",
+        tool: name,
+        principal_id: principal.id,
+        tenant_id: principal.tenant_id,
+        authoring_enabled: authoringEnabled,
+      });
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text" as const,
+            text: JSON.stringify({
+              status: "cannot_help",
+              error_code: "unknown_tool",
+              tool: name,
+              ...unknownToolGuidance(name, authoringEnabled),
+            }),
+          },
+        ],
+      };
+    }
+    return await runWorkflowToolCall({
+      db,
+      principal,
+      extra,
+      name,
+      args: args as Record<string, unknown>,
+      progressToken,
+      execution_mode,
+      ...(typeof idempotencyMeta === "string" ? { idempotency_key: idempotencyMeta } : {}),
+      started,
+    });
+  });
 }
 
 interface WorkflowToolCallParams {
   readonly db: Db;
   readonly principal: ResolvedPrincipal;
-  readonly extra: RequestHandlerExtra<ServerRequest, ServerNotification>;
+  readonly extra: ServerContext;
   readonly name: string;
   readonly args: Record<string, unknown>;
   readonly progressToken: string | number | undefined;
@@ -520,8 +514,8 @@ async function runWorkflowToolCall(p: WorkflowToolCallParams): Promise<CallToolR
   const onSignalAbort = (): void => {
     abortController.abort("mcp_cancelled");
   };
-  if (extra.signal.aborted) onSignalAbort();
-  else extra.signal.addEventListener("abort", onSignalAbort, { once: true });
+  if (extra.mcpReq.signal.aborted) onSignalAbort();
+  else extra.mcpReq.signal.addEventListener("abort", onSignalAbort, { once: true });
 
   const state: {
     bridge: { stop: () => void } | null;
@@ -534,7 +528,7 @@ async function runWorkflowToolCall(p: WorkflowToolCallParams): Promise<CallToolR
   const notifier: ProgressNotifier = {
     send: async (progress, total, message) => {
       if (progressToken === undefined || progressToken === null) return;
-      await extra.sendNotification({
+      await extra.mcpReq.notify({
         method: "notifications/progress",
         params: {
           progressToken,
@@ -558,7 +552,7 @@ async function runWorkflowToolCall(p: WorkflowToolCallParams): Promise<CallToolR
     dispatch: { mode: "background", signal: abortController.signal, trace_id: null },
   });
   if (outcome.kind === "rejected" || outcome.kind === "replayed") {
-    extra.signal.removeEventListener("abort", onSignalAbort);
+    extra.mcpReq.signal.removeEventListener("abort", onSignalAbort);
     logger.info({
       module: "mcp",
       action: "mcp.tool.result",
@@ -599,7 +593,7 @@ async function runWorkflowToolCall(p: WorkflowToolCallParams): Promise<CallToolR
     }
     const raced = await raceInlineRun(runPromise, WF_INLINE_TIMEOUT_MS);
     if (raced.timedOut) {
-      extra.signal.removeEventListener("abort", onSignalAbort);
+      extra.mcpReq.signal.removeEventListener("abort", onSignalAbort);
       void runPromise.then(settleProgressBridge, settleProgressBridge);
       logger.info({
         module: "mcp",

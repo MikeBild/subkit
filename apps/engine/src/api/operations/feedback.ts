@@ -3,7 +3,6 @@ import { z } from "@hono/zod-openapi";
 import { actorOf } from "../../audit/actor.ts";
 import { AuditAction } from "../../audit/types.ts";
 import {
-  ANONYMOUS_FEEDBACK_PATH,
   base64Ceiling,
   createFeedbackRateLimiter,
   existingReport,

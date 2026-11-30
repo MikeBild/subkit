@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  createMcpHandler,
+  WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
 import { METRICS_SCOPE } from "../../auth/index.ts";
 import { getConfig } from "../../config/loader.ts";
 import { ForbiddenError, UnauthorizedError } from "../../http/errors.ts";
 import { requireAuth } from "../../http/middleware/auth.ts";
 import type { AppEnv } from "../../http/openapi.ts";
-import { logger } from "../../logging/index.ts";
+import { errorFields, logger } from "../../logging/index.ts";
 import { recordUsageEvent, trafficClassFromHeader } from "../../stats/index.ts";
 import { now } from "../../utils/clock.ts";
 import { createMcpServer } from "../server.ts";
 import { validateMcpStreamableHttpRequest } from "./guards.ts";
+import { preserveLegacyResourceNotFound } from "./legacy-resource-stream.ts";
 import { classifyMcpRequest, mcpOutcome } from "./request-labels.ts";
 import {
   createSessionLeaseManager,
@@ -99,6 +103,7 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
     const sessionHeader = c.req.header("mcp-session-id");
     const trafficClass = trafficClassFromHeader(c.req.header("x-subkit-traffic-class"));
     const requestClass = await requestClassPromise;
+    const protocolVersion = c.req.header("mcp-protocol-version");
 
     const recordRequest = (args: {
       status: number;
@@ -152,6 +157,52 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
         });
       }
     };
+
+    if (protocolVersion === "2026-07-28") {
+      const modern = createMcpHandler(
+        async () => await createMcpServer({ db, principal, transport: "http" }),
+        {
+          legacy: "reject",
+          responseMode: "auto",
+          maxRequestBodySize: 6 * 1024 * 1024,
+          onerror: (err) =>
+            logger.warn({
+              module: "mcp",
+              action: "mcp.transport.modern_error",
+              msg: "MCP 2026-07-28 request failed",
+              ...errorFields(err),
+              principal_id: principal.id,
+            }),
+        },
+      );
+      const response = await modern.fetch(c.req.raw);
+      const body = response.body;
+      if (!body || !isEventStream(response)) {
+        recordRequest({
+          status: response.status,
+          responseMode: response.headers.get("content-type")?.includes("json") ? "json" : "none",
+          responseBytes: Number(response.headers.get("content-length") ?? "") || undefined,
+          streamOutcome: "not_streamed",
+          activeSessions: 0,
+        });
+        await modern.close();
+        return response;
+      }
+      return new Response(
+        trackMcpUsageStream(body, (streamOutcome, responseBytes) => {
+          recordRequest({
+            status: response.status,
+            responseMode: "sse",
+            responseBytes,
+            streamOutcome,
+            outcome: streamOutcome === "completed" ? mcpOutcome(response.status) : "disconnected",
+            activeSessions: 0,
+          });
+          void modern.close();
+        }),
+        { status: response.status, statusText: response.statusText, headers: response.headers },
+      );
+    }
 
     let session: Session | undefined;
     if (sessionHeader) {
@@ -376,22 +427,25 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
         return response;
       }
       streamed = true;
+      const leasedBody = trackStreamLifetime(body, {
+        release: () => release(active),
+        reacquire: () => retain(active),
+        onForceReleased: () =>
+          logger.warn({
+            module: "mcp",
+            action: "mcp.session.retain_force_released",
+            msg: "sse body moved no bytes within the retain silence window — releasing its lease retain so the sweeper can reclaim it",
+            session_id: active.transport.sessionId ?? null,
+            silent_ms: STREAM_RETAIN_SILENT_MS,
+            principal_id: principal.id,
+            tenant_id: principal.tenant_id,
+          }),
+      });
       return new Response(
         trackMcpUsageStream(
-          trackStreamLifetime(body, {
-            release: () => release(active),
-            reacquire: () => retain(active),
-            onForceReleased: () =>
-              logger.warn({
-                module: "mcp",
-                action: "mcp.session.retain_force_released",
-                msg: "sse body moved no bytes within the retain silence window — releasing its lease retain so the sweeper can reclaim it",
-                session_id: active.transport.sessionId ?? null,
-                silent_ms: STREAM_RETAIN_SILENT_MS,
-                principal_id: principal.id,
-                tenant_id: principal.tenant_id,
-              }),
-          }),
+          requestClass.operation === "resources/read"
+            ? preserveLegacyResourceNotFound(leasedBody)
+            : leasedBody,
           (streamOutcome, responseBytes) => {
             recordRequest({
               status: response.status,

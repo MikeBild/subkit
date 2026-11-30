@@ -1,8 +1,4 @@
-import type {
-  CreateTaskOptions,
-  TaskStore,
-} from "@modelcontextprotocol/sdk/experimental/tasks/index.js";
-import type { Request, RequestId, Result, Task } from "@modelcontextprotocol/sdk/types.js";
+import type { Request, RequestId, Result, Task } from "@modelcontextprotocol/client";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import {
@@ -37,7 +33,7 @@ interface ConversationTaskStoreParams {
   principal?: ResolvedPrincipal | null;
 }
 
-export class ConversationTaskStore implements TaskStore {
+export class ConversationTaskStore {
   private readonly db: Db;
   private readonly tenantId: string;
   private readonly principal: ResolvedPrincipal | null;
@@ -67,7 +63,7 @@ export class ConversationTaskStore implements TaskStore {
   }
 
   createTask(
-    _taskParams: CreateTaskOptions,
+    _taskParams: Record<string, never>,
     _requestId: RequestId,
     _request: Request,
   ): Promise<Task> {

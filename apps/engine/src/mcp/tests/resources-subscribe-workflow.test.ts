@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { ResourceUpdatedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { globalEmitter } from "../../pubsub/emitter.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
@@ -26,7 +25,7 @@ describe("mcp resources/subscribe workflow:// updates", () => {
     const client = await suite.connect();
 
     const received: Array<{ uri: string }> = [];
-    client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (notif) => {
+    client.setNotificationHandler("notifications/resources/updated", async (notif) => {
       received.push({ uri: notif.params.uri });
     });
 
@@ -65,7 +64,7 @@ describe("mcp resources/subscribe workflow:// updates", () => {
     const client = await suite.connect();
 
     const received: Array<{ uri: string }> = [];
-    client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (notif) => {
+    client.setNotificationHandler("notifications/resources/updated", async (notif) => {
       received.push({ uri: notif.params.uri });
     });
     await client.subscribeResource({ uri: `workflow://${subscribedId}` });
@@ -92,7 +91,7 @@ describe("mcp resources/subscribe workflow:// updates", () => {
     const client = await suite.connect();
 
     const received: Array<{ uri: string }> = [];
-    client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (notif) => {
+    client.setNotificationHandler("notifications/resources/updated", async (notif) => {
       received.push({ uri: notif.params.uri });
     });
     await client.subscribeResource({ uri: `workflow://${id}` });

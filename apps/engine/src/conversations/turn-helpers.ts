@@ -140,7 +140,7 @@ function pickFreshestNextPrompt(events: ReadonlyArray<TurnEvent>): string | null
 function abstentionMessage(latest: TurnEvent | undefined): string | null {
   if (latest?.type !== "tool_result" || latest.tool !== "cannot_help") return null;
   const output = resultRecord(latest.output);
-  if (!output || output.abstained !== true) return null;
+  if (output?.abstained !== true) return null;
   const reason = typeof output.reason === "string" ? output.reason.trim() : "";
   if (!reason) return null;
   const alternative =

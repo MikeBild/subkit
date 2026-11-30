@@ -489,51 +489,49 @@ test("a parent one-shot approval cannot escape through an unbound child workflow
   expect(denials).toHaveLength(1);
 });
 
-{
-  for (const scenario of ["unchanged", "swapped", "duplicate", "partially_changed"] as const) {
-    test(`for_each approvals bind occurrence order (${scenario})`, async () => {
-      let recipients = [
-        { recipient: "first@example.test" },
-        { recipient: scenario === "duplicate" ? "first@example.test" : "second@example.test" },
-      ];
-      let writes = 0;
-      remote.setHandler((request, response) => {
-        if (request.method === "POST") writes += 1;
-        jsonResponse(response, 200, { recipients });
-      });
-      try {
-        const f = await fixture({
-          lookupRecipient: true,
-          loopRecipients: true,
-          inlineEach: true,
-        });
-        await f.runTool("synthetic");
-        expect(writes).toBe(0);
-        if (scenario === "swapped") recipients = [...recipients].reverse();
-        if (scenario === "partially_changed")
-          recipients = [
-            { recipient: "first@example.test" },
-            { recipient: "unreviewed@example.test" },
-          ];
-        const result = await f.confirmPrepared();
-        expect(result.synthetic_result?.ok).toBe(
-          scenario === "unchanged" || scenario === "duplicate",
-        );
-        expect(writes).toBe(scenario === "swapped" ? 0 : scenario === "partially_changed" ? 1 : 2);
-        expect(result.synthetic_result?.data).toMatchObject({
-          writes_executed: scenario !== "swapped",
-          write_attempts_reserved:
-            scenario === "swapped" ? 0 : scenario === "partially_changed" ? 1 : 2,
-          write_outcome:
-            scenario === "swapped"
-              ? "not_dispatched"
-              : scenario === "partially_changed"
-                ? "partially_completed"
-                : "completed",
-        });
-      } finally {
-        remote.setHandler((_, response) => jsonResponse(response, 200, { sent: true }));
-      }
+for (const scenario of ["unchanged", "swapped", "duplicate", "partially_changed"] as const) {
+  test(`for_each approvals bind occurrence order (${scenario})`, async () => {
+    let recipients = [
+      { recipient: "first@example.test" },
+      { recipient: scenario === "duplicate" ? "first@example.test" : "second@example.test" },
+    ];
+    let writes = 0;
+    remote.setHandler((request, response) => {
+      if (request.method === "POST") writes += 1;
+      jsonResponse(response, 200, { recipients });
     });
-  }
+    try {
+      const f = await fixture({
+        lookupRecipient: true,
+        loopRecipients: true,
+        inlineEach: true,
+      });
+      await f.runTool("synthetic");
+      expect(writes).toBe(0);
+      if (scenario === "swapped") recipients = [...recipients].reverse();
+      if (scenario === "partially_changed")
+        recipients = [
+          { recipient: "first@example.test" },
+          { recipient: "unreviewed@example.test" },
+        ];
+      const result = await f.confirmPrepared();
+      expect(result.synthetic_result?.ok).toBe(
+        scenario === "unchanged" || scenario === "duplicate",
+      );
+      expect(writes).toBe(scenario === "swapped" ? 0 : scenario === "partially_changed" ? 1 : 2);
+      expect(result.synthetic_result?.data).toMatchObject({
+        writes_executed: scenario !== "swapped",
+        write_attempts_reserved:
+          scenario === "swapped" ? 0 : scenario === "partially_changed" ? 1 : 2,
+        write_outcome:
+          scenario === "swapped"
+            ? "not_dispatched"
+            : scenario === "partially_changed"
+              ? "partially_completed"
+              : "completed",
+      });
+    } finally {
+      remote.setHandler((_, response) => jsonResponse(response, 200, { sent: true }));
+    }
+  });
 }

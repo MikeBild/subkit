@@ -287,7 +287,7 @@ export const GATE: readonly Check[] = [
     id: "lint",
     summary: "biome",
     profiles: [P, S, F, R],
-    steps: () => [step("lint", ["bunx", "biome", "check", "."])],
+    steps: () => [step("lint", ["bunx", "biome", "check", "--error-on-warnings", "."])],
   },
   {
     id: "typecheck",

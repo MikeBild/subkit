@@ -20,7 +20,7 @@ export interface SessionInput {
 export function interactivePersonRefusal(input: SessionInput): SessionRefusal | null {
   const { principal } = input;
   if (input.task_run || principal?.auth_source?.kind === "task_run") return "task_run";
-  if (!principal || principal.kind !== "user") return "no_person";
+  if (principal?.kind !== "user") return "no_person";
   if (
     principal.auth_source?.kind !== "browser_session" ||
     principal.api_key_id !== undefined ||

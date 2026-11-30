@@ -19,7 +19,7 @@ function processClient(overrides: Partial<AgentBrowserProcessOptions> = {}) {
     command: [process.execPath, FIXTURE],
     env: { PATH: process.env.PATH ?? "", AGENT_BROWSER_SESSION: "subkit-default", HOME: work },
     cwd: work,
-    version: "0.43.0",
+    version: "0.45.0",
     timeoutMs: 20_000,
     ...overrides,
   });
@@ -49,7 +49,7 @@ function alive(pid: number): boolean {
 }
 
 describe("call output parsing", () => {
-  const meta = { _meta: { agentBrowserVersion: "0.43.0" } };
+  const meta = { _meta: { agentBrowserVersion: "0.45.0" } };
 
   test("a successful response returns its data", () => {
     const line = JSON.stringify({
@@ -57,7 +57,7 @@ describe("call output parsing", () => {
       isError: false,
       structuredContent: { response: { success: true, data: { url: "https://x/" } } },
     });
-    expect(parseCallOutput(`noise\n${line}\n`, "0.43.0")).toEqual({
+    expect(parseCallOutput(`noise\n${line}\n`, "0.45.0")).toEqual({
       ok: true,
       data: { url: "https://x/" },
     });
@@ -65,18 +65,18 @@ describe("call output parsing", () => {
       ...meta,
       structuredContent: { response: { success: true } },
     });
-    expect(parseCallOutput(empty, "0.43.0")).toEqual({ ok: true, data: null });
+    expect(parseCallOutput(empty, "0.45.0")).toEqual({ ok: true, data: null });
   });
 
   test("another version, a call error, a failed action and garbage never pass", () => {
     const other = JSON.stringify({ _meta: { agentBrowserVersion: "0.44.0" } });
-    expect(parseCallOutput(other, "0.43.0")).toMatchObject({ ok: false, code: "browser_version" });
-    expect(parseCallOutput(JSON.stringify({}), "0.43.0")).toMatchObject({
+    expect(parseCallOutput(other, "0.45.0")).toMatchObject({ ok: false, code: "browser_version" });
+    expect(parseCallOutput(JSON.stringify({}), "0.45.0")).toMatchObject({
       ok: false,
       code: "browser_version",
     });
     const refused = JSON.stringify({ ...meta, error: { message: "unknown tool" } });
-    expect(parseCallOutput(refused, "0.43.0")).toEqual({
+    expect(parseCallOutput(refused, "0.45.0")).toEqual({
       ok: false,
       code: "browser_call",
       error: "unknown tool",
@@ -86,21 +86,21 @@ describe("call output parsing", () => {
       isError: true,
       structuredContent: { response: { success: false, error: "gone", code: "tab_gone" } },
     });
-    expect(parseCallOutput(failed, "0.43.0")).toEqual({
+    expect(parseCallOutput(failed, "0.45.0")).toEqual({
       ok: false,
       code: "tab_gone",
       error: "gone",
     });
     const noResponse = JSON.stringify({ ...meta, structuredContent: {} });
-    expect(parseCallOutput(noResponse, "0.43.0")).toMatchObject({
+    expect(parseCallOutput(noResponse, "0.45.0")).toMatchObject({
       ok: false,
       code: "browser_action",
     });
-    expect(parseCallOutput("not json", "0.43.0")).toMatchObject({
+    expect(parseCallOutput("not json", "0.45.0")).toMatchObject({
       ok: false,
       code: "browser_unreadable",
     });
-    expect(parseCallOutput(JSON.stringify({ _meta: 5 }), "0.43.0")).toMatchObject({
+    expect(parseCallOutput(JSON.stringify({ _meta: 5 }), "0.45.0")).toMatchObject({
       ok: false,
       code: "browser_unreadable",
     });

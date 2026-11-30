@@ -1,11 +1,10 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/client";
 import {
+  Client,
   type ElicitRequest,
-  ElicitRequestSchema,
   type ElicitResult,
-} from "@modelcontextprotocol/sdk/types.js";
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { and, eq, isNull } from "drizzle-orm";
 import { MCP_AUTHORING_SCOPE } from "../../auth/scopes.ts";
 import {
@@ -41,6 +40,7 @@ export interface McpTestSuite {
   connectTasksElicitation: (
     handler: (request: ElicitRequest) => Promise<ElicitResult>,
   ) => Promise<Client>;
+  connectTasks: () => Promise<Client>;
   issueApiKey: (scopes: string[]) => Promise<{ plaintext: string }>;
   issueApiKeyForTenant: (
     tenantId: string,
@@ -51,8 +51,6 @@ export interface McpTestSuite {
     scopes: string[],
     opts?: { roleName?: string; name?: string },
   ) => Promise<{ plaintext: string; system_account_id: string }>;
-  connectTasks: () => Promise<Client>;
-  connectTasksWithApiKey: (apiKey: string) => Promise<Client>;
   seedWorkflow: (def: WorkflowDef & { slug: string }) => Promise<{ id: string; slug: string }>;
   seedTenant: (label: string) => Promise<{ tenantId: string; userId: string }>;
   seedConnector: (overrides?: Partial<ConnectorSeed>) => Promise<{ id: string }>;
@@ -147,10 +145,6 @@ export async function startMcpTestSuite(
     return client;
   };
 
-  const connectTasks = async (): Promise<Client> => {
-    return connectTasksWithApiKey(await defaultApiKey());
-  };
-
   const connectTasksElicitation = async (
     handler: (request: ElicitRequest) => Promise<ElicitResult>,
   ): Promise<Client> => {
@@ -168,7 +162,20 @@ export async function startMcpTestSuite(
         },
       },
     );
-    client.setRequestHandler(ElicitRequestSchema, async (request) => handler(request));
+    client.setRequestHandler("elicitation/create", async (request) => handler(request));
+    await client.connect(transport as unknown as Transport);
+    openClients.push(client);
+    return client;
+  };
+
+  const connectTasks = async (): Promise<Client> => {
+    const transport = new StreamableHTTPClientTransport(new URL(`${http.baseUrl}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${await defaultApiKey()}` } },
+    });
+    const client = new Client(
+      { name: "subkit-mcp-tests-tasks", version: "0.0.0" },
+      { capabilities: { tasks: { list: {}, cancel: {}, requests: { tools: { call: {} } } } } },
+    );
     await client.connect(transport as unknown as Transport);
     openClients.push(client);
     return client;
@@ -186,7 +193,7 @@ export async function startMcpTestSuite(
       { name: "subkit-mcp-tests-elicitation", version: "0.0.0" },
       { capabilities: { elicitation: { form: {} } } },
     );
-    client.setRequestHandler(ElicitRequestSchema, async (request) => handler(request));
+    client.setRequestHandler("elicitation/create", async (request) => handler(request));
     await client.connect(transport as unknown as Transport);
     openClients.push(client);
     return client;
@@ -204,22 +211,7 @@ export async function startMcpTestSuite(
       { name: "subkit-mcp-tests-url-elicitation", version: "0.0.0" },
       { capabilities: { elicitation: { url: {} } } },
     );
-    client.setRequestHandler(ElicitRequestSchema, async (request) => handler(request));
-    await client.connect(transport as unknown as Transport);
-    openClients.push(client);
-    return client;
-  };
-
-  const connectTasksWithApiKey = async (apiKey: string): Promise<Client> => {
-    const transport = new StreamableHTTPClientTransport(new URL(`${http.baseUrl}/mcp`), {
-      requestInit: {
-        headers: { authorization: `Bearer ${apiKey}` },
-      },
-    });
-    const client = new Client(
-      { name: "subkit-mcp-tests-tasks", version: "0.0.0" },
-      { capabilities: { tasks: { list: {}, cancel: {}, requests: { tools: { call: {} } } } } },
-    );
+    client.setRequestHandler("elicitation/create", async (request) => handler(request));
     await client.connect(transport as unknown as Transport);
     openClients.push(client);
     return client;
@@ -433,12 +425,11 @@ export async function startMcpTestSuite(
     connectWithApiKey,
     connectElicitation,
     connectUrlElicitation,
+    connectTasks,
     issueApiKey,
     issueApiKeyForTenant,
     issueSystemAccountApiKey,
-    connectTasks,
     connectTasksElicitation,
-    connectTasksWithApiKey,
     seedWorkflow,
     seedTenant,
     seedConnector,

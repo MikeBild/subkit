@@ -44,6 +44,7 @@ export interface NativeDeliveryResult {
   isError: boolean;
   content: Array<{ type: "text"; text: string }>;
   createTaskResult?: {
+    content: Array<{ type: "text"; text: string }>;
     task: {
       taskId: string;
       status: "working";

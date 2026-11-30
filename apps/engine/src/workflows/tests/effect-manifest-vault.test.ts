@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { workflowJsonDigest } from "../canonical-json.ts";
 import { compileWorkflowEffectManifest } from "../core/effect-manifest.ts";
 import { requestDigest } from "../core/request-protocol.ts";
 import { requestBoundary, requestBoundaryTarget } from "../request-boundary.ts";

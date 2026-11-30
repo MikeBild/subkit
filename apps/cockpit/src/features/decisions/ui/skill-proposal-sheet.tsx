@@ -154,56 +154,54 @@ export function SkillProposalSheet({
   const decidable = candidate?.reviewable === true && Boolean(candidate.review_digest);
 
   return (
-    <>
-      <RecordSheet
-        open={Boolean(candidate)}
-        onOpenChange={(open) => !open && onClose()}
-        title={candidate ? hideTechnicalIdentifiers(candidate.title, hidden) : ""}
-        titleTestId="skill-proposal-title"
-        badge={<StatusBadge state="proposed" label={t("skills.state.proposed")} />}
-        action={
-          candidate && decidable ? (
-            <SkillProposalActions
-              candidate={candidate}
-              permissions={permissions}
-              onDecided={() => {
-                onDecided();
-                onClose();
-              }}
+    <RecordSheet
+      open={Boolean(candidate)}
+      onOpenChange={(open) => !open && onClose()}
+      title={candidate ? hideTechnicalIdentifiers(candidate.title, hidden) : ""}
+      titleTestId="skill-proposal-title"
+      badge={<StatusBadge state="proposed" label={t("skills.state.proposed")} />}
+      action={
+        candidate && decidable ? (
+          <SkillProposalActions
+            candidate={candidate}
+            permissions={permissions}
+            onDecided={() => {
+              onDecided();
+              onClose();
+            }}
+          />
+        ) : undefined
+      }
+      testId="skill-proposal"
+      closeTestId="skill-proposal-close"
+    >
+      {candidate && detail ? (
+        <>
+          <FactList items={facts} testId="skill-proposal-facts" />
+          <Section label={t("skills.editor.body")} testId="skill-proposal-body">
+            <FilePreview
+              name=""
+              mimeType="text/markdown"
+              text={documentUnderTitle(
+                hideTechnicalIdentifiers(detail.body, hidden),
+                candidate.title,
+              )}
+              testId="skill-proposal-preview"
             />
-          ) : undefined
-        }
-        testId="skill-proposal"
-        closeTestId="skill-proposal-close"
-      >
-        {candidate && detail ? (
-          <>
-            <FactList items={facts} testId="skill-proposal-facts" />
-            <Section label={t("skills.editor.body")} testId="skill-proposal-body">
-              <FilePreview
-                name=""
-                mimeType="text/markdown"
-                text={documentUnderTitle(
-                  hideTechnicalIdentifiers(detail.body, hidden),
-                  candidate.title,
-                )}
-                testId="skill-proposal-preview"
-              />
+          </Section>
+          {lists.map((list) => (
+            <Section key={list.id} label={list.label} testId={`skill-proposal-${list.id}`}>
+              <ul className="grid list-disc gap-1 pl-5 text-sm">
+                {list.items.map((entry, index) => (
+                  <li key={`${entry}-${index}`} className="break-words">
+                    {hideTechnicalIdentifiers(entry, hidden)}
+                  </li>
+                ))}
+              </ul>
             </Section>
-            {lists.map((list) => (
-              <Section key={list.id} label={list.label} testId={`skill-proposal-${list.id}`}>
-                <ul className="grid list-disc gap-1 pl-5 text-sm">
-                  {list.items.map((entry, index) => (
-                    <li key={`${entry}-${index}`} className="break-words">
-                      {hideTechnicalIdentifiers(entry, hidden)}
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            ))}
-          </>
-        ) : null}
-      </RecordSheet>
-    </>
+          ))}
+        </>
+      ) : null}
+    </RecordSheet>
   );
 }

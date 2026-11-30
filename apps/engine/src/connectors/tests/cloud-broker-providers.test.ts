@@ -42,7 +42,7 @@ test.each(["github", "notion"] as const)(
       expect(headers.get("accept")).toBe("application/json");
       if (id === "notion") {
         expect(headers.get("authorization")).toBe(
-          "Basic " + Buffer.from("sample-client:sample-secret").toString("base64"),
+          `Basic ${Buffer.from("sample-client:sample-secret").toString("base64")}`,
         );
         const params = JSON.parse(String(init?.body));
         expect(params.client_secret).toBeUndefined();
