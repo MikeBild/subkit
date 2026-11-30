@@ -308,7 +308,7 @@ export interface SkillView {
   describedBy: unknown;
 }
 
-export function skillView(s: Skill): SkillView {
+export function skillView(s: Skill | components["schemas"]["SkillSummary"]): SkillView {
   return {
     id: s.id,
     name: s.title,
@@ -317,7 +317,7 @@ export function skillView(s: Skill): SkillView {
     scope: SKILL_SCOPE[s.applies_to],
     category: s.category,
     version: s.version,
-    body: s.body,
+    body: "body" in s ? s.body : "",
     changed: s.updated_at,
     created: s.created_at,
     describedBy: s.description_source,

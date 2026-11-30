@@ -28,15 +28,15 @@ function makeCtx(conversation_id: string): ToolContext {
     engineClient: {
       context: { actor_type: "user", actor_id: ctx.user_id },
       skills: {
-        list: async () => [
-          {
-            id: "skill-prefer-get",
-            slug: "prefer-get-for-lists",
-            title: "prefer-get-for-lists",
-            body: "Prefer GET for listing endpoints.",
-            scope: "global",
-          },
-        ],
+        resourceManifest: async () => [],
+        resolveActive: async () => ({
+          id: "skill-prefer-get",
+          slug: "prefer-get-for-lists",
+          title: "prefer-get-for-lists",
+          body: "Prefer GET for listing endpoints.",
+          scope: "global",
+          version: 3,
+        }),
       },
     } as unknown as ToolContext["engineClient"],
     getDraft: () => {
@@ -75,6 +75,7 @@ describe("load_skill — audit chokepoint", () => {
     const meta = rows[0]?.metadata as Record<string, unknown>;
     expect(meta?.skill_slug).toBe("prefer-get-for-lists");
     expect(meta?.already_loaded).toBe(false);
+    expect(meta?.skill_version).toBe(3);
     expect(rows[0]?.tenant_id).toBe(ctx.tenant_id);
     expect(rows[0]?.actor_type).toBe("user");
     expect(rows[0]?.actor_id).toBe(ctx.user_id);

@@ -21,6 +21,14 @@ Die drei Begriffe im Alltag:
 - Zum Ansehen: `knowledge:read` für Quellen, `skill:read` für Skills, `file:read` für Dateien.
 - Zum Wiederherstellen und Ersetzen: `knowledge:write`, `skill:write` oder `file:write`.
 
+### Eine Arbeitsweise als Skill speichern
+
+Öffne **Skills** und wähle **Skill anlegen**. Eine Vorlage öffnet denselben Editor. Beschreibe eine Entscheidung, die bei der nächsten Aufgabe wieder gelten soll, zum Beispiel „Fehlt im Wochenbericht die Ursache einer Abweichung, kennzeichne sie als offen.“ Speichere den Entwurf. In SubKit Desktop erreichst du den Editor auch über **Darstellung → Anleitung erstellen**.
+
+Im Chat kannst du „Aus diesem Beispiel eine Anleitung erstellen“ schreiben. Nenne den Anlass und das gewünschte Ergebnis. Bei einer vorhandenen Anleitung kannst du im Detailmenü eine Beispielprüfung starten. Gib dazu erfundene Daten ein. Bitte bei Bedarf um einen Vergleich ohne Anleitung. Entscheide anschließend, ob du den Entwurf aktivieren möchtest. Dafür brauchst du `skill:activate`.
+
+Im Terminal führt `subkit skills author` durch Titel, Einsatzzweck und Regel. Mit `subkit skills preview <id> --example beispiel.txt --compare` erhältst du beide Beispielergebnisse. `subkit skills get <id> --review` zeigt Entwurf und Original. Mit `subkit skills publish <id> --version <version>` veröffentlichst du die geprüfte Fassung. Hat jemand das Original inzwischen geändert, prüfe die Änderungen erneut.
+
 ### Versionen einer Quelle oder eines Skills vergleichen
 
 Jede Änderung an einer Quelle oder einem Skill wird eine neue Version. Zu jeder Version siehst du, wer sie gespeichert hat und wann. Bei Quellen steht oft auch dabei, warum. Bei Quellen bewahrt SubKit bis zu 50 Versionen auf.

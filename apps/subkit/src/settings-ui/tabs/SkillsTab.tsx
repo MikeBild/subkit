@@ -2,6 +2,8 @@ import { Box, Text, useInput } from "ink";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import type { EngineClient } from "../../engine-client.ts";
+import { cockpitUrl } from "../../lib/intake-review.ts";
+import { defaultOpenBrowser } from "../../lib/open-browser.ts";
 import { resolveAction } from "../keybindings/useKeybinding.ts";
 
 interface Props {
@@ -14,6 +16,7 @@ interface SkillRow {
   title: string;
   scope: string;
   status: string;
+  version: number;
 }
 
 export const SkillsTab: React.FC<Props> = ({ client, onInnerEscape }) => {
@@ -43,6 +46,7 @@ export const SkillsTab: React.FC<Props> = ({ client, onInnerEscape }) => {
           title: it.title,
           scope: it.scope,
           status: it.status,
+          version: it.version,
         }));
         setRows(next);
         setLoading(false);
@@ -72,13 +76,15 @@ export const SkillsTab: React.FC<Props> = ({ client, onInnerEscape }) => {
     setActivationFlash(null);
     try {
       if (row.status === "active") {
-        await client.archiveSkill(row.id);
-        setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, status: "archived" } : r)));
+        const archived = await client.archiveSkill(row.id);
+        setRows((prev) => prev.map((r) => (r.id === row.id ? archived : r)));
         setActivationFlash(`archived ${row.title}`);
       } else {
         const wasDraft = row.status === "draft";
-        await client.activateSkill(row.id);
-        setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, status: "active" } : r)));
+        const active = wasDraft
+          ? await client.publishSkill(row.id, row.version)
+          : await client.activateSkill(row.id);
+        setRows((prev) => [active, ...prev.filter((r) => r.id !== active.id && r.id !== row.id)]);
         setActivationFlash(
           wasDraft ? `activated draft skill ${row.title}` : `activated ${row.title}`,
         );
@@ -106,6 +112,14 @@ export const SkillsTab: React.FC<Props> = ({ client, onInnerEscape }) => {
       }
       return;
     }
+    if (input === "n" || input === "e") {
+      const id = input === "n" ? "new" : filtered[listIdx]?.id;
+      if (id)
+        void defaultOpenBrowser(cockpitUrl(client, `skills/${id}`)).catch((e) =>
+          setToggleError(String(e)),
+        );
+      return;
+    }
     if (input === "/") {
       setSearchActive(true);
       return;
@@ -129,7 +143,10 @@ export const SkillsTab: React.FC<Props> = ({ client, onInnerEscape }) => {
     <Box flexDirection="column">
       <Text bold>Skills</Text>
       <Box>
-        <Text color="gray">↑/↓ navigate · space / Enter toggles active/archived · / filter</Text>
+        <Text color="gray">
+          ↑/↓ navigate · space / Enter toggles active/archived · / filter · n create · e review in
+          Cockpit
+        </Text>
       </Box>
       <Box marginTop={1} flexDirection="column">
         {loading ? <Text>loading…</Text> : null}

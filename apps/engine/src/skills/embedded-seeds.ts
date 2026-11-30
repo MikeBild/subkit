@@ -35,6 +35,7 @@ import rbacAndScopes from "./seeds/rbac-and-scopes.md" with { type: "text" };
 import s3Connectors from "./seeds/s3-connectors.md" with { type: "text" };
 import selfHealing from "./seeds/self-healing.md" with { type: "text" };
 import skCliReference from "./seeds/sk-cli-reference.md" with { type: "text" };
+import skillCreator from "./seeds/skill-creator.md" with { type: "text" };
 import subkitConcepts from "./seeds/subkit-concepts.md" with { type: "text" };
 import troubleshootingWorkflowFailures from "./seeds/troubleshooting-workflow-failures.md" with {
   type: "text",
@@ -109,6 +110,7 @@ export const EMBEDDED_SKILL_SEEDS: readonly EmbeddedSeedFile[] = [
   { file: "rbac-and-scopes.md", content: rbacAndScopes },
   { file: "s3-connectors.md", content: s3Connectors },
   { file: "self-healing.md", content: selfHealing },
+  { file: "skill-creator.md", content: skillCreator },
   { file: "sk-cli-reference.md", content: skCliReference },
   { file: "subkit-concepts.md", content: subkitConcepts },
   { file: "troubleshooting-workflow-failures.md", content: troubleshootingWorkflowFailures },

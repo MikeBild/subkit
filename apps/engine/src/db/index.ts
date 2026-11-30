@@ -198,6 +198,8 @@ export {
   skillCandidateEvidence,
   skillCandidates,
   skillEffectiveness,
+  skillResources,
+  skillRevisionBases,
   skills,
   subscriptions,
   TOOL_APPROVAL_CONTENT_CLASSES,

@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -76,6 +77,30 @@ export const skills = pgTable(
     ),
     ...catalogMetadataConstraints("skills", t),
   ],
+);
+
+export const skillRevisionBases = pgTable("skill_revision_bases", {
+  draft_id: uuid("draft_id")
+    .primaryKey()
+    .references(() => skills.id, { onDelete: "cascade" }),
+  tenant_id: tenantId().references(() => tenants.id, { onDelete: "cascade" }),
+  target_id: uuid("target_id").notNull(),
+  target_version: integer("target_version").notNull(),
+});
+
+export const skillResources = pgTable(
+  "skill_resources",
+  {
+    tenant_id: tenantId().references(() => tenants.id, { onDelete: "cascade" }),
+    skill_id: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    path: text("path").notNull(),
+    media_type: text("media_type").notNull(),
+    content_base64: text("content_base64").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.skill_id, t.version, t.path] })],
 );
 
 export const tenantSkillOverrides = pgTable(

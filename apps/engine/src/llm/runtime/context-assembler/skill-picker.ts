@@ -1,5 +1,5 @@
 import type { Executor } from "../../../db/client.ts";
-import { listAutoLoadSkills } from "../../../skills/service.ts";
+import { listAutoLoadSkillIds } from "../../../skills/service.ts";
 
 export async function detectIntentSkills(
   tenant_id: string,
@@ -26,6 +26,17 @@ export async function detectIntentSkills(
   }
 
   const msg = (opts.userMessage ?? "").toLowerCase();
+  for (const phrase of [
+    "anleitung erstellen",
+    "als anleitung speichern",
+    "create a skill",
+    "improve a skill",
+    "improve this skill",
+    "als entwurf verbessern",
+    "create a reusable skill",
+  ]) {
+    if (msg.includes(phrase)) keywords.push(phrase);
+  }
   if (msg.includes("openapi") || msg.includes("swagger")) keywords.push("openapi");
   if (msg.includes("postman")) keywords.push("postman");
   if (msg.includes("graphql")) keywords.push("graphql");
@@ -126,6 +137,5 @@ export async function detectIntentSkills(
   if (opts.hasMultipleConnectors) keywords.push("multi-connector", "orchestration");
   if (keywords.length === 0) keywords.push("onboarding");
 
-  const matched = await listAutoLoadSkills(tenant_id, [...new Set(keywords)], db);
-  return matched.map((s) => s.id);
+  return listAutoLoadSkillIds(tenant_id, [...new Set(keywords)], db);
 }

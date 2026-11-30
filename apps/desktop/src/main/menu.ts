@@ -11,6 +11,7 @@ export interface MenuModel {
 }
 
 export interface MenuActions {
+  createSkill(): void;
   settings(): void;
   addServer(): void;
   openProfile(id: string): void;
@@ -67,6 +68,11 @@ export function applyMenu(model: MenuModel, actions: MenuActions): void {
   const view: MenuItemConstructorOptions = {
     label: t(locale, "menu.view"),
     submenu: [
+      {
+        label: t(locale, "menu.createSkill"),
+        enabled: model.profiles.some((p) => p.active),
+        click: actions.createSkill,
+      },
       { role: "reload", label: t(locale, "menu.reload") },
       { type: "separator" },
       { role: "resetZoom" },

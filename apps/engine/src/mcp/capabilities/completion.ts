@@ -86,7 +86,13 @@ export function registerCompletionCapability(p: RegisterCompletionParams): void 
         const rows = await db
           .select({ arguments: skills.arguments })
           .from(skills)
-          .where(and(eq(skills.tenant_id, principal.tenant_id), eq(skills.id, id)))
+          .where(
+            and(
+              eq(skills.tenant_id, principal.tenant_id),
+              eq(skills.id, id),
+              eq(skills.lifecycle, "active"),
+            ),
+          )
           .limit(1);
         const row = rows[0];
         if (!row) return { completion: { values: [], total: 0, hasMore: false } };

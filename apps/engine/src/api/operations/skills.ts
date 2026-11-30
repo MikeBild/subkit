@@ -10,6 +10,7 @@ import {
   getSkill,
   getSkillHistoryEntry,
   listSkillHistory,
+  listSkillSummaries,
   listSkills,
   type RestoreSkillRejection,
   restoreSkill,
@@ -42,8 +43,28 @@ const SkillListResponse = paginatedResponse(SkillSchema, "SkillListResponse").ex
   total: z.number().int().nonnegative(),
 });
 
+const SkillSummarySchema = SkillSchema.pick({
+  category: true,
+  description_source: true,
+  applies_to: true,
+  created_at: true,
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  version: true,
+  status: true,
+  scope: true,
+  updated_at: true,
+}).openapi("SkillSummary");
+const SkillSummaryListResponse = paginatedResponse(
+  SkillSummarySchema,
+  "SkillSummaryListResponse",
+).extend({ total: z.number().int().nonnegative() });
+
 const ListSkillsQuery = z
   .object({
+    view: z.enum(["full", "summary"]).optional(),
     scope: SkillScopeSchema.optional(),
     status: SkillLifecycleSchema.optional(),
     connector_id: z.string().uuid().optional(),
@@ -116,12 +137,14 @@ const RestoreSkillBody = z
 
 type ListQuery = z.infer<typeof ListSkillsQuery>;
 type ListToolArgs = z.infer<typeof ListAllSkillsToolInput>;
-type SkillListInput = Omit<Parameters<typeof listSkills>[0], "tenant_id">;
+type SkillListInput = Omit<Parameters<typeof listSkills>[0], "tenant_id"> & {
+  view?: "summary" | "full";
+};
 type SkillHistoryItem = Awaited<ReturnType<typeof listSkillHistory>>[number];
 type SkillHistoryDetail = NonNullable<Awaited<ReturnType<typeof getSkillHistoryEntry>>>;
 
 interface SkillListResult {
-  readonly items: Skill[];
+  readonly items: (Skill | z.infer<typeof SkillSummarySchema>)[];
   readonly total: number;
 }
 
@@ -135,6 +158,7 @@ function idFrom(param: unknown): SkillIdInput {
 
 function listInputFromQuery(q: ListQuery): SkillListInput {
   return {
+    ...(q.view ? { view: q.view } : {}),
     ...(q.scope ? { scope: q.scope } : {}),
     ...(q.status ? { status: q.status } : {}),
     ...(q.connector_id ? { connector_id: q.connector_id } : {}),
@@ -158,7 +182,9 @@ export const listSkillsOperation = defineOperation<SkillListInput, SkillListResu
   async handler(scope, input) {
     const params = { tenant_id: scope.tenant_id, ...input };
     const [items, total] = await Promise.all([
-      listSkills(params, scope.db),
+      input.view === "summary"
+        ? listSkillSummaries(params, scope.db)
+        : listSkills(params, scope.db),
       countSkills(params, scope.db),
     ]);
     return { items, total };
@@ -168,7 +194,7 @@ export const listSkillsOperation = defineOperation<SkillListInput, SkillListResu
     path: "/v1/skills",
     tags: ["skills"],
     query: ListSkillsQuery,
-    response: SkillListResponse,
+    response: z.union([SkillListResponse, SkillSummaryListResponse]),
     toInput: ({ query }) => listInputFromQuery(query as ListQuery),
     toBody: ({ items, total }) => ({ items, total }),
   },
@@ -181,6 +207,7 @@ export const listSkillsOperation = defineOperation<SkillListInput, SkillListResu
     toInput: (raw) => {
       const args = raw as ListToolArgs;
       return {
+        view: "summary",
         sort: "title",
         order: "asc",
         limit: args.limit ?? LIST_DEFAULT_LIMIT,
@@ -240,6 +267,38 @@ export const createSkillOperation = defineOperation<CreateSkillInput, Skill>({
     errors: { 400: "Bad request" },
     toInput: ({ json }) => json as CreateSkillInput,
     toBody: (skill) => skill,
+  },
+  tool: {
+    name: "create_skill_draft",
+    description:
+      "Save a reusable working practice as a draft for review. Supply when to use it and the guidance. Saving does not activate the skill.",
+    input: z
+      .object({
+        title: z.string().trim().min(1),
+        description: z.string().trim().min(1).max(1024),
+        body: z.string().trim().min(1),
+        examples: z.array(z.string()).optional(),
+        scope: SkillScopeSchema,
+        connector_id: z.string().uuid().optional(),
+        workflow_id: z.string().uuid().optional(),
+      })
+      .openapi("CreateSkillDraftToolInput"),
+    gate: "enforced",
+    toInput: (raw) =>
+      CreateSkillSchema.parse({ ...(raw as object), status: "draft", source: "manual" }),
+    toResult: (outcome) =>
+      isRejection(outcome)
+        ? { ok: false, data: { error: outcome.code } }
+        : {
+            ok: true,
+            data: {
+              id: outcome.id,
+              cockpit_path: `/cockpit/skills/${outcome.id}`,
+              title: outcome.title,
+              status: outcome.status,
+              version: outcome.version,
+            },
+          },
   },
 });
 

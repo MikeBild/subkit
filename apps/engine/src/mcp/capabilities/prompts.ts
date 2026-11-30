@@ -5,15 +5,16 @@ import {
   ProtocolErrorCode,
 } from "@modelcontextprotocol/client";
 import type { Server } from "@modelcontextprotocol/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
-import { skills } from "../../db/schema/index.ts";
+import { skills } from "../../db/index.ts";
 import { logger } from "../../logging/index.ts";
 import { globalEmitter, type PubSubEmitter } from "../../pubsub/emitter.ts";
 import type { EventEnvelope } from "../../pubsub/types.ts";
-import { can } from "../../rbac/evaluator.ts";
-import { skillExamplesFromBlob } from "../../skills/index.ts";
+import { can } from "../../rbac/index.ts";
+import { listResourceManifest, skillExamplesFromBlob } from "../../skills/index.ts";
+import { listActivePromptSkills } from "../../tools/mcp-catalog-sources.ts";
 import { paginate } from "./pagination.ts";
 
 const PREFIX = "skill_";
@@ -114,17 +115,13 @@ export function registerPromptsCapability(p: RegisterPromptsParams): void {
   server.registerCapabilities({ prompts: { listChanged: true } });
 
   server.setRequestHandler("prompts/list", async (req) => {
-    const rows = await db
-      .select()
-      .from(skills)
-      .where(and(eq(skills.tenant_id, principal.tenant_id), eq(skills.lifecycle, "active")))
-      .orderBy(desc(skills.created_at));
+    const rows = await listActivePromptSkills(db, principal.tenant_id, principal);
     const prompts: Prompt[] = rows.map((r) => {
       const args = toPromptArguments(r.arguments);
       return {
         name: toName(r.id),
         title: r.title,
-        description: r.title,
+        description: r.description?.trim() || r.title,
         ...(args ? { arguments: args } : {}),
       };
     });
@@ -140,7 +137,13 @@ export function registerPromptsCapability(p: RegisterPromptsParams): void {
     const rows = await db
       .select()
       .from(skills)
-      .where(and(eq(skills.tenant_id, principal.tenant_id), eq(skills.id, id)))
+      .where(
+        and(
+          eq(skills.tenant_id, principal.tenant_id),
+          eq(skills.id, id),
+          eq(skills.lifecycle, "active"),
+        ),
+      )
       .limit(1);
     const row = rows[0];
     if (!row) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `prompt not found: ${id}`);
@@ -169,6 +172,15 @@ export function registerPromptsCapability(p: RegisterPromptsParams): void {
         content: { type: "text", text: applyPromptArguments(row.body, argumentValues) },
       },
     ];
+    const files = await listResourceManifest(db, principal.tenant_id, id, row.version);
+    if (files.length)
+      messages.push({
+        role: "user",
+        content: {
+          type: "text",
+          text: files.map((f) => `skill-resource://${id}/${row.version}/${f.path}`).join("\n"),
+        },
+      });
     for (const ex of examples) {
       const text = typeof ex === "string" ? ex : JSON.stringify(ex);
       messages.push({
@@ -180,7 +192,7 @@ export function registerPromptsCapability(p: RegisterPromptsParams): void {
       });
     }
     return {
-      description: row.title,
+      description: row.description?.trim() || row.title,
       messages,
     };
   });

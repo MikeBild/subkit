@@ -53,7 +53,7 @@ export const listMcpPromptsOperation = defineOperation<null, PromptRows>({
   summary: "List MCP prompts (skills) visible to the caller",
   permission: "mcp:read",
   effect: "read",
-  handler: (scope) => listActivePromptSkills(scope.db, scope.tenant_id),
+  handler: (scope) => listActivePromptSkills(scope.db, scope.tenant_id, scope.principal),
   http: {
     method: "get",
     path: "/v1/mcp/prompts",
@@ -63,7 +63,7 @@ export const listMcpPromptsOperation = defineOperation<null, PromptRows>({
     toBody: (rows) => ({
       items: rows.map((r) => ({
         name: `skill_${r.id}`,
-        description: r.title,
+        description: r.description?.trim() || r.title,
         scope: r.scope,
         skill_id: r.id,
       })),

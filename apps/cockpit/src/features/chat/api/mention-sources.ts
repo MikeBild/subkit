@@ -148,7 +148,7 @@ export function useMentionCandidates(
     placeholderData: (previous) => previous,
     queryFn: () =>
       apiCall("get", "/v1/skills", {
-        query: { status: "active", limit: KNOWLEDGE_PAGE, ...search(q) },
+        query: { view: "summary", status: "active", limit: KNOWLEDGE_PAGE, ...search(q) },
       }),
   });
   const files = useQuery({

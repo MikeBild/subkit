@@ -1,3 +1,4 @@
+import type { components } from "@cli-core/engine-api/openapi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Checkbox } from "@ui/atoms/checkbox";
@@ -44,7 +45,6 @@ import { CatalogPurpose } from "@/features/catalog";
 import { SkillProposalSheet } from "@/features/decisions";
 import {
   groupBy,
-  matches,
   SCOPE_APPLIES,
   SKILL_TONE,
   type SkillScopeView,
@@ -107,7 +107,7 @@ import {
 } from "./shell";
 import { useRecordUses } from "./uses";
 
-type Skill = NonNullable<ReturnType<typeof useSkills>["data"]>["items"][number];
+type Skill = components["schemas"]["Skill"];
 const STATUS_KEY = {
   active: "kn.status.active",
   off: "kn.status.off",
@@ -153,7 +153,7 @@ function useCreateSkill() {
           title: d.name.trim(),
           body: d.body,
           applies_to: SCOPE_APPLIES[d.scope],
-          status: "active",
+          status: "draft",
           source: "manual",
         },
       }),
@@ -184,12 +184,12 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
   const create = useCreateSkill();
   const menu = usePageMenu({ pkg: "skill", categories: "skill", category: st.cat });
   const search = useRouterState({ select: (state) => state.location.searchStr });
-  const [templateKey] = useState(() => {
+  const [templateKey, setTemplateKey] = useState(() => {
     const k = tabFromSearch(search, "template", TEMPLATES, "");
     return k ? (k as (typeof TEMPLATES)[number]) : null;
   });
   const [editing, setEditing] = useState(creating || templateKey !== null);
-  const query = useSkills();
+  const query = useSkills(st.q);
   const candidates = useCandidates(session.permissions.includes("skill:read"));
   const open = (candidates.data?.items ?? []).filter(isDetectedPattern).length;
   const views = useMemo(() => (query.data?.items ?? []).map(skillView), [query.data]);
@@ -198,8 +198,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
     views.filter(
       (x) =>
         (st.cat === "all" || x.category === st.cat) &&
-        createdByMatches(x.describedBy, st.createdBy) &&
-        matches(st.q, x.name, x.body, x.category),
+        createdByMatches(x.describedBy, st.createdBy),
     ),
     sortValueOf(SKILL_SORT, st.sort.key),
     st.sort.order,
@@ -265,7 +264,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
           </Button>
         </div>
       )}
-      {query.data && views.length === 0 && (
+      {query.data && views.length === 0 && !st.q && (
         <OnboardingCard
           icon={Sparkles}
           title={t("kn.skills.onboardTitle")}
@@ -279,7 +278,10 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
                 size="sm"
                 variant="outline"
                 disabled={create.isPending}
-                onClick={() => create.mutate(template(k))}
+                onClick={() => {
+                  setTemplateKey(k);
+                  setEditing(true);
+                }}
               >
                 <FileText className="size-4" aria-hidden />
                 {t(`kn.skills.template.${k}.name`)}
@@ -332,7 +334,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
                   </Row>
                 )}
               />
-            ) : views.length ? (
+            ) : views.length || st.q ? (
               <NoMatch onReset={st.reset} />
             ) : null}
           </>
@@ -340,6 +342,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
       </Loaded>
       {menu.dialogs}
       <SkillEditor
+        key={templateKey ?? "blank"}
         open={editing}
         onOpenChange={setEditing}
         {...(templateKey ? { initial: template(templateKey), fresh: true } : {})}
@@ -843,7 +846,8 @@ function SkillDetail({ skill }: { skill: Skill }) {
   const [del, setDel] = useState(false);
   const fail = (error: unknown) => reportFailure(t("common.actionFailed"), error);
   const saved = (n: Skill) => {
-    client.setQueryData(KEYS.skill(skill.id), n);
+    client.setQueryData(KEYS.skill(n.id), n);
+    if (n.id !== skill.id) void navigate({ to: recordHref("skills", n.id) });
     void refresh();
     void client.invalidateQueries({ queryKey: [...KEYS.skill(skill.id), "history"] });
   };
@@ -852,7 +856,12 @@ function SkillDetail({ skill }: { skill: Skill }) {
     mutationFn: () =>
       on
         ? apiCall("post", "/v1/skills/{id}/archive", { path: { id: skill.id } })
-        : apiCall("post", "/v1/skills/{id}/activate", { path: { id: skill.id } }),
+        : skill.status === "draft"
+          ? apiCall("post", "/v1/skills/{id}/publish", {
+              path: { id: skill.id },
+              body: { expected_version: skill.version },
+            })
+          : apiCall("post", "/v1/skills/{id}/activate", { path: { id: skill.id } }),
     onSuccess: (n) => {
       toast.success(t(on ? "kn.turnedOff" : "kn.turnedOn", { name: v.name }));
       saved(n);
@@ -861,15 +870,23 @@ function SkillDetail({ skill }: { skill: Skill }) {
   });
   const save = useMutation({
     mutationFn: (d: Draft) =>
-      apiCall("patch", "/v1/skills/{id}", {
-        path: { id: skill.id },
-        body: {
-          title: d.name,
-          body: d.body,
-          applies_to: SCOPE_APPLIES[d.scope],
-          expected_version: skill.version,
-        },
-      }),
+      skill.status === "active"
+        ? apiCall("post", "/v1/skills/{id}/revisions", {
+            path: { id: skill.id },
+            body: {
+              expected_version: skill.version,
+              changes: { title: d.name, body: d.body, applies_to: SCOPE_APPLIES[d.scope] },
+            },
+          })
+        : apiCall("patch", "/v1/skills/{id}", {
+            path: { id: skill.id },
+            body: {
+              title: d.name,
+              body: d.body,
+              applies_to: SCOPE_APPLIES[d.scope],
+              expected_version: skill.version,
+            },
+          }),
     onSuccess: (n) => {
       toast.success(t("kn.skills.saved", { name: n.title, n: n.version }));
       saved(n);
@@ -961,7 +978,7 @@ function SkillDetail({ skill }: { skill: Skill }) {
           <ChatMenu
             label={t("kn.detailMenu")}
             references={[{ type: "skill", id: skill.id }]}
-            prompts={[t("kn.editInChat")]}
+            prompts={[t("kn.skills.prompt.preview"), t("kn.skills.prompt.revise")]}
             extra={
               canWrite || canActivate || canArchive || canDelete ? (
                 <>

@@ -1,8 +1,9 @@
 import { z } from "@hono/zod-openapi";
 import { listedDescription } from "../../api/catalog-metadata.ts";
-import { listSkills } from "../../skills/service.ts";
+import { listSkillSearchEntries } from "../../skills/service.ts";
 import { rankedPage } from "./catalog-rank.ts";
 import type { ConversationTool, ToolResult } from "./index.ts";
+import { skillReadAccess } from "./skill-read-access.ts";
 
 const inputSchema = z
   .object({
@@ -21,41 +22,12 @@ const inputSchema = z
   })
   .openapi("FindSkillToolInput");
 
-interface SkillSummary {
-  id: string;
-  title: string;
-  scope: string;
-  description: string | null;
-  category: string;
-  body_preview: string;
-}
-
-function summarize(s: {
-  id: string;
-  title: string;
-  scope: string;
-  body: string;
-  description: string | null;
-  category: string;
-}): SkillSummary {
-  const preview = s.body
-    .replace(/^---[\s\S]*?---\s*/, "")
-    .trim()
-    .slice(0, 120);
-  return {
-    id: s.id,
-    title: s.title,
-    scope: s.scope,
-    description: listedDescription(s.description),
-    category: s.category,
-    body_preview: preview,
-  };
-}
+type SkillSummary = Awaited<ReturnType<typeof listSkillSearchEntries>>[number];
 
 function rankFields(s: SkillSummary) {
   return {
     category: [s.category],
-    identity: [s.title],
+    identity: [s.slug, s.title],
     description: [s.description],
     detail: [s.scope, s.body_preview],
   };
@@ -76,9 +48,14 @@ export const findSkillTool: ConversationTool = {
   permission: { action: "skill:read", resourceType: "skill" },
   async execute(ctx, rawArgs): Promise<ToolResult> {
     const args = inputSchema.parse(rawArgs);
-    const all = await listSkills({ tenant_id: ctx.tenant_id, status: "active" }, ctx.db);
-    const filtered = args.scope ? all.filter((s) => s.scope === args.scope) : all;
-    const summaries = filtered.map(summarize);
+    const rows = await listSkillSearchEntries(ctx.tenant_id, args.scope, ctx.db);
+    const allows = await skillReadAccess(ctx);
+    const summaries = rows
+      .filter((row) => allows(row.id))
+      .map((row) => ({
+        ...row,
+        description: listedDescription(row.description),
+      }));
     return {
       ok: true,
       data: rankedPage(args.query, summaries, rankFields, args.limit, "list_skills"),

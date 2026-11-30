@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import * as prompts from "@clack/prompts";
 import type { components } from "@cli-core/engine-api/openapi.d.ts";
@@ -15,6 +23,7 @@ import {
 import { planSync, SKILL_TARGET_DIRS, type SyncSkill } from "../lib/skill-sync.ts";
 import { AGENT_FILE_RELPATH, findAgentFile } from "./agent.ts";
 import { withCommandErrors } from "./command-runtime.ts";
+import { exportCommand, importCommand } from "./skill-package.ts";
 
 type Schemas = components["schemas"];
 
@@ -52,28 +61,60 @@ const syncCommand = defineCommand({
 
         const { engine_url, api_key, active_tenant_id } = resolveProfile();
         const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
-        const { items } = await client.listSkills({ status: "active", limit: 500 });
-        const skills: SyncSkill[] = items.filter((s) => s.tags.some((t) => wantedTags.has(t)));
+        const skills: SyncSkill[] = [];
+        const seen = new Set<string>();
+        let expectedTotal: number | undefined;
+        for (let offset = 0; ; ) {
+          const { items, total } = await client.listSkills({
+            status: "active",
+            sort: "title",
+            order: "asc",
+            limit: 500,
+            offset,
+          });
+          expectedTotal ??= total;
+          if (total !== expectedTotal || (items.length === 0 && offset < total)) {
+            throw new Error("The skill catalog changed during sync. Retry.");
+          }
+          for (const skill of items) {
+            if (seen.has(skill.id))
+              throw new Error("The skill catalog changed during sync. Retry.");
+            seen.add(skill.id);
+            if (skill.tags.some((tag) => wantedTags.has(tag))) skills.push(skill);
+          }
+          offset += items.length;
+          if (offset >= total) break;
+        }
 
         const summary: Record<string, { written: string[]; pruned: string[]; unchanged: number }> =
           {};
-        for (const target of SKILL_TARGET_DIRS) {
+        const plans = SKILL_TARGET_DIRS.map((target) => {
           const base = join(root, target);
           const existing = new Map<string, string>();
+          for (const folder of [dirname(base), base]) {
+            if (lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink())
+              throw new Error(`Preserving symbolic link: ${folder}`);
+          }
           if (existsSync(base)) {
             for (const entry of readdirSync(base, { withFileTypes: true })) {
-              if (!entry.isDirectory()) continue;
+              if (!entry.isDirectory()) {
+                existing.set(entry.name, "");
+                continue;
+              }
               const mdPath = join(base, entry.name, "SKILL.md");
-              if (existsSync(mdPath)) existing.set(entry.name, readFileSync(mdPath, "utf8"));
+              const stat = lstatSync(mdPath, { throwIfNoEntry: false });
+              if (stat) existing.set(entry.name, stat.isFile() ? readFileSync(mdPath, "utf8") : "");
             }
           }
-          const plan = planSync(skills, existing);
+          return { target, base, plan: planSync(skills, existing) };
+        });
+        for (const { target, base, plan } of plans) {
           for (const [dir, content] of plan.writes) {
             mkdirSync(join(base, dir), { recursive: true });
             writeFileSync(join(base, dir, "SKILL.md"), content);
           }
           for (const dir of plan.prunes) {
-            rmSync(join(base, dir), { recursive: true, force: true });
+            rmSync(join(base, dir, "SKILL.md"));
           }
           summary[target] = {
             written: [...plan.writes.keys()].sort(),
@@ -95,6 +136,97 @@ const syncCommand = defineCommand({
               `${s.written.length > 0 ? ` (${s.written.join(", ")})` : ""}\n`,
           );
         }
+      },
+      { json: Boolean(args.json) },
+    );
+  },
+});
+
+const authorCommand = defineCommand({
+  meta: { name: "author", description: "Create a reviewable skill draft from a working practice" },
+  args: {
+    from: { type: "string", description: "Text file with the working instructions" },
+    title: { type: "string", description: "Name of the practice" },
+    description: { type: "string", description: "When the team should use it" },
+    connector: { type: "string", description: "Bind to this connector id" },
+    workflow: { type: "string", description: "Bind to this workflow id" },
+    json: { type: "boolean", default: false },
+  },
+  async run({ args }) {
+    return withCommandErrors(
+      async () => {
+        if (args.connector && args.workflow) throw new Error("Choose one connector or workflow.");
+        const ask = async (value: string | undefined, message: string) => {
+          if (value?.trim()) return value.trim();
+          if (!process.stdin.isTTY) throw new Error(message);
+          const answer = await prompts.text({
+            message,
+            validate: (text) => (text?.trim() ? undefined : "Enter a value"),
+          });
+          if (prompts.isCancel(answer)) return null;
+          return answer.trim();
+        };
+        const title = await ask(args.title, "What is the practice called?");
+        if (!title) return;
+        const description = await ask(args.description, "When should SubKit use it?");
+        if (!description) return;
+        const body = await ask(
+          args.from ? readFileSync(args.from, "utf8") : undefined,
+          "How does your team do this work?",
+        );
+        if (!body) return;
+        const profile = resolveProfile();
+        const client = new EngineClient({
+          engine_url: profile.engine_url,
+          api_key: profile.api_key,
+          tenant: profile.active_tenant_id,
+        });
+        const skill = await client.createSkill({
+          title,
+          description,
+          body,
+          status: "draft",
+          scope: args.connector ? "connector" : args.workflow ? "workflow" : "global",
+          ...(args.connector ? { connector_id: args.connector } : {}),
+          ...(args.workflow ? { workflow_id: args.workflow } : {}),
+        });
+        if (args.json) printJson(skill);
+        else process.stdout.write(`Draft saved: ${skill.title} (${skill.id})\n`);
+      },
+      { json: Boolean(args.json) },
+    );
+  },
+});
+
+const previewCommand = defineCommand({
+  meta: { name: "preview", description: "Try a skill on sample data" },
+  args: {
+    id: { type: "positional", required: true },
+    compare: { type: "boolean", description: "Also generate the same example without the skill" },
+    example: { type: "string", required: true, description: "Sample task and data in a text file" },
+    json: { type: "boolean", default: false },
+  },
+  async run({ args }) {
+    return withCommandErrors(
+      async () => {
+        const profile = resolveProfile();
+        const client = new EngineClient({
+          engine_url: profile.engine_url,
+          api_key: profile.api_key,
+          tenant: profile.active_tenant_id,
+        });
+        const preview = await client.previewSkill({
+          id: args.id,
+          example: readFileSync(args.example, "utf8"),
+          compare_without_skill: Boolean(args.compare),
+        });
+        if (args.json) printJson(preview);
+        else
+          process.stdout.write(
+            preview.baseline
+              ? `With skill:\n${preview.result}\nWithout skill:\n${preview.baseline.result}\n`
+              : `${preview.result}\n`,
+          );
       },
       { json: Boolean(args.json) },
     );
@@ -126,13 +258,16 @@ const listCommand = defineCommand({
 const getCommand = defineCommand({
   meta: { name: "get", description: "Get a skill by id" },
   args: {
+    review: { type: "boolean", description: "Compare this draft with its original version" },
     id: { type: "positional", required: true, description: "Skill id" },
   },
   async run({ args }) {
     const { engine_url, api_key, active_tenant_id } = resolveProfile();
     const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
     return withCommandErrors(async () => {
-      const skill = await client.getSkill(args.id);
+      const skill = args.review
+        ? await client.reviewSkill(args.id)
+        : await client.getSkill(args.id);
       printJson(skill);
     });
   },
@@ -181,6 +316,36 @@ const patchCommand = defineCommand({
     });
   },
 });
+
+function reviewedSkillCommand(action: "publish" | "revise") {
+  return defineCommand({
+    meta: {
+      name: action,
+      description:
+        action === "publish"
+          ? "Publish the reviewed draft version"
+          : "Start a revision of the reviewed skill version",
+    },
+    args: {
+      id: { type: "positional", required: true },
+      version: { type: "string", required: true, description: "Reviewed version number" },
+    },
+    async run({ args }) {
+      return withCommandErrors(async () => {
+        const version = Number(args.version);
+        if (!Number.isSafeInteger(version) || version < 1)
+          throw new Error("Provide the reviewed version number.");
+        const { engine_url, api_key, active_tenant_id } = resolveProfile();
+        const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
+        printJson(
+          action === "publish"
+            ? await client.publishSkill(args.id, version)
+            : await client.reviseSkill(args.id, version),
+        );
+      });
+    },
+  });
+}
 
 const activateCommand = defineCommand({
   meta: { name: "activate", description: "Activate a skill" },
@@ -280,8 +445,14 @@ export const skillsCommand = defineCommand({
     list: listCommand,
     get: getCommand,
     create: createCommand,
+    import: importCommand,
+    export: exportCommand,
+    author: authorCommand,
+    preview: previewCommand,
     patch: patchCommand,
     edit: patchCommand,
+    publish: reviewedSkillCommand("publish"),
+    revise: reviewedSkillCommand("revise"),
     activate: activateCommand,
     archive: archiveCommand,
     history: historyCommand,

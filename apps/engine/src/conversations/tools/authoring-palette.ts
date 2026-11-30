@@ -32,6 +32,7 @@ const ALWAYS_VISIBLE: ReadonlySet<string> = new Set([
   "list_attachments",
   "list_skills",
   "switch_authoring_focus",
+  "find_skill",
   "load_skill",
   "open_workflow_draft",
   "preview_attachment",
@@ -129,6 +130,10 @@ const WORKFLOW_EXECUTION_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 const SKILL_UNLOCKS: ReadonlyArray<{ skill: string; tools: ReadonlyArray<ReadonlySet<string>> }> = [
+  {
+    skill: "skill-creator",
+    tools: [new Set(["create_skill_draft", "preview_skill", "revise_skill", "publish_skill"])],
+  },
   {
     skill: CONNECTOR_AUTHORING_SKILL,
     tools: [CONNECTOR_AUTHORING, CONNECTOR_PERSISTENCE, CONNECTOR_OAUTH],

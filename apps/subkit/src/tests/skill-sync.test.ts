@@ -54,7 +54,7 @@ describe("planSync", () => {
     const rendered = renderSkillMd(current);
     const existing = new Map<string, string>([
       ["hausstil-stimme", rendered],
-      ["old-managed", `---\nname: old-managed\n---\n${MANAGED_MARKER}\nstale`],
+      ["old-managed", renderSkillMd(makeSkill({ slug: "old-managed" }))],
       ["hand-authored", "---\nname: hand-authored\n---\nmy own skill"],
     ]);
     const plan = planSync(
@@ -81,4 +81,25 @@ describe("planSync", () => {
     expect(plan.prunes).toEqual([]);
     expect(plan.writes.size).toBe(0);
   });
+});
+
+test("refuses colliding sources, duplicate names and edits to managed files", () => {
+  const skill = makeSkill(),
+    name = skillDirName(skill);
+  const original = renderSkillMd(skill);
+  for (const local of [
+    `${original}a local edit`,
+    "human-authored",
+    renderSkillMd({ ...skill, id: "different" }),
+  ])
+    expect(() => planSync([skill], new Map([[name, local]]))).toThrow();
+  expect(() => planSync([skill, skill], new Map())).toThrow();
+  expect(planSync([], new Map([[name, `${original}a local edit`]])).prunes).toEqual([]);
+});
+
+test("adopts an unchanged legacy file and retains the actual trigger description", () => {
+  const skill = makeSkill({ description: "For weekly reviews: mark unknown causes." });
+  const old = renderSkillMd(makeSkill()).replace(/\n<!-- sha256: [a-f0-9]{64} -->/, "");
+  const plan = planSync([skill], new Map([[skillDirName(skill), old]]));
+  expect([...plan.writes.values()][0]).toContain("For weekly reviews: mark unknown causes.");
 });

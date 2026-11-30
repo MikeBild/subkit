@@ -13,7 +13,7 @@ import { lockCatalogVocabulary } from "../db/catalog-vocabulary.ts";
 import type { Executor } from "../db/client.ts";
 import { writeEvent } from "../db/events.ts";
 import { catalogGroupOrder } from "../db/list-result.ts";
-import { auditLog, skillCandidates, skills } from "../db/schema/index.ts";
+import { auditLog, skillCandidates, skillRevisionBases, skills } from "../db/schema/index.ts";
 import { ConflictError } from "../http/errors.ts";
 import { log } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
@@ -203,7 +203,33 @@ interface ListSkillsParams {
   offset?: number;
 }
 
-export async function listSkills(p: ListSkillsParams, db: Executor): Promise<Skill[]> {
+export function listSkillSearchEntries(
+  tenantId: string,
+  scope: SkillScope | undefined,
+  db: Executor,
+) {
+  return db
+    .select({
+      id: skills.id,
+      slug: skills.slug,
+      title: skills.title,
+      description: skills.description,
+      category: skills.category,
+      scope: skills.scope,
+      body_preview: sql<string>`left(${skills.body}, 120)`,
+    })
+    .from(skills)
+    .where(
+      and(
+        eq(skills.tenant_id, tenantId),
+        eq(skills.lifecycle, "active"),
+        scope ? eq(skills.scope, scope) : undefined,
+      ),
+    )
+    .orderBy(asc(skills.title), asc(skills.id));
+}
+
+function skillListFilter(p: ListSkillsParams) {
   const tenantConds = [eq(skills.tenant_id, p.tenant_id)];
   if (p.scope) tenantConds.push(eq(skills.scope, p.scope));
   if (p.connector_id) tenantConds.push(eq(skills.connector_id, p.connector_id));
@@ -224,6 +250,9 @@ export async function listSkills(p: ListSkillsParams, db: Executor): Promise<Ski
     );
     if (search) tenantConds.push(search);
   }
+  return and(...tenantConds);
+}
+function skillListOrder(p: ListSkillsParams) {
   const sortColumn =
     p.sort === "title"
       ? skills.title
@@ -235,11 +264,44 @@ export async function listSkills(p: ListSkillsParams, db: Executor): Promise<Ski
             ? skills.updated_at
             : skills.version;
   const ordered = p.order === "asc" ? asc(sortColumn) : desc(sortColumn);
+  return [...catalogGroupOrder(p.group_by, skills.category), ordered, asc(skills.id)];
+}
+
+export async function listSkillSummaries(p: ListSkillsParams, db: Executor) {
+  const rows = await db
+    .select({
+      category: skills.category,
+      description_source: skills.description_source,
+      applies_to: skills.applies_to,
+      created_at: skills.created_at,
+      id: skills.id,
+      slug: skills.slug,
+      title: skills.title,
+      description: skills.description,
+      version: skills.version,
+      status: skills.lifecycle,
+      scope: skills.scope,
+      updated_at: skills.updated_at,
+    })
+    .from(skills)
+    .where(skillListFilter(p))
+    .orderBy(...skillListOrder(p))
+    .limit(Math.min(p.limit ?? 100, 500))
+    .offset(p.offset ?? 0);
+  return rows.map((row) => ({
+    ...row,
+    created_at: row.created_at.toISOString(),
+    description_source: row.description_source === "human" ? ("human" as const) : ("llm" as const),
+    updated_at: row.updated_at.toISOString(),
+  }));
+}
+
+export async function listSkills(p: ListSkillsParams, db: Executor): Promise<Skill[]> {
   const rows = await db
     .select()
     .from(skills)
-    .where(and(...tenantConds))
-    .orderBy(...catalogGroupOrder(p.group_by, skills.category), ordered, asc(skills.id))
+    .where(skillListFilter(p))
+    .orderBy(...skillListOrder(p))
     .limit(Math.min(p.limit ?? 100, 500))
     .offset(p.offset ?? 0);
   return rows.map(rowToSkill);
@@ -249,31 +311,33 @@ export async function countSkills(
   p: Omit<ListSkillsParams, "limit" | "offset" | "sort" | "order">,
   db: Executor,
 ): Promise<number> {
-  const tenantConds = [eq(skills.tenant_id, p.tenant_id)];
-  if (p.scope) tenantConds.push(eq(skills.scope, p.scope));
-  if (p.connector_id) tenantConds.push(eq(skills.connector_id, p.connector_id));
-  if (p.workflow_id) tenantConds.push(eq(skills.workflow_id, p.workflow_id));
-  if (p.status) tenantConds.push(eq(skills.lifecycle, p.status));
-  if (p.category) tenantConds.push(eq(skills.category, p.category));
-  if (p.description_source) tenantConds.push(eq(skills.description_source, p.description_source));
-  if (p.description_source === "llm")
-    tenantConds.push(sql`length(trim(coalesce(${skills.description}, ''))) > 0`);
-  if (p.q) {
-    const needle = `%${p.q}%`;
-    const search = or(
-      ilike(skills.title, needle),
-      ilike(skills.slug, needle),
-      ilike(skills.description, needle),
-      ilike(skills.category, needle),
-      ilike(skills.body, needle),
-    );
-    if (search) tenantConds.push(search);
-  }
   const [row] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(skills)
-    .where(and(...tenantConds));
+    .where(skillListFilter(p));
   return Number(row?.total ?? 0);
+}
+
+export async function getActiveSkillByRef(
+  tenantId: string,
+  ref: string,
+  db: Executor,
+): Promise<Skill | null> {
+  const lower = ref.toLowerCase();
+  const identity = isUuid(ref) ? eq(skills.id, ref) : eq(skills.slug, lower);
+  const [row] = await db
+    .select()
+    .from(skills)
+    .where(
+      and(
+        eq(skills.tenant_id, tenantId),
+        eq(skills.lifecycle, "active"),
+        or(identity, sql`lower(${skills.title}) = ${ref.toLowerCase()}`),
+      ),
+    )
+    .orderBy(sql`case when ${identity} then 0 else 1 end`, asc(skills.id))
+    .limit(1);
+  return row ? rowToSkill(row) : null;
 }
 
 export async function getSkill(tenant_id: string, id: string, db: Executor): Promise<Skill | null> {
@@ -341,6 +405,8 @@ export async function updateSkill(
     };
     if (patch.title !== undefined) set.title = patch.title;
     if (patch.body !== undefined) set.body = patch.body;
+    if (patch.status === "active" && prior.lifecycle !== "active")
+      await assertIndependentActivation(tx, tenant_id, id);
     if (patch.status !== undefined) set.lifecycle = patch.status;
     if (patch.gates_tools !== undefined) set.gates_tools = patch.gates_tools;
     if (patch.activates_when !== undefined) set.activates_when = patch.activates_when;
@@ -446,6 +512,15 @@ export async function retireReplacedConnectorSkills(
   return retired;
 }
 
+async function assertIndependentActivation(db: Executor, tenantId: string, id: string) {
+  const [base] = await db
+    .select({ id: skillRevisionBases.draft_id })
+    .from(skillRevisionBases)
+    .where(and(eq(skillRevisionBases.tenant_id, tenantId), eq(skillRevisionBases.draft_id, id)))
+    .limit(1);
+  if (base) throw new ConflictError("Publish the reviewed revision against its original skill");
+}
+
 export async function activateSkill(
   tenant_id: string,
   id: string,
@@ -455,6 +530,8 @@ export async function activateSkill(
 ): Promise<Skill | null> {
   const actor = resolveSkillActor(actor_id, actor_type);
   return await db.transaction(async (tx) => {
+    await lockCatalogVocabulary(tx, tenant_id);
+    await assertIndependentActivation(tx, tenant_id, id);
     const existing = await tx
       .select()
       .from(skills)
@@ -522,6 +599,7 @@ export async function archiveSkill(
 ): Promise<Skill | null> {
   const actor = resolveSkillActor(actor_id, actor_type);
   return await db.transaction(async (tx) => {
+    await lockCatalogVocabulary(tx, tenant_id);
     const existing = await tx
       .select()
       .from(skills)
@@ -579,6 +657,7 @@ export async function deleteSkill(
 ): Promise<boolean> {
   const actor = resolveSkillActor(actor_id, actor_type);
   return await db.transaction(async (tx) => {
+    await lockCatalogVocabulary(tx, tenant_id);
     const existing = await tx
       .select()
       .from(skills)
@@ -835,13 +914,13 @@ export async function retrieveApplicableSkills(
   return audience ? all.filter((s) => skillOfferedTo(s.applies_to, audience)) : all;
 }
 
-export async function listAutoLoadSkills(
+export async function listAutoLoadSkillIds(
   tenant_id: string,
   keywords: string[],
   db: Executor,
-): Promise<Skill[]> {
+): Promise<string[]> {
   const rows = await db
-    .select()
+    .select({ id: skills.id, maturity: skills.maturity, activates_when: skills.activates_when })
     .from(skills)
     .where(and(eq(skills.tenant_id, tenant_id), eq(skills.lifecycle, "active")))
     .orderBy(desc(skills.version), desc(skills.created_at));
@@ -860,7 +939,7 @@ export async function listAutoLoadSkills(
       }
       return false;
     })
-    .map(rowToSkill);
+    .map((row) => row.id);
 }
 
 void isNull;

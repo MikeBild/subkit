@@ -21,6 +21,14 @@ The three terms in everyday words:
 - To view: `knowledge:read` for sources, `skill:read` for skills, `file:read` for files.
 - To restore and replace: `knowledge:write`, `skill:write` or `file:write`.
 
+### Save a team practice as a skill
+
+Open **Skills** and select **Create skill**. A template opens the same editor. Describe a decision you want the assistant to repeat, for example “When a weekly report gives no reason for a change, mark its cause as open.” Save the draft. In SubKit Desktop you can also open the editor from **View → Create skill**.
+
+In chat, ask “Create a skill from this example.” Describe when it should apply and what you expect to see. For an existing skill, open its detail menu to try it on a sample. Supply fictional data and ask for a comparison without the skill if needed. Decide whether to activate the draft after reviewing the result. Activation requires `skill:activate`.
+
+In a terminal, `subkit skills author` asks for the title, use case, and instructions. Run `subkit skills preview <id> --example sample.txt --compare` for both sample outputs. Use `subkit skills get <id> --review` to see the draft and original. Publish the exact version you reviewed with `subkit skills publish <id> --version <version>`. If someone has changed the original, review the changes again.
+
 ### Compare versions of a source or a skill
 
 Every change to a source or a skill becomes a new version. For each version you see who saved it and when. Sources often also say why. For sources, SubKit keeps up to 50 versions.

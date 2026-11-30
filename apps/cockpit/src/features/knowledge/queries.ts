@@ -51,11 +51,20 @@ export function useSources() {
   });
 }
 
-export function useSkills() {
+export function useSkills(search = "") {
   return useQuery({
-    queryKey: KEYS.skills,
+    queryKey: search ? [...KEYS.skills, search] : KEYS.skills,
     queryFn: () =>
-      allPages((offset) => apiCall("get", "/v1/skills", { query: { limit: PAGE, offset } })),
+      allPages((offset) =>
+        apiCall("get", "/v1/skills", {
+          query: {
+            view: "summary",
+            limit: PAGE,
+            offset,
+            ...(search.trim() ? { q: search.trim() } : {}),
+          },
+        }),
+      ),
   });
 }
 

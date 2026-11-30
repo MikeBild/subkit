@@ -11,7 +11,7 @@ import {
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import * as connectorSvc from "../../connectors/service.ts";
 import type { Db } from "../../db/client.ts";
-import { executionFixtures, executions, files } from "../../db/schema/index.ts";
+import { executionFixtures, executions, files } from "../../db/index.ts";
 import { executionVisibleToPrincipal } from "../../execution/execution-owner.ts";
 import { isSensitivePayload } from "../../execution/sensitive-payload.ts";
 import { isTextLike } from "../../files/content-type.ts";
@@ -21,7 +21,7 @@ import { logger } from "../../logging/index.ts";
 import { buildOperatorHealthDigest } from "../../operator/health-digest.ts";
 import { globalEmitter, type PubSubEmitter } from "../../pubsub/emitter.ts";
 import type { EventEnvelope } from "../../pubsub/types.ts";
-import { can } from "../../rbac/evaluator.ts";
+import { can } from "../../rbac/index.ts";
 import * as skillCandidateSvc from "../../skill-candidates/service.ts";
 import { getObjectStore } from "../../storage/object-store.ts";
 import * as workflowSvc from "../../workflows/service.ts";
@@ -38,6 +38,9 @@ function catalogResourceDescription(
   const text = description?.trim() || fallback;
   return category && category !== UNCATEGORIZED ? `[${category}] ${text}` : text;
 }
+
+import { getSkill, readSkillResource, resourcePath } from "../../skills/index.ts";
+import { isUuid } from "../../utils/index.ts";
 
 interface RegisterResourcesParams {
   server: Server;
@@ -387,6 +390,15 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
       {
         permission: "skill:read",
         template: {
+          uriTemplate: "skill-resource://{id}/{version}/{+path}",
+          name: "Skill resource",
+          title: "Skill resource",
+          description: "Read one file of a published skill version.",
+        },
+      },
+      {
+        permission: "skill:read",
+        template: {
           uriTemplate: "skill-candidate://{id}",
           name: "Skill candidate",
           title: "Skill candidate",
@@ -550,6 +562,26 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
       return {
         contents: [{ uri, mimeType: "text/markdown", text }],
       };
+    }
+
+    if (uri.startsWith("skill-resource://")) {
+      const [, id, number, path] = /^skill-resource:\/\/([^/]+)\/([0-9]+)\/(.+)$/.exec(uri) ?? [];
+      if (!id || !isUuid(id) || !number || !path || !resourcePath.safeParse(path).success)
+        throw resourceNotFound(uri, "Unknown skill resource");
+      const decision = await can(db, {
+        tenant_id: principal.tenant_id,
+        principal,
+        permission: "skill:read",
+        resource: { type: "skill", id },
+      });
+      if (!decision.allow) throw resourceNotFound(uri, "Unknown skill resource");
+      const skill = await getSkill(principal.tenant_id, id, db);
+      const version = Number(number);
+      if (skill?.status !== "active" || version < 1 || version > skill.version)
+        throw resourceNotFound(uri, "Unknown skill version");
+      const file = await readSkillResource(db, principal.tenant_id, id, version, path);
+      if (!file) throw resourceNotFound(uri, "Unknown skill resource");
+      return { contents: [{ uri, mimeType: file.media_type, blob: file.content_base64 }] };
     }
 
     if (uri.startsWith("skill-candidate://")) {

@@ -36,7 +36,7 @@ import { loadTriggerBindings } from "../scheduler/trigger-bindings.ts";
 import * as selfHealingSvc from "../self-healing/index.ts";
 import * as skillCandidatesSvc from "../skill-candidates/service.ts";
 import type { SkillCandidateStatus } from "../skill-candidates/types.ts";
-import * as skillsSvc from "../skills/service.ts";
+import * as skillsSvc from "../skills/index.ts";
 import type { CreateSkillInput, UpdateSkillInput } from "../skills/types.ts";
 import { readLlmWindowCost, statsBucketFor } from "../stats/index.ts";
 import * as inboundSvc from "../webhooks/inbound/service.ts";
@@ -220,6 +220,10 @@ export class EngineClient {
   };
 
   skills = {
+    resourceManifest: (id: string, version: number) =>
+      skillsSvc.listResourceManifest(this.db, this.tenant_id, id, version),
+    resolveActive: (ref: string) => skillsSvc.getActiveSkillByRef(this.tenant_id, ref, this.db),
+    searchEntries: () => skillsSvc.listSkillSearchEntries(this.tenant_id, undefined, this.db),
     list: () => skillsSvc.listSkills({ tenant_id: this.tenant_id }, this.db),
     get: (id: string) => skillsSvc.getSkill(this.tenant_id, id, this.db),
     create: (input: CreateSkillInput) =>

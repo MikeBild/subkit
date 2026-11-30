@@ -38,6 +38,7 @@ const MESSAGES = {
   "menu.servers": { de: "Server", en: "Servers" },
   "menu.addServer": { de: "Server hinzufügen …", en: "Add server…" },
   "menu.edit": { de: "Bearbeiten", en: "Edit" },
+  "menu.createSkill": { de: "Anleitung erstellen", en: "Create skill" },
   "menu.view": { de: "Darstellung", en: "View" },
   "menu.window": { de: "Fenster", en: "Window" },
   "menu.help": { de: "Hilfe", en: "Help" },

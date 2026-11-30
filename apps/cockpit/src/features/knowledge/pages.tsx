@@ -99,7 +99,7 @@ export function SkillPage() {
   const id = useResourceId();
   if (id === "new")
     return (
-      <Gated testId="knowledge-skills" screen="skills" permission="skill:read">
+      <Gated testId="knowledge-skills" screen="skills" permission="skill:write">
         <Skills creating />
       </Gated>
     );

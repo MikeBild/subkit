@@ -56,6 +56,7 @@ import sql0035ConnectionWorkspaceCredential from "./0035_connection_workspace_cr
 import sql0036HostedCapabilityTestFlow from "./0036_hosted_capability_test_flow.sql" with { type: "text" };
 import sql0037ExternalApprovalPolicy from "./0037_external_approval_policy.sql" with { type: "text" };
 import sql0038McpOauthDiscoveryState from "./0038_mcp_oauth_discovery_state.sql" with { type: "text" };
+import sql0039SkillAuthoring from "./0039_skill_authoring.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -119,6 +120,7 @@ const SQL_BY_TAG: Record<string, string> = {
   "0036_hosted_capability_test_flow": sql0036HostedCapabilityTestFlow,
   "0037_external_approval_policy": sql0037ExternalApprovalPolicy,
   "0038_mcp_oauth_discovery_state": sql0038McpOauthDiscoveryState,
+  "0039_skill_authoring": sql0039SkillAuthoring,
 };
 
 const journal = journalMeta as unknown as Journal;

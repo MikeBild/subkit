@@ -7,6 +7,7 @@ export interface RecordConversationSkillLoadedParams extends RecorderBase {
   skill_id: string;
   skill_slug: string;
   skill_title: string;
+  skill_version?: number;
   already_loaded: boolean;
 }
 
@@ -26,6 +27,9 @@ export async function recordConversationSkillLoaded(
         skill_id: p.skill_id,
         skill_slug: p.skill_slug,
         skill_title: p.skill_title,
+        ...(p.skill_version !== undefined
+          ? { skill_version: p.skill_version, selection_reason: "load_skill" }
+          : {}),
         already_loaded: p.already_loaded,
       },
     },

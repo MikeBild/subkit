@@ -1,6 +1,6 @@
 {
-  "id": "85e56b33-c523-4da9-b1ee-414be52a81a9",
-  "prevId": "91982704-ed16-4a9a-8463-5262caa9ac54",
+  "id": "65ba8082-5912-4cb5-bc54-b4cae21be6bb",
+  "prevId": "85e56b33-c523-4da9-b1ee-414be52a81a9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -20712,6 +20712,135 @@
           "value": "(\"skill_effectiveness\".\"skill_candidate_id\" IS NULL) <> (\"skill_effectiveness\".\"intake_proposal_id\" IS NULL)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.skill_resources": {
+      "name": "skill_resources",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_id": {
+          "name": "skill_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "media_type": {
+          "name": "media_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_base64": {
+          "name": "content_base64",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "skill_resources_tenant_id_tenants_id_fk": {
+          "name": "skill_resources_tenant_id_tenants_id_fk",
+          "tableFrom": "skill_resources",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "skill_resources_skill_id_skills_id_fk": {
+          "name": "skill_resources_skill_id_skills_id_fk",
+          "tableFrom": "skill_resources",
+          "tableTo": "skills",
+          "columnsFrom": ["skill_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "skill_resources_skill_id_version_path_pk": {
+          "name": "skill_resources_skill_id_version_path_pk",
+          "columns": ["skill_id", "version", "path"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.skill_revision_bases": {
+      "name": "skill_revision_bases",
+      "schema": "",
+      "columns": {
+        "draft_id": {
+          "name": "draft_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_version": {
+          "name": "target_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "skill_revision_bases_draft_id_skills_id_fk": {
+          "name": "skill_revision_bases_draft_id_skills_id_fk",
+          "tableFrom": "skill_revision_bases",
+          "tableTo": "skills",
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "skill_revision_bases_tenant_id_tenants_id_fk": {
+          "name": "skill_revision_bases_tenant_id_tenants_id_fk",
+          "tableFrom": "skill_revision_bases",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.skills": {

@@ -5,6 +5,7 @@ import { parseLoadedSkills } from "../loop/skill-recency.ts";
 import { readConversationSkillState, setConversationLoadedSkills } from "../service/tool-state.ts";
 import { auditActorFromToolContext } from "./audit-actor.ts";
 import type { ConversationTool } from "./index.ts";
+import { skillReadAccess } from "./skill-read-access.ts";
 
 const Input = z.object({ slug: z.string().min(1) }).openapi("LoadSkillToolInput");
 
@@ -44,15 +45,12 @@ export const loadSkillTool: ConversationTool = {
   async execute(ctx, rawArgs) {
     const args = Input.parse(rawArgs);
     const wanted = args.slug.toLowerCase();
-    const candidates = await ctx.engineClient.skills.list();
-    const match = candidates.find(
-      (s) =>
-        (s.slug ?? "").toLowerCase() === wanted ||
-        s.id === args.slug ||
-        s.title.toLowerCase() === wanted,
-    );
-    if (!match) {
+    const match = await ctx.engineClient.skills.resolveActive(args.slug);
+    const allows = await skillReadAccess(ctx);
+    if (!match || !allows(match.id)) {
+      const candidates = await ctx.engineClient.skills.searchEntries();
       const pool = candidates
+        .filter((s) => allows(s.id))
         .map((s) => s.slug ?? s.title.toLowerCase().replace(/\s+/g, "-"))
         .filter((x): x is string => !!x);
       const suggestions = pool
@@ -72,6 +70,16 @@ export const loadSkillTool: ConversationTool = {
       };
     }
 
+    const resources = await ctx.engineClient.skills.resourceManifest(match.id, match.version);
+    const loaded = {
+      id: match.id,
+      slug: match.slug,
+      title: match.title,
+      body: match.body,
+      scope: match.scope,
+      version: match.version,
+      ...(resources.length ? { resources } : {}),
+    };
     const scope = { tenant_id: ctx.tenant_id, conversation_id: ctx.conversation_id };
     const state = await readConversationSkillState(ctx.db, scope);
     const current = parseLoadedSkills(state?.loaded_skills, ({ dropped, raw }) =>
@@ -99,6 +107,7 @@ export const loadSkillTool: ConversationTool = {
         skill_id: match.id,
         skill_slug: key,
         skill_title: match.title,
+        skill_version: match.version,
         already_loaded: true,
         executor: ctx.db,
       });
@@ -107,7 +116,7 @@ export const loadSkillTool: ConversationTool = {
         data: {
           slug: key,
           already_loaded: true,
-          skill: { id: match.id, title: match.title, body: match.body, scope: match.scope },
+          skill: loaded,
         },
       };
     }
@@ -120,6 +129,7 @@ export const loadSkillTool: ConversationTool = {
       skill_id: match.id,
       skill_slug: key,
       skill_title: match.title,
+      skill_version: match.version,
       already_loaded: false,
       executor: ctx.db,
     });
@@ -128,12 +138,7 @@ export const loadSkillTool: ConversationTool = {
       ok: true,
       data: {
         slug: key,
-        skill: {
-          id: match.id,
-          title: match.title,
-          body: match.body,
-          scope: match.scope,
-        },
+        skill: loaded,
         loaded_count: next.length,
       },
     };

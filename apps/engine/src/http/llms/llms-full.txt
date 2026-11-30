@@ -2356,6 +2356,14 @@ The three terms in everyday words:
 - To view: `knowledge:read` for sources, `skill:read` for skills, `file:read` for files.
 - To restore and replace: `knowledge:write`, `skill:write` or `file:write`.
 
+### Save a team practice as a skill
+
+Open **Skills** and select **Create skill**. A template opens the same editor. Describe a decision you want the assistant to repeat, for example “When a weekly report gives no reason for a change, mark its cause as open.” Save the draft. In SubKit Desktop you can also open the editor from **View → Create skill**.
+
+In chat, ask “Create a skill from this example.” Describe when it should apply and what you expect to see. For an existing skill, open its detail menu to try it on a sample. Supply fictional data and ask for a comparison without the skill if needed. Decide whether to activate the draft after reviewing the result. Activation requires `skill:activate`.
+
+In a terminal, `subkit skills author` asks for the title, use case, and instructions. Run `subkit skills preview <id> --example sample.txt --compare` for both sample outputs. Use `subkit skills get <id> --review` to see the draft and original. Publish the exact version you reviewed with `subkit skills publish <id> --version <version>`. If someone has changed the original, review the changes again.
+
 ### Compare versions of a source or a skill
 
 Every change to a source or a skill becomes a new version. For each version you see who saved it and when. Sources often also say why. For sources, SubKit keeps up to 50 versions.
@@ -6562,7 +6570,7 @@ The `requires` column names the permission that shows a command in
 | `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked) | `configure`, `discover-local-models`, `get`, `list`, `set` |
 | `subkit show` | — | Show cached metadata for a session by id or alias | — |
 | `subkit skill-candidates` | `skill:read` | Manage skill candidates | `approve`, `get`, `list`, `reject` |
-| `subkit skills` | `skill:read` | Manage skills | `activate`, `archive`, `create`, `delete`, `edit`, `get`, `history`, `list`, `patch`, `restore`, `sync` |
+| `subkit skills` | `skill:read` | Manage skills | `activate`, `archive`, `author`, `create`, `delete`, `edit`, `export`, `get`, `history`, `import`, `list`, `patch`, `preview`, `publish`, `restore`, `revise`, `sync` |
 | `subkit stats` | `stats:read` | Tenant-scoped runtime statistics (needs stats:read) | `chat`, `connectors`, `conversations`, `events`, `executions`, `http`, `llm`, `mcp`, `operations` |
 | `subkit status` | — | Print the active profile, engine readiness and AI status | — |
 | `subkit subscriptions` | `subscription:read` | Manage event subscriptions | `create`, `delete`, `deliveries`, `get`, `list`, `patch`, `replay` |
@@ -8254,6 +8262,17 @@ Archive a skill
 
 - `<id>` (positional, required) — Skill id
 
+#### `subkit skills author`
+
+Create a reviewable skill draft from a working practice
+
+- `--from` (string) — Text file with the working instructions
+- `--title` (string) — Name of the practice
+- `--description` (string) — When the team should use it
+- `--connector` (string) — Bind to this connector id
+- `--workflow` (string) — Bind to this workflow id
+- `--json` (default: false)
+
 #### `subkit skills create`
 
 Create a skill from a JSON file
@@ -8276,10 +8295,18 @@ Update a skill
 - `--description` (string) — What it is for, in plain language — the assistant reads this to pick the right object. "" hands it back to automatic description.
 - `--category` (string) — Catalog block, lowercase words joined by dashes (see `subkit categories list`). "" hands it back to automatic categorisation.
 
+#### `subkit skills export`
+
+Export SKILL.md, references and assets into a new directory
+
+- `<id>` (positional, required)
+- `--to` (string, required)
+
 #### `subkit skills get`
 
 Get a skill by id
 
+- `--review` — Compare this draft with its original version
 - `<id>` (positional, required) — Skill id
 
 #### `subkit skills history`
@@ -8288,6 +8315,13 @@ Show a skill's version history (newest first)
 
 - `<id>` (positional, required) — Skill id
 - `--json` (default: false) — JSON output
+
+#### `subkit skills import`
+
+Inspect a portable skill directory and optionally save a draft
+
+- `<directory>` (positional, required)
+- `--save` (default: false) — Save the inspected package as a draft
 
 #### `subkit skills list`
 
@@ -8306,12 +8340,35 @@ Update a skill
 - `--description` (string) — What it is for, in plain language — the assistant reads this to pick the right object. "" hands it back to automatic description.
 - `--category` (string) — Catalog block, lowercase words joined by dashes (see `subkit categories list`). "" hands it back to automatic categorisation.
 
+#### `subkit skills preview`
+
+Try a skill on sample data
+
+- `<id>` (positional, required)
+- `--compare` — Also generate the same example without the skill
+- `--example` (string, required) — Sample task and data in a text file
+- `--json` (default: false)
+
+#### `subkit skills publish`
+
+Publish the reviewed draft version
+
+- `<id>` (positional, required)
+- `--version` (string, required) — Reviewed version number
+
 #### `subkit skills restore`
 
 Restore a skill to a prior audited snapshot
 
 - `<id>` (positional, required) — Skill id
 - `--to` (string, required) — audit_entry_id from `subkit skills history`
+
+#### `subkit skills revise`
+
+Start a revision of the reviewed skill version
+
+- `<id>` (positional, required)
+- `--version` (string, required) — Reviewed version number
 
 #### `subkit skills sync`
 

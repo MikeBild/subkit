@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { skills } from "../../db/schema/index.ts";
 import { createSkill } from "../../skills/service.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { knowledgeSourceReadTools } from "../tools/engine-api/knowledge-sources.ts";
@@ -60,13 +61,49 @@ describe.skipIf(skip)("find_skill", () => {
       );
   }, 60_000);
 
+  test("finds an active practice beyond the first 100 rows", async () => {
+    await ctx.testDb.db.insert(skills).values(
+      Array.from({ length: 501 }, (_, i) => ({
+        tenant_id: ctx.tenant_id,
+        scope: "global" as const,
+        lifecycle: "active" as const,
+        title: i === 500 ? "Zebra Monatsabweichung" : `Catalog ${i}`,
+        body: "Read the example.",
+      })),
+    );
+    const result = await findSkillTool.execute(
+      {
+        tenant_id: ctx.tenant_id,
+        db: ctx.testDb.db,
+        principal: {
+          provider: "test",
+          kind: "user",
+          id: ctx.user_id,
+          tenant_id: ctx.tenant_id,
+          roles: ["admin"],
+        },
+      } as ToolContext,
+      { query: "Monatsabweichung", limit: 1 },
+    );
+    expect(JSON.stringify(result.data)).toContain("Zebra Monatsabweichung");
+  });
   afterAll(async () => {
     await ctx?.cleanup();
   }, 30_000);
 
   test("lists only active skills", async () => {
     const result = await findSkillTool.execute(
-      { tenant_id: ctx.tenant_id, db: ctx.testDb.db } as unknown as ToolContext,
+      {
+        tenant_id: ctx.tenant_id,
+        db: ctx.testDb.db,
+        principal: {
+          provider: "test",
+          kind: "user",
+          id: ctx.user_id,
+          tenant_id: ctx.tenant_id,
+          roles: ["admin"],
+        },
+      } as ToolContext,
       { query: "invoice", limit: 10 },
     );
     expect(result.ok).toBe(true);

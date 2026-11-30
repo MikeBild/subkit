@@ -35870,6 +35870,107 @@
           "items"
         ]
       },
+      "SkillSummary": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "default": "other"
+          },
+          "description_source": {
+            "$ref": "#/components/schemas/CatalogMetadataSource"
+          },
+          "applies_to": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "authoring",
+              "both"
+            ],
+            "default": "both"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "archived"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "global",
+              "connector",
+              "workflow"
+            ]
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "title",
+          "version",
+          "status",
+          "scope",
+          "updated_at",
+          "category",
+          "applies_to",
+          "slug",
+          "description"
+        ]
+      },
+      "SkillSummaryListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillSummary"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "CatalogCategoryFilter": {
         "type": "string",
         "minLength": 1,
@@ -36045,6 +36146,248 @@
           "scope",
           "title",
           "body"
+        ]
+      },
+      "SkillPackageImportResult": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conflict": {
+            "type": "boolean"
+          },
+          "draft_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "paths",
+          "conflict",
+          "draft_id"
+        ]
+      },
+      "SkillResourceFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^(references|assets)\\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$"
+          },
+          "media_type": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9.+-]+\\/[a-zA-Z0-9.+-]+$"
+          },
+          "content_base64": {
+            "type": "string",
+            "maxLength": 2800000
+          }
+        },
+        "required": [
+          "path",
+          "media_type",
+          "content_base64"
+        ]
+      },
+      "PortableSkillPackage": {
+        "type": "object",
+        "properties": {
+          "skill_md": {
+            "type": "string",
+            "maxLength": 150000
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillResourceFile"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "skill_md",
+          "resources"
+        ]
+      },
+      "SkillPreviewResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "selection_signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "result": {
+            "type": "string"
+          },
+          "baseline": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "model"
+            ]
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "selection_signals",
+          "result",
+          "model"
+        ]
+      },
+      "SkillPreviewInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "compare_without_skill": {
+            "type": "boolean"
+          },
+          "example": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "expected_version": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "example"
+        ]
+      },
+      "SkillRevisionBody": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReviewedSkillVersion"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "changes": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/CatalogDescription"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "examples": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "applies_to": {
+                    "type": "string",
+                    "enum": [
+                      "chat",
+                      "authoring",
+                      "both"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ReviewedSkillVersion": {
+        "type": "object",
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "expected_version"
+        ]
+      },
+      "SkillDraftReview": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/Skill"
+          },
+          "original": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Skill"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_original_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "conflict": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "draft",
+          "original",
+          "expected_original_version",
+          "conflict"
         ]
       },
       "UpdateSkillBody": {
@@ -78021,6 +78364,18 @@
             "schema": {
               "type": "string",
               "enum": [
+                "full",
+                "summary"
+              ]
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "global",
                 "connector",
                 "workflow"
@@ -78161,20 +78516,43 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "anyOf": [
                     {
-                      "$ref": "#/components/schemas/SkillListResponse"
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/SkillListResponse"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "total"
+                          ]
+                        }
+                      ]
                     },
                     {
-                      "type": "object",
-                      "properties": {
-                        "total": {
-                          "type": "integer",
-                          "minimum": 0
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/SkillSummaryListResponse"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "total"
+                          ]
                         }
-                      },
-                      "required": [
-                        "total"
                       ]
                     }
                   ]
@@ -78216,6 +78594,493 @@
           },
           "400": {
             "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/import": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Inspect or import a portable skill as a draft",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "skill_md": {
+                    "type": "string",
+                    "maxLength": 150000
+                  },
+                  "resources": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/SkillResourceFile"
+                    },
+                    "maxItems": 64
+                  },
+                  "preview": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "skill_md",
+                  "resources"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillPackageImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/{id}/package": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Export the current instructions and bundled files",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortableSkillPackage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/{id}/versions/{version}/resources": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "List the files available to a skill version",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "pattern": "^(references|assets)\\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$"
+                          },
+                          "media_type": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9.+-]+\\/[a-zA-Z0-9.+-]+$"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "media_type"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "files"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/{id}/versions/{version}/resource": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Read one resource of a skill version",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^(references|assets)\\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$"
+            },
+            "required": true,
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillResourceFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/preview": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Try a skill on sample input without executing tools",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillPreviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillPreviewResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Skill changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/{id}/revisions": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Create a separate draft of this skill version",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillRevisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Skill"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Skill changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/{id}/review": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Compare the draft to its current original",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillDraftReview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/{id}/publish": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Activate the reviewed draft version",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewedSkillVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Skill"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Skill changed",
             "content": {
               "application/json": {
                 "schema": {

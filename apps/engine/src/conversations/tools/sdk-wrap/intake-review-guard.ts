@@ -22,6 +22,9 @@ export const INTAKE_REVIEW_BLOCKED_WRITES = new Set([
   "save_learning",
   "approve_skill_candidate",
   "reject_skill_candidate",
+  "create_skill_draft",
+  "revise_skill",
+  "publish_skill",
   "update_skill",
   "delete_skill",
 ]);

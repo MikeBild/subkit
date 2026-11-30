@@ -1,22 +1,38 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { toHonoRoute } from "../../api/operations/hono.ts";
 import {
   activateSkillOperation,
   archiveSkillOperation,
   createSkillOperation,
   deleteSkillOperation,
+  exportSkillPackage,
+  fetchSkillResource,
   getSkillHistoryEntryOperation,
   getSkillOperation,
+  importSkillPackage,
   listSkillHistoryOperation,
+  listSkillResources,
   listSkillsOperation,
+  previewSkillOperation,
+  publishSkillOperation,
   restoreSkillOperation,
+  reviewSkillOperation,
+  reviseSkillOperation,
+  toHonoRoute,
   updateSkillOperation,
-} from "../../api/operations/skills.ts";
+} from "../../api/index.ts";
 import type { AppEnv } from "../openapi.ts";
 
 export function registerSkillRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, listSkillsOperation);
   toHonoRoute(app, createSkillOperation);
+  toHonoRoute(app, importSkillPackage);
+  toHonoRoute(app, exportSkillPackage);
+  toHonoRoute(app, listSkillResources);
+  toHonoRoute(app, fetchSkillResource);
+  toHonoRoute(app, previewSkillOperation);
+  toHonoRoute(app, reviseSkillOperation);
+  toHonoRoute(app, reviewSkillOperation);
+  toHonoRoute(app, publishSkillOperation);
   toHonoRoute(app, getSkillOperation);
   toHonoRoute(app, updateSkillOperation);
   toHonoRoute(app, deleteSkillOperation);

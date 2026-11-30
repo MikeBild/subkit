@@ -138,10 +138,17 @@ describe("resolveExecutionToolGate", () => {
 
   test("tools behind a skill stay named until that skill is loaded", () => {
     const locked = lockedToolsBySkill(new Set([CONNECTOR_AUTHORING_SKILL]));
-    expect(locked.map((entry) => entry.skill)).toEqual([WORKFLOW_AUTHORING_SKILL]);
-    expect(locked[0]?.tools).toContain("save_workflow_draft");
+    expect(locked.map((entry) => entry.skill)).toEqual(["skill-creator", WORKFLOW_AUTHORING_SKILL]);
+    expect(locked.find((entry) => entry.skill === WORKFLOW_AUTHORING_SKILL)?.tools).toContain(
+      "save_workflow_draft",
+    );
+    expect(locked.find((entry) => entry.skill === "skill-creator")?.tools).toContain(
+      "create_skill_draft",
+    );
     expect(
-      lockedToolsBySkill(new Set([CONNECTOR_AUTHORING_SKILL, WORKFLOW_AUTHORING_SKILL])),
+      lockedToolsBySkill(
+        new Set(["skill-creator", CONNECTOR_AUTHORING_SKILL, WORKFLOW_AUTHORING_SKILL]),
+      ),
     ).toEqual([]);
   });
 

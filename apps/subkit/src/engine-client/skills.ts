@@ -9,7 +9,7 @@ export type SkillList = Schemas["SkillListResponse"] & { total: number };
 export const skillsMethods = {
   async listSkills(
     this: EngineClient,
-    query: ApiQuery<"/v1/skills", "get"> = {},
+    query: Omit<ApiQuery<"/v1/skills", "get">, "view"> = {},
   ): Promise<SkillList> {
     const { data } = await this.api.GET("/v1/skills", { params: { query } });
     return data as SkillList;
@@ -28,6 +28,36 @@ export const skillsMethods = {
     return data as Schemas["McpToolsResponse"];
   },
 
+  async previewSkill(this: EngineClient, body: ApiBody<"/v1/skills/preview", "post">) {
+    const { data } = await this.api.POST("/v1/skills/preview", { body });
+    return data!;
+  },
+  async importSkillPackage(this: EngineClient, body: ApiBody<"/v1/skills/import", "post">) {
+    const { data } = await this.api.POST("/v1/skills/import", { body });
+    return data!;
+  },
+  async exportSkillPackage(this: EngineClient, id: string) {
+    const { data } = await this.api.GET("/v1/skills/{id}/package", { params: { path: { id } } });
+    return data!;
+  },
+  async publishSkill(this: EngineClient, id: string, expected_version: number) {
+    const { data } = await this.api.POST("/v1/skills/{id}/publish", {
+      params: { path: { id } },
+      body: { expected_version },
+    });
+    return data!;
+  },
+  async reviseSkill(this: EngineClient, id: string, expected_version: number) {
+    const { data } = await this.api.POST("/v1/skills/{id}/revisions", {
+      params: { path: { id } },
+      body: { expected_version },
+    });
+    return data!;
+  },
+  async reviewSkill(this: EngineClient, id: string) {
+    const { data } = await this.api.GET("/v1/skills/{id}/review", { params: { path: { id } } });
+    return data!;
+  },
   async getSkill(this: EngineClient, id: string): Promise<Schemas["Skill"]> {
     const { data } = await this.api.GET("/v1/skills/{id}", { params: { path: { id } } });
     return data as Schemas["Skill"];

@@ -469,6 +469,9 @@ export {
   listSkillCandidatesOperation,
   rejectSkillCandidateOperation,
 } from "./operations/skill-candidates.ts";
+export * from "./operations/skill-packages.ts";
+export * from "./operations/skill-preview.ts";
+export * from "./operations/skill-revisions.ts";
 export {
   activateSkillOperation,
   archiveSkillOperation,

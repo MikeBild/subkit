@@ -1,3 +1,4 @@
+export * from "./catalog-rank.ts";
 export type { NowProvider } from "./clock.ts";
 export { getNowProvider, now, setTestNow } from "./clock.ts";
 export {

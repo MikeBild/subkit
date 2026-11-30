@@ -87,6 +87,7 @@ export class ShellPresenter {
       { locale, profiles: profileSummaries(core.store.data), update },
       {
         settings: () => core.showConnect("settings"),
+        createSkill: () => core.open("/skills/new"),
         addServer: () => core.showConnect("connect"),
         openProfile: (id) => core.profiles.activate(id),
         reportProblem: () => void core.profiles.reportProblem(),
