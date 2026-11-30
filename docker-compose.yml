@@ -14,7 +14,7 @@ volumes:
 
 services:
   secrets-init:
-    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       MASTER_KEY: ${MASTER_KEY:-}
       SUBKIT_DB_PASSWORD: ${SUBKIT_DB_PASSWORD:-}
@@ -147,7 +147,7 @@ services:
         mv -f "$$uri" database.url
 
   postgres:
-    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     depends_on:
       secrets-init:
