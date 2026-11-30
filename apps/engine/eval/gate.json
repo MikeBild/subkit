@@ -231,15 +231,15 @@
   },
   "live": {
     "ta-js-transform-input-scope": {
-      "hash": "e244455c8f1cd6e545ed00a9a00ccf712c8888b895b2ad501c82bcf92e6bf728",
+      "hash": "10599f3d3624015c971aa9890bfa4b8559934b18826baae5b2cee21b82296c45",
       "proven_at": "2026-11-30"
     },
     "underspecified-asks-first": {
-      "hash": "6ed8dfbbc21980332980a97fd321745a7adb1fee14e1f3e59dd3b654a61d098c",
+      "hash": "1c4c97f5e7ce7a430577b02ec30a1f0ba31602f1f02cfe6b805e5481adeb39b0",
       "proven_at": "2026-11-30"
     },
     "underspecified-placeholder-rejected": {
-      "hash": "a1e4946fe7d1e62c84ef357fdf2a40a6cae3ac6f2fd71cd73c3ea6486aac95c8",
+      "hash": "94aa98be62eb1b7c8fd08c7f031163fcfcc2ab1ffba94db8919a6aef0e437109",
       "proven_at": "2026-11-30"
     }
   }

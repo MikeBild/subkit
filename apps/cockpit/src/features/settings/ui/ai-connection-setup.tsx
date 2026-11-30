@@ -3,7 +3,7 @@ import {
   AI_PROVIDER_PRESETS,
   type AiConnectionKind,
 } from "@shared/llm-providers.ts";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
@@ -13,6 +13,7 @@ import {
   type AiProviderSetupValue,
 } from "@/features/ai-access";
 import { useI18n } from "@/lib/i18n-context";
+import { useAiConnections } from "../hooks/use-ai-connections";
 
 function kindFor(value: string): AiConnectionKind {
   const kind = AI_CONNECTION_KINDS.find((candidate) => candidate === value);
@@ -128,11 +129,7 @@ export function AiConnectionSetup() {
   const [modelChoices, setModelChoices] = useState<readonly string[] | undefined>();
   const [manualModel, setManualModel] = useState(false);
   const [editing, setEditing] = useState<ConnectionForForm | null>(null);
-  const connections = useQuery({
-    queryKey: ["admin", "settings", "ai-connections"],
-    queryFn: () => apiCall("get", "/v1/settings/ai/connections", {}),
-    retry: false,
-  });
+  const connections = useAiConnections();
 
   async function save(value: AiProviderSetupValue) {
     setBusy(true);

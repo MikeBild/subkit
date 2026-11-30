@@ -19,6 +19,7 @@ import {
 } from "@/components/cockpit/patterns";
 import { aiRoleCopy } from "@/lib/i18n/ai-role-routes";
 import { useI18n } from "@/lib/i18n-context";
+import { useAiConnections } from "../hooks/use-ai-connections";
 
 const ROLES = AI_MODEL_ROLES;
 type Role = AiModelRole;
@@ -53,11 +54,7 @@ export function AiRoleRoutes({
   const [drafts, setDrafts] = useState<Partial<Record<Role, Target[]>>>({});
   const [connectionId, setConnectionId] = useState("");
   const [model, setModel] = useState("");
-  const connections = useQuery({
-    queryKey: ["admin", "settings", "ai-connections", session.tenant.id],
-    queryFn: () => apiCall("get", "/v1/settings/ai/connections", {}),
-    retry: false,
-  });
+  const connections = useAiConnections();
   const routes = useQuery({
     queryKey: ["admin", "settings", "ai-roles", session.tenant.id],
     queryFn: () => apiCall("get", "/v1/settings/ai/roles", {}),

@@ -20,6 +20,7 @@ import { CatalogCategoryChip, CatalogPurpose, recordCategory } from "@/features/
 import { ConversationsAbout } from "@/features/chat";
 import { connectorSignIn, signInFailure } from "@/features/connectors/api/connector-sign-in";
 import { connectorService } from "@/features/connectors/hooks/connector-names";
+import { useDockerHostAddress } from "@/features/connectors/hooks/use-docker-host-address";
 import { connectorAuthState } from "@/features/connectors/model/connector-auth-state";
 import { fetchTemplates, TEMPLATES_KEY, templateSignIn } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
@@ -177,15 +178,7 @@ export function ConnectorPage({
     probe.mutate();
     if (isMcp) inspect.mutate();
   };
-  const applyDockerHost = useMutation({
-    mutationFn: (baseUrl: string) =>
-      apiCall("patch", "/v1/connectors/{id}", { path: { id }, body: { base_url: baseUrl } }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ["catalog-detail", "connectors", id] });
-      runTest();
-    },
-    onError: (failure) => reportFailure(t("connectorPage.dockerHostFailed"), failure),
-  });
+  const applyDockerHost = useDockerHostAddress(id, runTest);
   const [confirmingCommand, setConfirmingCommand] = useState(false);
   const canConfirmCommand = permissions.includes("connector:confirm_local_command");
   const commandLine = isMcp ? commandLineOf(record.config) : null;
@@ -612,7 +605,7 @@ export function ConnectorPage({
                   <span data-testid="connector-probe-result">{stripLine}</span>
                 </>
               ) : null}
-              {dockerAlternative && canWrite ? (
+              {dockerAlternative && canWrite && canTest ? (
                 <Button
                   variant="link"
                   size="sm"
