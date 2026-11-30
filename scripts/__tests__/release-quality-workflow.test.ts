@@ -100,7 +100,9 @@ test("release recovery reuses only a verified immutable Docker Hub image", () =>
   expect(push).toContain("existing GHCR version tag differs from recovery digest");
   expect(push).toContain("GHCR version tag is absent; recovery never writes version tags");
   expect(push).not.toContain('docker push "ghcr.io/mikebild/subkit:$VERSION"');
-  expect(workflow).toContain('git show "${RELEASE_COMMIT}:docker/docker-compose.hostinger.yml"');
+  expect(workflow).toMatch(
+    /git show "\$\{RELEASE_COMMIT\}:docker\/docker-compose\.hostinger\.yml"/,
+  );
   expect(workflow).toContain("Hosting manifest source: $RELEASE_COMMIT");
 });
 
