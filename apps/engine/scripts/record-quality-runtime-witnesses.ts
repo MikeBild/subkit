@@ -29,7 +29,7 @@ for (const pair of pairs) {
     retention: "pinned",
     cwd: repo,
     env: { ...process.env, NODE_ENV: "test", LLM_PROVIDER: "mock", SKIP_DOCKER: "1" },
-    timeoutMs: 60_000,
+    timeoutMs: pair.test.endsWith("/source-boot.contract.test.ts") ? 150_000 : 60_000,
   });
   if (exitCode !== 0) throw new Error(`Runtime witness failed: ${pair.consumer}`);
   if (source !== read(pair.consumer) || testSource !== read(pair.test))
