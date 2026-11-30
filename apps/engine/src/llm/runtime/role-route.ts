@@ -44,7 +44,7 @@ export function modelRouteFromAssignments(
       connection_id,
       context_cap:
         report?.context_tokens ?? report?.model_max_context_tokens ?? contextCapFor(model),
-      text_only: checks?.tools === false || (checks?.streaming === true && checks.tools !== true),
+      text_only: checks?.tools === false,
     };
   });
   return routeForTargets(tenantId, targets);

@@ -143,12 +143,12 @@ describe("named AI connections", () => {
     }
   });
 
-  test("refuses remote cleartext and inline credentials", async () => {
+  test("accepts remote cleartext and refuses inline credentials", async () => {
     const input = { name: "Unsafe gateway", kind: "openai_compatible" };
     expect(
       (await context.request("POST", "", { ...input, base_url: "http://model.example.test/v1" }))
         .status,
-    ).toBe(422);
+    ).toBe(201);
     expect(
       (
         await context.request("POST", "", {

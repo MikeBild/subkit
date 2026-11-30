@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 
-export type LocalTargetClass = "loopback" | "host_gateway";
+export type LocalTargetClass = "loopback" | "host_gateway" | "service";
 
 export interface LocalTls {
   ca_pem?: string;
@@ -33,6 +33,8 @@ export function classifyLocalHost(hostname: string): LocalTargetClass | null {
   if (host === "localhost" || host.endsWith(".localhost")) return "loopback";
   if (isLoopbackAddress(host)) return "loopback";
   if (HOST_GATEWAY_NAMES.has(host)) return "host_gateway";
+  if (host.length > 0 && host !== "0" && !host.includes(".") && !host.includes(":"))
+    return "service";
   return null;
 }
 
@@ -82,9 +84,30 @@ export function localMcpScopeFor(
 }
 
 export function localTargetMatchesScope(target: URL, scope: LocalMcpScope): boolean {
-  const targetClass = classifyLocalTarget(target);
-  if (targetClass === null) return false;
-  return targetClass === classifyLocalTarget(scope.origin);
+  if (classifyLocalTarget(target) === null || !URL.canParse(scope.origin)) return false;
+  const scoped = new URL(scope.origin);
+  return (
+    scoped.protocol === target.protocol &&
+    scoped.hostname === target.hostname &&
+    effectivePort(scoped) === effectivePort(target)
+  );
+}
+
+function effectivePort(url: URL): string {
+  if (url.port) return url.port;
+  if (url.protocol === "https:") return "443";
+  if (url.protocol === "http:") return "80";
+  if (url.protocol === "postgres:" || url.protocol === "postgresql:") return "5432";
+  if (url.protocol === "sftp:" || url.protocol === "ssh:") return "22";
+  return "";
+}
+
+function isComposePrivateUnicast(address: string): boolean {
+  const host = bareHost(address);
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  return /^(?:fc|fd)[0-9a-f]{2}:/i.test(host);
 }
 
 export function resolvedAddressFitsLocalClass(
@@ -92,6 +115,7 @@ export function resolvedAddressFitsLocalClass(
   targetClass: LocalTargetClass,
 ): boolean {
   if (targetClass === "loopback") return isLoopbackAddress(address);
+  if (targetClass === "service") return isComposePrivateUnicast(address);
   return true;
 }
 

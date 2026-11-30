@@ -5,7 +5,7 @@ import { audit, auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import { FETCH_DEADLINE_MS } from "../../connectors/drivers/http.ts";
 import { assertEgressAllowedResolved, EgressBlockedError } from "../../connectors/egress-guard.ts";
-import { fetchWithEgressGuard } from "../../connectors/index.ts";
+import { fetchWithEgressGuard, ownTargetEntry } from "../../connectors/index.ts";
 import type { Db } from "../../db/client.ts";
 import { deliveries, subscriptions } from "../../db/schema/index.ts";
 import { assertTenantActive } from "../../identity/self-service.ts";
@@ -71,7 +71,7 @@ async function sendDelivery(
         signal: AbortSignal.timeout(FETCH_DEADLINE_MS),
         redirect: "manual",
       },
-      { tenant_id, exec: db },
+      { tenant_id, exec: db, ...ownTargetEntry(target_url) },
       { fetchImpl: impl },
     );
     const respBody = await res.text().catch(() => "");
@@ -195,9 +195,11 @@ export async function registerDeliveryWorker(
     const hash = createHash("sha256").update(data.body).digest("hex");
 
     try {
-      await assertEgressAllowedResolved(new URL(loaded.row.target_url), {
+      const target = new URL(loaded.row.target_url);
+      await assertEgressAllowedResolved(target, {
         tenant_id: data.tenant_id,
         exec: db,
+        ...ownTargetEntry(target),
       });
     } catch (err) {
       if (err instanceof EgressBlockedError) {

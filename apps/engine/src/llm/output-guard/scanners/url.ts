@@ -6,7 +6,6 @@ const URL_RE = /\bhttps?:\/\/[^\s)\]}>'"`,]+/gi;
 function looksLikeSubkitOrigin(url: URL, engineUrl?: URL): boolean {
   if (engineUrl && url.host === engineUrl.host) return true;
   if (SUBKIT_HOST_RE.test(url.host)) return true;
-  if (engineUrl && /^(localhost|127\.|::1)/i.test(url.host)) return true;
   return false;
 }
 

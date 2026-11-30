@@ -1,5 +1,6 @@
-import { catalogMetadataView } from "../../api/catalog-metadata.ts";
-import type { ConnectorView, DriverName, Environment } from "../types.ts";
+import { catalogMetadataView, UNDESCRIBED_METADATA } from "../../api/catalog-metadata.ts";
+import { withMcpConfigDefaults } from "../config-schemas.ts";
+import type { ConnectorView, CreateConnectorInput, DriverName, Environment } from "../types.ts";
 
 export interface ConnectorViewFacts {
   readonly id: string;
@@ -79,5 +80,49 @@ export function toConnectorView(row: ConnectorViewFacts): ConnectorView {
     health_error_code: row.health_error_code ?? null,
     sunset_at: row.sunset_at ?? null,
     successor_uri: row.successor_uri ?? null,
+  };
+}
+
+export function draftConnectorView(input: CreateConnectorInput): ConnectorView {
+  return {
+    id: "unsaved",
+    tenant_id: "",
+    slug: input.slug ?? "unsaved",
+    display_name: input.name,
+    ...UNDESCRIBED_METADATA,
+    driver: input.driver,
+    environment: input.environment ?? "dev",
+    auth_type: input.auth_type ?? "none",
+    base_url: input.base_url ?? null,
+    dsn: input.dsn ?? null,
+    config: withMcpConfigDefaults(
+      input.driver,
+      input.auth_type ?? "none",
+      input.config as Record<string, unknown> | undefined,
+    ),
+    operator_quirks: (input.operator_quirks ?? {}) as ConnectorView["operator_quirks"],
+    template_slug: input.template_slug ?? null,
+    template_name: null,
+    template_source: input.template_source ?? null,
+    template_version: null,
+    template_snapshot: null,
+    self_description: {},
+    created_at: new Date(),
+    updated_at: new Date(),
+    enabled: true,
+    last_error: null,
+    circuit_state: "closed",
+    circuit_opened_at: null,
+    circuit_failure_count: 0,
+    circuit_threshold: 5,
+    circuit_reset_ms: 300000,
+    needs_reauth: false,
+    auth_failed_at: null,
+    auth_failed_reason: null,
+    health_state: "ok",
+    health_reason: null,
+    health_error_code: null,
+    sunset_at: null,
+    successor_uri: null,
   };
 }

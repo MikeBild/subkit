@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { connectors, conversations } from "../../db/schema/index.ts";
+import { connectors, conversationMessages, conversations } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { createLlmTestCtx, type LlmTestCtx } from "../../llm/tests/setup.ts";
 import { runLoop } from "../loop/index.ts";
@@ -73,6 +73,24 @@ async function turn(
 }
 
 describe("the prompt prefix up to the cache breakpoint", () => {
+  test("carries the selected model into each turn of a continuing conversation", async () => {
+    const conversation_id = await newConversation();
+    const mock = getMockProvider();
+
+    await turn(conversation_id, "Ich richte einen MCP-Server ein.", null);
+    await turn(conversation_id, "Welches Modell ist gerade aktiv?", null);
+
+    const calls = mock.calls.filter((call) => call.flow === "converse").slice(-2);
+    expect(calls).toHaveLength(2);
+    const messages = await ctx.testDb.db
+      .select({ model: conversationMessages.model })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.conversation_id, conversation_id));
+    expect(
+      messages.filter((message) => message.model !== null).map((message) => message.model),
+    ).toEqual(calls.map((call) => `mock:${call.model}`));
+  });
+
   test("is byte-equal across two consecutive turns of one conversation", async () => {
     const conversation_id = await newConversation();
     const first = await turn(conversation_id, "Which workflows do I have?", null);

@@ -1,18 +1,13 @@
 import { z } from "@hono/zod-openapi";
 import { recordConnectorProbed } from "../../audit/recorders/connector.ts";
 import { AuditAction } from "../../audit/types.ts";
-import { withMcpConfigDefaults } from "../../connectors/config-schemas.ts";
 import { probeConnector } from "../../connectors/drivers/index.ts";
+import { draftConnectorView } from "../../connectors/index.ts";
 import { computeConnectorScopeDiff } from "../../connectors/oauth-scope-diff.ts";
 import { restoreMaskedConnectorSecrets } from "../../connectors/public-view.ts";
 import { getConnector, getConnectorForDefinition } from "../../connectors/service.ts";
-import {
-  type ConnectorView,
-  CreateConnectorSchema,
-  type DriverName,
-} from "../../connectors/types.ts";
+import { type ConnectorView, CreateConnectorSchema } from "../../connectors/types.ts";
 import { can } from "../../rbac/evaluator.ts";
-import { UNDESCRIBED_METADATA } from "../catalog-metadata.ts";
 import { IdParam } from "../common-schemas.ts";
 import { CredentialBody, credentialValueOf } from "./connector-credentials.ts";
 import { defineOperation, isRejection, reject } from "./index.ts";
@@ -74,50 +69,6 @@ const ProbeConnectorResponse = z
 
 type ProbeOutcome = Awaited<ReturnType<typeof probeConnector>>;
 type ProbeBody = z.infer<typeof ProbeConnectorBody>;
-
-function draftConnectorView(input: z.infer<typeof CreateConnectorSchema>): ConnectorView {
-  return {
-    id: "unsaved",
-    tenant_id: "",
-    slug: input.slug ?? "unsaved",
-    display_name: input.name,
-    ...UNDESCRIBED_METADATA,
-    driver: input.driver as DriverName,
-    environment: input.environment ?? "dev",
-    auth_type: input.auth_type ?? "none",
-    base_url: input.base_url ?? null,
-    dsn: input.dsn ?? null,
-    config: withMcpConfigDefaults(
-      input.driver as DriverName,
-      input.auth_type ?? "none",
-      input.config as Record<string, unknown> | undefined,
-    ),
-    operator_quirks: (input.operator_quirks ?? {}) as ConnectorView["operator_quirks"],
-    template_slug: input.template_slug ?? null,
-    template_name: null,
-    template_source: input.template_source ?? null,
-    template_version: null,
-    template_snapshot: null,
-    self_description: {},
-    created_at: new Date(),
-    updated_at: new Date(),
-    enabled: true,
-    last_error: null,
-    circuit_state: "closed",
-    circuit_opened_at: null,
-    circuit_failure_count: 0,
-    circuit_threshold: 5,
-    circuit_reset_ms: 300000,
-    needs_reauth: false,
-    auth_failed_at: null,
-    auth_failed_reason: null,
-    health_state: "ok",
-    health_reason: null,
-    health_error_code: null,
-    sunset_at: null,
-    successor_uri: null,
-  };
-}
 
 export const testConnectorOperation = defineOperation<{ readonly id: string }, ProbeOutcome>({
   id: "connector.test",

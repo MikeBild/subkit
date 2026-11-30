@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { runOutputGuard } from "../index.ts";
 import { urlScanner } from "../scanners/url.ts";
 
 describe("urlScanner", () => {
@@ -34,13 +35,24 @@ describe("urlScanner", () => {
     expect(vs[0]?.kind).toBe("url.unknown_origin");
   });
 
-  it("flags localhost URLs only when an engine_url is set", () => {
+  it("does not treat a local connector as the engine", () => {
     expect(
       urlScanner.scan("http://localhost:8080/foo", {
         engine_url: "http://127.0.0.1:4000",
       }),
-    ).toHaveLength(1);
+    ).toEqual([]);
     expect(urlScanner.scan("http://localhost:8080/foo", {})).toEqual([]);
+  });
+
+  it("preserves a local MCP URL and curl command through the output guard", () => {
+    const text = [
+      "Use http://localhost:3100/mcp for the MCP server.",
+      "curl http://127.0.0.1:3100/health",
+    ].join("\n");
+    const guarded = runOutputGuard(text, { engine_url: "http://localhost:3000" }, { mode: "soft" });
+
+    expect(guarded.text).toBe(text);
+    expect(guarded.violations).toEqual([]);
   });
 
   it("handles multiple URLs in one block", () => {

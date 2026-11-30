@@ -77,7 +77,7 @@ const inputSchema = z
       .object({ ca_pem: z.string().optional(), skip_verify: z.boolean().optional() })
       .optional()
       .describe(
-        "Local https targets only (localhost, 127.0.0.1, [::1], host.docker.internal): a PEM CA certificate, or skip_verify to accept any certificate. Ignored for remote hosts.",
+        "For a local HTTPS service, supply its CA certificate in PEM format. This applies to loopback addresses, the Docker host gateway and configured Compose service names. Set skip_verify only when the operator explicitly requests an unverified connection.",
       ),
   })
   .openapi("UpdateConnectorDraftToolInput");

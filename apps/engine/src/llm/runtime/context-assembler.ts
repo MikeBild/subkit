@@ -374,15 +374,7 @@ export async function assembleEnhancedPrompt(
     ? conventionsTrimReference(activeConventions, conventionsMode)
     : null;
 
-  const runtimeBlock = p.runtime_context
-    ? renderRuntimeContextBlock({
-        ...(p.runtime_context.engine_url ? { engine_url: p.runtime_context.engine_url } : {}),
-        ...(p.runtime_context.tenant_slug ? { tenant_slug: p.runtime_context.tenant_slug } : {}),
-        ...(p.runtime_context.actor_email ? { actor_email: p.runtime_context.actor_email } : {}),
-        ...(p.runtime_context.actor_role ? { actor_role: p.runtime_context.actor_role } : {}),
-        ...(p.runtime_context.surface ? { surface: p.runtime_context.surface } : {}),
-      })
-    : null;
+  const runtimeBlock = p.runtime_context ? renderRuntimeContextBlock(p.runtime_context) : null;
 
   const tenantSummaryBlock =
     p.flow === "converse" && p.principal

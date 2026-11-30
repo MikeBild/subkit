@@ -143,6 +143,7 @@ export interface RuntimeContextInput {
   actor_email?: string | undefined;
   actor_role?: string | undefined;
   surface?: string | undefined;
+  active_model?: string | undefined;
   ask_before_writing?: boolean | undefined;
 }
 
@@ -153,6 +154,7 @@ export function promptRuntimeContext(input: RuntimeContextInput) {
     ...(input.actor_email ? { actor_email: input.actor_email } : {}),
     ...(input.actor_role ? { actor_role: input.actor_role } : {}),
     ...(input.surface ? { surface: input.surface } : {}),
+    ...(input.active_model ? { active_model: input.active_model } : {}),
     ...(input.ask_before_writing ? { ask_before_writing: true } : {}),
   };
   return Object.keys(rc).length > 0 ? { runtime_context: rc } : {};

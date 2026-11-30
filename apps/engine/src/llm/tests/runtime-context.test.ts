@@ -30,11 +30,14 @@ describe("renderRuntimeContextBlock", () => {
       actor_email: "mike@example.com",
       actor_role: "operator",
       surface: "web",
+      active_model: "gpt-test",
     });
     expect(block).toContain("- tenant_slug: acme");
     expect(block).toContain("- actor_email: mike@example.com");
     expect(block).toContain("- actor_role: operator");
     expect(block).toContain("- surface: web");
+    expect(block).toContain("- active_model: gpt-test");
+    expect(block).toContain("I’m using gpt-test for this response.");
   });
 
   it("omits absent optional fields (no `undefined` lines)", () => {

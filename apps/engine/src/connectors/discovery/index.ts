@@ -4,10 +4,12 @@ import { validateOutboundHeaders } from "../drivers/http.ts";
 import { scrubUrl } from "../egress.ts";
 import { guardedFetch } from "../egress-fetch.ts";
 import {
+  type EgressGuardContext,
   type EgressTenantScope,
   resolveEgressGuardMode,
   resolveTenantEgressContext,
 } from "../egress-guard.ts";
+import type { LocalMcpScope } from "../local-egress.ts";
 import { getBuiltinTemplate } from "../templates.ts";
 import { graphqlIntrospectStrategy } from "./graphql-introspect.ts";
 import { htmlScrapeStrategy } from "./html-scrape.ts";
@@ -51,6 +53,7 @@ export type DiscoverConnectorEndpointsInput = EgressTenantScope & {
   signal?: AbortSignal;
   headers?: Record<string, string>;
   strategies?: DiscoveryStrategy[];
+  local_mcp?: LocalMcpScope;
 };
 
 const DEFAULT_STRATEGIES: DiscoveryStrategy[] = [
@@ -116,8 +119,12 @@ export async function discoverConnectorEndpoints(
   }
   const strategies =
     input.strategies ?? reorderStrategiesForTemplate(input.template_id, DEFAULT_STRATEGIES);
-  const scope: EgressTenantScope = input.tenant_id
-    ? { tenant_id: input.tenant_id, exec: input.exec }
+  const scope: EgressGuardContext = input.tenant_id
+    ? {
+        tenant_id: input.tenant_id,
+        exec: input.exec,
+        ...(input.local_mcp ? { local_mcp: input.local_mcp } : {}),
+      }
     : {};
   const opts: DiscoveryStrategyOptions = {
     ...scope,

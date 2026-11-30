@@ -78,6 +78,15 @@ describe("vendorRecipeScanner", () => {
     expect(vendorRecipeScanner.scan(text, ctx)).toEqual([]);
   });
 
+  it("keeps a local MCP server distinct from a local engine", () => {
+    const text = block({
+      mcpServers: {
+        local: { url: "http://localhost:3100/mcp", transport: "streamable-http" },
+      },
+    });
+    expect(vendorRecipeScanner.scan(text, { engine_url: "http://localhost:3000" })).toEqual([]);
+  });
+
   it("ignores stdio entries (no url to validate)", () => {
     const text = block({
       mcpServers: {

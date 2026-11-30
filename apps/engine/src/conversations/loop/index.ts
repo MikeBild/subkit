@@ -5,6 +5,7 @@ import { contextCapFor } from "../../llm/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
 import { runTurnAttempts } from "./attempts.ts";
+import { detectConnectorAuthoringIntent } from "./authoring-intent.ts";
 import { closeTurnReply } from "./closing.ts";
 import { finalizeTurn } from "./finalize.ts";
 import { DEFAULT_BUDGET } from "./model-resolver.ts";
@@ -62,57 +63,68 @@ export async function runLoop(p: RunLoopParams): Promise<RunLoopResult> {
 async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
   const { base, state } = await openTurn(p, p.step_budget ?? DEFAULT_BUDGET);
   let skills: TurnSkills | undefined;
-  const env = await runTurnAttempts(base, state, async (target) => {
-    const textOnly = target.connection_id
-      ? target.text_only === true
-      : target.provider === "openai" &&
-        (await localModelTools(p.db, p.tenant_id, target.model)) === false;
-    const attempt = {
-      ...base,
-      textOnly,
-      seedModel: target.model,
-      route: {
-        ...base.route,
-        provider: target.provider,
-        context_cap: target.context_cap ?? contextCapFor(target.model),
-      },
-    };
-    let turnSkills: TurnSkills = { loadedSkillSlugs: [], loadedSlugMembership: [] };
-    if (!textOnly) {
-      skills ??= await resolveTurnSkills(base, state);
-      turnSkills = skills;
-    }
-    const { prompt, activeConnectorId, recentToolCalls } = await assembleTurnPrompt(
-      attempt,
-      state,
-      turnSkills,
-    );
-    const palette = await resolveTurnPalette(
-      attempt,
-      state,
-      turnSkills,
-      prompt,
-      activeConnectorId,
-      recentToolCalls,
-    );
-    const preflight = await preflightTurn(attempt, prompt);
-    const env: TurnEnv = {
-      ...attempt,
-      ...palette,
-      preferredTool:
-        preflight.needsDestinationAnswer &&
-        !palette.forceNoTools &&
-        !palette.preferredTool &&
-        palette.tools.ask_user_form
-          ? "ask_user_form"
-          : palette.preferredTool,
-      prompt,
-      contextCap: preflight.contextCap,
-      estimatedPromptTokens: preflight.estimatedPromptTokens,
-      stopWhen: turnStopConditions(base.budget),
-    };
-    return { env, messages: preflight.messages };
-  });
+  const requiresTools =
+    base.detectedIntent.forceTool !== undefined ||
+    base.detectedIntent.requestExternalAction === true ||
+    base.detectedIntent.requestExternalRead === true ||
+    base.detectedIntent.startNewWorkflow === true ||
+    detectConnectorAuthoringIntent(base.ingestedUserMessage);
+  const env = await runTurnAttempts(
+    base,
+    state,
+    async (target) => {
+      const textOnly = target.connection_id
+        ? target.text_only === true
+        : target.provider === "openai" &&
+          (await localModelTools(p.db, p.tenant_id, target.model)) === false;
+      const attempt = {
+        ...base,
+        textOnly,
+        seedModel: target.model,
+        route: {
+          ...base.route,
+          provider: target.provider,
+          context_cap: target.context_cap ?? contextCapFor(target.model),
+        },
+      };
+      let turnSkills: TurnSkills = { loadedSkillSlugs: [], loadedSlugMembership: [] };
+      if (!textOnly) {
+        skills ??= await resolveTurnSkills(base, state);
+        turnSkills = skills;
+      }
+      const { prompt, activeConnectorId, recentToolCalls } = await assembleTurnPrompt(
+        attempt,
+        state,
+        turnSkills,
+      );
+      const palette = await resolveTurnPalette(
+        attempt,
+        state,
+        turnSkills,
+        prompt,
+        activeConnectorId,
+        recentToolCalls,
+      );
+      const preflight = await preflightTurn(attempt, prompt);
+      const env: TurnEnv = {
+        ...attempt,
+        ...palette,
+        preferredTool:
+          preflight.needsDestinationAnswer &&
+          !palette.forceNoTools &&
+          !palette.preferredTool &&
+          palette.tools.ask_user_form
+            ? "ask_user_form"
+            : palette.preferredTool,
+        prompt,
+        contextCap: preflight.contextCap,
+        estimatedPromptTokens: preflight.estimatedPromptTokens,
+        stopWhen: turnStopConditions(base.budget),
+      };
+      return { env, messages: preflight.messages };
+    },
+    { require_tools: requiresTools },
+  );
   await closeTurnReply(env, state);
   await reviewTurnReply(env, state);
   const outcome = await resolveTurnOutcome(env, state);

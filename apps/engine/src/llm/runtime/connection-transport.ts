@@ -67,7 +67,7 @@ export function aiConnectionEndpoint(connection: AiRuntimeConnection) {
       break;
     case "ollama":
       if (!connection.baseUrl) return null;
-      base = connection.baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "") + "/v1";
+      base = `${connection.baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1`;
       dialect = "ollama";
       break;
     case "gemini":
@@ -118,7 +118,6 @@ export function fetchAiConnection(
     !config.auth.hosted.enabled && config.connectors.local_servers !== "deny"
       ? ownTargetScope(url)
       : undefined;
-  if (url.protocol !== "https:" && !local) throw new Error("Remote AI connections require HTTPS");
   const tls =
     transport?.ca || transport?.cert || transport?.key
       ? {

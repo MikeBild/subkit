@@ -84,7 +84,10 @@ async function gateExecutionTools(
       detectConnectorAuthoringIntent(ingestedUserMessage) ||
       authoringStageOpen(state.draft.summary?.stage),
     ...(p.surface ? { surface: p.surface } : {}),
-    suppressExecution: executionSuppression.all,
+    suppressExecution:
+      executionSuppression.all ||
+      detectedIntent.reason === "tool_capability_question" ||
+      detectedIntent.reason === "explicit_connector_probe",
     suppressLiveExecution: executionSuppression.live,
   });
   const readTool = detectedIntent.requestExternalRead === true ? tools.run_workflow : undefined;

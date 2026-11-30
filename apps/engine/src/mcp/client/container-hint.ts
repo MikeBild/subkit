@@ -9,12 +9,11 @@ export function containerLoopbackHint(
 ): string | null {
   if (!CONNECTION_REFUSED_RE.test(detail)) return null;
   if (local_class !== "loopback" || !runningInContainer()) return null;
-  let port = "<port>";
-  if (URL.canParse(target)) {
-    const url = new URL(target);
-    port = url.port || (url.protocol === "https:" ? "443" : "80");
-  }
-  return `Inside the container, localhost is the engine itself; use http://host.docker.internal:${port}`;
+  if (!URL.canParse(target))
+    return "Here, localhost points to the SubKit container. If the server runs on your computer, try host.docker.internal";
+  const url = new URL(target);
+  url.hostname = "host.docker.internal";
+  return `Here, localhost points to the SubKit container. If the server runs on your computer, try ${url.toString()}`;
 }
 
 export function withContainerLoopbackHint(

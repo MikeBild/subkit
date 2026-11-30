@@ -1,4 +1,5 @@
 import { expect } from "bun:test";
+import { AI_PROVIDER_SETUP_COPY } from "@/lib/i18n/ai-provider-setup";
 import { journeys, mount } from "./journey-fixtures";
 import { ALL_PERMISSIONS } from "./workspace-journey-fixtures";
 
@@ -28,7 +29,7 @@ isolated("Settings › AI access shows one picker and opens the saved provider",
   });
 
   app.at("/settings");
-  expect(app.text().match(/KI-Zugang wählen/g)).toHaveLength(1);
+  expect(app.text().split(AI_PROVIDER_SETUP_COPY.de.choose)).toHaveLength(2);
   expect(app.text()).not.toContain("Welchen KI-Anbieter nutzt du?");
   expect(app.find("settings-ai-provider")).toBeNull();
 

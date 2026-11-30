@@ -11,8 +11,10 @@ import {
 import {
   classifyLocalTarget,
   connectorLocalScope,
+  localTargetMatchesScope,
   localTlsOptions,
   ownTargetEntry,
+  ownTargetScope,
 } from "./local-egress.ts";
 
 const exec = {} as Executor;
@@ -39,6 +41,7 @@ describe("classifyLocalTarget", () => {
     ["http://[::1]:9000/", "loopback"],
     ["http://host.docker.internal:8931/mcp", "host_gateway"],
     ["http://gateway.docker.internal/", "host_gateway"],
+    ["http://my-service-name:3443/mcp?mode=test", "service"],
     ["postgresql://localhost:5432/db", "loopback"],
     ["sftp://127.0.0.1:22/", "loopback"],
   ])("%s is %s", (url, expected) => {
@@ -98,6 +101,73 @@ describe("local connector egress", () => {
     );
   });
 
+  test("a self-hosted connector reaches its explicitly configured Compose service", async () => {
+    const url = "http://my-service-name:3443/mcp?mode=test";
+    await asOrigin("self_hosted", () =>
+      _withEgressLookupForTests(
+        async () => [{ address: "172.20.0.4", family: 4 }],
+        async () => {
+          await expect(
+            assertEgressAllowedResolved(url, localContext(url)),
+          ).resolves.toBeUndefined();
+        },
+      ),
+    );
+  });
+
+  test("a self-service workspace cannot reach an explicitly configured Compose service", async () => {
+    const url = "https://my-service-name:3443/mcp";
+    await asOrigin("self_service", () =>
+      _withEgressLookupForTests(
+        async () => [{ address: "172.20.0.4", family: 4 }],
+        async () => {
+          await expect(assertEgressAllowedResolved(url, localContext(url))).rejects.toThrow(
+            "private_ip_resolved",
+          );
+        },
+      ),
+    );
+  });
+
+  test("a Compose service cannot redirect to another service", async () => {
+    const base = "http://my-service-name:3443/mcp";
+    await asOrigin("self_hosted", () =>
+      _withEgressLookupForTests(
+        async () => [{ address: "172.20.0.4", family: 4 }],
+        async () => {
+          await expect(
+            assertEgressAllowedResolved("http://other-service:3443/private", localContext(base)),
+          ).rejects.toThrow("local_target_outside_connector");
+        },
+      ),
+    );
+  });
+
+  test("a native Compose service cannot reach a different service", () => {
+    const scope = ownTargetScope(new URL("postgresql://database-service:5432/app"));
+    expect(scope).toBeDefined();
+    expect(
+      localTargetMatchesScope(new URL("postgresql://other-database-service:5432/app"), scope!),
+    ).toBe(false);
+  });
+
+  test.each(["127.0.0.1", "169.254.169.254", "8.8.8.8", "fe80::1"])(
+    "a Compose service rejects unsafe DNS answer %s",
+    async (address) => {
+      const url = "http://my-service-name:3443/mcp";
+      await asOrigin("self_hosted", () =>
+        _withEgressLookupForTests(
+          async () => [{ address, family: address.includes(":") ? 6 : 4 }],
+          async () => {
+            await expect(resolveAllowedEgressAddresses(url, localContext(url))).rejects.toThrow(
+              "local_name_resolved_elsewhere",
+            );
+          },
+        ),
+      );
+    },
+  );
+
   test("a localhost name that resolves off the machine is refused", async () => {
     const url = "http://app.localhost:8931/mcp";
     await asOrigin("self_hosted", () =>
@@ -156,6 +226,16 @@ describe("local connector egress", () => {
     );
     expect(calls).toHaveLength(1);
   });
+
+  test.each(["localhost", "host.docker.internal", "my-service-name"])(
+    "a local grant for %s is confined to its configured origin",
+    (host) => {
+      const scope = ownTargetScope(new URL(`https://${host}:3443/mcp`))!;
+      expect(localTargetMatchesScope(new URL(`https://${host}:3443/health`), scope)).toBe(true);
+      expect(localTargetMatchesScope(new URL(`https://${host}:3100/mcp`), scope)).toBe(false);
+      expect(localTargetMatchesScope(new URL(`http://${host}:3443/mcp`), scope)).toBe(false);
+    },
+  );
 
   test("a local connector may not reach the Docker host gateway class", async () => {
     await asOrigin("self_hosted", async () => {

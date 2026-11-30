@@ -47,9 +47,10 @@ export async function runTurnAttempts(
   base: TurnBase,
   state: TurnState,
   prepare: (target: ModelRouteTarget) => Promise<{ env: TurnEnv; messages: ModelMessage[] }>,
+  options: { require_tools?: boolean } = {},
 ): Promise<TurnEnv> {
   const { p, route, seedModel } = base;
-  const attempts = resolveConversationAttemptRoutes(route, seedModel);
+  const attempts = resolveConversationAttemptRoutes(route, seedModel, options);
   for (const [index, target] of attempts.entries()) {
     let prepared: Awaited<ReturnType<typeof prepare>>;
     try {

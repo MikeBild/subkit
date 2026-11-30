@@ -30,10 +30,13 @@ function fakeFetch(run: (url: URL, init?: RequestInit) => Response | never): typ
   ) as typeof fetch;
 }
 
-async function deliver(fetchImpl: typeof fetch) {
+async function deliver(
+  fetchImpl: typeof fetch,
+  targetUrl = "https://delivery.example.test/hook?secret=url-canary",
+) {
   const sub = await ctx.createSub({
     event_pattern: "execution.*",
-    target_url: "https://delivery.example.test/hook?secret=url-canary",
+    target_url: targetUrl,
     secret: "whsec_fixture_delivery_secret_value",
   });
   const { handle } = await registerDeliveryWorker({
@@ -73,6 +76,35 @@ function hosted<T>(
     () => _withEgressLookupForTests(lookup, run),
   );
 }
+
+function selfHosted<T>(
+  lookup: () => Promise<Array<{ address: string; family: number }>>,
+  run: () => Promise<T>,
+) {
+  return _withEgressTenantOriginForTests(
+    async () => "self_hosted",
+    () => _withEgressLookupForTests(lookup, run),
+  );
+}
+
+test("a self-hosted workspace delivers a persisted webhook to its Compose service", async () => {
+  let calls = 0;
+  await selfHosted(
+    async () => [{ address: "172.20.0.4", family: 4 }],
+    async () => {
+      const { result } = await deliver(
+        fakeFetch((url) => {
+          calls++;
+          expect(url.hostname).toBe("my-service-name");
+          return new Response("", { status: 204 });
+        }),
+        "http://my-service-name:3443/hooks/received?type=event",
+      );
+      expect(result?.status).toBe("success");
+    },
+  );
+  expect(calls).toBe(1);
+});
 
 test("signed webhook dispatch pins the address and never follows a redirect", async () => {
   let calls = 0;

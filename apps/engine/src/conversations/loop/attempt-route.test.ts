@@ -48,4 +48,23 @@ describe("conversation attempt routing", () => {
       provider: "mock",
     });
   });
+
+  test("uses an eligible tool model for an action when the primary was explicitly tested without tools", () => {
+    const route: ModelRoute = {
+      tenant_id: "tenant-a",
+      primary: "text-model",
+      fallback: "tool-model",
+      provider: "openai",
+      fallback_provider: "openai",
+      context_cap: 100_000,
+      targets: [
+        { model: "text-model", provider: "openai", text_only: true },
+        { model: "tool-model", provider: "openai", text_only: false },
+      ],
+    };
+
+    expect(resolveConversationAttemptRoutes(route, route.primary, { require_tools: true })).toEqual(
+      [{ model: "tool-model", provider: "openai", text_only: false }],
+    );
+  });
 });

@@ -59,13 +59,9 @@ export function normalizeBaseUrl(input: string): string {
     throw new ConnectionError("base_url_invalid", "the address is not a URL");
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new ConnectionError("base_url_invalid", "the address must start with https://");
-  }
-  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  if (url.protocol === "http:" && !local) {
     throw new ConnectionError(
       "base_url_invalid",
-      "plain http is only allowed for localhost; use https://",
+      "the address must start with http:// or https://",
     );
   }
   if (url.search || url.hash) {

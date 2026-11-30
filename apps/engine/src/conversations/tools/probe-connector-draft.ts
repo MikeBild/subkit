@@ -16,6 +16,7 @@ import { logger } from "../../logging/index.ts";
 import { truncateForLlm } from "../../tools/truncate.ts";
 import { withConnectorProbe, withConnectorValidation } from "../authoring-state/index.ts";
 import { toCreateConnectorInput, validateConnectorDraft } from "../connector-draft.ts";
+import { explicitProbeRequest } from "../explicit-probe.ts";
 import { isStdioDraft } from "../local-command.ts";
 import { localCommandRefusalFor } from "../local-command-confirm.ts";
 import { proposeConnectorCapabilityCandidate } from "../persistence/connector-skill-candidate.ts";
@@ -32,6 +33,7 @@ import { saveConnectorAtomic } from "../persistence/save-connector.ts";
 import type { ConnectorDraftProbeSummary } from "../types.ts";
 import { auditActorFromToolContext } from "./audit-actor.ts";
 import { buildGateError, buildLifecyclePayload } from "./authoring-contract.ts";
+import { probeExplicitAddress } from "./explicit-connector-probe.ts";
 import type { ConversationTool, ToolResult } from "./index.ts";
 import { gateLocalCommandProbe } from "./local-command-gate.ts";
 import { resolveDraftProbeSecrets } from "./probe-draft-secrets.ts";
@@ -166,12 +168,22 @@ export const probeConnectorDraftTool: ConversationTool = {
   name: "probe_connector_draft",
   external_output: "connector",
   description:
-    "Probe the current connector draft before saving it. The default response_mode:shape returns field paths and types; sample returns bounded values; full and writes require confirmation. MCP drafts perform a throwaway initialize + tools/list handshake; no draft secret is persisted before success.",
+    "Test the exact HTTP or HTTPS address in an explicit user request without saving anything or sending credentials. Otherwise probe the current connector draft before saving it. The default response_mode:shape returns field paths and types; sample returns bounded values; full and writes require confirmation. MCP drafts perform a throwaway initialize + tools/list handshake; no draft secret is persisted before success.",
   inputSchema,
   category: "draft_write",
   authoring_resource: "connector",
   requires_draft: true,
   async execute(ctx, rawArgs): Promise<ToolResult> {
+    const requested = explicitProbeRequest(ctx.recentUserMessage);
+    if (requested) return probeExplicitAddress(ctx, requested);
+    if (rawArgs && typeof rawArgs === "object" && "base_url" in rawArgs)
+      return {
+        ok: false,
+        data: {
+          error_code: "explicit_address_required",
+          message: "Ask the user which address to test.",
+        },
+      };
     const args = inputSchema.parse(rawArgs);
     const currentDraft = ctx.getDraft();
     const connector = currentDraft.connector;

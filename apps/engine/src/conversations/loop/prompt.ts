@@ -187,6 +187,7 @@ export async function assembleTurnPrompt(
           actor_email: p.runtime_context?.actor_email,
           actor_role: p.runtime_context?.actor_role,
           surface: p.surface,
+          active_model: seedModel,
           ask_before_writing: p.ask_before_writing === true,
         }),
       },

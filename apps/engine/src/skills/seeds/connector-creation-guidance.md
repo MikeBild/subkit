@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [authoring, connector, onboarding]
 audience: [runtime]
-version: 14
+version: 15
 ---
 
 # Connector Creation Guidance
@@ -464,6 +464,10 @@ addresses, never placeholders: do not replace them and do not ask the user to
   when the probe returns 401. A scheme that a spec only declares (no root
   `security`, `security: []`, or an anonymous `{}` alternative) is returned as
   `optional_auth_schemes`: mention it, do not demand a key for it.
+- **Interpret plain-language no-auth answers.** Treat `offen`, `open`, `no auth`, and equivalent answers as
+  an explicit choice of `auth_type: "none"`; do not ask the same question
+  again. If the operator supplies the connector name in the same reply, retain
+  both facts and continue with the normal draft/confirmation step.
 - **Local https.** A self-signed or mkcert certificate needs either the CA as
   PEM (`tls: { ca_pem }`) or, as a last resort, `tls: { skip_verify: true }`.
   Set it through `update_connector_draft({ tls })`: it lands in `config.tls`
@@ -472,6 +476,13 @@ addresses, never placeholders: do not replace them and do not ask the user to
 - **Docker engine.** Inside the container `localhost` is the engine itself.
   Use `http://host.docker.internal:8931`; on Linux the host service must
   listen on the Docker bridge or `0.0.0.0`, not only on `127.0.0.1`.
+- **Do not confuse the engine with an external target.** `${engine_url}/mcp`
+  is SubKit's inbound MCP endpoint for an MCP *client* to call SubKit. It is
+  not a recommended outbound connector target. If an operator offers the
+  engine's own URL while creating an external connector, say plainly that it
+  would make SubKit call itself and ask for the separate server address. Only
+  create that self-connection when the operator explicitly confirms it is
+  intentional.
 - **Limits.** SubKit Cloud and a Desktop connected to SubKit Cloud cannot reach
   local servers; the engine runs elsewhere. An admin can switch local servers
   off with the setting `connectors.local_servers: deny`. Other private

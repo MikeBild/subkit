@@ -1,3 +1,4 @@
+import { explicitProbeRequest } from "./explicit-probe.ts";
 import {
   matchesPositiveWorkflowCreationPattern,
   matchesWorkflowAuthoringPattern,
@@ -153,6 +154,10 @@ export function detectUserIntent(
   const text = latestUserText.trim();
   if (!text) return { reason: "empty_user_text" };
 
+  if (/^(?:warum|wieso|weshalb|why)\b[^.!?]*\btools?\b[^.!?]*[?!.]*$/iu.test(text)) {
+    return { reason: "tool_capability_question" };
+  }
+
   const authoringSignal =
     matchesWorkflowAuthoringPattern(text) ||
     matchesPositiveWorkflowCreationPattern(text, NEW_WORKFLOW_MODIFIER_PATTERN);
@@ -191,6 +196,8 @@ export function detectUserIntent(
       suppressLiveExecution: true,
     };
   }
+  if (explicitProbeRequest(text))
+    return { forceTool: "probe_connector_draft", reason: "explicit_connector_probe" };
   for (const pattern of RUN_WORKFLOW_PATTERNS) {
     if (pattern.test(text)) {
       if (authoringSignal) {

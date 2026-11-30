@@ -11,6 +11,7 @@ import { assertTenantActive } from "../../identity/tenant-status.ts";
 import { knowledgeContentHash, recordKnowledgeVersion } from "../../knowledge/version-record.ts";
 import { logger } from "../../logging/index.ts";
 import { applyAuthMaterial, resolveConnectorCredential } from "../drivers/http.ts";
+import { connectorLocalScope } from "../local-egress.ts";
 import { attachConnectorSelfDescriptionLinks, getConnectorForEnvironment } from "../service.ts";
 import type { ConnectorSelfDescriptionLink } from "../types.ts";
 import { type DiscoverConnectorEndpointsInput, discoverConnectorEndpoints } from "./index.ts";
@@ -433,6 +434,7 @@ async function discoverWithCache(
 
   try {
     let authHeaders: Record<string, string> | null = null;
+    let localScope: ReturnType<typeof connectorLocalScope>;
     if (args.connector_id) {
       try {
         const connector = await getConnectorForEnvironment(
@@ -442,6 +444,7 @@ async function discoverWithCache(
           ctx.db,
         );
         if (connector) {
+          localScope = connectorLocalScope(connector);
           const { credential } = await resolveConnectorCredential({
             db: ctx.db,
             tenant_id: ctx.tenant_id,
@@ -472,6 +475,7 @@ async function discoverWithCache(
       ...(args.ingestion_url ? { ingestion_url: args.ingestion_url } : {}),
       ...(args.base_url ? { base_url: args.base_url } : {}),
       ...(authHeaders ? { headers: authHeaders } : {}),
+      ...(localScope ? { local_mcp: localScope } : {}),
     };
     const result = await discoverConnectorEndpoints(input);
     await writeCache(ctx, cache, result);

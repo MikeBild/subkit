@@ -1,4 +1,5 @@
 import { REVIEW_DECISIONS } from "../../llm/runtime/step-router.ts";
+import { explicitProbeRequest } from "../explicit-probe.ts";
 import {
   detectAuthoringIntent,
   detectConnectorAuthoringIntent,
@@ -187,6 +188,7 @@ export function authoringSkillsForTurn(signals: AuthoringTurnSignals): string[] 
   if (
     nextAction.startsWith("connector_") ||
     target === "connector" ||
+    explicitProbeRequest(signals.userMessage) !== null ||
     detectConnectorAuthoringIntent(signals.userMessage)
   ) {
     skills.push(CONNECTOR_AUTHORING_SKILL);

@@ -270,6 +270,7 @@ describe("runtime contexts", () => {
         actor_email: "a@b.c",
         actor_role: "admin",
         surface: "chat",
+        active_model: "gpt-test",
       }),
     ).toStrictEqual({
       runtime_context: {
@@ -278,6 +279,7 @@ describe("runtime contexts", () => {
         actor_email: "a@b.c",
         actor_role: "admin",
         surface: "chat",
+        active_model: "gpt-test",
       },
     });
     expect(promptRuntimeContext({ engine_url: "" })).toStrictEqual({});

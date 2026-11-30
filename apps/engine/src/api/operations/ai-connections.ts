@@ -194,12 +194,11 @@ function validateConnectionUrl(
     const local = classifyLocalTarget(url) !== null;
     const privateAddress = local || isPrivateOrLoopback(url.hostname);
     if (
-      (privateAddress &&
-        (config.auth.hosted.enabled || config.connectors.local_servers === "deny")) ||
-      (!local && url.protocol !== "https:")
+      privateAddress &&
+      (config.auth.hosted.enabled || config.connectors.local_servers === "deny")
     ) {
       return reject.unprocessable(
-        "Use HTTPS for remote model servers. Local model servers require a self-hosted engine that allows them.",
+        "Local model servers require a self-hosted engine that allows them.",
         undefined,
         "ai_connection_url_refused",
       );

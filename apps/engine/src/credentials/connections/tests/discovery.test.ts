@@ -21,10 +21,13 @@ describe("normalizeBaseUrl", () => {
     );
   });
 
-  test("allows plain http only for localhost", () => {
+  test("allows HTTP and HTTPS service addresses", () => {
     expect(normalizeBaseUrl("http://localhost:4000/")).toBe("http://localhost:4000");
     expect(normalizeBaseUrl("http://127.0.0.1:4000")).toBe("http://127.0.0.1:4000");
-    expect(() => normalizeBaseUrl("http://wiki.example.com")).toThrow(ConnectionError);
+    expect(normalizeBaseUrl("http://wiki.example.com")).toBe("http://wiki.example.com");
+    expect(normalizeBaseUrl("http://my-service-name:3443/mcp")).toBe(
+      "http://my-service-name:3443/mcp",
+    );
   });
 
   test.each(["not a url", "ftp://x", "https://x/?a=1", "https://x/#frag", ""])(

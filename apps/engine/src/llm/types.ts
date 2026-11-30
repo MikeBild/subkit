@@ -130,6 +130,7 @@ export interface AssembleContextParams {
   conversation_id?: string;
   principal?: ResolvedPrincipal;
   runtime_context?: {
+    active_model?: string;
     engine_url?: string;
     tenant_slug?: string;
     actor_email?: string;
