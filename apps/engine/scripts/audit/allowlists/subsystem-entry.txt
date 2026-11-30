@@ -10,11 +10,10 @@ apps/engine/src/agent/domains.ts                                                
 apps/engine/src/agent/sessions.ts                                                  5
 apps/engine/src/api/catalog-metadata.ts                                            1
 apps/engine/src/api/intake-schemas.ts                                              1
-apps/engine/src/api/operations/approval-rules.ts                                   5
+apps/engine/src/api/operations/approval-rules.ts                                   4
 apps/engine/src/api/operations/chat-composer.ts                                    9
 apps/engine/src/api/operations/cockpit-push.ts                                     6
 apps/engine/src/api/operations/connection.ts                                       7
-apps/engine/src/api/operations/connector-call.ts                                   2
 apps/engine/src/api/operations/connector-credentials.ts                            11
 apps/engine/src/api/operations/connector-docs.ts                                   6
 apps/engine/src/api/operations/connector-mcp.ts                                    3
@@ -32,13 +31,13 @@ apps/engine/src/api/operations/conversation-direct-tools.ts                     
 apps/engine/src/api/operations/conversation-lifecycle.ts                           10
 apps/engine/src/api/operations/conversation-suggest-next.ts                        3
 apps/engine/src/api/operations/conversation-tool-policies.ts                       5
-apps/engine/src/api/operations/conversation-workflow-reviews.ts                    7
+apps/engine/src/api/operations/conversation-workflow-reviews.ts                    6
 apps/engine/src/api/operations/discovery.ts                                        4
 apps/engine/src/api/operations/execution-admission.ts                              5
 apps/engine/src/api/operations/execution-cost-representation.ts                    1
 apps/engine/src/api/operations/execution-representation.ts                         8
 apps/engine/src/api/operations/executions.ts                                       11
-apps/engine/src/api/operations/feedback.ts                                         4
+apps/engine/src/api/operations/feedback.ts                                         3
 apps/engine/src/api/operations/files-representation.ts                             2
 apps/engine/src/api/operations/files.ts                                            5
 apps/engine/src/api/operations/hono.ts                                             7
@@ -52,8 +51,8 @@ apps/engine/src/api/operations/identity-users.ts                                
 apps/engine/src/api/operations/identity-workspace.ts                               5
 apps/engine/src/api/operations/index.ts                                            4
 apps/engine/src/api/operations/intake-files.ts                                     4
-apps/engine/src/api/operations/intake-proposals.ts                                 8
-apps/engine/src/api/operations/intake.ts                                           12
+apps/engine/src/api/operations/intake-proposals.ts                                 7
+apps/engine/src/api/operations/intake.ts                                           11
 apps/engine/src/api/operations/knowledge-content.ts                                7
 apps/engine/src/api/operations/knowledge-ingest.ts                                 6
 apps/engine/src/api/operations/knowledge-source-tools.ts                           3
@@ -79,7 +78,7 @@ apps/engine/src/api/operations/secret-approval.ts                               
 apps/engine/src/api/operations/self-healing.ts                                     2
 apps/engine/src/api/operations/settings-write.ts                                   3
 apps/engine/src/api/operations/settings.ts                                         3
-apps/engine/src/api/operations/skill-candidates.ts                                 5
+apps/engine/src/api/operations/skill-candidates.ts                                 4
 apps/engine/src/api/operations/skills.ts                                           4
 apps/engine/src/api/operations/spend-limit.ts                                      9
 apps/engine/src/api/operations/stats-llm.ts                                        6
@@ -90,7 +89,6 @@ apps/engine/src/api/operations/subscription-deliveries.ts                       
 apps/engine/src/api/operations/subscriptions.ts                                    4
 apps/engine/src/api/operations/task-grants.ts                                      3
 apps/engine/src/api/operations/task-runs.ts                                        5
-apps/engine/src/api/operations/task-usage.ts                                       3
 apps/engine/src/api/operations/tasks.ts                                            9
 apps/engine/src/api/operations/tool.ts                                             1
 apps/engine/src/api/operations/vault.ts                                            2
@@ -102,7 +100,7 @@ apps/engine/src/api/operations/workflow-automation-readiness.ts                 
 apps/engine/src/api/operations/workflow-drafts.ts                                  4
 apps/engine/src/api/operations/workflow-input-schema.ts                            2
 apps/engine/src/api/operations/workflow-representation.ts                          5
-apps/engine/src/api/operations/workflow-schedules.ts                               6
+apps/engine/src/api/operations/workflow-schedules.ts                               5
 apps/engine/src/api/operations/workflows.ts                                        9
 apps/engine/src/api/operations/workspace-ai-access.ts                              15
 apps/engine/src/api/stats/bucket-window.ts                                         2
@@ -155,7 +153,7 @@ apps/engine/src/auth/scheduled/mcp-oauth-cleanup-runner.ts                      
 apps/engine/src/chat/adapter.ts                                                    1
 apps/engine/src/chat/dedup.ts                                                      1
 apps/engine/src/chat/dispatcher-types.ts                                           1
-apps/engine/src/chat/dispatcher.ts                                                 15
+apps/engine/src/chat/dispatcher.ts                                                 13
 apps/engine/src/chat/dm-autoregister.ts                                            4
 apps/engine/src/chat/elicit-routing.ts                                             7
 apps/engine/src/chat/google/adapter.ts                                             2
@@ -175,7 +173,7 @@ apps/engine/src/composition/http.ts                                             
 apps/engine/src/composition/scheduler.ts                                           4
 apps/engine/src/composition/shutdown.ts                                            8
 apps/engine/src/composition/worker.ts                                              21
-apps/engine/src/config/loader.ts                                                   12
+apps/engine/src/config/loader.ts                                                   8
 apps/engine/src/config/non-removable-scopes.ts                                     1
 apps/engine/src/connectors/circuit-breaker.ts                                      2
 apps/engine/src/connectors/config-schemas.ts                                       2
@@ -199,7 +197,7 @@ apps/engine/src/connectors/drivers/http/probe.ts                                
 apps/engine/src/connectors/drivers/http/types.ts                                   2
 apps/engine/src/connectors/drivers/index.ts                                        3
 apps/engine/src/connectors/drivers/local.ts                                        4
-apps/engine/src/connectors/drivers/mcp.ts                                          8
+apps/engine/src/connectors/drivers/mcp.ts                                          7
 apps/engine/src/connectors/drivers/postgres.ts                                     2
 apps/engine/src/connectors/drivers/probe-diagnostics.ts                            1
 apps/engine/src/connectors/drivers/s3-bound-list.ts                                1
@@ -262,7 +260,6 @@ apps/engine/src/conversations/citations.ts                                      
 apps/engine/src/conversations/confirmation.ts                                      13
 apps/engine/src/conversations/connector-draft.ts                                   4
 apps/engine/src/conversations/connector-template-intelligence.ts                   4
-apps/engine/src/conversations/connector-template-vector.ts                         4
 apps/engine/src/conversations/core/auto-persist.ts                                 1
 apps/engine/src/conversations/core/device-tools/palette.ts                         1
 apps/engine/src/conversations/core/device-tools/result.ts                          2
@@ -283,7 +280,7 @@ apps/engine/src/conversations/draft.ts                                          
 apps/engine/src/conversations/dry-run-repair.ts                                    4
 apps/engine/src/conversations/elicitation-channel.ts                               3
 apps/engine/src/conversations/elicitation-expiry.ts                                5
-apps/engine/src/conversations/elicitations.ts                                      10
+apps/engine/src/conversations/elicitations.ts                                      8
 apps/engine/src/conversations/endpoint-grounding.ts                                1
 apps/engine/src/conversations/excerpt.ts                                           1
 apps/engine/src/conversations/execution-suppression.ts                             2
@@ -304,11 +301,11 @@ apps/engine/src/conversations/instruction-cover/job.ts                          
 apps/engine/src/conversations/instruction-cover/policy.ts                          1
 apps/engine/src/conversations/instruction-cover/session.ts                         1
 apps/engine/src/conversations/js-transform-eval.ts                                 3
-apps/engine/src/conversations/live-test-continuation.ts                            6
+apps/engine/src/conversations/live-test-continuation.ts                            5
 apps/engine/src/conversations/local-confirmation.ts                                10
 apps/engine/src/conversations/loop/attempt-route.ts                                1
 apps/engine/src/conversations/loop/attempt.ts                                      12
-apps/engine/src/conversations/loop/attempts.ts                                     2
+apps/engine/src/conversations/loop/attempts.ts                                     1
 apps/engine/src/conversations/loop/authoring-context-block.ts                      3
 apps/engine/src/conversations/loop/closing.ts                                      2
 apps/engine/src/conversations/loop/enumeration-coverage.ts                         3
@@ -318,7 +315,7 @@ apps/engine/src/conversations/loop/model-resolver.ts                            
 apps/engine/src/conversations/loop/outcome.ts                                      1
 apps/engine/src/conversations/loop/palette.ts                                      1
 apps/engine/src/conversations/loop/preflight.ts                                    5
-apps/engine/src/conversations/loop/prepare.ts                                      6
+apps/engine/src/conversations/loop/prepare.ts                                      5
 apps/engine/src/conversations/loop/prompt.ts                                       4
 apps/engine/src/conversations/loop/review.ts                                       2
 apps/engine/src/conversations/loop/shared.ts                                       1
@@ -354,7 +351,7 @@ apps/engine/src/conversations/persistence/draft-credential-cache.ts             
 apps/engine/src/conversations/persistence/draft-diff.ts                            4
 apps/engine/src/conversations/persistence/index.ts                                 12
 apps/engine/src/conversations/persistence/persist-authoring-workflow-draft.ts      3
-apps/engine/src/conversations/persistence/persist-credential.ts                    4
+apps/engine/src/conversations/persistence/persist-credential.ts                    2
 apps/engine/src/conversations/persistence/save-connector.ts                        12
 apps/engine/src/conversations/persistence/save-workflow-approval.ts                2
 apps/engine/src/conversations/playbook-evidence.ts                                 6
@@ -370,7 +367,7 @@ apps/engine/src/conversations/scheduled/conversation-title-runner.ts            
 apps/engine/src/conversations/scheduled/elicitation-expiry-runner.ts               1
 apps/engine/src/conversations/scope-drift.ts                                       1
 apps/engine/src/conversations/scope-facts.ts                                       3
-apps/engine/src/conversations/service/answer-elicitation.ts                        4
+apps/engine/src/conversations/service/answer-elicitation.ts                        3
 apps/engine/src/conversations/service/append.ts                                    9
 apps/engine/src/conversations/service/compact.ts                                   10
 apps/engine/src/conversations/service/create.ts                                    19
@@ -387,7 +384,6 @@ apps/engine/src/conversations/service/task-run-check.ts                         
 apps/engine/src/conversations/service/task-run-errors.ts                           1
 apps/engine/src/conversations/service/task-run-marker.ts                           1
 apps/engine/src/conversations/service/task-run-questions.ts                        2
-apps/engine/src/conversations/service/task-run-read.ts                             3
 apps/engine/src/conversations/service/tool-state.ts                                2
 apps/engine/src/conversations/skill-autoload.ts                                    3
 apps/engine/src/conversations/source-faithful.ts                                   4
@@ -409,12 +405,12 @@ apps/engine/src/conversations/tools/audit-actor.ts                              
 apps/engine/src/conversations/tools/authenticate-oauth.ts                          9
 apps/engine/src/conversations/tools/author-build-warnings.ts                       6
 apps/engine/src/conversations/tools/authoring-palette.ts                           1
-apps/engine/src/conversations/tools/call-connector.ts                              13
+apps/engine/src/conversations/tools/call-connector.ts                              11
 apps/engine/src/conversations/tools/cannot-help.ts                                 2
 apps/engine/src/conversations/tools/connector-reuse.ts                             2
 apps/engine/src/conversations/tools/device-tools/index.ts                          3
 apps/engine/src/conversations/tools/device-tools/port.ts                           2
-apps/engine/src/conversations/tools/device-tools/run.ts                            6
+apps/engine/src/conversations/tools/device-tools/run.ts                            5
 apps/engine/src/conversations/tools/diagnose-latest-execution.ts                   2
 apps/engine/src/conversations/tools/direct-connector-guard.ts                      3
 apps/engine/src/conversations/tools/discover-connector-endpoints.ts                6
@@ -447,7 +443,7 @@ apps/engine/src/conversations/tools/engine-api/workflows.ts                     
 apps/engine/src/conversations/tools/engine-api/writes/analyze-knowledge-source.ts  2
 apps/engine/src/conversations/tools/engine-api/writes/candidates.ts                3
 apps/engine/src/conversations/tools/engine-api/writes/create-api-key.ts            1
-apps/engine/src/conversations/tools/engine-api/writes/create-knowledge-source.ts   4
+apps/engine/src/conversations/tools/engine-api/writes/create-knowledge-source.ts   3
 apps/engine/src/conversations/tools/engine-api/writes/delete-skill.ts              2
 apps/engine/src/conversations/tools/engine-api/writes/repair-loop-history.ts       1
 apps/engine/src/conversations/tools/engine-api/writes/rerun-execution.ts           3
@@ -492,7 +488,7 @@ apps/engine/src/conversations/tools/placeholder-destination-gate.ts             
 apps/engine/src/conversations/tools/prepare-service-package-workflow.ts            7
 apps/engine/src/conversations/tools/preview-attachment.ts                          5
 apps/engine/src/conversations/tools/probe-connector-draft.ts                       11
-apps/engine/src/conversations/tools/probe-connector.ts                             13
+apps/engine/src/conversations/tools/probe-connector.ts                             11
 apps/engine/src/conversations/tools/probe-draft-secrets.ts                         4
 apps/engine/src/conversations/tools/probe-shape.ts                                 1
 apps/engine/src/conversations/tools/probed-connectors.ts                           2
@@ -528,7 +524,7 @@ apps/engine/src/conversations/tools/sdk-wrap/task-run-guard.ts                  
 apps/engine/src/conversations/tools/search-docs.ts                                 1
 apps/engine/src/conversations/tools/sensitive-dry-run.ts                           6
 apps/engine/src/conversations/tools/sensitive-schema-preview.ts                    1
-apps/engine/src/conversations/tools/start-connector-from-description.ts            9
+apps/engine/src/conversations/tools/start-connector-from-description.ts            8
 apps/engine/src/conversations/tools/start-connector-from-template.ts               4
 apps/engine/src/conversations/tools/start-workflow-from-recipe.ts                  2
 apps/engine/src/conversations/tools/step-results.ts                                2
@@ -539,7 +535,7 @@ apps/engine/src/conversations/tools/test-rbac-expression.ts                     
 apps/engine/src/conversations/tools/tool-actor.ts                                  1
 apps/engine/src/conversations/tools/transform-authoring-gate.ts                    2
 apps/engine/src/conversations/tools/unverified-boundaries.ts                       1
-apps/engine/src/conversations/tools/update-connector-draft.ts                      5
+apps/engine/src/conversations/tools/update-connector-draft.ts                      4
 apps/engine/src/conversations/tools/usage-guidance.ts                              6
 apps/engine/src/conversations/tools/validate-connector-draft.ts                    1
 apps/engine/src/conversations/tools/workflow-file-input.ts                         3
@@ -623,7 +619,7 @@ apps/engine/src/execution/caller-context.ts                                     
 apps/engine/src/execution/caller-summary.ts                                        1
 apps/engine/src/execution/clock.ts                                                 1
 apps/engine/src/execution/connector-availability.ts                                3
-apps/engine/src/execution/control-service.ts                                       7
+apps/engine/src/execution/control-service.ts                                       6
 apps/engine/src/execution/core/classify.ts                                         2
 apps/engine/src/execution/credential-snapshots.ts                                  2
 apps/engine/src/execution/engine.ts                                                11
@@ -643,7 +639,7 @@ apps/engine/src/execution/prepared-workflow-references.ts                       
 apps/engine/src/execution/product-status.ts                                        8
 apps/engine/src/execution/read-service.ts                                          3
 apps/engine/src/execution/recorded-url.ts                                          1
-apps/engine/src/execution/recovery.ts                                              6
+apps/engine/src/execution/recovery.ts                                              5
 apps/engine/src/execution/resolve-definition.ts                                    5
 apps/engine/src/execution/response-filter.ts                                       2
 apps/engine/src/execution/result-markdown.ts                                       1
@@ -664,12 +660,12 @@ apps/engine/src/execution/step-runner.ts                                        
 apps/engine/src/execution/steps/branch.ts                                          2
 apps/engine/src/execution/steps/parallel.ts                                        1
 apps/engine/src/execution/steps/request/circuit-evidence.ts                        1
-apps/engine/src/execution/steps/request/dispatch.ts                                8
+apps/engine/src/execution/steps/request/dispatch.ts                                7
 apps/engine/src/execution/steps/request/drivers/context.ts                         12
 apps/engine/src/execution/steps/request/drivers/graphql.ts                         3
 apps/engine/src/execution/steps/request/drivers/http-exchange.ts                   5
 apps/engine/src/execution/steps/request/drivers/http-pages.ts                      2
-apps/engine/src/execution/steps/request/drivers/http-single.ts                     9
+apps/engine/src/execution/steps/request/drivers/http-single.ts                     4
 apps/engine/src/execution/steps/request/drivers/http.ts                            10
 apps/engine/src/execution/steps/request/drivers/local.ts                           9
 apps/engine/src/execution/steps/request/drivers/mcp.ts                             6
@@ -698,7 +694,7 @@ apps/engine/src/execution/wait-reaper.ts                                        
 apps/engine/src/execution/workflow-permission.ts                                   3
 apps/engine/src/execution/workflow-run-admission.ts                                7
 apps/engine/src/feedback/core/redaction.ts                                         1
-apps/engine/src/feedback/service.ts                                                9
+apps/engine/src/feedback/service.ts                                                7
 apps/engine/src/files/composer-tray.ts                                             2
 apps/engine/src/files/dedup-counter.ts                                             2
 apps/engine/src/files/hosted-quota.ts                                              4
@@ -727,7 +723,7 @@ apps/engine/src/http/middleware/auth.ts                                         
 apps/engine/src/http/middleware/browser-csrf.ts                                    1
 apps/engine/src/http/middleware/browser-tenant.ts                                  2
 apps/engine/src/http/middleware/cockpit-installation.ts                            2
-apps/engine/src/http/middleware/error.ts                                           16
+apps/engine/src/http/middleware/error.ts                                           14
 apps/engine/src/http/middleware/hosted-rate-limit.ts                               3
 apps/engine/src/http/middleware/policy.ts                                          4
 apps/engine/src/http/middleware/require-permission.ts                              6
@@ -757,8 +753,7 @@ apps/engine/src/http/routes/connector-templates/index.ts                        
 apps/engine/src/http/routes/connectors/authoring.ts                                4
 apps/engine/src/http/routes/connectors/collection.ts                               2
 apps/engine/src/http/routes/connectors/credentials-setup.ts                        2
-apps/engine/src/http/routes/connectors/index.ts                                    4
-apps/engine/src/http/routes/connectors/mcp.ts                                      6
+apps/engine/src/http/routes/connectors/mcp.ts                                      5
 apps/engine/src/http/routes/connectors/oauth.ts                                    5
 apps/engine/src/http/routes/connectors/promotion.ts                                2
 apps/engine/src/http/routes/connectors/runtime.ts                                  2
@@ -771,7 +766,7 @@ apps/engine/src/http/routes/conversations/elicitations.ts                       
 apps/engine/src/http/routes/conversations/index.ts                                 1
 apps/engine/src/http/routes/conversations/lifecycle.ts                             3
 apps/engine/src/http/routes/conversations/messages.ts                              4
-apps/engine/src/http/routes/conversations/schemas.ts                               3
+apps/engine/src/http/routes/conversations/schemas.ts                               1
 apps/engine/src/http/routes/conversations/stream.ts                                4
 apps/engine/src/http/routes/conversations/suggest-next-feedback.ts                 3
 apps/engine/src/http/routes/conversations/tool-policies.ts                         4
@@ -804,7 +799,7 @@ apps/engine/src/http/routes/hosted-work.ts                                      
 apps/engine/src/http/routes/identity/api-keys.ts                                   2
 apps/engine/src/http/routes/identity/cli-session.ts                                2
 apps/engine/src/http/routes/identity/cockpit.ts                                    2
-apps/engine/src/http/routes/identity/desktop-login.ts                              2
+apps/engine/src/http/routes/identity/desktop-login.ts                              1
 apps/engine/src/http/routes/identity/invites.ts                                    7
 apps/engine/src/http/routes/identity/local-workspace.ts                            1
 apps/engine/src/http/routes/identity/login.ts                                      3
@@ -892,7 +887,7 @@ apps/engine/src/identity/identity-proof.ts                                      
 apps/engine/src/identity/last-admin.ts                                             2
 apps/engine/src/identity/local-model-probe.ts                                      2
 apps/engine/src/identity/local-session.ts                                          7
-apps/engine/src/identity/local-workspace-ops.ts                                    8
+apps/engine/src/identity/local-workspace-ops.ts                                    7
 apps/engine/src/identity/local-workspace.ts                                        2
 apps/engine/src/identity/membership-invite.ts                                      3
 apps/engine/src/identity/notification-pause-store.ts                               3
@@ -901,7 +896,7 @@ apps/engine/src/identity/oauth-connections.ts                                   
 apps/engine/src/identity/owned-tenant.ts                                           2
 apps/engine/src/identity/portability/apply.ts                                      18
 apps/engine/src/identity/portability/archive-read.ts                               2
-apps/engine/src/identity/portability/collect.ts                                    14
+apps/engine/src/identity/portability/collect.ts                                    13
 apps/engine/src/identity/portability/export.ts                                     5
 apps/engine/src/identity/portability/plan.ts                                       2
 apps/engine/src/identity/portability/redact.ts                                     2
@@ -925,7 +920,7 @@ apps/engine/src/identity/tenant-lookup.ts                                       
 apps/engine/src/identity/tenant-status.ts                                          2
 apps/engine/src/identity/user-role.ts                                              3
 apps/engine/src/identity/workspace-seeds.ts                                        4
-apps/engine/src/identity/workspace-settings.ts                                     3
+apps/engine/src/identity/workspace-settings.ts                                     2
 apps/engine/src/index.ts                                                           1
 apps/engine/src/knowledge/budgets.ts                                               2
 apps/engine/src/knowledge/bundle-service.ts                                        4
@@ -939,7 +934,7 @@ apps/engine/src/knowledge/discovery-candidates.ts                               
 apps/engine/src/knowledge/errors.ts                                                1
 apps/engine/src/knowledge/file-persist.ts                                          12
 apps/engine/src/knowledge/intake-digest.ts                                         1
-apps/engine/src/knowledge/intake-rows.ts                                           6
+apps/engine/src/knowledge/intake-rows.ts                                           4
 apps/engine/src/knowledge/intake-session.ts                                        7
 apps/engine/src/knowledge/intake-summary.ts                                        4
 apps/engine/src/knowledge/intake-targets.ts                                        11
@@ -958,9 +953,9 @@ apps/engine/src/knowledge/versions.ts                                           
 apps/engine/src/knowledge/view.ts                                                  2
 apps/engine/src/llm/accounting/accountant.ts                                       3
 apps/engine/src/llm/accounting/actor.ts                                            2
-apps/engine/src/llm/accounting/budget.ts                                           2
+apps/engine/src/llm/accounting/budget.ts                                           1
 apps/engine/src/llm/accounting/count.ts                                            1
-apps/engine/src/llm/accounting/enforce.ts                                          2
+apps/engine/src/llm/accounting/enforce.ts                                          1
 apps/engine/src/llm/accounting/spend-settings.ts                                   7
 apps/engine/src/llm/accounting/spend.ts                                            4
 apps/engine/src/llm/catalog-describe.ts                                            3
@@ -988,7 +983,7 @@ apps/engine/src/llm/runtime/context-assembler/skill-picker.ts                   
 apps/engine/src/llm/runtime/conversation-budget-report.ts                          1
 apps/engine/src/llm/runtime/file-context.ts                                        6
 apps/engine/src/llm/runtime/invoke.ts                                              9
-apps/engine/src/llm/runtime/model-init.ts                                          2
+apps/engine/src/llm/runtime/model-init.ts                                          1
 apps/engine/src/llm/runtime/operator-key-guard.ts                                  4
 apps/engine/src/llm/runtime/repair-tool-call.ts                                    3
 apps/engine/src/llm/runtime/step-router.ts                                         2
@@ -1236,7 +1231,6 @@ apps/engine/src/stats/aggregate-llm.ts                                          
 apps/engine/src/stats/aggregate-quality.ts                                         1
 apps/engine/src/stats/aggregate-usage.ts                                           1
 apps/engine/src/stats/bucket-fill.ts                                               1
-apps/engine/src/stats/llm-cost.ts                                                  2
 apps/engine/src/stats/llm-labels.ts                                                2
 apps/engine/src/stats/retention-horizon.ts                                         1
 apps/engine/src/stats/usage-events.ts                                              5
@@ -1266,7 +1260,6 @@ apps/engine/src/tasks/service/shared.ts                                         
 apps/engine/src/tasks/service/tasks.ts                                             10
 apps/engine/src/tasks/trace.ts                                                     1
 apps/engine/src/tasks/types.ts                                                     2
-apps/engine/src/tasks/usage.ts                                                     2
 apps/engine/src/tools/approval-owner.ts                                            2
 apps/engine/src/tools/approval-portal.ts                                           5
 apps/engine/src/tools/approval-requester.ts                                        4
@@ -1283,7 +1276,7 @@ apps/engine/src/tools/truncate.ts                                               
 apps/engine/src/tools/types.ts                                                     1
 apps/engine/src/update-state.ts                                                    1
 apps/engine/src/utils/sample-object.ts                                             1
-apps/engine/src/vault/service.ts                                                   10
+apps/engine/src/vault/service.ts                                                   7
 apps/engine/src/webhooks/events/catalog.ts                                         2
 apps/engine/src/webhooks/events/outbox.ts                                          4
 apps/engine/src/webhooks/events/schedule-events.ts                                 2
@@ -1330,7 +1323,7 @@ apps/engine/src/workflows/device-binding.ts                                     
 apps/engine/src/workflows/draft-schemas.ts                                         1
 apps/engine/src/workflows/drafts.ts                                                9
 apps/engine/src/workflows/effect-resolution.ts                                     7
-apps/engine/src/workflows/execution-authorities.ts                                 11
+apps/engine/src/workflows/execution-authorities.ts                                 10
 apps/engine/src/workflows/execution-environment.ts                                 4
 apps/engine/src/workflows/gate-diagnosis.ts                                        2
 apps/engine/src/workflows/header-policy.ts                                         1
@@ -1357,7 +1350,7 @@ apps/engine/src/workflows/reference-validator.ts                                
 apps/engine/src/workflows/report-delivery-boundary.ts                              2
 apps/engine/src/workflows/report-delivery-lint.ts                                  1
 apps/engine/src/workflows/report-delivery-proposal.ts                              2
-apps/engine/src/workflows/request-boundary.ts                                      3
+apps/engine/src/workflows/request-boundary.ts                                      2
 apps/engine/src/workflows/review-manifest.ts                                       3
 apps/engine/src/workflows/review-triggers.ts                                       2
 apps/engine/src/workflows/runtime-annotation.ts                                    1

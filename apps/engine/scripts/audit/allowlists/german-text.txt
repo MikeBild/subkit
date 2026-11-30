@@ -116,7 +116,6 @@ apps/cockpit/src/features/overview/model/overview-model.review.test.ts          
 apps/cockpit/src/features/overview/model/overview-model.spend.test.ts                         2
 apps/cockpit/src/features/overview/model/overview-model.tasks.test.ts                         12
 apps/cockpit/src/features/overview/model/overview-model.test.ts                               29
-apps/cockpit/src/features/overview/model/overview-start-steps.test.ts                         2
 apps/cockpit/src/features/pwa/install-guide.test.ts                                           2
 apps/cockpit/src/features/pwa/ui/installation-dialogs.test.ts                                 6
 apps/cockpit/src/features/pwa/worker-notify.test.ts                                           6
@@ -137,7 +136,7 @@ apps/cockpit/src/features/settings/ui/settings-guided.test.tsx                  
 apps/cockpit/src/features/settings/ui/settings-local-devices.test.tsx                         6
 apps/cockpit/src/features/settings/ui/settings-packages.test.tsx                              8
 apps/cockpit/src/features/settings/ui/settings-rules.test.tsx                                 8
-apps/cockpit/src/features/settings/ui/settings-workspace-ai.test.tsx                          6
+apps/cockpit/src/features/settings/ui/settings-workspace-ai.test.tsx                          5
 apps/cockpit/src/features/setup/model/setup-model.test.ts                                     6
 apps/cockpit/src/features/setup/model/welcome-model.test.ts                                   7
 apps/cockpit/src/features/setup/setup-question.test.tsx                                       1
@@ -173,8 +172,8 @@ apps/cockpit/src/lib/tool-presentation.test.ts                                  
 apps/cockpit/src/lib/usage-breakdown-model.test.ts                                            2
 apps/cockpit/src/pages/catalog-detail-contract.test.tsx                                       1
 apps/cockpit/src/pages/docs.test.tsx                                                          7
-apps/cockpit/src/pages/onboarding-pages.test.tsx                                              15
-apps/cockpit/src/pages/settings-personal.pages.test.tsx                                       14
+apps/cockpit/src/pages/onboarding-pages.test.tsx                                              10
+apps/cockpit/src/pages/settings-personal.pages.test.tsx                                       13
 apps/cockpit/src/pages/settings-secret-entry.test.tsx                                         1
 apps/cockpit/src/pages/settings.pages.test.tsx                                                15
 apps/cockpit/src/pages/settings.test.tsx                                                      6
@@ -330,8 +329,7 @@ apps/engine/src/http/routes/identity/tests/last-admin.int.test.ts               
 apps/engine/src/http/routes/identity/tests/users-paging.int.test.ts                           4
 apps/engine/src/http/routes/notifications/rules.test.ts                                       2
 apps/engine/src/http/routes/oauth/ui.test.ts                                                  11
-apps/engine/src/http/routes/oauth/ui.ts                                                       28
-apps/engine/src/http/routes/tool-approval-copy.ts                                             38
+apps/engine/src/http/routes/oauth/ui.ts                                                       25
 apps/engine/src/http/routes/tool-approvals.decide.test.ts                                     2
 apps/engine/src/http/routes/tool-approvals.ts                                                 2
 apps/engine/src/http/tests/agent-briefing-fixtures.ts                                         2
@@ -356,7 +354,7 @@ apps/engine/src/mcp/tests/surface-parity.test.ts                                
 apps/engine/src/mcp/tests/turn-projection.test.ts                                             1
 apps/engine/src/operator/cockpit-links.test.ts                                                1
 apps/engine/src/queue/handlers/task-run-turn.limit.test.ts                                    1
-apps/engine/src/queue/handlers/task-run-turn.loop.test.ts                                     2
+apps/engine/src/queue/handlers/task-run-turn.loop.test.ts                                     1
 apps/engine/src/queue/handlers/task-run-turn.result.test.ts                                   1
 apps/engine/src/sandboxes/quickjs/stdlib/helpers.manifest.json                                2
 apps/engine/src/sandboxes/quickjs/stdlib/helpers/core.js                                      1
@@ -438,4 +436,3 @@ packages/ui/src/test/error-notice.test.tsx                                      
 packages/ui/src/test/markdown.test.ts                                                         2
 packages/ui/src/test/tool-approval-card.test.tsx                                              6
 scripts/__tests__/check-docs.test.ts                                                          12
-scripts/lib/docs-source.test.ts                                                               1

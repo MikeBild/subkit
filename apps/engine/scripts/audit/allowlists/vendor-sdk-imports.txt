@@ -99,7 +99,6 @@ apps/engine/src/conversations/fast-path/catalog.ts                              
 apps/engine/src/conversations/fast-path/resume.ts                               1
 apps/engine/src/conversations/instruction-cover/evidence.ts                     1
 apps/engine/src/conversations/instruction-cover/gate.ts                         1
-apps/engine/src/conversations/live-test-continuation.ts                         1
 apps/engine/src/conversations/local-confirmation.ts                             1
 apps/engine/src/conversations/loop/attempt.ts                                   1
 apps/engine/src/conversations/loop/index.ts                                     1
@@ -298,14 +297,13 @@ apps/engine/src/llm/substitution/resolver.ts                                    
 apps/engine/src/mcp/capabilities/completion.ts                                  1
 apps/engine/src/mcp/capabilities/offloaded-resource.ts                          1
 apps/engine/src/mcp/capabilities/prompts.ts                                     2
-apps/engine/src/mcp/capabilities/resources.ts                                   2
+apps/engine/src/mcp/capabilities/resources.ts                                   1
 apps/engine/src/mcp/capabilities/run-workflow-async-ack.ts                      1
 apps/engine/src/mcp/capabilities/tools-helpers.ts                               1
 apps/engine/src/mcp/capabilities/tools.ts                                       2
 apps/engine/src/mcp/client/oauth-provider.ts                                    1
 apps/engine/src/mcp/client/registry.ts                                          1
 apps/engine/src/mcp/client/schema-drift.ts                                      1
-apps/engine/src/mcp/json-schema.ts                                              1
 apps/engine/src/mcp/tasks/store.ts                                              1
 apps/engine/src/mcp/tasks/task-store.ts                                         1
 apps/engine/src/notifications/admin/channels.ts                                 1
