@@ -247,7 +247,7 @@ Only after that review and replacement, start the application and check its heal
 
 ```bash
 docker compose up -d --wait
-curl -fsS http://localhost:3000/health
+docker compose exec engine curl -fsS http://127.0.0.1:3000/ready
 ```
 
 Keep the PostgreSQL 18 volume and the protected dumps until the upgraded installation has been accepted; encrypt the backup at rest when your backup location does not already do so. There is no safe schema downgrade; reverting means restoring the saved PostgreSQL 18 Compose configuration and using the untouched PostgreSQL 18 volume.

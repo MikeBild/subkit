@@ -248,7 +248,7 @@ Starte die Anwendung erst nach dieser Prüfung und dem Austausch der Dateien und
 
 ```bash
 docker compose up -d --wait
-curl -fsS http://localhost:3000/health
+docker compose exec engine curl -fsS http://127.0.0.1:3000/ready
 ```
 
 Behalte das PostgreSQL-18-Volume und die geschützten Dumps, bis die aktualisierte Installation abgenommen ist; verschlüssele das Backup im Ruhezustand, wenn dein Backup-Ziel dies nicht bereits übernimmt. Es gibt keinen sicheren Schema-Downgrade; für eine Rückkehr brauchst du die gesicherte PostgreSQL-18-Compose-Konfiguration und das unveränderte PostgreSQL-18-Volume.
