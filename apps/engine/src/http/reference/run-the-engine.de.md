@@ -131,8 +131,9 @@ es und liefere die Browser-Lizenzen mit. Dieser Weg ist nicht Teil der Release-P
 
 ### Lokale Dienste aus dem Container
 
-Im Container ist `localhost` die Engine selbst. Einen Dienst auf deinem Server, etwa einen
-lokalen MCP-Server, erreichst du über `http://host.docker.internal:8931`. Die
+Im Container ist `localhost` die Engine selbst. Bei einem Dienst auf deinem Server, etwa
+einem lokalen MCP-Server, ersetzt du in seiner Adresse nur `localhost` durch
+`host.docker.internal`; Schema, Port, Pfad und Query bleiben erhalten. Die
 `docker-compose.yml` leitet `host.docker.internal` über `extra_hosts` auf deinen Server.
 Unter Linux muss der Dienst dafür an `0.0.0.0` oder an der Docker-Bridge lauschen, nicht nur
 an `127.0.0.1`.

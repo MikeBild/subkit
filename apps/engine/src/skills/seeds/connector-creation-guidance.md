@@ -474,8 +474,10 @@ addresses, never placeholders: do not replace them and do not ask the user to
   for `http`/`graphql` and in `config.mcp.tls` for `mcp`. Both work only for
   local targets; tell the user that skip_verify accepts any certificate.
 - **Docker engine.** Inside the container `localhost` is the engine itself.
-  Use `http://host.docker.internal:8931`; on Linux the host service must
-  listen on the Docker bridge or `0.0.0.0`, not only on `127.0.0.1`.
+  Replace only `localhost` in the user’s server address with
+  `host.docker.internal`; preserve its scheme, port, path and query. On Linux
+  the host service must listen on the Docker bridge or `0.0.0.0`, not only on
+  `127.0.0.1`.
 - **Do not confuse the engine with an external target.** `${engine_url}/mcp`
   is SubKit's inbound MCP endpoint for an MCP *client* to call SubKit. It is
   not a recommended outbound connector target. If an operator offers the
@@ -519,8 +521,9 @@ variable name. Secret values never go into `env`.
   tell the user that an owner or admin must allow the command in the Cockpit.
 - **Where it runs.** stdio runs on SubKit Desktop (macOS) and on an engine
   started on the host. A Docker engine answers `mcp_stdio_unavailable_in_container`:
-  run the server on the host and connect over
-  `http://host.docker.internal:8931/mcp` instead. `mcp_stdio_disabled` means
+  run the server on the host and replace only `localhost` in its address with
+  `host.docker.internal`, preserving its scheme, port, path and query.
+  `mcp_stdio_disabled` means
   an admin switched local commands off (`connectors.mcp.stdio`).
 
 What you CAN do from here, once the connector exists:

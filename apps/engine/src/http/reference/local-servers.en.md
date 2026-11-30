@@ -19,7 +19,7 @@ SubKit can only reach a local service when the engine runs on the same computer.
 | --- | --- |
 | SubKit Desktop on macOS, local workspace | Yes, including stdio MCP servers |
 | Engine started directly on your computer (`bun`) | Yes; stdio MCP servers after you turn them on |
-| Engine in Docker on your computer | Yes, through `http://host.docker.internal:8931`; no stdio MCP servers |
+| Engine in Docker on your computer | Yes, through `host.docker.internal` with the same scheme, port and path as your server; no stdio MCP servers |
 | SubKit Cloud | No |
 | SubKit Desktop connected to SubKit Cloud | No, because the engine runs in the cloud |
 | SubKit Desktop on Windows | No, the local workspace is not available on Windows yet |
@@ -53,7 +53,7 @@ npx @playwright/mcp@latest --port 8931
 
 You can also ask in the chat: “Connect my MCP server on localhost:8931.” SubKit creates the same connector.
 
-For a server running on the Docker host, enter `http://host.docker.internal:8931/mcp`. For a neighboring container, enter its service URL, for example `https://<service-name>:3443/mcp`. Use the actual endpoint path, including `/` if the server listens at the root.
+For a server running on the Docker host, replace only `localhost` in its address with `host.docker.internal`; keep its scheme, port, path and query. For example, `https://localhost:3443/mcp?version=2` becomes `https://host.docker.internal:3443/mcp?version=2`. For a neighboring container, enter its service URL, for example `https://<service-name>:3443/mcp`. Use the actual endpoint path, including `/` if the server listens at the root.
 
 ### Sign-in
 
@@ -122,7 +122,7 @@ You do not need `egress.mode: permissive` for local services. That setting opens
 
 | What you see | Cause | What to do |
 | --- | --- | --- |
-| “Connection refused” with `localhost` while the engine runs in Docker | Inside the container, `localhost` is the engine itself. | Use `http://host.docker.internal:8931`. On Linux, the service must listen on `0.0.0.0` or on the Docker bridge, not only on `127.0.0.1`. |
+| “Connection refused” with `localhost` while the engine runs in Docker | Inside the container, `localhost` is the engine itself. | Replace only `localhost` with `host.docker.internal`; preserve the server’s scheme, port, path and query. On Linux, the service must listen on `0.0.0.0` or on the Docker bridge, not only on `127.0.0.1`. |
 | TLS or certificate error on `https://localhost` | SubKit does not know the local CA. | Add the CA as PEM to the connector (for `mkcert`: `rootCA.pem`). |
 | `mcp_local_command_unconfirmed` | Nobody has confirmed the command yet, or it changed after the confirmation. | Ask a person with `connectors:confirm_local_command` to confirm it. |
 | `mcp_stdio_unavailable_in_container` | The engine runs in a Docker container. | Run the server over `http` and connect it through `host.docker.internal`, or use SubKit Desktop or an engine on your computer. |
