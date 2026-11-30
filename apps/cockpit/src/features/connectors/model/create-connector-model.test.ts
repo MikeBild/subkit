@@ -118,7 +118,7 @@ describe("connector by hand: what it connects, then how SubKit signs in", () => 
     };
     expect(manualConnectorProblem(ok)).toBeNull();
     expect(manualConnectorProblem({ ...ok, slug: "" })).toBe("create.nameMissing");
-    expect(manualConnectorProblem({ ...ok, address: "http://api" })).toBe(
+    expect(manualConnectorProblem({ ...ok, address: "ftp://service.example.test" })).toBe(
       "create.connector.addressInvalid",
     );
     expect(manualConnectorProblem({ ...ok, oauth: { ...ok.oauth, issuer: "" } })).toBe(
@@ -224,10 +224,11 @@ describe("editing a connector's sign-in", () => {
     expect(connectorEditPlan(prior, draft).patch).toEqual({ name: "Billing v2" });
   });
 
-  test("a changed address must still be https", () => {
+  test("a changed address keeps an explicit HTTP scheme", () => {
     const prior = { ...PRIOR, address: "http://10.0.0.5:8080" };
-    const draft = draftOf({ address: "http://other.example" });
-    expect(connectorEditProblem(prior, draft, null)).toBe("create.connector.addressInvalid");
+    const draft = draftOf({ address: "http://my-service-name:3443/mcp" });
+    expect(connectorEditProblem(prior, draft, null)).toBeNull();
+    expect(connectorEditPlan(prior, draft).patch.base_url).toBe(draft.address);
   });
 
   test("a typed key replaces the stored one without touching the sign-in kind", () => {

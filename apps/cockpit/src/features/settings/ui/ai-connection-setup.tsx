@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
+import { SectionHeading } from "@/components/cockpit/patterns";
 import {
   AiProviderSetup,
   type AiProviderSetupInitial,
@@ -181,9 +182,12 @@ export function AiConnectionSetup() {
     <div className="grid gap-3" data-testid="settings-ai-connection-setup">
       {connections.data?.items.length ? (
         <section className="grid gap-2" aria-labelledby="settings-ai-existing-connections-title">
-          <h3 id="settings-ai-existing-connections-title" className="text-sm font-medium">
+          <SectionHeading
+            id="settings-ai-existing-connections-title"
+            className="text-sm font-medium"
+          >
             {t("settings.ai.connections.existing")}
-          </h3>
+          </SectionHeading>
           <ul
             className="overflow-hidden rounded-xl border p-1"
             data-testid="settings-ai-existing-connections"
