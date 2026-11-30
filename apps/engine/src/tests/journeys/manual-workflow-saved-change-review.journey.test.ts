@@ -17,6 +17,7 @@ import {
   sessions,
   workflows,
 } from "../../db/schema/index.ts";
+import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { databaseNow } from "../../test-helpers/database-clock.ts";
 import { saveWorkflowDraft } from "../../workflows/drafts.ts";
@@ -99,6 +100,11 @@ async function runsOf(id: string) {
 
 beforeAll(async () => {
   ctx = await createJourneyCtx("saved-change-review");
+  await writeSetupPreferences(
+    ctx.db,
+    { tenant_id: ctx.tenantId, user_id: ctx.userId },
+    { ask_before_writing: false },
+  );
   const saved = await saveWorkflowDraft(
     {
       tenant_id: ctx.tenantId,

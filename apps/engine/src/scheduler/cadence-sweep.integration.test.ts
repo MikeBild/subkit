@@ -72,7 +72,6 @@ test("actual public queue SDK receives every tenant across bounded pages and exc
     status: "suspended",
     created_at: now,
   });
-  // Measure the page limit independently of the walker's five-second visit window.
   const visitClock = spyOn(performance, "now").mockReturnValue(0);
   onTestFinished(() => visitClock.mockRestore());
   for (const expected of [64, 128, 131]) {

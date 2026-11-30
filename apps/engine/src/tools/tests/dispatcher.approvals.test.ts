@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { AuditAction, ToolDispatchPolicyDeniedMetadataSchema } from "../../audit/types.ts";
 import { runWorkflowTool } from "../../conversations/tools/engine-api/writes/run-workflow.ts";
 import type { ToolContext } from "../../conversations/tools/index.ts";
-import { tenants } from "../../db/schema/index.ts";
+import { tenants, users } from "../../db/schema/index.ts";
+import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
+import { builtinRoleId } from "../../rbac/roles.ts";
 import { grantApproval, hashToolArgs, requestApproval } from "../approval.ts";
 import { dispatchTool } from "../dispatcher.ts";
 import { buildRegistry, type ToolProvider } from "../registry.ts";
@@ -362,6 +364,20 @@ describe("tools/dispatcher — MCP confirmation + APPROVAL_APPROVED lifecycle (r
 });
 
 describe("tools/dispatcher — run_workflow canonicalization", () => {
+  beforeAll(async () => {
+    await testDb.db.insert(users).values({
+      id: PRINCIPAL.id,
+      tenant_id: PRINCIPAL.tenant_id,
+      email: "dispatcher-workflow@example.test",
+      role_id: await builtinRoleId(testDb.db, "admin"),
+    });
+    await writeSetupPreferences(
+      testDb.db,
+      { tenant_id: PRINCIPAL.tenant_id, user_id: PRINCIPAL.id },
+      { ask_before_writing: false },
+    );
+  });
+
   function runWorkflowStub(onExecute: (args: Record<string, unknown>) => void): ToolProvider {
     const descriptor: ToolDescriptor = {
       name: "run_workflow",

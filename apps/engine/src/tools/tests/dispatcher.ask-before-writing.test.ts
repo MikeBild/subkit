@@ -49,14 +49,15 @@ async function person(email: string) {
 }
 
 describe("tools/dispatcher — the person's ask-before-writing rule", () => {
-  test("a preparation write runs without a question when the person has no rule", async () => {
+  test("a preparation write asks by default when the person has no rule", async () => {
     const principal = await person("no-rule@test.local");
     const runs = { count: 0 };
     const envelope = await dispatchTool(
       { registry: registryCounting(runs), db: testDb.db, principal, mcpMode: "admin" },
       { surface: "mcp", name: preparation.name, args: {} },
     );
-    expect(envelope.status).not.toBe("needs_confirm");
+    expect(envelope.status).toBe("needs_confirm");
+    expect(runs.count).toBe(0);
   });
 
   test("the same write asks first once the person chose to ask before writing", async () => {

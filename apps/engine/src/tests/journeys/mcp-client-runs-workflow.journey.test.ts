@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx, journeyFetch } from "./setup.ts";
 
 let ctx: JourneyCtx;
@@ -118,6 +119,14 @@ describe("an MCP client finds, runs and follows a workflow, and an unapproved wr
   });
 
   test("run_workflow starts it and hands back the echo result", async () => {
+    const pending = await call("run_workflow", { workflow: "order-status" });
+    expect(pending.body).toMatchObject({ status: "needs_confirm", reason: "ask_before_writing" });
+    expect(hits).toHaveLength(0);
+    await writeSetupPreferences(
+      ctx.db,
+      { tenant_id: ctx.tenantId, user_id: ctx.userId },
+      { ask_before_writing: false },
+    );
     const ran = await call("run_workflow", { workflow: "order-status" });
     expect(ran.isError).toBe(false);
     expect(ran.body.status).toBe("succeeded");
