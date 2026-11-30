@@ -49,6 +49,9 @@ test("rules require explicit adoption of old connectors, stay within their tenan
     .returning();
   if (!connector) throw new Error("missing connector");
   const call = { connector_id: connector.id, method: "POST", path: "responses" };
+  const draft = { ...call, source: "workflow" as const, workflow_id: null };
+  expect((await resolveExternalPolicy(db, a.id, call))?.mode).toBe("ask");
+  expect(await resolveExternalPolicy(db, a.id, draft)).toBeNull();
   expect((await externalPolicyView(db, a.id)).legacy.map((r) => r.id)).toContain(connector.id);
   await db.insert(externalApprovalPolicies).values({
     tenant_id: a.id,
@@ -63,6 +66,7 @@ test("rules require explicit adoption of old connectors, stay within their tenan
     .where(eq(externalApprovalPolicies.tenant_id, a.id));
   const receipt = await resolveExternalPolicy(db, a.id, call);
   expect(receipt?.mode).toBe("allow");
+  expect((await resolveExternalPolicy(db, a.id, draft))?.mode).toBe("allow");
   if (!receipt) throw new Error("missing receipt");
   expect(await resolveExternalPolicy(db, b.id, call)).toBeNull();
   await expect(

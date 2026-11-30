@@ -10,6 +10,7 @@ import {
 import {
   conversationDrafts,
   conversations,
+  externalApprovalPolicies,
   workflows,
 } from "../../apps/engine/src/db/schema/index.ts";
 import { getMockProvider } from "../../apps/engine/src/llm/mock-provider.ts";
@@ -19,6 +20,11 @@ let env: E2EEnv;
 
 beforeAll(async () => {
   env = await boot("workflow-save-follow-up", { llm: "mock" });
+  await env.db.insert(externalApprovalPolicies).values({
+    tenant_id: env.tenantId,
+    revision: 1,
+    rules: [{ area: "workspace", connector_id: null, operation: null, mode: "allow" }],
+  });
 }, 90_000);
 
 afterAll(async () => {

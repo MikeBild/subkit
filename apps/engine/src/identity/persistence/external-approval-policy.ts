@@ -73,6 +73,7 @@ export async function readExternalPolicy(db: Executor, tenant: string) {
   });
 }
 export interface ExternalCall {
+  source?: "workflow";
   connector_id: string | null;
   method?: string;
   path?: string;
@@ -114,7 +115,9 @@ export function graphqlApprovalOperation(body: unknown) {
 
 export async function resolveExternalPolicy(db: Executor, tenant: string, call: ExternalCall) {
   const policy = await readExternalPolicy(db, tenant);
-  if (!policy.rules.length && (call.workflow_id || call.task_id || call.device_area)) return null;
+  const inWorkflow = call.source === "workflow" || !!call.workflow_id;
+  const direct = !inWorkflow && !call.task_id && !call.device_area;
+  if (!policy.rules.length && !direct) return null;
   const [connector] = call.connector_id
     ? await db
         .select({
@@ -135,7 +138,7 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
   if (
     call.connector_id
       ? !connector || (policy.revision > 0 && !participates(policy, connector))
-      : !call.device_area && (!call.workflow_id || !call.path)
+      : !call.device_area && (!inWorkflow || !call.path)
   )
     return null;
   if (call.workflow_id || call.task_id) {
@@ -173,7 +176,7 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
       : area === "postgres"
         ? operation !== "read"
         : area === "mcp" || (call.write ?? !["GET", "HEAD", "LIST"].includes(call.method ?? "GET"));
-  const implicitAsk = write && !call.workflow_id && !call.task_id && !call.device_area;
+  const implicitAsk = write && direct;
   const mode =
     effectiveRule(policy.rules, { area, connector_id: call.connector_id, operation }) ??
     (implicitAsk ? "ask" : null);
@@ -345,7 +348,7 @@ export async function workflowRequestNeedsApproval(
     principal?.auth_source?.kind === "task_run"
       ? principal.auth_source.task_id
       : (call.task_id ?? null);
-  const rule = await resolveExternalPolicy(db, tenant, { ...call, task_id });
+  const rule = await resolveExternalPolicy(db, tenant, { ...call, task_id, source: "workflow" });
   if (!rule) return false;
   if (rule.mode === "ask") return true;
   const writes = rule.write;

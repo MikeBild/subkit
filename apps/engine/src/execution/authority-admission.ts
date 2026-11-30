@@ -420,6 +420,7 @@ export async function assertExecutionAuthorityCurrent(
     const mcp = mcpDispatchSchema.safeParse(mcpDispatch);
     const source = execution.authorization_context?.source;
     const rule = await resolveExternalPolicy(db, tenant_id, {
+      source: "workflow",
       ...(admission?.driver_operation && { driver_operation: admission.driver_operation }),
       ...(admission?.request_method && { method: admission.request_method }),
       connector_id: admission?.external_connector_id ?? snapshot.connector_id ?? null,

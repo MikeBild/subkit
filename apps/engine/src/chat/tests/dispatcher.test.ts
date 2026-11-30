@@ -10,6 +10,7 @@ import {
   conversationToolCalls,
   executions,
   fileLinks,
+  userSetupPreferences,
   workflows as workflowsTable,
   workflowVersions,
 } from "../../db/schema/index.ts";
@@ -289,6 +290,28 @@ describe("chat dispatcher", () => {
     const out = await handleChatEvent({ db: ctx.testDb.db, adapter }, ev);
     expect(out.status).toBe("ok");
     expect(out.conversation_id).toBeTruthy();
+
+    expect(
+      await ctx.testDb.db.select().from(executions).where(eq(executions.workflow_id, wf.id)),
+    ).toHaveLength(0);
+    const [pending] = await ctx.testDb.db
+      .select()
+      .from(conversationToolCalls)
+      .where(eq(conversationToolCalls.conversation_id, out.conversation_id!));
+    expect(pending?.tool).toBe("run_workflow");
+    await ctx.testDb.db.insert(userSetupPreferences).values({
+      tenant_id: ctx.tenant_id,
+      user_id: ctx.user_id,
+      ask_before_writing: false,
+    });
+    const allowed = await handleChatEvent(
+      { db: ctx.testDb.db, adapter },
+      {
+        ...ev,
+        thread_id: "1700000001.000201",
+      },
+    );
+    expect(allowed.status).toBe("ok");
 
     const rows = await ctx.testDb.db
       .select()

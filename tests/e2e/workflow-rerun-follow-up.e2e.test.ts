@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import {
   conversations,
+  externalApprovalPolicies,
   workflows,
   workflowVersions,
 } from "../../apps/engine/src/db/schema/index.ts";
@@ -12,6 +13,11 @@ let env: E2EEnv;
 
 beforeAll(async () => {
   env = await boot("workflow-rerun-follow-up", { llm: "mock" });
+  await env.db.insert(externalApprovalPolicies).values({
+    tenant_id: env.tenantId,
+    revision: 1,
+    rules: [{ area: "workspace", connector_id: null, operation: null, mode: "allow" }],
+  });
 }, 90_000);
 
 afterAll(async () => {
