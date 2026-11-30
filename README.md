@@ -425,7 +425,7 @@ SubKit is in Preview. Everything for self-hosting, from the Compose file to SubK
 
 **Sign up for SubKit Cloud** in three steps, no invitation needed:
 
-1. Open [subkit-cloud.mikebild.dev](https://subkit-cloud.mikebild.dev) and select **Sign in with work account**.
+1. Open [subkit-cloud.mikebild.dev](https://subkit-cloud.mikebild.dev) and select **Sign in with an account**.
 2. Select **Create an account** and confirm your email address with the link you receive.
 3. Sign in, name your workspace and add the API key of your AI provider.
 

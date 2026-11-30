@@ -15,8 +15,8 @@ Du meldest dich im Browser an und arbeitest im Cockpit deines Arbeitsbereichs.
 
 ### Kurz und knapp
 
-1. Öffne `https://subkit-cloud.mikebild.dev` und wähle **Mit Firmenkonto anmelden**.
-2. Wähle bei Upraft Auth **Konto anlegen**, gib deine E-Mail-Adresse und ein Passwort ein und bestätige deine Adresse mit dem Link aus der E-Mail.
+1. Öffne `https://subkit-cloud.mikebild.dev` und wähle **Mit Konto anmelden**.
+2. Wähle beim Anmeldedienst **Konto anlegen**, gib deine E-Mail-Adresse und ein Passwort ein und bestätige deine Adresse mit dem Link aus der E-Mail.
 3. Melde dich mit deinem neuen Konto an.
 4. Gib deinen Namen, einen Namen für deinen Arbeitsbereich und deine Zeitzone an.
 5. Wähle deinen KI-Anbieter, gib deinen API-Schlüssel ein und wähle **Loslegen**.
@@ -26,7 +26,7 @@ Hat dich jemand in einen bestehenden Arbeitsbereich eingeladen? Dann öffne stat
 
 ### Was du brauchst
 
-- Ein Konto bei Upraft Auth, dem Anmeldedienst der Plattform, auf der SubKit Cloud läuft. Du legst es bei der ersten Anmeldung selbst an.
+- Ein Konto beim Anmeldedienst deines Arbeitsbereichs. Du legst es bei der ersten Anmeldung selbst an.
 - Einen Einladungslink zu einem bestehenden Arbeitsbereich oder einen API-Schlüssel deines KI-Anbieters, um einen eigenen Arbeitsbereich anzulegen.
 - Die Adresse `https://subkit-cloud.mikebild.dev`. Die Adresse führt dich direkt ins Cockpit.
 
@@ -41,7 +41,7 @@ SubKit verschickt keine E-Mail.
 
 1. Öffne den Einladungslink.
 2. Wähle **Anmelden und beitreten**.
-3. Melde dich bei Upraft Auth mit der E-Mail-Adresse an, für die die Einladung gilt.
+3. Melde dich beim Anmeldedienst mit der E-Mail-Adresse an, für die die Einladung gilt.
 4. Prüfe deinen Namen und wähle **Beitreten**.
 
 Der Link funktioniert nur einmal, nur für diese Adresse und bis zu dem Datum, das die Seite zeigt.
@@ -49,9 +49,9 @@ Funktioniert er nicht mehr, bitte die Person, die dich eingeladen hat, um einen 
 
 #### Einen eigenen Arbeitsbereich anlegen
 
-Hast du noch kein Konto, legst du es bei Upraft Auth an. Nach der ersten Anmeldung zeigt SubKit eine Willkommensseite.
+Hast du noch kein Konto, legst du es beim Anmeldedienst an. Nach der ersten Anmeldung zeigt SubKit eine Willkommensseite.
 
-1. Öffne `https://subkit-cloud.mikebild.dev` und wähle **Mit Firmenkonto anmelden**.
+1. Öffne `https://subkit-cloud.mikebild.dev` und wähle **Mit Konto anmelden**.
 2. Wähle **Konto anlegen**, gib deinen Namen, deine E-Mail-Adresse und ein Passwort mit mindestens 12 Zeichen ein und wähle **Konto anlegen**.
 3. Öffne den Link aus der E-Mail, um deine Adresse zu bestätigen, und melde dich dann an.
 4. Gib auf der Willkommensseite deinen Namen, einen Namen für deinen Arbeitsbereich und deine Zeitzone an.
@@ -61,8 +61,8 @@ Hast du noch kein Konto, legst du es bei Upraft Auth an. Nach der ersten Anmeldu
 ### Anmelden
 
 1. Öffne `https://subkit-cloud.mikebild.dev`.
-2. Wähle **Mit Firmenkonto anmelden**.
-3. Melde dich bei Upraft Auth mit deiner E-Mail-Adresse und deinem Passwort an.
+2. Wähle **Mit Konto anmelden**.
+3. Melde dich beim Anmeldedienst mit deiner E-Mail-Adresse und deinem Passwort an.
 
 Das Cockpit öffnet sich in deinem Arbeitsbereich.
 Deine Sitzung endet nach 8 Stunden Inaktivität, spätestens nach 24 Stunden.
@@ -94,7 +94,7 @@ Den KI-Zugang ändern nur die Person, der der Arbeitsbereich gehört, und Person
 
 ### Konto wechseln
 
-Beim Abmelden im Cockpit meldet SubKit dich auch bei Upraft Auth ab.
+Beim Abmelden im Cockpit meldet SubKit dich auch beim Anmeldedienst ab.
 
 1. Wähle im Cockpit **Abmelden**.
 2. Melde dich mit dem anderen Konto neu an.
@@ -147,7 +147,7 @@ Die `subkit`-CLI meldet dich wie das Cockpit über den Browser an.
    subkit login --engine-url https://subkit-cloud.mikebild.dev
    ```
 
-3. Wähle im geöffneten Browser **Mit Firmenkonto anmelden**.
+3. Wähle im geöffneten Browser **Mit Konto anmelden**.
 
 Die CLI speichert danach einen persönlichen Schlüssel. Starte mit `subkit`.
 Alles Weitere steht im Kapitel „Die subkit-CLI auf deinem Rechner verwenden“.
@@ -157,7 +157,7 @@ Alles Weitere steht im Kapitel „Die subkit-CLI auf deinem Rechner verwenden“
 KI-Clients wie ChatGPT, Claude oder Cursor können sich über MCP mit SubKit Cloud verbinden.
 
 1. Füge in deinem Client einen entfernten MCP-Server mit der Adresse `https://subkit-cloud.mikebild.dev/mcp` hinzu.
-2. Wähle in der Browser-Anmeldung, die sich öffnet, **Mit Firmenkonto anmelden**.
+2. Wähle in der Browser-Anmeldung, die sich öffnet, **Mit Konto anmelden**.
 3. Wähle auf **Zugriff erlauben** den Button **Erlauben**.
 
 Einen API-Schlüssel musst du nicht kopieren. Mehr dazu im Kapitel „KI-Clients per MCP anbinden“.
@@ -207,7 +207,7 @@ Erreichst du eines, zeigt SubKit eine Meldung. Die meisten dieser Meldungen ersc
 | Was du siehst | Was du tust |
 | --- | --- |
 | Der Einladungslink oder die Anmeldung funktioniert nicht | Melde dich mit der E-Mail-Adresse an, für die die Einladung gilt. Ist der Link abgelaufen, bitte um einen neuen. Ist er schon benutzt, gibt es dein Konto bereits: Melde dich an. |
-| Du hast dein Passwort vergessen | Upraft Auth schickt dir eine E-Mail, mit der du es zurücksetzt. |
+| Du hast dein Passwort vergessen | Der Anmeldedienst schickt dir eine E-Mail, mit der du es zurücksetzt. |
 | Du willst ein anderes Konto nutzen | Folge „Konto wechseln“. |
 | Du wirst unerwartet abgemeldet | Deine Sitzung ist nach 8 Stunden Inaktivität oder 24 Stunden abgelaufen. Melde dich erneut an. |
 | `subkit login` oder der MCP-Client kann sich nicht verbinden | Nutze `https://subkit-cloud.mikebild.dev` und `https://subkit-cloud.mikebild.dev/mcp`, ohne `/cockpit`. |

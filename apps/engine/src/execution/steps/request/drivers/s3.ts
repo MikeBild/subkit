@@ -154,6 +154,7 @@ async function executeS3(d: RequestDispatch): Promise<StepResult> {
         body: params.body ?? null,
       });
     }
+    await d.before_dispatch();
     const res = await withEgressAudit(
       {
         ...egressScope(d),

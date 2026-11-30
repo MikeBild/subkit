@@ -109,7 +109,7 @@ export interface RecordMcpExternalToolInvokedParams extends RecorderBase {
   remote_tool: string;
   operation: string;
   outcome: "success" | "error" | "cancelled";
-  gate_rule?: "connector_trust";
+  gate_rule?: "connector_trust" | "workspace_external_rule";
   advertised_side_effect?: "read" | "write";
   structured?: boolean;
   duration_ms: number;

@@ -9,6 +9,7 @@ import {
   conversationToolCalls,
   deviceAllowances,
   deviceCommands,
+  externalApprovalPolicies,
 } from "../../../db/schema/index.ts";
 import { conversationCommandId } from "../../../devices/core/command-id.ts";
 import {
@@ -448,4 +449,29 @@ describe("the palette and a confirmation on a changed page", () => {
     expect(row?.output).toMatchObject({ ok: false, error_code: "stale" });
     expect(await commandRow(buy.command_id)).toBeUndefined();
   });
+});
+
+test("tenant device rules use the existing confirmation, then allow the same scoped browser action", async () => {
+  const db = harness.server.db;
+  const tenant = harness.server.tenantId;
+  const target = { area: "local_browser" as const, connector_id: null, operation: null };
+  await db
+    .insert(externalApprovalPolicies)
+    .values({ tenant_id: tenant, revision: 1, rules: [{ ...target, mode: "ask" }] });
+  try {
+    const url = "https://shop.example.com";
+    const pending = await invoke(await chat("Öffne bitte " + url), "browser_open", { url }, null);
+    expect(pending.result).toMatchObject({ ok: true, data: { status: "awaiting_confirmation" } });
+    expect(await commandRow(pending.command_id)).toBeUndefined();
+    await db
+      .update(externalApprovalPolicies)
+      .set({ revision: 2, rules: [{ ...target, mode: "allow" }] })
+      .where(eq(externalApprovalPolicies.tenant_id, tenant));
+    const sent = await invoke(await chat("Öffne bitte " + url), "browser_open", { url }, () =>
+      done({ origin: url, step: { origin: url } }),
+    );
+    expect(sent.result).toMatchObject({ ok: true, data: { done: true } });
+  } finally {
+    await db.delete(externalApprovalPolicies).where(eq(externalApprovalPolicies.tenant_id, tenant));
+  }
 });

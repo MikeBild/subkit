@@ -25,6 +25,7 @@ export const ROW_SCOPED_TABLES = [
   "local_password_credentials",
   "local_passkeys",
   "local_passkey_challenges",
+  "external_approval_policies",
 ] as const;
 
 export type RowScopedTable = (typeof ROW_SCOPED_TABLES)[number];

@@ -4,7 +4,9 @@ import { AuditAction, auditAwait } from "../audit/index.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import { getConfig, isConfigLoaded } from "../config/index.ts";
 import type { Executor } from "../db/client.ts";
+import { withTenantScope } from "../db/index.ts";
 import {
+  externalApprovalPolicies,
   type NotificationSchedulePreference,
   tenants,
   type UserSetupPreferencesRow,
@@ -21,7 +23,7 @@ import {
 } from "./approval-policy.ts";
 
 export const RECOMMENDED_SETUP = {
-  ask_before_writing: false,
+  ask_before_writing: true,
   default_environment: "dev",
   approver: { kind: "self" },
   critical_breakthrough: false,
@@ -48,6 +50,7 @@ export type SetupApprover =
     };
 
 export interface SetupPreferences {
+  recommendedAskBeforeWriting: boolean;
   ask_before_writing: boolean;
   default_environment: SetupEnvironment;
   approver: SetupApprover;
@@ -103,6 +106,7 @@ function defaultSchedule(tenantId: string): NotificationSchedulePreference {
 function setupFromRow(
   row: UserSetupPreferencesRow | undefined,
   tenantId: string,
+  askDefault: boolean,
 ): SetupPreferences {
   const recommendedNotifications = defaultSchedule(tenantId);
   const approver = approverOf(row);
@@ -111,7 +115,8 @@ function setupFromRow(
   if (!approver) unset.push("approver");
   if (!row?.notification_schedule) unset.push("notifications");
   return {
-    ask_before_writing: row?.ask_before_writing ?? RECOMMENDED_SETUP.ask_before_writing,
+    recommendedAskBeforeWriting: askDefault,
+    ask_before_writing: row?.ask_before_writing ?? askDefault,
     default_environment: row?.default_environment ?? RECOMMENDED_SETUP.default_environment,
     approver: approver ?? RECOMMENDED_SETUP.approver,
     notifications: row?.notification_schedule ?? recommendedNotifications,
@@ -147,10 +152,31 @@ export async function readSetupPreferences(
   db: Executor,
   owner: SetupOwner,
 ): Promise<SetupPreferences> {
-  return setupFromRow(await findRow(db, owner), owner.tenant_id);
+  return setupFromRow(
+    await findRow(db, owner),
+    owner.tenant_id,
+    await tenantAskDefault(db, owner.tenant_id),
+  );
 }
 
-export async function storedAskBeforeWriting(db: Executor, owner: SetupOwner): Promise<boolean> {
+async function tenantAskDefault(db: Executor, tenant: string): Promise<boolean> {
+  return withTenantScope(db, tenant, async (tx) => {
+    const [row] = await tx
+      .select({ rules: externalApprovalPolicies.rules })
+      .from(externalApprovalPolicies)
+      .where(eq(externalApprovalPolicies.tenant_id, tenant));
+    return (
+      row?.rules.find((r) => r.area === "workspace" && !r.connector_id && !r.operation)?.mode !==
+      "allow"
+    );
+  });
+}
+
+export async function storedAskBeforeWriting(
+  db: Executor,
+  owner: SetupOwner,
+  fallback?: boolean,
+): Promise<boolean> {
   const [row] = await db
     .select({ ask: userSetupPreferences.ask_before_writing })
     .from(userSetupPreferences)
@@ -161,7 +187,7 @@ export async function storedAskBeforeWriting(db: Executor, owner: SetupOwner): P
       ),
     )
     .limit(1);
-  return row?.ask ?? false;
+  return row?.ask ?? fallback ?? (await tenantAskDefault(db, owner.tenant_id));
 }
 
 export async function storedDefaultEnvironment(
@@ -436,7 +462,8 @@ export async function writeSetupPreferences(
         set: { ...values, updated_at: sql`now()` },
       })
       .returning();
-    const after = setupFromRow(row, owner.tenant_id);
+    const askDefault = await tenantAskDefault(tx, owner.tenant_id);
+    const after = setupFromRow(row, owner.tenant_id, askDefault);
     await auditAwait(
       {
         tenant_id: owner.tenant_id,
@@ -446,7 +473,7 @@ export async function writeSetupPreferences(
         resource_type: "user",
         resource_id: owner.user_id,
         result: "success",
-        before: audited(setupFromRow(before, owner.tenant_id)),
+        before: audited(setupFromRow(before, owner.tenant_id, askDefault)),
         after: audited(after),
         metadata: { source: "own_setup", fields: Object.keys(patch).sort() },
       },

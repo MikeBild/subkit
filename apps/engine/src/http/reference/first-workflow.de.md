@@ -24,7 +24,7 @@ Willst du zuerst mit Beispieldaten arbeiten, führt dich der persönliche Einsti
 ### Anmelden
 
 1. Öffne das Cockpit.
-2. Wähle **Mit Firmenkonto anmelden**.
+2. Wähle **Mit Konto anmelden**.
 
 Du landest in deinem Arbeitsbereich auf **Übersicht**.
 Selbst betrieben ohne Anmeldeanbieter? Wähle stattdessen **Mit API-Schlüssel anmelden** und gib deinen Schlüssel ein.

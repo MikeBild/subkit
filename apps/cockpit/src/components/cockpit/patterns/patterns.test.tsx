@@ -101,12 +101,12 @@ describe("P2 PageHeader", () => {
 
   test("a record's page carries the back link to its list, never its own name", async () => {
     const html = await renderInRouter(
-      <PageHeader title="upraft-auth-notify" back={{ to: "/workflows", label: "Workflows" }} />,
+      <PageHeader title="account-notify" back={{ to: "/workflows", label: "Workflows" }} />,
     );
     expect(html).toContain('data-testid="detail-back"');
     expect(html).toContain('data-slot="page-back"');
     expect(html).toMatch(/href="\/cockpit\/workflows"/);
-    expect(count(html, />upraft-auth-notify</g)).toBe(1);
+    expect(count(html, />account-notify</g)).toBe(1);
   });
 
   test("an eyebrow names the area above the h1 and is no heading itself", async () => {
@@ -526,7 +526,7 @@ describe("P19 ChatCard", () => {
   test("title, one line, facts and one action", () => {
     const html = render(
       <ChatCard
-        title="Änderung an upraft-auth-notify"
+        title="Änderung an account-notify"
         line="v6 gespeichert"
         facts={[{ label: "Umgebung", value: "Produktion" }]}
         action={

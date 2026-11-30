@@ -163,6 +163,7 @@ async function executePostgres(d: RequestDispatch): Promise<StepResult> {
       });
     }
 
+    await d.before_dispatch();
     const dispatched = await withEgressAudit(
       {
         ...egressScope(d),

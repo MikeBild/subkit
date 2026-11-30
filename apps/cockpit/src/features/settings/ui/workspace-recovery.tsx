@@ -66,7 +66,7 @@ export function WorkspaceRecovery({
               <>
                 <p>{t("workspace.needsSignIn")}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {providers.data?.items.map((provider) => (
+                  {providers.data?.items.map((provider, index) => (
                     <Button
                       data-testid="workspace-recovery-provider"
                       key={provider.id}
@@ -76,7 +76,9 @@ export function WorkspaceRecovery({
                       onClick={() => login.mutate(provider.id)}
                     >
                       {login.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-                      {t("workspace.signIn")} · {provider.label}
+                      {providers.data!.items.length === 1
+                        ? t("workspace.signIn")
+                        : t("invite.open.provider", { number: index + 1 })}
                     </Button>
                   ))}
                 </div>

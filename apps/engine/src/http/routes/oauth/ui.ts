@@ -364,8 +364,7 @@ export function renderProviderChoice(
   footer?: string,
 ): string {
   const de = look.locale === "de";
-  const severalAccounts =
-    providers.filter((provider) => provider.protocol !== "api_key").length > 1;
+  const accounts = providers.filter((provider) => provider.protocol === "oidc");
   const links = [...providers]
     .sort(
       (left, right) => Number(left.protocol === "api_key") - Number(right.protocol === "api_key"),
@@ -373,7 +372,7 @@ export function renderProviderChoice(
     .map((provider) => {
       const apiKey = provider.protocol === "api_key";
       const local = provider.protocol === "local";
-      const providerLabel = provider.label?.trim();
+      const suffix = accounts.length > 1 ? " (" + (accounts.indexOf(provider) + 1) + ")" : "";
       const label = local
         ? de
           ? "Mit lokalem Konto anmelden"
@@ -382,13 +381,7 @@ export function renderProviderChoice(
           ? de
             ? "Mit API-Schlüssel anmelden"
             : "Sign in with API key"
-          : severalAccounts && providerLabel
-            ? de
-              ? `Mit ${providerLabel} anmelden`
-              : `Sign in with ${providerLabel}`
-            : de
-              ? "Mit Firmenkonto anmelden"
-              : "Sign in with work account";
+          : (de ? "Mit Konto anmelden" : "Sign in with an account") + suffix;
       const kind = local ? "local" : apiKey ? "api-key" : "sso";
       return linkButton(
         provider.href,

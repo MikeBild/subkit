@@ -5201,7 +5201,7 @@
         "properties": {
           "ask_before_writing": {
             "type": "boolean",
-            "description": "The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Off unless chosen."
+            "description": "The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Inherits the workspace default until chosen."
           },
           "default_environment": {
             "type": "string",
@@ -5226,7 +5226,7 @@
           },
           "critical_breakthrough": {
             "type": "boolean",
-            "description": "Whether critical items notify at once despite the schedule. Off unless chosen."
+            "description": "Whether critical items notify at once despite the schedule. Inherits the workspace default until chosen."
           },
           "first_job": {
             "type": [
@@ -51415,6 +51415,162 @@
           "created_at"
         ]
       },
+      "WorkspaceExternalApprovals": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "area": {
+                  "type": "string",
+                  "enum": [
+                    "workspace",
+                    "http",
+                    "postgres",
+                    "s3",
+                    "sftp",
+                    "graphql",
+                    "mcp",
+                    "local_files",
+                    "local_browser",
+                    "local_computer"
+                  ]
+                },
+                "connector_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "operation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "ask",
+                    "allow"
+                  ]
+                }
+              },
+              "required": [
+                "area",
+                "connector_id",
+                "operation",
+                "mode"
+              ]
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "http",
+                "postgres",
+                "s3",
+                "sftp",
+                "graphql",
+                "mcp",
+                "local_files",
+                "local_browser",
+                "local_computer"
+              ]
+            }
+          },
+          "catalog": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "area": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "dev",
+                    "prod"
+                  ]
+                },
+                "operations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "area",
+                "origin",
+                "environment",
+                "operations"
+              ]
+            }
+          },
+          "legacy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind"
+              ]
+            }
+          }
+        },
+        "required": [
+          "tenant_id",
+          "revision",
+          "rules",
+          "areas",
+          "catalog",
+          "legacy"
+        ]
+      },
       "ToolApprovalRuleListResponse": {
         "type": "object",
         "properties": {
@@ -74298,6 +74454,16 @@
               }
             }
           },
+          "409": {
+            "description": "A person must approve this external request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable entity — `details.error_code` says why: `connector_disabled` (the connector is switched off; nothing was sent), `credential_required`, `driver_not_supported_for_call_connector`, `invalid_input` or `call_failed`.",
             "content": {
@@ -89916,6 +90082,177 @@
               "text/html": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspace/approval-rules": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceExternalApprovals"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_tenant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "area": {
+                          "type": "string",
+                          "enum": [
+                            "workspace",
+                            "http",
+                            "postgres",
+                            "s3",
+                            "sftp",
+                            "graphql",
+                            "mcp",
+                            "local_files",
+                            "local_browser",
+                            "local_computer"
+                          ]
+                        },
+                        "connector_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "operation": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "ask",
+                            "allow"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "area",
+                        "connector_id",
+                        "operation",
+                        "mode"
+                      ]
+                    },
+                    "maxItems": 4096
+                  },
+                  "adopt": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 4096
+                  }
+                },
+                "required": [
+                  "expected_tenant_id",
+                  "revision",
+                  "rules",
+                  "adopt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceExternalApprovals"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

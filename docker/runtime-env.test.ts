@@ -41,11 +41,11 @@ for (const script of ["entrypoint.sh", "subkit-wrap.sh"]) {
 
     test("preserves the required TLS contract of an exact managed binding", () => {
       const uri = "postgresql://fixture:synthetic@database.example.test/app?sslmode=require";
-      expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(`${uri}&uselibpqcompat=true`);
-      expect(databaseUrl({ DATABASE_URL: uri, UPRAFT_DB_PRIMARY_URL: uri })).toBe(
+      expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(`${uri}&uselibpqcompat=true`);
+      expect(databaseUrl({ DATABASE_URL: uri, MANAGED_DB_PRIMARY_URL: uri })).toBe(
         `${uri}&uselibpqcompat=true`,
       );
-      expect(databaseUrl({ DATABASE_URL: uri, UPRAFT_DB_PRIMARY_URL: uri }, true)).toBe(
+      expect(databaseUrl({ DATABASE_URL: uri, MANAGED_DB_PRIMARY_URL: uri }, true)).toBe(
         `${uri}&uselibpqcompat=true`,
       );
     });
@@ -53,14 +53,14 @@ for (const script of ["entrypoint.sh", "subkit-wrap.sh"]) {
     test("preserves explicit hostname verification and custom trust settings", () => {
       const uri =
         "postgresql://fixture:synthetic@database.example.test/app?sslmode=verify-full&sslrootcert=%2Frun%2Ftrust%2Fca.pem";
-      expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(uri);
+      expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(uri);
       expect(databaseUrl({ DATABASE_URL: uri }, true)).toBe(uri);
     });
 
     test("does not replace an explicit database URI with the managed fallback", () => {
       const uri = "postgresql://fixture:synthetic@selected.example.test/app?sslmode=verify-full";
       const fallback = "postgresql://fixture:synthetic@other.example.test/app?sslmode=require";
-      expect(databaseUrl({ DATABASE_URL: uri, UPRAFT_DB_PRIMARY_URL: fallback })).toBe(uri);
+      expect(databaseUrl({ DATABASE_URL: uri, MANAGED_DB_PRIMARY_URL: fallback })).toBe(uri);
     });
 
     test("preserves standalone required TLS and explicit managed trust policy", () => {
@@ -75,7 +75,7 @@ for (const script of ["entrypoint.sh", "subkit-wrap.sh"]) {
         "&uselibpqcompat=false",
       ]) {
         const uri = `${base}${suffix}`;
-        expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(uri);
+        expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(uri);
       }
     });
 
@@ -89,7 +89,7 @@ for (const script of ["entrypoint.sh", "subkit-wrap.sh"]) {
         "PGSSLMODE",
       ]) {
         for (const value of ["", name === "PGSSLMODE" ? "verify-full" : "/run/trust/ca.pem"]) {
-          expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri, [name]: value })).toBe(uri);
+          expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri, [name]: value })).toBe(uri);
         }
       }
     });
@@ -125,20 +125,20 @@ for (const script of ["entrypoint.sh", "subkit-wrap.sh"]) {
         "other_sslmode=require",
       ]) {
         const uri = `${base}${query}`;
-        expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(uri);
+        expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(uri);
       }
       for (const uri of [
         "postgresql://fixture:synthetic@database.example.test/app#fragment?sslmode=require",
         "postgresql://fixture:synthetic@database.example.test/app\n?sslmode=require",
       ]) {
-        expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(uri);
+        expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(uri);
       }
     });
 
     test("recognizes canonical required TLS with unique ordinary connection parameters", () => {
       const uri =
         "postgres://fixture:synthetic@database.example.test/app?application_name=fixture&sslmode=require&connect_timeout=10";
-      expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(`${uri}&uselibpqcompat=true`);
+      expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(`${uri}&uselibpqcompat=true`);
     });
 
     test("preserves valid encoded ordinary parameter values while applying managed require", () => {
@@ -149,14 +149,14 @@ for (const script of ["entrypoint.sh", "subkit-wrap.sh"]) {
         "application_name=literal%253B%2f%2F&options=-c%20name%3Dvalue",
       ]) {
         const uri = `postgresql://fixture:synthetic@database.example.test/app?sslmode=require&${parameters}`;
-        expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(`${uri}&uselibpqcompat=true`);
+        expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(`${uri}&uselibpqcompat=true`);
       }
     });
 
     test("leaves explicitly supplied compatibility policy unchanged", () => {
       const uri =
         "postgresql://fixture:synthetic@database.example.test/app?sslmode=require&uselibpqcompat=true";
-      expect(databaseUrl({ UPRAFT_DB_PRIMARY_URL: uri })).toBe(uri);
+      expect(databaseUrl({ MANAGED_DB_PRIMARY_URL: uri })).toBe(uri);
     });
   });
 }

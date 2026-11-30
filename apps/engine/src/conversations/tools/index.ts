@@ -79,6 +79,7 @@ import { validateConnectorDraftTool } from "./validate-connector-draft.ts";
 import { validateDraftTool } from "./validate-draft.ts";
 
 export interface ToolContext {
+  external_receipt?: import("../../identity/index.ts").ExternalReceipt;
   locale?: "de" | "en";
   playbook_mode?: "off" | "auto";
   direct_connector_approval?: import("../../tools/direct-connector-binding.ts").DirectConnectorApproval;

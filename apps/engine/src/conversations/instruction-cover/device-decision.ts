@@ -9,13 +9,14 @@ import {
 
 export type DeviceToolDecision =
   | JobDecision
-  | { readonly decision: "ask"; readonly reason: "ask_before_writing" };
+  | { readonly decision: "ask"; readonly reason: "ask_before_writing" | "workspace_external_rule" };
 
 export function decideDeviceTool(p: {
   readonly request: JobRequest;
   readonly job: JobState;
   readonly assembled: AssembledStep;
   readonly ask_before_writing: boolean;
+  readonly workspace_ask?: boolean;
   readonly now: Date;
 }): DeviceToolDecision {
   const { step, other_paths, blocked } = p.assembled;
@@ -27,6 +28,8 @@ export function decideDeviceTool(p: {
       return { decision: "refuse", reason: "outside_device_boundary", detail: outside };
   }
   const decided = decideJobStep(p.request, p.job, step, p.now);
+  if (p.workspace_ask && decided.decision === "covered")
+    return { decision: "ask", reason: "workspace_external_rule" };
   if (!p.ask_before_writing || step.phase === "read") return decided;
   return decided.decision === "refuse"
     ? decided

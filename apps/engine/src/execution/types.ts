@@ -22,6 +22,8 @@ export type ExecutionMode = "dev" | "prod";
 export type { ExecutionStatus, StepStatus } from "./core/status.ts";
 
 export type ExternalRequestAdmission = RequestAuthoritySnapshot & {
+  driver_operation?: string;
+  external_connector_id?: string | null;
   dispatch_effect?: "read" | "write";
 };
 

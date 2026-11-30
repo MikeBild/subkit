@@ -79,7 +79,7 @@ A run now names the cause of a failure as `outcome.cause_class` in `GET /v1/exec
 
 | Field | Values | Sets |
 | --- | --- | --- |
-| `ask_before_writing` | `true`, `false` | The rule **Always ask first**: every step that writes asks, even when the request covers it. Default `false`. |
+| `ask_before_writing` | `true`, `false` | The rule **Always ask first**: every step that writes asks, even when the request covers it. On by default unless the workspace administrator changes the default. |
 | `default_environment` | `dev`, `prod` | The environment for new tasks and for the review of new workflows. Recommended: `dev`. |
 | `approver` | `{"kind":"self"}` or `{"kind":"teammate","email":"…"}` | Who gets approval notifications. Recommended: `self`. |
 | `notifications` | `{"mode":"immediately"}`, `{"mode":"working_hours","from":"HH:MM","to":"HH:MM","days":[1,2,3,4,5]}` or `{"mode":"daily_digest","at":"HH:MM"}` | When push is delivered. Recommended: `immediately`. `days` names the working days as weekdays from `1` (Monday) to `7` (Sunday), each at most once; without the field, Monday to Friday applies. |

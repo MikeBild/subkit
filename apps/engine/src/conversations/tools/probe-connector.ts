@@ -4,10 +4,11 @@ import { auditAwait } from "../../audit/audit.ts";
 import { resolveActor } from "../../audit/recorders/types.ts";
 import { AuditAction } from "../../audit/types.ts";
 import { executeConnectorHttpRequest } from "../../connectors/drivers/http.ts";
-import { findConnectorRowBySlug } from "../../connectors/tool-lookups.ts";
-import type { ConnectorView } from "../../connectors/types.ts";
+import type { ConnectorView } from "../../connectors/index.ts";
+import { findConnectorRowBySlug } from "../../connectors/index.ts";
 import { getCredentialForConnector } from "../../credentials/service.ts";
 import type { Db } from "../../db/client.ts";
+import { verifyExternalReceipt } from "../../identity/index.ts";
 import type { ResolvedAuthorityReference } from "../../llm/substitution/resolver.ts";
 import { resolvePlaceholders } from "../../llm/substitution/resolver.ts";
 import { logger } from "../../logging/index.ts";
@@ -295,6 +296,25 @@ export const probeConnectorTool: ConversationTool = {
         tenant_id: ctx.tenant_id,
         connector,
         ...(guard ? { before_dispatch: guard } : {}),
+        ...(ctx.external_receipt
+          ? {
+              before_dispatch: async (credential, request) => {
+                await guard?.(credential);
+                return verifyExternalReceipt(
+                  ctx.db,
+                  ctx.tenant_id,
+                  {
+                    connector_id: connector.id,
+                    method: request.method,
+                    path: request.url,
+                    workflow_id: ctx.workflow_id,
+                    task_id: ctx.task_run?.task_id ?? null,
+                  },
+                  ctx.external_receipt!,
+                );
+              },
+            }
+          : {}),
         method: args.method,
         path_or_url: resolvedValue.path,
         ...(resolvedValue.headers ? { headers: resolvedValue.headers } : {}),

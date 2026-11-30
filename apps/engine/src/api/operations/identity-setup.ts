@@ -175,7 +175,7 @@ const SetupSchema = z
     ask_before_writing: z
       .boolean()
       .describe(
-        "The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Off unless chosen.",
+        "The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Inherits the workspace default until chosen.",
       ),
     default_environment: z
       .enum(["dev", "prod"])
@@ -190,7 +190,9 @@ const SetupSchema = z
       .describe("The person's own time zone; null means the workspace time zone applies."),
     critical_breakthrough: z
       .boolean()
-      .describe("Whether critical items notify at once despite the schedule. Off unless chosen."),
+      .describe(
+        "Whether critical items notify at once despite the schedule. Inherits the workspace default until chosen.",
+      ),
     first_job: z.string().nullable(),
     services: z.array(z.string()),
     save_new_notes: z
@@ -361,7 +363,11 @@ function body({
     services: setup.services,
     save_new_notes: setup.save_new_notes,
     unset: setup.unset,
-    recommended: { ...RECOMMENDED_SETUP, notifications: setup.recommendedNotifications },
+    recommended: {
+      ...RECOMMENDED_SETUP,
+      ask_before_writing: setup.recommendedAskBeforeWriting,
+      notifications: setup.recommendedNotifications,
+    },
     ...(invitation
       ? {
           invitation: {

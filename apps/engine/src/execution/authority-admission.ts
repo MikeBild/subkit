@@ -13,6 +13,7 @@ import {
   workflowVersions,
 } from "../db/schema/index.ts";
 import { retryTransient } from "../db/transient.ts";
+import { resolveExternalPolicy, storedAskBeforeWriting } from "../identity/index.ts";
 import { assertTenantActive } from "../identity/self-service.ts";
 import { DomainRefusal } from "../logging/domain-refusal.ts";
 import { RequestSourceSchema } from "../observability/service-metadata.ts";
@@ -374,6 +375,8 @@ export function admitSystemWorkflowExecution(
 
 function withoutDispatchEffect({
   dispatch_effect: _effect,
+  external_connector_id: _actualConnector,
+  driver_operation: _operation,
   ...snapshot
 }: ExternalRequestAdmission): RequestAuthoritySnapshot {
   return snapshot;
@@ -409,6 +412,37 @@ export async function assertExecutionAuthorityCurrent(
       execution_id,
       mcpDispatch === undefined ? snapshot : undefined,
     );
+  if (snapshot && (snapshot.request || mcpDispatch || admission?.driver_operation)) {
+    const mcp = mcpDispatchSchema.safeParse(mcpDispatch);
+    const source = execution.authorization_context?.source;
+    const rule = await resolveExternalPolicy(db, tenant_id, {
+      ...(admission?.driver_operation
+        ? { driver_operation: admission.driver_operation, method: admission.driver_operation }
+        : {}),
+      connector_id: admission?.external_connector_id ?? snapshot.connector_id ?? null,
+      workflow_id: execution.workflow_id,
+      task_id: source?.kind === "task_run" ? source.task_id : null,
+      ...(snapshot.request ? { method: snapshot.request.method, path: snapshot.request.url } : {}),
+      ...(mcp.success
+        ? {
+            mcp_tool:
+              mcp.data.call?.tool ??
+              (mcp.data.operation === "read_resource" ? "resources/read" : "prompts/get"),
+          }
+        : {}),
+    });
+    const caller = execution.caller_context;
+    const personalAsk =
+      rule?.mode === "allow" &&
+      admission?.dispatch_effect === "write" &&
+      caller?.principalKind === "user" &&
+      (await storedAskBeforeWriting(db, { tenant_id, user_id: caller.principalId }, false));
+    if (rule?.mode === "ask" || personalAsk)
+      fail(
+        "workspace_approval_required",
+        "A tenant administrator requires a one-time approval for this external request.",
+      );
+  }
   let authorityId = execution.execution_authority_id;
   let path: string[] = [];
   const governing = [execution];

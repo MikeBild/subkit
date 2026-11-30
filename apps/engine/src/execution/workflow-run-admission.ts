@@ -1,8 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
+import { getConnectorForEnvironment } from "../connectors/index.ts";
 import { lockCatalogVocabulary } from "../db/catalog-vocabulary.ts";
 import type { Db } from "../db/client.ts";
 import { workflows } from "../db/schema/index.ts";
+import { readExternalPolicy, workflowRequestNeedsApproval } from "../identity/index.ts";
 import { RequestSourceSchema } from "../observability/service-metadata.ts";
 import { modelCallLabel, previewWorkflowAuthority } from "../workflows/index.ts";
 import { normalizeWorkflowRunInput } from "../workflows/run-input.ts";
@@ -16,6 +18,7 @@ import { type AdmissionDecision, boundaryOfExecution, decideAdmission } from "./
 import { resolveDefinition } from "./resolve-definition.ts";
 import { recoverExecutionPayload } from "./sensitive-payload.ts";
 import { createExecution } from "./state.ts";
+import { requestApprovalOperation } from "./steps/request/side-effects.ts";
 
 const schema = z
   .object({
@@ -96,6 +99,49 @@ export async function admitWorkflowRun(
   );
   assertExecutionPrivacySupported(input.request_source, resolved.def.execution_privacy, principal);
   enforce(decideAdmission(input, { stage: "binding" }));
+  if (input.hold_writes !== true && (await readExternalPolicy(db, input.tenant_id)).rules.length) {
+    for (const step of resolved.def.steps) {
+      if (step.kind !== "request") continue;
+      const mcp = step.protocol === "mcp" ? step.mcp : undefined;
+      const needs = await workflowRequestNeedsApproval(
+        db,
+        input.tenant_id,
+        {
+          ...requestApprovalOperation(step),
+          workflow_id: input.workflow_id,
+          connector_id: step.connector_id
+            ? ((
+                await getConnectorForEnvironment(
+                  input.tenant_id,
+                  step.connector_id,
+                  input.execution_environment,
+                  db,
+                )
+              )?.id ?? step.connector_id)
+            : null,
+          method: step.method ?? "GET",
+          path: step.path ?? step.url ?? "/",
+          ...(mcp
+            ? {
+                mcp_tool:
+                  mcp.tool ??
+                  (mcp.operation === "read_resource" ? "resources/read" : "prompts/get"),
+              }
+            : {}),
+        },
+        principal,
+      );
+      if (needs) {
+        if (input.execution_authority_id || input.hold_writes === false)
+          fail(
+            "workspace_approval_required",
+            "This external request requires a one-time approval.",
+          );
+        input.hold_writes = true;
+        break;
+      }
+    }
+  }
   if (input.hold_writes !== true) {
     const {
       hold_writes: _hold,

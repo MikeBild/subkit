@@ -24,7 +24,7 @@ To try the included sample records first, follow the personal setup through your
 ### Sign in
 
 1. Open the Cockpit.
-2. Select **Sign in with work account**.
+2. Select **Sign in with an account**.
 
 You land on **Overview** in your workspace.
 Self-hosted without an identity provider? Select **Sign in with API key** instead and enter your key.

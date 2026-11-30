@@ -28,13 +28,13 @@ if [ -n "${DATABASE_URL_FILE:-}" ]; then
   export DATABASE_URL="$file_database_url"
 fi
 
-if [ -z "${DATABASE_URL:-}" ] && [ -n "${UPRAFT_DB_PRIMARY_URL:-}" ]; then
-  export DATABASE_URL="$UPRAFT_DB_PRIMARY_URL"
+if [ -z "${DATABASE_URL:-}" ] && [ -n "${MANAGED_DB_PRIMARY_URL:-}" ]; then
+  export DATABASE_URL="$MANAGED_DB_PRIMARY_URL"
 fi
 
 apply_managed_database_tls_contract() {
-  [ -n "${UPRAFT_DB_PRIMARY_URL:-}" ] || return 0
-  [ "${DATABASE_URL:-}" = "$UPRAFT_DB_PRIMARY_URL" ] || return 0
+  [ -n "${MANAGED_DB_PRIMARY_URL:-}" ] || return 0
+  [ "${DATABASE_URL:-}" = "$MANAGED_DB_PRIMARY_URL" ] || return 0
   if [ "${NODE_EXTRA_CA_CERTS+x}" = x ] || [ "${SSL_CERT_FILE+x}" = x ] ||
     [ "${SSL_CERT_DIR+x}" = x ] || [ "${PGSSLROOTCERT+x}" = x ] ||
     [ "${PGSSLMODE+x}" = x ]; then

@@ -32,6 +32,7 @@ export * from "./discovery/types.ts";
 export { getDriverFetch } from "./drivers/fetch-seam.ts";
 export { FETCH_DEADLINE_MS } from "./drivers/http.ts";
 export * from "./drivers/index.ts";
+export { resolveUrl } from "./drivers/resolve-url.ts";
 export { readBodyCapped } from "./drivers/response-body.ts";
 export {
   executeSftpRequest,
@@ -99,5 +100,6 @@ export {
 export * from "./template-service.ts";
 export * from "./template-url-match.ts";
 export * from "./templates.ts";
+export { findConnectorRowBySlug } from "./tool-lookups.ts";
 export * from "./types.ts";
 export * from "./write-rejected-error.ts";

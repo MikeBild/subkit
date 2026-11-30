@@ -13,7 +13,7 @@ This chapter is for anyone who works in the Cockpit every day and does not want 
 ### What you need
 
 - Access to a workspace in SubKit Cloud at https://subkit-cloud.mikebild.dev or on a self-hosted engine.
-- An account you sign in with through **Sign in with work account**. An installed app cannot sign in again with an API key.
+- An account you sign in with through **Sign in with an account**. An installed app cannot sign in again with an API key.
 - A browser that supports web app installation.
 - For branding: the `settings:write` and `identity:write` permissions in the workspace.
 
@@ -94,7 +94,7 @@ Each app has its own sign-in. Your sign-in in the regular Cockpit stays untouche
 ### Sign in and sign out in the app
 
 1. To sign out, open the **User menu** in the app and choose **Sign out**.
-2. To sign in again, start the app and choose **Sign in with work account**.
+2. To sign in again, start the app and choose **Sign in with an account**.
 3. If that fails, sign in to the regular Cockpit and reopen the app there through **Install this workspace**.
 
 **Sign out** only signs out this app, not your other apps and not the regular Cockpit.

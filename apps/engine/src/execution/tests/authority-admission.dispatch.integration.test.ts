@@ -6,6 +6,7 @@ import {
   connectors,
   executionSteps,
   executions,
+  externalApprovalPolicies,
   outboundConnections,
   vaultItems,
   workflowExecutionAuthorities,
@@ -378,4 +379,30 @@ test("tenant mismatch and cancellation cannot dispatch the reserved run", async 
   await expect(
     assertExecutionAuthorityCurrent(ctx.db, f.params.tenant_id, run.execution_id),
   ).rejects.toMatchObject({ code: "execution_boundary_mismatch" });
+});
+
+test("a tenant asking for a POST stops a queued workflow before dispatch", async () => {
+  const f = await fixture();
+  const run = await admitAuthorizedWorkflowExecution(f.params, ctx.db);
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: f.params.tenant_id,
+    revision: 1,
+    rules: [{ area: "http", connector_id: f.connector.id, operation: null, mode: "ask" }],
+  });
+  await expect(
+    assertExecutionAuthorityCurrent(ctx.db, f.params.tenant_id, run.execution_id, {
+      step_id: "send",
+      connector_id: f.connector.id,
+      configuration_digest: authorityConnectorDigest(null),
+      credential_id: null,
+      credential_revision: null,
+      connection_authority: null,
+      request: {
+        method: "POST",
+        url: "https://example.test/api/messages",
+        headers: {},
+        body: null,
+      },
+    }),
+  ).rejects.toMatchObject({ code: "workspace_approval_required" });
 });

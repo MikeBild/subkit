@@ -15849,6 +15849,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description A person must approve this external request */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unprocessable entity — `details.error_code` says why: `connector_disabled` (the connector is switched off; nothing was sent), `credential_required`, `driver_not_supported_for_call_connector`, `invalid_input` or `call_failed`. */
                 422: {
                     headers: {
@@ -28448,6 +28457,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspace/approval-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceExternalApprovals"];
+                    };
+                };
+                /** @description Administrator required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        expected_tenant_id: string;
+                        revision: number;
+                        rules: {
+                            /** @enum {string} */
+                            area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
+                            /** Format: uuid */
+                            connector_id: string | null;
+                            operation: string | null;
+                            /** @enum {string} */
+                            mode: "ask" | "allow";
+                        }[];
+                        adopt: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceExternalApprovals"];
+                    };
+                };
+                /** @description Administrator required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Stale revision */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unknown target */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/approval-rules": {
         parameters: {
             query?: never;
@@ -32361,7 +32478,7 @@ export interface components {
             start_steps_hidden?: boolean;
         };
         Setup: {
-            /** @description The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Off unless chosen. */
+            /** @description The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Inherits the workspace default until chosen. */
             ask_before_writing: boolean;
             /**
              * @description The environment new workflows, tasks and approval dialogs start with.
@@ -32372,7 +32489,7 @@ export interface components {
             notifications: components["schemas"]["SetupNotificationSchedule"];
             /** @description The person's own time zone; null means the workspace time zone applies. */
             timezone: string | null;
-            /** @description Whether critical items notify at once despite the schedule. Off unless chosen. */
+            /** @description Whether critical items notify at once despite the schedule. Inherits the workspace default until chosen. */
             critical_breakthrough: boolean;
             first_job: string | null;
             services: string[];
@@ -43884,6 +44001,37 @@ export interface components {
             duration_ms: number | null;
             next_retry_at: string | null;
             created_at: string;
+        };
+        WorkspaceExternalApprovals: {
+            /** Format: uuid */
+            tenant_id: string;
+            revision: number;
+            rules: {
+                /** @enum {string} */
+                area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
+                /** Format: uuid */
+                connector_id: string | null;
+                operation: string | null;
+                /** @enum {string} */
+                mode: "ask" | "allow";
+            }[];
+            areas: ("http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer")[];
+            catalog: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                area: string;
+                origin: string | null;
+                /** @enum {string} */
+                environment: "dev" | "prod";
+                operations: string[];
+            }[];
+            legacy: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                kind: string;
+            }[];
         };
         ToolApprovalRuleListResponse: {
             items: components["schemas"]["ToolApprovalRule"][];

@@ -52,7 +52,7 @@ describe("loadConfig", () => {
     expect(getConfig().server.public_base_url).toBe("https://subkit.example.test");
   });
 
-  test("Upraft object-storage bootstrap aliases seed revision-one values", async () => {
+  test("Managed object-storage bootstrap aliases seed revision-one values", async () => {
     await loadFresh({
       DATABASE_URL: "postgres://localhost/test",
       NODE_ENV: "test",

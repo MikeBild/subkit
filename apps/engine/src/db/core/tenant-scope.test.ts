@@ -6,6 +6,9 @@ import connectionsSql from "../migrations/0022_llm_connections.sql" with { type:
 import routesSql from "../migrations/0024_llm_role_routes.sql" with { type: "text" };
 import passwordsSql from "../migrations/0028_local_password_credentials.sql" with { type: "text" };
 import passkeysSql from "../migrations/0029_local_passkeys.sql" with { type: "text" };
+import externalPoliciesSql from "../migrations/0037_external_approval_policy.sql" with {
+  type: "text",
+};
 import {
   decideScopeEntry,
   decideTenantRolePreflight,
@@ -91,6 +94,7 @@ describe("decideScopeEntry", () => {
 describe("row scope policy", () => {
   test("the migration files are exactly what the builder renders", () => {
     const laterPolicies = {
+      external_approval_policies: externalPoliciesSql,
       llm_connections: connectionsSql,
       llm_role_routes: routesSql,
       local_password_credentials: passwordsSql,

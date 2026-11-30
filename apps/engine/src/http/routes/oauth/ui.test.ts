@@ -315,14 +315,14 @@ describe("sign-in pages", () => {
     expect(html).toContain("SubKit · OAuth 2.1");
     expect(html).toContain("Du bist abgemeldet. Wähle, wie du dich bei SubKit anmeldest.");
     const companyProvider =
-      '<a class="button primary" href="/workforce" data-auth-provider="sso" data-testid="auth-provider-sso">Mit Firmenkonto anmelden</a>';
+      '<a class="button primary" href="/workforce" data-auth-provider="sso" data-testid="auth-provider-sso">Mit Konto anmelden</a>';
     const apiKeyProvider =
       '<a class="button outline" href="/api-key" data-auth-provider="api-key" data-testid="auth-provider-api-key">Mit API-Schlüssel anmelden</a>';
     expect(html).toContain(companyProvider);
     expect(html).toContain(apiKeyProvider);
     expect(html.indexOf(companyProvider)).toBeLessThan(html.indexOf(apiKeyProvider));
     const english = renderProviderChoice(PROVIDERS, EN);
-    expect(english.indexOf("Sign in with work account")).toBeLessThan(
+    expect(english.indexOf("Sign in with an account")).toBeLessThan(
       english.indexOf("Sign in with API key"),
     );
     expect(english).toContain("You are signed out. Choose how to sign in to SubKit.");
@@ -330,23 +330,26 @@ describe("sign-in pages", () => {
 
   test("a single sign-in provider is the work account, whatever its label", () => {
     const single = [{ id: "sso", protocol: "oidc" as const, href: "/sso", label: "Acme ID" }];
-    expect(renderProviderChoice(single, DE)).toContain(">Mit Firmenkonto anmelden</a>");
-    expect(renderProviderChoice(single, EN)).toContain(">Sign in with work account</a>");
+    expect(renderProviderChoice(single, DE)).toContain(">Mit Konto anmelden</a>");
+    expect(renderProviderChoice(single, EN)).toContain(">Sign in with an account</a>");
     expect(renderProviderChoice(single, DE)).not.toContain("Acme ID");
   });
 
-  test("several sign-in providers are told apart by their labels in both languages", () => {
+  test("several sign-in options have distinct neutral labels in both languages", () => {
     const several = [
       { id: "acme", protocol: "oidc" as const, href: "/acme", label: "Acme ID" },
       { id: "other", protocol: "oidc" as const, href: "/other", label: "Harbor" },
     ];
     const german = renderProviderChoice(several, DE);
-    expect(german).toContain(">Mit Acme ID anmelden</a>");
-    expect(german).toContain(">Mit Harbor anmelden</a>");
+    expect(german).toContain(">Mit Konto anmelden (1)</a>");
+    expect(german).toContain(">Mit Konto anmelden (2)</a>");
     expect(german).not.toContain("Firmenkonto");
+    expect(
+      renderProviderChoice([several[0]!, { id: "local", protocol: "local", href: "/local" }], DE),
+    ).toContain(">Mit Konto anmelden</a>");
     const english = renderProviderChoice(several, EN);
-    expect(english).toContain(">Sign in with Acme ID</a>");
-    expect(english).toContain(">Sign in with Harbor</a>");
+    expect(english).toContain(">Sign in with an account (1)</a>");
+    expect(english).toContain(">Sign in with an account (2)</a>");
     expect(english).not.toContain("work account");
   });
 

@@ -55,7 +55,7 @@ describe("setup choices of the signed-in person", () => {
     const { status, body } = await getSetup(headers(owner));
     expect(status).toBe(200);
     expect(body).toEqual({
-      ask_before_writing: false,
+      ask_before_writing: true,
       default_environment: "dev",
       approver: { kind: "self" },
       notifications: {
@@ -71,7 +71,7 @@ describe("setup choices of the signed-in person", () => {
       save_new_notes: true,
       unset: ["default_environment", "approver", "notifications"],
       recommended: {
-        ask_before_writing: false,
+        ask_before_writing: true,
         default_environment: "dev",
         approver: { kind: "self" },
         notifications: {

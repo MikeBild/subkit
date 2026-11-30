@@ -13,7 +13,7 @@ Dieses Kapitel ist für alle, die täglich im Cockpit arbeiten und es nicht jede
 ### Was du brauchst
 
 - Zugang zu einem Arbeitsbereich in SubKit Cloud unter https://subkit-cloud.mikebild.dev oder auf einer selbst betriebenen Engine.
-- Ein Konto, mit dem du dich über **Mit Firmenkonto anmelden** anmeldest. Mit einem API-Schlüssel kann sich eine installierte App nicht neu anmelden.
+- Ein Konto, mit dem du dich über **Mit Konto anmelden** anmeldest. Mit einem API-Schlüssel kann sich eine installierte App nicht neu anmelden.
 - Einen Browser, der die Installation von Web-Apps unterstützt.
 - Für das Branding: die Rechte `settings:write` und `identity:write` im Arbeitsbereich.
 
@@ -94,7 +94,7 @@ Jede App hat ihre eigene Anmeldung. Deine Anmeldung im normalen Cockpit bleibt d
 ### In der App anmelden und abmelden
 
 1. Zum Abmelden öffne in der App das **Benutzermenü** und wähle **Abmelden**.
-2. Zum erneuten Anmelden starte die App und wähle **Mit Firmenkonto anmelden**.
+2. Zum erneuten Anmelden starte die App und wähle **Mit Konto anmelden**.
 3. Klappt das nicht, melde dich im normalen Cockpit an und öffne die App dort über **Arbeitsbereich installieren** erneut.
 
 **Abmelden** meldet nur diese App ab, nicht deine anderen Apps und nicht das normale Cockpit.

@@ -15,8 +15,8 @@ You sign in from the browser and work in the Cockpit of your workspace.
 
 ### In short
 
-1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with work account**.
-2. At Upraft Auth, select **Create an account**, enter your email address and a password, and confirm your address with the link in the email.
+1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with an account**.
+2. On the sign-in page, select **Create an account**, enter your email address and a password, and confirm your address with the link in the email.
 3. Sign in with your new account.
 4. Enter your name, a name for your workspace and your time zone.
 5. Choose your AI provider, enter your API key and select **Get started**.
@@ -26,7 +26,7 @@ Invited to an existing workspace? Open the invitation link instead, as described
 
 ### What you need
 
-- An account at Upraft Auth, the sign-in service of the platform SubKit Cloud runs on. You create it yourself when you first sign in.
+- An account with your workspace’s sign-in service. You create it yourself when you first sign in.
 - An invitation link to an existing workspace, or an API key from your AI provider to start a workspace of your own.
 - The address `https://subkit-cloud.mikebild.dev`. It takes you straight to the Cockpit.
 
@@ -41,7 +41,7 @@ SubKit does not send an email.
 
 1. Open the invitation link.
 2. Select **Sign in and join**.
-3. Sign in at Upraft Auth with the email address the invitation is for.
+3. Sign in with your sign-in service with the email address the invitation is for.
 4. Check your name and select **Join**.
 
 The link works only once, only for this address and until the date shown on the page.
@@ -49,9 +49,9 @@ If it no longer works, ask the person who invited you for a new one.
 
 #### Start your own workspace
 
-If you have no account yet, create one at Upraft Auth. After your first sign-in, SubKit shows a welcome page.
+If you have no account yet, create one with your sign-in service. After your first sign-in, SubKit shows a welcome page.
 
-1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with work account**.
+1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with an account**.
 2. Select **Create an account**, enter your name, email address and a password with at least 12 characters, and select **Create account**.
 3. Open the link in the email to confirm your address, then sign in.
 4. On the welcome page, enter your name, a name for your workspace and your time zone.
@@ -61,8 +61,8 @@ If you have no account yet, create one at Upraft Auth. After your first sign-in,
 ### Sign in
 
 1. Open `https://subkit-cloud.mikebild.dev`.
-2. Select **Sign in with work account**.
-3. Sign in at Upraft Auth with your email address and password.
+2. Select **Sign in with an account**.
+3. Sign in with your sign-in service with your email address and password.
 
 The Cockpit opens in your workspace.
 Your session ends after 8 hours of inactivity, or after 24 hours at the latest.
@@ -94,7 +94,7 @@ Only the owner or an administrator of the workspace can change the AI access.
 
 ### Switch accounts
 
-Signing out in the Cockpit also signs you out at Upraft Auth.
+Signing out in the Cockpit also signs you out with your sign-in service.
 
 1. In the Cockpit, select **Sign out**.
 2. Sign in again with the other account.
@@ -147,7 +147,7 @@ The `subkit` CLI signs in through the browser, like the Cockpit.
    subkit login --engine-url https://subkit-cloud.mikebild.dev
    ```
 
-3. In the browser that opens, select **Sign in with work account**.
+3. In the browser that opens, select **Sign in with an account**.
 
 The CLI then stores a personal key. Run `subkit` to start.
 For everything else, see “Use the subkit CLI on your machine”.
@@ -157,7 +157,7 @@ For everything else, see “Use the subkit CLI on your machine”.
 AI clients such as ChatGPT, Claude or Cursor can connect to SubKit Cloud over MCP.
 
 1. In your client, add a remote MCP server with the address `https://subkit-cloud.mikebild.dev/mcp`.
-2. In the browser sign-in that opens, select **Sign in with work account**.
+2. In the browser sign-in that opens, select **Sign in with an account**.
 3. On **Allow access**, select **Allow**.
 
 You do not need to copy an API key. For more, see “Connect AI clients via MCP”.
@@ -207,7 +207,7 @@ When you reach one, SubKit shows a message. Most of these messages appear in Eng
 | What you see | What to do |
 | --- | --- |
 | The invitation link or sign-in does not work | Sign in with the email address the invitation is for. If the link has expired, ask for a new one. If it was already used, your account exists: sign in. |
-| You forgot your password | Upraft Auth sends you an email to reset it. |
+| You forgot your password | Your sign-in service sends you an email to reset it. |
 | You want to use a different account | Follow “Switch accounts”. |
 | You are signed out unexpectedly | Your session ended after 8 hours of inactivity or 24 hours. Sign in again. |
 | `subkit login` or the MCP client cannot connect | Use `https://subkit-cloud.mikebild.dev` and `https://subkit-cloud.mikebild.dev/mcp`, without `/cockpit`. |

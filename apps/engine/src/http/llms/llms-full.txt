@@ -47,8 +47,8 @@ You sign in from the browser and work in the Cockpit of your workspace.
 
 ### In short
 
-1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with work account**.
-2. At Upraft Auth, select **Create an account**, enter your email address and a password, and confirm your address with the link in the email.
+1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with an account**.
+2. On the sign-in page, select **Create an account**, enter your email address and a password, and confirm your address with the link in the email.
 3. Sign in with your new account.
 4. Enter your name, a name for your workspace and your time zone.
 5. Choose your AI provider, enter your API key and select **Get started**.
@@ -58,7 +58,7 @@ Invited to an existing workspace? Open the invitation link instead, as described
 
 ### What you need
 
-- An account at Upraft Auth, the sign-in service of the platform SubKit Cloud runs on. You create it yourself when you first sign in.
+- An account with your workspace’s sign-in service. You create it yourself when you first sign in.
 - An invitation link to an existing workspace, or an API key from your AI provider to start a workspace of your own.
 - The address `https://subkit-cloud.mikebild.dev`. It takes you straight to the Cockpit.
 
@@ -73,7 +73,7 @@ SubKit does not send an email.
 
 1. Open the invitation link.
 2. Select **Sign in and join**.
-3. Sign in at Upraft Auth with the email address the invitation is for.
+3. Sign in with your sign-in service with the email address the invitation is for.
 4. Check your name and select **Join**.
 
 The link works only once, only for this address and until the date shown on the page.
@@ -81,9 +81,9 @@ If it no longer works, ask the person who invited you for a new one.
 
 #### Start your own workspace
 
-If you have no account yet, create one at Upraft Auth. After your first sign-in, SubKit shows a welcome page.
+If you have no account yet, create one with your sign-in service. After your first sign-in, SubKit shows a welcome page.
 
-1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with work account**.
+1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with an account**.
 2. Select **Create an account**, enter your name, email address and a password with at least 12 characters, and select **Create account**.
 3. Open the link in the email to confirm your address, then sign in.
 4. On the welcome page, enter your name, a name for your workspace and your time zone.
@@ -93,8 +93,8 @@ If you have no account yet, create one at Upraft Auth. After your first sign-in,
 ### Sign in
 
 1. Open `https://subkit-cloud.mikebild.dev`.
-2. Select **Sign in with work account**.
-3. Sign in at Upraft Auth with your email address and password.
+2. Select **Sign in with an account**.
+3. Sign in with your sign-in service with your email address and password.
 
 The Cockpit opens in your workspace.
 Your session ends after 8 hours of inactivity, or after 24 hours at the latest.
@@ -126,7 +126,7 @@ Only the owner or an administrator of the workspace can change the AI access.
 
 ### Switch accounts
 
-Signing out in the Cockpit also signs you out at Upraft Auth.
+Signing out in the Cockpit also signs you out with your sign-in service.
 
 1. In the Cockpit, select **Sign out**.
 2. Sign in again with the other account.
@@ -179,7 +179,7 @@ The `subkit` CLI signs in through the browser, like the Cockpit.
    subkit login --engine-url https://subkit-cloud.mikebild.dev
    ```
 
-3. In the browser that opens, select **Sign in with work account**.
+3. In the browser that opens, select **Sign in with an account**.
 
 The CLI then stores a personal key. Run `subkit` to start.
 For everything else, see “Use the subkit CLI on your machine”.
@@ -189,7 +189,7 @@ For everything else, see “Use the subkit CLI on your machine”.
 AI clients such as ChatGPT, Claude or Cursor can connect to SubKit Cloud over MCP.
 
 1. In your client, add a remote MCP server with the address `https://subkit-cloud.mikebild.dev/mcp`.
-2. In the browser sign-in that opens, select **Sign in with work account**.
+2. In the browser sign-in that opens, select **Sign in with an account**.
 3. On **Allow access**, select **Allow**.
 
 You do not need to copy an API key. For more, see “Connect AI clients via MCP”.
@@ -239,7 +239,7 @@ When you reach one, SubKit shows a message. Most of these messages appear in Eng
 | What you see | What to do |
 | --- | --- |
 | The invitation link or sign-in does not work | Sign in with the email address the invitation is for. If the link has expired, ask for a new one. If it was already used, your account exists: sign in. |
-| You forgot your password | Upraft Auth sends you an email to reset it. |
+| You forgot your password | Your sign-in service sends you an email to reset it. |
 | You want to use a different account | Follow “Switch accounts”. |
 | You are signed out unexpectedly | Your session ended after 8 hours of inactivity or 24 hours. Sign in again. |
 | `subkit login` or the MCP client cannot connect | Use `https://subkit-cloud.mikebild.dev` and `https://subkit-cloud.mikebild.dev/mcp`, without `/cockpit`. |
@@ -516,7 +516,7 @@ To try the included sample records first, follow the personal setup through your
 ### Sign in
 
 1. Open the Cockpit.
-2. Select **Sign in with work account**.
+2. Select **Sign in with an account**.
 
 You land on **Overview** in your workspace.
 Self-hosted without an identity provider? Select **Sign in with API key** instead and enter your key.
@@ -888,7 +888,7 @@ For Claude Code, Codex, Cursor and other AI clients, SubKit is an MCP server: ev
 
 | Way | When | What you do |
 | --- | --- | --- |
-| **Browser sign-in (OAuth)** | SubKit Cloud and engines with an identity provider | Enter the address. The client opens your browser, where you sign in and consent. In the cloud, select **Sign in with work account**. |
+| **Browser sign-in (OAuth)** | SubKit Cloud and engines with an identity provider | Enter the address. The client opens your browser, where you sign in and consent. In the cloud, select **Sign in with an account**. |
 | **API key** | Clients that use a key, and engines without an identity provider | Enter a key in the client as a bearer token. |
 
 Use the browser sign-in when you can. You copy no key, a consent page shows what the client may do, and the access renews itself.
@@ -1065,7 +1065,7 @@ Collected material always follows one path: **collect → review with your agent
 
 ### What you need
 
-- The subkit CLI, signed in to your engine. In the cloud, use `subkit login --engine-url https://subkit-cloud.mikebild.dev` and **Sign in with work account**. The briefing uses this signed-in profile.
+- The subkit CLI, signed in to your engine. In the cloud, use `subkit login --engine-url https://subkit-cloud.mikebild.dev` and **Sign in with an account**. The briefing uses this signed-in profile.
 - The MCP address of your engine, `https://<your-engine>/mcp`. On SubKit Cloud it is `https://subkit-cloud.mikebild.dev/mcp`.
 - Claude Code, Codex or Hermes.
 - A repository where the briefings should appear.
@@ -2184,7 +2184,7 @@ This chapter is for anyone who works in the Cockpit every day and does not want 
 ### What you need
 
 - Access to a workspace in SubKit Cloud at https://subkit-cloud.mikebild.dev or on a self-hosted engine.
-- An account you sign in with through **Sign in with work account**. An installed app cannot sign in again with an API key.
+- An account you sign in with through **Sign in with an account**. An installed app cannot sign in again with an API key.
 - A browser that supports web app installation.
 - For branding: the `settings:write` and `identity:write` permissions in the workspace.
 
@@ -2265,7 +2265,7 @@ Each app has its own sign-in. Your sign-in in the regular Cockpit stays untouche
 ### Sign in and sign out in the app
 
 1. To sign out, open the **User menu** in the app and choose **Sign out**.
-2. To sign in again, start the app and choose **Sign in with work account**.
+2. To sign in again, start the app and choose **Sign in with an account**.
 3. If that fails, sign in to the regular Cockpit and reopen the app there through **Install this workspace**.
 
 **Sign out** only signs out this app, not your other apps and not the regular Cockpit.
@@ -5304,7 +5304,7 @@ A run now names the cause of a failure as `outcome.cause_class` in `GET /v1/exec
 
 | Field | Values | Sets |
 | --- | --- | --- |
-| `ask_before_writing` | `true`, `false` | The rule **Always ask first**: every step that writes asks, even when the request covers it. Default `false`. |
+| `ask_before_writing` | `true`, `false` | The rule **Always ask first**: every step that writes asks, even when the request covers it. On by default unless the workspace administrator changes the default. |
 | `default_environment` | `dev`, `prod` | The environment for new tasks and for the review of new workflows. Recommended: `dev`. |
 | `approver` | `{"kind":"self"}` or `{"kind":"teammate","email":"…"}` | Who gets approval notifications. Recommended: `self`. |
 | `notifications` | `{"mode":"immediately"}`, `{"mode":"working_hours","from":"HH:MM","to":"HH:MM","days":[1,2,3,4,5]}` or `{"mode":"daily_digest","at":"HH:MM"}` | When push is delivered. Recommended: `immediately`. `days` names the working days as weekdays from `1` (Monday) to `7` (Sunday), each at most once; without the field, Monday to Friday applies. |
@@ -6317,7 +6317,7 @@ Collected material always follows one path: **collect → review with your agent
 
 ### What you need
 
-- The subkit CLI, signed in to your engine. In the cloud, use `subkit login --engine-url https://subkit-cloud.mikebild.dev` and **Sign in with work account**. The briefing uses this signed-in profile.
+- The subkit CLI, signed in to your engine. In the cloud, use `subkit login --engine-url https://subkit-cloud.mikebild.dev` and **Sign in with an account**. The briefing uses this signed-in profile.
 - The MCP address of your engine, `https://<your-engine>/mcp`. On SubKit Cloud it is `https://subkit-cloud.mikebild.dev/mcp`.
 - Claude Code, Codex or Hermes.
 - A repository where the briefings should appear.

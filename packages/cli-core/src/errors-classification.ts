@@ -47,6 +47,15 @@ export function engineErrorDetailLines(details: unknown): string[] {
   if (!details || typeof details !== "object") return [];
   const d = details as Record<string, unknown>;
   const lines: string[] = [];
+  if (typeof d.approval_id === "string" && /^[a-f0-9-]{36}$/i.test(d.approval_id)) {
+    lines.push(`Approval: ${d.approval_id}`);
+    if (
+      typeof d.approval_url === "string" &&
+      /^https?:\/\/\S+$/.test(d.approval_url) &&
+      !Array.from(d.approval_url).some((c) => c.charCodeAt(0) < 32)
+    )
+      lines.push(`Review: ${d.approval_url}`);
+  }
   if (Array.isArray(d.formErrors)) {
     for (const m of d.formErrors) if (typeof m === "string" && m) lines.push(m);
   }

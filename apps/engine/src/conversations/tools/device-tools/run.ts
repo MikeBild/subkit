@@ -1,12 +1,18 @@
 import { z } from "@hono/zod-openapi";
 import { LOCAL_CONFIRMATION_KIND } from "@shared/device/confirmation.ts";
 import type { DeviceCommandKind } from "@shared/device/protocol.ts";
+import { findConnectorRowBySlug } from "../../../connectors/index.ts";
 import type { Db } from "../../../db/client.ts";
 import { dispatchedOutcome, parseCommandArgs } from "../../../devices/core/command-args.ts";
 import { conversationCommandId } from "../../../devices/core/command-id.ts";
 import { localAgenticRefusal } from "../../../devices/core/run-source.ts";
+import { deviceConnectorSlug } from "../../../devices/index.ts";
 import { activeAllowances } from "../../../devices/registry.ts";
-import { languageFor } from "../../../identity/index.ts";
+import {
+  askBeforeWritingFor,
+  languageFor,
+  resolveExternalPolicy,
+} from "../../../identity/index.ts";
 import {
   browserPartition,
   commandArgsOf,
@@ -238,6 +244,23 @@ export async function executeDeviceTool(
     since: job.started_at,
     except_call: tool_call_id,
   });
+  const deviceConnector = await findConnectorRowBySlug(
+    db,
+    ctx.tenant_id,
+    deviceConnectorSlug(device_id, spec.capability),
+    "prod",
+  );
+  const workspaceRule = await resolveExternalPolicy(db, ctx.tenant_id, {
+    device_area: `local_${spec.capability}`,
+    connector_id: deviceConnector?.id ?? null,
+    driver_operation: spec.kind,
+    task_id: turn.task_id,
+    workflow_id: ctx.workflow_id,
+  });
+  const askBeforeWrite =
+    workspaceRule?.mode === "allow"
+      ? await askBeforeWritingFor(db, ctx, false)
+      : ctx.ask_before_writing === true;
   if (isVaultTool(spec.name)) {
     const owner =
       turn.task_run_id !== null
@@ -245,7 +268,7 @@ export async function executeDeviceTool(
         : { kind: "conversation" as const, id: ctx.conversation_id };
     return await executeVaultTool(db, {
       spec,
-      ctx,
+      ctx: { ...ctx, ask_before_writing: workspaceRule?.mode === "ask" || askBeforeWrite },
       input,
       device_id,
       source,
@@ -317,7 +340,8 @@ export async function executeDeviceTool(
     request: covering.request,
     job: { ...job, uncertain_signatures: uncertainSignatures(steps) },
     assembled,
-    ask_before_writing: ctx.ask_before_writing === true,
+    workspace_ask: workspaceRule?.mode === "ask",
+    ask_before_writing: askBeforeWrite,
     now,
   });
   if (decision.decision === "refuse")

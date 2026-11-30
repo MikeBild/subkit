@@ -1,3 +1,4 @@
+import { connectorToolCall } from "../../../../identity/index.ts";
 import { logger } from "../../../../logging/index.ts";
 import { stripConfirmMarkers } from "../../../../tools/approval.ts";
 import { now } from "../../../../utils/clock.ts";
@@ -74,7 +75,16 @@ export async function runGate(env: InvokeEnv, call: InvokeCall): Promise<GateOut
     toolPolicies,
   );
   const cover = await coverForCall(env, principal, preparedGate.args, new Date(now()));
+  const externalCall = await connectorToolCall(
+    db,
+    ctx.tenant_id,
+    inner.name,
+    preparedGate.args,
+    ctx.workflow_id,
+    taskRunMarkerOf(ctx)?.task_id,
+  );
   const gate = await runConfirmGate({
+    ...(externalCall ? { external_call: externalCall } : {}),
     tool: inner.name,
     category: inner.category,
     surface: "chat",
@@ -101,6 +111,8 @@ export async function runGate(env: InvokeEnv, call: InvokeCall): Promise<GateOut
     confirmation_kind: topLevelElicitationKindForTool(inner.name),
     ...(policyEnvironment !== undefined ? { environment: policyEnvironment } : {}),
   });
+  if (gate.kind === "proceed" && gate.external_receipt)
+    call.perCallCtx = { ...perCallCtx, external_receipt: gate.external_receipt };
   const resolvedMode = gate.record.mode;
   if (gate.kind === "proceed" && resolvedMode === "confirm_before_execution") {
     logger.info({

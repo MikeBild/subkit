@@ -390,7 +390,7 @@ export interface InvokeRemoteToolInput {
   timeout_ms?: number;
   signal?: AbortSignal;
   onProgress?: (p: { progress: number; total?: number; message?: string }) => void;
-  gate_rule?: "connector_trust";
+  gate_rule?: "connector_trust" | "workspace_external_rule";
 }
 
 export interface InvokeRemoteToolResult {

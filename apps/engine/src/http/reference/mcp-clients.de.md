@@ -30,7 +30,7 @@ SubKit ist für Claude Code, Codex, Cursor und andere KI-Clients ein MCP-Server:
 
 | Weg | Wann | Was du tust |
 | --- | --- | --- |
-| **Browser-Anmeldung (OAuth)** | SubKit Cloud und Engines mit Anmeldeanbieter | Adresse eintragen. Der Client öffnet deinen Browser, dort meldest du dich an und stimmst zu. In der Cloud wählst du **Mit Firmenkonto anmelden**. |
+| **Browser-Anmeldung (OAuth)** | SubKit Cloud und Engines mit Anmeldeanbieter | Adresse eintragen. Der Client öffnet deinen Browser, dort meldest du dich an und stimmst zu. In der Cloud wählst du **Mit Konto anmelden**. |
 | **API-Schlüssel** | Clients, die einen Schlüssel nutzen, und Engines ohne Anmeldeanbieter | Einen Schlüssel als Bearer-Token in den Client eintragen. |
 
 Nimm die Browser-Anmeldung, wenn du kannst. Du kopierst keinen Schlüssel, siehst auf einer Zustimmungsseite, was der Client darf, und der Zugang erneuert sich selbst.

@@ -33,6 +33,9 @@ export interface CallConnectorRequest {
   body?: unknown;
   timeout_ms?: number;
   signal?: AbortSignal;
+  before_dispatch?: NonNullable<
+    Parameters<typeof executeConnectorHttpRequest>[0]["before_dispatch"]
+  >;
   conversation_id?: string;
 }
 
@@ -160,6 +163,7 @@ async function dispatchHttp(
     connector,
     method: req.method,
     path_or_url: req.path,
+    ...(req.before_dispatch ? { before_dispatch: req.before_dispatch } : {}),
     timeout_ms: req.timeout_ms ?? 30_000,
   };
   if (req.headers) execArgs.headers = req.headers;
@@ -197,14 +201,8 @@ async function dispatchGraphql(
   if (!b || typeof b !== "object" || typeof b.query !== "string") {
     return { invalid_input: "graphql connectors require body: {query, variables}" };
   }
-  const opArg: {
-    db: Db;
-    tenant_id: string;
-    connector: ConnectorView;
-    query: string;
-    variables?: Record<string, unknown>;
-    operation?: "query" | "mutation" | "subscription";
-  } = {
+  const opArg: Parameters<typeof graphqlQuery>[0] = {
+    ...(req.before_dispatch ? { before_dispatch: req.before_dispatch } : {}),
     db: req.db,
     tenant_id: req.tenant_id,
     connector,

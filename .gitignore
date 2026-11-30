@@ -30,8 +30,8 @@ apps/engine/assets/embeddings/
 /claude-key.txt
 /openai-key.txt
 /gh-key.txt
-/upraft-key.txt
-/upraft-git-token-key.txt
+/*-key.txt
+/*-git-token-key.txt
 /creds.txt
 .devtools
 docs/

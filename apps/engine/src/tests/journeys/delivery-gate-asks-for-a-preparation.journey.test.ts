@@ -18,9 +18,9 @@ const COMPOSE = [
   "const html = '<h1>Login check</h1><p>Prüfung ok – ' + input.input.at + '</p>';",
   "const text = 'Login check\\nPrüfung ok – ' + input.input.at;",
   "return sk.buildMimeMessage({",
-  "  from: 'Upraft Auth <ops@example.com>',",
+  "  from: 'Example Auth <ops@example.com>',",
   "  to: 'ops@example.com',",
-  "  subject: 'Upraft Auth: login – Prüfung ok',",
+  "  subject: 'Example Auth: login – Prüfung ok',",
   "  html,",
   "  text,",
   "});",
@@ -35,7 +35,7 @@ describe("the delivery gate reviews a buildMimeMessage report from its preparati
     let preparationId = "";
 
     beforeAll(async () => {
-      ctx = await createJourneyCtx("gate-upraft-buildmime");
+      ctx = await createJourneyCtx("gate-mail-buildmime");
       wf = await seedWorkflow(ctx, {
         slug: "login-check-report",
         name: "Login check report",
@@ -141,7 +141,7 @@ describe("the delivery gate reviews a buildMimeMessage report from its preparati
     }
 
     beforeAll(async () => {
-      ctx = await createJourneyCtx("gate-upraft-prepare");
+      ctx = await createJourneyCtx("gate-mail-prepare");
       wf = await seedWorkflow(ctx, {
         slug: "login-check-report",
         name: "Login check report",

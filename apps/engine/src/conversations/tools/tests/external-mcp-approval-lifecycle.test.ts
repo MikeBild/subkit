@@ -6,6 +6,8 @@ import {
   conversationElicitations,
   conversations,
   conversationToolCalls,
+  externalApprovalPolicies,
+  userSetupPreferences,
   users,
 } from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
@@ -102,7 +104,7 @@ afterAll(async () => {
   await ctx.cleanup();
 }, 30_000);
 
-async function paletteTool(conversation_id: string): Promise<Execute> {
+async function paletteTool(conversation_id: string, ask = false): Promise<Execute> {
   __resetMcpClientPoolForTests();
   const db = ctx.db as unknown as Db;
   const toolCtx: ToolContext = {
@@ -110,6 +112,7 @@ async function paletteTool(conversation_id: string): Promise<Execute> {
     tenant_id,
     conversation_id,
     actor_id,
+    ask_before_writing: ask,
     connector_id: null,
     workflow_id: null,
     engineClient: new EngineClient({ tenant_id, actor_id, actor_type: "user", db }),
@@ -282,4 +285,22 @@ describe("external MCP tool approval", () => {
     expect(pausedRow?.outcome).toBe("denied");
     expect(remoteCalls).toBe(0);
   });
+});
+
+test("a tenant rule sends repeated MCP calls directly and the person's explicit choice still asks", async () => {
+  const previous = remoteCalls;
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id,
+    revision: 1,
+    rules: [{ area: "mcp", connector_id: null, operation: null, mode: "allow" }],
+  });
+  const execute = await paletteTool(await newConversation());
+  for (const q of ["first", "second"]) expect((await execute({ q })).data.status).toBe("succeeded");
+  expect(remoteCalls).toBe(previous + 2);
+  await ctx.db
+    .insert(userSetupPreferences)
+    .values({ tenant_id, user_id: actor_id, ask_before_writing: true });
+  const protectedCall = await paletteTool(await newConversation(), true);
+  expect((await protectedCall({ q: "protected" })).data.status).toBe("awaiting_confirmation");
+  expect(remoteCalls).toBe(previous + 2);
 });

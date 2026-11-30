@@ -6,8 +6,9 @@ import {
   lookupDriver,
   requestDriverKind,
 } from "../../../connectors/drivers/port.ts";
-import { getConnectorForEnvironment, isCircuitOpenBlocking } from "../../../connectors/service.ts";
+import { getConnectorForEnvironment, isCircuitOpenBlocking } from "../../../connectors/index.ts";
 import type { CredentialUseSnapshot } from "../../../credentials/index.ts";
+import { workflowRequestNeedsApproval } from "../../../identity/index.ts";
 import {
   prepareStepVault,
   type ResolvedAuthorityReference,
@@ -48,7 +49,11 @@ import { rateLimitDeadline } from "./rate-limit.ts";
 import { isDocumentedReadOperation } from "./read-operations.ts";
 import { requestMaxAttempts } from "./retry.ts";
 import { deriveAuthMethodFromAuthType } from "./shape.ts";
-import { classifyRequestStepSideEffects, requestRequiresPreparationHold } from "./side-effects.ts";
+import {
+  classifyRequestStepSideEffects,
+  requestApprovalOperation,
+  requestRequiresPreparationHold,
+} from "./side-effects.ts";
 
 export {
   type ResolvedMultipartPart,
@@ -480,6 +485,8 @@ async function dispatchRequestStep(
           );
       const policy = await p.ctx.before_external_request?.({
         ...authoritySnapshot(credential),
+        driver_operation: requestApprovalOperation(p.step).driver_operation,
+        external_connector_id: state.activeConnector?.id ?? null,
         ...(documentedRead ? { requires_review: false } : {}),
         ...(request ? { request } : {}),
         dispatch_effect: effect,
@@ -599,6 +606,25 @@ async function dispatchRequestStep(
       } catch (err) {
         return setupFailure(timing, err);
       }
+    }
+    if (
+      connector &&
+      connector.driver !== "http" &&
+      connector.driver !== "mcp" &&
+      p.ctx.hold_writes &&
+      !state.holdThisStep
+    ) {
+      state.holdThisStep = await workflowRequestNeedsApproval(
+        p.ctx.db,
+        p.ctx.tenant_id,
+        {
+          ...requestApprovalOperation(p.step, parts.path ?? undefined),
+          connector_id: connector.id,
+          workflow_id: p.ctx.workflow_id,
+          method: p.step.method ?? "GET",
+        },
+        p.ctx.principal,
+      );
     }
     const d: RequestDispatch = {
       p,

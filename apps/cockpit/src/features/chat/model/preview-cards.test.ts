@@ -36,7 +36,7 @@ const schemaOnly = {
   note: "Structure checked, content not checked.",
 };
 
-const target = { kind: "workflow", id: "wf-1", slug: "upraft-auth-notify", name: "Auth notify" };
+const target = { kind: "workflow", id: "wf-1", slug: "account-notify", name: "Auth notify" };
 
 test("a passed schema-only result becomes the first preview stage with its workflow", () => {
   expect(
@@ -51,7 +51,7 @@ test("a passed schema-only result becomes the first preview stage with its workf
     compileErrors: 0,
     requestsHeld: true,
     saveRequired: true,
-    workflow: { id: "wf-1", label: "upraft-auth-notify" },
+    workflow: { id: "wf-1", label: "account-notify" },
   });
 });
 
@@ -117,7 +117,7 @@ test("a partial or failed judge verdict with missing entries becomes findings", 
     verdict: "partial",
     reason: "Not all figures are delivered.",
     missing: ["Date is in UTC", "Subject is missing"],
-    workflow: { id: "wf-1", label: "upraft-auth-notify" },
+    workflow: { id: "wf-1", label: "account-notify" },
   });
 });
 
@@ -173,7 +173,7 @@ const saved = {
   resource_kind: "workflow",
   resource_id: "wf-1",
   workflow_id: "wf-1",
-  slug: "upraft-auth-notify",
+  slug: "account-notify",
   name: "Auth notify",
   persistence_kind: "draft",
   activation_required: true,
@@ -197,13 +197,13 @@ test("a later schema-only save marks the newest preview before it as saved, also
     call("new", "dry_run_workflow", preview, 2),
     call("after", "dry_run_workflow", preview, 4),
   ]);
-  expect([...result.entries()]).toEqual([["new", { id: "wf-1", label: "upraft-auth-notify" }]]);
+  expect([...result.entries()]).toEqual([["new", { id: "wf-1", label: "account-notify" }]]);
   expect(
     savedSensitivePreviews([
       call("p", "dry_run_workflow", preview, 1),
       call("s", "save_workflow_draft", saved, 2),
     ]).get("p"),
-  ).toEqual({ id: "wf-1", label: "upraft-auth-notify" });
+  ).toEqual({ id: "wf-1", label: "account-notify" });
 });
 
 test("a later metadata-only save marks the newest preview before it as saved", () => {
@@ -213,7 +213,7 @@ test("a later metadata-only save marks the newest preview before it as saved", (
       call("p", "dry_run_workflow", preview, 1),
       call("s", "save_workflow_draft", { ok: true, data: metadata }, 2),
     ]).entries(),
-  ]).toEqual([["p", { id: "wf-1", label: "upraft-auth-notify" }]]);
+  ]).toEqual([["p", { id: "wf-1", label: "account-notify" }]]);
 });
 
 test("a save of another workflow leaves a preview of a known workflow unsaved", () => {

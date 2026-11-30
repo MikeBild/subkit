@@ -12,7 +12,7 @@ import {
 import type { ToolContext, ToolPrecheck, ToolResult } from "../conversations/tools/index.ts";
 import type { Db } from "../db/client.ts";
 import { withTenantWork } from "../execution/tenant-work.ts";
-import { askBeforeWritingFor } from "../identity/index.ts";
+import { askBeforeWritingFor, connectorToolCall } from "../identity/index.ts";
 import { assertTenantActive } from "../identity/tenant-status.ts";
 import { logger } from "../logging/index.ts";
 import { denialDetails, denialHint } from "../rbac/denial.ts";
@@ -425,7 +425,17 @@ async function dispatchTenantTool(
         tenant_id: deps.principal.tenant_id,
         principal: deps.principal,
       });
+      const externalCall = await connectorToolCall(
+        deps.db,
+        deps.principal.tenant_id,
+        entry.descriptor.name,
+        execArgs,
+        deps.conversationCtx?.workflow_id,
+        deps.conversationCtx?.task_run?.task_id,
+      );
       const gate = await runConfirmGate({
+        ...(externalCall ? { external_call: externalCall } : {}),
+        verified_claim: claimed !== null,
         tool: entry.descriptor.name,
         category: entry.descriptor.category,
         surface: invocation.surface,
@@ -519,6 +529,9 @@ async function dispatchTenantTool(
             const result = await executor.execute(
               {
                 ...ctx,
+                ...(gate.kind === "proceed" && gate.external_receipt
+                  ? { external_receipt: gate.external_receipt }
+                  : {}),
                 principal: deps.principal,
                 ...(claimed && isDirectConnectorTool(claimed.tool)
                   ? {

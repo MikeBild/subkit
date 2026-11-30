@@ -36,7 +36,7 @@ export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const APPROVAL_CLAIM_WINDOW_MS = 10 * 60 * 1000;
 
-export type ApprovalVia = "mcp" | "chat" | "fast_path";
+export type ApprovalVia = "mcp" | "chat" | "fast_path" | "api";
 
 export type ApprovalExecutionMode = "dev" | "prod";
 
@@ -127,7 +127,7 @@ function lifecycleMetadata(p: {
     tool: p.tool,
     canonical_tool: p.tool,
     via: p.via,
-    request_source: p.surface,
+    request_source: p.via === "api" ? "api" : p.surface,
     ...(p.execution_mode ? { execution_mode: p.execution_mode } : {}),
   };
 }

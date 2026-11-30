@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { and, eq } from "drizzle-orm";
 import { createConnector } from "../../connectors/service.ts";
 import { upsertCredential } from "../../credentials/service.ts";
-import { apiKeys, auditLog, users } from "../../db/schema/index.ts";
+import { apiKeys, auditLog, externalApprovalPolicies, users } from "../../db/schema/index.ts";
 import { createRole } from "../../rbac/roles.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
 import { createHttpTestServer, type HttpTestServer } from "../tests/setup.ts";
@@ -302,4 +302,36 @@ describe("POST /v1/connectors/{id}/call", () => {
     expect(body.code).toBe("unprocessable_entity");
     expect(body.details?.error_code).toBe("driver_not_supported_for_call_connector");
   });
+});
+
+test("a tenant can allow a specific POST and require approval for other HTTP requests", async () => {
+  captured = [];
+  nextStatus = 200;
+  const send = (path: string) =>
+    fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+      method: "POST",
+      headers: adminAuth(),
+      body: JSON.stringify({ method: "POST", path, body: { input: "hello" } }),
+    });
+  expect((await send("/v1/responses")).status).toBe(409);
+  expect(captured).toHaveLength(0);
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: ctx.tenantId,
+    revision: 1,
+    rules: [
+      { area: "http", connector_id: null, operation: null, mode: "ask" },
+      {
+        area: "http",
+        connector_id: connectorId,
+        operation: `POST ${mockBaseUrl}/v1/responses`,
+        mode: "allow",
+      },
+    ],
+  });
+  expect((await send("/v1/responses")).status).toBe(200);
+  expect((await send("/v1/responses")).status).toBe(200);
+  const pending = await send("/v1/files");
+  expect(pending.status).toBe(409);
+  expect(JSON.stringify(await pending.json())).toContain("approval_id");
+  expect(captured.map((request) => request.url)).toEqual(["/v1/responses", "/v1/responses"]);
 });

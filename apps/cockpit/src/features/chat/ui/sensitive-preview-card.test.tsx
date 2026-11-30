@@ -11,7 +11,7 @@ const preview: ChatSensitivePreview = {
   compileErrors: 0,
   requestsHeld: true,
   saveRequired: false,
-  workflow: { id: "wf-1", label: "upraft-auth-notify" },
+  workflow: { id: "wf-1", label: "account-notify" },
 };
 
 const tag = (html: string, testId: string) =>
@@ -40,7 +40,7 @@ test("the primary action opens the run dialog on the workflow page and the @ ref
   expect(verify).toContain("sm:w-auto");
   expect(html).toContain("Im Cockpit selbst prüfen");
   expect(tag(html, "p-workflow")).toContain('href="/cockpit/workflows/wf-1"');
-  expect(html).toContain("@upraft-auth-notify");
+  expect(html).toContain("@account-notify");
   expect(html).not.toContain("Ohne Run speichern");
   expect(html).toContain("Inhalte prüfst nur du, mit echten Daten im Cockpit.");
 });

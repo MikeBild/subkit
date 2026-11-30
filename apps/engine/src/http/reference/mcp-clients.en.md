@@ -30,7 +30,7 @@ For Claude Code, Codex, Cursor and other AI clients, SubKit is an MCP server: ev
 
 | Way | When | What you do |
 | --- | --- | --- |
-| **Browser sign-in (OAuth)** | SubKit Cloud and engines with an identity provider | Enter the address. The client opens your browser, where you sign in and consent. In the cloud, select **Sign in with work account**. |
+| **Browser sign-in (OAuth)** | SubKit Cloud and engines with an identity provider | Enter the address. The client opens your browser, where you sign in and consent. In the cloud, select **Sign in with an account**. |
 | **API key** | Clients that use a key, and engines without an identity provider | Enter a key in the client as a bearer token. |
 
 Use the browser sign-in when you can. You copy no key, a consent page shows what the client may do, and the access renews itself.

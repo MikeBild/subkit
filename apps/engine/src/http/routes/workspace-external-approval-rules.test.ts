@@ -1,0 +1,56 @@
+import { expect, test } from "bun:test";
+import { connectors } from "../../db/schema/index.ts";
+import {
+  browserHeaders,
+  ctx,
+  login,
+  setupBrowserMemberships,
+} from "../tests/memberships-fixtures.ts";
+
+setupBrowserMemberships();
+test("browser admins edit only their own tenant, adopt deliberately, and detect concurrent changes", async () => {
+  const admin = await login("external-rules-owner");
+  const other = await login("external-rules-other");
+  const endpoint = ctx.baseUrl + "/v1/workspace/approval-rules";
+  const get = (session: typeof admin) => fetch(endpoint, { headers: browserHeaders(session) });
+  const put = (session: typeof admin, body: unknown) =>
+    fetch(endpoint, {
+      method: "PUT",
+      headers: browserHeaders(session),
+      body: JSON.stringify(body),
+    });
+  const [connector] = await ctx.db
+    .insert(connectors)
+    .values({
+      tenant_id: admin.payload.tenant_id,
+      slug: "responses",
+      display_name: "Responses",
+      driver: "http",
+      base_url: "https://api.example.test",
+    })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  expect((await get(admin)).status).toBe(200);
+  const body = {
+    expected_tenant_id: admin.payload.tenant_id,
+    revision: 0,
+    rules: [
+      {
+        area: "http",
+        connector_id: connector.id,
+        operation: "POST https://api.example.test/v1/responses",
+        mode: "allow",
+      },
+    ],
+    adopt: [connector.id],
+  };
+  expect((await put(other, body)).status).toBe(409);
+  expect((await put(other, { ...body, expected_tenant_id: other.payload.tenant_id })).status).toBe(
+    422,
+  );
+  const saved = await put(admin, body);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({ revision: 1, rules: body.rules });
+  expect((await put(admin, body)).status).toBe(409);
+  expect(await (await get(other)).json()).toMatchObject({ revision: 0, rules: [] });
+});

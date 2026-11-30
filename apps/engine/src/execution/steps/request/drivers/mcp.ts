@@ -1,6 +1,7 @@
 import { invokeMcpConnectorCall, mcpEgressInput } from "../../../../connectors/drivers/mcp.ts";
 import { withEgressAudit } from "../../../../connectors/egress.ts";
 import { clearReauthIfProved } from "../../../../connectors/reauth.ts";
+import { workflowRequestNeedsApproval } from "../../../../identity/index.ts";
 import type { RemoteToolDescriptor } from "../../../../mcp/client/manifest.ts";
 import { MCP_WIRE_METHOD, type RemoteCall } from "../../../../mcp/client/remote-call.ts";
 import {
@@ -103,7 +104,20 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
       });
   }
 
-  if (d.state.holdThisStep) {
+  if (
+    d.state.holdThisStep ||
+    (p.ctx.hold_writes &&
+      (await workflowRequestNeedsApproval(
+        p.ctx.db,
+        p.ctx.tenant_id,
+        {
+          workflow_id: p.ctx.workflow_id,
+          connector_id: connector.id,
+          mcp_tool: mcpSpec.operation === "call_tool" ? target : wireMethod,
+        },
+        p.ctx.principal,
+      )))
+  ) {
     return heldStepResult({
       start: d.start,
       clock: d.clock,
@@ -127,6 +141,7 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
     const admit = async (listed: RemoteToolDescriptor | null): Promise<void> => {
       const snapshot = {
         ...d.authority_snapshot(),
+        external_connector_id: connector.id,
         dispatch_effect: classifyRequestStepSideEffects(p.step),
         mcp_dispatch: {
           operation: mcpSpec.operation,

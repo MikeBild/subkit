@@ -6,6 +6,7 @@ import { buildMcpToolName, mcpEgressInput } from "../../../connectors/drivers/mc
 import { withEgressAudit } from "../../../connectors/egress.ts";
 import { readMcpToolsWithoutConfirmation } from "../../../connectors/mcp-tool-trust.ts";
 import type { Db } from "../../../db/client.ts";
+import { verifyExternalReceipt } from "../../../identity/index.ts";
 import { logger } from "../../../logging/index.ts";
 import {
   getTenantMcpTools,
@@ -447,6 +448,12 @@ async function executeExternalMcpTool(
         category: "tenant_write",
         surface: "chat",
         args: effectiveInput,
+        external_call: {
+          connector_id,
+          mcp_tool: spec.target,
+          workflow_id: ctx.workflow_id,
+          task_id: taskRun?.task_id ?? null,
+        },
         ...(ctx.ask_before_writing === true ? { ask_before_writing: true } : {}),
         ...(trustedByOperator ? { connector_trust: true } : {}),
         ...(taskRun ? { task_run: true } : {}),
@@ -464,8 +471,9 @@ async function executeExternalMcpTool(
         confirmation_kind: "external_write",
       });
   const gateRule =
-    gate?.kind === "proceed" && gate.decision.rule === "connector_trust"
-      ? ("connector_trust" as const)
+    gate?.kind === "proceed" &&
+    (gate.decision.rule === "connector_trust" || gate.decision.rule === "workspace_external_rule")
+      ? gate.decision.rule
       : undefined;
   if (gate && !gateRule) {
     if (gate.kind === "approval_failed") throw gate.error;
@@ -681,6 +689,22 @@ async function executeExternalMcpTool(
   }
 
   ctx.onLog?.("info", `invoking external MCP tool ${name}`);
+  const receipt = gate?.kind === "proceed" ? gate.external_receipt : null;
+  const verify = receipt
+    ? async () => {
+        await verifyExternalReceipt(
+          db,
+          ctx.tenant_id,
+          {
+            connector_id,
+            mcp_tool: spec.target,
+            workflow_id: ctx.workflow_id,
+            task_id: taskRun?.task_id ?? null,
+          },
+          receipt,
+        );
+      }
+    : undefined;
   const invoked = await withEgressAudit(
     mcpEgressInput({
       executor: db,
@@ -701,6 +725,7 @@ async function executeExternalMcpTool(
         connector_slug,
         call: resolved.call,
         requestSource: "chat",
+        ...(verify ? { before_call: verify } : {}),
         ...(gateRule ? { gate_rule: gateRule } : {}),
         ...(p.abortSignal ? { signal: p.abortSignal } : {}),
         ...(ctx.onLog

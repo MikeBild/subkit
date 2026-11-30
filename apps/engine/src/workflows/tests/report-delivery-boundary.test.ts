@@ -169,7 +169,7 @@ const reasonOf = (body: unknown) => {
 
 test("a named mailbox is accepted and compared by its address alone", () => {
   for (const from of [
-    "Upraft Auth <sender@example.test>",
+    "Example Auth <sender@example.test>",
     "Ops-Team daily <sender@example.test>",
     "O'Brien & Sons+Co <sender@example.test>",
     "=?UTF-8?B?w4Q=?= <sender@example.test>",
@@ -234,7 +234,7 @@ test("sk.buildMimeMessage keeps a display name ASCII, so every name it writes is
       input: { from, to: boundary.to, subject: "Bericht – Größe", text: "x" },
       clock: null,
     });
-  const named = await build("Upraft Auth <sender@example.test>");
+  const named = await build("Example Auth <sender@example.test>");
   expect(observed(named.output!)?.boundary.from).toBe("sender@example.test");
   await expect(build("Größe <sender@example.test>")).rejects.toThrow("from must be ASCII");
 });
@@ -264,10 +264,10 @@ test("sk.buildMimeMessage reports pass in every shape the profile names", async 
         clock: null,
       })
     ).output!;
-  const base = { from: "Upraft Auth <ops@example.test>", to: "ops@example.test" };
+  const base = { from: "Example Auth <ops@example.test>", to: "ops@example.test" };
   const both = await build({
     ...base,
-    subject: "Upraft Auth: login – Prüfung ok",
+    subject: "Example Auth: login – Prüfung ok",
     html: "<p>Prüfung ok</p>",
     text: "Prüfung ok",
   });
@@ -279,7 +279,7 @@ test("sk.buildMimeMessage reports pass in every shape the profile names", async 
       from: "ops@example.test",
       content_type: "multipart/alternative",
     },
-    subject: "Upraft Auth: login – Prüfung ok",
+    subject: "Example Auth: login – Prüfung ok",
     text: "<p>Prüfung ok</p>",
   });
   const long = "Wöchentlicher Bericht — ".repeat(6);

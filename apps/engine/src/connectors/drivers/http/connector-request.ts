@@ -6,6 +6,7 @@ import type { ConnectorView } from "../../types.ts";
 import { executePlannedHttpRequest, FETCH_DEADLINE_MS } from "./dispatch.ts";
 import { buildRequestPlan, type ResolveConnectorRequestParams } from "./plan.ts";
 import type {
+  HttpDispatchObservation,
   HttpExecutionResult,
   RequestDispatchPolicy,
   ResolvedConnectorCredential,
@@ -35,6 +36,7 @@ export async function executeConnectorHttpRequest(params: {
       ResolvedConnectorCredential,
       "credential_id" | "credential_revision" | "connection_authority" | "credential_snapshot"
     >,
+    request: HttpDispatchObservation,
   ) => Promise<RequestDispatchPolicy | undefined>;
   db: Db;
   tenant_id: string;
@@ -86,16 +88,19 @@ export async function executeConnectorHttpRequest(params: {
       : {}),
     ...(beforeDispatch || signedJwt
       ? {
-          before_dispatch: async () => {
+          before_dispatch: async (request) => {
             const policy = beforeDispatch
-              ? await beforeDispatch({
-                  ...(plan.credential_snapshot
-                    ? { credential_snapshot: plan.credential_snapshot }
-                    : {}),
-                  credential_id: plan.credential_id,
-                  credential_revision: plan.credential_revision,
-                  connection_authority: plan.connection_authority ?? null,
-                })
+              ? await beforeDispatch(
+                  {
+                    ...(plan.credential_snapshot
+                      ? { credential_snapshot: plan.credential_snapshot }
+                      : {}),
+                    credential_id: plan.credential_id,
+                    credential_revision: plan.credential_revision,
+                    connection_authority: plan.connection_authority ?? null,
+                  },
+                  request,
+                )
               : undefined;
             return signedJwt ? { redirect: "manual" } : policy;
           },

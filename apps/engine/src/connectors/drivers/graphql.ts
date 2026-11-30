@@ -110,6 +110,7 @@ export async function executeGraphQLRequest(p: {
       ResolvedConnectorCredential,
       "credential_id" | "credential_revision" | "connection_authority" | "credential_snapshot"
     >,
+    request: import("./http/types.ts").HttpDispatchObservation,
   ) => Promise<RequestDispatchPolicy | undefined>;
   db: Db;
   tenant_id: string;
@@ -201,12 +202,20 @@ export async function executeGraphQLRequest(p: {
   const fetchImpl = p.fetchImpl ?? getDriverFetch();
   injectTraceContext(headers);
   validateOutboundHeaders(headers);
-  const requestedDispatchPolicy = await p.before_dispatch?.({
-    credential_id,
-    credential_revision,
-    connection_authority: connection_authority ?? null,
-    ...(credential_snapshot ? { credential_snapshot } : {}),
-  });
+  const requestedDispatchPolicy = await p.before_dispatch?.(
+    {
+      credential_id,
+      credential_revision,
+      connection_authority: connection_authority ?? null,
+      ...(credential_snapshot ? { credential_snapshot } : {}),
+    },
+    {
+      method: "POST",
+      url: url.href,
+      headers,
+      body: { query: p.op.query, variables: p.op.variables ?? {} },
+    },
+  );
   const dispatchPolicy =
     credential?.mode === "signed_jwt"
       ? ({ redirect: "manual" } satisfies RequestDispatchPolicy)
@@ -312,6 +321,7 @@ export async function query(p: {
       ResolvedConnectorCredential,
       "credential_id" | "credential_revision" | "connection_authority" | "credential_snapshot"
     >,
+    request: import("./http/types.ts").HttpDispatchObservation,
   ) => Promise<RequestDispatchPolicy | undefined>;
   db: Db;
   tenant_id: string;

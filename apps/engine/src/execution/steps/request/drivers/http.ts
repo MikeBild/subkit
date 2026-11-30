@@ -11,6 +11,7 @@ import { resolveSigV4Target } from "../../../../connectors/index.ts";
 import { flagConnectorAuthFailure } from "../../../../connectors/reauth.ts";
 import { connectorMaskedQueryKeys } from "../../../../connectors/recorded-url.ts";
 import { connectorEndpointSchemas } from "../../../../db/schema/index.ts";
+import { workflowRequestNeedsApproval } from "../../../../identity/index.ts";
 import { logger } from "../../../../logging/index.ts";
 import { inspectContentRevisionRequest } from "../../../../workflows/content-publication-boundary.ts";
 import {
@@ -531,6 +532,19 @@ async function prepareHttp(d: RequestDispatch): Promise<Prepared> {
     })
   )
     d.state.holdThisStep = false;
+  if (p.ctx.hold_writes && !d.state.holdThisStep) {
+    d.state.holdThisStep = await workflowRequestNeedsApproval(
+      p.ctx.db,
+      p.ctx.tenant_id,
+      {
+        workflow_id: p.ctx.workflow_id,
+        connector_id: d.state.activeConnector?.id ?? p.step.connector_id ?? null,
+        method: p.step.method ?? "GET",
+        path: heldRequestUrl,
+      },
+      p.ctx.principal,
+    );
+  }
   if (d.state.holdThisStep) {
     return {
       result: heldHttpResult(d, idempotencyBase, preparedMultipart, target.masked_query_keys, {

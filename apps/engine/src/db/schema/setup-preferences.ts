@@ -24,7 +24,7 @@ export const userSetupPreferences = pgTable(
     user_id: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    ask_before_writing: boolean("ask_before_writing").notNull().default(false),
+    ask_before_writing: boolean("ask_before_writing"),
     default_environment: text("default_environment").$type<"dev" | "prod">(),
     approver_kind: text("approver_kind").$type<"self" | "teammate" | "pair">(),
     approver_email: text("approver_email"),

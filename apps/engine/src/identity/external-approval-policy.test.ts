@@ -1,0 +1,129 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { DriverEnum } from "../connectors/types.ts";
+import { connectors, externalApprovalPolicies, tenants } from "../db/schema/index.ts";
+import { createTestDb, type TestDb } from "../db/tests/setup.ts";
+import {
+  driverOperations,
+  effectiveRule,
+  externalPolicyView,
+  httpOperation,
+  resolveExternalPolicy,
+  verifyExternalReceipt,
+} from "./persistence/external-approval-policy.ts";
+import { storedAskBeforeWriting } from "./setup-preferences.ts";
+
+const base = "https://api.example.test/v1";
+const operation = "POST " + base + "/responses";
+test("a specific operation overrides its connector and its area", () => {
+  const action = { area: "http" as const, connector_id: "A", operation };
+  const rules = [
+    { ...action, connector_id: null, operation: null, mode: "ask" as const },
+    { ...action, operation: null, mode: "allow" as const },
+    { ...action, mode: "ask" as const },
+  ];
+  expect(effectiveRule(rules, action)).toBe("ask");
+  expect(effectiveRule(rules, { ...action, operation: "GET " + base })).toBe("allow");
+  expect(effectiveRule(rules, { ...action, connector_id: "B" })).toBe("ask");
+  expect(httpOperation(base, "post", "/v1/responses?secret=hidden")).toBe(operation);
+  expect(httpOperation(base, "POST", "https://other.example.test/v1/responses")).toBeNull();
+});
+let fixture: TestDb;
+beforeAll(async () => {
+  fixture = await createTestDb("external_rules");
+});
+afterAll(async () => {
+  await fixture?.cleanup();
+});
+test("rules require explicit adoption of old connectors, stay within their tenant and are rechecked before sending", async () => {
+  const db = fixture.db;
+  const [a, b] = await db
+    .insert(tenants)
+    .values(["rules-a", "rules-b"].map((slug) => ({ slug, display_name: slug })))
+    .returning();
+  if (!a || !b) throw new Error("missing tenants");
+  const [connector] = await db
+    .insert(connectors)
+    .values({ tenant_id: a.id, driver: "http", slug: "api", display_name: "API", base_url: base })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  const call = { connector_id: connector.id, method: "POST", path: "responses" };
+  expect((await externalPolicyView(db, a.id)).legacy.map((r) => r.id)).toContain(connector.id);
+  await db.insert(externalApprovalPolicies).values({
+    tenant_id: a.id,
+    legacy_before: connector.created_at,
+    rules: [{ area: "http", connector_id: connector.id, operation, mode: "allow" }],
+    revision: 1,
+  });
+  expect(await resolveExternalPolicy(db, a.id, call)).toBeNull();
+  await db
+    .update(externalApprovalPolicies)
+    .set({ adopted: [connector.id] })
+    .where(eq(externalApprovalPolicies.tenant_id, a.id));
+  const receipt = await resolveExternalPolicy(db, a.id, call);
+  expect(receipt?.mode).toBe("allow");
+  if (!receipt) throw new Error("missing receipt");
+  expect(await resolveExternalPolicy(db, b.id, call)).toBeNull();
+  await expect(
+    verifyExternalReceipt(db, a.id, { ...call, path: "/files" }, receipt),
+  ).rejects.toThrow();
+  await db
+    .update(externalApprovalPolicies)
+    .set({ revision: 2 })
+    .where(eq(externalApprovalPolicies.tenant_id, a.id));
+  await expect(verifyExternalReceipt(db, a.id, call, receipt)).rejects.toThrow();
+});
+
+test("every driver inherits its own workspace default, supports an exception and preserves a personal choice", async () => {
+  const { db } = fixture;
+  const [tenant] = await db
+    .insert(tenants)
+    .values({ slug: "driver-matrix", display_name: "Matrix" })
+    .returning();
+  const [other] = await db
+    .insert(tenants)
+    .values({ slug: "driver-other", display_name: "Other" })
+    .returning();
+  if (!tenant || !other) throw new Error("missing tenant");
+  const owner = { tenant_id: tenant.id, user_id: crypto.randomUUID() };
+  expect(await storedAskBeforeWriting(db, owner)).toBe(true);
+  await db.insert(externalApprovalPolicies).values({
+    tenant_id: tenant.id,
+    revision: 1,
+    rules: [{ area: "workspace", connector_id: null, operation: null, mode: "allow" }],
+  });
+  expect(await storedAskBeforeWriting(db, owner)).toBe(false);
+  expect(await storedAskBeforeWriting(db, { ...owner, tenant_id: other.id })).toBe(true);
+  for (const driver of DriverEnum.options) {
+    const [c] = await db
+      .insert(connectors)
+      .values({ tenant_id: tenant.id, driver, slug: driver, display_name: driver, base_url: base })
+      .returning();
+    if (!c) throw new Error("missing connector");
+    const operation = driverOperations(driver)[0] ?? "send";
+    const call = {
+      connector_id: c.id,
+      mcp_tool: "send",
+      method: "POST",
+      path: "/v1/responses",
+      driver_operation: operation,
+    };
+    const receipt = await resolveExternalPolicy(db, tenant.id, call);
+    expect(receipt?.area).toBe(driver);
+    expect(receipt?.mode).toBe("allow");
+    expect(await resolveExternalPolicy(db, other.id, call)).toBeNull();
+    if (!receipt) throw new Error("missing receipt");
+    await db
+      .update(externalApprovalPolicies)
+      .set({
+        revision: 2,
+        rules: [
+          { area: "workspace", connector_id: null, operation: null, mode: "allow" },
+          { area: driver, connector_id: c.id, operation: receipt.operation, mode: "ask" },
+        ],
+      })
+      .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+    expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("ask");
+    await expect(verifyExternalReceipt(db, tenant.id, call, receipt)).rejects.toThrow();
+  }
+});

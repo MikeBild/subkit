@@ -95,6 +95,7 @@ async function executeSftp(d: RequestDispatch): Promise<StepResult> {
         body: body ? { size_bytes: body.byteLength } : null,
       });
     }
+    await d.before_dispatch();
     const res = await withEgressAudit(
       {
         ...egressScope(d),

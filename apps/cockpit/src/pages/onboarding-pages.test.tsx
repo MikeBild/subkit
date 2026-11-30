@@ -148,8 +148,8 @@ describe("an open invitation", () => {
         token="skinv_0123456789abcdef"
       />,
     );
-    expect(html).toContain(">Mit Workforce anmelden<");
-    expect(html).toContain(">Mit Google anmelden<");
+    expect(html).toContain(">Mit Konto anmelden (1)<");
+    expect(html).toContain(">Mit Konto anmelden (2)<");
     expect(filled(html)).toBe(1);
     expect(
       count(html, /<button[^>]*data-variant="outline"[^>]*data-testid="invite-provider-1"/g),

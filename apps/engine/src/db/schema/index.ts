@@ -25,6 +25,7 @@ export * from "./discovery.ts";
 export * from "./events.ts";
 export * from "./executions.ts";
 export * from "./external_call_metering.ts";
+export * from "./external-approval-policy.ts";
 export * from "./files.ts";
 export * from "./hosted-storage.ts";
 export * from "./hosted-usage.ts";

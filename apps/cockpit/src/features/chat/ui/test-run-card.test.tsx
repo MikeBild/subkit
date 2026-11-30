@@ -54,13 +54,13 @@ test("a failed run without checks names the failure and omits the check", () => 
   expect(html).not.toContain("chat-test-run-checks");
 });
 
-const savedRef: ChatWorkflowRef = { id: "wf-1", label: "upraft-auth-notify" };
+const savedRef: ChatWorkflowRef = { id: "wf-1", label: "account-notify" };
 
 test("a saved successful test run offers the Cockpit check in German and English", () => {
   const de = render(run, "de", savedRef);
   expect(de).toContain('href="/cockpit/workflows/wf-1#workflow-run"');
   expect(de).toContain("Im Cockpit selbst prüfen");
-  expect(de).toContain("@upraft-auth-notify");
+  expect(de).toContain("@account-notify");
   expect(de).toContain("w-full");
   expect(de).toContain("sm:w-auto");
   expect(render(run, "en", savedRef)).toContain("Check it yourself in the Cockpit");

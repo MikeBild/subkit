@@ -73,6 +73,10 @@ export {
   patchCandidates,
 } from "./schema/executions.ts";
 export {
+  type ExternalApprovalRule,
+  externalApprovalPolicies,
+} from "./schema/external-approval-policy.ts";
+export {
   fileLinkResourceEnum,
   fileLinks,
   fileStatusEnum,

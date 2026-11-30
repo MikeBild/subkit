@@ -1,9 +1,13 @@
 import type { z } from "@hono/zod-openapi";
-import { AuditAction } from "../../audit/types.ts";
+import { AuditAction, auditAwait } from "../../audit/index.ts";
+import { type CallConnectorMethod, callConnector } from "../../connectors/index.ts";
 import {
-  type CallConnectorMethod,
-  callConnector,
-} from "../../connectors/services/call-connector.ts";
+  askBeforeWritingFor,
+  graphqlApprovalOperation,
+  resolveExternalPolicy,
+  verifyExternalReceipt,
+} from "../../identity/index.ts";
+import { requestApproval } from "../../tools/index.ts";
 import { IdParam } from "../common-schemas.ts";
 import { ConnectorCallRequestSchema, ConnectorCallResponseSchema } from "../connector-schemas.ts";
 import { defineOperation, reject } from "./index.ts";
@@ -21,7 +25,67 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
   async handler(scope, body) {
     const principal = scope.principal;
     if (!principal) return reject.unauthorized();
+    const call = {
+      driver_operation: graphqlApprovalOperation(body.body),
+      connector_id: body.id,
+      method: body.method ?? "GET",
+      path: body.path ?? "/",
+      task_id: principal.auth_source?.kind === "task_run" ? principal.auth_source.task_id : null,
+    };
+    const policy = await resolveExternalPolicy(scope.db, scope.tenant_id, call);
+    if (
+      policy &&
+      (policy.area === "http" || policy.area === "graphql") &&
+      (policy.mode === "ask" ||
+        (policy.write &&
+          (await askBeforeWritingFor(scope.db, { tenant_id: scope.tenant_id, principal }, false))))
+    ) {
+      const id = crypto.randomUUID();
+      const { id: _id, ...args } = body;
+      const requested = await requestApproval({
+        db: scope.db,
+        principal,
+        approval_id: id,
+        tool: "call_connector",
+        surface: "mcp",
+        via: "api",
+        reason: "workspace_external_rule",
+        execution_mode: null,
+        args: { ...args, connector_id: body.id },
+      });
+      return reject.conflict(
+        "A person must approve this external request.",
+        { approval_id: id, approval_url: requested.approval_url },
+        "approval_required",
+      );
+    }
     const result = await callConnector({
+      ...(policy && (policy.area === "http" || policy.area === "graphql")
+        ? {
+            before_dispatch: async (_credential, request) => {
+              const guard = await verifyExternalReceipt(
+                scope.db,
+                scope.tenant_id,
+                { ...call, method: request.method, path: request.url },
+                policy,
+              );
+              await auditAwait(
+                {
+                  tenant_id: scope.tenant_id,
+                  actor_id: principal.id,
+                  actor_type: principal.kind,
+                  action: AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED,
+                  resource_type: "connector",
+                  resource_id: body.id,
+                  result: "success",
+                  metadata: { revision: policy.revision, operation: policy.operation },
+                },
+                scope.db,
+              );
+              return guard;
+            },
+          }
+        : {}),
       db: scope.db,
       tenant_id: scope.tenant_id,
       actor_id: principal.id,
@@ -69,6 +133,7 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
     body: ConnectorCallRequestSchema,
     response: ConnectorCallResponseSchema,
     errors: {
+      409: "A person must approve this external request",
       403: "Forbidden",
       404: "Not found",
       422: "Unprocessable entity — `details.error_code` says why: `connector_disabled` (the connector is switched off; nothing was sent), `credential_required`, `driver_not_supported_for_call_connector`, `invalid_input` or `call_failed`.",

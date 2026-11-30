@@ -7,6 +7,12 @@ import { currentDeploymentMode } from "../config/deployment-mode.ts";
 import { getConfig } from "../config/loader.ts";
 import type { Db } from "../db/client.ts";
 import { conversationMessages, conversationToolCalls } from "../db/schema/index.ts";
+import {
+  askBeforeWritingFor,
+  type ExternalCall,
+  type ExternalReceipt,
+  resolveExternalPolicy,
+} from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
 import {
   recordConfirmationTransition,
@@ -163,6 +169,8 @@ export interface ConfirmGateInput extends PolicyDecideInput {
   readonly db: Db;
   readonly tenant_id: string;
   readonly principal: ResolvedPrincipal | null;
+  readonly external_call?: ExternalCall;
+  readonly verified_claim?: boolean;
   readonly approval_tool: string;
   readonly via: ApprovalVia;
   readonly record_surface: ConversationSurface;
@@ -176,7 +184,12 @@ export interface ConfirmGateInput extends PolicyDecideInput {
 }
 
 type ConfirmGateResult =
-  | { kind: "proceed"; decision: Extract<PolicyDecision, { kind: "proceed" }>; record: GateRecord }
+  | {
+      kind: "proceed";
+      external_receipt?: ExternalReceipt;
+      decision: Extract<PolicyDecision, { kind: "proceed" }>;
+      record: GateRecord;
+    }
   | { kind: "unavailable"; reason: string; record: GateRecord }
   | { kind: "refused"; result: ToolResult; record: GateRecord }
   | { kind: "duplicate_pending"; record: GateRecord }
@@ -385,11 +398,47 @@ export function writesModelUnchecked(tenantId: string, askBeforeWriting: boolean
 }
 
 export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGateResult> {
-  const decision = policyDecide(
-    writesModelUnchecked(input.tenant_id, input.ask_before_writing === true)
-      ? { ...input, model_checked: false }
-      : input,
-  );
+  const unchecked = writesModelUnchecked(input.tenant_id, input.ask_before_writing === true);
+  let decision = policyDecide(unchecked ? { ...input, model_checked: false } : input);
+  let workspaceRule: Awaited<ReturnType<typeof resolveExternalPolicy>> = null;
+  if (
+    input.external_call &&
+    input.principal &&
+    !input.verified_claim &&
+    decision.kind !== "not_available_on_surface"
+  ) {
+    workspaceRule = await resolveExternalPolicy(input.db, input.tenant_id, {
+      ...input.external_call,
+      task_id:
+        input.principal.auth_source?.kind === "task_run"
+          ? input.principal.auth_source.task_id
+          : (input.external_call.task_id ?? null),
+    });
+    if (workspaceRule) {
+      const write = workspaceRule.write;
+      const personalAsk = write && (await askBeforeWritingFor(input.db, input, false));
+      const protectedCall =
+        (write && (writesModelUnchecked(input.tenant_id, personalAsk) || personalAsk)) ||
+        input.execution_data_transfer ||
+        input.args.response_mode === "full" ||
+        decision.rule === "inline_credential" ||
+        input.overrides?.[input.tool] === "confirm_before_execution";
+      if (workspaceRule.mode === "ask" || protectedCall) {
+        decision = {
+          kind: "needs_confirm",
+          mode: "confirm_before_execution",
+          rule: personalAsk ? "ask_before_writing" : "workspace_external_rule",
+        };
+      } else {
+        decision = {
+          kind: "proceed",
+          mode: "no_confirm",
+          rule: "workspace_external_rule",
+          skip_reason: "mode_not_confirm_before_execution",
+        };
+      }
+    }
+  }
   const recordInput: GateRecordInput = {
     approval_tool: input.approval_tool,
     category: input.category,
@@ -404,7 +453,30 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
     return emitted({ kind: "unavailable", reason: decision.reason, record: record("unavailable") });
   }
   if (decision.kind === "proceed") {
-    return emitted({ kind: "proceed", decision, record: record("proceed") });
+    if (workspaceRule && decision.rule === "workspace_external_rule" && input.principal) {
+      const check = await input.precheck?.();
+      if (check && !check.ok)
+        return emitted({ kind: "refused", result: check.result, record: record("refused") });
+      await auditAwait(
+        {
+          tenant_id: input.tenant_id,
+          actor_id: input.principal.id,
+          actor_type: input.principal.kind,
+          action: AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED,
+          resource_type: "connector",
+          resource_id: workspaceRule.connector_id ?? input.tenant_id,
+          result: "success",
+          metadata: { revision: workspaceRule.revision, operation: workspaceRule.operation },
+        },
+        input.db,
+      );
+    }
+    return emitted({
+      kind: "proceed",
+      decision,
+      ...(workspaceRule?.mode === "allow" ? { external_receipt: workspaceRule } : {}),
+      record: record("proceed"),
+    });
   }
 
   let effect: ToolEffect | null = null;

@@ -79,7 +79,7 @@ Ein Run nennt die Ursache eines Fehlers jetzt als `outcome.cause_class` in `GET 
 
 | Feld | Werte | Stellt ein |
 | --- | --- | --- |
-| `ask_before_writing` | `true`, `false` | Die Regel **Immer vorher fragen**: Jeder schreibende Schritt fragt, auch wenn der Auftrag ihn deckt. Standard `false`. |
+| `ask_before_writing` | `true`, `false` | Die Regel **Immer vorher fragen**: Jeder schreibende Schritt fragt, auch wenn der Auftrag ihn deckt. Standardmäßig an, bis die Administration für diesen Arbeitsbereich einen anderen Standard festlegt. |
 | `default_environment` | `dev`, `prod` | Die Umgebung für neue Aufgaben und für die Prüfung neuer Workflows. Empfohlen: `dev`. |
 | `approver` | `{"kind":"self"}` oder `{"kind":"teammate","email":"…"}` | Wer Freigabe-Hinweise bekommt. Empfohlen: `self`. |
 | `notifications` | `{"mode":"immediately"}`, `{"mode":"working_hours","from":"HH:MM","to":"HH:MM","days":[1,2,3,4,5]}` oder `{"mode":"daily_digest","at":"HH:MM"}` | Wann Push zugestellt wird. Empfohlen: `immediately`. `days` nennt die Arbeitstage als Wochentage von `1` (Montag) bis `7` (Sonntag), jeden höchstens einmal; fehlt das Feld, gilt Montag bis Freitag. |

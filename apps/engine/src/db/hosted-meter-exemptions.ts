@@ -80,6 +80,8 @@ export const HOSTED_METER_EXEMPTIONS: Readonly<Record<string, string>> = {
   tenant_erasure_states: erasure,
   schedule_occurrences: scheduleHistory,
   task_grants: taskState,
+  external_approval_policies:
+    "One bounded administrator settings row per tenant. A tenant at quota must still be able to require approval or revoke an exception.",
   tool_approval_rules: personalPermissionState,
   user_setup_preferences: personalPermissionState,
   task_runs: taskState,

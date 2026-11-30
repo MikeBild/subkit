@@ -9,14 +9,15 @@ import {
   connectorHealthHint,
   parseDeprecation,
 } from "../../connectors/health.ts";
+import type { ConnectorView } from "../../connectors/index.ts";
+import { getConnector } from "../../connectors/index.ts";
 import { clearReauthIfProved } from "../../connectors/reauth.ts";
-import { getConnector } from "../../connectors/service.ts";
 import {
   callConnectorDisabledRefusal,
   callConnectorDriverRefusal,
 } from "../../connectors/services/call-connector.ts";
-import type { ConnectorView } from "../../connectors/types.ts";
 import { getCredentialForConnector } from "../../credentials/service.ts";
+import { graphqlApprovalOperation, verifyExternalReceipt } from "../../identity/index.ts";
 import { logger, scrubString } from "../../logging/index.ts";
 import { recordSuccessShape } from "../../schema-versions/index.ts";
 import {
@@ -182,7 +183,34 @@ export const callConnectorTool: ConversationTool = {
     const checked = await checkCall(ctx, rawArgs);
     if (!checked.ok) return checked.result;
     const { args, connector, driver, loadedCredential } = checked;
-    const guard = directConnectorGuard(ctx, connector);
+    if (ctx.external_receipt && driver !== ctx.external_receipt.area)
+      return structuredError(
+        "approval_changed",
+        "The connector driver changed. Request a fresh decision.",
+      );
+    const directGuard = directConnectorGuard(ctx, connector);
+    const receipt = ctx.external_receipt;
+    const guard =
+      receipt && driver !== "http"
+        ? async (credential: LoadedConnectorCredential) => {
+            await directGuard?.(credential);
+            return verifyExternalReceipt(
+              ctx.db,
+              ctx.tenant_id,
+              {
+                connector_id: connector.id,
+                method: args.method ?? "GET",
+                driver_operation:
+                  driver === "postgres"
+                    ? args.allow_writes
+                      ? "write"
+                      : "read"
+                    : graphqlApprovalOperation(args.body),
+              },
+              receipt,
+            );
+          }
+        : directGuard;
 
     logger.info({
       module: "conversation_tool",
@@ -259,6 +287,23 @@ export const callConnectorTool: ConversationTool = {
           timeout_ms: args.timeout_ms,
           ...(guard ? { before_dispatch: guard } : {}),
         };
+        const receipt = ctx.external_receipt;
+        if (receipt)
+          execArgs.before_dispatch = async (credential, request) => {
+            await guard?.(credential);
+            return verifyExternalReceipt(
+              ctx.db,
+              ctx.tenant_id,
+              {
+                connector_id: connector.id,
+                method: request.method,
+                path: request.url,
+                workflow_id: ctx.workflow_id,
+                task_id: ctx.task_run?.task_id ?? null,
+              },
+              receipt,
+            );
+          };
         if (args.headers) execArgs.headers = args.headers;
         if (args.query) execArgs.query = args.query;
         if (args.body !== undefined) execArgs.body = args.body;

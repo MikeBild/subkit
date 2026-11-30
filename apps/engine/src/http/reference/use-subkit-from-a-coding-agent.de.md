@@ -22,7 +22,7 @@ Gesammeltes Material folgt immer einem Weg: **sammeln → mit dem Agenten prüfe
 
 ### Was du brauchst
 
-- Die subkit-CLI, angemeldet an deiner Engine. In der Cloud nutzt du dafür `subkit login --engine-url https://subkit-cloud.mikebild.dev` und **Mit Firmenkonto anmelden**. Das Briefing nutzt dieses angemeldete Profil.
+- Die subkit-CLI, angemeldet an deiner Engine. In der Cloud nutzt du dafür `subkit login --engine-url https://subkit-cloud.mikebild.dev` und **Mit Konto anmelden**. Das Briefing nutzt dieses angemeldete Profil.
 - Die MCP-Adresse deiner Engine, `https://<deine-engine>/mcp`. In SubKit Cloud ist das `https://subkit-cloud.mikebild.dev/mcp`.
 - Claude Code, Codex oder Hermes.
 - Ein Repository, in dem die Briefings erscheinen sollen.

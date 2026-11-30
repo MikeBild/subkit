@@ -113,6 +113,7 @@ import {
   workspaceAiEditable,
   workspaceAiStatus,
 } from "@/features/settings";
+import { ExternalApprovals } from "@/features/settings/external-approvals";
 import { SpendSettings } from "@/features/usage";
 import { VaultArea } from "@/features/vault";
 import { PreparedChanges } from "@/features/workflows";
@@ -553,17 +554,22 @@ export function SettingsPage() {
         ) : personalArea === "workspace" ? (
           frame(
             "workspace",
-            <WorkspaceArea
-              name={personal.workspaceName ?? session.tenant.display_name}
-              nameInvalid={personalChange.invalid.includes("workspaceName")}
-              onName={(workspaceName) => editPersonal({ workspaceName })}
-              timezone={personal.timezone ?? session.tenant.timezone}
-              onTimezone={(timezone) => editPersonal({ timezone })}
-              language={personal.language ?? session.tenant.language}
-              onLanguage={(language) => editPersonal({ language })}
-              disabled={save.isPending}
-              onBrandingDraft={setBranding}
-            />,
+            <>
+              <WorkspaceArea
+                name={personal.workspaceName ?? session.tenant.display_name}
+                nameInvalid={personalChange.invalid.includes("workspaceName")}
+                onName={(workspaceName) => editPersonal({ workspaceName })}
+                timezone={personal.timezone ?? session.tenant.timezone}
+                onTimezone={(timezone) => editPersonal({ timezone })}
+                language={personal.language ?? session.tenant.language}
+                onLanguage={(language) => editPersonal({ language })}
+                disabled={save.isPending}
+                onBrandingDraft={setBranding}
+              />
+              {session.principal.role_name === "admin" && permissions.includes("rbac:write") && (
+                <ExternalApprovals key={tenantId} tenant={tenantId} />
+              )}
+            </>,
           )
         ) : workspaceAi && level.kind === "area" && level.area === "ai" ? (
           frame(

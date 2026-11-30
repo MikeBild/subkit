@@ -199,6 +199,7 @@ export {
   listExecutionsOperation,
   resolveExecutionWriteOperation,
 } from "./operations/executions.ts";
+export { getExternalApprovals, putExternalApprovals } from "./operations/external-approvals.ts";
 export { submitFeedbackOperation } from "./operations/feedback.ts";
 export {
   deleteFileOperation,
