@@ -4,7 +4,7 @@ import { preserveLegacyResourceNotFound } from "./legacy-resource-stream.ts";
 test("resource misses span arbitrary byte chunks while unrelated events retain their bytes", async () => {
   for (const newline of ["\n", "\r\n"]) {
     const other = 'data: {"error":{"code":-32602,"message":"unrelated"}}';
-    const miss = 'data: {"error":{"code":-32602,"data":{"uri":"file://bücher"}}}';
+    const miss = 'data: {"error":{"code":-32602,"data":{"uri":"file://sample/📄"}}}';
     const input = [other, "", miss, "", ""].join(newline);
     const bytes = new TextEncoder().encode(input);
     const stream = new ReadableStream<Uint8Array>({
