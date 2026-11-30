@@ -90,6 +90,8 @@
     "/assets/cockpit",
     "/assets/clipper",
     "/apps/clipper",
+    "/apps/desktop/release",
+    "/apps/desktop/release-dev",
     "/apps/engine/assets/embeddings",
     "/apps/engine/eval/out",
     "/subkit.config.json",
