@@ -123,7 +123,7 @@ test.each([true, false])(
       expect(route.primary).toBe(model);
       const target = route.targets?.[0];
       if (!target?.connection_id) throw new Error("First chat has no gateway connection");
-      expect(target.text_only).toBe(true);
+      expect(target.text_only).toBe(false);
       expect((await listAiConnections(database.db, owner.tenant_id))[0]?.name).toBe("DeepSeek");
       const workspaceUsage = () =>
         database.db

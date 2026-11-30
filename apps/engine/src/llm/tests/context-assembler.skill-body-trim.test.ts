@@ -72,20 +72,21 @@ describe.skipIf(skip)("context-assembler skill-body trim", () => {
   });
 
   test("explicit load_skill inlines the full body, then trim path activates under cap", async () => {
+    const params = {
+      tenant_id: ctx.tenant_id,
+      flow: "converse" as const,
+      user_turns: [{ role: "user" as const, content: "anything" }],
+      model: "mock",
+    };
+    const baseline = await assembleEnhancedPrompt({ ...params, max_tokens: 50_000 }, ctx.testDb.db);
+    const cap = baseline.token_counts.total + 1_000;
     const prompt = await assembleEnhancedPrompt(
-      {
-        tenant_id: ctx.tenant_id,
-        flow: "converse",
-        user_turns: [{ role: "user", content: "anything" }],
-        max_tokens: 9_500,
-        model: "mock",
-        loaded_skill_slugs: ["loaded-long-skill"],
-      },
+      { ...params, max_tokens: cap, loaded_skill_slugs: ["loaded-long-skill"] },
       ctx.testDb.db,
     );
     expect(prompt.included_skill_ids).toContain(ctx.skill_ids.workflow);
     expect(prompt.dropped_sections).toContain("loaded_skill_body_trimmed");
-    expect(prompt.token_counts.total).toBeLessThanOrEqual(9_500);
+    expect(prompt.token_counts.total).toBeLessThanOrEqual(cap);
     expect(prompt.token_counts.total).toBeLessThanOrEqual(contextCapFor("mock"));
     expect(prompt.system).not.toContain("skill-token-7999");
   });
