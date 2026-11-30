@@ -12,6 +12,10 @@ on:
         description: "Keep the current latest release until desktop-release promotes the new downloads"
         type: boolean
         default: false
+      recovery_image_digest:
+        description: "Verified Docker Hub sha256 manifest digest to reuse after a registry-only failure"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -66,10 +70,12 @@ jobs:
           bun run scripts/select-release-quality-run.ts verify --commit "$RELEASE_COMMIT" --repository "$GITHUB_REPOSITORY" --run-id "$QUALITY_RUN_ID" --run-attempt "$QUALITY_RUN_ATTEMPT" --input "$RUNNER_TEMP/quality-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QUALITY_RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/quality-artifacts.json"
           artifacts=$(bun run scripts/select-release-quality-run.ts artifacts --commit "$RELEASE_COMMIT" --repository "$GITHUB_REPOSITORY" --run-id "$QUALITY_RUN_ID" --input "$RUNNER_TEMP/quality-artifacts.json")
-          echo "QUALITY_RUN_ID=$QUALITY_RUN_ID" >> "$GITHUB_ENV"
-          echo "QUALITY_RUN_ATTEMPT=$QUALITY_RUN_ATTEMPT" >> "$GITHUB_ENV"
-          echo "COVERAGE_ARTIFACT_ID=$(jq -er '.coverageFloorEvidenceId | tostring' <<<"$artifacts")" >> "$GITHUB_ENV"
-          echo "COVERAGE_ARTIFACT_DIGEST=$(jq -er '.coverageFloorEvidenceDigest' <<<"$artifacts")" >> "$GITHUB_ENV"
+          {
+            echo "QUALITY_RUN_ID=$QUALITY_RUN_ID"
+            echo "QUALITY_RUN_ATTEMPT=$QUALITY_RUN_ATTEMPT"
+            echo "COVERAGE_ARTIFACT_ID=$(jq -er '.coverageFloorEvidenceId | tostring' <<<"$artifacts")"
+            echo "COVERAGE_ARTIFACT_DIGEST=$(jq -er '.coverageFloorEvidenceDigest' <<<"$artifacts")"
+          } >> "$GITHUB_ENV"
 
       - name: Revalidate exact-commit coverage evidence
         env:
@@ -137,7 +143,25 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
 
+      - name: Restore verified Docker Hub image
+        if: ${{ inputs.recovery_image_digest != '' }}
+        env:
+          RECOVERY_IMAGE_DIGEST: ${{ inputs.recovery_image_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$RECOVERY_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "invalid recovery image digest" >&2; exit 1; }
+          hub="docker.io/mikebild/subkit:$VERSION"
+          actual=$(docker buildx imagetools inspect "$hub" --format '{{.Manifest.Digest}}')
+          [ "$actual" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "Docker Hub version tag does not match recovery digest" >&2; exit 1; }
+          docker pull --platform linux/amd64 "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST"
+          revision=$(docker image inspect "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
+          source=$(docker image inspect "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')
+          version=$(docker image inspect "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
+          [ "$revision" = "$RELEASE_COMMIT" ] && [ "$source" = "https://github.com/MikeBild/subkit" ] && [ "$version" = "$VERSION" ] || { echo "recovery image labels do not match this release" >&2; exit 1; }
+          docker tag "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" subkit:release
+
       - name: Build image
+        if: ${{ inputs.recovery_image_digest == '' }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -185,10 +209,10 @@ jobs:
           docker cp "$id:/usr/local/share/subkit/THIRD_PARTY_NOTICES.txt" assets/THIRD_PARTY_NOTICES.txt
           docker rm "$id"
           cp docker-compose.yml assets/docker-compose.yml
-          git show "${GITHUB_SHA}:docker/docker-compose.hostinger.yml" > "$RUNNER_TEMP/hostinger-overlay.yml"
+          git show "${RELEASE_COMMIT}:docker/docker-compose.hostinger.yml" > "$RUNNER_TEMP/hostinger-overlay.yml"
           docker compose -f docker-compose.yml -f "$RUNNER_TEMP/hostinger-overlay.yml" config --no-interpolate --no-normalize --no-path-resolution > assets/hostinger-compose.yml
           jq -er '.[] | select(.name == "traefik") | .files[] | "\(.sha256)  vendor/notices/\(.path)"' vendor/notices/manifest.json | sha256sum --check
-          echo "# Hosting manifest source: $GITHUB_SHA" >> assets/hostinger-compose.yml
+          echo "# Hosting manifest source: $RELEASE_COMMIT" >> assets/hostinger-compose.yml
           sed 's/^/# /' vendor/notices/traefik__LICENSE.md >> assets/hostinger-compose.yml
           env -u SUBKIT_PUBLIC_IP SUBKIT_DOMAIN=subkit.example.test docker compose --env-file /dev/null -p subkit -f assets/hostinger-compose.yml config --format json |
             jq -e '.services.engine.environment.SUBKIT_PUBLIC_BASE_URL == "https://subkit.example.test" and
@@ -271,19 +295,32 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push immutable version images
+        env:
+          RECOVERY_IMAGE_DIGEST: ${{ inputs.recovery_image_digest }}
         run: |
           set -euo pipefail
-          for image in docker.io/mikebild/subkit ghcr.io/mikebild/subkit; do
-            docker tag subkit:release "$image:$VERSION"
-            docker push "$image:$VERSION"
-          done
+          if [ -n "$RECOVERY_IMAGE_DIGEST" ]; then
+            hub=$(docker buildx imagetools inspect "docker.io/mikebild/subkit:$VERSION" --format '{{.Manifest.Digest}}')
+            [ "$hub" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "Docker Hub version tag changed during recovery" >&2; exit 1; }
+            if ghcr=$(docker buildx imagetools inspect "ghcr.io/mikebild/subkit:$VERSION" --format '{{.Manifest.Digest}}' 2>/dev/null); then
+              [ "$ghcr" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "existing GHCR version tag differs from recovery digest" >&2; exit 1; }
+            else
+              echo "GHCR version tag is absent; recovery never writes version tags" >&2
+              exit 1
+            fi
+          else
+            for image in docker.io/mikebild/subkit ghcr.io/mikebild/subkit; do
+              docker tag subkit:release "$image:$VERSION"
+              docker push "$image:$VERSION"
+            done
+          fi
 
       - name: Create GitHub release draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          bun -e 'import { RELEASE_HISTORY } from "./apps/cockpit/src/app/release-notes.generated.ts"; const release = RELEASE_HISTORY.releases.find((entry) => entry.version === process.env.TAG); if (!release) throw new Error(`missing release notes for ${process.env.TAG}`); process.stdout.write(release.notes.length ? release.notes.map((note) => `- ${note}`).join("\n") + "\n" : "No short notes were recorded for this version.\n");' > notes.md
+          bun -e 'import { RELEASE_HISTORY } from "./apps/cockpit/src/app/release-notes.generated.ts"; const release = RELEASE_HISTORY.releases.find((entry) => entry.version === process.env.TAG); if (!release) throw new Error("missing release notes for " + process.env.TAG); process.stdout.write(release.notes.length ? release.notes.map((note) => "- " + note).join("\n") + "\n" : "No short notes were recorded for this version.\n");' > notes.md
           bun run scripts/release-mutation-note.ts "$RUNNER_TEMP/release-gate.json" "$TAG" >> notes.md
           [ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" = "true" ] || { echo "::error::no draft release with highlights exists for $TAG; bun run release tag writes it" >&2; exit 1; }
           gh release view "$TAG" --json body --jq '.body' > draft-body.md
@@ -301,7 +338,7 @@ jobs:
           mkdir -p "$download"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$download"
           (cd "$download" && sha256sum --strict --check SHA256SUMS)
-          RELEASE_DOWNLOAD_DIR="$download" bun -e 'import { verify } from "node:crypto"; import { readFileSync } from "node:fs"; import { RELEASE_PUBLIC_KEY } from "./packages/cli-core/src/release-public-key.ts"; const dir = process.env.RELEASE_DOWNLOAD_DIR; if (!dir || !verify(null, readFileSync(`${dir}/SHA256SUMS`), RELEASE_PUBLIC_KEY, readFileSync(`${dir}/SHA256SUMS.sig`))) throw new Error("downloaded release signature does not match the updater public key");'
+          RELEASE_DOWNLOAD_DIR="$download" bun -e 'import { verify } from "node:crypto"; import { readFileSync } from "node:fs"; import { RELEASE_PUBLIC_KEY } from "./packages/cli-core/src/release-public-key.ts"; const dir = process.env.RELEASE_DOWNLOAD_DIR; if (!dir || !verify(null, readFileSync(dir + "/SHA256SUMS"), RELEASE_PUBLIC_KEY, readFileSync(dir + "/SHA256SUMS.sig"))) throw new Error("downloaded release signature does not match the updater public key");'
           bun run scripts/release-quality-evidence.ts verify --commit "$RELEASE_COMMIT" --assets-dir "$download"
 
       # A tag push publishes the release without marking it "latest": releases/latest/download/*

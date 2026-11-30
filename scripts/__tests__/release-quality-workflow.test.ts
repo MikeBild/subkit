@@ -82,6 +82,28 @@ test("release makes version images immutable first and exposes latest only after
   expect(workflow.slice(latest)).toContain('"$image:latest"');
 });
 
+test("release recovery reuses only a verified immutable Docker Hub image", () => {
+  expect(workflow).toContain("recovery_image_digest:");
+  const restore = position("- name: Restore verified Docker Hub image");
+  const build = position("- name: Build image");
+  const immutable = position("- name: Push immutable version images");
+  expect(restore).toBeLessThan(build);
+  expect(build).toBeLessThan(immutable);
+  const recovery = workflow.slice(restore, immutable);
+  expect(recovery).toContain("^sha256:[0-9a-f]{64}$");
+  expect(recovery).toContain("docker pull --platform linux/amd64");
+  expect(recovery).toContain("org.opencontainers.image.revision");
+  expect(recovery).toContain("org.opencontainers.image.source");
+  expect(recovery).toContain("org.opencontainers.image.version");
+  const push = workflow.slice(immutable, position("- name: Create GitHub release draft"));
+  expect(push).toContain("Docker Hub version tag changed during recovery");
+  expect(push).toContain("existing GHCR version tag differs from recovery digest");
+  expect(push).toContain("GHCR version tag is absent; recovery never writes version tags");
+  expect(push).not.toContain('docker push "ghcr.io/mikebild/subkit:$VERSION"');
+  expect(workflow).toContain('git show "${RELEASE_COMMIT}:docker/docker-compose.hostinger.yml"');
+  expect(workflow).toContain("Hosting manifest source: $RELEASE_COMMIT");
+});
+
 test("the shell failure boundary leaves public release publication and latest aliases downstream", () => {
   const verify = position("- name: Download and verify release draft assets");
   const publish = position("- name: Publish verified GitHub release");
