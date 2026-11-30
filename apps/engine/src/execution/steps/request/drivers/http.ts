@@ -7,7 +7,7 @@ import {
   prepareMultipartBody,
 } from "../../../../connectors/drivers/http-multipart.ts";
 import { flagConnectorContractFailure } from "../../../../connectors/health-state.ts";
-import { resolveSigV4Target } from "../../../../connectors/index.ts";
+import { resolveSigV4Target, resolveUrl } from "../../../../connectors/index.ts";
 import { flagConnectorAuthFailure } from "../../../../connectors/reauth.ts";
 import { connectorMaskedQueryKeys } from "../../../../connectors/recorded-url.ts";
 import { connectorEndpointSchemas } from "../../../../db/schema/index.ts";
@@ -105,20 +105,11 @@ async function connectorTarget(
 ): Promise<HttpTarget | { result: StepResult }> {
   const { p } = d;
   d.state.activeConnector = connector;
-  const plan = await buildRequestPlan({
-    db: p.ctx.db,
-    tenant_id: p.ctx.tenant_id,
-    connector,
-    path_or_url: d.parts.path ?? d.parts.url ?? "/",
-    headers: d.parts.headers,
-    query: d.parts.query,
-    ...(d.own_credentials.length > 0
-      ? { redact_log_url: (url: string) => redactKnownValues(url, d.own_credentials) }
-      : {}),
-  });
+  const pathOrUrl = d.parts.path ?? d.parts.url ?? "/";
   if (
     d.own_credentials.length > 0 &&
-    (connector.id !== d.own_connector?.id || !sameOrigin(plan.url, connector.base_url))
+    (connector.id !== d.own_connector?.id ||
+      !sameOrigin(resolveUrl(connector.base_url, pathOrUrl), connector.base_url))
   ) {
     return {
       result: failedStep(d, {
@@ -128,6 +119,17 @@ async function connectorTarget(
       }),
     };
   }
+  const plan = await buildRequestPlan({
+    db: p.ctx.db,
+    tenant_id: p.ctx.tenant_id,
+    connector,
+    path_or_url: pathOrUrl,
+    headers: d.parts.headers,
+    query: d.parts.query,
+    ...(d.own_credentials.length > 0
+      ? { redact_log_url: (url: string) => redactKnownValues(url, d.own_credentials) }
+      : {}),
+  });
   d.state.credentialSnapshot = {
     ...(plan.credential_snapshot ? { credential_snapshot: plan.credential_snapshot } : {}),
     credential_id: plan.credential_id,

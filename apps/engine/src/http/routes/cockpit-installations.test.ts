@@ -9,6 +9,7 @@ import {
 import { cockpitInstallations } from "../../db/schema/cockpit-installations.ts";
 import { sessions } from "../../db/schema/identity.ts";
 import { createOrReuseDesktopInstallation } from "../../identity/index.ts";
+import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import {
   browserSessionHeaders,
   createHttpTestServer,
@@ -327,12 +328,16 @@ test("a desktop session lives 30 days without use and 90 days at most, and ends 
     return (await fetch(`${device.api}/v1/cockpit/bootstrap`, { headers: device.headers })).status;
   };
   expect(await seen(29)).toBe(200);
-  await Bun.sleep(50);
-  const [renewed] = await server.db
-    .select({ last_seen_at: sessions.last_seen_at })
-    .from(sessions)
-    .where(eq(sessions.id, device.sessionId));
-  expect(Date.now() - (renewed?.last_seen_at?.getTime() ?? 0)).toBeLessThan(60_000); // allow-wall-clock: the live server renews against the real clock
+  await waitFor(
+    async () => {
+      const [renewed] = await server.db
+        .select({ last_seen_at: sessions.last_seen_at })
+        .from(sessions)
+        .where(eq(sessions.id, device.sessionId));
+      return (renewed?.last_seen_at?.getTime() ?? 0) >= issuedAt;
+    },
+    { label: "desktop session activity recorded", sleepMs: 25 },
+  );
   expect(await seen(31)).toBe(401);
 
   const capped = await desktopDevice("Capped");
