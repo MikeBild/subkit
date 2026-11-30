@@ -18,12 +18,12 @@ describe("outbound: fanout", () => {
     const good = await ctx.createSub({
       event_pattern: "execution.*",
       target_url: "http://127.0.0.1:0/ignored",
-      secret: "whsec_fanoutgoodaaaaaaaaaaaaaaaa",
+      secret: "test-only-fanout-signing-key-a",
     });
     await ctx.createSub({
       event_pattern: "workflow.updated",
       target_url: "http://127.0.0.1:0/ignored",
-      secret: "whsec_fanoutbadaaaaaaaaaaaaaaaaa",
+      secret: "test-only-fanout-signing-key-b",
     });
 
     const stats = await fanoutEvent({
@@ -66,7 +66,7 @@ describe("outbound: fanout", () => {
     await ctx.createSub({
       event_pattern: "execution.*",
       target_url: "http://127.0.0.1:0/ignored",
-      secret: "whsec_fanoutidemaaaaaaaaaaaaaaaa",
+      secret: "test-only-fanout-signing-key-c",
     });
     const fan = () =>
       fanoutEvent({

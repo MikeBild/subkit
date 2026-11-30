@@ -37,7 +37,7 @@ async function deliver(
   const sub = await ctx.createSub({
     event_pattern: "execution.*",
     target_url: targetUrl,
-    secret: "whsec_fixture_delivery_secret_value",
+    secret: "test-only-egress-delivery-signing-key",
   });
   const { handle } = await registerDeliveryWorker({
     boss: ctx.boss,

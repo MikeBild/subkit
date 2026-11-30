@@ -26,7 +26,7 @@ describe("outbound: circuit breaker", () => {
     const sub = await ctx.createSub({
       event_pattern: "execution.*",
       target_url: receiver.url,
-      secret: "whsec_circuitaaaaaaaaaaaaaaaaaa",
+      secret: "test-only-circuit-signing-key",
     });
     breaker.__resetAll();
     const { handle } = await registerDeliveryWorker({

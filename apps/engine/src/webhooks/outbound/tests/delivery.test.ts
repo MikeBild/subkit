@@ -25,7 +25,7 @@ describe("outbound: delivery happy path", () => {
     const sub = await ctx.createSub({
       event_pattern: "execution.*",
       target_url: receiver.url,
-      secret: "whsec_deliveryhappypathaaaaaaaa",
+      secret: "test-only-delivery-signing-key",
     });
     const { handle } = await registerDeliveryWorker({
       boss: ctx.boss,

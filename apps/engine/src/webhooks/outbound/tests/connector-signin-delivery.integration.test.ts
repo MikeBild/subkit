@@ -93,7 +93,7 @@ describe("connector sign-in outcomes reach an active webhook subscription end to
       body: JSON.stringify({
         event_pattern: "connector.oauth.signin_finished",
         target_url: receiver.url,
-        secret: "whsec_signinfinisheddeliveryaaaaaa",
+        secret: "test-only-connector-signin-delivery-signing-key",
       }),
     });
     expect(subscriptionRes.status).toBe(201);

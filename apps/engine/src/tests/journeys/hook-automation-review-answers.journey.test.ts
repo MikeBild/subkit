@@ -14,7 +14,7 @@ import {
   seedWorkflow,
 } from "./setup.ts";
 
-const SECRET = "whsec_j60_standardaaaaaaaaaaaaaaa";
+const SECRET = "test-only-hook-automation-review-answers-signing-key";
 const HOOK = "findings-review";
 
 function sign(id: string, ts: number, body: string): string {

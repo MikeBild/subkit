@@ -211,7 +211,7 @@ describe("the delivery gate refuses an unsafe report and a held hook proposes it
   });
 
   describe("a held hook proposes its gate repair", () => {
-    const SECRET = "whsec_j72_standardaaaaaaaaaaaaaaa";
+    const SECRET = "test-only-delivery-gate-refuses-and-holds-signing-key";
 
     const HOOK = "uptime-findings";
 

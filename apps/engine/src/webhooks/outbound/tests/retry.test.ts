@@ -71,7 +71,7 @@ describe("outbound: retry ladder (integration)", () => {
     const sub = await ctx.createSub({
       event_pattern: "execution.*",
       target_url: receiver.url,
-      secret: "whsec_retryflakytestaaaaaaaaaaaa",
+      secret: "test-only-retry-signing-key-a",
     });
     const { handle } = await registerDeliveryWorker({
       boss: ctx.boss,
@@ -138,7 +138,7 @@ describe("outbound: retry ladder (integration)", () => {
     const sub = await ctx.createSub({
       event_pattern: "execution.*",
       target_url: receiver.url,
-      secret: "whsec_retryexhaustaaaaaaaaaaaaaa",
+      secret: "test-only-retry-signing-key-b",
     });
     const { handle } = await registerDeliveryWorker({
       boss: ctx.boss,

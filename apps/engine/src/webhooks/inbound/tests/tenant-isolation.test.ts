@@ -27,10 +27,10 @@ let tenantD: string;
 let workflowC: string;
 let workflowD: string;
 
-const SECRET_A = "whsec_tenant_a_isolation_aaaaaaaaaaaaaaaa";
-const SECRET_B = "whsec_tenant_b_isolation_bbbbbbbbbbbbbbbb";
-const SECRET_C = "whsec_tenant_c_isolation_cccccccccccccccc";
-const SECRET_D = "whsec_tenant_d_isolation_dddddddddddddddd";
+const SECRET_A = "test-only-tenant-isolation-signing-key-a";
+const SECRET_B = "test-only-tenant-isolation-signing-key-b";
+const SECRET_C = "test-only-tenant-isolation-signing-key-c";
+const SECRET_D = "test-only-tenant-isolation-signing-key-d";
 const SHARED_WORKFLOW_SLUG = "webhook-to-slack";
 const stripeTrigger = {
   kind: "webhook" as const,

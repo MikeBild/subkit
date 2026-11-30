@@ -15,7 +15,7 @@ import { markSeenIfNew } from "../dedup.ts";
 import { bindFromWorkflow, handleInbound, rotateInboundSecret } from "../service.ts";
 import { createInboundCtx, type InboundTestCtx } from "./setup.ts";
 
-const SECRET = "whsec_stripe_charge_failed_aaaaaaaaaaaaaaaa";
+const SECRET = "test-only-stripe-trigger-signing-key";
 
 let ctx: InboundTestCtx;
 let inboundId: string;

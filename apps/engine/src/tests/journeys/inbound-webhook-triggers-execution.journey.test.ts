@@ -13,7 +13,7 @@ import {
   seedWorkflow,
 } from "./setup.ts";
 
-const SECRET = "whsec_j4_standardaaaaaaaaaaaaaaaa";
+const SECRET = "test-only-inbound-webhook-triggers-execution-signing-key";
 
 function sign(id: string, ts: number, body: string): string {
   return `v1,${createHmac("sha256", SECRET).update(`${id}.${ts}.${body}`).digest("base64")}`;

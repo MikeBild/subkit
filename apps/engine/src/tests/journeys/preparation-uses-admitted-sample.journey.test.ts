@@ -11,7 +11,7 @@ import {
   seedWorkflow,
 } from "./setup.ts";
 
-const SECRET = "whsec_j73_standardaaaaaaaaaaaaaaa";
+const SECRET = "test-only-preparation-uses-admitted-sample-signing-key";
 const HOOK = "findings-admitted";
 const INPUT_SCHEMA = {
   type: "object",

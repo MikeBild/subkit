@@ -8,7 +8,7 @@ import { createDeterministicUuidFactory } from "../../../test-helpers/determinis
 import { handleInbound } from "../service.ts";
 import { createInboundCtx, type InboundTestCtx } from "./setup.ts";
 
-const SECRET = "whsec_standardabcdefghijklmnopqrst";
+const SECRET = "test-only-standard-signing-key";
 
 function sign(secret: string, id: string, ts: number, body: string): string {
   return `v1,${createHmac("sha256", secret)

@@ -10,7 +10,7 @@ import {
   seedWorkflow,
 } from "./setup.ts";
 
-const SECRET = "whsec_j59_standardaaaaaaaaaaaaaaa";
+const SECRET = "test-only-webhook-hold-actionable-signing-key";
 const HOOK = "findings-inbox";
 
 function sign(id: string, ts: number, body: string): string {

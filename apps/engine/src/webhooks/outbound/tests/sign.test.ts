@@ -5,7 +5,7 @@ import { sign, signatureHeader, verifySignatureHeader } from "../signer.ts";
 const ID = "msg_test_00000000000000000000000";
 const TS = 1_700_000_000;
 const BODY = '{"type":"ping"}';
-const SECRET = "whsec_testabcdefghijklmnopqrstuv";
+const SECRET = "test-only-sign-signing-key-a";
 
 function referenceSignature(secret: string): string {
   const base = `${ID}.${TS}.${BODY}`;
@@ -50,7 +50,7 @@ describe("signer: single signature", () => {
 
 describe("signer: multi-sig rotation", () => {
   test("rotation emits two space-separated v1 tokens", () => {
-    const rotating = "whsec_oldsecretaaaaaaaaaaaaaaaaaaaa";
+    const rotating = "test-only-sign-signing-key-b";
     const env = sign({
       webhook_id: ID,
       timestamp: TS,
@@ -65,7 +65,7 @@ describe("signer: multi-sig rotation", () => {
   });
 
   test("verifier accepts either rotation token", () => {
-    const rotating = "whsec_oldsecretaaaaaaaaaaaaaaaaaaaa";
+    const rotating = "test-only-sign-signing-key-b";
     const header = signatureHeader({
       webhook_id: ID,
       timestamp: TS,

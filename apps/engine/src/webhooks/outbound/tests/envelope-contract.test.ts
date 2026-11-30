@@ -30,7 +30,7 @@ describe("outbound: wire envelope contract", () => {
     const sub = await ctx.createSub({
       event_pattern: "execution.*",
       target_url: "http://127.0.0.1:9/hook",
-      secret: "whsec_envelopecontractaaaaaaaaaa",
+      secret: "test-only-envelope-contract-signing-key",
     });
 
     const payload = EVENT_CATALOG["execution.succeeded"].example;

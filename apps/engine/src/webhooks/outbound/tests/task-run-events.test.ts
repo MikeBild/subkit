@@ -202,7 +202,7 @@ describe("task run events", () => {
     const sub = await ctx.createSub({
       event_pattern: "task_run.*",
       target_url: "http://127.0.0.1:0/ignored",
-      secret: "whsec_taskrunaaaaaaaaaaaaaaaaaaa",
+      secret: "test-only-task-run-events-signing-key",
     });
     await emitTaskRunEvent(ctx.db, ctx.tenantId, "task_run.failed", {
       task_run_id: RUN,

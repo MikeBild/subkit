@@ -12,7 +12,7 @@ import { waitFor } from "../../../test-helpers/determinism/wait.ts";
 import { handleInbound } from "../service.ts";
 import { createInboundCtx, type InboundTestCtx } from "./setup.ts";
 
-const SECRET = "whsec_bindtestaaaaaaaaaaaaaaaa";
+const SECRET = "test-only-bind-workflow-signing-key";
 
 let ctx: InboundTestCtx;
 

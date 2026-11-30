@@ -73,7 +73,7 @@ describe("outbound webhook delivery", () => {
       body: JSON.stringify({
         event_pattern: "execution.succeeded",
         target_url: happyRx.url,
-        secret: "whsec_happyaaaaaaaaaaaaaaaaaaaa",
+        secret: "test-only-outbound-webhook-delivery-signing-key-a",
       }),
     });
     expect(subRes.status).toBe(201);
@@ -125,7 +125,7 @@ describe("outbound webhook delivery", () => {
         body: JSON.stringify({
           event_pattern: "execution.failed",
           target_url: flakyRx.url,
-          secret: "whsec_flakyaaaaaaaaaaaaaaaaaaaa",
+          secret: "test-only-outbound-webhook-delivery-signing-key-b",
         }),
       });
       const sub = (await subRes.json()) as { id: string };
@@ -172,7 +172,7 @@ describe("outbound webhook delivery", () => {
       body: JSON.stringify({
         event_pattern: "execution.aborted",
         target_url: flakyRx.url,
-        secret: "whsec_shortcircuitaaaaaaaaaaaa",
+        secret: "test-only-outbound-webhook-delivery-signing-key-c",
       }),
     });
     const sub = (await subRes.json()) as { id: string };

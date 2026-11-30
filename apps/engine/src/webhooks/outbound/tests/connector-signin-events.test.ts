@@ -34,7 +34,7 @@ describe("connector sign-in events reach webhook subscriptions", () => {
     const subscription = await ctx.createSub({
       event_pattern: "connector.oauth.signin_finished",
       target_url: "http://127.0.0.1:0/ignored",
-      secret: "whsec_signinfinishedaaaaaaaaaaaa",
+      secret: "test-only-connector-signin-events-signing-key",
     });
     await signalSignInFailed(ctx.db, {
       module: "test",
