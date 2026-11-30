@@ -43,7 +43,7 @@ RUN set -eux; \
 
 FROM ${CLI_BINARIES_SOURCE} AS cli-binaries
 
-FROM docker.io/library/ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac AS runtime
+FROM docker.io/library/ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS runtime
 
 RUN set -eux; \
     for attempt in 1 2 3 4 5; do \
