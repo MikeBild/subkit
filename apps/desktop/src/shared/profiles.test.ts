@@ -96,7 +96,7 @@ describe("profile store", () => {
           cookie: "subkit_session=secret",
           notifiedIds: ["a", 5, "b"],
         },
-        { serverOrigin: "http://not-loopback.example.com" },
+        { serverOrigin: "file://invalid.example.test" },
         { serverOrigin: ORIGIN },
         "garbage",
       ],

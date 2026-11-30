@@ -289,10 +289,10 @@ describe("later AI and the move target", () => {
     expect(parseFinishInput({ name: "Anna" })).toBeNull();
   });
 
-  test("the move goes to an https server or one on loopback", () => {
+  test("the move retains the server protocol and port", () => {
     expect(moveServerTarget("subkit.example.com")).toBe("https://subkit.example.com");
     expect(moveServerTarget("localhost:3000")).toBe("http://localhost:3000");
-    expect(moveServerTarget("http://subkit.example.com")).toBeNull();
+    expect(moveServerTarget("http://my-service-name:3443")).toBe("http://my-service-name:3443");
     expect(moveServerTarget(5)).toBeNull();
   });
 });

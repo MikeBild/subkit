@@ -14,6 +14,9 @@ describe("invitation link", () => {
       origin: "https://subkit.example.com",
       token: TOKEN,
     });
+    expect(parseInviteLink(`http://my-service-name:3443/cockpit/invite#${TOKEN}`)?.origin).toBe(
+      "http://my-service-name:3443",
+    );
     expect(parseInviteLink(`http://localhost:3000/cockpit/invite/#${TOKEN}`)?.origin).toBe(
       "http://localhost:3000",
     );
@@ -24,7 +27,7 @@ describe("invitation link", () => {
       "",
       TOKEN,
       `subkit.example.com/cockpit/invite#${TOKEN}`,
-      `http://subkit.example.com/cockpit/invite#${TOKEN}`,
+      `ftp://service.example.test/cockpit/invite#${TOKEN}`,
       `https://user:pw@subkit.example.com/cockpit/invite#${TOKEN}`,
       `https://subkit.example.com/cockpit/invite?x=1#${TOKEN}`,
       `https://subkit.example.com/cockpit/other#${TOKEN}`,

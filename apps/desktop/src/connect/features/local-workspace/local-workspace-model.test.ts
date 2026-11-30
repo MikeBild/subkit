@@ -58,19 +58,22 @@ describe("the local workspace section", () => {
 describe("moving to a server", () => {
   const moved = { server: "https://subkit.example.com", bundle: "/x/b.zip" };
 
-  test("asks for the server first and refuses an insecure address", () => {
+  test("asks for the server first and refuses an unsupported protocol", () => {
     expect(moveModel(0, view(), "", false)).toMatchObject({ step: 0, canContinue: false });
     expect(moveModel(0, view(), "   ", false).canContinue).toBe(false);
-    expect(moveModel(0, view(), "http://subkit.example.com", true)).toMatchObject({
+    expect(moveModel(0, view(), "ftp://service.example.test", true)).toMatchObject({
       canContinue: true,
       urlError: true,
       origin: null,
     });
-    expect(moveModel(0, view(), "http://subkit.example.com", false).urlError).toBe(false);
+    expect(moveModel(0, view(), "ftp://service.example.test", false).urlError).toBe(false);
     expect(moveModel(0, view(), "subkit.example.com", true)).toMatchObject({
       urlError: false,
       origin: "https://subkit.example.com",
     });
+    expect(moveModel(0, view(), "http://my-service-name:3443", true).origin).toBe(
+      "http://my-service-name:3443",
+    );
     expect(moveModel(0, view(), "localhost:3000", true).origin).toBe("http://localhost:3000");
   });
 
@@ -90,7 +93,7 @@ describe("moving to a server", () => {
       canContinue: true,
     });
     expect(moveModel(2, view(), "", false).canContinue).toBe(false);
-    expect(moveModel(1, view(), "http://subkit.example.com", true).urlError).toBe(false);
+    expect(moveModel(1, view(), "ftp://service.example.test", true).urlError).toBe(false);
   });
 
   test("each operation and state shows as itself", () => {
