@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "3678d311bbbeac57cfeccf4bb31deb7944840c47",
+  "source": "8c63fea4ae01efc12e39cea873cf20abcd0ce993",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2490,28 +2490,38 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Start a local workspace from the desktop app and see when the database, engine, and workspace are ready.",
         "Update unattended setup scripts to pass `--llm-provider` to `subkit init --defaults`. Supply the key for your selected provider."
       ]
+    },
+    {
+      "version": "v14.1.0",
+      "notes": [
+        "keep clarification tools available and explain approval settings",
+        "find and call tools within the model tool limit",
+        "name approval rule changes and use in the audit history",
+        "recheck approvals against the resolved device action and request method",
+        "localize approval resource and environment labels",
+        "clarify account assignment errors in both languages",
+        "configure request and desktop approvals per workspace and use neutral sign-in labels"
+      ],
+      "highlights": [
+        "Tenant administrators can set one-time approval rules for a whole connection or one action, such as a request to a particular address.",
+        "Manage approvals for desktop files, browser actions and computer actions alongside the other connections.",
+        "Choose which existing connections, workflows and tasks adopt the new rules.",
+        "People who want a prompt before writing can keep that choice even when their workspace allows the action.",
+        "Workflow authoring can find additional tools when the available catalog exceeds the model’s tool limit.",
+        "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
+        "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.1.0",
+    "version": null,
     "notes": [
-      "keep clarification tools available and explain approval settings",
-      "find and call tools within the model tool limit",
-      "name approval rule changes and use in the audit history",
-      "recheck approvals against the resolved device action and request method",
-      "localize approval resource and environment labels",
-      "clarify account assignment errors in both languages",
-      "configure request and desktop approvals per workspace and use neutral sign-in labels"
+      "test the requested service and report what the active model can do",
+      "unify AI provider setup and service address settings",
+      "explain chat actions using their recorded state and purpose",
+      "reach configured local services from HTTP workflow steps"
     ],
-    "highlights": [
-      "Tenant administrators can set one-time approval rules for a whole connection or one action, such as a request to a particular address.",
-      "Manage approvals for desktop files, browser actions and computer actions alongside the other connections.",
-      "Choose which existing connections, workflows and tasks adopt the new rules.",
-      "People who want a prompt before writing can keep that choice even when their workspace allows the action.",
-      "Workflow authoring can find additional tools when the available catalog exceeds the model’s tool limit.",
-      "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
-      "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
-    ]
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -2672,6 +2682,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Workflow authoring can find additional tools when the available catalog exceeds the model’s tool limit.",
       "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
       "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
+    ],
+    "14.1.1": [
+      "Choose an AI provider in one place in the web settings and see which connection your chat uses.",
+      "Ask which model answered and get its name. Older connection tests that skipped the tool check no longer disable tools by default.",
+      "Test a service from chat using the address you supplied, including its port, path, and query.",
+      "Connect a self-hosted workspace to neighboring Docker services over HTTP or HTTPS, including services on custom ports.",
+      "Use the saved service address when running HTTP workflows, discovering connector capabilities, and delivering webhooks."
     ]
   }
 };
