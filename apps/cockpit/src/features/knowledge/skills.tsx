@@ -105,6 +105,7 @@ import {
   useRel,
   VersionsTab,
 } from "./shell";
+import { SkillReview } from "./skill-review";
 import { useRecordUses } from "./uses";
 
 type Skill = components["schemas"]["Skill"];
@@ -139,7 +140,13 @@ function useCandidates(enabled: boolean) {
   });
 }
 
-type Draft = { name: string; body: string; scope: SkillScopeView };
+type Draft = {
+  version?: number;
+  description?: string;
+  name: string;
+  body: string;
+  scope: SkillScopeView;
+};
 
 function useCreateSkill() {
   const { t } = useI18n();
@@ -150,6 +157,7 @@ function useCreateSkill() {
       apiCall("post", "/v1/skills", {
         body: {
           scope: "global",
+          description: d.description,
           title: d.name.trim(),
           body: d.body,
           applies_to: SCOPE_APPLIES[d.scope],
@@ -348,8 +356,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
         {...(templateKey ? { initial: template(templateKey), fresh: true } : {})}
         busy={create.isPending}
         onSave={(d) => {
-          create.mutate(d);
-          setEditing(false);
+          create.mutate(d, { onSuccess: () => setEditing(false) });
         }}
       />
     </div>
@@ -637,7 +644,7 @@ function SkillEditor({
   fresh?: boolean;
   busy?: boolean;
   conflict?: boolean;
-  onReload?: () => Draft;
+  onReload?: () => Promise<Draft>;
 }) {
   const { t } = useI18n();
   const refs = useMarkdownRefs();
@@ -647,7 +654,9 @@ function SkillEditor({
   const [note, setNote] = useState("");
   const [leaving, setLeaving] = useState(false);
   const errs = skillDraftErrors(f);
-  const changes = skillDraftChanges(f, initial ?? blank);
+  const changes =
+    skillDraftChanges(f, initial ?? blank) +
+    Number((f.description ?? "") !== (initial?.description ?? ""));
   useDirtyGuard(open && changes > 0);
   const close = () => (changes > 0 ? setLeaving(true) : onOpenChange(false));
   const submit = () => {
@@ -744,6 +753,16 @@ function SkillEditor({
             </div>
           )}
           <div>
+            <Label htmlFor="sk-purpose">{t("kn.skills.when")}</Label>
+            <Input
+              className="mt-2"
+              id="sk-purpose"
+              value={f.description ?? ""}
+              maxLength={1024}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
+            />
+          </div>
+          <div>
             <Label htmlFor="sk-body" className="mb-2 block">
               {t("kn.skills.rules")}
             </Label>
@@ -763,9 +782,13 @@ function SkillEditor({
               rows={[]}
               primary={{
                 label: t("kn.skills.reload"),
-                onClick: () => {
-                  setF(onReload());
-                  setNote(t("kn.skills.reloaded"));
+                onClick: async () => {
+                  try {
+                    setF(await onReload());
+                    setNote(t("kn.skills.reloaded"));
+                  } catch (error) {
+                    reportFailure(t("common.actionFailed"), error);
+                  }
                 },
               }}
             />
@@ -851,17 +874,13 @@ function SkillDetail({ skill }: { skill: Skill }) {
     void refresh();
     void client.invalidateQueries({ queryKey: [...KEYS.skill(skill.id), "history"] });
   };
+  const [reviewing, setReviewing] = useState(false);
   const on = v.status === "active";
   const toggle = useMutation({
     mutationFn: () =>
       on
         ? apiCall("post", "/v1/skills/{id}/archive", { path: { id: skill.id } })
-        : skill.status === "draft"
-          ? apiCall("post", "/v1/skills/{id}/publish", {
-              path: { id: skill.id },
-              body: { expected_version: skill.version },
-            })
-          : apiCall("post", "/v1/skills/{id}/activate", { path: { id: skill.id } }),
+        : apiCall("post", "/v1/skills/{id}/activate", { path: { id: skill.id } }),
     onSuccess: (n) => {
       toast.success(t(on ? "kn.turnedOff" : "kn.turnedOn", { name: v.name }));
       saved(n);
@@ -874,17 +893,23 @@ function SkillDetail({ skill }: { skill: Skill }) {
         ? apiCall("post", "/v1/skills/{id}/revisions", {
             path: { id: skill.id },
             body: {
-              expected_version: skill.version,
-              changes: { title: d.name, body: d.body, applies_to: SCOPE_APPLIES[d.scope] },
+              expected_version: d.version ?? skill.version,
+              changes: {
+                description: d.description,
+                title: d.name,
+                body: d.body,
+                applies_to: SCOPE_APPLIES[d.scope],
+              },
             },
           })
         : apiCall("patch", "/v1/skills/{id}", {
             path: { id: skill.id },
             body: {
+              description: d.description,
               title: d.name,
               body: d.body,
               applies_to: SCOPE_APPLIES[d.scope],
-              expected_version: skill.version,
+              expected_version: d.version ?? skill.version,
             },
           }),
     onSuccess: (n) => {
@@ -935,9 +960,18 @@ function SkillDetail({ skill }: { skill: Skill }) {
       at: r.updated_at,
       current: r.current,
     }));
-  const reload = (): Draft => {
-    void client.invalidateQueries({ queryKey: KEYS.skill(skill.id) });
-    return { name: v.name, body: v.body, scope: v.scope };
+  const reload = async (): Promise<Draft> => {
+    const current = await apiCall("get", "/v1/skills/{id}", { path: { id: skill.id } });
+    saved(current);
+    const view = skillView(current);
+    setConflict(false);
+    return {
+      name: view.name,
+      body: view.body,
+      scope: view.scope,
+      description: current.description ?? "",
+      version: current.version,
+    };
   };
   return (
     <>
@@ -958,7 +992,9 @@ function SkillDetail({ skill }: { skill: Skill }) {
                     size="sm"
                     variant="outline"
                     disabled={toggle.isPending}
-                    onClick={() => toggle.mutate()}
+                    onClick={() =>
+                      skill.status === "draft" ? setReviewing(true) : toggle.mutate()
+                    }
                   >
                     {t("kn.turnOn")}
                   </Button>
@@ -980,8 +1016,11 @@ function SkillDetail({ skill }: { skill: Skill }) {
             references={[{ type: "skill", id: skill.id }]}
             prompts={[t("kn.skills.prompt.preview"), t("kn.skills.prompt.revise")]}
             extra={
-              canWrite || canActivate || canArchive || canDelete ? (
+              session.permissions.includes("skill:read") ? (
                 <>
+                  <DropdownMenuItem onSelect={() => setReviewing(true)}>
+                    {t("kn.skills.tryExample")}
+                  </DropdownMenuItem>
                   {canWrite && meta.items}
                   {canWrite && (
                     <DropdownMenuItem
@@ -995,7 +1034,9 @@ function SkillDetail({ skill }: { skill: Skill }) {
                   {(on ? canArchive : canActivate) && (
                     <DropdownMenuItem
                       data-testid="kn-skills-toggle"
-                      onSelect={() => toggle.mutate()}
+                      onSelect={() =>
+                        skill.status === "draft" ? setReviewing(true) : toggle.mutate()
+                      }
                     >
                       <Power className="size-4" aria-hidden />
                       {t(on ? "kn.turnOff" : "kn.turnOn")}
@@ -1083,18 +1124,35 @@ function SkillDetail({ skill }: { skill: Skill }) {
           { label: t("kn.fact.id"), value: skill.id, mono: true },
         ]}
       />
-      <SkillEditor
-        open={editing}
-        onOpenChange={(o) => {
-          setEditing(o);
-          if (!o) setConflict(false);
-        }}
-        initial={{ name: v.name, body: v.body, scope: v.scope }}
-        busy={save.isPending}
-        conflict={conflict}
-        onReload={reload}
-        onSave={(d) => save.mutate(d)}
-      />
+      {editing && (
+        <SkillEditor
+          open={editing}
+          onOpenChange={(o) => {
+            setEditing(o);
+            if (!o) setConflict(false);
+          }}
+          initial={{
+            name: v.name,
+            body: v.body,
+            scope: v.scope,
+            description: skill.description ?? "",
+            version: skill.version,
+          }}
+          busy={save.isPending}
+          conflict={conflict}
+          onReload={reload}
+          onSave={(d) => save.mutate(d)}
+        />
+      )}
+      {reviewing && (
+        <SkillReview
+          key={skill.version}
+          skill={skill}
+          canPublish={canActivate}
+          onClose={() => setReviewing(false)}
+          onPublished={saved}
+        />
+      )}
       {canWrite && meta.dialog}
       <ConfirmDelete
         open={del}

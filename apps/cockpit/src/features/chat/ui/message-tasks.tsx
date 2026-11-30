@@ -1,13 +1,29 @@
 import { ListChecks } from "lucide-react";
 import { absolute, taskHref } from "@/app/links";
+import { Button } from "@/components/cockpit/patterns/controls";
 import { useI18n } from "@/lib/i18n-context";
 import type { MessageTask } from "../model/source-tasks";
 
-export function MessageTasks({ tasks, testId }: { tasks: readonly MessageTask[]; testId: string }) {
+export function MessageTasks({
+  tasks,
+  testId,
+  onCreateSkill,
+}: {
+  onCreateSkill?: () => void;
+  tasks: readonly MessageTask[];
+  testId: string;
+}) {
   const { t } = useI18n();
-  if (tasks.length === 0) return null;
+  if (tasks.length === 0 && !onCreateSkill) return null;
   return (
     <ul className="mt-1 flex flex-wrap justify-end gap-2" data-testid={testId}>
+      {onCreateSkill && (
+        <li>
+          <Button size="sm" variant="ghost" onClick={onCreateSkill}>
+            {t("kn.skills.fromAnswer")}
+          </Button>
+        </li>
+      )}
       {tasks.map((task) => (
         <li key={task.id}>
           <a

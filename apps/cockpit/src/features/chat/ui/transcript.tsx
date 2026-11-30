@@ -218,6 +218,27 @@ export function ChatTranscript({
                       }
                     />
                     <MessageTasks
+                      {...(!busy &&
+                      !pendingDecision &&
+                      !pendingForm &&
+                      !pendingChoice &&
+                      !pendingText &&
+                      permissions.includes("skill:write") &&
+                      message.role === "assistant" &&
+                      spoken[index]?.spoke
+                        ? {
+                            onCreateSkill: () => {
+                              const selected = message.parts
+                                .map(textFromPart)
+                                .filter(Boolean)
+                                .join("\n\n");
+                              void submitTurn(
+                                `${t("kn.skills.fromAnswerPrompt")}\n\n${selected}`,
+                                [],
+                              );
+                            },
+                          }
+                        : {})}
                       tasks={tasksByMessage.get(message.id) ?? []}
                       testId={`chat-message-${index}-tasks`}
                     />

@@ -25,7 +25,7 @@ The three terms in everyday words:
 
 Open **Skills** and select **Create skill**. A template opens the same editor. Describe a decision you want the assistant to repeat, for example “When a weekly report gives no reason for a change, mark its cause as open.” Save the draft. In SubKit Desktop you can also open the editor from **View → Create skill**.
 
-In chat, ask “Create a skill from this example.” Describe when it should apply and what you expect to see. For an existing skill, open its detail menu to try it on a sample. Supply fictional data and ask for a comparison without the skill if needed. Decide whether to activate the draft after reviewing the result. Activation requires `skill:activate`.
+In chat, ask “Create a skill from this example.” Describe when it should apply and what you expect to see. For an existing skill, choose **Try a sample** in its detail menu. For a draft, the activation action first opens the review sheet. You can compare the original, run a sample, and then activate the reviewed version. Supply fictional data and ask for a comparison without the skill if needed. Decide whether to activate the draft after reviewing the result. Activation requires `skill:activate`.
 
 In a terminal, `subkit skills author` asks for the title, use case, and instructions. Run `subkit skills preview <id> --example sample.txt --compare` for both sample outputs. Use `subkit skills get <id> --review` to see the draft and original. Publish the exact version you reviewed with `subkit skills publish <id> --version <version>`. If someone has changed the original, review the changes again.
 
