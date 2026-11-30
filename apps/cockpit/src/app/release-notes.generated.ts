@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "0090022e492a0a0b16f8b0e1c117e548aed229bd",
+  "source": "25f3279c49207ead982c5639a3694efe176bbb96",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2493,7 +2493,7 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.1.0",
     "notes": [
       "name approval rule changes and use in the audit history",
       "recheck approvals against the resolved device action and request method",
@@ -2501,7 +2501,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "clarify account assignment errors in both languages",
       "configure request and desktop approvals per workspace and use neutral sign-in labels"
     ],
-    "highlights": null
+    "highlights": [
+      "Workspace administrators can choose when external requests need a one-time approval.",
+      "Set a rule for a whole connection or just one action, such as sending a request to a particular address.",
+      "Manage approvals for desktop files, browser actions and computer actions alongside the other connections.",
+      "Choose which existing connections, workflows and tasks adopt the new rules.",
+      "People who want a prompt before writing can keep that choice even when their workspace allows the action.",
+      "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
+      "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
+    ]
   },
   "highlights": {
     "12.1.0": [
@@ -2660,7 +2668,8 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Manage approvals for desktop files, browser actions and computer actions alongside the other connections.",
       "Choose which existing connections, workflows and tasks adopt the new rules.",
       "People who want a prompt before writing can keep that choice even when their workspace allows the action.",
-      "Sign in with an account from the English or German sign-in page using provider-neutral labels."
+      "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
+      "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
     ]
   }
 };
