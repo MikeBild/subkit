@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "75b1f064d8414008647365e22b0bc98404c2fc1e",
+  "source": "7ea123f081de60e12c6817d60641eb9041d607b6",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2528,14 +2528,38 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Connect a self-hosted workspace to neighboring Docker services over HTTP or HTTPS, including services on custom ports.",
         "Use the saved service address when running HTTP workflows, discovering connector capabilities, and delivering webhooks."
       ]
+    },
+    {
+      "version": "v14.2.0",
+      "notes": [
+        "update document processing, MCP clients, and desktop runtime"
+      ],
+      "highlights": [
+        "Connect an MCP client using the July 2026 protocol, or keep using an existing session-based client.",
+        "Read tables from ruled PDFs while keeping ordinary multi-column text out of table cells.",
+        "Search indexed documents on your own machine with the updated offline embedding runtime.",
+        "See stacked usage totals in the Cockpit and load documentation only when you open it.",
+        "Keep model calls connected to their original request in traces after changing exporter settings.",
+        "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows."
+      ]
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.2.2",
     "notes": [
-      "update document processing, MCP clients, and desktop runtime"
+      "migrate self-hosted PostgreSQL 18 data into a separate PostgreSQL 19 volume",
+      "restore private object-store access on self-hosted upgrades"
     ],
-    "highlights": null
+    "highlights": [
+      "Connect an MCP client using the July 2026 protocol, or keep using an existing session-based client.",
+      "Read tables from ruled PDFs while keeping ordinary multi-column text out of table cells.",
+      "Search indexed documents on your own machine with the updated offline embedding runtime.",
+      "See stacked usage totals in the Cockpit and load documentation only when you open it.",
+      "Keep model calls connected to their original request in traces after changing exporter settings.",
+      "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows.",
+      "Start and restart self-hosted object storage with private credentials on new and existing volumes.",
+      "Upgrade a self-hosted PostgreSQL 18 database to PostgreSQL 19 with a private backup and a separate data volume."
+    ]
   },
   "highlights": {
     "12.1.0": [
@@ -2711,6 +2735,16 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "See stacked usage totals in the Cockpit and load documentation only when you open it.",
       "Keep model calls connected to their original request in traces after changing exporter settings.",
       "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows."
+    ],
+    "14.2.2": [
+      "Connect an MCP client using the July 2026 protocol, or keep using an existing session-based client.",
+      "Read tables from ruled PDFs while keeping ordinary multi-column text out of table cells.",
+      "Search indexed documents on your own machine with the updated offline embedding runtime.",
+      "See stacked usage totals in the Cockpit and load documentation only when you open it.",
+      "Keep model calls connected to their original request in traces after changing exporter settings.",
+      "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows.",
+      "Start and restart self-hosted object storage with private credentials on new and existing volumes.",
+      "Upgrade a self-hosted PostgreSQL 18 database to PostgreSQL 19 with a private backup and a separate data volume."
     ]
   }
 };

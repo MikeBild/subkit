@@ -491,7 +491,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
-| Connect an MCP client using the July 2026 protocol | 14.2.0 |
+| Connect an MCP client using the July 2026 protocol | 14.2.2 |
 | Ask which AI model answered and test a service URL directly from chat | 14.1.1 |
 | Connect a self-hosted workspace to Docker services over HTTP or HTTPS on their configured ports | 14.1.1 |
 | Set approval rules for a connection or an individual action | 14.1.0 |
