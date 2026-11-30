@@ -436,7 +436,7 @@ export class GoogleChatAdapter implements ChatAdapter {
       id: row.id,
       conversation_id: row.conversation_id,
       kind,
-      summary: (typeof input.summary === "string" && input.summary) || row.tool_name,
+      summary: row.summary,
     };
     if (typeof input.body === "string") elicitation.body = input.body;
     if (Array.isArray(input.options))

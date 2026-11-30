@@ -190,7 +190,10 @@ export function buildElicitationDialog(elicitation: ChatElicitation): unknown {
               ...(elicitation.body
                 ? [{ widgets: [{ textParagraph: { text: elicitation.body } }] }]
                 : []),
-              { widgets: fields.map(fieldToWidget) },
+              {
+                ...(kind === "form" ? { header: elicitation.summary } : {}),
+                widgets: fields.map(fieldToWidget),
+              },
               {
                 widgets: [
                   {

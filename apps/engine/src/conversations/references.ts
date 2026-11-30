@@ -104,7 +104,10 @@ function projectConnector(c: NonNullable<Awaited<ReturnType<typeof getConnector>
     auth_type: c.auth_type,
     base_url: c.base_url,
     template_name: c.template_name,
+    saved: true,
     enabled: c.enabled,
+    health_state: c.health_state,
+    health_error_code: c.health_error_code,
     needs_reauth: c.needs_reauth,
   };
 }

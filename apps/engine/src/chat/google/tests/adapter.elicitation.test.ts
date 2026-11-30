@@ -52,7 +52,6 @@ describe("handleSyncInteraction — Dialog fast path (real DB)", () => {
         tool_name: "ask_user_form",
         summary: "Where to?",
         input: {
-          summary: "Where to?",
           body: "Pick a destination",
           fields: [
             {
@@ -87,6 +86,7 @@ describe("handleSyncInteraction — Dialog fast path (real DB)", () => {
     };
     expect(response.actionResponse.type).toBe("DIALOG");
     const body = JSON.stringify(response.actionResponse.dialogAction.dialog);
+    expect(body).toContain("Where to?");
     expect(body).toContain("Pick a destination");
     expect(body).toContain('"name":"city"');
     expect(body).toContain("DATE_ONLY");

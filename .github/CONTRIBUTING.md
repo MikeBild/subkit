@@ -31,6 +31,10 @@ bun run test unit
 - Every behavior change comes with a test that fails without it. Pick the smallest layer that proves it: `unit`, `integration`, `e2e` or `contract`.
 - Commit subjects follow Conventional Commits, one short line, no body, for example `fix(http): keep the status on retry`.
 
+## User-facing text
+
+In chat, Cockpit, Desktop, CLI and notifications, name the affected item and say what happened in the user’s language. When someone needs to act, give the reason and the next step. A short answer to a simple question is enough. Use the actual model, connection or workflow name. Keep field names and diagnostic codes in technical details, and preserve documented machine-readable output.
+
 ## Before you push
 
 ```sh
