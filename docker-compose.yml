@@ -29,6 +29,10 @@ services:
       - -c
       - |
         umask 077
+        if [ -s /existing-postgres/pgdata/PG_VERSION ] && [ "$$(cat /existing-postgres/pgdata/PG_VERSION)" = 18 ]; then
+          echo "This volume contains PostgreSQL 18. Keep it and use the PostgreSQL 18 to 19 upgrade helper from the SubKit release." >&2
+          exit 1
+        fi
         cd /var/lib/subkit/keys
         valid_key() {
           case "$$1" in *[!0-9a-fA-F]*) return 1 ;; esac

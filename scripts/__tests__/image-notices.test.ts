@@ -41,7 +41,11 @@ test("ships the source offer and base image inventory next to the notices", () =
 
 test("runs on a slim base without bundled browsers or Node.js", () => {
   const base = dockerfile.match(/^FROM (\S+) AS runtime$/m)?.[1] ?? "";
-  expect(base).toMatch(/^docker\.io\/library\/ubuntu:24\.04@sha256:[0-9a-f]{64}$/);
+  const version = /^docker\.io\/library\/ubuntu:(\d{2}\.\d{2})@sha256:[0-9a-f]{64}$/.exec(
+    base,
+  )?.[1];
+  expect(version).toBe("26.04");
+  expect(offer).toContain(`Ubuntu ${version} base image`);
   expect(runtime.toLowerCase()).not.toContain("playwright");
   expect(runtime).not.toContain("node --version");
   expect(runtime).toMatch(/^USER subkit$/m);
