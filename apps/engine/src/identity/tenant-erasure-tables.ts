@@ -112,6 +112,8 @@ export const ERASED_TENANT_TABLES = [
   "sessions",
   "skill_candidates",
   "skill_effectiveness",
+  "skill_resources",
+  "skill_revision_bases",
   "skills",
   "subscriptions",
   "system_accounts",
