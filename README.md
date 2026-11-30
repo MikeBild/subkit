@@ -491,6 +491,14 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Ask which AI model answered and test a service URL directly from chat | 14.1.1 |
+| Connect a self-hosted workspace to Docker services over HTTP or HTTPS on their configured ports | 14.1.1 |
+| Set approval rules for a connection or an individual action | 14.1.0 |
+| Set up a self-hosted workspace in the browser and choose models for different tasks | 14.0.0 |
+| Review and answer approval requests in a private Telegram chat | 14.0.0 |
+| Approve browser sign-ins and payments using credentials from your vault | 13.4.0 |
+| Start a local MCP server by command from SubKit Desktop | 13.3.0 |
+| Hold incoming webhooks until the workflow is approved, then run each delivery once | 13.2.0 |
 | SubKit Desktop for Windows, with automatic updates | 13.1.2 |
 | Continue a task run in a new conversation when its conversation was closed | 13.1.1 |
 | Private conversations, shared with your team only when you choose | 13.1.0 |

@@ -32,6 +32,10 @@ image and the binaries. The desktop app follows with its own workflow, see
    bun run gen release-notes --highlights <file>
    ```
 
+   Update “Features at a glance” in the [README](README.md#features-at-a-glance) when the release
+   adds something people can do. Add a short row at the top with the first version that ships the
+   feature in the “Since” column. Check the wording and version against the reviewed highlights.
+
    Commit the bump and the generated notes together. The generated notes keep a map of the
    reviewed highlights per version; it is the source the image and SubKit Desktop of the tag
    are built from, so a build never depends on GitHub or on its release still being a draft.
