@@ -74,6 +74,23 @@ describe("error classification", () => {
 });
 
 describe("validation error details", () => {
+  test("an approval reference carries its review address when both are present", () => {
+    const approval_id = "5149b787-64a9-4570-a6ee-08d38fb454bf";
+    const approval_url = "https://engine.example.test/v1/tool-approvals/decide?grant=example";
+    expect(engineErrorDetailLines({ approval_id, approval_url })).toEqual([
+      `Approval: ${approval_id}`,
+      `Review: ${approval_url}`,
+    ]);
+    expect(engineErrorDetailLines({ approval_id })).toEqual([`Approval: ${approval_id}`]);
+    expect(engineErrorDetailLines({ approval_url })).toEqual([]);
+    expect(engineErrorDetailLines({ approval_id: "unassigned", approval_url })).toEqual([]);
+    for (const invalid of [null, "/relative/path", "https://engine.example.test/incomplete path"]) {
+      expect(engineErrorDetailLines({ approval_id, approval_url: invalid })).toEqual([
+        `Approval: ${approval_id}`,
+      ]);
+    }
+  });
+
   test("ignores missing or unrecognized detail collections", () => {
     const callableDetails = Object.assign(() => undefined, { formErrors: ["must be ignored"] });
     const callableFieldErrors = Object.assign(() => undefined, { field: ["must be ignored"] });
