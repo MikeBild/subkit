@@ -21,8 +21,9 @@ export function resolvedTextAnswer(
   row: Pick<Elicitation, "tool_name" | "status" | "output">,
 ): string | null {
   if (row.tool_name !== "ask_user_text" || row.status !== "resolved") return null;
-  const output = row.output as { value?: unknown } | null;
-  return typeof output?.value === "string" ? output.value : null;
+  const output = row.output as { value?: unknown; text?: unknown } | null;
+  if (typeof output?.value === "string") return output.value;
+  return typeof output?.text === "string" ? output.text : null;
 }
 
 export function resolvedChoiceAnswer(

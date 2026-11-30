@@ -27,7 +27,7 @@ export interface StepPreparation {
   model: LanguageModel;
 }
 
-async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt): Promise<void> {
+async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt): Promise<string[]> {
   const { p, ctx } = env;
   const [skillRow] = await p.db
     .select({ loaded_skills: conversations.loaded_skills })
@@ -45,7 +45,7 @@ async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt):
     nextSkills.length === state.paletteSkills.length &&
     intakeItemsNow === state.paletteIntakeItems
   )
-    return;
+    return [];
   state.paletteIntakeItems = intakeItemsNow;
   const refreshed = await wrapTools(
     ctx,
@@ -63,9 +63,11 @@ async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt):
     env.executionGate,
     collectSyntheticWorkflowSlugs(Object.keys(refreshed)),
   );
+  const unlocked = Object.keys(refreshed).filter((name) => !Object.hasOwn(attempt.turnTools, name));
   Object.assign(env.tools, refreshed);
   Object.assign(attempt.turnTools, refreshed);
   state.paletteSkills = nextSkills;
+  return unlocked;
 }
 
 async function swapStepModel(
@@ -131,7 +133,7 @@ export function prepareAttemptStep(
     const { stepNumber } = step;
     const { modelId } = attempt;
     await assertConversationTurn(env.abort.signal);
-    if (stepNumber > 0) await refreshPalette(env, state, attempt);
+    const unlocked = stepNumber > 0 ? await refreshPalette(env, state, attempt) : [];
     attempt.activeStepModel = modelId;
     const m = readMemoryUsage();
     logger.info({
@@ -186,6 +188,7 @@ export function prepareAttemptStep(
       decision?.activeTools,
       forced,
       env.forceNoTools,
+      unlocked,
     );
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};
     if (activeTools !== undefined) result.activeTools = activeTools;

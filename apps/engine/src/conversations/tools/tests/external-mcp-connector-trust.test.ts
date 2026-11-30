@@ -3,15 +3,22 @@ import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../../auth/types.ts";
 import { setMcpToolConfirmation } from "../../../connectors/mcp-tool-trust.ts";
 import { closeDb, type Db } from "../../../db/client.ts";
-import { auditLog, conversations } from "../../../db/schema/index.ts";
+import {
+  auditLog,
+  conversations,
+  externalApprovalPolicies,
+  users,
+} from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { EngineClient } from "../../../engine-client/index.ts";
+import { writeSetupPreferences } from "../../../identity/setup-preferences.ts";
 import {
   __resetMcpClientPoolForTests,
   __setMcpPoolFactoriesForTests,
   type McpClientLike,
 } from "../../../mcp/client/pool.ts";
 import { seedMcpConnector } from "../../../mcp/client/test-fixtures.ts";
+import { builtinRoleId } from "../../../rbac/roles.ts";
 import { testEnv } from "../../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../../test-helpers/determinism/ids.ts";
 import { seedTenant } from "../../../test-helpers/seed.ts";
@@ -69,6 +76,12 @@ beforeAll(async () => {
     await seedTenant(ctx.db, { slug: "t-mcp-trust", display_name: "MCP Connector Trust" })
   ).id;
   actor_id = createDeterministicUuidFactory(318)();
+  await ctx.db.insert(users).values({
+    id: actor_id,
+    tenant_id,
+    email: "mcp-trust@example.test",
+    role_id: await builtinRoleId(ctx.db, "admin"),
+  });
   const [conv] = await ctx.db
     .insert(conversations)
     .values({ tenant_id, status: "active" })
@@ -167,6 +180,43 @@ describe("external MCP tool — operator trust", () => {
     expect(data.pending).toBe(true);
     expect(data.status).toBe("awaiting_confirmation");
     expect(remoteCallToolCalls).toBe(before);
+  });
+
+  test("a tenant rule applies after adoption and an explicit personal ask still wins", async () => {
+    const owner = { tenant_id, user_id: actor_id };
+    const table = externalApprovalPolicies;
+    const row = eq(table.tenant_id, tenant_id);
+    const action = { area: "mcp" as const, connector_id, operation: "search_items" };
+    const runTrusted = async () =>
+      (await (await palette())("mcp_examplemcp__search_items")({ q: "x" })).data;
+    await ctx.db.insert(table).values({
+      tenant_id,
+      revision: 1,
+      legacy_before: new Date(),
+      rules: [{ ...action, mode: "ask" }],
+    });
+    try {
+      expect(await runTrusted()).toMatchObject({ status: "succeeded" });
+      await writeSetupPreferences(ctx.db, owner, { ask_before_writing: true });
+      expect(await runTrusted()).toMatchObject({ pending: true });
+      await writeSetupPreferences(ctx.db, owner, { ask_before_writing: false });
+      const before = remoteCallToolCalls;
+      await ctx.db
+        .update(table)
+        .set({ revision: 2, adopted: [connector_id] })
+        .where(row);
+      expect(await runTrusted()).toMatchObject({ pending: true });
+      await ctx.db
+        .update(table)
+        .set({ revision: 3, rules: [{ ...action, mode: "allow" }] })
+        .where(row);
+      await writeSetupPreferences(ctx.db, owner, { ask_before_writing: true });
+      expect(await runTrusted()).toMatchObject({ pending: true });
+      expect(remoteCallToolCalls).toBe(before);
+    } finally {
+      await ctx.db.delete(table).where(row);
+      await writeSetupPreferences(ctx.db, owner, { ask_before_writing: false });
+    }
   });
 
   test("revoking the grant makes the tool pause on the next call", async () => {

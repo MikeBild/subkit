@@ -99,6 +99,13 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
     const env: TurnEnv = {
       ...attempt,
       ...palette,
+      preferredTool:
+        preflight.needsDestinationAnswer &&
+        !palette.forceNoTools &&
+        !palette.preferredTool &&
+        palette.tools.ask_user_form
+          ? "ask_user_form"
+          : palette.preferredTool,
       prompt,
       contextCap: preflight.contextCap,
       estimatedPromptTokens: preflight.estimatedPromptTokens,

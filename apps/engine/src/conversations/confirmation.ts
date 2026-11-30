@@ -414,6 +414,9 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
           ? input.principal.auth_source.task_id
           : (input.external_call.task_id ?? null),
     });
+    const existingApproval =
+      decision.kind === "proceed" &&
+      (decision.rule === "connector_trust" || decision.rule === "standing_rule");
     if (workspaceRule) {
       const write = workspaceRule.write;
       const personalAsk = write && (await askBeforeWritingFor(input.db, input, false));
@@ -423,13 +426,17 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         input.args.response_mode === "full" ||
         decision.rule === "inline_credential" ||
         input.overrides?.[input.tool] === "confirm_before_execution";
-      if (workspaceRule.mode === "ask" || protectedCall) {
+      if (
+        protectedCall ||
+        (workspaceRule.mode === "ask" &&
+          (workspaceRule.reason === "workspace_external_rule" || !existingApproval))
+      ) {
         decision = {
           kind: "needs_confirm",
           mode: "confirm_before_execution",
           rule: personalAsk ? "ask_before_writing" : workspaceRule.reason,
         };
-      } else {
+      } else if (workspaceRule.mode === "allow") {
         decision = {
           kind: "proceed",
           mode: "no_confirm",
@@ -437,6 +444,16 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
           skip_reason: "mode_not_confirm_before_execution",
         };
       }
+    } else if (
+      existingApproval &&
+      input.category === "tenant_write" &&
+      (await askBeforeWritingFor(input.db, input, false))
+    ) {
+      decision = {
+        kind: "needs_confirm",
+        mode: "confirm_before_execution",
+        rule: "ask_before_writing",
+      };
     }
   }
   const recordInput: GateRecordInput = {

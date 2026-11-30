@@ -128,7 +128,7 @@ the explicit confirmation machinery, for the rare case that genuinely
 needs the write's response shape recorded. Externally-visible destinations
 (recipient address, channel, webhook URL) must still come from the user —
 never fabricate placeholders like `test@example.com`; the value ends up in
-the committed workflow.
+the committed workflow. Ask for missing source and destination together with one question card before drafting. When a submitted answer gives an example destination, identify that value and ask for the real destination. Keep the other supplied inputs.
 
 ## Build vs run — do not confuse them
 

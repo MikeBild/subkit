@@ -337,7 +337,9 @@ export async function recordPersonCover(p: {
         bound_action: planned.bound_action,
         because: null,
         rule_id: null,
-        ask_reason: planned.ask_reason ?? "write_gate",
+        ask_reason:
+          planned.ask_reason ??
+          (p.resolved_rule === "ask_before_writing" ? "ask_before_writing" : "write_gate"),
       };
   await p.db
     .update(conversationToolCalls)

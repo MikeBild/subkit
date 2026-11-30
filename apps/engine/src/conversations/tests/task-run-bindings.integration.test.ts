@@ -29,7 +29,7 @@ const originalMasterKey = testEnv.MASTER_KEY;
 
 beforeAll(async () => {
   testEnv.MASTER_KEY = "a".repeat(64);
-  ctx = await createConversationTestCtx("task_run_bindings");
+  ctx = await createConversationTestCtx("task_run_bindings", { ask_before_writing: false });
   owner = principalOf(ctx, ctx.user_id, "admin");
   bound = await seedRunnableWorkflow(ctx, "bound-report");
   unbound = await seedRunnableWorkflow(ctx, "unbound-report");

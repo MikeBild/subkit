@@ -235,12 +235,12 @@
       "proven_at": "2026-11-30"
     },
     "underspecified-asks-first": {
-      "hash": "f239dd9dd611e6f69e3f3ae5a13ae9732e6214463b1c2a85f31766bf250fca5f",
-      "proven_at": "2026-11-25"
+      "hash": "6ed8dfbbc21980332980a97fd321745a7adb1fee14e1f3e59dd3b654a61d098c",
+      "proven_at": "2026-11-30"
     },
     "underspecified-placeholder-rejected": {
-      "hash": "f88aa892e99da8beb9fb25ae599e8486d8ee9467b5169f51e9cfe19f465e96f1",
-      "proven_at": "2026-11-25"
+      "hash": "a1e4946fe7d1e62c84ef357fdf2a40a6cae3ac6f2fd71cd73c3ea6486aac95c8",
+      "proven_at": "2026-11-30"
     }
   }
 }

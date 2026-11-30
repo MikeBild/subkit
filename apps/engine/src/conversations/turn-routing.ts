@@ -191,7 +191,11 @@ export function planTurnRouting(args: {
     };
   }
 
-  if (matchesAny(text, SCHEDULE_PATTERNS)) {
+  const scheduleRequest = text.replace(
+    /\b(?:no schedule|not scheduled|on[- ]demand|kein(?:en)? zeitplan)\b/g,
+    "",
+  );
+  if (matchesAny(scheduleRequest, SCHEDULE_PATTERNS)) {
     if (asksHow) {
       return {
         intent: "surface_help",
@@ -441,8 +445,8 @@ export function planTurnRouting(args: {
       intent: "author_workflow",
       confidence: mode === "workflow_authoring" ? "high" : "medium",
       action:
-        "Drive workflow authoring with one high-signal question at a time. Ground the trigger, involved systems, and expected result, then preview before commit.",
-      question: "What should trigger this workflow, and what should success look like?",
+        "If required business inputs are missing, call ask_user_form now with one field per missing value. For a delivery, collect the real destination and data source together. An explanatory statement about missing values leaves the user without a question. With all required inputs present, prepare and preview the workflow.",
+      question: null,
       required_grounding: [
         "author_workflow",
         "inspect_workflow_draft",

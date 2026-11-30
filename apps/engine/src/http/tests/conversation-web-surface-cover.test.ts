@@ -121,7 +121,7 @@ describe("a connector write from a signed-in Cockpit chat", () => {
   }, 180_000);
 
   test("an active rule the person saved lets the write run as a standing rule", async () => {
-    const person = await cockpitPerson(true);
+    const person = await cockpitPerson(false);
     const template = await connectorTemplateSlug(srv.db, srv.tenantId, person.args);
     const action = describeBoundAction(
       "call_connector",
@@ -138,6 +138,11 @@ describe("a connector write from a signed-in Cockpit chat", () => {
     expect(await recordedPolicy(conversation_id)).toMatchObject({
       ran_without_asking: true,
       rule: "standing_rule",
+    });
+    await writeSetupPreferences(srv.db, person.owner, { ask_before_writing: true });
+    expect(await recordedPolicy(await appendFromCockpit(person))).toMatchObject({
+      ran_without_asking: false,
+      ask_reason: "ask_before_writing",
     });
   }, 120_000);
 });

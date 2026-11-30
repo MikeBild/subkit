@@ -45,6 +45,7 @@ export function createToolSelection() {
     routed: string[] | undefined,
     forced: string | null,
     forceNoTools: boolean,
+    unlocked: readonly string[] = [],
   ): string[] | undefined {
     catalog = tools;
     eligible = (routed ?? Object.keys(tools)).filter(
@@ -61,7 +62,7 @@ export function createToolSelection() {
     }
     tools[SEARCH_TOOL] = search;
     const allowed = new Set(eligible);
-    const priority = [forced, ...ALWAYS_AVAILABLE, ...requested].filter(
+    const priority = [forced, ...ALWAYS_AVAILABLE, ...requested, ...unlocked].filter(
       (name): name is string => name !== null && allowed.has(name),
     );
     return [...new Set([SEARCH_TOOL, ...priority, ...eligible])].slice(0, PROVIDER_TOOL_LIMIT);

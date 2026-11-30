@@ -67,6 +67,15 @@ describe("planTurnRouting", () => {
     expect(plan.required_grounding).toContain("list_workflows");
   });
 
+  test("an on-demand workflow with no schedule stays in authoring", () => {
+    const plan = planTurnRouting({
+      draft: draft({ mode: "workflow_authoring" }),
+      user_message: "No schedule, run it on demand.",
+    });
+    expect(plan.intent).toBe("author_workflow");
+    expect(plan.action).toContain("ask_user_form");
+  });
+
   test("routes schedule inspection to list_schedules", () => {
     const plan = planTurnRouting({
       draft: draft(),

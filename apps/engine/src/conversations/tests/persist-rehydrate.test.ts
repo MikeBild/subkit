@@ -316,7 +316,7 @@ describe("buildModelMessages — interaction_log rehydration", () => {
 });
 
 describe("parked prose question answers", () => {
-  it("replays and displays the exact answer once, after the question, without borrowing an earlier tool call", async () => {
+  it.each(["value", "text"])("replays a %s answer once", async (field) => {
     const [conv] = await ctx.testDb.db
       .insert(conversations)
       .values({ tenant_id: ctx.tenant_id, status: "active" })
@@ -357,7 +357,7 @@ describe("parked prose question answers", () => {
         tool_call_id: null,
         summary: "the assistant asked a question",
         input: { question: "Which colour?", metadata: { source: "loop.prose_question_parked" } },
-        output: { value: answer },
+        output: { [field]: answer },
         status: "resolved",
         created_at: at(3),
         decided_at: at(4),

@@ -13,13 +13,15 @@ import { recordLlmSpendLimitReached } from "../../observability/instrumentation.
 import { timePhase, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
 import { turnTokenEstimate } from "../core/loop.ts";
 import { compactConversation } from "../service/compact.ts";
-import { conversationMessages, recordFailedUsage } from "./shared.ts";
+import { exampleDestinationGuidance } from "./destination-guidance.ts";
+import { appendVolatileSystemContext, conversationMessages, recordFailedUsage } from "./shared.ts";
 import type { AssembledPrompt, TurnBase } from "./types.ts";
 
 export interface TurnPreflight {
   messages: ModelMessage[];
   estimatedPromptTokens: number;
   contextCap: number;
+  needsDestinationAnswer: boolean;
 }
 
 async function reserveBudget(
@@ -62,6 +64,13 @@ export async function preflightTurn(
     return base.textOnly ? chatHistoryWithoutTools(messages) : messages;
   };
   let messages = await timePhaseAsync("converse.build_model_messages", history);
+  const destination = exampleDestinationGuidance(base.ingestedUserMessage, messages);
+  if (!base.textOnly && destination !== null) {
+    appendVolatileSystemContext(
+      prompt,
+      "The latest input contains a known example destination. If supplied for delivery, ask the user which real destination should replace it. In the question, name the example email address or hostname that needs replacing; omit credentials and URL paths. Use the question card before service discovery, draft or preview. Keep the other supplied inputs. Examples given for documentation or explanation need no correction.",
+    );
+  }
   let messageTokens = timePhase("converse.count_message_tokens", () =>
     countModelMessagesTokens(messages),
   );
@@ -137,5 +146,10 @@ export async function preflightTurn(
   }
 
   await reserveBudget(base, estimated, estimatedPromptTokens);
-  return { messages, estimatedPromptTokens, contextCap };
+  return {
+    messages,
+    estimatedPromptTokens,
+    contextCap,
+    needsDestinationAnswer: destination === "submitted_destination",
+  };
 }
