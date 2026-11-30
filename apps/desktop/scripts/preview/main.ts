@@ -94,6 +94,8 @@ async function shootConnect(): Promise<void> {
     height: 720,
     show: false,
     webPreferences: {
+      offscreen: true,
+      backgroundThrottling: false,
       partition: PARTITION,
       preload: join(dist, "preview", "preload.cjs"),
       sandbox: true,
@@ -117,6 +119,7 @@ async function shootConnect(): Promise<void> {
           await window.webContents.executeJavaScript(stepScript(step));
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
+        window.webContents.invalidate();
         await new Promise((resolve) => setTimeout(resolve, 300));
         const image = await window.webContents.capturePage();
         const name = `${prefix}-connect-${scenario.name}-${locale}-${dark ? "dark" : "light"}.png`;
