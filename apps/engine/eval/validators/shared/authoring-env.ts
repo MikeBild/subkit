@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getConfig, loadConfig } from "../../../src/config/loader.ts";
@@ -15,19 +15,19 @@ import { runWithTestEnv } from "../../../src/test-helpers/determinism/env.ts";
 import { withDriverFetchForTests } from "../../../src/test-helpers/driver-fetch.ts";
 
 async function ensureConfigLoaded(): Promise<void> {
-  process.env.LLM_PROVIDER = "mock";
   try {
     getConfig();
     return;
   } catch {}
   const dir = mkdtempSync(join(tmpdir(), "subkit-cfg-eval-authoring-"));
+  const configPathOverride = join(dir, "subkit.config.json");
+  writeFileSync(configPathOverride, JSON.stringify({ llm: { provider: "mock" } }));
   await loadConfig({
     env: {
       DATABASE_URL: "postgres://placeholder/eval-authoring",
       NODE_ENV: "test",
-      LLM_PROVIDER: "mock",
     },
-    configPathOverride: join(dir, "subkit.config.json"),
+    configPathOverride,
   });
 }
 

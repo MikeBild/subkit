@@ -77,7 +77,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     );
   };
   return (
-    <section className="mt-6 space-y-3">
+    <section className="mt-6 flex flex-col gap-3">
       <SectionHeading className="text-base font-semibold">
         {t("workspace.approvals.title")}
       </SectionHeading>
