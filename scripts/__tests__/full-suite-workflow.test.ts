@@ -64,6 +64,41 @@ for (const scenario of [
   });
 }
 
+test("a failed nightly file retains output beyond the console tail", () => {
+  const dir = mkdtempSync(join(tmpdir(), "full-suite-log-"));
+  const file = "scripts/example.test.ts";
+  try {
+    writeFileSync(
+      join(dir, "bun"),
+      [
+        "#!/bin/sh",
+        'case " $* " in *" --list "*) echo scripts/example.test.ts; exit 0 ;; esac',
+        'echo "beginning of test output"',
+        'i=0; while [ "$i" -lt 50 ]; do echo "later output"; i=$((i+1)); done',
+        "exit 1",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const step = workflow
+      .split("      - name: Run this shard of every test file, isolated")[1]!
+      .split("        run: |\n")[1]!
+      .split("      - name:")[0]!
+      .replace(/^ {10}/gm, "");
+    const run = spawnSync("bash", ["-e", "-c", step], {
+      cwd: dir,
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, SHARD: "1" },
+    });
+    expect(run.status).toBe(1);
+    expect(readFileSync(join(dir, "failed-1.txt"), "utf8").trim()).toBe(file);
+    expect(readFileSync(join(dir, "shard-logs", `${file}.log`), "utf8")).toContain(
+      "beginning of test output",
+    );
+    expect(workflow).toContain("path: shard-logs/**/*.log");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 for (const scenario of [
   { name: "no shard results", shards: 0, result: "failure", closes: false },
   { name: "missing shard results", shards: 7, result: "success", closes: false },

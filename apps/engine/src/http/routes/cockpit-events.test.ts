@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { and, asc } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
@@ -9,11 +9,17 @@ import {
   deviceRunners,
   events,
   tasks,
+  userSetupPreferences,
   users,
 } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { cockpitStreamConds, projectCockpitPayload } from "../../identity/cockpit-stream.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
+import {
+  createDeterministicClock,
+  installClock,
+  restoreClock,
+} from "../../test-helpers/determinism/clock.ts";
 import { adminPrincipal } from "../../test-helpers/principals.ts";
 import { seedConversation, seedTenant } from "../../test-helpers/seed.ts";
 import { type AppEnv, OPENAPI_INFO } from "../openapi.ts";
@@ -131,6 +137,14 @@ async function emit(
 ): Promise<number> {
   return writeEvent(ctx.db, { tenant_id, channel, type, payload });
 }
+
+const streamClock = createDeterministicClock();
+let previousClock: ReturnType<typeof installClock>;
+beforeEach(() => {
+  streamClock.setTo(Date.parse("2026-11-30T12:00:00Z"));
+  previousClock = installClock(streamClock);
+});
+afterEach(() => restoreClock(previousClock));
 
 beforeAll(async () => {
   ctx = await createTestDb("cockpit_events_stream");
@@ -453,7 +467,7 @@ describe("cockpitStreamConds", () => {
     expect(await heard(["audit:read"])).toEqual([]);
   });
 
-  test("the stream hands a member only the changes of own tasks, as ids", async () => {
+  test("members receive only their own task changes with their personal delivery state at each quiet-hours boundary", async () => {
     const own = await seedTask(tenantA, TASK_OWNER);
     const theirs = await seedTask(tenantA, COLLEAGUE);
     const before = await emit(tenantA, "event.emitted", "noise", {});
@@ -473,16 +487,48 @@ describe("cockpitStreamConds", () => {
       tenant_id: tenantA,
       roles: ["member"],
     };
-    const mine = await frames(await openStream(member, { "last-event-id": String(before) }), (s) =>
-      s.some((f) => f.event === "hello"),
-    );
-    expect(mine.filter((f) => f.event === "task_run.changed").map((f) => f.data)).toEqual([
-      { task_id: own, task_run_id: RUN, attention_id: `task:${own}` },
-    ]);
-    const admins = await frames(
-      await openStream(adminPrincipal(tenantA), { "last-event-id": String(before) }),
-      (s) => s.some((f) => f.event === "hello"),
-    );
+    await ctx.db.insert(users).values({
+      tenant_id: tenantA,
+      id: COLLEAGUE,
+      email: "immediate@stream.test",
+      role_id: await builtinRoleId(ctx.db, "member"),
+    });
+    await ctx.db.insert(userSetupPreferences).values({
+      tenant_id: tenantA,
+      user_id: COLLEAGUE,
+      notification_schedule: { mode: "immediately" },
+    });
+    const replay = async (viewer: ResolvedPrincipal) =>
+      frames(await openStream(viewer, { "last-event-id": String(before) }), (seen) =>
+        seen.some((frame) => frame.event === "hello"),
+      );
+    const change = (task_id: string) => ({
+      task_id,
+      task_run_id: RUN,
+      attention_id: `task:${task_id}`,
+    });
+    const scheduleHold = {
+      delivery: "held",
+      held_by: "schedule",
+      held_until: "2026-11-30T07:00:00.000Z",
+    };
+    for (const [time, hint] of [
+      ["02:30", scheduleHold],
+      ["06:59", scheduleHold],
+      ["07:00", {}],
+      ["12:00", {}],
+    ] as const) {
+      streamClock.setTo(Date.parse(`2026-11-30T${time}:00Z`));
+      const mine = await replay(member);
+      expect(mine.filter((f) => f.event === "task_run.changed").map((f) => f.data)).toEqual([
+        { ...change(own), ...hint },
+      ]);
+      const colleague = await replay({ ...member, id: COLLEAGUE });
+      expect(colleague.filter((f) => f.event === "task_run.changed").map((f) => f.data)).toEqual([
+        change(theirs),
+      ]);
+    }
+    const admins = await replay(adminPrincipal(tenantA));
     expect(
       admins.filter((f) => f.event === "task_run.changed").map((f) => f.data?.task_id),
     ).toEqual([theirs, own]);

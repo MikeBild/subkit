@@ -60,11 +60,17 @@ jobs:
         if: matrix.shard == 1
         run: |
           bunx --no-install playwright install --with-deps chromium
-          bun test tests/e2e/hosted-provider-setup.e2e.test.ts
-          bun test tests/e2e/hosted-gateway-settings.e2e.test.ts
-          bun test tests/e2e/self-host-browser-setup.e2e.test.ts
-          bun test tests/e2e/invited-first-run.e2e.test.ts
-          bun test tests/e2e/telegram-channel.e2e.test.ts
+          for file in tests/e2e/{hosted-provider-setup,hosted-gateway-settings,self-host-browser-setup,invited-first-run,telegram-channel}.e2e.test.ts; do
+            log="shard-logs/$file.log"
+            mkdir -p "$(dirname "$log")"
+            if bun test "$file" > "$log" 2>&1; then
+              rm "$log"
+            else
+              echo "::error file=$file::browser test failed"
+              tail -40 "$log"
+              echo "$file" >> browser-failed.txt
+            fi
+          done
       - run: bun run build subkit --skip-deps
       - name: Run this shard of every test file, isolated
         env:
@@ -77,10 +83,18 @@ jobs:
             bunx --no-install playwright install --with-deps chromium
           fi
           echo "$(wc -l < shard.txt) test files in shard $SHARD"
-          : > failed.txt
+          if [ -f browser-failed.txt ]; then cp browser-failed.txt failed.txt; else : > failed.txt; fi
           while read -r file; do
             [ -z "$file" ] && continue
-            bun scripts/test-files-isolated.ts "$file" > run.log 2>&1 || { echo "$file" >> failed.txt; echo "::error file=$file::failed on main"; tail -40 run.log; }
+            log="shard-logs/$file.log"
+            mkdir -p "$(dirname "$log")"
+            if bun scripts/test-files-isolated.ts "$file" > "$log" 2>&1; then
+              rm "$log"
+            else
+              echo "$file" >> failed.txt
+              echo "::error file=$file::failed on main"
+              tail -40 "$log"
+            fi
           done < shard.txt
           cp failed.txt "failed-$SHARD.txt"
           [ ! -s failed.txt ]
@@ -90,6 +104,14 @@ jobs:
         with:
           name: failed-${{ matrix.shard }}
           path: failed-${{ matrix.shard }}.txt
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep complete logs of failed test files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nightly-test-logs-${{ matrix.shard }}
+          path: shard-logs/**/*.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -103,6 +125,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           path: failed
+          pattern: failed-*
       - name: Open or update the nightly full-suite issue
         env:
           SUITE_RESULT: ${{ needs.suite.result }}

@@ -15,6 +15,7 @@ import {
 } from "../../notifications/index.ts";
 import { invalidateTenantState } from "../../operator/index.ts";
 import { can, hasBuiltinAdminRole } from "../../rbac/index.ts";
+import { now } from "../../utils/index.ts";
 import { requireAuth } from "../middleware/auth.ts";
 import { type AppEnv, OPENAPI_INFO } from "../openapi.ts";
 import { streamOutboxTail } from "./sse-outbox-tail.ts";
@@ -46,7 +47,7 @@ function hintFields(hint: StreamViewerHint): Record<string, string> {
 
 export function streamDeliveryReader(
   read: (at: Date) => Promise<StreamViewerHint>,
-  clock: () => number = Date.now,
+  clock: () => number = now,
 ): () => Promise<StreamViewerHint> {
   let cached: { until: number; value: Promise<StreamViewerHint> } | null = null;
   return () => {

@@ -15,7 +15,6 @@ import type {
 import type { Candidate } from "../operator/attention-readers.ts";
 import { attentionSnoozeKey } from "../operator/core/attention.ts";
 import { spendCandidates } from "../operator/spend-attention.ts";
-import { getTestNow } from "../test-helpers/determinism/clock.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
 import {
   type CockpitPushFixture,
@@ -29,7 +28,7 @@ import {
 
 const SUBJECT = "https://subkit.example";
 let ctx: HttpTestServer;
-let at: Date;
+const at = new Date("2026-11-30T12:00:00Z");
 let fixtures: ReturnType<typeof createCockpitPushFixtures>;
 const nextUuid = createDeterministicUuidFactory(0xa77e);
 
@@ -59,10 +58,10 @@ async function dispatch(
   fixture: CockpitPushFixture,
   items: AttentionItem[],
   send = recordingPushSender(),
-  options: { sources?: Partial<AttentionV1["sources"]>; subject?: string | null } = {},
+  options: { now?: Date; sources?: Partial<AttentionV1["sources"]>; subject?: string | null } = {},
 ) {
   await dispatchCockpitPushAttention(ctx.db, fixture.tenantId, {
-    now: at,
+    now: options.now ?? at,
     subject: options.subject === undefined ? SUBJECT : options.subject,
     attention: async () => ({ items, ...(options.sources ? { sources: options.sources } : {}) }),
     send: send.send,
@@ -81,7 +80,6 @@ function rejectingPushSender(statusCode: number) {
 
 beforeAll(async () => {
   ctx = await createHttpTestServer("cockpit-push-attention");
-  at = new Date(getTestNow());
   fixtures = createCockpitPushFixtures({ db: ctx.db, at, nextUuid });
   await fixtures.prepareKey(ctx.tenantId);
 });
@@ -188,6 +186,34 @@ describe("attention-driven cockpit push", () => {
     expect(await dispatch(fixture, [conversation])).toBe(1);
     expect(await dispatch(fixture, [conversation])).toBe(0);
   });
+
+  test.each(["02:30", "06:59"])(
+    "default quiet hours at %s UTC retain pending attention",
+    async (time) => {
+      const now = new Date(`2026-11-30T${time}:00Z`);
+      const [tenant] = await ctx.db
+        .insert(tenants)
+        .values({
+          slug: `t-push-boundary-${nextUuid()}`,
+          display_name: "Quiet hours",
+          timezone: "UTC",
+        })
+        .returning();
+      if (!tenant) throw new Error("missing quiet-hours tenant");
+      const scoped = createCockpitPushFixtures({ db: ctx.db, at: now, nextUuid });
+      await scoped.prepareKey(tenant.id);
+      const person = await scoped.installation(tenant.id);
+      expect(await dispatch(person, [conversation], recordingPushSender(), { now })).toBe(0);
+      expect(await scoped.storedKeys(person)).toBeNull();
+      if (time === "06:59") {
+        const opening = { now: new Date("2026-11-30T07:00:00Z") };
+        expect(await dispatch(person, [conversation], rejectingPushSender(503), opening)).toBe(1);
+        expect(await scoped.storedKeys(person)).toBeNull();
+        expect(await dispatch(person, [conversation], recordingPushSender(), opening)).toBe(1);
+        expect(await dispatch(person, [conversation], recordingPushSender(), opening)).toBe(0);
+      }
+    },
+  );
 
   test("an unavailable push subject keeps the attention pending", async () => {
     expect(await dispatch(fixture, [conversation], recordingPushSender(), { subject: null })).toBe(

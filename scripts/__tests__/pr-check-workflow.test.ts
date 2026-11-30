@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const workflow = readFileSync(
@@ -30,4 +32,54 @@ test("the base comparison builds the CLI before executing the same PTY tests", (
   );
   expect(setup).toContain("bun run build assets");
   expect(setup).toContain("bun run build subkit --skip-deps");
+});
+
+test("a new first-attempt failure fails the PR even when the retry passes", () => {
+  const root = mkdtempSync(join(tmpdir(), "subkit-pr-first-failure-"));
+  const head = join(root, "head");
+  const base = join(root, "base");
+  const file = "apps/engine/src/http/routes/cockpit-events.test.ts";
+  try {
+    mkdirSync(head);
+    mkdirSync(join(base, "apps/desktop"), { recursive: true });
+    writeFileSync(join(head, "shard.txt"), file + "\n");
+    writeFileSync(join(head, "delivery-tests.txt"), file + "\n");
+    writeFileSync(join(root, "git"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(
+      join(root, "bun"),
+      [
+        "#!/bin/sh",
+        'if [ "$1" != scripts/test-files-isolated.ts ]; then exit 0; fi',
+        'if [ -e attempted ]; then echo "retry passed"; exit 0; fi',
+        "touch attempted",
+        'echo "first-line evidence"',
+        'i=0; while [ "$i" -lt 60 ]; do echo "more evidence"; i=$((i+1)); done',
+        "exit 1",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const script = affected
+      .split("Run the shard and compare failures with the base commit")[1]!
+      .split("        run: |\n")[1]!
+      .split("      - name:")[0]!
+      .replace(/^ {10}/gm, "");
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      cwd: head,
+      env: { ...process.env, PATH: root + ":" + process.env.PATH, BASE_SHA: "test" },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("unstable (failed first, passed on retry)");
+    expect(readFileSync(join(head, "shard-logs", file, "first.log"), "utf8")).toContain(
+      "first-line evidence",
+    );
+    expect(readFileSync(join(head, "shard-logs", file, "retry.log"), "utf8")).toContain(
+      "retry passed",
+    );
+    expect(affected).toContain("path: shard-logs/**/*.log");
+    expect(affected).toContain("apps/engine/src/notifications/cockpit-push-attention.test.ts");
+    expect(affected).toContain(file);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
