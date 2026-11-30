@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { _drainAuditWritesForTests } from "../../audit/audit.ts";
@@ -304,20 +304,25 @@ test("authorization code issuance revalidates a tenant suspended between retry a
   resetMetricsRegistryForTests();
   const before = await issuedCounts();
   const holder = await holdTenantQuota();
-  const issuance = code().then(
-    (value) => ({ value }),
-    (error: unknown) => ({ error }),
+  const transaction = ctx.db.transaction.bind(ctx.db);
+  const firstAttempt = spyOn(ctx.db, "transaction").mockImplementationOnce(
+    async (work, options) => {
+      try {
+        return await transaction(work, options);
+      } catch (error) {
+        expect(hostedQuotaError(error)?.code).toBe("40001");
+        await ctx.db.update(tenants).set({ status: "suspended" }).where(eq(tenants.id, tenantId));
+        await holder.query("COMMIT");
+        throw error;
+      }
+    },
   );
   try {
-    await waitForRetry();
-    await ctx.db.update(tenants).set({ status: "suspended" }).where(eq(tenants.id, tenantId));
-    await holder.query("COMMIT");
-    const outcome = await issuance;
-    expect("error" in outcome ? outcome.error : undefined).toMatchObject({
-      oauth_error: "invalid_grant",
-    });
+    await expect(code()).rejects.toMatchObject({ oauth_error: "invalid_grant" });
+    expect(transientRetryCount()).toBe(1);
     expect(await issuedCounts()).toEqual(before);
   } finally {
+    firstAttempt.mockRestore();
     await ctx.db
       .update(tenants)
       .set({ status: "active", deletion_requested_at: null, deletion_scheduled_for: null })

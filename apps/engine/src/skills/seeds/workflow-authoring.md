@@ -119,16 +119,14 @@ as a substitute for the newly saved draft. Review the exact version and
 effects before activation. A capability Skill-Candidate describing the
 draft is also only preparation, not a transitive activation approval.
 
-**Dry-runs hold writes — sends never fire in a preview.** Write steps
-(email sends, webhook posts, publishes) are resolved against real upstream
-data and recorded as held request artifacts; nothing leaves the engine.
-The judge reads the held payload — the would-be email is judged BEFORE any
-send. A full-live preview (writes actually dispatched) exists only behind
-the explicit confirmation machinery, for the rare case that genuinely
-needs the write's response shape recorded. Externally-visible destinations
-(recipient address, channel, webhook URL) must still come from the user —
-never fabricate placeholders like `test@example.com`; the value ends up in
-the committed workflow. Ask for missing source and destination together with one question card before drafting. When a submitted answer gives an example destination, identify that value and ask for the real destination. Keep the other supplied inputs.
+**Dry-runs hold writes — sends never fire in a preview.** Email, webhook and
+publish steps use real upstream data to produce held request artifacts for
+the judge. A full-live preview requires explicit confirmation to record a
+write's actual response. Use destinations supplied by the user (recipient,
+channel or webhook URL), never fabricate placeholders like `test@example.com`.
+Before drafting, ask for missing source and
+destination on one card. If an answer gives an example destination, name
+that value and ask for the real one. Keep every other supplied input.
 
 ## Build vs run — do not confuse them
 

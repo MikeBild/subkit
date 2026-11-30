@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, onTestFinished, spyOn, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { auditLog, schedulerSweepCursors, tenants } from "../db/schema/index.ts";
@@ -72,6 +72,9 @@ test("actual public queue SDK receives every tenant across bounded pages and exc
     status: "suspended",
     created_at: now,
   });
+  // Measure the page limit independently of the walker's five-second visit window.
+  const visitClock = spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => visitClock.mockRestore());
   for (const expected of [64, 128, 131]) {
     await runSkillCandidateAnalysisSweep(now, fixture.db, boss);
     const jobs = await boss.findJobs<{ tenant_id: string }>(SKILL_CANDIDATE_ANALYZE_QUEUE);

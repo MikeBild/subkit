@@ -157,6 +157,10 @@ describe("a connected MCP server's resources reach the model", () => {
     async () => {
       const conversationId = await newConversation();
       getMockProvider().setConversePlan(conversationId, [
+        {
+          tool: "search_available_tools",
+          args: { query: "mcp_metabase__list_resource_templates" },
+        },
         { tool: "mcp_metabase__list_resource_templates", args: {} },
       ]);
       const paused = await say(conversationId, "Welche Tabellen hat CM-Prod?");
@@ -178,6 +182,10 @@ describe("a connected MCP server's resources reach the model", () => {
       expect(respond.status).toBe(200);
 
       getMockProvider().setConversePlan(conversationId, [
+        {
+          tool: "search_available_tools",
+          args: { query: "mcp_metabase__list_resource_templates" },
+        },
         {
           tool: "mcp_metabase__list_resource_templates",
           args: { __policy_confirmed: true, __policy_confirm_id: confirmId },
