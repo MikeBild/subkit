@@ -320,6 +320,8 @@ export const auditEn = {
   "audit.action.personalNoteShared": "Personal note shared with the team",
   "audit.action.personalNoteExported": "Personal notes exported",
   "audit.resource.personalNote": "Personal note",
+  "audit.action.externalApprovalUsed": "Workspace rule applied to an external action",
+  "audit.action.externalApprovalsChanged": "Workspace approvals for external actions changed",
   "audit.action.workspaceApprovalPolicyChanged": "Approval policy of the workspace changed",
   "audit.action.workspaceSpendLimitChanged": "Monthly AI budget changed",
   "audit.action.workspaceSpendContinued": "AI work continues without a limit this month",
@@ -877,6 +879,10 @@ export const auditDe: Record<keyof typeof auditEn, string> = {
   "audit.action.personalNoteShared": "Persönliche Notiz mit dem Team geteilt",
   "audit.action.personalNoteExported": "Persönliche Notizen exportiert",
   "audit.resource.personalNote": "Persönliche Notiz",
+  "audit.action.externalApprovalUsed":
+    "Freigaberegel des Arbeitsbereichs auf eine externe Aktion angewendet",
+  "audit.action.externalApprovalsChanged":
+    "Freigaben des Arbeitsbereichs für externe Aktionen geändert",
   "audit.action.workspaceApprovalPolicyChanged": "Freigaberegel des Arbeitsbereichs geändert",
   "audit.action.workspaceSpendLimitChanged": "Monatliches KI-Budget geändert",
   "audit.action.workspaceSpendContinued": "KI-Arbeit läuft diesen Monat ohne Grenze weiter",

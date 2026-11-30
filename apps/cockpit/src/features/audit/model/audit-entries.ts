@@ -315,6 +315,8 @@ export function auditResourceLabel(resourceType: string, t: Translate): CatalogL
 }
 
 export const ACTION_KEYS: Record<string, TranslationKey> = {
+  "workspace.external_approval_used": "audit.action.externalApprovalUsed",
+  "workspace.external_approvals_changed": "audit.action.externalApprovalsChanged",
   "approval.requested": "audit.action.approvalRequested",
   "approval.granted": "audit.action.approvalGranted",
   "approval.approved": "audit.action.approvalApproved",

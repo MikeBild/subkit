@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "@/components/cockpit/patterns";
+import { Button, SectionHeading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
@@ -78,7 +78,9 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   };
   return (
     <section className="mt-6 space-y-3">
-      <h2 className="text-base font-semibold">{t("workspace.approvals.title")}</h2>
+      <SectionHeading className="text-base font-semibold">
+        {t("workspace.approvals.title")}
+      </SectionHeading>
       <p className="text-sm text-muted-foreground">{t("workspace.approvals.help")}</p>
       <input
         className="w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -159,6 +161,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
                         onChange={(e) => setManual({ ...manual, [c.id]: e.target.value })}
                       />
                       <Button
+                        data-testid="external-approvals-add-action"
                         variant="outline"
                         size="sm"
                         type="button"
@@ -175,6 +178,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
                   )}
                   {area === "mcp" && (
                     <Button
+                      data-testid="external-approvals-load-tools"
                       variant="outline"
                       size="sm"
                       type="button"
@@ -210,6 +214,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
           {selectLegacy && (
             <fieldset disabled={save.isPending}>
               <Button
+                data-testid="external-approvals-select-existing"
                 variant="outline"
                 size="sm"
                 type="button"
@@ -254,6 +259,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         </>
       )}
       <Button
+        data-testid="external-approvals-save"
         size="sm"
         type="button"
         disabled={!draft || save.isPending}
@@ -267,6 +273,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         <p role="alert">
           {t("workspace.approvals.saveFailed")}{" "}
           <Button
+            data-testid="external-approvals-reload"
             variant="outline"
             size="sm"
             type="button"
