@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "25f3279c49207ead982c5639a3694efe176bbb96",
+  "source": "3678d311bbbeac57cfeccf4bb31deb7944840c47",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2495,6 +2495,8 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
   "unpublished": {
     "version": "14.1.0",
     "notes": [
+      "keep clarification tools available and explain approval settings",
+      "find and call tools within the model tool limit",
       "name approval rule changes and use in the audit history",
       "recheck approvals against the resolved device action and request method",
       "localize approval resource and environment labels",
@@ -2502,11 +2504,11 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "configure request and desktop approvals per workspace and use neutral sign-in labels"
     ],
     "highlights": [
-      "Workspace administrators can choose when external requests need a one-time approval.",
-      "Set a rule for a whole connection or just one action, such as sending a request to a particular address.",
+      "Tenant administrators can set one-time approval rules for a whole connection or one action, such as a request to a particular address.",
       "Manage approvals for desktop files, browser actions and computer actions alongside the other connections.",
       "Choose which existing connections, workflows and tasks adopt the new rules.",
       "People who want a prompt before writing can keep that choice even when their workspace allows the action.",
+      "Workflow authoring can find additional tools when the available catalog exceeds the model’s tool limit.",
       "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
       "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
     ]
@@ -2663,11 +2665,11 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Update unattended setup scripts to pass `--llm-provider` to `subkit init --defaults`. Supply the key for your selected provider."
     ],
     "14.1.0": [
-      "Workspace administrators can choose when external requests need a one-time approval.",
-      "Set a rule for a whole connection or just one action, such as sending a request to a particular address.",
+      "Tenant administrators can set one-time approval rules for a whole connection or one action, such as a request to a particular address.",
       "Manage approvals for desktop files, browser actions and computer actions alongside the other connections.",
       "Choose which existing connections, workflows and tasks adopt the new rules.",
       "People who want a prompt before writing can keep that choice even when their workspace allows the action.",
+      "Workflow authoring can find additional tools when the available catalog exceeds the model’s tool limit.",
       "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
       "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
     ]
