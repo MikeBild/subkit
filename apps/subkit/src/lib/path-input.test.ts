@@ -75,6 +75,21 @@ describe("readRegularFile", () => {
     expect(readRegularFile(join(dir, "nope", "deeper.txt"))).toEqual({ kind: "missing" });
   });
 
+  test("enforces the byte limit on the opened file, including an empty allowance", () => {
+    const file = join(dir, "bounded.txt");
+    writeFileSync(file, "π");
+    expect(readRegularFile(file, { maxBytes: 2 })).toEqual({
+      kind: "file",
+      bytes: Buffer.from("π"),
+    });
+    expect(() => readRegularFile(file, { maxBytes: 1 })).toThrow("size limit");
+    writeFileSync(file, "");
+    expect(readRegularFile(file, { maxBytes: 0 })).toEqual({
+      kind: "file",
+      bytes: Buffer.alloc(0),
+    });
+  });
+
   test("reports a directory as not a file", () => {
     expect(readRegularFile(dir)).toEqual({ kind: "not_file" });
   });

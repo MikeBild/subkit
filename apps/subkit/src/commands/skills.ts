@@ -20,6 +20,7 @@ import {
   catalogMetadataBody,
   shortDescription,
 } from "../lib/catalog-metadata.ts";
+import { readRegularFile } from "../lib/path-input.ts";
 import { planSync, SKILL_TARGET_DIRS, type SyncSkill } from "../lib/skill-sync.ts";
 import { AGENT_FILE_RELPATH, findAgentFile } from "./agent.ts";
 import { withCommandErrors } from "./command-runtime.ts";
@@ -102,8 +103,9 @@ const syncCommand = defineCommand({
                 continue;
               }
               const mdPath = join(base, entry.name, "SKILL.md");
-              const stat = lstatSync(mdPath, { throwIfNoEntry: false });
-              if (stat) existing.set(entry.name, stat.isFile() ? readFileSync(mdPath, "utf8") : "");
+              const file = readRegularFile(mdPath, { followSymlinks: false });
+              if (file.kind !== "missing")
+                existing.set(entry.name, file.kind === "file" ? file.bytes.toString("utf8") : "");
             }
           }
           return { target, base, plan: planSync(skills, existing) };

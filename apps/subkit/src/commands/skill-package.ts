@@ -3,7 +3,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -13,6 +12,7 @@ import { printJson } from "@cli-core/format";
 import { defineCommand } from "citty";
 import { resolveProfile } from "../config.ts";
 import { EngineClient } from "../engine-client.ts";
+import { readRegularFile } from "../lib/path-input.ts";
 import { withCommandErrors } from "./command-runtime.ts";
 
 function client() {
@@ -25,6 +25,11 @@ function client() {
 }
 const VALID_PATH =
   /^(references|assets)\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+function readPackageFile(path: string, maxBytes: number) {
+  const file = readRegularFile(path, { followSymlinks: false, maxBytes });
+  if (file.kind !== "file") throw new Error(`Expected a regular package file: ${path}`);
+  return file.bytes;
+}
 function readPackage(root: string) {
   const resources: { path: string; media_type: string; content_base64: string }[] = [];
   let bytes = 0;
@@ -39,14 +44,13 @@ function readPackage(root: string) {
       }
       if (!entry.isFile()) throw new Error(`Unsupported resource: ${path}`);
       const file = join(root, path);
-      const size = lstatSync(file).size;
-      bytes += size;
-      if (size > 2_000_000 || bytes > 4_000_000 || resources.length >= 64)
-        throw new Error("Skill package exceeds resource limits.");
+      if (resources.length >= 64) throw new Error("Skill package exceeds resource limits.");
+      const content = readPackageFile(file, Math.min(2_000_000, 4_000_000 - bytes));
+      bytes += content.length;
       resources.push({
         path,
         media_type: Bun.file(file).type.split(";")[0] || "application/octet-stream",
-        content_base64: readFileSync(file).toString("base64"),
+        content_base64: content.toString("base64"),
       });
     }
   }
@@ -57,8 +61,7 @@ function readPackage(root: string) {
     else throw new Error(`Unsupported package entry: ${entry.name}`);
   }
   const doc = join(root, "SKILL.md");
-  if (lstatSync(doc).size > 150000) throw new Error("SKILL.md exceeds size limit.");
-  return { skill_md: readFileSync(doc, "utf8"), resources };
+  return { skill_md: readPackageFile(doc, 150_000).toString("utf8"), resources };
 }
 export const importCommand = defineCommand({
   meta: {

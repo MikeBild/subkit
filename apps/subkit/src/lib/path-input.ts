@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 
 const INVISIBLE_STRIP = /[​-‏﻿]/g;
 const NBSP = / /g;
@@ -28,7 +28,7 @@ function openForRead(
 ): number | { kind: "missing" } | { kind: "not_file" } {
   const noFollow = followSymlinks ? 0 : (constants.O_NOFOLLOW ?? 0);
   try {
-    return openSync(path, constants.O_RDONLY | noFollow);
+    return openSync(path, constants.O_RDONLY | noFollow | (constants.O_NONBLOCK ?? 0));
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code ?? "";
     if (MISSING_CODES.has(code)) return { kind: "missing" };
@@ -55,12 +55,25 @@ export function statRegularFile(path: string): RegularFileStat {
 
 export function readRegularFile(
   path: string,
-  opts: { followSymlinks?: boolean } = {},
+  opts: { followSymlinks?: boolean; maxBytes?: number } = {},
 ): RegularFileRead {
   const opened = openForRead(path, opts.followSymlinks ?? true);
   if (typeof opened !== "number") return opened;
   try {
-    if (!fstatSync(opened).isFile()) return { kind: "not_file" };
+    const stat = fstatSync(opened);
+    if (!stat.isFile()) return { kind: "not_file" };
+    if (opts.maxBytes !== undefined) {
+      if (stat.size > opts.maxBytes) throw new Error(`File exceeds size limit: ${path}`);
+      const buffer = Buffer.alloc(stat.size + 1);
+      let offset = 0;
+      while (offset < buffer.length) {
+        const count = readSync(opened, buffer, offset, buffer.length - offset, null);
+        if (count === 0) break;
+        offset += count;
+      }
+      if (offset !== stat.size) throw new Error(`File changed during read: ${path}`);
+      return { kind: "file", bytes: buffer.subarray(0, offset) };
+    }
     return { kind: "file", bytes: readFileSync(opened) };
   } finally {
     closeSync(opened);

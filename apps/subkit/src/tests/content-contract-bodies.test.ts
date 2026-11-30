@@ -387,16 +387,19 @@ describe("skill reads follow the contract", () => {
       updated_at: STAMP,
     } satisfies Schemas["Skill"];
     const other = { ...skill, id: "00000000-0000-4000-8000-000000000010", tags: [] };
-    const seen = fakeGlobalEngine(({ path }) =>
+    const seen = fakeGlobalEngine(({ path, search }) =>
       path === "/v1/skills"
-        ? { status: 200, body: { items: [skill, other], total: 2 } }
+        ? { status: 200, body: { items: [search.endsWith("offset=0") ? other : skill], total: 2 } }
         : undefined,
     );
     process.chdir(tmpDir);
 
     await runCommand(skillsCommand, { rawArgs: ["sync", "--domains", "blog", "--json"] });
 
-    expect(seen[0]?.search).toBe("?status=active&limit=500");
+    expect(seen.map((request) => request.search)).toEqual([
+      "?status=active&sort=title&order=asc&limit=500&offset=0",
+      "?status=active&sort=title&order=asc&limit=500&offset=1",
+    ]);
     const written = join(tmpDir, ".claude/skills/deploy-rules/SKILL.md");
     expect(existsSync(written)).toBe(true);
     expect(readFileSync(written, "utf8")).toContain("Ship on green.");
