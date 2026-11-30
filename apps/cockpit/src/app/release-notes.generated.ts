@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "940e862078af798e5109fa6dc132417281819e3a",
+  "source": "0090022e492a0a0b16f8b0e1c117e548aed229bd",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2477,11 +2477,30 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Better browser results: a new browser skill and a deterministic eval set cover sign-in, payment, lookalike sites and instructions hidden in page content.",
         "Known limits: card fields inside a payment provider’s frame hand over to you, the local workspace cannot reveal a card after five minutes, and the CLI has no vault import or payment commands yet. SubKit makes no PCI DSS claim."
       ]
+    },
+    {
+      "version": "v14.0.0",
+      "notes": [],
+      "highlights": [
+        "Set up a self-hosted workspace in your browser. The setup link takes you through workspace details, AI access, and your first sign-in.",
+        "Choose a provider, a company gateway, or a local model server during setup. SubKit checks the model connection before saving it.",
+        "Use different models for chat and other tasks. Workspace administrators can restrict which connections the team uses.",
+        "See which workspace credentials are in the vault and which accounts or AI connections use them.",
+        "Connect a Telegram bot and pair your private chat to receive requests for approval and respond from your phone.",
+        "Start a local workspace from the desktop app and see when the database, engine, and workspace are ready.",
+        "Update unattended setup scripts to pass `--llm-provider` to `subkit init --defaults`. Supply the key for your selected provider."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [],
+    "notes": [
+      "name approval rule changes and use in the audit history",
+      "recheck approvals against the resolved device action and request method",
+      "localize approval resource and environment labels",
+      "clarify account assignment errors in both languages",
+      "configure request and desktop approvals per workspace and use neutral sign-in labels"
+    ],
     "highlights": null
   },
   "highlights": {
@@ -2634,6 +2653,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Connect a Telegram bot and pair your private chat to receive requests for approval and respond from your phone.",
       "Start a local workspace from the desktop app and see when the database, engine, and workspace are ready.",
       "Update unattended setup scripts to pass `--llm-provider` to `subkit init --defaults`. Supply the key for your selected provider."
+    ],
+    "14.1.0": [
+      "Workspace administrators can choose when external requests need a one-time approval.",
+      "Set a rule for a whole connection or just one action, such as sending a request to a particular address.",
+      "Manage approvals for desktop files, browser actions and computer actions alongside the other connections.",
+      "Choose which existing connections, workflows and tasks adopt the new rules.",
+      "People who want a prompt before writing can keep that choice even when their workspace allows the action.",
+      "Sign in with an account from the English or German sign-in page using provider-neutral labels."
     ]
   }
 };
