@@ -203,7 +203,7 @@ export function supportsExtendedThinking(provider: LlmProviderKind, modelId: str
   return /^claude-(sonnet-4-5|sonnet-4-6|opus-4-6|opus-4-7|opus-4-8)/.test(bare);
 }
 
-const ALWAYS_AVAILABLE: ReadonlySet<string> = new Set([
+export const ALWAYS_AVAILABLE: ReadonlySet<string> = new Set([
   "ask_user_choice",
   "ask_user_multi",
   "ask_user_text",

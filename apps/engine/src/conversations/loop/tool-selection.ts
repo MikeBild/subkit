@@ -1,5 +1,6 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
+import { ALWAYS_AVAILABLE } from "../../llm/runtime/step-router.ts";
 
 const PROVIDER_TOOL_LIMIT = 128;
 const SEARCH_PAGE_SIZE = 12;
@@ -60,7 +61,7 @@ export function createToolSelection() {
     }
     tools[SEARCH_TOOL] = search;
     const allowed = new Set(eligible);
-    const priority = [forced, ...requested].filter(
+    const priority = [forced, ...ALWAYS_AVAILABLE, ...requested].filter(
       (name): name is string => name !== null && allowed.has(name),
     );
     return [...new Set([SEARCH_TOOL, ...priority, ...eligible])].slice(0, PROVIDER_TOOL_LIMIT);

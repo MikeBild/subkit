@@ -23,7 +23,7 @@ const originalMasterKey = testEnv.MASTER_KEY;
 
 beforeAll(async () => {
   testEnv.MASTER_KEY = "a".repeat(64);
-  ctx = await createConversationTestCtx("task_run_fast_path");
+  ctx = await createConversationTestCtx("task_run_fast_path", { ask_before_writing: false });
   owner = principalOf(ctx, ctx.user_id, "admin");
 }, 120_000);
 

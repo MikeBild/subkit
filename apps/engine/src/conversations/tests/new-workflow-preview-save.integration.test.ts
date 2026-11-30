@@ -13,7 +13,7 @@ const SLUG = "new-workflow-preview-save";
 
 let ctx: ConversationTestCtx;
 beforeAll(async () => {
-  ctx = await createConversationTestCtx("new-workflow-preview-save");
+  ctx = await createConversationTestCtx("new-workflow-preview-save", { ask_before_writing: false });
 });
 afterAll(async () => {
   await ctx.cleanup();

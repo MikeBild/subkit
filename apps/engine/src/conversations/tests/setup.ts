@@ -159,7 +159,10 @@ export interface ConversationTestCtx {
   cleanup: () => Promise<void>;
 }
 
-export async function createConversationTestCtx(label: string): Promise<ConversationTestCtx> {
+export async function createConversationTestCtx(
+  label: string,
+  preferences: AskBeforeWritingOption = {},
+): Promise<ConversationTestCtx> {
   await ensureTestConfig();
   resetMockProvider();
   const testDb = await createTestDb(`conv_${label}`);
@@ -179,6 +182,8 @@ export async function createConversationTestCtx(label: string): Promise<Conversa
     })
     .returning();
   if (!user) throw new Error("seed user failed");
+  if (preferences.ask_before_writing !== undefined)
+    await writeSetupPreferences(testDb.db, { tenant_id: tenant.id, user_id: user.id }, preferences);
 
   const [connector] = await testDb.db
     .insert(connectors)

@@ -25,6 +25,7 @@ describe("conversation provider tool selection", () => {
 
   test("a provider receives at most 128 functions, including the forced original tool", async () => {
     const tools = palette(275);
+    tools.ask_user_form = sample;
     const select = createToolSelection();
     let offered: string[] = [];
     const model = new MockLanguageModelV4({
@@ -51,6 +52,7 @@ describe("conversation provider tool selection", () => {
     });
     expect(offered).toHaveLength(128);
     expect(offered).toContain("search_available_tools");
+    expect(offered).toContain("ask_user_form");
     expect(offered).toContain("mcp_tenant_action_274");
   });
 

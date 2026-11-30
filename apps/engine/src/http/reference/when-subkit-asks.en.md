@@ -12,9 +12,15 @@ This chapter is for anyone who works in chat or with tasks and wants to know whe
 Afterwards you can read and answer a question card, save a recurring action as a rule, and make SubKit ask before every step that writes.
 You also know exactly under which conditions something runs without a question, and where this check has its limits.
 
+### Choose approvals for your workspace
+
+As an administrator, open **Settings → Workspace → Request and device approvals**. New workspaces ask before writes. Choose **Allow without asking** for the workspace, a driver, a connector, or one action. The most specific matching rule applies. For HTTP you can select a single target such as `POST https://api.openai.com/v1/responses`. For MCP, select the tool. Desktop actions and other connectors use the same list.
+
+Save the change. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings. People who explicitly choose to be asked before writing still receive a prompt.
+
 ### How SubKit decides
 
-There is no mode you pick per conversation. Two things decide whether a step asks:
+In chat, your request and personal rules also apply.
 
 1. **Your request.** SubKit checks every step against what you asked for. When your request covers the step, it runs without a question. Otherwise the question card appears.
 2. **Your rules.** A saved rule lets one recurring action run without a question. The rule **Always ask first** makes every step that writes ask, even when your request covers it.

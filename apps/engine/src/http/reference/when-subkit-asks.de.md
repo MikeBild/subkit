@@ -12,9 +12,15 @@ Dieses Kapitel ist für alle, die im Chat oder mit Aufgaben arbeiten und wissen 
 Danach kannst du eine Frage-Karte lesen und beantworten, eine wiederkehrende Aktion als Regel speichern und festlegen, dass SubKit vor jedem schreibenden Schritt fragt.
 Du weißt dann auch genau, unter welchen Bedingungen etwas ohne Frage läuft und wo diese Prüfung ihre Grenzen hat.
 
+### Freigaben für deinen Arbeitsbereich einstellen
+
+Öffne als Administrator **Einstellungen → Arbeitsbereich → Freigaben für Anfragen und Geräteaktionen**. Neue Arbeitsbereiche fragen vor schreibenden Aktionen. Wähle **Ohne Rückfrage** für den Arbeitsbereich, einen Treiber, einen Connector oder eine einzelne Aktion. Die genaueste passende Regel gilt. Für einen HTTP-Aufruf kannst du zum Beispiel genau `POST https://api.openai.com/v1/responses` auswählen. Für MCP wählst du das Tool. Desktop-Aktionen und andere Connectoren stehen in derselben Liste.
+
+Speichere die Änderung. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst. Wer persönlich ausdrücklich **Vor dem Schreiben fragen** aktiviert, erhält weiterhin eine Rückfrage.
+
 ### So entscheidet SubKit
 
-Es gibt keinen Modus, den du pro Unterhaltung wählst. Ob ein Schritt fragt, entscheiden zwei Dinge:
+Für den Chat gelten außerdem dein Auftrag und deine persönlichen Regeln.
 
 1. **Dein Auftrag.** SubKit prüft jeden Schritt gegen das, was du verlangt hast. Deckt dein Auftrag den Schritt, läuft er ohne Frage. Sonst erscheint die Frage-Karte.
 2. **Deine Regeln.** Eine gespeicherte Regel erlaubt eine wiederkehrende Aktion ohne Frage. Die Regel **Immer vorher fragen** sorgt dafür, dass jeder schreibende Schritt fragt, auch wenn dein Auftrag ihn deckt.

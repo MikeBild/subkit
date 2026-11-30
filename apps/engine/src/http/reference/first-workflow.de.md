@@ -42,7 +42,7 @@ Gut zu wissen: Eine kleine Aufgabe lässt sich leichter prüfen. Erweitern kanns
 
 ### Den Workflow speichern
 
-Ist der Workflow fertig, speichert SubKit ihn ohne Rückfrage als inaktive Version. Speichern startet nichts. Der Workflow erscheint jetzt unter **Workflows**.
+Ist der Workflow fertig, speichert SubKit ihn als inaktive Version. Je nach Freigabeeinstellung bestätigst du das Speichern. Speichern startet nichts. Der Workflow erscheint jetzt unter **Workflows**.
 
 Mit der Regel **Immer vorher fragen** zeigt SubKit vorher eine Karte **Workflow-Entwurf speichern**:
 

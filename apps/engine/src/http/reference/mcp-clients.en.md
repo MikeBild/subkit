@@ -11,7 +11,7 @@ This chapter is for anyone who wants to use SubKit from an AI client such as Cla
 You register your engine there once as a server and sign in.
 Afterwards the client finds and runs your workflows, with your permissions and with an entry in the history.
 
-For Claude Code, Codex, Cursor and other AI clients, SubKit is an MCP server: every approved workflow is a tool there, plus connectors, knowledge and skills – with the permissions of the access, nothing beyond. Anything that writes waits for a person to choose "Allow once". The other way round, an MCP server you already use becomes a connector in SubKit; the operator decides per tool which of its tools run without asking.
+For Claude Code, Codex, Cursor and other AI clients, SubKit is an MCP server: every approved workflow is a tool there, plus connectors, knowledge and skills – with the permissions of the access, nothing beyond. A write can require a one-time approval. For a connected MCP server, an administrator can choose which tools require a prompt in that workspace.
 
 ### What you need
 

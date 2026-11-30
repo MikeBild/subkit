@@ -11,7 +11,7 @@ import {
 
 let ctx: ConversationTestCtx;
 beforeAll(async () => {
-  ctx = await createConversationTestCtx("intent-release");
+  ctx = await createConversationTestCtx("intent-release", { ask_before_writing: false });
 });
 afterAll(async () => {
   await ctx.cleanup();

@@ -11,7 +11,7 @@ Dieses Kapitel ist für alle, die SubKit aus einem KI-Client wie Claude, ChatGPT
 Du trägst deine Engine dort einmal als Server ein und meldest dich an.
 Danach findet und startet der Client deine Workflows, mit deinen Rechten und mit einem Eintrag im Verlauf.
 
-SubKit ist für Claude Code, Codex, Cursor und andere KI-Clients ein MCP-Server: Jeder freigegebene Workflow ist dort ein Tool, dazu Connectors, Wissen und Skills – mit den Rechten des Zugangs, keinem darüber hinaus. Was schreibt, wartet auf ein „Einmal erlauben“ einer Person. Umgekehrt wird ein MCP-Server, den ihr schon nutzt, in SubKit ein Connector; welche seiner Tools ohne Rückfrage laufen, legt der Betreiber je Tool fest.
+SubKit ist für Claude Code, Codex, Cursor und andere KI-Clients ein MCP-Server: Jeder freigegebene Workflow ist dort ein Tool, dazu Connectors, Wissen und Skills – mit den Rechten des Zugangs, keinem darüber hinaus. Schreibende Aktionen können eine Einmalfreigabe anfordern. Für einen angebundenen MCP-Server kann ein Administrator im jeweiligen Arbeitsbereich einstellen, welche Tools eine Rückfrage brauchen.
 
 ### Was du brauchst
 

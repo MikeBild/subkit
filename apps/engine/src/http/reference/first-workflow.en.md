@@ -42,7 +42,7 @@ Good to know: a small task is easier to check. You can extend the workflow later
 
 ### Save the workflow
 
-When the workflow is ready, SubKit saves it as an inactive version without asking. Saving starts nothing. The workflow now appears under **Workflows**.
+When the workflow is ready, SubKit saves it as an inactive version. Your approval settings determine whether you confirm the save. Saving starts nothing. The workflow now appears under **Workflows**.
 
 With the rule **Always ask first** on, SubKit first shows a card **Save workflow draft**:
 
