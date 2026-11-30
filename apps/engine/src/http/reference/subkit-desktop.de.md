@@ -32,7 +32,7 @@ Den Unterschied zur installierten Web-App zeigt die Tabelle in „Cockpit als Ap
 ### Was du brauchst
 
 - Einen Mac mit Apple-Chip ab macOS 13 oder einen x64-PC mit Windows 10 oder 11.
-- Für einen Server: einen SubKit-Server ab Version @@DESKTOP_MIN_SERVER_VERSION@@. Seine Adresse muss über `https://` erreichbar sein; nur `localhost` darf `http://` nutzen.
+- Für einen Server: einen SubKit-Server ab Version @@DESKTOP_MIN_SERVER_VERSION@@. Gib seine HTTP- oder HTTPS-Adresse einschließlich Port ein.
 - Ein Konto, mit dem du dich im Browser am Cockpit anmelden kannst, einen Einladungslink aus deiner Einladungs-Mail oder ein neues Konto für einen eigenen Arbeitsbereich.
 - Für einen Arbeitsbereich nur auf deinem Mac: keinen Server, aber einen API-Schlüssel von Anthropic, OpenAI oder Google Gemini oder einen Modell-Server auf deinem Mac.
 

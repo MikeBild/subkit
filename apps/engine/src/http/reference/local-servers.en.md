@@ -32,6 +32,7 @@ A connector counts as local when its own address uses one of these hosts:
 - `127.0.0.1` and every other address that starts with `127.`
 - `[::1]`
 - `host.docker.internal`, the address of your computer as seen from inside a Docker container
+- A Docker Compose service name such as `<service-name>` when both containers share a Docker network. Use the port the service listens on inside that network.
 
 Both `http://` and `https://` work, with any port, for example `http://localhost:8931/mcp` or `https://127.0.0.1:8443`. `0.0.0.0` is not a valid target.
 
@@ -52,7 +53,7 @@ npx @playwright/mcp@latest --port 8931
 
 You can also ask in the chat: “Connect my MCP server on localhost:8931.” SubKit creates the same connector.
 
-If the engine runs in Docker, enter `http://host.docker.internal:8931/mcp` instead.
+For a server running on the Docker host, enter `http://host.docker.internal:8931/mcp`. For a neighboring container, enter its service URL, for example `https://<service-name>:3443/mcp`. Use the actual endpoint path, including `/` if the server listens at the root.
 
 ### Sign-in
 
