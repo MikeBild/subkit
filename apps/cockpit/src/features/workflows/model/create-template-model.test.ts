@@ -398,9 +398,7 @@ describe("solution templates: list, detail, create", () => {
       1,
     );
     expect(solutionAddressProblem(needed, {})).toBe("create.connector.addressInvalid");
-    expect(solutionAddressProblem(needed, { [GMAIL]: "http://insecure.example" })).toBe(
-      "create.connector.addressInvalid",
-    );
+    expect(solutionAddressProblem(needed, { [GMAIL]: "http://service.example.test" })).toBeNull();
     expect(solutionAddressProblem(needed, { [GMAIL]: " https://api.example.com " })).toBeNull();
     expect(solutionAddressProblem([], {})).toBeNull();
   });
@@ -501,23 +499,13 @@ describe("connector templates: list, detail, connect", () => {
     expect(templateConnectProblem(base)).toBeNull();
     expect(templateConnectProblem({ ...base, secret: " " })).toBe("create.connector.secretMissing");
     expect(templateConnectProblem({ ...base, header: "" })).toBe("create.template.headerMissing");
-    expect(templateConnectProblem({ ...base, needsAddress: true, address: "http://x" })).toBe(
-      "create.connector.addressInvalid",
-    );
-    expect(
-      templateConnectProblem({ ...base, needsAddress: true, address: "http://localhost:8931" }),
-    ).toBeNull();
-    expect(
-      templateConnectProblem({ ...base, needsAddress: true, address: "https://intranet/mcp" }),
-    ).toBe("create.connector.addressInvalid");
-    expect(
-      templateConnectProblem({
-        ...base,
-        needsAddress: true,
-        address: "https://intranet/mcp",
-        target: "mcp",
-      }),
-    ).toBeNull();
+    for (const address of [
+      "http://my-service-name:3443",
+      "https://my-service-name:3443/mcp",
+      "http://localhost:8931",
+    ]) {
+      expect(templateConnectProblem({ ...base, needsAddress: true, address })).toBeNull();
+    }
     expect(templateConnectProblem({ ...base, signIn: "account", secret: "" })).toBe(
       "signIn.failed.publicUrl",
     );

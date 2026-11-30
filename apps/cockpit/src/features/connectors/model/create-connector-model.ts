@@ -326,7 +326,7 @@ export function manualSourceProblem(p: {
   if (!p.slug) return "create.nameMissing";
   if (usesLocalCommand(p.target, p.source ?? "address"))
     return localCommandProblem(p.command ?? EMPTY_LOCAL_COMMAND);
-  return addressProblem(p.address, p.target);
+  return addressProblem(p.address);
 }
 
 export function manualConnectorProblem(p: {
@@ -558,7 +558,7 @@ export function connectorEditProblem(
   if (!draft.name.trim()) return "create.nameMissing";
   const target = connectorTargetOf(prior.driver);
   if (addressChanged(prior, draft)) {
-    const problem = addressProblem(draft.address, target ?? "web");
+    const problem = addressProblem(draft.address);
     if (problem) return problem;
   }
   const from = signInOf(prior.authType);

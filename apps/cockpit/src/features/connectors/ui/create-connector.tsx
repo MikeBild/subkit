@@ -444,7 +444,6 @@ export function CreateConnectorDialog({
   const templateProblem = (picked: ConnectorTemplate) =>
     templateConnectProblem({
       signIn: templateSignIn(picked),
-      target: picked.driver === "mcp" ? "mcp" : "web",
       needsAddress: templateNeedsAddress(picked),
       address,
       secret,

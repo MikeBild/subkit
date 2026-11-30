@@ -38,7 +38,11 @@ function main(
     update: { phase: "idle" },
     permissions: {
       supported: true,
-      permissions: { accessibility: false, screen: false, restartPending: false },
+      permissions: {
+        accessibility: false,
+        screen: false,
+        restartPending: false,
+      },
       lost: [],
     },
     local: { ...LOCAL_UNAVAILABLE, available: true, folder: FOLDER, ...local },
@@ -105,7 +109,10 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
 
   test("the setting-up step shows the real phases and a remedy for each error", () => {
     const html = render(
-      { working: true, progress: { database: true, engine: false, workspace: false } },
+      {
+        working: true,
+        progress: { database: true, engine: false, workspace: false },
+      },
       at(3),
     );
     expect(html).toContain("Database");
@@ -192,7 +199,10 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
 
   test("a moved workspace is read-only with the server sign-in as remedy", () => {
     const html = render(
-      { configured: true, moved: { server: "https://subkit.example.com", bundle: "/x/b.zip" } },
+      {
+        configured: true,
+        moved: { server: "https://subkit.example.com", bundle: "/x/b.zip" },
+      },
       [],
       "de",
       "settings",

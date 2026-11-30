@@ -18,7 +18,7 @@ The path is always the same: **collect → review in chat → confirm → knowle
 ### What you need
 
 - **Google Chrome.** Microsoft Edge and other Chromium browsers are untested. Firefox is not supported, because the extension uses a Chrome background service worker.
-- **An engine address** that uses HTTPS. Plain HTTP works only with `localhost`, `127.0.0.1` or `[::1]`. In SubKit Cloud it is `https://subkit-cloud.mikebild.dev`, without `/cockpit`.
+- **An engine address** that uses HTTPS or HTTP. In SubKit Cloud it is `https://subkit-cloud.mikebild.dev`, without `/cockpit`.
 - **An account with `intake:read` and `intake:write`.** If it lacks them, ask an administrator.
 - **To install with the CLI:** the `subkit` CLI, signed in to your engine. See "Use the subkit CLI on your machine". Otherwise use the Chrome Web Store or the ZIP file.
 
@@ -157,7 +157,7 @@ If a capture from the context menu or the shortcut fails, the Web Clipper opens 
 | “Your sign-in is invalid or has expired.” | Sign in again. If you entered a key manually, you can replace it under **Advanced settings**. |
 | “Your account cannot read categories” or “Your account cannot collect clips” | Ask your workspace administrator for `intake:read` and `intake:write`. Your draft stays saved. |
 | "The SubKit API could not be reached. …" | Check the engine address, your internet connection and whether Chrome may access the address. |
-| "Use an HTTPS address or HTTP on localhost." | Use `https://`, or `http://` only with `localhost`, `127.0.0.1` or `[::1]`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |
+| "Use an HTTP or HTTPS address." | Use `http://` or `https://`. The address must not contain a user name, a password, a `?query` or a `#fragment`. |
 | "Allow access to this engine to save the connection." | Save again and allow access when Chrome asks. |
 | "Enter an API key for the new engine." | You changed the engine address. Paste the key for the new engine. |
 | "Categories currently unavailable" | Select **Check connection**. |

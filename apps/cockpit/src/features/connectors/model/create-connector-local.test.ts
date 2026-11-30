@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addressProblem } from "@/lib/connector-address";
+import { addressProblem, isLocalHttpsAddress } from "@/lib/connector-address";
 import { translate } from "@/lib/i18n";
 import {
   type ConnectorEditDraft,
@@ -43,7 +43,7 @@ function draftOf(overrides: Partial<ConnectorEditDraft> = {}): ConnectorEditDraf
   };
 }
 
-describe("local addresses: http and https on this computer, https everywhere else", () => {
+describe("service addresses accept HTTP and HTTPS", () => {
   const LOCAL = [
     "http://localhost:8931/mcp",
     "https://localhost/mcp",
@@ -57,33 +57,29 @@ describe("local addresses: http and https on this computer, https everywhere els
 
   test("a local server is allowed with http and https for every target", () => {
     for (const address of LOCAL)
-      for (const target of TARGETS) expect(addressProblem(address, target)).toBeNull();
+      for (const _target of TARGETS) expect(addressProblem(address)).toBeNull();
   });
 
-  test("a remote MCP server needs https, a host without dot is fine", () => {
-    expect(addressProblem("https://mcp.example.com/mcp", "mcp")).toBeNull();
-    expect(addressProblem("https://intranet/mcp", "mcp")).toBeNull();
-    expect(addressProblem("http://mcp.example.com/mcp", "mcp")).toBe(
-      "create.connector.addressInvalid",
-    );
+  test("a remote MCP server accepts either protocol, including a host without a dot", () => {
+    expect(addressProblem("https://mcp.example.com/mcp")).toBeNull();
+    expect(addressProblem("https://intranet/mcp")).toBeNull();
+    expect(addressProblem("http://mcp.example.com/mcp")).toBeNull();
   });
 
-  test("a remote web service keeps https with a dotted host", () => {
-    expect(addressProblem("https://api.example.com", "web")).toBeNull();
-    expect(addressProblem("https://intranet", "web")).toBe("create.connector.addressInvalid");
-    expect(addressProblem("http://api.example.com", "web")).toBe("create.connector.addressInvalid");
+  test("a web service accepts either protocol for qualified and Docker service hosts", () => {
+    expect(addressProblem("https://api.example.com")).toBeNull();
+    expect(addressProblem("https://intranet")).toBeNull();
+    expect(addressProblem("http://my-service-name:3443/mcp?mode=test")).toBeNull();
+    expect(addressProblem("http://api.example.com")).toBeNull();
+  });
+
+  test("a secure Docker service gets the local TLS controls", () => {
+    expect(isLocalHttpsAddress("https://my-service-name:3443/mcp?mode=test")).toBe(true);
   });
 
   test("lookalikes and other schemes stay out", () => {
-    for (const address of [
-      "http://0.0.0.0:8931",
-      "http://localhost.example.com",
-      "http://10.0.0.5",
-      "ftp://localhost",
-      "localhost:8931",
-      "",
-    ])
-      expect(addressProblem(address, "mcp")).toBe("create.connector.addressInvalid");
+    for (const address of ["http://0.0.0.0:8931", "ftp://localhost", "localhost:8931", ""])
+      expect(addressProblem(address)).toBe("create.connector.addressInvalid");
   });
 
   test("the manual form and the edit form use the same address rule", () => {
@@ -97,9 +93,7 @@ describe("local addresses: http and https on this computer, https everywhere els
       callbackUrl: null,
     };
     expect(manualConnectorProblem(ok)).toBeNull();
-    expect(manualConnectorProblem({ ...ok, address: "http://mcp.example.com" })).toBe(
-      "create.connector.addressInvalid",
-    );
+    expect(manualConnectorProblem({ ...ok, address: "http://mcp.example.com" })).toBeNull();
     const prior: ConnectorEditPrior = {
       driver: "http",
       authType: "none",
@@ -121,7 +115,7 @@ describe("local addresses: http and https on this computer, https everywhere els
         draftOf({ address: "http://api.example.com", signIn: "none" }),
         null,
       ),
-    ).toBe("create.connector.addressInvalid");
+    ).toBeNull();
   });
 });
 

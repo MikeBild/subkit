@@ -160,7 +160,9 @@ function ProviderCards({ ctx }: { ctx: GuidedContext }) {
             </span>
             <span className="text-[13px] leading-[18px] text-muted-foreground">
               {switchFromTest
-                ? t("settings.ai.provider.storedKey", { provider: providerName(provider, t) })
+                ? t("settings.ai.provider.storedKey", {
+                    provider: providerName(provider, t),
+                  })
                 : providerLine(provider, t)}
             </span>
           </button>
@@ -380,7 +382,9 @@ function SummarizeQuestion({ ctx, provider }: { ctx: GuidedContext; provider: st
                   value={PRIMARY_PROVIDER}
                   data-testid="settings-ai-summarize-provider-primary"
                 >
-                  {t("settings.ai.summarize.primary", { provider: providerName(provider, t) })}
+                  {t("settings.ai.summarize.primary", {
+                    provider: providerName(provider, t),
+                  })}
                 </SelectItem>
                 {options.map((option) => (
                   <SelectItem
@@ -421,7 +425,9 @@ function SuggestionQuestion({ ctx, provider }: { ctx: GuidedContext; provider: s
   return (
     <Question
       title={t("settings.ai.suggestion.question")}
-      help={t("settings.ai.suggestion.help", { provider: providerName(provider, t) })}
+      help={t("settings.ai.suggestion.help", {
+        provider: providerName(provider, t),
+      })}
       aside={<LockedNote item={item} />}
       testId="settings-ai-suggestion"
     >
@@ -606,7 +612,13 @@ function KeyRow({
   );
 }
 
-export function AiArea({ ctx }: { ctx: GuidedContext }) {
+export function AiArea({
+  ctx,
+  showProvider = true,
+}: {
+  ctx: GuidedContext;
+  showProvider?: boolean;
+}) {
   const { t } = useI18n();
   const provider = guidedText(ctx, "llm.provider");
   const providerItem = guidedItem(ctx, "llm.provider");
@@ -621,22 +633,24 @@ export function AiArea({ ctx }: { ctx: GuidedContext }) {
   return (
     <div className="grid gap-5" data-testid="settings-area-ai">
       <ScopeToggle ctx={ctx} />
-      <Question
-        title={t("settings.ai.provider.question")}
-        help={t("settings.ai.provider.help")}
-        aside={<LockedNote item={providerItem} />}
-        testId="settings-ai-provider"
-      >
-        <ProviderCards ctx={ctx} />
-        {mock ? (
-          <p className="text-sm text-muted-foreground">{t("settings.ai.provider.mockHint")}</p>
-        ) : IT_PROVIDERS.has(provider) ? (
-          <p className="text-sm text-muted-foreground">{t("settings.ai.provider.itHint")}</p>
-        ) : null}
-        {extra.length > 0 ? <GuidedRows ctx={ctx} paths={extra} /> : null}
-        <OwnValueHint ctx={ctx} path="llm.provider" />
-        <p className="text-sm text-muted-foreground">{t("settings.ai.provider.later")}</p>
-      </Question>
+      {showProvider ? (
+        <Question
+          title={t("settings.ai.provider.question")}
+          help={t("settings.ai.provider.help")}
+          aside={<LockedNote item={providerItem} />}
+          testId="settings-ai-provider"
+        >
+          <ProviderCards ctx={ctx} />
+          {mock ? (
+            <p className="text-sm text-muted-foreground">{t("settings.ai.provider.mockHint")}</p>
+          ) : IT_PROVIDERS.has(provider) ? (
+            <p className="text-sm text-muted-foreground">{t("settings.ai.provider.itHint")}</p>
+          ) : null}
+          {extra.length > 0 ? <GuidedRows ctx={ctx} paths={extra} /> : null}
+          <OwnValueHint ctx={ctx} path="llm.provider" />
+          <p className="text-sm text-muted-foreground">{t("settings.ai.provider.later")}</p>
+        </Question>
+      ) : null}
       {provider && !mock ? (
         <Question
           title={t("settings.ai.model.question", { provider: name })}

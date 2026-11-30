@@ -54,7 +54,9 @@ export const SCENARIOS: Scenario[] = [
     name: "drop-placing",
     view: "drop",
 
-    patch: { drop: drop && reduceDrop(drop, { type: "place", choice: "file" }) },
+    patch: {
+      drop: drop && reduceDrop(drop, { type: "place", choice: "file" }),
+    },
   },
   { name: "drop-offline", view: "drop", patch: { drop, online: false } },
   { name: "sheet", view: "sheet", patch: { sheet: reauth } },
@@ -70,7 +72,11 @@ export const SCENARIOS: Scenario[] = [
     view: "sheet",
 
     patch: {
-      sheet: reauth && { ...reauth, phase: "failed" as const, reason: "token_exchange_failed" },
+      sheet: reauth && {
+        ...reauth,
+        phase: "failed" as const,
+        reason: "token_exchange_failed",
+      },
     },
   },
 ];
@@ -99,7 +105,11 @@ const PROFILE = {
   active: true,
 };
 
-const SIGNED_IN = { profileId: PROFILE.id, origin: SERVER, serverVersion: "11.2.0" };
+const SIGNED_IN = {
+  profileId: PROFILE.id,
+  origin: SERVER,
+  serverVersion: "11.2.0",
+};
 const FIRST_RUN = startOnboarding(
   [
     { tenantId: "t1", name: "Bild Consulting", role: "admin", owner: true },
@@ -130,8 +140,14 @@ const check = (address: string): PreviewStep[] => [
   { type: address, into: "connect-address" },
   { click: "connect-check" },
 ];
-const SIGNED_IN_PROFILE = { profiles: [{ ...PROFILE, signedIn: true }], signedIn: SIGNED_IN };
-const COMPLETED = { profiles: [{ ...PROFILE, signedIn: true }], signedIn: null };
+const SIGNED_IN_PROFILE = {
+  profiles: [{ ...PROFILE, signedIn: true }],
+  signedIn: SIGNED_IN,
+};
+const COMPLETED = {
+  profiles: [{ ...PROFILE, signedIn: true }],
+  signedIn: null,
+};
 const CONNECTED = {
   profiles: [
     {
@@ -149,6 +165,31 @@ const SCREEN_MISSING = {
   permissions: { accessibility: true, screen: false, restartPending: false },
   lost: [],
 };
+
+const LOCAL_SETUP = {
+  available: true,
+  configured: false,
+  folder: "/Users/anna/Library/Application Support/SubKit",
+  folderRefusal: null,
+  busy: null,
+  working: false,
+  progress: { database: false, engine: false, workspace: false },
+  error: null,
+  modelServers: [],
+  modelTools: null,
+  sizeBytes: null,
+  backups: [],
+  moved: null,
+  attention: false,
+  aiConfigured: false,
+};
+
+const LOCAL_AI_STEP: PreviewStep[] = [
+  { click: "connect-choice-local" },
+  { click: "local-next" },
+  { type: "Anna Schmidt", into: "local-name" },
+  { click: "local-next" },
+];
 
 const REPORT_OPEN: ReportView = {
   ...CLOSED_REPORT,
@@ -174,7 +215,10 @@ export const CONNECT_SCENARIOS: ConnectScenario[] = [
     patch: {},
     steps: [
       { click: "welcome-invite" },
-      { type: "https://subkit.example.com/cockpit", into: "welcome-invite-link" },
+      {
+        type: "https://subkit.example.com/cockpit",
+        into: "welcome-invite-link",
+      },
       { click: "welcome-invite-open" },
     ],
   },
@@ -231,11 +275,17 @@ export const CONNECT_SCENARIOS: ConnectScenario[] = [
   },
   {
     name: "session-expired",
-    patch: { profiles: [PROFILE], notice: { kind: "expired", profileId: PROFILE.id } },
+    patch: {
+      profiles: [PROFILE],
+      notice: { kind: "expired", profileId: PROFILE.id },
+    },
   },
   {
     name: "device-revoked",
-    patch: { profiles: [PROFILE], notice: { kind: "revoked", profileId: PROFILE.id } },
+    patch: {
+      profiles: [PROFILE],
+      notice: { kind: "revoked", profileId: PROFILE.id },
+    },
   },
   {
     name: "server-too-old",
@@ -258,12 +308,28 @@ export const CONNECT_SCENARIOS: ConnectScenario[] = [
     patch: { ...SIGNED_IN_PROFILE, onboarding: FIRST_RUN },
   },
   {
+    name: "local-ai-provider",
+    patch: { local: LOCAL_SETUP },
+    steps: LOCAL_AI_STEP,
+  },
+  {
+    name: "local-ai-model-server",
+    patch: { local: LOCAL_SETUP },
+    steps: [...LOCAL_AI_STEP, { click: "local-ai-model" }],
+  },
+  {
     name: "notification-permission",
-    patch: { ...SIGNED_IN_PROFILE, onboarding: completeStep(FIRST_RUN, "workspace") },
+    patch: {
+      ...SIGNED_IN_PROFILE,
+      onboarding: completeStep(FIRST_RUN, "workspace"),
+    },
   },
   {
     name: "notification-allowed",
-    patch: { ...SIGNED_IN_PROFILE, onboarding: completeStep(FIRST_RUN, "workspace") },
+    patch: {
+      ...SIGNED_IN_PROFILE,
+      onboarding: completeStep(FIRST_RUN, "workspace"),
+    },
     steps: [{ click: "first-run-notifications-on" }],
   },
   {
@@ -282,7 +348,11 @@ export const CONNECT_SCENARIOS: ConnectScenario[] = [
     name: "connected-offline",
     patch: { ...CONNECTED, notice: { kind: "offline", profileId: PROFILE.id } },
   },
-  { name: "connected-other-server", patch: CONNECTED, steps: [{ click: "server-other" }] },
+  {
+    name: "connected-other-server",
+    patch: CONNECTED,
+    steps: [{ click: "server-other" }],
+  },
   { name: "settings", patch: { ...COMPLETED, view: "settings" } },
   { name: "settings-first-run", patch: { view: "settings" } },
   { name: "local-capabilities", patch: { ...COMPLETED, view: "local" } },
@@ -305,7 +375,11 @@ export const CONNECT_SCENARIOS: ConnectScenario[] = [
     name: "report-sent",
     patch: {
       view: "report",
-      report: { ...REPORT_OPEN, phase: "sent", reference: "0f6c2e1a-6d0b-4c55-9a4e-3b1f2a7d8c90" },
+      report: {
+        ...REPORT_OPEN,
+        phase: "sent",
+        reference: "0f6c2e1a-6d0b-4c55-9a4e-3b1f2a7d8c90",
+      },
     },
   },
   {
@@ -344,7 +418,11 @@ export function connectState(scenario: ConnectScenario, locale: Locale): Connect
     update: { phase: "idle" },
     permissions: {
       supported: true,
-      permissions: { accessibility: false, screen: false, restartPending: false },
+      permissions: {
+        accessibility: false,
+        screen: false,
+        restartPending: false,
+      },
       lost: [],
     },
     local: LOCAL_UNAVAILABLE,

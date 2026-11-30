@@ -16,7 +16,7 @@ describe("normalizeServerAddress", () => {
     });
   });
 
-  test("keeps explicit ports and allows http only on loopback", () => {
+  test("keeps explicit ports and allows HTTP server addresses", () => {
     expect(normalizeServerAddress("localhost:3000")).toEqual({
       ok: true,
       origin: "http://localhost:3000",
@@ -26,8 +26,8 @@ describe("normalizeServerAddress", () => {
       origin: "http://127.0.0.1:3000",
     });
     expect(normalizeServerAddress("http://subkit.example.com")).toEqual({
-      ok: false,
-      problem: "insecure",
+      ok: true,
+      origin: "http://subkit.example.com",
     });
   });
 
@@ -62,11 +62,11 @@ describe("navigation allowlist", () => {
     expect(isSameOrigin("not a url", origin)).toBe(false);
   });
 
-  test("sends foreign web links to the system browser and drops the rest", () => {
+  test("sends foreign HTTP and HTTPS web links to the system browser and drops the rest", () => {
     expect(decideNavigation("https://subkit.example.com/cockpit", origin)).toBe("allow");
     expect(decideNavigation("https://docs.example.org/page", origin)).toBe("external");
     expect(decideNavigation("mailto:help@example.org", origin)).toBe("external");
-    expect(decideNavigation("http://example.org/", origin)).toBe("deny");
+    expect(decideNavigation("http://example.org/", origin)).toBe("external");
     expect(decideNavigation("file:///etc/passwd", origin)).toBe("deny");
     expect(decideNavigation("javascript:alert(1)", origin)).toBe("deny");
     expect(decideNavigation("data:text/html,<b>x</b>", origin)).toBe("deny");
@@ -74,8 +74,9 @@ describe("navigation allowlist", () => {
     expect(decideNavigation("about:blank", origin)).toBe("deny");
   });
 
-  test("opens only https, mailto and loopback http externally", () => {
+  test("opens HTTP, HTTPS and mailto links externally", () => {
     expect(isExternallyOpenable("https://example.org")).toBe(true);
+    expect(isExternallyOpenable("http://example.org")).toBe(true);
     expect(isExternallyOpenable("http://localhost:3000/v1/identity/desktop-login/start")).toBe(
       true,
     );

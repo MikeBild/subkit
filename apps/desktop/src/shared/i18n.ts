@@ -547,8 +547,8 @@ const MESSAGES = {
     en: "Not a valid address, for example {example}",
   },
   "field.insecure": {
-    de: "Nutze https://. Nur localhost darf http:// nutzen.",
-    en: "Use https://. Only localhost may use http://.",
+    de: "Nutze eine http://- oder https://-Adresse.",
+    en: "Use an http:// or https:// address.",
   },
   "field.credentials": {
     de: "Die Adresse darf keine Zugangsdaten enthalten.",

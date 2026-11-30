@@ -174,7 +174,9 @@ export function SettingsPage() {
   const sessionUpdate = useSessionUpdate();
   const client = useQueryClient();
   const router = useRouter();
-  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
+  const searchStr = useRouterState({
+    select: (state) => state.location.searchStr,
+  });
   const { permissions } = session;
   const isOwner = session.principal.is_owner;
   const origin = session.tenant.origin;
@@ -299,10 +301,15 @@ export function SettingsPage() {
         await client.invalidateQueries({ queryKey: ["attention"] });
       }
       if (personalChange.profile) {
-        const profile = await apiCall("patch", "/v1/identity/me", { body: personalChange.profile });
+        const profile = await apiCall("patch", "/v1/identity/me", {
+          body: personalChange.profile,
+        });
         sessionUpdate.patch((current) => ({
           ...current,
-          principal: { ...current.principal, display_name: profile.display_name },
+          principal: {
+            ...current.principal,
+            display_name: profile.display_name,
+          },
         }));
         setPersonal(({ name: _saved, ...rest }) => rest);
       }
@@ -351,12 +358,18 @@ export function SettingsPage() {
         });
         references[entry.scope][entry.item.path] = created.reference;
       }
-      const scoped = { ...NO_SETTING_DRAFTS, [savingScope]: pending[savingScope] };
+      const scoped = {
+        ...NO_SETTING_DRAFTS,
+        [savingScope]: pending[savingScope],
+      };
       const next = nextSettingsSave(settingsPatches(query.data, scoped, references, patchTenant));
       if (next) {
         await applySettingsPatch(next.patch);
         const fresh = await settleSettings(
-          () => apiCall("get", "/v1/settings", { query: settingsReadQuery(next.patch) }),
+          () =>
+            apiCall("get", "/v1/settings", {
+              query: settingsReadQuery(next.patch),
+            }),
           next.patch.changes,
         );
         if (fresh)
@@ -607,7 +620,9 @@ export function SettingsPage() {
           <DataState state="loading" testId="settings-loading" />
         ) : view === "error" ? (
           <LoadFailed
-            title={t("resource.loadFailed", { resource: t("resource.settings.title") })}
+            title={t("resource.loadFailed", {
+              resource: t("resource.settings.title"),
+            })}
             onRetry={() => void query.refetch()}
             error={query.error}
             testId="settings-load-failed"
@@ -722,17 +737,28 @@ function GuidedArea({
   restart: ReactNode;
 }) {
   const session = useSession();
-  if (area === "ai")
+  const { t } = useI18n();
+  if (area === "ai") {
+    const canManageConnections =
+      session.permissions.includes("settings:write") &&
+      session.permissions.includes("identity:write");
     return (
       <div className="grid gap-5">
-        <AiArea ctx={ctx} />
-        {session.permissions.includes("settings:write") &&
-        session.permissions.includes("identity:write") ? (
-          <AiConnectionSetup />
+        {canManageConnections ? <AiConnectionSetup /> : <AiArea ctx={ctx} />}
+        {canManageConnections ? (
+          <details className="group">
+            <summary className="cursor-pointer text-sm font-medium">
+              {t("settings.ai.runtime.options")}
+            </summary>
+            <div className="mt-5">
+              <AiArea ctx={ctx} showProvider={false} />
+            </div>
+          </details>
         ) : null}
         {session.permissions.includes("stats:read") ? <UsageNote /> : null}
       </div>
     );
+  }
   if (area === "notifications")
     return (
       <AreaList

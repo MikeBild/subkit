@@ -18,7 +18,7 @@ Der Weg ist immer gleich: **sammeln → im Chat prüfen → bestätigen → Wiss
 ### Was du brauchst
 
 - **Google Chrome.** Microsoft Edge und andere Chromium-Browser sind nicht getestet. Firefox wird nicht unterstützt, weil die Erweiterung einen Hintergrund-Service-Worker von Chrome nutzt.
-- **Eine Engine-Adresse** mit HTTPS. Reines HTTP geht nur mit `localhost`, `127.0.0.1` oder `[::1]`. In SubKit Cloud ist es `https://subkit-cloud.mikebild.dev`, ohne `/cockpit`.
+- **Eine Engine-Adresse** mit HTTPS oder HTTP. In SubKit Cloud ist es `https://subkit-cloud.mikebild.dev`, ohne `/cockpit`.
 - **Ein Konto mit `intake:read` und `intake:write`.** Fehlen sie, bitte eine Administratorin oder einen Administrator darum.
 - **Für die Installation per CLI:** die `subkit`-CLI, angemeldet an deiner Engine. Siehe „Die subkit-CLI auf deinem Rechner verwenden“. Sonst nimmst du den Chrome Web Store oder die ZIP-Datei.
 
@@ -157,7 +157,7 @@ Schlägt eine Erfassung per Kontextmenü oder Tastenkürzel fehl, öffnet der We
 | „Die Anmeldung ist ungültig oder abgelaufen.“ | Melde dich erneut an. Bei einem manuell hinterlegten Schlüssel kannst du unter **Erweiterte Einstellungen** einen neuen hinterlegen. |
 | „Dein Zugang darf keine Kategorien lesen“ oder „Dein Zugang darf keine Clips sammeln“ | Bitte die Arbeitsbereichsverwaltung um `intake:read` und `intake:write`. Dein Entwurf bleibt erhalten. |
 | „Die SubKit-API ist nicht erreichbar. …“ | Prüfe Engine-Adresse und Internetverbindung und ob Chrome auf die Adresse zugreifen darf. |
-| „Nutze HTTPS oder HTTP auf localhost.“ | Nutze `https://`, oder `http://` nur mit `localhost`, `127.0.0.1` oder `[::1]`. Die Adresse darf keinen Benutzernamen, kein Passwort, keine `?query` und kein `#fragment` enthalten. |
+| „Nutze eine HTTP- oder HTTPS-Adresse.“ | Nutze `http://` oder `https://`. Die Adresse darf keinen Benutzernamen, kein Passwort, keine `?query` und kein `#fragment` enthalten. |
 | „Erlaube den Zugriff auf diese Engine, um die Verbindung zu speichern.“ | Speichere erneut und erlaube den Zugriff, wenn Chrome fragt. |
 | „Gib einen API-Schlüssel für die neue Engine ein.“ | Du hast die Engine-Adresse geändert. Füge den Schlüssel der neuen Engine ein. |
 | „Kategorien gerade nicht verfügbar“ | Wähle **Verbindung prüfen**. |

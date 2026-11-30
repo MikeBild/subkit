@@ -1,32 +1,108 @@
 import { describe, expect, test } from "bun:test";
-import { nextConnectionName } from "./ai-connection-setup";
+import type { AiProviderSetupValue } from "@/features/ai-access";
+import {
+  existingConnectionFor,
+  existingConnectionInitial,
+  existingConnectionInitials,
+  nextConnectionName,
+} from "./ai-connection-setup";
 
-const selected = {
-  provider: "openai_compatible",
-  baseUrl: "https://gateway.example.test/v1",
-  model: "model-a",
-  apiKey: "key",
-  presetId: "other-openai",
-  label: "Model server or gateway",
-};
+const openAi = {
+  provider: "openai",
+  baseUrl: "https://api.openai.com/v1",
+  model: "gpt-4.1-mini",
+  apiKey: "",
+  presetId: "openai",
+  label: "OpenAI",
+} satisfies AiProviderSetupValue;
 
-describe("AI connection names", () => {
-  test("uses the provider label for the first connection", () => {
-    expect(nextConnectionName(selected, [])).toBe("Model server or gateway");
+describe("AI connection setup", () => {
+  test("updates the matching provider connection instead of making a numbered copy", () => {
+    expect(
+      existingConnectionFor(openAi, [{ id: "connection-1", name: "openai", kind: "openai" }]),
+    ).toEqual({ id: "connection-1", name: "openai", kind: "openai" });
   });
 
-  test("finds the first available stable suffix across repeated names", () => {
-    const existing = [
-      { name: "Model server or gateway" },
-      { name: "model server or gateway 2" },
-      { name: "Model server or gateway 4" },
-    ];
-    expect(nextConnectionName(selected, existing)).toBe("Model server or gateway 3");
+  test("keeps connections of another protocol separate", () => {
+    expect(
+      existingConnectionFor(openAi, [
+        { id: "connection-1", name: "OpenAI", kind: "anthropic_compatible" },
+      ]),
+    ).toBeUndefined();
   });
 
-  test("does not confuse similar provider names with a numbered duplicate", () => {
-    expect(nextConnectionName(selected, [{ name: "Model server or gateway Test" }])).toBe(
-      "Model server or gateway",
-    );
+  test("prefills an explicitly selected existing provider connection", () => {
+    expect(
+      existingConnectionInitials([
+        {
+          id: "connection-1",
+          name: "OpenAI",
+          kind: "openai",
+          base_url: "https://gateway.example.test/v1",
+          has_key: true,
+          last_test_result: { model: "chat-model" },
+        },
+      ]),
+    ).toMatchObject({
+      openai: {
+        presetId: "openai",
+        baseUrl: "https://gateway.example.test/v1",
+        model: "chat-model",
+        hasSavedKey: true,
+      },
+    });
+  });
+
+  test("does not select an ambiguous or differently named connection for editing", () => {
+    expect(
+      existingConnectionInitials([
+        {
+          id: "connection-1",
+          name: "OpenAI",
+          kind: "openai",
+          base_url: null,
+          has_key: true,
+          last_test_result: null,
+        },
+        {
+          id: "connection-2",
+          name: "OpenAI",
+          kind: "openai",
+          base_url: null,
+          has_key: true,
+          last_test_result: null,
+        },
+        {
+          id: "connection-3",
+          name: "OpenAI 2",
+          kind: "openai",
+          base_url: null,
+          has_key: true,
+          last_test_result: null,
+        },
+      ]),
+    ).not.toHaveProperty("openai");
+  });
+
+  test("keeps a custom connection name and ID when editing an existing gateway", () => {
+    expect(
+      existingConnectionInitial({
+        id: "connection-1",
+        name: "Team gateway",
+        kind: "openai_compatible",
+        base_url: "https://gateway.example.test/v1",
+        has_key: true,
+        last_test_result: { model: "chat-model" },
+      }),
+    ).toMatchObject({
+      presetId: "other-openai",
+      label: "Team gateway",
+      connectionId: "connection-1",
+      modelReadOnly: true,
+    });
+  });
+
+  test("numbers a new connection only when there is no matching provider connection", () => {
+    expect(nextConnectionName(openAi, [{ name: "OpenAI" }])).toBe("OpenAI 2");
   });
 });

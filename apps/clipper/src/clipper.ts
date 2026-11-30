@@ -9,11 +9,8 @@ const draftPrefix = "draft:";
 
 export function normalizeEngineUrl(input: string): string {
   const url = new URL(input.trim());
-  const local =
-    url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
-    throw new Error("Use an HTTPS address or HTTP on localhost.");
-  }
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    throw new Error("Use an HTTP or HTTPS address.");
   if (url.username || url.password || url.search || url.hash) {
     throw new Error("The engine address cannot contain credentials, a query, or a fragment.");
   }

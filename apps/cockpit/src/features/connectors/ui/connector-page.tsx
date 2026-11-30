@@ -23,7 +23,7 @@ import { connectorService } from "@/features/connectors/hooks/connector-names";
 import { connectorAuthState } from "@/features/connectors/model/connector-auth-state";
 import { fetchTemplates, TEMPLATES_KEY, templateSignIn } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
-import { formatRelativeTime } from "@/lib/i18n";
+import { formatRelativeTime, type Translate, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useOptimisticAction } from "@/lib/use-optimistic-action";
 import {
@@ -72,6 +72,34 @@ const text = (record: RecordValue, key: string): string | null => {
   const value = record[key];
   return typeof value === "string" && value ? value : null;
 };
+
+export function dockerHostAlternative(
+  baseUrl: string | null,
+  detail: string | null | undefined,
+): string | null {
+  if (!baseUrl || !detail?.includes("host.docker.internal")) return null;
+  try {
+    const url = new URL(baseUrl);
+    if (
+      url.hostname !== "localhost" &&
+      !url.hostname.endsWith(".localhost") &&
+      url.hostname !== "127.0.0.1" &&
+      url.hostname !== "[::1]"
+    )
+      return null;
+    url.hostname = "host.docker.internal";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function connectorProbeFailureLine(
+  localProblemKey: TranslationKey | null,
+  translate: Translate,
+): string {
+  return translate(localProblemKey ?? "connectors.probeFailed");
+}
 
 export function ConnectorPage({
   id,
@@ -149,6 +177,15 @@ export function ConnectorPage({
     probe.mutate();
     if (isMcp) inspect.mutate();
   };
+  const applyDockerHost = useMutation({
+    mutationFn: (baseUrl: string) =>
+      apiCall("patch", "/v1/connectors/{id}", { path: { id }, body: { base_url: baseUrl } }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["catalog-detail", "connectors", id] });
+      runTest();
+    },
+    onError: (failure) => reportFailure(t("connectorPage.dockerHostFailed"), failure),
+  });
   const [confirmingCommand, setConfirmingCommand] = useState(false);
   const canConfirmCommand = permissions.includes("connector:confirm_local_command");
   const commandLine = isMcp ? commandLineOf(record.config) : null;
@@ -279,9 +316,7 @@ export function ConnectorPage({
     if (strip.kind === "signInFailed" && failedSignIn !== null)
       return signInFailureLine(failedSignIn, t);
     if (strip.kind === "unreachable" && probe.data && !probe.data.ok)
-      return localProblemKey
-        ? t(localProblemKey)
-        : (probe.data.detail ?? t("connectors.probeFailed"));
+      return connectorProbeFailureLine(localProblemKey, t);
     if (strip.kind === "limited") return text(record, "health_reason");
     if (strip.kind === "expired")
       return (
@@ -316,6 +351,10 @@ export function ConnectorPage({
       );
     return null;
   })();
+  const dockerAlternative = dockerHostAlternative(
+    text(record, "base_url"),
+    probe.data && !probe.data.ok ? probe.data.detail : null,
+  );
   const stateLabel = t(
     strip.kind === "off" && notice === "signed_in_off"
       ? "connectorState.signedInOff"
@@ -572,6 +611,17 @@ export function ConnectorPage({
                   {" · "}
                   <span data-testid="connector-probe-result">{stripLine}</span>
                 </>
+              ) : null}
+              {dockerAlternative && canWrite ? (
+                <Button
+                  variant="link"
+                  size="sm"
+                  pending={applyDockerHost.isPending}
+                  onClick={() => applyDockerHost.mutate(dockerAlternative)}
+                  data-testid="connector-use-docker-host"
+                >
+                  {t("connectorPage.dockerHostRetry")}
+                </Button>
               ) : null}
             </>
           ),

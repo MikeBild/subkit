@@ -47,8 +47,7 @@ export const createEn = {
   "create.connector.signIn.none": "None",
   "create.connector.signIn.current": "As before",
   "create.connector.address": "Address",
-  "create.connector.addressInvalid":
-    "Enter an address with https://. A local server such as localhost also works with http://.",
+  "create.connector.addressInvalid": "Enter an address with http:// or https://.",
   "create.connector.secret": "Access key",
   "create.connector.created": "{name} added",
   "create.connector.taken": "A connector with this name already exists.",
@@ -211,8 +210,7 @@ export const createDe: Record<keyof typeof createEn, string> = {
   "create.connector.signIn.none": "Ohne",
   "create.connector.signIn.current": "Wie bisher",
   "create.connector.address": "Adresse",
-  "create.connector.addressInvalid":
-    "Gib eine Adresse mit https:// ein. Ein lokaler Server wie localhost geht auch mit http://.",
+  "create.connector.addressInvalid": "Gib eine Adresse mit http:// oder https:// ein.",
   "create.connector.secret": "Zugangsschlüssel",
   "create.connector.created": "{name} angelegt",
   "create.connector.taken": "Einen Connector mit diesem Namen gibt es schon.",

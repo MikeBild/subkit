@@ -16,6 +16,7 @@ export interface AiProviderSetupValue {
   apiKey: string;
   presetId: string;
   label: string;
+  connectionId?: string;
 }
 
 export interface AiProviderSetupInitial {
@@ -25,6 +26,9 @@ export interface AiProviderSetupInitial {
   apiKey?: string;
   protocol?: AiConnectionKind;
   hasSavedKey?: boolean;
+  connectionId?: string;
+  label?: string;
+  modelReadOnly?: boolean;
 }
 
 const COMMON = ["anthropic", "openai", "gemini", "other-openai"];
@@ -85,6 +89,7 @@ export function AiProviderSetup({
   forceModel = false,
   disabled = false,
   initial,
+  initialByPreset,
 }: {
   onSubmit(value: AiProviderSetupValue): Promise<void>;
   busy?: boolean;
@@ -98,6 +103,7 @@ export function AiProviderSetup({
   forceModel?: boolean;
   disabled?: boolean;
   initial?: AiProviderSetupInitial;
+  initialByPreset?: Readonly<Record<string, AiProviderSetupInitial>>;
 }) {
   const { locale } = useI18n();
   const copy = AI_PROVIDER_SETUP_COPY[locale];
@@ -144,9 +150,11 @@ export function AiProviderSetup({
   }, [selected]);
 
   if (selected) {
+    const selectedInitial =
+      initialByPreset?.[selected.id] ?? (selected.id === initial?.presetId ? initial : undefined);
     return (
       <ProviderForm
-        key={`${selected.id}/${initial?.model ?? ""}`}
+        key={`${selected.id}/${selectedInitial?.model ?? ""}`}
         preset={selected}
         copy={copy}
         busy={busy}
@@ -156,13 +164,16 @@ export function AiProviderSetup({
         modelChoices={modelChoices}
         forceModel={forceModel}
         disabled={disabled}
-        initialModel={selected.id === initial?.presetId ? (initial.model ?? "") : ""}
-        initialBaseUrl={selected.id === initial?.presetId ? initial.baseUrl : undefined}
-        initialApiKey={selected.id === initial?.presetId ? initial.apiKey : undefined}
-        initialProtocol={selected.id === initial?.presetId ? initial.protocol : undefined}
+        initialModel={selectedInitial?.model ?? ""}
+        initialBaseUrl={selectedInitial?.baseUrl}
+        initialApiKey={selectedInitial?.apiKey}
+        initialProtocol={selectedInitial?.protocol}
+        initialLabel={selectedInitial?.label}
+        initialConnectionId={selectedInitial?.connectionId}
+        modelReadOnly={selectedInitial?.modelReadOnly === true}
         allowedProtocols={allowedProtocols}
         requireApiKey={requireApiKey}
-        hasSavedKey={selected.id === initial?.presetId && initial.hasSavedKey === true}
+        hasSavedKey={selectedInitial?.hasSavedKey === true}
         onBack={returnToList}
         onSubmit={onSubmit}
       />
@@ -274,6 +285,9 @@ function ProviderForm({
   initialBaseUrl,
   initialApiKey,
   initialProtocol,
+  initialLabel,
+  initialConnectionId,
+  modelReadOnly,
   allowedProtocols,
   requireApiKey,
   hasSavedKey,
@@ -293,6 +307,9 @@ function ProviderForm({
   initialBaseUrl?: string;
   initialApiKey?: string;
   initialProtocol?: AiConnectionKind;
+  initialLabel?: string;
+  initialConnectionId?: string;
+  modelReadOnly: boolean;
   allowedProtocols?: readonly AiConnectionKind[];
   requireApiKey: boolean;
   hasSavedKey: boolean;
@@ -302,7 +319,7 @@ function ProviderForm({
   const [protocol, setProtocol] = useState<AiConnectionKind>(initialProtocol ?? preset.kind);
   const [model, setModel] = useState(initialModel);
   const [manualModel, setManualModel] = useState(false);
-  const title = presetName(preset, copy);
+  const title = initialLabel ?? presetName(preset, copy);
   const custom = ownServer(preset);
   const protocols = allowedProtocols ?? PROTOCOLS;
   const editableUrl = needsEditableUrl(preset);
@@ -329,6 +346,7 @@ function ProviderForm({
       model,
       apiKey: String(form.get("apiKey") ?? ""),
       label: title,
+      ...(initialConnectionId ? { connectionId: initialConnectionId } : {}),
     });
   }
   return (
@@ -387,7 +405,18 @@ function ProviderForm({
         ) : (
           <input name="baseUrl" type="hidden" value={preset.defaultBaseUrl ?? ""} readOnly />
         )}
-        {showModel ? (
+        {showModel && modelReadOnly ? (
+          <label htmlFor="ai-provider-model" className="grid gap-1.5 text-sm font-medium">
+            {copy.model}
+            <Input
+              id="ai-provider-model"
+              data-testid="ai-provider-model"
+              name="model"
+              value={model}
+              readOnly
+            />
+          </label>
+        ) : showModel ? (
           <label htmlFor="ai-provider-model" className="grid gap-1.5 text-sm font-medium">
             {copy.model}
             {modelRequired ? null : (

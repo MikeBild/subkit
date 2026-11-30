@@ -1,7 +1,5 @@
 import type { TranslationKey } from "@/lib/i18n";
 
-export type AddressTarget = "web" | "mcp";
-
 const HOST_GATEWAYS = new Set(["host.docker.internal", "gateway.docker.internal"]);
 
 function parsed(address: string): URL | null {
@@ -28,6 +26,7 @@ export function isLocalHost(hostname: string): boolean {
   if (host === "localhost" || host.endsWith(".localhost")) return true;
   if (host === "[::1]" || host === "::1") return true;
   if (HOST_GATEWAYS.has(host)) return true;
+  if (host.length > 0 && host !== "0" && !host.includes(".") && !host.includes(":")) return true;
   return isLoopbackIpv4(host);
 }
 
@@ -41,11 +40,10 @@ export function isLocalHttpsAddress(address: string): boolean {
   return url !== null && url.protocol === "https:" && isLocalHost(url.hostname);
 }
 
-export function addressProblem(address: string, target: AddressTarget): TranslationKey | null {
+export function addressProblem(address: string): TranslationKey | null {
   const url = parsed(address);
   if (!url) return "create.connector.addressInvalid";
-  if (isLocalHost(url.hostname)) return null;
-  if (url.protocol !== "https:") return "create.connector.addressInvalid";
-  if (target === "web" && !url.hostname.includes(".")) return "create.connector.addressInvalid";
+  if (url.hostname === "0.0.0.0" || url.hostname === "[::]")
+    return "create.connector.addressInvalid";
   return null;
 }

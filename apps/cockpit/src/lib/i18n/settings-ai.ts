@@ -1,4 +1,6 @@
 export const settingsAiEn = {
+  "settings.ai.connections.existing": "Saved connections",
+  "settings.ai.runtime.options": "Runtime options",
   "settings.ai.provider.question": "Which AI provider do you use?",
   "settings.ai.provider.help":
     "The provider supplies the AI. It bills you for the use, not SubKit.",
@@ -98,6 +100,8 @@ export const settingsAiEn = {
 } as const;
 
 export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
+  "settings.ai.connections.existing": "Gespeicherte Verbindungen",
+  "settings.ai.runtime.options": "Laufzeitoptionen",
   "settings.ai.provider.question": "Welchen KI-Anbieter nutzt du?",
   "settings.ai.provider.help":
     "Der Anbieter liefert die KI. Er stellt dir die Nutzung in Rechnung, nicht SubKit.",

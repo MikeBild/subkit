@@ -32,11 +32,15 @@ import {
 import { useLocalSetup } from "./use-local-setup.ts";
 
 const STEP_ICON = [Folder, User, KeyRound, Cpu] as const;
-const PHASE_ICON = { database: Database, engine: Cpu, workspace: Building2 } as const;
+const PHASE_ICON = {
+  database: Database,
+  engine: Cpu,
+  workspace: Building2,
+} as const;
 const PROVIDERS = [
   ["anthropic", "Anthropic"],
   ["openai", "OpenAI"],
-  ["gemini", "Google"],
+  ["gemini", "Google Gemini"],
 ] as const;
 
 export function LocalSetup() {
@@ -205,7 +209,10 @@ export function LocalSetup() {
                     id="local-login"
                     checked={main?.settings.launchAtLogin ?? false}
                     onCheckedChange={(checked) =>
-                      dispatch({ type: "ChangeSettings", patch: { launchAtLogin: checked } })
+                      dispatch({
+                        type: "ChangeSettings",
+                        patch: { launchAtLogin: checked },
+                      })
                     }
                   />
                 </SettingsRow>
@@ -237,7 +244,10 @@ export function LocalSetup() {
                     ),
                     onClick: copy.remedy === "folder" && !s.starting ? a.back : a.retry,
                   }}
-                  secondary={{ label: t("report.copy"), onClick: a.copyDiagnostics }}
+                  secondary={{
+                    label: t("report.copy"),
+                    onClick: a.copyDiagnostics,
+                  }}
                   actions={
                     <Button
                       type="button"

@@ -177,7 +177,7 @@ export const copy: Record<"de" | "en", Copy> = {
     attemptUncertain:
       "Der vorige Speicherversuch ist unklar. Prüfe den Entwurf und starte einen neuen Versuch.",
     permissionDenied: "Erlaube den Zugriff auf diese Engine, um die Verbindung zu speichern.",
-    invalidEngine: "Nutze HTTPS oder HTTP auf localhost.",
+    invalidEngine: "Nutze eine HTTP- oder HTTPS-Adresse.",
     keyRequired: "Gib einen API-Schlüssel für die neue Engine ein.",
     savedConnection: "Einstellungen gespeichert. Verbindung noch nicht geprüft.",
     keyCleared: "Du bist abgemeldet.",
@@ -292,7 +292,7 @@ export const copy: Record<"de" | "en", Copy> = {
     attemptUncertain:
       "The previous save may be incomplete. Review the draft and start a new save attempt.",
     permissionDenied: "Allow access to this engine to save the connection.",
-    invalidEngine: "Use an HTTPS address or HTTP on localhost.",
+    invalidEngine: "Use an HTTP or HTTPS address.",
     keyRequired: "Enter an API key for the new engine.",
     savedConnection: "Settings saved. Connection has not been checked yet.",
     keyCleared: "You are signed out.",

@@ -37,10 +37,10 @@ function draftStorage(initial: Record<string, unknown> = {}) {
   };
 }
 
-test("engine URLs permit HTTPS and local HTTP only", () => {
+test("engine URLs permit HTTP and HTTPS", () => {
   expect(normalizeEngineUrl("https://engine.example/api/")).toBe("https://engine.example/api");
   expect(normalizeEngineUrl("http://localhost:3000")).toBe("http://localhost:3000");
-  expect(() => normalizeEngineUrl("http://engine.example")).toThrow();
+  expect(normalizeEngineUrl("http://engine.example")).toBe("http://engine.example");
   expect(() => normalizeEngineUrl("https://key@engine.example")).toThrow();
   expect(() => normalizeEngineUrl("https://engine.example/?key=value")).toThrow();
 });
@@ -176,7 +176,7 @@ test("install configuration accepts a valid address only", () => {
   expect(parseInstallConfig({ engine_url: "https://engine.example" })).toBe(
     "https://engine.example",
   );
-  expect(parseInstallConfig({ engine_url: "http://engine.example" })).toBeUndefined();
+  expect(parseInstallConfig({ engine_url: "http://engine.example" })).toBe("http://engine.example");
   expect(parseInstallConfig({})).toBeUndefined();
   expect(parseInstallConfig({ engine_url: null })).toBeUndefined();
 });

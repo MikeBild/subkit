@@ -133,7 +133,10 @@ export const connectorEn = {
   "connectors.healthState.retiring": "Retirement announced",
   "connectors.healthState.needsReauth": "Credentials rejected",
   "connectors.healthState.needsAttention": "Needs attention",
-  "connectors.probeFailed": "The connection could not be reached.",
+  "connectors.probeFailed":
+    "The connection could not be reached. Check the address and network, then try again.",
+  "connectorPage.dockerHostRetry": "Use Docker host and test again",
+  "connectorPage.dockerHostFailed": "The Docker host address could not be applied.",
   "connectorEdit.secretHelp": "Stored secrets are never shown; a new value replaces the old one.",
   "connectorEdit.title": "Edit {name}",
   "connectorEdit.secret": "Replace credentials",
@@ -162,7 +165,7 @@ export const connectorEn = {
   "connectorStrip.state.unreachable": "Not reachable",
   "connectorStrip.state.unverified": "Connected · sign-in not verified",
   "connectorStrip.line.unverified":
-    "The root address requires sign-in, so the credential was not checked. Set config.probe_endpoint to a cheap read that needs sign-in.",
+    "The address requires sign-in, so the credentials were not checked. Choose a read-only test address that requires sign-in in the connection settings.",
   "connectorStrip.state.incomplete": "Credentials incomplete",
   "connectorStrip.state.tested": "Connection tested",
   "connectorStrip.state.ready": "Ready",
@@ -483,7 +486,10 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectors.healthState.retiring": "Abschaltung angekündigt",
   "connectors.healthState.needsReauth": "Zugangsdaten abgelehnt",
   "connectors.healthState.needsAttention": "Braucht Aufmerksamkeit",
-  "connectors.probeFailed": "Die Verbindung war nicht erreichbar.",
+  "connectors.probeFailed":
+    "Die Verbindung war nicht erreichbar. Prüfe Adresse und Netzwerk und versuche es dann erneut.",
+  "connectorPage.dockerHostRetry": "Docker-Host übernehmen und erneut testen",
+  "connectorPage.dockerHostFailed": "Die Docker-Host-Adresse konnte nicht übernommen werden.",
   "connectorEdit.secretHelp":
     "Gespeicherte Geheimnisse werden nie angezeigt; ein neuer Wert ersetzt den alten.",
   "connectorEdit.title": "{name} bearbeiten",
@@ -513,7 +519,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorStrip.state.unreachable": "Nicht erreichbar",
   "connectorStrip.state.unverified": "Verbunden · Anmeldung nicht geprüft",
   "connectorStrip.line.unverified":
-    "Die Startadresse verlangt eine Anmeldung, daher wurden die Zugangsdaten nicht geprüft. Trag in config.probe_endpoint einen günstigen Lesepfad mit Anmeldung ein.",
+    "Die Adresse verlangt eine Anmeldung, daher wurden die Zugangsdaten nicht geprüft. Wähle in den Verbindungseinstellungen eine schreibgeschützte Testadresse, die eine Anmeldung verlangt.",
   "connectorStrip.state.incomplete": "Zugangsdaten unvollständig",
   "connectorStrip.state.tested": "Verbindung geprüft",
   "connectorStrip.state.ready": "Bereit",

@@ -25,6 +25,16 @@ import {
 import { translate } from "@/lib/i18n";
 
 describe("the page's frame", () => {
+  test("shows one AI access picker before legacy runtime settings", () => {
+    const source = readFileSync(resolve(import.meta.dir, "settings.tsx"), "utf8");
+    const guided = source.slice(source.indexOf("function GuidedArea"));
+    expect(guided).toContain(
+      "{canManageConnections ? <AiConnectionSetup /> : <AiArea ctx={ctx} />}",
+    );
+    expect(guided).toContain('<details className="group">');
+    expect(guided).toContain('{t("settings.ai.runtime.options")}');
+  });
+
   test("the filter offers Alle and Geändert", () => {
     const html = render(<SettingsFilterToggle filter="changed" onChange={() => {}} />);
     expect(html).toContain('data-testid="settings-filter-all"');
@@ -121,7 +131,12 @@ describe("the sign-in provider editor", () => {
       reject_anonymous: true,
       clock_tolerance_s: 30,
     },
-    { protocol: "saml", id: "partner", label: "Partner", metadata_url: "https://idp.example.com" },
+    {
+      protocol: "saml",
+      id: "partner",
+      label: "Partner",
+      metadata_url: "https://idp.example.com",
+    },
   ];
   const raw = JSON.stringify(stored);
 
@@ -129,7 +144,10 @@ describe("the sign-in provider editor", () => {
     const providers = authProvidersFromDraft(raw, []);
     expect(providers).toHaveLength(stored.length);
     const apiKey = providers[0]!;
-    const edited = replaceAuthProvider(providers, 0, { ...apiKey, label: "Team key" });
+    const edited = replaceAuthProvider(providers, 0, {
+      ...apiKey,
+      label: "Team key",
+    });
     const expected = structuredClone(stored);
     expected[0]!.label = "Team key";
     expect(JSON.stringify(edited)).toBe(JSON.stringify(expected));
@@ -139,7 +157,10 @@ describe("the sign-in provider editor", () => {
   test("keeps the extra fields of an edited OIDC provider", () => {
     const providers = authProvidersFromDraft(raw, []);
     const oidc = providers[1]!;
-    const edited = replaceAuthProvider(providers, 1, { ...oidc, label: "Staff" });
+    const edited = replaceAuthProvider(providers, 1, {
+      ...oidc,
+      label: "Staff",
+    });
     expect(edited[1]).toEqual({ ...stored[1]!, label: "Staff" });
   });
 
@@ -215,9 +236,20 @@ describe("the guided settings pages", () => {
     }),
     leaf("llm.fallback_model", "", { kind: "string", default: "" }),
     leaf("llm.api_key", "", { kind: "string", sensitive: true, default: "" }),
-    leaf("llm.providers.openai.api_key", "***", { kind: "string", sensitive: true, default: "" }),
-    leaf("log.level", "info", { kind: "enum", scope: "global", default: "info" }),
-    leaf("connectors.mcp.tools_list_max_pages", 0, { kind: "number", default: 0 }),
+    leaf("llm.providers.openai.api_key", "***", {
+      kind: "string",
+      sensitive: true,
+      default: "",
+    }),
+    leaf("log.level", "info", {
+      kind: "enum",
+      scope: "global",
+      default: "info",
+    }),
+    leaf("connectors.mcp.tools_list_max_pages", 0, {
+      kind: "number",
+      default: 0,
+    }),
   ];
   const catalog = {
     currency: "USD",
@@ -265,6 +297,14 @@ describe("the guided settings pages", () => {
     expect(html).toContain('data-testid="settings-scope-toggle"');
     expect(visibleMarkup(html)).not.toMatch(/llm\.provider|llm\.model|\bTokens?\b(?!\))/);
     expect(filled(html)).toBe(0);
+  });
+
+  test("the legacy runtime options do not repeat the provider picker", () => {
+    const html = render(<AiArea ctx={ctx()} showProvider={false} />);
+    expect(html).not.toContain('data-testid="settings-ai-provider"');
+    expect(html).not.toContain('data-testid="settings-ai-providers"');
+    expect(html).toContain('data-testid="settings-ai-model-select"');
+    expect(html).toContain('data-testid="settings-ai-key"');
   });
 
   test("a reader without the right sees disabled controls and the stored key without replace", () => {

@@ -26,9 +26,6 @@ export function normalizeServerAddress(input: string): AddressResult {
     return { ok: false, problem: "invalid" };
   if (!url.hostname) return { ok: false, problem: "invalid" };
   if (url.username || url.password) return { ok: false, problem: "credentials" };
-  if (url.protocol === "http:" && !isLoopbackHost(url.hostname)) {
-    return { ok: false, problem: "insecure" };
-  }
   return { ok: true, origin: url.origin };
 }
 
@@ -59,8 +56,7 @@ export function isExternallyOpenable(raw: string): boolean {
   const url = parse(raw);
   if (!url) return false;
   if (url.protocol === "mailto:") return true;
-  if (url.protocol === "https:") return true;
-  return url.protocol === "http:" && isLoopbackHost(url.hostname);
+  return url.protocol === "https:" || url.protocol === "http:";
 }
 
 export type NavigationDecision = "allow" | "external" | "deny";

@@ -6,7 +6,7 @@ import {
   readStepDefinition,
   type StepKindSource,
 } from "@/features/workflows/model/workflow-steps";
-import { type AddressTarget, addressProblem } from "@/lib/connector-address";
+import { addressProblem } from "@/lib/connector-address";
 import type { TranslationKey } from "@/lib/i18n";
 import { templateIdentity } from "@/lib/service-icons";
 
@@ -381,7 +381,7 @@ export function solutionAddressProblem(
   addresses: Readonly<Record<string, string>>,
 ): TranslationKey | null {
   return needed.every(
-    (connector) => addressProblem(addresses[connector.placeholder] ?? "", "web") === null,
+    (connector) => addressProblem(addresses[connector.placeholder] ?? "") === null,
   )
     ? null
     : "create.connector.addressInvalid";
@@ -464,14 +464,13 @@ export function templateConnectorBody(
 export function templateConnectProblem(p: {
   signIn: TemplateSignIn;
   needsAddress: boolean;
-  target?: AddressTarget;
   address: string;
   secret: string;
   header: string | null;
   callbackUrl: string | null;
 }): TranslationKey | null {
   if (p.needsAddress) {
-    const problem = addressProblem(p.address, p.target ?? "web");
+    const problem = addressProblem(p.address);
     if (problem) return problem;
   }
   if (p.signIn === "key" && !p.secret.trim()) return "create.connector.secretMissing";
