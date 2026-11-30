@@ -6,6 +6,7 @@ import {
   cockpitInstallations,
   cockpitPushKeys,
   cockpitPushSubscriptions,
+  externalApprovalPolicies,
   hostedTenantUsage,
   sessions,
   tenantBranding,
@@ -186,6 +187,10 @@ test("erases app icons and encrypted push storage for exactly the requested tena
 test("expired owned tenant erases online content and objects while retaining ownership", async () => {
   const { owned, objects } = await fixture("erase-owner", true, true);
   const foreign = await fixture("erase-foreign", false);
+  await ctx.db.insert(externalApprovalPolicies).values([
+    { tenant_id: owned.tenant.id, revision: 1 },
+    { tenant_id: foreign.owned.tenant.id, revision: 2 },
+  ]);
   await objects.put(`${foreign.owned.tenant.id}/untouched`, Buffer.from("foreign"));
   expect(await eraseExpiredTenant(owned.tenant.id, { queue: queue(), objects }, ctx.db)).toEqual({
     status: "completed",
@@ -193,6 +198,14 @@ test("expired owned tenant erases online content and objects while retaining own
   expect(await objects.list(`${owned.tenant.id}/`)).toHaveLength(0);
   expect(await objects.list(`offload/${owned.tenant.id}/`)).toHaveLength(0);
   expect(await objects.exists(`${foreign.owned.tenant.id}/untouched`)).toBe(true);
+  const policies = await ctx.db
+    .select({
+      tenant_id: externalApprovalPolicies.tenant_id,
+      revision: externalApprovalPolicies.revision,
+    })
+    .from(externalApprovalPolicies);
+  expect(policies.filter((policy) => policy.tenant_id === owned.tenant.id)).toHaveLength(0);
+  expect(policies).toContainEqual({ tenant_id: foreign.owned.tenant.id, revision: 2 });
   expect(
     await ctx.db.select().from(users).where(eq(users.tenant_id, owned.tenant.id)),
   ).toHaveLength(0);

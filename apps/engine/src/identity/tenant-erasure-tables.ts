@@ -61,6 +61,7 @@ export const ERASED_TENANT_TABLES = [
   "execution_fixtures",
   "execution_steps",
   "executions",
+  "external_approval_policies",
   "external_call_metering",
   "file_versions",
   "file_links",

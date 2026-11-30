@@ -5,6 +5,7 @@ import { setMcpToolConfirmation } from "../../../connectors/mcp-tool-trust.ts";
 import { closeDb, type Db } from "../../../db/client.ts";
 import {
   auditLog,
+  connectors,
   conversations,
   externalApprovalPolicies,
   users,
@@ -189,10 +190,15 @@ describe("external MCP tool — operator trust", () => {
     const action = { area: "mcp" as const, connector_id, operation: "search_items" };
     const runTrusted = async () =>
       (await (await palette())("mcp_examplemcp__search_items")({ q: "x" })).data;
+    const [connector] = await ctx.db
+      .select({ created_at: connectors.created_at })
+      .from(connectors)
+      .where(and(eq(connectors.tenant_id, tenant_id), eq(connectors.id, connector_id)));
+    if (!connector) throw new Error("Missing MCP connector fixture");
     await ctx.db.insert(table).values({
       tenant_id,
       revision: 1,
-      legacy_before: new Date(),
+      legacy_before: connector.created_at,
       rules: [{ ...action, mode: "ask" }],
     });
     try {
