@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { DriverEnum } from "../connectors/types.ts";
 import { connectors, externalApprovalPolicies, tenants } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
+import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
 import {
   driverOperations,
   effectiveRule,
@@ -85,7 +86,7 @@ test("every driver inherits its own workspace default, supports an exception and
     .values({ slug: "driver-other", display_name: "Other" })
     .returning();
   if (!tenant || !other) throw new Error("missing tenant");
-  const owner = { tenant_id: tenant.id, user_id: crypto.randomUUID() };
+  const owner = { tenant_id: tenant.id, user_id: createDeterministicUuidFactory(4537)() };
   expect(await storedAskBeforeWriting(db, owner)).toBe(true);
   await db.insert(externalApprovalPolicies).values({
     tenant_id: tenant.id,

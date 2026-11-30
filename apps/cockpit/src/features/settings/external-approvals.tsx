@@ -150,7 +150,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
               return (
                 <details key={c.id} open={term ? true : undefined} className="pl-3">
                   <summary className="cursor-pointer py-2 text-sm font-medium">
-                    {c.name} · {c.environment}
+                    {c.name} · {t(`apps.environment.${c.environment}`)}
                   </summary>
                   {view.legacy.some((r) => r.id === c.id) && (
                     <label className="flex items-center gap-2 text-sm">
@@ -271,8 +271,8 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
                   {r.kind === "task"
                     ? t("workspace.approvals.task")
                     : r.kind === "workflow"
-                      ? "Workflow"
-                      : "Connector"}
+                      ? t("scope.workflow")
+                      : t("scope.connector")}
                 </label>
               ))}
             </fieldset>
