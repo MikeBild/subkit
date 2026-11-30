@@ -81,7 +81,7 @@ describe("a person's choice to be asked before every write", () => {
     ).toEqual({ mode: "confirm_before_execution", rule: "ask_before_writing" });
   });
 
-  test("a person who did not choose it is not asked more often in a task run", async () => {
+  test("a task inherits the tenant default unless the person explicitly chooses otherwise", async () => {
     for (const stored of [false, null]) {
       const f = await person(stored);
       expect(
@@ -89,7 +89,7 @@ describe("a person's choice to be asked before every write", () => {
           tenant_id: f.tenant_id,
           principal: inTaskRun(f.principal),
         }),
-      ).toBe(false);
+      ).toBe(stored ?? true);
     }
   });
 

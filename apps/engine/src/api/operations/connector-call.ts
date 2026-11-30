@@ -49,7 +49,7 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
         tool: "call_connector",
         surface: "mcp",
         via: "api",
-        reason: "workspace_external_rule",
+        reason: policy.mode === "ask" ? policy.reason : "ask_before_writing",
         execution_mode: null,
         args: { ...args, connector_id: body.id },
       });

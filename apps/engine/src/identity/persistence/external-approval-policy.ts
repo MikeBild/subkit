@@ -177,12 +177,16 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
         ? operation !== "read"
         : area === "mcp" || (call.write ?? !["GET", "HEAD", "LIST"].includes(call.method ?? "GET"));
   const implicitAsk = write && direct;
-  const mode =
-    effectiveRule(policy.rules, { area, connector_id: call.connector_id, operation }) ??
-    (implicitAsk ? "ask" : null);
+  const configured = effectiveRule(policy.rules, {
+    area,
+    connector_id: call.connector_id,
+    operation,
+  });
+  const mode = configured ?? (implicitAsk ? "ask" : null);
   return mode
     ? {
         mode,
+        reason: configured ? ("workspace_external_rule" as const) : ("write_gate" as const),
         area,
         write,
         revision: policy.revision,

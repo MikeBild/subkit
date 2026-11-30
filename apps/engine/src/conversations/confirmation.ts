@@ -427,7 +427,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         decision = {
           kind: "needs_confirm",
           mode: "confirm_before_execution",
-          rule: personalAsk ? "ask_before_writing" : "workspace_external_rule",
+          rule: personalAsk ? "ask_before_writing" : workspaceRule.reason,
         };
       } else {
         decision = {
