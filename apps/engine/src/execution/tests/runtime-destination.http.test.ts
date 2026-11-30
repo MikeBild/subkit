@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { getConfig, setConfigKey } from "../../config/loader.ts";
+import { seedConnector } from "../../test-helpers/seed.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { runExecution } from "../engine.ts";
 import {
   createEngineCtx,
@@ -68,4 +71,39 @@ describe("a runtime url under an allowed host list (#859)", () => {
     expect(error.code).toBe("request_destination_unbounded");
     expect(hits).toEqual([]);
   });
+});
+
+test("a workflow sends its HTTP request to the configured local connector in strict mode", async () => {
+  await ensureTestConfig();
+  const mode = getConfig().egress.mode;
+  await setConfigKey("egress.mode", "strict", { force: true });
+  try {
+    const connector = await seedConnector(ctx.testDb.db, {
+      tenant_id: ctx.tenantId,
+      base_url: mock.baseUrl,
+    });
+    const workflow = await createWorkflowRow(ctx, {
+      name: "Fetch local health",
+      steps: [
+        {
+          id: "health",
+          kind: "request",
+          connector_id: connector.id,
+          method: "GET",
+          path: "/health",
+        },
+      ],
+    });
+    hits.length = 0;
+    const result = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id: workflow.workflow_id },
+      input: {},
+    });
+    expect(result.status).toBe("succeeded");
+    expect(hits).toEqual(["/health"]);
+  } finally {
+    await setConfigKey("egress.mode", mode, { force: true });
+  }
 });

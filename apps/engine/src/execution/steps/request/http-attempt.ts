@@ -10,6 +10,7 @@ import {
   connectorHealthHint,
   parseDeprecation,
 } from "../../../connectors/health.ts";
+import type { LocalMcpScope } from "../../../connectors/index.ts";
 import type { Db } from "../../../db/client.ts";
 import { logger } from "../../../logging/index.ts";
 import { recordRequestRetry } from "../../../observability/instrumentation.ts";
@@ -40,6 +41,7 @@ async function fetchOnce(
   signal: AbortSignal,
   tenant_id: string,
   db: Db,
+  localScope?: LocalMcpScope,
   multipartBody?: FormData,
   captureBinary?: boolean,
   beforeDispatch?: (request: MaterializedRequest) => Promise<RequestDispatchPolicy | undefined>,
@@ -57,6 +59,7 @@ async function fetchOnce(
   }
   const execution = await executePlannedHttpRequest({
     exec: db,
+    ...(localScope ? { local_scope: localScope } : {}),
     tenant_id,
     method,
     url: parsedUrl,
@@ -102,6 +105,7 @@ export interface DoOnePageParams {
   signed_jwt?: Parameters<typeof executePlannedHttpRequest>[0]["signed_jwt"];
   sigv4?: Parameters<typeof executePlannedHttpRequest>[0]["sigv4"];
   db: Db;
+  local_scope?: LocalMcpScope;
   before_dispatch?: (request: MaterializedRequest) => Promise<RequestDispatchPolicy | undefined>;
   url: string;
   method: string;
@@ -208,6 +212,7 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
         p.signal,
         p.tenant_id,
         p.db,
+        p.local_scope,
         p.multipartBody,
         p.capture_binary,
         p.before_dispatch,

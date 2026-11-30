@@ -3,6 +3,7 @@ import {
   clearConnectorHealthOnSuccess,
   flagConnectorContractFailure,
 } from "../../../../connectors/health-state.ts";
+import { connectorLocalScope } from "../../../../connectors/index.ts";
 import { clearReauthIfProved } from "../../../../connectors/reauth.ts";
 import { logger } from "../../../../logging/index.ts";
 import { recordSuccessShape } from "../../../../schema-versions/index.ts";
@@ -75,8 +76,11 @@ export function attemptParams(
   page: { url: string; body: unknown; idempotency_page: number },
 ): DoOnePageParams {
   const { d } = x;
+  const connector = d.state.activeConnector;
+  const localScope = connector && connectorLocalScope(connector);
   return {
     ...d.rate_limit,
+    ...(localScope ? { local_scope: localScope } : {}),
     clock: d.clock,
     db: d.p.ctx.db,
     before_dispatch: x.before_dispatch,
