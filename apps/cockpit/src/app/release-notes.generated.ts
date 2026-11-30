@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "8c63fea4ae01efc12e39cea873cf20abcd0ce993",
+  "source": "75b1f064d8414008647365e22b0bc98404c2fc1e",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2511,15 +2511,29 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Sign in with an account from the English or German sign-in page using provider-neutral labels.",
         "Cockpit push and event-stream checks now cover quiet hours and the first minute of delivery. Pull requests retain the original failure when a test passes on retry."
       ]
+    },
+    {
+      "version": "v14.1.1",
+      "notes": [
+        "reach a configured AI proxy on its own service port",
+        "test the requested service and report what the active model can do",
+        "unify AI provider setup and service address settings",
+        "explain chat actions using their recorded state and purpose",
+        "reach configured local services from HTTP workflow steps"
+      ],
+      "highlights": [
+        "Choose an AI provider in one place in the web settings and see which connection your chat uses.",
+        "Ask which model answered and get its name. Older connection tests that skipped the tool check no longer disable tools by default.",
+        "Test a service from chat using the address you supplied, including its port, path, and query.",
+        "Connect a self-hosted workspace to neighboring Docker services over HTTP or HTTPS, including services on custom ports.",
+        "Use the saved service address when running HTTP workflows, discovering connector capabilities, and delivering webhooks."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "test the requested service and report what the active model can do",
-      "unify AI provider setup and service address settings",
-      "explain chat actions using their recorded state and purpose",
-      "reach configured local services from HTTP workflow steps"
+      "update document processing, MCP clients, and desktop runtime"
     ],
     "highlights": null
   },
@@ -2689,6 +2703,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Test a service from chat using the address you supplied, including its port, path, and query.",
       "Connect a self-hosted workspace to neighboring Docker services over HTTP or HTTPS, including services on custom ports.",
       "Use the saved service address when running HTTP workflows, discovering connector capabilities, and delivering webhooks."
+    ],
+    "14.2.0": [
+      "Connect an MCP client using the July 2026 protocol, or keep using an existing session-based client.",
+      "Read tables from ruled PDFs while keeping ordinary multi-column text out of table cells.",
+      "Search indexed documents on your own machine with the updated offline embedding runtime.",
+      "See stacked usage totals in the Cockpit and load documentation only when you open it.",
+      "Keep model calls connected to their original request in traces after changing exporter settings.",
+      "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows."
     ]
   }
 };
