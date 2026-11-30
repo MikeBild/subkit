@@ -114,10 +114,8 @@ export function fetchAiConnection(
   transport?: AiRuntimeConnection["transport"],
 ) {
   const config = getConfig();
-  const local =
-    !config.auth.hosted.enabled && config.connectors.local_servers !== "deny"
-      ? ownTargetScope(url)
-      : undefined;
+  const localAllowed = !config.auth.hosted.enabled && config.connectors.local_servers !== "deny";
+  const local = localAllowed ? ownTargetScope(url) : undefined;
   const tls =
     transport?.ca || transport?.cert || transport?.key
       ? {
@@ -128,11 +126,17 @@ export function fetchAiConnection(
       : undefined;
   if (tls && url.protocol !== "https:") throw new Error("AI transport credentials require HTTPS");
   const proxy = transport?.proxy_url ?? readEnv("HTTPS_PROXY") ?? readEnv("https_proxy");
+  const proxyScope = localAllowed && proxy ? ownTargetScope(new URL(proxy)) : undefined;
   return fetchWithEgressGuard(
     url,
     { ...init, redirect: "error" },
     { mode: "strict", tenant_id: tenantId, exec: db, ...(local ? { local_mcp: local } : {}) },
-    { fetchImpl, ...(tls ? { tls } : {}), ...(proxy ? { proxy_url: proxy } : {}) },
+    {
+      fetchImpl,
+      ...(tls ? { tls } : {}),
+      ...(proxy ? { proxy_url: proxy } : {}),
+      ...(proxyScope ? { proxy_scope: proxyScope } : {}),
+    },
   );
 }
 

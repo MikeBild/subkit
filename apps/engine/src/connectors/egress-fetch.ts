@@ -6,7 +6,7 @@ import {
   resolveEgressGuardMode,
   resolveTenantEgressContext,
 } from "./egress-guard.ts";
-import { localTlsOptions } from "./local-egress.ts";
+import { type LocalMcpScope, localTlsOptions } from "./local-egress.ts";
 import { fetchPinnedOrigin } from "./pinned-fetch.ts";
 
 function withLocalTls(target: URL, init: RequestInit, context: EgressGuardContext): RequestInit {
@@ -40,6 +40,7 @@ export async function fetchWithEgressGuard(
     lookupImpl?: EgressLookup;
     tls?: { ca?: string; cert?: string; key?: string };
     proxy_url?: string;
+    proxy_scope?: LocalMcpScope;
   },
 ): Promise<Response> {
   context = await resolveTenantEgressContext(context);
@@ -52,7 +53,12 @@ export async function fetchWithEgressGuard(
     const proxy = new URL(dependencies.proxy_url);
     if (!["http:", "https:"].includes(proxy.protocol) || proxy.username || proxy.password)
       throw new EgressBlockedError("proxy_invalid", proxy.hostname);
-    const proxyAddresses = await resolveAllowedEgressAddresses(proxy, context, dependencies);
+    const proxyContext = await resolveTenantEgressContext({
+      mode: "strict",
+      ...(context.tenant_id ? { tenant_id: context.tenant_id, exec: context.exec } : {}),
+      ...(dependencies.proxy_scope ? { local_mcp: dependencies.proxy_scope } : {}),
+    });
+    const proxyAddresses = await resolveAllowedEgressAddresses(proxy, proxyContext, dependencies);
     const peer = proxyAddresses.find((candidate) => candidate.family === 4) ?? proxyAddresses[0];
     if (!peer) throw new EgressBlockedError("dns_resolution_failed", proxy.hostname);
     proxy.hostname = peer.family === 6 ? `[${peer.address}]` : peer.address;
