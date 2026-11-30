@@ -462,6 +462,7 @@ async function dispatchRequestStep(
     connection_authority: credential.connection_authority ?? null,
   });
   const beforeDispatch = async (
+    path: string | undefined,
     credential: CredentialSnapshot = state.credentialSnapshot,
     request?: MaterializedRequest,
   ) => {
@@ -485,7 +486,8 @@ async function dispatchRequestStep(
           );
       const policy = await p.ctx.before_external_request?.({
         ...authoritySnapshot(credential),
-        driver_operation: requestApprovalOperation(p.step).driver_operation,
+        driver_operation: requestApprovalOperation(p.step, path).driver_operation,
+        request_method: p.step.method ?? "GET",
         external_connector_id: state.activeConnector?.id ?? null,
         ...(documentedRead ? { requires_review: false } : {}),
         ...(request ? { request } : {}),
@@ -643,7 +645,8 @@ async function dispatchRequestStep(
       own_credentials: ownCredentials,
       own_connector: ownConnector,
       authority_snapshot: authoritySnapshot,
-      before_dispatch: beforeDispatch,
+      before_dispatch: (credential, request) =>
+        beforeDispatch(parts.path ?? undefined, credential, request),
       persist_credential_use: persistCredentialUse,
       record_effect: recordEffect,
     };

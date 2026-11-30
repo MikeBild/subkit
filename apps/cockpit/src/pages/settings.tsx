@@ -40,6 +40,7 @@ import {
   DevicesArea,
   ENGINE_AREA_IDS,
   type EngineAreaId,
+  ExternalApprovals,
   engineSettingsAccess,
   HelpArea,
   isPersonalArea,
@@ -113,7 +114,6 @@ import {
   workspaceAiEditable,
   workspaceAiStatus,
 } from "@/features/settings";
-import { ExternalApprovals } from "@/features/settings/external-approvals";
 import { SpendSettings } from "@/features/usage";
 import { VaultArea } from "@/features/vault";
 import { PreparedChanges } from "@/features/workflows";

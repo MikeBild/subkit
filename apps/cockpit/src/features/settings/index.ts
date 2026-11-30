@@ -42,6 +42,7 @@ export {
   desktopSettingsBridgeOf,
   parseDesktopSettings,
 } from "./desktop-settings-model";
+export { ExternalApprovals } from "./external-approvals";
 export { useModelCatalog } from "./hooks/use-model-catalog";
 export { useTelegramChannelStatus } from "./hooks/use-telegram-channel";
 export {

@@ -377,6 +377,7 @@ function withoutDispatchEffect({
   dispatch_effect: _effect,
   external_connector_id: _actualConnector,
   driver_operation: _operation,
+  request_method: _method,
   ...snapshot
 }: ExternalRequestAdmission): RequestAuthoritySnapshot {
   return snapshot;
@@ -412,13 +413,15 @@ export async function assertExecutionAuthorityCurrent(
       execution_id,
       mcpDispatch === undefined ? snapshot : undefined,
     );
-  if (snapshot && (snapshot.request || mcpDispatch || admission?.driver_operation)) {
+  if (
+    snapshot &&
+    (snapshot.request || mcpDispatch || admission?.driver_operation || admission?.request_method)
+  ) {
     const mcp = mcpDispatchSchema.safeParse(mcpDispatch);
     const source = execution.authorization_context?.source;
     const rule = await resolveExternalPolicy(db, tenant_id, {
-      ...(admission?.driver_operation
-        ? { driver_operation: admission.driver_operation, method: admission.driver_operation }
-        : {}),
+      ...(admission?.driver_operation && { driver_operation: admission.driver_operation }),
+      ...(admission?.request_method && { method: admission.request_method }),
       connector_id: admission?.external_connector_id ?? snapshot.connector_id ?? null,
       workflow_id: execution.workflow_id,
       task_id: source?.kind === "task_run" ? source.task_id : null,

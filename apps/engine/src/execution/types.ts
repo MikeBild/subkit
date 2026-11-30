@@ -23,6 +23,7 @@ export type { ExecutionStatus, StepStatus } from "./core/status.ts";
 
 export type ExternalRequestAdmission = RequestAuthoritySnapshot & {
   driver_operation?: string;
+  request_method?: string;
   external_connector_id?: string | null;
   dispatch_effect?: "read" | "write";
 };
