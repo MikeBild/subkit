@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "7ea123f081de60e12c6817d60641eb9041d607b6",
+  "source": "4c035ada3acf675aa3de3b2d9c38f04eeb275537",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2542,24 +2542,32 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Keep model calls connected to their original request in traces after changing exporter settings.",
         "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows."
       ]
+    },
+    {
+      "version": "v14.2.2",
+      "notes": [
+        "migrate self-hosted PostgreSQL 18 data into a separate PostgreSQL 19 volume",
+        "restore private object-store access on self-hosted upgrades"
+      ],
+      "highlights": [
+        "Connect an MCP client using the July 2026 protocol, or keep using an existing session-based client.",
+        "Read tables from ruled PDFs while keeping ordinary multi-column text out of table cells.",
+        "Search indexed documents on your own machine with the updated offline embedding runtime.",
+        "See stacked usage totals in the Cockpit and load documentation only when you open it.",
+        "Keep model calls connected to their original request in traces after changing exporter settings.",
+        "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows.",
+        "Start and restart self-hosted object storage with private credentials on new and existing volumes.",
+        "Upgrade a self-hosted PostgreSQL 18 database to PostgreSQL 19 with a private backup and a separate data volume."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.2.2",
+    "version": null,
     "notes": [
-      "migrate self-hosted PostgreSQL 18 data into a separate PostgreSQL 19 volume",
-      "restore private object-store access on self-hosted upgrades"
+      "review skill drafts and compare examples in the cockpit",
+      "create, preview and publish versioned team skills"
     ],
-    "highlights": [
-      "Connect an MCP client using the July 2026 protocol, or keep using an existing session-based client.",
-      "Read tables from ruled PDFs while keeping ordinary multi-column text out of table cells.",
-      "Search indexed documents on your own machine with the updated offline embedding runtime.",
-      "See stacked usage totals in the Cockpit and load documentation only when you open it.",
-      "Keep model calls connected to their original request in traces after changing exporter settings.",
-      "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows.",
-      "Start and restart self-hosted object storage with private credentials on new and existing volumes.",
-      "Upgrade a self-hosted PostgreSQL 18 database to PostgreSQL 19 with a private backup and a separate data volume."
-    ]
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -2745,6 +2753,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Run desktop browser tasks with the updated bundled browser runner on macOS and Windows.",
       "Start and restart self-hosted object storage with private credentials on new and existing volumes.",
       "Upgrade a self-hosted PostgreSQL 18 database to PostgreSQL 19 with a private backup and a separate data volume."
+    ],
+    "14.3.0": [
+      "Save a recurring team practice as a draft and review it before activation.",
+      "Try a skill on sample data and compare the result with an answer produced without the skill.",
+      "Improve an active skill in a separate draft and publish the exact version you reviewed.",
+      "Find relevant skills beyond the first catalog page and load supporting files when needed.",
+      "Import or export instructions, references, and templates as a portable skill package.",
+      "Open the skill editor from SubKit Desktop or create and review drafts from the terminal."
     ]
   }
 };
