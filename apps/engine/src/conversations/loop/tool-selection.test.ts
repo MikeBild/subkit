@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { generateText, type ToolSet, tool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
-import { createToolSelection } from "./tool-selection.ts";
+import { createToolSelection } from "../../llm/index.ts";
 
 const sample = tool({
   description: "Example action",

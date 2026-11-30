@@ -1,6 +1,10 @@
 import { type ModelMessage, stepCountIs, streamText, type ToolSet } from "ai";
 import { actorFields } from "../../llm/accounting/index.ts";
-import { loadConnectionLanguageModel, type ModelRouteTarget } from "../../llm/index.ts";
+import {
+  createToolSelection,
+  loadConnectionLanguageModel,
+  type ModelRouteTarget,
+} from "../../llm/index.ts";
 import { isReasoningModel } from "../../llm/runtime/ai-sdk-model.ts";
 import {
   type CacheBlocks,
@@ -48,7 +52,6 @@ import { MAX_REPAIRS_PER_TURN, resolveLanguageModel } from "./model-resolver.ts"
 import { finishAttemptStep } from "./step-finish.ts";
 import { prepareAttemptStep } from "./step-prepare.ts";
 import { consumeAttemptStream } from "./stream.ts";
-import { createToolSelection } from "./tool-selection.ts";
 import type { Attempt, ModelRoute, TurnEnv, TurnState } from "./types.ts";
 
 export const CONVERSE_FIRST_CHUNK_TIMEOUT_MS = PROVIDER_RESPONSE_TIMEOUT_MS;

@@ -154,7 +154,6 @@ async function executeS3(d: RequestDispatch): Promise<StepResult> {
         body: params.body ?? null,
       });
     }
-    // Scoped requests check their signed target and credential together inside the driver.
     if (!params.before_dispatch) await d.before_dispatch();
     const res = await withEgressAudit(
       {

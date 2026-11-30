@@ -1,7 +1,7 @@
 import type { streamText, ToolSet } from "ai";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
-import type { ConnectionQuote } from "../../llm/index.ts";
+import type { ConnectionQuote, createToolSelection } from "../../llm/index.ts";
 import type { toSystemMessages } from "../../llm/runtime/cache-blocks.ts";
 import type { assembleEnhancedPrompt } from "../../llm/runtime/context-assembler.ts";
 import type { resolveModelRoute } from "../../llm/runtime/invoke.ts";
@@ -136,7 +136,7 @@ export interface TurnEnv extends TurnBase, TurnPalette {
 }
 
 export interface Attempt {
-  selectTools: ReturnType<typeof import("./tool-selection.ts").createToolSelection>;
+  selectTools: ReturnType<typeof createToolSelection>;
   modelId: string;
   connection_id?: string | undefined;
   quote?: ConnectionQuote | null | undefined;

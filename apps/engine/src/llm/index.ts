@@ -99,6 +99,7 @@ export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
 export { namedModelRoute } from "./runtime/role-route.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
+export { createToolSelection } from "./runtime/tool-selection.ts";
 export * from "./runtime/transcription.ts";
 export * from "./runtime/workspace-access.ts";
 export * from "./runtime-context.ts";

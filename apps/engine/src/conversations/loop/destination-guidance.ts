@@ -1,6 +1,7 @@
+import { DESTINATION_FIELD_NAME, EXAMPLE_FIELD_NAME } from "@shared/i18n/authoring-patterns.ts";
 import type { ModelMessage } from "ai";
-import { isRecord } from "../../utils/type-guards.ts";
-import { findPlaceholderDestinations } from "../../workflows/destination-placeholders.ts";
+import { isRecord } from "../../utils/index.ts";
+import { findPlaceholderDestinations } from "../../workflows/index.ts";
 
 function hasExample(value: unknown): boolean {
   return (
@@ -9,8 +10,6 @@ function hasExample(value: unknown): boolean {
   );
 }
 
-// Prefer a follow-up question only after the person has submitted a business destination.
-// A sample in documentation, an optional example field or an external tool result is not such an answer.
 export function exampleDestinationGuidance(
   userText: string | null,
   messages: ModelMessage[],
@@ -52,13 +51,8 @@ export function exampleDestinationGuidance(
           field.type !== "text"
         )
           continue;
-        if (/sample|example|beispiel/i.test(field.name)) continue;
-        if (
-          /(?:^|_)(?:recipient|receiver|destination|webhook|empfaenger|empfänger)(?:_|$)/i.test(
-            field.name,
-          ) &&
-          hasExample(values[field.name])
-        )
+        if (EXAMPLE_FIELD_NAME.test(field.name)) continue;
+        if (DESTINATION_FIELD_NAME.test(field.name) && hasExample(values[field.name]))
           return "submitted_destination";
       }
     }

@@ -1,13 +1,11 @@
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
-import { ALWAYS_AVAILABLE } from "../../llm/runtime/step-router.ts";
+import { ALWAYS_AVAILABLE } from "./step-router.ts";
 
 const PROVIDER_TOOL_LIMIT = 128;
 const SEARCH_PAGE_SIZE = 12;
 const SEARCH_TOOL = "search_available_tools";
 
-/** A selection belongs to one stream attempt. Only tools eligible in the current
- * step can be discovered, and execution still uses each original tool wrapper. */
 export function createToolSelection() {
   let eligible: string[] = [];
   let requested: string[] = [];

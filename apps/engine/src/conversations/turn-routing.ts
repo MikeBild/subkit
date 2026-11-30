@@ -1,3 +1,4 @@
+import { ON_DEMAND_SCHEDULE } from "@shared/i18n/authoring-patterns.ts";
 import { detectAuthoringIntent } from "./loop/authoring-intent.ts";
 import type { DraftDocument } from "./types.ts";
 
@@ -191,10 +192,7 @@ export function planTurnRouting(args: {
     };
   }
 
-  const scheduleRequest = text.replace(
-    /\b(?:no schedule|not scheduled|on[- ]demand|kein(?:en)? zeitplan)\b/g,
-    "",
-  );
+  const scheduleRequest = text.replace(ON_DEMAND_SCHEDULE, "");
   if (matchesAny(scheduleRequest, SCHEDULE_PATTERNS)) {
     if (asksHow) {
       return {
