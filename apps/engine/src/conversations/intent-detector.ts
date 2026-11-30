@@ -1,4 +1,4 @@
-import { explicitProbeRequest } from "./explicit-probe.ts";
+import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
 import {
   matchesPositiveWorkflowCreationPattern,
   matchesWorkflowAuthoringPattern,

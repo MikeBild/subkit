@@ -1,5 +1,4 @@
 import { catalogMetadataView, UNDESCRIBED_METADATA } from "../../api/catalog-metadata.ts";
-import { withMcpConfigDefaults } from "../config-schemas.ts";
 import type { ConnectorView, CreateConnectorInput, DriverName, Environment } from "../types.ts";
 
 export interface ConnectorViewFacts {
@@ -83,7 +82,7 @@ export function toConnectorView(row: ConnectorViewFacts): ConnectorView {
   };
 }
 
-export function draftConnectorView(input: CreateConnectorInput): ConnectorView {
+export function draftConnectorView(input: CreateConnectorInput, observedAt: Date): ConnectorView {
   return {
     id: "unsaved",
     tenant_id: "",
@@ -95,11 +94,7 @@ export function draftConnectorView(input: CreateConnectorInput): ConnectorView {
     auth_type: input.auth_type ?? "none",
     base_url: input.base_url ?? null,
     dsn: input.dsn ?? null,
-    config: withMcpConfigDefaults(
-      input.driver,
-      input.auth_type ?? "none",
-      input.config as Record<string, unknown> | undefined,
-    ),
+    config: input.config ?? {},
     operator_quirks: (input.operator_quirks ?? {}) as ConnectorView["operator_quirks"],
     template_slug: input.template_slug ?? null,
     template_name: null,
@@ -107,8 +102,8 @@ export function draftConnectorView(input: CreateConnectorInput): ConnectorView {
     template_version: null,
     template_snapshot: null,
     self_description: {},
-    created_at: new Date(),
-    updated_at: new Date(),
+    created_at: observedAt,
+    updated_at: observedAt,
     enabled: true,
     last_error: null,
     circuit_state: "closed",

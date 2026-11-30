@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "@hono/zod-openapi";
+import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
 import { classifyHttpSideEffect } from "@shared/index.ts";
 import { UNDESCRIBED_METADATA } from "../../api/catalog-metadata.ts";
 import { auditAwait } from "../../audit/audit.ts";
@@ -16,7 +17,6 @@ import { logger } from "../../logging/index.ts";
 import { truncateForLlm } from "../../tools/truncate.ts";
 import { withConnectorProbe, withConnectorValidation } from "../authoring-state/index.ts";
 import { toCreateConnectorInput, validateConnectorDraft } from "../connector-draft.ts";
-import { explicitProbeRequest } from "../explicit-probe.ts";
 import { isStdioDraft } from "../local-command.ts";
 import { localCommandRefusalFor } from "../local-command-confirm.ts";
 import { proposeConnectorCapabilityCandidate } from "../persistence/connector-skill-candidate.ts";

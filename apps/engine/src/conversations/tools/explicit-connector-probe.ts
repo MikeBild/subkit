@@ -1,9 +1,9 @@
+import type { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
 import {
   draftConnectorView,
   executeConnectorHttpRequest,
   probeMcpConnector,
 } from "../../connectors/index.ts";
-import type { explicitProbeRequest } from "../explicit-probe.ts";
 import type { ToolContext, ToolResult } from "./index.ts";
 import { checkTenantPermission, resolveConversationPrincipal } from "./permission-gate.ts";
 
@@ -26,14 +26,17 @@ export async function probeExplicitAddress(
     !requested.httpGet &&
     (ctx.getDraft().connector?.driver === "mcp" || /\/mcp\/?$/i.test(url.pathname));
   const connector = {
-    ...draftConnectorView({
-      name: "Temporary connection test",
-      driver: mcp ? "mcp" : "http",
-      environment: "dev",
-      auth_type: "none",
-      base_url: mcp ? url.href : url.origin,
-      ...(mcp ? { config: { mcp: { transport: "http" } } } : {}),
-    }),
+    ...draftConnectorView(
+      {
+        name: "Temporary connection test",
+        driver: mcp ? "mcp" : "http",
+        environment: "dev",
+        auth_type: "none",
+        base_url: mcp ? url.href : url.origin,
+        ...(mcp ? { config: { mcp: { transport: "http" } } } : {}),
+      },
+      new Date(),
+    ),
     tenant_id: ctx.tenant_id,
   };
   const data = {

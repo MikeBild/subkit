@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { recordConnectorProbed } from "../../audit/recorders/connector.ts";
 import { AuditAction } from "../../audit/types.ts";
+import { withMcpConfigDefaults } from "../../connectors/config-schemas.ts";
 import { probeConnector } from "../../connectors/drivers/index.ts";
 import { draftConnectorView } from "../../connectors/index.ts";
 import { computeConnectorScopeDiff } from "../../connectors/oauth-scope-diff.ts";
@@ -143,7 +144,17 @@ export const probeConnectorDefinitionOperation = defineOperation<ProbeBody, Prob
           resource: { type: "connector", id: saved.id },
         })
       ).allow;
-    const draft = draftConnectorView(body.connector);
+    const draft = draftConnectorView(
+      {
+        ...body.connector,
+        config: withMcpConfigDefaults(
+          body.connector.driver,
+          body.connector.auth_type,
+          body.connector.config,
+        ),
+      },
+      new Date(),
+    );
     const secrets = restoreMaskedConnectorSecrets(
       {
         base_url: draft.base_url,
