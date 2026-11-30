@@ -178,8 +178,18 @@ export function prepareAttemptStep(
       turnThinkingEnabled: attempt.thinkingThisTurn,
       forcedTool: env.preferredTool,
     });
-    if (!decision) return elision ? { messages: elision.messages } : {};
+    const choice = decision?.toolChoice;
+    const forced =
+      typeof choice === "object" ? choice.toolName : stepNumber === 0 ? env.preferredTool : null;
+    const activeTools = attempt.selectTools(
+      attempt.turnTools,
+      decision?.activeTools,
+      forced,
+      env.forceNoTools,
+    );
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};
+    if (activeTools !== undefined) result.activeTools = activeTools;
+    if (!decision) return result;
     if (!env.route.targets && decision.modelId && decision.modelId !== modelId) {
       const swapped = await swapStepModel(
         env,
@@ -194,8 +204,7 @@ export function prepareAttemptStep(
     if (nudged) result.instructions = nudged;
     if (!env.forceNoTools && decision.toolChoice !== undefined)
       result.toolChoice = decision.toolChoice;
-    if (decision.activeTools !== undefined) {
-      result.activeTools = decision.activeTools;
+    if (activeTools !== undefined) {
       logger.debug({
         module: "llm",
         action: "step_router.tools_narrowed",
@@ -203,7 +212,7 @@ export function prepareAttemptStep(
         conversation_id: p.conversation_id,
         step_number: stepNumber,
         stage: stepRouterSignals.stage ?? "idle",
-        active_tool_count: decision.activeTools.length,
+        active_tool_count: activeTools.length,
         full_tool_count: Object.keys(attempt.toolsByName).length,
       });
     }

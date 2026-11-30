@@ -1,0 +1,68 @@
+import { type ToolSet, tool } from "ai";
+import { z } from "zod";
+
+const PROVIDER_TOOL_LIMIT = 128;
+const SEARCH_PAGE_SIZE = 12;
+const SEARCH_TOOL = "search_available_tools";
+
+/** A selection belongs to one stream attempt. Only tools eligible in the current
+ * step can be discovered, and execution still uses each original tool wrapper. */
+export function createToolSelection() {
+  let eligible: string[] = [];
+  let requested: string[] = [];
+  let catalog: ToolSet = {};
+  const search = tool({
+    description:
+      "Find and load more tools for the next step. Search by capability or exact tool name. Use an empty query and offset to browse all eligible tools. Call the returned tools by their original names on the next step.",
+    inputSchema: z.object({
+      query: z.string().max(200),
+      offset: z.number().int().nonnegative().optional(),
+    }),
+    execute: async ({ query, offset = 0 }) => {
+      const words = query
+        .toLowerCase()
+        .trim()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean);
+      const matches = eligible.filter((name) =>
+        words.every((word) =>
+          (name + " " + (catalog[name]?.description ?? "")).toLowerCase().includes(word),
+        ),
+      );
+      const page = matches.slice(offset, offset + SEARCH_PAGE_SIZE);
+      requested = [...new Set([...page, ...requested])].slice(0, PROVIDER_TOOL_LIMIT - 2);
+      return {
+        tools: page,
+        total: matches.length,
+        next_offset: offset + page.length < matches.length ? offset + page.length : null,
+      };
+    },
+  });
+
+  return function select(
+    tools: ToolSet,
+    routed: string[] | undefined,
+    forced: string | null,
+    forceNoTools: boolean,
+  ): string[] | undefined {
+    catalog = tools;
+    eligible = (routed ?? Object.keys(tools)).filter(
+      (name) => name !== SEARCH_TOOL && Object.hasOwn(tools, name),
+    );
+    if (forceNoTools) {
+      eligible = [];
+      return [];
+    }
+    if (forced && Object.hasOwn(tools, forced) && !eligible.includes(forced))
+      eligible.unshift(forced);
+    if (eligible.length <= PROVIDER_TOOL_LIMIT) {
+      return routed === undefined && !Object.hasOwn(tools, SEARCH_TOOL) ? undefined : eligible;
+    }
+    tools[SEARCH_TOOL] = search;
+    const allowed = new Set(eligible);
+    const priority = [forced, ...requested].filter(
+      (name): name is string => name !== null && allowed.has(name),
+    );
+    return [...new Set([SEARCH_TOOL, ...priority, ...eligible])].slice(0, PROVIDER_TOOL_LIMIT);
+  };
+}

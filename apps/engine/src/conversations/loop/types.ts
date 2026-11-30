@@ -136,6 +136,7 @@ export interface TurnEnv extends TurnBase, TurnPalette {
 }
 
 export interface Attempt {
+  selectTools: ReturnType<typeof import("./tool-selection.ts").createToolSelection>;
   modelId: string;
   connection_id?: string | undefined;
   quote?: ConnectionQuote | null | undefined;

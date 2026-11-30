@@ -48,6 +48,7 @@ import { MAX_REPAIRS_PER_TURN, resolveLanguageModel } from "./model-resolver.ts"
 import { finishAttemptStep } from "./step-finish.ts";
 import { prepareAttemptStep } from "./step-prepare.ts";
 import { consumeAttemptStream } from "./stream.ts";
+import { createToolSelection } from "./tool-selection.ts";
 import type { Attempt, ModelRoute, TurnEnv, TurnState } from "./types.ts";
 
 export const CONVERSE_FIRST_CHUNK_TIMEOUT_MS = PROVIDER_RESPONSE_TIMEOUT_MS;
@@ -219,6 +220,7 @@ async function streamAttempt(
   const toolsByName: Record<string, ConversationTool> = {};
   for (const t of listTools()) toolsByName[t.name] = t;
   const attempt: Attempt = {
+    selectTools: createToolSelection(),
     modelId,
     connection_id,
     quote,
@@ -253,7 +255,7 @@ async function streamAttempt(
     anthropicWebSearchApplies(provider, modelId, webSearchSetting);
   const turnTools: ToolSet = webSearchEnabled
     ? { ...env.tools, web_search: buildAnthropicWebSearchTool(5, p.tenant_id) }
-    : env.tools;
+    : { ...env.tools };
   attempt.turnTools = turnTools;
   logPromptPrefix(env, attempt, cacheBlocks, cacheSupported);
   const result = streamText({
