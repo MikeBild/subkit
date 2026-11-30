@@ -291,8 +291,7 @@ const SIGN_IN_ERRORS: Record<AuthLocale, Record<SignInError, string>> = {
     installation_login_requires_oidc:
       "Installed apps require an existing OIDC account to sign in again. API-key sign-in is available in the regular Cockpit. Open it in the browser to renew this workspace app.",
     state_expired: "This sign-in attempt expired or was already used. Please sign in again.",
-    account_not_assigned:
-      "This company account is not assigned to SubKit. Contact an administrator.",
+    account_not_assigned: "This account is not assigned to SubKit. Contact an administrator.",
     registration_closed:
       "This SubKit is currently available by invitation only. You need an invitation link from a workspace administrator.",
     grant_denied: "Your account is not authorized for SubKit. Contact the operator.",
@@ -309,7 +308,7 @@ const SIGN_IN_ERRORS: Record<AuthLocale, Record<SignInError, string>> = {
     state_expired:
       "Dieser Anmeldeversuch ist abgelaufen oder wurde schon verwendet. Melde dich erneut an.",
     account_not_assigned:
-      "Dieses Firmenkonto ist SubKit nicht zugeordnet. Frag eine Person mit der Rolle Administrator.",
+      "Dieses Konto ist SubKit nicht zugeordnet. Frag eine Person mit der Rolle Administrator.",
     registration_closed:
       "Dieses SubKit ist derzeit nur auf Einladung verfügbar. Du brauchst einen Einladungslink von einer Person, die einen Arbeitsbereich verwaltet.",
     grant_denied:

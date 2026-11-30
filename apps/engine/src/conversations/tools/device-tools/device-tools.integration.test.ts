@@ -460,14 +460,14 @@ test("tenant device rules use the existing confirmation, then allow the same sco
     .values({ tenant_id: tenant, revision: 1, rules: [{ ...target, mode: "ask" }] });
   try {
     const url = "https://shop.example.com";
-    const pending = await invoke(await chat("Öffne bitte " + url), "browser_open", { url }, null);
+    const pending = await invoke(await chat(`Please open ${url}`), "browser_open", { url }, null);
     expect(pending.result).toMatchObject({ ok: true, data: { status: "awaiting_confirmation" } });
     expect(await commandRow(pending.command_id)).toBeUndefined();
     await db
       .update(externalApprovalPolicies)
       .set({ revision: 2, rules: [{ ...target, mode: "allow" }] })
       .where(eq(externalApprovalPolicies.tenant_id, tenant));
-    const sent = await invoke(await chat("Öffne bitte " + url), "browser_open", { url }, () =>
+    const sent = await invoke(await chat(`Please open ${url}`), "browser_open", { url }, () =>
       done({ origin: url, step: { origin: url } }),
     );
     expect(sent.result).toMatchObject({ ok: true, data: { done: true } });

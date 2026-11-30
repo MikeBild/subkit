@@ -422,7 +422,7 @@ test("an unassigned company account has its own error outcome", () => {
   expect(unassigned).toContain('<h1 data-sk-slot="auth-heading">Konto nicht zugeordnet</h1>');
   expect(unassigned).toContain('class="stack" role="alert"');
   expect(unassigned).toContain(
-    "Dieses Firmenkonto ist SubKit nicht zugeordnet. Frag eine Person mit der Rolle Administrator.",
+    "Dieses Konto ist SubKit nicht zugeordnet. Frag eine Person mit der Rolle Administrator.",
   );
   expect(unassigned).toContain(
     '<a class="button primary" href="/v1/identity/login/start" data-testid="auth-retry">Neu anmelden</a>',
@@ -439,7 +439,7 @@ test("an unassigned company account has its own error outcome", () => {
   const unassignedEnglish = renderErrorPage("account_not_assigned", "/v1/identity/login/start", EN);
   expect(unassignedEnglish).toContain('<h1 data-sk-slot="auth-heading">Account not assigned</h1>');
   expect(unassignedEnglish).toContain(
-    "This company account is not assigned to SubKit. Contact an administrator.",
+    "This account is not assigned to SubKit. Contact an administrator.",
   );
   expect(unassignedEnglish).not.toContain("Sign-in failed");
 });
