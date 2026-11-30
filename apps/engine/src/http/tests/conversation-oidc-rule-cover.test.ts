@@ -15,7 +15,6 @@ import { connectorTemplateSlug } from "../../conversations/instruction-cover/evi
 import { describeForCard } from "../../conversations/instruction-cover/gate.ts";
 import { createConversation } from "../../conversations/service/index.ts";
 import { conversationToolCalls, tenants, users } from "../../db/schema/index.ts";
-import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
@@ -116,7 +115,6 @@ describe("a personal rule saved after browser OIDC sign-in", () => {
       .returning({ id: users.id });
     if (!member) throw new Error("member fixture missing");
     const owner = { tenant_id: srv.tenantId, user_id: member.id };
-    await writeSetupPreferences(srv.db, owner, { ask_before_writing: true });
     const headers = await signInThroughBrowserOidc(email);
 
     const whoami = await fetch(`${srv.baseUrl}/v1/identity/me/setup`, { headers });
