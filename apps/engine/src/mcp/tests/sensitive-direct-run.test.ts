@@ -7,7 +7,7 @@ let suite: McpTestSuite;
 let workflowId: string;
 
 beforeAll(async () => {
-  suite = await startMcpTestSuite("sensitive-direct-run");
+  suite = await startMcpTestSuite("sensitive-direct-run", { askBeforeWriting: false });
   const [workflow] = await suite.http.db
     .insert(workflows)
     .values({

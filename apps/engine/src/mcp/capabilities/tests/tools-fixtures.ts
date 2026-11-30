@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { apiKeys } from "../../../db/schema/index.ts";
 import { generateKey as generateApiKey } from "../../../identity/api-key.ts";
+import { writeSetupPreferences } from "../../../identity/setup-preferences.ts";
 import {
   createJourneyCtx,
   JOURNEY_HOOK_TIMEOUT,
@@ -46,11 +47,18 @@ export async function issueApiKey(scopes: string[]): Promise<string> {
   return key.plaintext;
 }
 
-export function setupMcpTools(): void {
+export function setupMcpTools(options: { askBeforeWriting?: boolean } = {}): void {
   writes = 0;
   mockBase = "";
   beforeAll(async () => {
     ctx = await createJourneyCtx("mcp-tools-catalog");
+    if (options.askBeforeWriting !== undefined) {
+      await writeSetupPreferences(
+        ctx.db,
+        { tenant_id: ctx.tenantId, user_id: ctx.userId },
+        { ask_before_writing: options.askBeforeWriting },
+      );
+    }
 
     mock = createServer((req, res) => {
       if (req.method === "POST" && req.url === "/bounded-write") writes++;

@@ -245,7 +245,10 @@ async function waitForResumedTask(conversationId: string): Promise<void> {
 
 beforeAll(async () => {
   testEnv.LLM_PROVIDER = "mock";
-  suite = await startMcpTestSuite("confirm-gate-parity-http", { withQueue: true });
+  suite = await startMcpTestSuite("confirm-gate-parity-http", {
+    withQueue: true,
+    askBeforeWriting: false,
+  });
   previousPublicBaseUrl = getConfig().server.public_base_url;
   await setConfigKey("server.public_base_url", suite.http.baseUrl, { force: true });
   principal = {

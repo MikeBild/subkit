@@ -5,7 +5,7 @@ import { runWithTestEnv } from "../../test-helpers/determinism/env.ts";
 import { journeyFetch } from "../../tests/journeys/setup.ts";
 import { connect, ctx, mockBase, setupMcpTools, toolWfSlug } from "./tests/tools-fixtures.ts";
 
-setupMcpTools();
+setupMcpTools({ askBeforeWriting: false });
 
 describe("MCP tools/list — wf_<slug> catalog (T22)", () => {
   test("an advertised unprefixed conversation tool reaches its handler in authoring mode", async () => {

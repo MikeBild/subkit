@@ -23,6 +23,7 @@ import {
 } from "../../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setup.ts";
 import { generateKey } from "../../identity/api-key.ts";
+import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import type { WorkflowDef } from "../../workflows/types.ts";
 
@@ -65,6 +66,7 @@ export interface McpTestSuite {
 
 interface StartMcpTestSuiteOptions {
   withQueue?: boolean;
+  askBeforeWriting?: boolean;
 }
 
 interface SeedExecutionStep {
@@ -100,6 +102,13 @@ export async function startMcpTestSuite(
   opts: StartMcpTestSuiteOptions = {},
 ): Promise<McpTestSuite> {
   const http = await createHttpTestServer(`mcp-${label}`);
+  if (opts.askBeforeWriting !== undefined) {
+    await writeSetupPreferences(
+      http.db,
+      { tenant_id: http.tenantId, user_id: http.userId },
+      { ask_before_writing: opts.askBeforeWriting },
+    );
+  }
 
   let bossCleanup: (() => Promise<void>) | null = null;
   if (opts.withQueue) {

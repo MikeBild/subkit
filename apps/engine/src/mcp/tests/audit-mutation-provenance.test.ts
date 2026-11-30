@@ -41,7 +41,7 @@ let fixtureDir: string;
 let mutationsCompleted = false;
 
 beforeAll(async () => {
-  suite = await startMcpTestSuite("audit-mutation-provenance");
+  suite = await startMcpTestSuite("audit-mutation-provenance", { askBeforeWriting: false });
   fixtureDir = mkdtempSync(join(tmpdir(), "subkit-audit-provenance-"));
 });
 
