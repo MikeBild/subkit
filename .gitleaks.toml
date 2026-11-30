@@ -1,6 +1,12 @@
 [extend]
 useDefault = true
 
+[[rules]]
+id = "webhook-signing-secret"
+description = "Webhook signing secret, including literals in test fixtures"
+regex = '''\bwhsec_[A-Za-z0-9+/=_-]{16,}'''
+keywords = ["whsec_"]
+
 [[allowlists]]
 description = "diagnostics leak-canary fakes — intentional, self-labelled test fixtures"
 targetRules = ["aws-access-token"]
