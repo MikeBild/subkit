@@ -218,3 +218,36 @@ docker compose -p subkit-recovery run --rm --no-deps -T --entrypoint sh secrets-
 This restores the same image and a consistent backup. It does not test an upgrade or a schema downgrade.
 Data written after the backup is missing.
 Keep the original installation until the recovery has been accepted.
+
+### Upgrade PostgreSQL 18 to 19
+
+PostgreSQL major versions cannot open each other's data directory. Do not start PostgreSQL 19 against the existing `subkit_pgdata` volume and do not use `docker compose down -v`.
+The release provides a logical upgrade helper. It stops the engine, creates private PostgreSQL 18 database and cluster-role dumps, restores them into a newly named PostgreSQL 19 volume, and leaves the PostgreSQL 18 volume untouched. It never deletes either volume.
+
+Download the helper beside the standalone Compose file while the existing PostgreSQL 18 container is still running. It does not require a repository checkout. Give it a new, absolute backup path outside the installation directory. The directory must not exist already. The helper refuses to overwrite an existing `docker-compose.override.yml` or run with `COMPOSE_FILE` set.
+
+```bash
+umask 077
+curl -fsSLo upgrade-postgres-18-to-19.sh https://github.com/MikeBild/subkit/releases/download/v14.2.2/upgrade-postgres-18-to-19.sh
+chmod 700 upgrade-postgres-18-to-19.sh
+./upgrade-postgres-18-to-19.sh /absolute/path/to/private-subkit-pg18-backup
+```
+
+On failure it removes only files it created, keeps both volumes and the private dumps, and leaves the engine stopped. Review the error before restarting the original installation. A successful run also leaves the engine stopped: first inspect `SHA256SUMS` in the private backup and the old/new volume names printed by the helper. The private backup also contains the PostgreSQL 18 Compose file for rollback.
+
+The successful helper temporarily pins both the PostgreSQL 19 image and the new volume in `docker-compose.override.yml`. Do not keep that image pin. Download the new Compose file, replace the temporary override with the generated volume-only file, and then start the engine normally:
+
+```bash
+curl -fsSLo docker-compose.yml.14.2.2 https://github.com/MikeBild/subkit/releases/download/v14.2.2/docker-compose.yml
+mv docker-compose.yml.14.2.2 docker-compose.yml
+mv docker-compose.pg19-volume.yml docker-compose.override.yml
+```
+
+Only after that review and replacement, start the application and check its health:
+
+```bash
+docker compose up -d --wait
+curl -fsS http://localhost:3000/health
+```
+
+Keep the PostgreSQL 18 volume and the protected dumps until the upgraded installation has been accepted; encrypt the backup at rest when your backup location does not already do so. There is no safe schema downgrade; reverting means restoring the saved PostgreSQL 18 Compose configuration and using the untouched PostgreSQL 18 volume.
