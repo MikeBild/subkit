@@ -507,17 +507,20 @@ describe.skipIf(skip)("drop ladder — deterministic overflow (heavy seed)", () 
   });
 
   test("recorded_endpoint_samples drops FIRST — before connector_recipe_bodies", async () => {
+    const request = {
+      tenant_id: heavyTenantId,
+      flow: "converse",
+      connector_id: heavyConnectorId,
+      user_turns: [{ role: "user", content: "stripe charge heavy workflow" }],
+      model: "gpt-4o-mini-test",
+      authoring_hint: authoringHintFor("workflow"),
+      authoring_connector_ids: [heavyConnectorId],
+      max_tokens: 100_000,
+    } satisfies Parameters<typeof assembleEnhancedPrompt>[0];
+    const full = await assembleEnhancedPrompt(request, heavyCtx.db);
+    expect(full.dropped_sections).toEqual([]);
     const prompt = await assembleEnhancedPrompt(
-      {
-        tenant_id: heavyTenantId,
-        flow: "converse",
-        connector_id: heavyConnectorId,
-        user_turns: [{ role: "user", content: "stripe charge heavy workflow" }],
-        max_tokens: 13_500,
-        model: "gpt-4o-mini-test",
-        authoring_hint: authoringHintFor("workflow"),
-        authoring_connector_ids: [heavyConnectorId],
-      },
+      { ...request, max_tokens: full.token_counts.total - 1 },
       heavyCtx.db,
     );
 
