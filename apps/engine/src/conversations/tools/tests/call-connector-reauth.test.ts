@@ -160,7 +160,7 @@ describe("call_connector tool — the re-auth clearing edge", () => {
     expect(await flagged(connector_id)).toBe(true);
   });
 
-  test("a 2xx from another host leaves the flag standing", async () => {
+  test("a different local port is refused and leaves the flag standing", async () => {
     const connector_id = await seedFlagged("reauth-other-host");
     const before = elsewhere.callCount();
     const result = await callConnectorTool.execute(toolContext(), {
@@ -168,8 +168,16 @@ describe("call_connector tool — the re-auth clearing edge", () => {
       method: "GET",
       path: `${elsewhere.baseUrl}/items`,
     });
-    expect(result.ok).toBe(true);
-    expect(elsewhere.callCount()).toBe(before + 1);
+    expect(result).toMatchObject({
+      ok: false,
+      data: {
+        error: {
+          code: "call_failed",
+          message: expect.stringContaining("local_target_outside_connector"),
+        },
+      },
+    });
+    expect(elsewhere.callCount()).toBe(before);
     expect(await flagged(connector_id)).toBe(true);
   });
 

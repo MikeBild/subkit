@@ -154,7 +154,7 @@ describe("callConnector — re-auth clearing edge", () => {
     },
   );
 
-  test("a 2xx from an absolute URL on another host proves nothing either", async () => {
+  test("another local port is refused before dispatch and leaves reauth standing", async () => {
     upstreamStatus = 200;
     const other = await createMockServer((_req: IncomingMessage, res: ServerResponse) => {
       jsonResponse(res, 200, { ok: true });
@@ -162,8 +162,12 @@ describe("callConnector — re-auth clearing edge", () => {
     try {
       const connector_id = await seedFlaggedConnector("call-keeps-on-other-host");
       const result = await call(connector_id, { path: `${other.baseUrl}/items` });
-      expect(result.kind).toBe("ok");
-      expect(other.callCount()).toBe(1);
+      expect(result).toMatchObject({
+        kind: "error",
+        error_code: "call_failed",
+        message: expect.stringContaining("local_target_outside_connector"),
+      });
+      expect(other.callCount()).toBe(0);
       expect(await readFlag(connector_id)).toBe(true);
     } finally {
       await other.close();

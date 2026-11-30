@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import fc from "fast-check";
-import { type ConnectorViewFacts, toConnectorView } from "./view.ts";
+import { type ConnectorViewFacts, draftConnectorView, toConnectorView } from "./view.ts";
 
 function facts(overrides: Partial<ConnectorViewFacts> = {}): ConnectorViewFacts {
   return {
@@ -128,4 +128,42 @@ test("connection, template and recovery facts remain available in the public vie
     base_url: "",
     template_version: 0,
   });
+});
+
+test("an unsaved probe preserves its supplied endpoint and records no saved identity", () => {
+  const observedAt = new Date("2026-01-01T00:00:00Z");
+  const base_url = "https://service.example.test:53781/api/v2/mcp?version=2";
+  const input = {
+    name: "Service",
+    driver: "mcp",
+    environment: "prod",
+    auth_type: "bearer",
+    base_url,
+    slug: "service",
+    config: { mcp: { transport: "http" } },
+    operator_quirks: { general: "Versioned endpoint" },
+    template_slug: "service-api",
+  } as const;
+  expect(draftConnectorView(input, observedAt)).toMatchObject({
+    id: "unsaved",
+    tenant_id: "",
+    display_name: input.name,
+    slug: input.slug,
+    base_url,
+    environment: input.environment,
+    driver: input.driver,
+    auth_type: input.auth_type,
+    config: input.config,
+    operator_quirks: input.operator_quirks,
+    template_slug: input.template_slug,
+    created_at: observedAt,
+    updated_at: observedAt,
+    needs_reauth: false,
+  });
+  expect(
+    draftConnectorView(
+      { name: "Service", driver: "http", environment: "dev", auth_type: "none" },
+      observedAt,
+    ),
+  ).toMatchObject({ slug: "unsaved", base_url: null, dsn: null, config: {}, template_slug: null });
 });
