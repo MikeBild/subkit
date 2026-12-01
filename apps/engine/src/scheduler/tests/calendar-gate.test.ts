@@ -169,6 +169,7 @@ const lateSweep = async (
     intervalMs: 60_000,
   });
   await reconciler.reconcileWorkflowSchedules(sweepAt);
+  await reconciler.reconcileWorkflowSchedules(sweepAt);
   const sends = calls.filter(
     (call) => (call.payload as { workflow_id?: string })?.workflow_id === workflow_id,
   );
