@@ -18,7 +18,7 @@ import {
   invokeRemoteTool,
   type McpClientLike,
 } from "./pool.ts";
-import { ctx, fakeClient, invoke, serverId, state, tenantId } from "./pool-protocol.fixture.ts";
+import { ctx, fakeClient, invoke, serverId, state, tenantId } from "./pool-protocol-fixtures.ts";
 import { getMcpConnector, parkMcpConnectorFailure, recordMcpHandshakeState } from "./registry.ts";
 import { seedMcpConnector } from "./test-fixtures.ts";
 

@@ -11,7 +11,7 @@ import {
   readBoundMcpAppResource,
   updateRemoteMcpTask,
 } from "./pool.ts";
-import { ctx, fakeClient, invoke, serverId, state, tenantId } from "./pool-protocol.fixture.ts";
+import { ctx, fakeClient, invoke, serverId, state, tenantId } from "./pool-protocol-fixtures.ts";
 import { getMcpConnector, recordMcpHandshakeState } from "./registry.ts";
 import { reconcileManifestHash } from "./schema-drift.ts";
 
