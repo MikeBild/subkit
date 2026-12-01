@@ -190,7 +190,6 @@ export function orderedForFlow(models: string[], flow: LlmFlow): string[] {
     provider: "anthropic",
     fallback_provider: "anthropic",
     context_cap: 0,
-    monthly_budget: null,
   };
   const elevated = applyFlowModelElevation(route, flow);
   return [elevated.primary, elevated.fallback, ...rest];
