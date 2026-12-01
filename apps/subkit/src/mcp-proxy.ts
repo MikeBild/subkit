@@ -1,8 +1,9 @@
 import { VERSION } from "@cli-core/version.ts";
+import type { Transport } from "@modelcontextprotocol/client";
 import type { ResolvedProfile } from "./config.ts";
 import { EngineClient } from "./engine-client.ts";
 
-export async function runMcpProxy(profile: ResolvedProfile): Promise<void> {
+export async function runMcpProxy(profile: ResolvedProfile, transport?: Transport) {
   const { Server } = await import("@modelcontextprotocol/server");
   const { StdioServerTransport } = await import("@modelcontextprotocol/server/stdio");
   const client = new EngineClient({
@@ -175,6 +176,6 @@ export async function runMcpProxy(profile: ResolvedProfile): Promise<void> {
     }
   });
 
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  await server.connect(transport ?? new StdioServerTransport());
+  return server;
 }

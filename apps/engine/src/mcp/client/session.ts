@@ -5,6 +5,7 @@ import {
   SSEClientTransport,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { assertEgressAllowed, assertEgressAllowedResolved } from "../../connectors/egress-guard.ts";
 import { getDriverFetch, guardedFetch } from "../../connectors/index.ts";
 import type { CredentialUseSnapshot, DecryptedCredential } from "../../credentials/index.ts";
@@ -43,8 +44,14 @@ import {
   stdioRowOf,
   stdioSecretEnv,
 } from "./stdio-supervisor.ts";
+import { receiveTaskHandles } from "./task-transport.ts";
 
 export interface McpClientLike extends RemoteCallClient {
+  request?(
+    request: { method: string; params?: unknown },
+    resultSchema: unknown,
+    options?: { timeout?: number },
+  ): Promise<unknown>;
   connect(transport: Transport): Promise<void>;
   listTools(params?: { cursor?: string }): Promise<{
     tools: unknown[];
@@ -56,10 +63,93 @@ export interface McpClientLike extends RemoteCallClient {
   getInstructions?(): string | undefined;
 }
 
+export interface DiscoveredMcpSkillPackage {
+  uri: string;
+  skill_md: string;
+  resources: Array<{ path: string; media_type: string; content_base64: string }>;
+}
+
+function skillResourcePath(skillUri: string, uri: string): string | null {
+  try {
+    const root = new URL(skillUri);
+    const resolved = new URL(uri, root);
+    const base = root.pathname.slice(0, root.pathname.lastIndexOf("/") + 1);
+    if (
+      resolved.protocol !== root.protocol ||
+      resolved.host !== root.host ||
+      !resolved.pathname.startsWith(base)
+    )
+      return null;
+    const path = decodeURIComponent(resolved.pathname.slice(base.length));
+    return /^(references|assets)\/.+/.test(path) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function discoverMcpSkills(
+  client: McpClientLike,
+): Promise<DiscoveredMcpSkillPackage[]> {
+  const MAX_SKILLS = 50;
+  const MAX_RESOURCES_PER_SKILL = 64;
+  const MAX_SKILL_BYTES = 512 * 1024;
+  const MAX_RESOURCE_BYTES = 1024 * 1024;
+  const MAX_PACKAGE_BYTES = 4 * 1024 * 1024;
+  const skills = new SkillsClient(client as Client, { skipInvalid: true });
+  if (!skills.supported) return [];
+  const listed = await skills.list();
+  if (listed.skills.length > MAX_SKILLS) throw new Error("MCP skills list exceeds import limit");
+  const packages: DiscoveredMcpSkillPackage[] = [];
+  for (const listedSkill of listed.skills) {
+    const { skill } = await skills.get(listedSkill.uri);
+    if (!Array.isArray(skill.resources))
+      throw new Error(`MCP skill ${skill.uri} is dynamic and cannot be imported`);
+    if (skill.resources.length > MAX_RESOURCES_PER_SKILL + 1)
+      throw new Error(`MCP skill ${skill.uri} has too many resources`);
+    let declaredBytes = 0;
+    for (const resource of skill.resources) {
+      const bound = resource.uri === skill.uri ? MAX_SKILL_BYTES : MAX_RESOURCE_BYTES;
+      if (resource.size > bound)
+        throw new Error(`MCP skill ${skill.uri} declares an oversized file`);
+      declaredBytes += resource.size;
+    }
+    if (declaredBytes > MAX_PACKAGE_BYTES)
+      throw new Error(`MCP skill ${skill.uri} package exceeds size limit`);
+    const skillFile = await skills.read(skill);
+    if (!skillFile.text) throw new Error(`MCP skill ${skill.uri} has no readable SKILL.md`);
+    if (Buffer.byteLength(skillFile.text, "utf8") > MAX_SKILL_BYTES)
+      throw new Error(`MCP skill ${skill.uri} exceeds SKILL.md size limit`);
+    const resources: DiscoveredMcpSkillPackage["resources"] = [];
+    const paths = new Set<string>();
+    let packageBytes = Buffer.byteLength(skillFile.text, "utf8");
+    for (const resource of skill.resources) {
+      if (resource.uri === skill.uri) continue;
+      const path = skillResourcePath(skill.uri, resource.uri);
+      if (!path) throw new Error(`MCP skill ${skill.uri} has an invalid static resource URI`);
+      if (paths.has(path)) throw new Error(`MCP skill ${skill.uri} has duplicate resource paths`);
+      paths.add(path);
+      const file = await skills.read(skill, resource.uri);
+      if (file.bytes.byteLength > MAX_RESOURCE_BYTES)
+        throw new Error(`MCP skill ${skill.uri} resource ${path} exceeds size limit`);
+      packageBytes += file.bytes.byteLength;
+      if (packageBytes > MAX_PACKAGE_BYTES)
+        throw new Error(`MCP skill ${skill.uri} package exceeds size limit`);
+      resources.push({
+        path,
+        media_type: file.mimeType ?? "application/octet-stream",
+        content_base64: Buffer.from(file.bytes).toString("base64"),
+      });
+    }
+    packages.push({ uri: skill.uri, skill_md: skillFile.text, resources });
+  }
+  return packages;
+}
+
 export interface ServerCapabilitiesLike {
   tools?: unknown;
   resources?: unknown;
   prompts?: unknown;
+  extensions?: Record<string, unknown> | undefined;
   [key: string]: unknown;
 }
 
@@ -67,6 +157,9 @@ export interface NegotiatedServerCapabilities {
   tools: boolean;
   resources: boolean;
   prompts: boolean;
+  skills?: boolean;
+  files?: boolean;
+  tasks?: boolean;
 }
 
 type DnsLookup = typeof dnsLookup;
@@ -181,6 +274,7 @@ async function openRemoteTransport(
   environment: "dev" | "prod",
   requestSource: RequestSource,
   credentialOverride?: DecryptedCredential | null,
+  actor_id: string | null = null,
 ): Promise<Transport> {
   const auth = row.auth;
   const material =
@@ -191,7 +285,7 @@ async function openRemoteTransport(
   const authProvider: OAuthClientProvider | undefined =
     credentialOverride !== undefined
       ? undefined
-      : await resolveAuthProvider(db, tenant_id, row, auth, environment, requestSource);
+      : await resolveAuthProvider(db, tenant_id, row, auth, environment, requestSource, actor_id);
 
   await assertEgressAllowedResolved(
     new URL(row.url),
@@ -237,6 +331,7 @@ async function openMcpSessionWithContext(
   environment: "dev" | "prod",
   requestSource: RequestSource,
   credentialOverride?: DecryptedCredential | null,
+  actor_id: string | null = null,
 ): Promise<OpenMcpSessionResult> {
   const transport =
     row.transport === "stdio"
@@ -248,13 +343,18 @@ async function openMcpSessionWithContext(
           environment,
           requestSource,
           credentialOverride,
+          actor_id,
         );
   const readNegotiatedProtocolVersion = captureNegotiatedProtocolVersion(transport as Transport);
   const client: McpClientLike =
     testFactories?.makeClient?.(row) ??
-    new Client({ name: "subkit-mcp-client", version: "1" }, { capabilities: CLIENT_CAPABILITIES });
+    new Client(
+      { name: "subkit-mcp-client", version: "1" },
+      { capabilities: CLIENT_CAPABILITIES, versionNegotiation: { mode: "auto" } },
+    );
   try {
     await connectStdioClient(client, transport as Transport);
+    receiveTaskHandles(transport as Transport);
     const capabilities = negotiatedCapabilities(client);
     const server_version = client.getServerVersion?.() ?? null;
     const instructions = client.getInstructions?.() ?? null;

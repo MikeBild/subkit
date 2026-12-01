@@ -5,24 +5,26 @@ import {
   SdkError,
   SdkErrorCode,
 } from "@modelcontextprotocol/client";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { upsertCredential } from "../../credentials/service.ts";
 import { closeDb } from "../../db/client.ts";
-import { auditLog, connectorMcpSessions } from "../../db/schema/index.ts";
+import { auditLog, connectorMcpSessions, users } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
+import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { CLIENT_CAPABILITIES } from "./negotiation.ts";
 import {
   __resetMcpClientPoolForTests,
   __setMcpPoolFactoriesForTests,
-  connectServerById,
+  getRemoteMcpTask,
   getTenantMcpTools,
   invokeRemoteTool,
   type McpClientLike,
   type ServerCapabilitiesLike,
+  updateRemoteMcpTask,
 } from "./pool.ts";
 import { getMcpConnector, parkMcpConnectorFailure, recordMcpHandshakeState } from "./registry.ts";
-import { reconcileManifestHash } from "./schema-drift.ts";
 import { seedMcpConnector } from "./test-fixtures.ts";
 
 interface FakeState {
@@ -35,7 +37,7 @@ interface FakeState {
   readResourceCalls: number;
 }
 
-let state: FakeState;
+export let state: FakeState;
 
 function freshState(): FakeState {
   return {
@@ -60,7 +62,7 @@ function freshState(): FakeState {
   };
 }
 
-const fakeClient: McpClientLike = {
+export const fakeClient: McpClientLike = {
   async connect(transport) {
     if (state.protocolVersion !== null) transport.setProtocolVersion?.(state.protocolVersion);
   },
@@ -93,9 +95,9 @@ const fakeClient: McpClientLike = {
   },
 };
 
-let ctx: TestDb;
-let tenantId: string;
-let serverId: string;
+export let ctx: TestDb;
+export let tenantId: string;
+export let serverId: string;
 const _origDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
@@ -132,7 +134,7 @@ beforeEach(() => {
   __resetMcpClientPoolForTests();
 });
 
-function invoke(overrides: Partial<Parameters<typeof invokeRemoteTool>[0]> = {}) {
+export function invoke(overrides: Partial<Parameters<typeof invokeRemoteTool>[0]> = {}) {
   return invokeRemoteTool({
     db: ctx.db,
     tenant_id: tenantId,
@@ -165,7 +167,10 @@ describe("structuredContent passthrough", () => {
   });
 
   test("the audit row records that a typed half arrived", async () => {
-    state.callTool = async () => ({ content: [], structuredContent: { ok: true } });
+    state.callTool = async () => ({
+      content: [],
+      structuredContent: { ok: true },
+    });
     await invoke();
     const rows = await ctx.db
       .select({ metadata: auditLog.metadata })
@@ -180,137 +185,6 @@ describe("structuredContent passthrough", () => {
     const meta = rows.at(-1)!.metadata as Record<string, unknown>;
     expect(meta.structured).toBe(true);
     expect(meta.advertised_side_effect).toBe("read");
-  });
-});
-
-describe("MCP audit actor attribution", () => {
-  test("manifest drift preserves authenticated user and system-account actor types", async () => {
-    const row = await getMcpConnector(ctx.db, tenantId, serverId);
-    if (!row) throw new Error("test MCP connector was not found");
-    const cases = [
-      { actor_id: "00000000-0000-4000-8000-000000000126", actor_type: "user" as const },
-      {
-        actor_id: "00000000-0000-4000-8000-000000000127",
-        actor_type: "system_account" as const,
-      },
-    ];
-
-    for (const [index, actor] of cases.entries()) {
-      const previous_hash = `v2:${String(index + 1).repeat(64)}`;
-      const observed_hash = `v2:${String(index + 3).repeat(64)}`;
-      await recordMcpHandshakeState(ctx.db, row, previous_hash);
-      await reconcileManifestHash({
-        db: ctx.db,
-        tenant_id: tenantId,
-        connector_id: serverId,
-        connector_slug: "protofix",
-        observed_hash,
-        observed_tool_count: 1,
-        auditCtx: { ...actor, request_source: "mcp", executor: ctx.db },
-      });
-
-      const [entry] = await ctx.db
-        .select({ actor_type: auditLog.actor_type, actor_id: auditLog.actor_id })
-        .from(auditLog)
-        .where(
-          and(
-            eq(auditLog.tenant_id, tenantId),
-            eq(auditLog.action, "connector.mcp_manifest_drift"),
-            eq(auditLog.resource_id, serverId),
-            eq(auditLog.actor_id, actor.actor_id),
-          ),
-        )
-        .orderBy(desc(auditLog.ts));
-
-      expect(entry).toMatchObject(actor);
-    }
-  });
-
-  test("invoke-first connections attribute both the handshake and tool call", async () => {
-    const actorId = "00000000-0000-4000-8000-000000000123";
-    await invoke({ actor_id: actorId, actor_type: "system_account" });
-
-    const rows = await ctx.db
-      .select({
-        action: auditLog.action,
-        actor_type: auditLog.actor_type,
-        actor_id: auditLog.actor_id,
-      })
-      .from(auditLog)
-      .where(and(eq(auditLog.tenant_id, tenantId), eq(auditLog.resource_id, serverId)));
-    const handshake = rows.find(
-      (row) => row.action === "connector.mcp_handshake_ok" && row.actor_id === actorId,
-    );
-    const call = rows.find(
-      (row) => row.action === "mcp_external_tool.invoked" && row.actor_id === actorId,
-    );
-
-    expect(handshake).toMatchObject({ actor_type: "system_account", actor_id: actorId });
-    expect(call).toMatchObject({ actor_type: "system_account", actor_id: actorId });
-  });
-
-  test("the chat palette's initial pool connection carries its authenticated principal", async () => {
-    const actorId = "00000000-0000-4000-8000-000000000124";
-    const tools = await getTenantMcpTools(ctx.db, tenantId, {
-      environment: "prod",
-      requestSource: "chat",
-      actor_id: actorId,
-      actor_type: "user",
-    });
-
-    expect(tools).toHaveLength(1);
-    const [handshake] = await ctx.db
-      .select({ actor_type: auditLog.actor_type, actor_id: auditLog.actor_id })
-      .from(auditLog)
-      .where(
-        and(
-          eq(auditLog.tenant_id, tenantId),
-          eq(auditLog.action, "connector.mcp_handshake_ok"),
-          eq(auditLog.resource_id, serverId),
-          eq(auditLog.actor_id, actorId),
-        ),
-      );
-    expect(handshake).toMatchObject({ actor_type: "user", actor_id: actorId });
-  });
-
-  test("background pool connections remain system/null", async () => {
-    await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
-    const [handshake] = await ctx.db
-      .select({ actor_type: auditLog.actor_type, actor_id: auditLog.actor_id })
-      .from(auditLog)
-      .where(
-        and(
-          eq(auditLog.tenant_id, tenantId),
-          eq(auditLog.action, "connector.mcp_handshake_ok"),
-          eq(auditLog.resource_id, serverId),
-        ),
-      )
-      .orderBy(desc(auditLog.ts));
-    expect(handshake).toMatchObject({ actor_type: "system", actor_id: null });
-  });
-
-  test("authenticated connector inspection attributes its initial handshake", async () => {
-    const actorId = "00000000-0000-4000-8000-000000000125";
-    const result = await connectServerById(ctx.db, tenantId, serverId, {
-      environment: "prod",
-      requestSource: "api",
-      actor_id: actorId,
-      actor_type: "user",
-    });
-    expect(result.ok).toBe(true);
-
-    const [handshake] = await ctx.db
-      .select({ actor_type: auditLog.actor_type, actor_id: auditLog.actor_id })
-      .from(auditLog)
-      .where(
-        and(
-          eq(auditLog.tenant_id, tenantId),
-          eq(auditLog.action, "connector.mcp_handshake_ok"),
-          eq(auditLog.resource_id, serverId),
-          eq(auditLog.actor_id, actorId),
-        ),
-      );
-    expect(handshake).toMatchObject({ actor_type: "user", actor_id: actorId });
   });
 });
 
@@ -348,14 +222,25 @@ describe("an McpError is the remote answering, not the socket dying", () => {
 describe("capabilities", () => {
   test("what the server declared is carried out of the pool", async () => {
     state.capabilities = { tools: {}, resources: {}, prompts: {} };
-    const sets = await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
-    expect(sets[0]?.capabilities).toEqual({ tools: true, resources: true, prompts: true });
+    const sets = await getTenantMcpTools(ctx.db, tenantId, {
+      environment: "prod",
+    });
+    expect(sets[0]?.capabilities).toEqual({
+      tools: true,
+      resources: true,
+      prompts: true,
+      files: false,
+      skills: false,
+      tasks: false,
+    });
     expect(sets[0]?.instructions).toBe("read the wiki first");
   });
 
   test("an undeclared capability is answered, not attempted", async () => {
     state.capabilities = { tools: {} };
-    const res = await invoke({ call: { operation: "read_resource", uri: "f:///a" } });
+    const res = await invoke({
+      call: { operation: "read_resource", uri: "f:///a" },
+    });
     expect(res.ok).toBe(false);
     expect(res.failure).toBe("remote_error");
     expect(state.readResourceCalls).toBe(0);
@@ -380,7 +265,9 @@ describe("capabilities", () => {
     };
     __setMcpPoolFactoriesForTests({ makeClient: () => silent });
     __resetMcpClientPoolForTests();
-    const sets = await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    const sets = await getTenantMcpTools(ctx.db, tenantId, {
+      environment: "prod",
+    });
     expect(sets[0]?.capabilities).toBeNull();
     __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
   });
@@ -426,11 +313,19 @@ describe("cancellation", () => {
 describe("tools/list pagination", () => {
   test("every page is followed", async () => {
     state.pages = [
-      { tools: [{ name: "one", inputSchema: { type: "object" } }], nextCursor: "1" },
-      { tools: [{ name: "two", inputSchema: { type: "object" } }], nextCursor: "2" },
+      {
+        tools: [{ name: "one", inputSchema: { type: "object" } }],
+        nextCursor: "1",
+      },
+      {
+        tools: [{ name: "two", inputSchema: { type: "object" } }],
+        nextCursor: "2",
+      },
       { tools: [{ name: "three", inputSchema: { type: "object" } }] },
     ];
-    const sets = await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    const sets = await getTenantMcpTools(ctx.db, tenantId, {
+      environment: "prod",
+    });
     expect(sets[0]?.tools.map((t) => t.name)).toEqual(["one", "two", "three"]);
   });
 
@@ -439,7 +334,9 @@ describe("tools/list pagination", () => {
       tools: [{ name: `t${i}`, inputSchema: { type: "object" } }],
       nextCursor: String(i + 1),
     }));
-    const sets = await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    const sets = await getTenantMcpTools(ctx.db, tenantId, {
+      environment: "prod",
+    });
     expect(state.listToolsCalls).toBe(5);
     expect(sets[0]?.tools).toHaveLength(5);
   });
@@ -495,7 +392,178 @@ describe("persisted handshake backoff", () => {
 });
 
 describe("client capabilities", () => {
-  test("we declare nothing, because we serve nothing", () => {
-    expect(CLIENT_CAPABILITIES).toEqual({});
+  test("we advertise bounded file upload and verified static Skills support", () => {
+    expect(CLIENT_CAPABILITIES.extensions["io.modelcontextprotocol/files"].upload.inline).toBe(
+      true,
+    );
+    expect(CLIENT_CAPABILITIES.extensions["io.modelcontextprotocol/skills"]).toEqual({});
   });
 });
+
+describe("external task updates", () => {
+  test("uses the MCP tasks/update inputResponses wire field", async () => {
+    let request: unknown;
+    __setMcpPoolFactoriesForTests({
+      makeClient: () => ({
+        ...fakeClient,
+        async request(value) {
+          request = value;
+          return { status: "working" };
+        },
+      }),
+    });
+    await updateRemoteMcpTask({
+      db: ctx.db,
+      tenant_id: tenantId,
+      connector_id: serverId,
+      task_id: "remote-task-1",
+      input: { "question-1": { values: { answer: "yes" } } },
+    });
+    expect(request).toEqual({
+      method: "tasks/update",
+      params: {
+        taskId: "remote-task-1",
+        inputResponses: { "question-1": { values: { answer: "yes" } } },
+      },
+    });
+  });
+});
+
+describe("enterprise managed actor isolation", () => {
+  test("lists and calls use distinct actor sessions, and rotation evicts both actor slots", async () => {
+    const role_id = await builtinRoleId(ctx.db, "member");
+    const [actorA] = await ctx.db
+      .insert(users)
+      .values({ tenant_id: tenantId, email: "ema-a@example.test", role_id })
+      .returning({ id: users.id });
+    const [actorB] = await ctx.db
+      .insert(users)
+      .values({ tenant_id: tenantId, email: "ema-b@example.test", role_id })
+      .returning({ id: users.id });
+    if (!actorA || !actorB) throw new Error("EMA actor fixture missing");
+    const server = await seedMcpConnector(ctx.db, {
+      tenant_id: tenantId,
+      slug: "ema-isolated",
+      transport: "http",
+      url: "https://ema-isolated.example.test/mcp",
+      auth: {
+        kind: "enterprise_managed",
+        issuer: "https://resource-idp.example.test",
+      },
+    });
+    await upsertCredential(
+      {
+        tenant_id: tenantId,
+        connector_id: server.id,
+        environment: "prod",
+        mode: "oauth2_client",
+        value: {
+          mode: "oauth2_client",
+          client_id: "resource-client",
+          client_secret: "resource-secret",
+        },
+        actor_id: null,
+      },
+      ctx.db,
+    );
+    for (const actor of [actorA, actorB]) {
+      await upsertCredential(
+        {
+          tenant_id: tenantId,
+          connector_id: server.id,
+          environment: "prod",
+          mode: "enterprise_idp",
+          value: {
+            mode: "enterprise_idp",
+            issuer: "https://enterprise-idp.example.test",
+            id_token: `id-token-${actor.id}`,
+            client_id: "enterprise-client",
+            client_secret: "enterprise-secret",
+          },
+          actor_id: actor.id,
+        },
+        ctx.db,
+      );
+    }
+    let nextClient = 0;
+    __setMcpPoolFactoriesForTests({
+      makeClient: () => {
+        const label = ++nextClient;
+        return {
+          ...fakeClient,
+          async callTool() {
+            return { content: [{ type: "text", text: `client-${label}` }] };
+          },
+          async request() {
+            return { status: "working", client: label };
+          },
+        };
+      },
+    });
+    __resetMcpClientPoolForTests();
+    expect(
+      (
+        await getTenantMcpTools(ctx.db, tenantId, {
+          environment: "prod",
+          actor_id: actorA.id,
+        })
+      ).some((x) => x.connector_id === server.id),
+    ).toBe(true);
+    expect(
+      (
+        await getTenantMcpTools(ctx.db, tenantId, {
+          environment: "prod",
+          actor_id: actorB.id,
+        })
+      ).some((x) => x.connector_id === server.id),
+    ).toBe(true);
+    const call = (actor_id: string) =>
+      invokeRemoteTool({
+        db: ctx.db,
+        tenant_id: tenantId,
+        actor_id,
+        connector_id: server.id,
+        connector_slug: "ema-isolated",
+        call: { operation: "call_tool", tool: "search", arguments: {} },
+        environment: "prod",
+      });
+    expect(await call(actorA.id)).toMatchObject({
+      ok: true,
+      content: [{ type: "text", text: "client-1" }],
+    });
+    expect(await call(actorB.id)).toMatchObject({
+      ok: true,
+      content: [{ type: "text", text: "client-3" }],
+    });
+    expect(
+      await getRemoteMcpTask({
+        db: ctx.db,
+        tenant_id: tenantId,
+        connector_id: server.id,
+        task_id: "remote-task-b",
+        actor_id: actorB.id,
+        environment: "prod",
+      }),
+    ).toEqual({ status: "working", client: 3 });
+    await upsertCredential(
+      {
+        tenant_id: tenantId,
+        connector_id: server.id,
+        environment: "prod",
+        mode: "enterprise_idp",
+        value: {
+          mode: "enterprise_idp",
+          issuer: "https://enterprise-idp.example.test",
+          id_token: "rotated-a",
+          client_id: "enterprise-client",
+          client_secret: "enterprise-secret",
+        },
+        actor_id: actorA.id,
+      },
+      ctx.db,
+    );
+    expect((await call(actorB.id)).content).toEqual([{ type: "text", text: "client-4" }]);
+  });
+});
+
+await import("./pool-protocol-audit-app.test.ts");

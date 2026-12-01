@@ -18,7 +18,7 @@ export function createEmbeddingWorkerClient(
   let nextId = 0;
   const pending = new Map<number, Pending>();
 
-  function failWorker(): void {
+  function stopWorker(): void {
     if (unavailable) return;
     unavailable = true;
     const stopped = worker;
@@ -30,6 +30,11 @@ export function createEmbeddingWorkerClient(
     }
     pending.clear();
     stopped?.terminate();
+  }
+
+  function failWorker(): void {
+    if (unavailable) return;
+    stopWorker();
     logger.warn({
       module: "embeddings",
       action: "worker.unavailable",
@@ -100,7 +105,7 @@ export function createEmbeddingWorkerClient(
       });
       return response.kind === "embed" ? response.vectors : [];
     },
-    close: failWorker,
+    close: stopWorker,
   };
 }
 
@@ -113,6 +118,10 @@ const client = createEmbeddingWorkerClient(
       { name: "embeddings" },
     ) as Bun.Worker,
 );
+
+export function closeEmbeddingWorker(): void {
+  client.close();
+}
 
 function diagnosticInline(): boolean {
   return envFlag("SUBKIT_DIAGNOSTICS") && envFlag("SUBKIT_DIAGNOSTICS_EMBEDDING_INLINE");

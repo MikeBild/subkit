@@ -4,6 +4,7 @@ import { clearReauthIfProved } from "../../../../connectors/reauth.ts";
 import { workflowRequestNeedsApproval } from "../../../../identity/index.ts";
 import type { RemoteToolDescriptor } from "../../../../mcp/client/manifest.ts";
 import { MCP_WIRE_METHOD, type RemoteCall } from "../../../../mcp/client/remote-call.ts";
+
 import {
   describeMcpBoundaryViolation,
   mcpArgumentsViolation,
@@ -199,6 +200,17 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
               call,
               requestSource: p.ctx.request_source,
               signal: d.signal,
+              can_read_file: async (id) => {
+                if (!p.ctx.principal) return false;
+                const { can } = await import("../../../../rbac/index.ts");
+                const decision = await can(p.ctx.db, {
+                  tenant_id: p.ctx.tenant_id,
+                  principal: p.ctx.principal,
+                  permission: "file:read",
+                  resource: { type: "file", id },
+                });
+                return decision.allow;
+              },
             }),
         ),
       step: p.step,
@@ -210,6 +222,32 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
       connector_id: connector.id,
     });
     await recordDriverOutcome(p.ctx.db, connector, mcpEvidence(result));
+    const remoteTask = (
+      result.request_meta as {
+        extras?: {
+          external_mcp_task?: {
+            task_id: string;
+            status: "working" | "input_required" | "completed" | "cancelled" | "failed";
+            poll_interval_ms?: number;
+          };
+        };
+      } | null
+    )?.extras?.external_mcp_task;
+    if (result.status === "succeeded" && remoteTask) {
+      await (await import("../../../../mcp/index.ts")).persistExternalMcpTask(p.ctx.db, {
+        tenant_id: p.ctx.tenant_id,
+        connector_id: connector.id,
+        execution_id: p.ctx.execution_id,
+        step_key: p.step.id,
+        actor_id,
+        remote_task_id: remoteTask.task_id,
+        status: remoteTask.status,
+        ...(remoteTask.poll_interval_ms !== undefined
+          ? { poll_interval_ms: remoteTask.poll_interval_ms }
+          : {}),
+      });
+      return { ...result, status: "waiting_for_mcp_task" };
+    }
     if (result.status === "succeeded") {
       await clearReauthIfProved(p.ctx.db, connector, {
         status: 200,

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { VERSION } from "@cli-core/version.ts";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import {
   createMcpHandler,
@@ -67,6 +68,20 @@ function isEventStream(response: Response): boolean {
 export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
   const { sessions, startSweeper, stopSweeper, evictOverflow, hasAdmissionRoom, retain, release } =
     createSessionLeaseManager();
+
+  app.get("/mcp/server-card", (c) => {
+    const base = getConfig().server.public_base_url;
+    return c.json({
+      $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+      name: "dev.mikebild.subkit/engine",
+      title: "SubKit",
+      description: "Design, review and run approved workflows in your SubKit workspace.",
+      version: VERSION,
+      ...(base
+        ? { remotes: [{ type: "streamable-http", url: `${base.replace(/\/$/, "")}/mcp` }] }
+        : {}),
+    });
+  });
 
   app.all("/mcp", async (c) => {
     const requestStartedAt = now();
@@ -160,7 +175,8 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
 
     if (protocolVersion === "2026-07-28") {
       const modern = createMcpHandler(
-        async () => await createMcpServer({ db, principal, transport: "http" }),
+        async () =>
+          await createMcpServer({ db, principal, transport: "http", protocol: "2026-07-28" }),
         {
           legacy: "reject",
           responseMode: "auto",

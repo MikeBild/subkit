@@ -22,6 +22,7 @@ const skill = (slug: string, overrides: Partial<Skill> = {}): Skill => ({
   body: `body of ${slug}`,
   examples: [],
   best_practices: [],
+  mcp_published: false,
   pitfalls: [],
   doc_refs: [],
   gates_tools: [],

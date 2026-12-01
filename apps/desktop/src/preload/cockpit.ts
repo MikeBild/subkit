@@ -50,4 +50,4 @@ const bridge: CockpitBridge = {
   },
 };
 
-contextBridge.exposeInMainWorld("subkitDesktop", bridge);
+if (process.isMainFrame) contextBridge.exposeInMainWorld("subkitDesktop", bridge);

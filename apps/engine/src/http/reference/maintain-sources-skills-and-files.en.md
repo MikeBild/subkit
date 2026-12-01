@@ -96,6 +96,10 @@ When the assistant drafts a workflow, it gets a list of all skills and the full 
 
 A skill without `audience` keeps its previous behaviour: it ranks like `authoring`. Set the field with `PATCH /v1/skills/{id}`, for example `{"audience": ["connector:google-gmail"]}`.
 
+### Publish a skill for MCP clients
+
+An active skill stays inside SubKit until you publish it for MCP. Set `mcp_published` with `PATCH /v1/skills/{id}`, for example `{"mcp_published": true}`. An MCP client then sees the skill only when its access has `skill:read`. It receives the current version and its supporting files through Skills over MCP. Set the field to `false` to withdraw it from new MCP reads.
+
 ### Replace a file
 
 1. Open **Files** and click the file.

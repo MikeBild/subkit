@@ -38,6 +38,12 @@ const vaultTicketStaging =
   "Single-use ticket that carries the encrypted values of one vault use to the device, not a storage line item: one per use by a unique key, deleted when the device claims it or when it expires after 60 seconds; the vault item is metered in vault_items.";
 
 export const HOSTED_METER_EXEMPTIONS: Readonly<Record<string, string>> = {
+  skill_revision_bases:
+    "One version pointer per draft. The draft and its supporting resources are metered as skill content.",
+  external_mcp_skill_imports:
+    "Connector import identity and package fingerprint for retry detection. Skill content and resources are metered separately.",
+  external_mcp_event_seen:
+    "Short-lived per-binding event-id deduplication marker without payload. Rows are pruned after 30 days, so retries cannot duplicate delivery without becoming tenant storage content.",
   attention_snoozes: attentionSnooze,
   caller_budget_units: ledger,
   external_call_metering: ledger,

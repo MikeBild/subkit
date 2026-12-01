@@ -16,6 +16,7 @@ import {
   toNotifications,
   vaultApproval,
 } from "./attention.ts";
+import { type TrayMenuItem, trayMenu } from "./tray-model.ts";
 
 const payload = {
   schema_version: "attention.v1",
@@ -66,6 +67,71 @@ describe("parseAttention", () => {
     expect(items().map((item) => item.id)).toEqual(["workflow:42", "connector:7", "skills"]);
     expect(parseAttention({ items: "no" })).toBeNull();
     expect(parseAttention(null)).toBeNull();
+  });
+
+  test("uses the Cockpit's active-entry projection for snoozes, duplicate subjects, and live changes", () => {
+    const active = {
+      id: "workflow:42",
+      class: "stopped",
+      severity: "critical",
+      kind: "workflow",
+      subject: { kind: "workflow", id: "42", name: "Monatsabschluss" },
+      reason: "execution_authority_expired",
+      actions: [],
+    };
+    const deferred = (id: string) => ({
+      id,
+      class: "decide",
+      severity: "notice",
+      kind: "workflow",
+      subject: { kind: "workflow", id, name: id },
+      reason: "version_awaiting_approval",
+      actions: [],
+      attention_key: `${id}|decide|version_awaiting_approval`,
+      snoozed_until: "2026-12-02T12:00:00.000Z",
+    });
+    const duplicateSignal = {
+      ...active,
+      id: "workflow:42#repair",
+      class: "decide",
+      reason: "version_awaiting_approval",
+    };
+
+    const first = parseAttention({
+      items: [active, duplicateSignal],
+      snoozed: [deferred("workflow:7"), deferred("workflow:8")],
+    });
+    expect(first?.map((item) => item.id)).toEqual(["workflow:42"]);
+    const menu = trayMenu({
+      locale: "de",
+      count: first?.length ?? 0,
+      connection: "online",
+      mute: null,
+      update: null,
+      quickCapture: null,
+      launchAtLogin: { checked: false, enabled: true },
+      liveView: false,
+    });
+    const needsYou = menu.find(
+      (entry): entry is Extract<TrayMenuItem, { kind: "item" }> =>
+        entry.kind === "item" && entry.action === "needsYou",
+    );
+    expect(needsYou?.label).toBe("Braucht dich (1)");
+
+    const changed = parseAttention({
+      items: [
+        active,
+        duplicateSignal,
+        {
+          ...active,
+          id: "connector:3",
+          kind: "connector",
+          subject: { kind: "connector", id: "3", name: "Postfach" },
+        },
+      ],
+      snoozed: [deferred("workflow:7"), deferred("workflow:8")],
+    });
+    expect(changed?.map((item) => item.id)).toEqual(["workflow:42", "connector:3"]);
   });
 
   test("picks the primary action, else the first one", () => {

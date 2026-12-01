@@ -17,7 +17,8 @@ export type QueueName =
   | "webhook.deliver"
   | "event.fanout"
   | "chat.event"
-  | "task.run-turn";
+  | "task.run-turn"
+  | "mcp.task.poll";
 
 export const QUEUE_NAMES: QueueName[] = [
   "execution.run",
@@ -36,6 +37,7 @@ export const QUEUE_NAMES: QueueName[] = [
   "event.fanout",
   "chat.event",
   "task.run-turn",
+  "mcp.task.poll",
 ];
 
 export interface QueueConfig {
@@ -193,6 +195,15 @@ export const QUEUE_DEFINITIONS: Record<QueueName, QueueConfig> = {
       retentionSeconds: DEFAULT_RETENTION_SECONDS,
     },
   },
+  "mcp.task.poll": {
+    name: "mcp.task.poll",
+    queue: {
+      retryLimit: 5,
+      retryDelay: 2,
+      retryBackoff: true,
+      retentionSeconds: DEFAULT_RETENTION_SECONDS,
+    },
+  },
 };
 
 export const EXECUTION_RUN_QUEUE: QueueName = "execution.run";
@@ -213,6 +224,11 @@ export const CHAT_EVENT_QUEUE: QueueName = "chat.event";
 
 export const TASK_RUN_TURN_QUEUE: QueueName = "task.run-turn";
 export const TASK_RUN_TURN_DLQ: string = "task.run-turn.dlq";
+export const MCP_TASK_POLL_QUEUE: QueueName = "mcp.task.poll";
+export interface McpTaskPollJob {
+  tenant_id: string;
+  external_task_id: string;
+}
 
 export interface ChatEventJob {
   event: ChatEvent;

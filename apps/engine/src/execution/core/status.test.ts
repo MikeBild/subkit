@@ -69,6 +69,7 @@ describe("canTransition", () => {
     );
     expect(allowed).toEqual([
       "queued>waiting_for_device",
+      "queued>waiting_for_mcp_task",
       "queued>running",
       "queued>succeeded",
       "queued>failed",
@@ -78,7 +79,11 @@ describe("canTransition", () => {
       "waiting_for_device>waiting_for_device",
       "waiting_for_device>failed",
       "waiting_for_device>aborted",
+      "waiting_for_mcp_task>queued",
+      "waiting_for_mcp_task>failed",
+      "waiting_for_mcp_task>aborted",
       "running>queued",
+      "running>waiting_for_mcp_task",
       "running>uncertain",
       "running>succeeded",
       "running>failed",
@@ -113,6 +118,7 @@ describe("canTransition", () => {
     const rank: Record<ExecutionStatus, number> = {
       queued: 0,
       waiting_for_device: 1,
+      waiting_for_mcp_task: 1.25,
       running: 1,
       uncertain: 1.5,
       succeeded: 2,
@@ -123,7 +129,10 @@ describe("canTransition", () => {
     fc.assert(
       fc.property(statusArb, statusArb, (from, to) => {
         const returnsToQueue =
-          (from === "waiting_for_device" || from === "uncertain" || from === "running") &&
+          (from === "waiting_for_mcp_task" ||
+            from === "waiting_for_device" ||
+            from === "uncertain" ||
+            from === "running") &&
           to === "queued";
         const reentersWait = from === "waiting_for_device" && to === "waiting_for_device";
         if (canTransition(from, to) && !returnsToQueue && !reentersWait) {
@@ -141,12 +150,18 @@ describe("transitionSources", () => {
     expect(transitionSources("failed")).toEqual([
       "queued",
       "waiting_for_device",
+      "waiting_for_mcp_task",
       "running",
       "uncertain",
     ]);
     expect(transitionSources("uncertain")).toEqual(["running"]);
     expect(transitionSources("running")).toEqual(["queued"]);
-    expect(transitionSources("queued")).toEqual(["waiting_for_device", "running", "uncertain"]);
+    expect(transitionSources("queued")).toEqual([
+      "waiting_for_device",
+      "waiting_for_mcp_task",
+      "running",
+      "uncertain",
+    ]);
     expect(transitionSources("waiting_for_device")).toEqual(["queued", "waiting_for_device"]);
   });
 
@@ -333,13 +348,13 @@ describe("outcomeTransition", () => {
       },
       {
         status: "failed",
-        sources: ["queued", "waiting_for_device", "running", "uncertain"],
+        sources: ["queued", "waiting_for_device", "waiting_for_mcp_task", "running", "uncertain"],
         refused: false,
         event_type: "execution.failed",
       },
       {
         status: "aborted",
-        sources: ["queued", "waiting_for_device", "running", "uncertain"],
+        sources: ["queued", "waiting_for_device", "waiting_for_mcp_task", "running", "uncertain"],
         refused: false,
         event_type: "execution.aborted",
       },
@@ -410,12 +425,8 @@ describe("settledOutcome", () => {
   });
 
   test("a non-terminal status settles as failed", () => {
-    expect(NON_TERMINAL_EXECUTION_STATUSES.map(settledOutcome)).toEqual([
-      { type: "failed" },
-      { type: "failed" },
-      { type: "failed" },
-      { type: "failed" },
-    ]);
+    for (const status of NON_TERMINAL_EXECUTION_STATUSES)
+      expect(settledOutcome(status)).toEqual({ type: "failed" });
   });
 
   test("property: a settled outcome round-trips to its status", () => {

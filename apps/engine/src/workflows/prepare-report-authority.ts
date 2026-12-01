@@ -83,7 +83,12 @@ export async function prepareReportAuthority(
           eq(executions.execution_mode, input.execution_environment),
           eq(executions.hold_writes, true),
           executionVisibilityFilter(principal),
-          inArray(executions.status, ["queued", "waiting_for_device", "running"]),
+          inArray(executions.status, [
+            "queued",
+            "waiting_for_device",
+            "waiting_for_mcp_task",
+            "running",
+          ]),
         ),
       )
       .limit(1);

@@ -11,7 +11,35 @@ Dieses Kapitel ist für alle, die SubKit aus einem KI-Client wie Claude, ChatGPT
 Du trägst deine Engine dort einmal als Server ein und meldest dich an.
 Danach findet und startet der Client deine Workflows, mit deinen Rechten und mit einem Eintrag im Verlauf.
 
+### Externe MCP Apps
+
+Externe MCP Apps sind standardmäßig deaktiviert. Ein Connector-Administrator kann sie pro Remote-Tool mit `mcp.apps.enabled: true` und einer Bindung aus Remote-`tool`, exakter `ui://`-`resource_uri` und SHA-256-Prüfsumme des exakten HTML-Dokuments (`sha256:<hex>`) freigeben. Beim Anzeigen müssen Konfiguration, die aktuelle Tool-Deklaration `_meta.ui.resourceUri` und die Prüfsumme des geladenen Dokuments übereinstimmen. Zulässig sind nur text/html (oder der MCP-Apps-HTML-MIME-Type) bis 512 KiB.
+
+Das Cockpit lädt eine gebundene App ausschließlich für einen erfolgreichen auslösenden Tool-Call über `GET /v1/conversations/{conversation_id}/mcp-apps/{tool_call_id}`. Der Aufrufer braucht Leserecht für Unterhaltung und Connector. Die Antwort enthält nur dessen eigenes Ergebnis und die gebundene Ressource; Tools oder andere Unterhaltungsdaten werden nicht automatisch weitergereicht.
+
 SubKit ist für Claude Code, Codex, Cursor und andere KI-Clients ein MCP-Server: Jeder freigegebene Workflow ist dort ein Tool, dazu Connectors, Wissen und Skills – mit den Rechten des Zugangs, keinem darüber hinaus. Schreibende Aktionen können eine Einmalfreigabe anfordern. Für einen angebundenen MCP-Server kann ein Administrator im jeweiligen Arbeitsbereich einstellen, welche Tools eine Rückfrage brauchen.
+
+SubKit Desktop zeigt die freigegebene App in einem isolierten Rahmen beim zugehörigen Tool-Aufruf. Im Webbrowser zeigt das Cockpit das native Tool-Ergebnis. Beide Ansichten behalten die Reihenfolge der Aufrufe bei, auch wenn Tools in anderer Reihenfolge fertig werden.
+
+### Was diese MCP-Verbindung bereitstellt
+
+Die HTTP-Adresse akzeptiert die MCP-Revision `2026-07-28`. Sie stellt Tools, Prompts, Ressourcen mit Abonnements und Completion bereit. Eine Unterhaltung, die länger dauert, kann eine MCP-Task zurückgeben. Der Client liest ihren Zustand mit `tasks/get`, sendet eine ausstehende Antwort mit `tasks/update` und kann sie mit `tasks/cancel` stoppen. Eine abgeschlossene Task enthält ihr Endergebnis.
+
+Vor der Anmeldung kann ein Client oder Administrator öffentliche Verbindungsmetadaten unter `https://<deine-engine>/mcp/server-card` lesen. Sie nennen den Server und seine HTTP-Adresse. Tools oder Ressourcen eines Arbeitsbereichs gibt sie nie preis.
+
+Braucht SubKit eine Angabe, bevor es weiterarbeiten kann, fragt es über MCP-Elicitation nach, wenn der Client ein Formular oder eine URL unterstützt. Andernfalls sagt das Ergebnis, wo du im Cockpit weiterarbeitest.
+
+Eine MCP-Task ist der Protokolleintrag für einen einzelnen Aufruf einer Unterhaltung. Sie unterscheidet sich von einer SubKit-Aufgabe, die ein gespeichertes Ziel mit eigenen Runs und einem Zeitplan ist.
+
+SubKit veröffentlicht einen aktiven Skill eines Arbeitsbereichs über Skills over MCP nur, wenn jemand ihn ausdrücklich für die MCP-Veröffentlichung markiert hat. Ein Client sieht nur Skills, die er lesen darf, mit der aktuellen Version und ihren unterstützenden Dateien. Ein Host mit MCP Apps kann das Ergebnis von `get_execution` in der Ergebniskarte aus dem Cockpit anzeigen. Ein Client kann über `execution.finished` das Ende eines für ihn lesbaren Laufs abfragen. Die erste Abfrage verwendet einen Null-Cursor. Für jede weitere Abfrage übergibt der Client den zuletzt empfangenen Cursor.
+
+`subkit skills discover-mcp <connector-id>` und `POST /v1/skills/discover-mcp` importieren ausschließlich SDK-verifizierte statische Remote-Skills als inaktive, prüfbare Entwürfe. Derselbe Paket-Hash erzeugt bei einer Wiederholung keinen zweiten Entwurf. Die Discovery veröffentlicht einen Remote-Skill niemals automatisch.
+
+### Experimenteller CSV-Datei-Pilot
+
+Für `ingest_csv_file` muss der Client bei seiner Anfrage über MCP HTTP (2026-07-28) die Extension `io.modelcontextprotocol/files` ankündigen. Der Zugang benötigt den Scope `mcp:admin` und die Berechtigung `file:write`. Die Engine muss Schreibzugriffe erlauben. Das Tool nimmt eine eingebettete CSV-Datei (`text/csv`, maximal 5 MiB) entgegen, prüft Größe und SHA-256-Digest und speichert sie über die reguläre Dateiannahme mit Scan.
+
+Externe MCP-Connectoren erhalten eine CSV erst, wenn ein Administrator bei diesem Connector `mcp.files_pilot: true` setzt und der Remote-Handshake `io.modelcontextprotocol/files` ankündigt. Ein Workflow verwendet die lokale Referenzform `{ "$subkit_file_id": "<file-id>" }`; SubKit verlangt `file:read`, eine aktive mandantenlokale CSV und ein in der Manifestbeschreibung dieses Remote-Tools ausdrücklich mit `x-mcp-file` für `text/csv` markiertes Argument. Nur dieses deklarierte Argument wird durch ein eingebettetes, digest-gebundenes FileInput ersetzt. Andere Typen, unmarkierte Argumente und beliebige Upload-Ziele werden abgelehnt.
 
 ### Was du brauchst
 
@@ -83,7 +111,9 @@ codex mcp add subkit --url https://<deine-engine>/mcp --bearer-token-env-var SUB
 
 Andere Clients schicken bei jeder Anfrage den Header `Authorization: Bearer <dein-schluessel>` mit.
 
-Kann dein Client nur lokale MCP-Server starten, gibt es den Befehl `subkit mcp`. Er nutzt dein angemeldetes `subkit`-Profil, bietet aber nur fünf Tools: einen Verbindungstest und vier Tools für Unterhaltungen mit SubKit. Workflows, Connectors und Wissen erreicht dein Client nur über die Adresse `/mcp` deiner Engine.
+Kann dein Client nur lokale MCP-Server starten, führe `subkit mcp` auf dem angemeldeten Rechner aus. Im Standardmodus bietet es fünf lokale Tools: einen Verbindungstest und vier Tools für Unterhaltungen mit SubKit. Workflows, Connectors und Wissen erreicht dein Client über die Adresse `/mcp` deiner Engine.
+
+Nutze `subkit mcp --engine-tools`, wenn dieser Client den vollständigen MCP-Katalog der aktiven Engine über stdio braucht. Der Befehl ist eine direkte Brücke zur Adresse `/mcp` des angemeldeten Profils. Er hat damit dieselben Rechte und Tools wie dieses Profil. Lass den Befehl laufen, solange der Client verbunden ist.
 
 Ein Schlüssel ohne MCP-Scope verbindet im Modus **Lesen**.
 Soll der Client auch bauen dürfen, ergänzt du `mcp:authoring` in `--scopes`, wenn du den Schlüssel mit `subkit apikeys create` anlegst.
@@ -175,6 +205,8 @@ Ein Run, den ein Client startet, hat dieselben Grenzen wie jeder Run: Er nutzt n
 Der umgekehrte Weg: Ein MCP-Server, den dein Team schon nutzt, wird in SubKit ein Connector. Workflows und der Chat rufen dann seine Tools auf.
 Jedes Tool fragt vor dem Run nach, es sei denn, der Betreiber hat es einzeln freigeschaltet. Das darf nur, wer den Connector ändern darf; eine normale Bearbeitung des Connectors ändert diese Liste nicht.
 `subkit connectors mcp-inspect <id>` zeigt, welche Tools der Server wirklich anbietet. Verlangt der Server OAuth-Zugangsdaten, folge „OAuth-Zugangsdaten für externe MCP-Server“.
+
+Bricht die Verbindung ab, nachdem ein Connector-Tool eine Änderung gestartet hat, sendet SubKit diesen Schreibvorgang nicht automatisch ein zweites Mal. Der Run zeigt, dass sein Ergebnis unklar sein kann. Prüfe das Ziel, bevor du selbst erneut startest.
 
 ### Wenn etwas nicht klappt
 

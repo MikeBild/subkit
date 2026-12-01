@@ -26,7 +26,7 @@ const fakeClient: McpClientLike = {
   async listTools() {
     return { tools: [{ name: "search", description: "search", inputSchema: { type: "object" } }] };
   },
-  async callTool(params, _schema, options) {
+  async callTool(params, options) {
     seenCalls.push({ name: params.name, arguments: params.arguments, timeout: options?.timeout });
     return {
       content: [{ type: "text", text: "found" }],

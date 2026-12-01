@@ -11,7 +11,12 @@ import { type CallerContext, CallerContextSchema } from "./caller-context.ts";
 import { evaluate as evaluateJsonata } from "./jsonata-engine.ts";
 import type { ExecutionStatus } from "./types.ts";
 
-const ACTIVE_STATUSES: ExecutionStatus[] = ["queued", "waiting_for_device", "running"];
+const ACTIVE_STATUSES: ExecutionStatus[] = [
+  "queued",
+  "waiting_for_device",
+  "waiting_for_mcp_task",
+  "running",
+];
 const UNIT_KEY_MAX = 128;
 
 export interface CallerUsage {

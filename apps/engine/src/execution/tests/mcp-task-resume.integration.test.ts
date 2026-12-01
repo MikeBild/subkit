@@ -1,0 +1,314 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { and, eq } from "drizzle-orm";
+import { closeDb } from "../../db/client.ts";
+import { executionSteps, executions, externalMcpTasks } from "../../db/schema/index.ts";
+import {
+  __resetMcpClientPoolForTests,
+  __setMcpPoolFactoriesForTests,
+  type McpClientLike,
+} from "../../mcp/client/pool.ts";
+import { seedMcpConnector } from "../../mcp/client/test-fixtures.ts";
+import { pollOne } from "../../queue/handlers/mcp-task-poll.ts";
+import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { cancelExecutionRequest } from "../control-service.ts";
+import { runExecution } from "../engine.ts";
+import { planResume } from "../recovery.ts";
+import { createEngineCtx, createWorkflowRow, type EngineTestCtx } from "./setup.ts";
+
+let ctx: EngineTestCtx;
+let connectorId: string;
+const originalDatabaseUrl = testEnv.DATABASE_URL;
+const remote = {
+  toolCalls: 0,
+  gets: 0,
+  status: "working",
+  result: { content: [], structuredContent: { value: 41 } } as unknown,
+};
+
+const client: McpClientLike = {
+  async connect() {},
+  async close() {},
+  async listTools() {
+    return { tools: [{ name: "long_task", description: "long", inputSchema: { type: "object" } }] };
+  },
+  async callTool() {
+    remote.toolCalls += 1;
+    return {
+      content: [],
+      resultType: "task",
+      taskId: "remote-task-1",
+      status: "working",
+      pollIntervalMs: 1,
+    };
+  },
+  async readResource() {
+    return { contents: [] };
+  },
+  async getPrompt() {
+    return { messages: [] };
+  },
+  async request(request) {
+    if (request.method === "tasks/cancel") {
+      remote.status = "cancelled";
+      return {};
+    }
+    expect(request.method).toBe("tasks/get");
+    remote.gets += 1;
+    return {
+      status: remote.status,
+      pollIntervalMs: 1,
+      ...(remote.status === "completed" ? { result: remote.result } : {}),
+    };
+  },
+};
+
+beforeAll(async () => {
+  __setMcpPoolFactoriesForTests({ makeClient: () => client });
+  ctx = await createEngineCtx("mcp-task-resume");
+  await closeDb();
+  testEnv.DATABASE_URL = ctx.testDb.url;
+  const connector = await seedMcpConnector(ctx.testDb.db, {
+    tenant_id: ctx.tenantId,
+    slug: "taskresume",
+    display_name: "Task resume",
+    environment: "dev",
+    transport: "http",
+    url: "https://mcp.example.test/tasks",
+  });
+  connectorId = connector.id;
+});
+
+afterAll(async () => {
+  __resetMcpClientPoolForTests();
+  __setMcpPoolFactoriesForTests(null);
+  await closeDb();
+  if (originalDatabaseUrl === undefined) delete testEnv.DATABASE_URL;
+  else testEnv.DATABASE_URL = originalDatabaseUrl;
+  await ctx.cleanup();
+});
+
+test("an external MCP task parks, survives recovery, and resumes downstream exactly once", async () => {
+  remote.toolCalls = 0;
+  remote.gets = 0;
+  remote.status = "working";
+  remote.result = { content: [], structuredContent: { value: 41 } };
+  const { workflow_id } = await createWorkflowRow(ctx, {
+    name: "task-resume",
+    steps: [
+      {
+        kind: "request",
+        id: "remote",
+        connector_id: connectorId,
+        protocol: "mcp",
+        mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
+        data_selector: "$.structured_content.value",
+      },
+      {
+        kind: "transform",
+        id: "downstream",
+        language: "javascript",
+        expression: "return input.scope.remote.data + 1;",
+      },
+    ],
+  });
+  const parked = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+  });
+  expect(parked.status).toBe("waiting_for_mcp_task");
+  expect(remote.toolCalls).toBe(1);
+  const [execution] = await ctx.testDb.db
+    .select()
+    .from(executions)
+    .where(and(eq(executions.tenant_id, ctx.tenantId), eq(executions.id, parked.execution_id)));
+  expect(execution?.status).toBe("waiting_for_mcp_task");
+  const [task] = await ctx.testDb.db
+    .select()
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, ctx.tenantId),
+        eq(externalMcpTasks.execution_id, parked.execution_id),
+      ),
+    );
+  expect(task?.remote_task_id).toBe("remote-task-1");
+
+  const recovery = await planResume(ctx.testDb.db, {
+    tenant_id: ctx.tenantId,
+    execution_id: parked.execution_id,
+  });
+  expect(recovery).toEqual({ kind: "skip", reason: "waiting_for_mcp_task" });
+  expect(remote.toolCalls).toBe(1);
+
+  remote.status = "completed";
+  const sent: Array<{ queue: string; data: unknown }> = [];
+  await pollOne(
+    ctx.testDb.db,
+    {
+      send: async (queue: string, data: unknown) => {
+        sent.push({ queue, data });
+        return "job";
+      },
+    } as never,
+    {
+      tenant_id: ctx.tenantId,
+      external_task_id: task!.id,
+    },
+  );
+  expect(remote.gets).toBe(1);
+  expect(sent).toHaveLength(1);
+  const resumed = await planResume(ctx.testDb.db, {
+    tenant_id: ctx.tenantId,
+    execution_id: parked.execution_id,
+  });
+  expect(resumed.kind).toBe("run");
+  if (resumed.kind !== "run") throw new Error("completed task did not make a resume plan");
+  const final = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+    options: {
+      existing_execution_id: parked.execution_id,
+      crash_resume: resumed.crash_resume,
+      crash_claimed: resumed.claimed,
+    },
+  });
+  expect(final.status).toBe("succeeded");
+  expect(final.output).toBe(42);
+  expect(final.steps.map((step) => step.step_key)).toContain("downstream");
+  expect(remote.toolCalls).toBe(1);
+  const steps = await ctx.testDb.db
+    .select()
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, ctx.tenantId),
+        eq(executionSteps.execution_id, parked.execution_id),
+      ),
+    );
+  expect(steps.filter((step) => step.step_key === "remote")).toHaveLength(1);
+  expect(steps.find((step) => step.step_key === "remote")?.output_preview).toBe(41);
+});
+
+test("a terminal task failure settles the execution and emits a failed step exactly once", async () => {
+  remote.status = "working";
+  const { workflow_id } = await createWorkflowRow(ctx, {
+    name: "failed external task",
+    steps: [
+      {
+        kind: "request",
+        id: "remote",
+        connector_id: connectorId,
+        protocol: "mcp",
+        mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
+      },
+    ],
+  });
+  const run = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+  });
+  const [task] = await ctx.testDb.db
+    .select()
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, ctx.tenantId),
+        eq(externalMcpTasks.execution_id, run.execution_id),
+      ),
+    );
+  remote.status = "failed";
+  await pollOne(ctx.testDb.db, { send: async () => "job" } as never, {
+    tenant_id: ctx.tenantId,
+    external_task_id: task!.id,
+  });
+  const [execution] = await ctx.testDb.db
+    .select()
+    .from(executions)
+    .where(and(eq(executions.tenant_id, ctx.tenantId), eq(executions.id, run.execution_id)));
+  expect(execution?.status).toBe("failed");
+  expect(execution?.failure).toMatchObject({ error_code: "mcp_task_failed", step_id: "remote" });
+  const rows = await ctx.testDb.db
+    .select()
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, ctx.tenantId),
+        eq(executionSteps.execution_id, run.execution_id),
+      ),
+    );
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.status).toBe("failed");
+});
+
+test("aborting a parked execution cancels the remote task and stops polling after acknowledgement", async () => {
+  remote.status = "working";
+  const { workflow_id } = await createWorkflowRow(ctx, {
+    name: "abort parked task",
+    steps: [
+      {
+        kind: "request",
+        id: "remote",
+        connector_id: connectorId,
+        protocol: "mcp",
+        mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
+      },
+    ],
+  });
+  const run = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+  });
+  expect(run.status).toBe("waiting_for_mcp_task");
+  const boss = { send: async () => "job", findJobs: async () => [] } as never;
+  expect(
+    await cancelExecutionRequest(ctx.testDb.db, {
+      principal: {
+        id: crypto.randomUUID(),
+        kind: "user",
+        tenant_id: ctx.tenantId,
+        roles: ["admin"],
+        provider: "test",
+      },
+      execution_id: run.execution_id,
+      request_source: "api",
+      boss,
+    }),
+  ).toBe(true);
+  const [task] = await ctx.testDb.db
+    .select()
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, ctx.tenantId),
+        eq(externalMcpTasks.execution_id, run.execution_id),
+      ),
+    );
+  expect(task?.cancelled_at).toBeInstanceOf(Date);
+  const job = { tenant_id: ctx.tenantId, external_task_id: task!.id };
+  await pollOne(ctx.testDb.db, boss, job);
+  expect(remote.status).toBe("cancelled");
+  await pollOne(ctx.testDb.db, boss, job);
+  const [receipt] = await ctx.testDb.db
+    .select()
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, ctx.tenantId),
+        eq(externalMcpTasks.id, job.external_task_id),
+      ),
+    );
+  expect(receipt?.next_poll_at).toBeNull();
+  const [execution] = await ctx.testDb.db
+    .select()
+    .from(executions)
+    .where(and(eq(executions.tenant_id, ctx.tenantId), eq(executions.id, run.execution_id)));
+  expect(execution?.status).toBe("aborted");
+});

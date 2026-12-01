@@ -3,7 +3,10 @@ import {
   attachConnectorCredentialsOperation,
   callConnectorOperation,
   confirmLocalCommandOperation,
+  createExternalMcpEventBindingOperation,
+  deleteExternalMcpEventBindingOperation,
   getConnectorCredentialOperation,
+  listExternalMcpEventBindingsOperation,
   testConnectorOperation,
   toHonoRoute,
 } from "../../../api/index.ts";
@@ -26,6 +29,9 @@ export function registerConnectorRoutes(app: OpenAPIHono<AppEnv>): void {
 
   registerAuthoringRoutes(app);
   registerCollectionRoutes(app);
+  toHonoRoute(app, createExternalMcpEventBindingOperation);
+  toHonoRoute(app, listExternalMcpEventBindingsOperation);
+  toHonoRoute(app, deleteExternalMcpEventBindingOperation);
   toHonoRoute(app, testConnectorOperation);
   registerPromotionRoutes(app);
   toHonoRoute(app, confirmLocalCommandOperation);

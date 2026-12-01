@@ -1,13 +1,11 @@
 import type { components } from "@cli-core/engine-api/openapi";
-import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { apiCall } from "@/api/call";
 import { FilePreview, RecordSheet, Section } from "@/components/cockpit/patterns";
 import { Button, Label, Textarea } from "@/components/cockpit/patterns/controls";
 import { skillBodyChange } from "@/features/knowledge/model";
 import { FocusedDiff } from "@/features/workflows";
-import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
+import { useSkillReview } from "./hooks/use-skill-review";
 
 type Skill = components["schemas"]["Skill"];
 export function SkillReview({
@@ -24,34 +22,9 @@ export function SkillReview({
   const { t } = useI18n();
   const draft = skill.status === "draft";
   const [example, setExample] = useState("");
-  const review = useQuery({
-    queryKey: ["skill-review", skill.id, skill.version],
-    enabled: draft,
-    queryFn: () => apiCall("get", "/v1/skills/{id}/review", { path: { id: skill.id } }),
-  });
-  const preview = useMutation({
-    mutationFn: (compare: boolean) =>
-      apiCall("post", "/v1/skills/preview", {
-        body: {
-          id: skill.id,
-          expected_version: skill.version,
-          example,
-          compare_without_skill: compare,
-        },
-      }),
-    onError: (e) => reportFailure(t("common.actionFailed"), e),
-  });
-  const publish = useMutation({
-    mutationFn: () =>
-      apiCall("post", "/v1/skills/{id}/publish", {
-        path: { id: skill.id },
-        body: { expected_version: skill.version },
-      }),
-    onSuccess: (s) => {
-      onPublished(s);
-      onClose();
-    },
-    onError: (e) => reportFailure(t("common.actionFailed"), e),
+  const { review, preview, publish } = useSkillReview(skill, example, (published) => {
+    onPublished(published);
+    onClose();
   });
   const original = review.data?.original;
   const comparisonText = (s: Skill) =>
@@ -95,7 +68,11 @@ export function SkillReview({
       }
     >
       {draft && review.isError && (
-        <Button variant="outline" onClick={() => void review.refetch()}>
+        <Button
+          data-testid="skill-review-retry"
+          variant="outline"
+          onClick={() => void review.refetch()}
+        >
           {t("kn.retry")}
         </Button>
       )}
@@ -113,6 +90,7 @@ export function SkillReview({
       <Section label={t("kn.skills.tryExample")}>
         <Label htmlFor="skill-example">{t("kn.skills.sample")}</Label>
         <Textarea
+          data-testid="skill-review-example"
           id="skill-example"
           value={example}
           maxLength={16000}
@@ -126,6 +104,7 @@ export function SkillReview({
           <Button
             variant="outline"
             disabled={!example.trim() || preview.isPending}
+            data-testid="skill-review-preview"
             pending={preview.isPending}
             onClick={() => preview.mutate(false)}
           >
@@ -133,6 +112,7 @@ export function SkillReview({
           </Button>
           {preview.data && !preview.data.baseline && (
             <Button
+              data-testid="skill-review-compare"
               variant="ghost"
               disabled={preview.isPending}
               onClick={() => preview.mutate(true)}

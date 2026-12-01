@@ -42,7 +42,7 @@ localhost:8931" or "start `docker mcp gateway run`" means a connector with
 subkit exposes MCP at two transports:
 
 - **Streamable HTTP** — `${engine_url}/mcp`, `Authorization: Bearer <api_key>`. Default for any modern MCP client.
-- **stdio proxy** — `subkit mcp` on the user's machine. Reads `SUBKIT_API_KEY`, `SUBKIT_ENGINE_URL`, and the active profile from `~/.subkit/config.json`. Use only when the client cannot speak Streamable HTTP.
+- **stdio proxy** — `subkit mcp` on the user's machine. Its default mode serves five local conversation tools. `subkit mcp --engine-tools` bridges the active profile's complete `/mcp` catalog over stdio. Both use the signed-in profile from `~/.subkit/config.json`. Use only when the client cannot speak Streamable HTTP.
 
 ## How to answer "how do I connect X?"
 

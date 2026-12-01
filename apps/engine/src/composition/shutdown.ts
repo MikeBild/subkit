@@ -1,5 +1,6 @@
 import { closeAllPools } from "../connectors/drivers/postgres.ts";
 import { closeDb, type Db } from "../db/client.ts";
+import { closeEmbeddingWorker } from "../embeddings/worker-client.ts";
 import type { EngineBootLifetime } from "../engine-boot-lifetime.ts";
 import { tenantWorkInFlight, waitForTenantWorkDrain } from "../execution/index.ts";
 import { setHealthState } from "../http/health-state.ts";
@@ -8,7 +9,7 @@ import { beginStreamShutdown } from "../http/stream-shutdown.ts";
 import { errorFields, logger } from "../logging/index.ts";
 import { stopAllStdioServers } from "../mcp/client/stdio-supervisor.ts";
 import type { RuntimeConfigCoordinator } from "../runtime-config/index.ts";
-import { registerRestartTrigger, shutdownExitCode } from "../runtime-config/restart.ts";
+import { registerRestartTrigger, shutdownExitCode } from "../runtime-config/index.ts";
 import { closeSandboxWorkers } from "../sandboxes/quickjs/runtime.ts";
 
 export const SHUTDOWN_DRAIN_TIMEOUT_MS = 120_000;
@@ -49,6 +50,7 @@ export function createEngineShutdown(lifetime: EngineBootLifetime): EngineShutdo
     }, SHUTDOWN_DRAIN_TIMEOUT_MS + 20_000);
     hardKill.unref?.();
     beginStreamShutdown();
+    closeEmbeddingWorker();
     const drained = lifetime.stop();
     const forceHttpClose = setTimeout(() => httpShutdown?.forceClose(), SHUTDOWN_DRAIN_TIMEOUT_MS);
     forceHttpClose.unref?.();

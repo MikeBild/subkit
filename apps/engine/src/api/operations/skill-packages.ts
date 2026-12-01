@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { AuditAction } from "../../audit/index.ts";
 import { lockCatalogVocabulary, skillResources } from "../../db/index.ts";
+import { can } from "../../rbac/index.ts";
 import {
   createSkill,
   getSkill,
@@ -87,6 +88,58 @@ export const importSkillPackage = defineOperation<
     errors: { 400: "Invalid document", 409: "Name conflict" },
     toInput: ({ json }) => Import.parse(json),
     toBody: (r) => r,
+  },
+});
+
+const McpSkillImport = z.object({ connector_id: z.string().uuid() });
+const McpSkillImportResult = z.object({
+  imported: z.number().int(),
+  updated: z.number().int(),
+  unchanged: z.number().int(),
+  draft_ids: z.array(z.string().uuid()),
+});
+
+export const discoverMcpSkillsOperation = defineOperation<
+  z.infer<typeof McpSkillImport>,
+  z.infer<typeof McpSkillImportResult>
+>({
+  id: "skill.discover_mcp",
+  summary: "Discover a connector's verified MCP Skills as drafts",
+  audit: AuditAction.SKILL_CREATED,
+  permission: "skill:write",
+  effect: "write",
+  async handler(scope, input) {
+    if (!scope.principal) return reject.unauthorized();
+    const access = await can(scope.db, {
+      tenant_id: scope.tenant_id,
+      principal: scope.principal,
+      permission: "connector:read",
+      resource: { type: "connector", id: input.connector_id },
+    });
+    if (!access.allow) return reject.forbidden("connector:read required");
+    const imported = await (await import("../../mcp/index.ts")).discoverAndImportMcpSkills({
+      db: scope.db,
+      tenant_id: scope.tenant_id,
+      connector_id: input.connector_id,
+      actor_id: scope.actor.id,
+      actor_type: scope.actor.type,
+      request_source: "api",
+    });
+    return {
+      imported: imported.filter((item) => item.kind === "imported").length,
+      updated: imported.filter((item) => item.kind === "updated").length,
+      unchanged: imported.filter((item) => item.kind === "unchanged").length,
+      draft_ids: imported.map((item) => item.skill.id),
+    };
+  },
+  http: {
+    method: "post",
+    path: "/v1/skills/discover-mcp",
+    tags: ["skills"],
+    body: McpSkillImport,
+    response: McpSkillImportResult,
+    toInput: ({ json }) => McpSkillImport.parse(json),
+    toBody: (result) => result,
   },
 });
 

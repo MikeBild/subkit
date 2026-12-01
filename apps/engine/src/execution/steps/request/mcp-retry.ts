@@ -35,7 +35,9 @@ function isMcpAvailabilityFailure(failure: McpInvokeResult["failure"]): boolean 
 }
 
 function writeOutcomeUnclear(result: McpInvokeResult): boolean {
-  return result.failure === "timeout" && result.effect !== "read";
+  return (
+    (result.failure === "timeout" || result.failure === "transport") && result.effect !== "read"
+  );
 }
 
 interface RunMcpWithRetryParams {
@@ -92,6 +94,7 @@ export async function runMcpWithRetry(p: RunMcpWithRetryParams): Promise<StepRes
     bytes_in: last.bytes,
     connector: p.connector,
     ...(last.tool_name !== undefined ? { tool_name: last.tool_name } : {}),
+    ...(last.task ? { extras: { external_mcp_task: last.task } } : {}),
   };
 
   const output =
@@ -143,8 +146,11 @@ export async function runMcpWithRetry(p: RunMcpWithRetryParams): Promise<StepRes
       duration_ms: clock.now() - p.start,
       request_meta,
       error: {
-        code: MCP_TIMEOUT_DURING_WRITE,
-        message: `The tool “${tool}” did not answer in time while it was sending a change. It may have reached the target.`,
+        code: last.failure === "timeout" ? MCP_TIMEOUT_DURING_WRITE : "mcp_transport_during_write",
+        message:
+          last.failure === "timeout"
+            ? `The tool “${tool}” did not answer in time while it was sending a change. It may have reached the target.`
+            : `The connection to “${tool}” failed while sending a change. It may have reached the target.`,
         guidance: WRITE_OUTCOME_GUIDANCE,
       },
     };

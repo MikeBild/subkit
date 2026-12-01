@@ -5,6 +5,7 @@ import type {
   BearerCredentialValue,
   CredentialMode,
   DecryptedCredential,
+  EnterpriseIdpCredentialValue,
   HeaderCredentialValue,
   OAuth2ClientCredentialValue,
   OAuth2CredentialValue,
@@ -43,7 +44,8 @@ export type CredentialPlaintext =
     }
   | ({ mode: "oauth2_client" } & OAuth2ClientCredentialValue)
   | ({ mode: "oauth2_private_key" } & OAuth2PrivateKeyCredentialValue)
-  | ({ mode: "signed_jwt" } & SignedJwtCredentialValue);
+  | ({ mode: "signed_jwt" } & SignedJwtCredentialValue)
+  | ({ mode: "enterprise_idp" } & EnterpriseIdpCredentialValue);
 
 export function serializePlain(value: CredentialPlaintext): string {
   switch (value.mode) {
@@ -56,7 +58,10 @@ export function serializePlain(value: CredentialPlaintext): string {
     case "bearer":
       return JSON.stringify({ token: value.token });
     case "basic":
-      return JSON.stringify({ username: value.username, password: value.password });
+      return JSON.stringify({
+        username: value.username,
+        password: value.password,
+      });
     case "oauth2":
       return JSON.stringify({
         issuer: value.issuer,
@@ -96,6 +101,15 @@ export function serializePlain(value: CredentialPlaintext): string {
       });
     case "signed_jwt":
       return JSON.stringify({ private_key: value.private_key });
+    case "enterprise_idp":
+      return JSON.stringify({
+        issuer: value.issuer,
+        id_token: value.id_token,
+        refresh_token: value.refresh_token,
+        ...(value.expires_at ? { expires_at: value.expires_at.toISOString() } : {}),
+        client_id: value.client_id,
+        client_secret: value.client_secret,
+      });
   }
 }
 
@@ -104,9 +118,15 @@ export function deserializePlain(mode: CredentialMode, raw: string): DecryptedCr
   const parsed = raw.length > 0 ? (JSON.parse(raw) as Record<string, unknown>) : {};
   switch (mode) {
     case "header":
-      return { mode: "header", headers: (parsed.headers as Record<string, string>) ?? {} };
+      return {
+        mode: "header",
+        headers: (parsed.headers as Record<string, string>) ?? {},
+      };
     case "query":
-      return { mode: "query", query: (parsed.query as Record<string, string>) ?? {} };
+      return {
+        mode: "query",
+        query: (parsed.query as Record<string, string>) ?? {},
+      };
     case "bearer":
       return { mode: "bearer", token: String(parsed.token ?? "") };
     case "basic":
@@ -177,7 +197,24 @@ export function deserializePlain(mode: CredentialMode, raw: string): DecryptedCr
         algorithm: String(parsed.algorithm ?? ""),
       };
     case "signed_jwt":
-      return { mode: "signed_jwt", private_key: String(parsed.private_key ?? "") };
+      return {
+        mode: "signed_jwt",
+        private_key: String(parsed.private_key ?? ""),
+      };
+    case "enterprise_idp":
+      return {
+        mode: "enterprise_idp",
+        issuer: String(parsed.issuer ?? ""),
+        id_token: String(parsed.id_token ?? ""),
+        ...(typeof parsed.refresh_token === "string"
+          ? { refresh_token: parsed.refresh_token }
+          : {}),
+        ...(typeof parsed.expires_at === "string"
+          ? { expires_at: new Date(parsed.expires_at) }
+          : {}),
+        client_id: String(parsed.client_id ?? ""),
+        client_secret: String(parsed.client_secret ?? ""),
+      };
     default: {
       const exhaustive: never = mode;
       void exhaustive;

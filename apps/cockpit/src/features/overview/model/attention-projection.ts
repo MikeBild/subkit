@@ -1,4 +1,5 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import { attentionEntries as projectAttentionEntries } from "@shared/attention-entries.ts";
 
 import type { Attention, AttentionItem } from "../api/attention-contract";
 
@@ -44,23 +45,11 @@ export function settleHidden(
   );
   return next.size === hidden.size ? hidden : next;
 }
-function subjectKey(item: AttentionItem): string {
-  return item.subject ? `${item.subject.kind}:${item.subject.id}` : item.id;
-}
 export function attentionEntries(
   items: readonly AttentionItem[],
   hidden: HiddenEntries = NO_HIDDEN,
 ): AttentionItem[] {
-  const seen = new Set<string>(),
-    entries: AttentionItem[] = [];
-  for (const item of items) {
-    if (isHidden(item, hidden)) continue;
-    const key = subjectKey(item);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    entries.push(item);
-  }
-  return entries;
+  return projectAttentionEntries(items.filter((item) => !isHidden(item, hidden)));
 }
 export function failedSources(attention: Attention): AttentionSource[] {
   return (Object.keys(attention.sources) as AttentionSource[]).filter(

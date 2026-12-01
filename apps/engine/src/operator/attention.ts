@@ -1,8 +1,9 @@
 import { activeSnoozes } from "../attention-snoozes/index.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import type { Db } from "../db/client.ts";
-import { activeApprover } from "../identity/setup-preferences.ts";
+import { activeApprover } from "../identity/index.ts";
 import { can, resourceAccess } from "../rbac/evaluator.ts";
+import { now as clockNow } from "../utils/clock.ts";
 import { readOwnConversations } from "./attention-conversations.ts";
 import { withExecutionEnvironments } from "./attention-environment.ts";
 import {
@@ -139,7 +140,7 @@ export async function buildAttention(
   principal: ResolvedPrincipal,
   opts: BuildAttentionOptions = {},
 ): Promise<AttentionV1> {
-  const now = opts.now ?? new Date();
+  const now = opts.now ?? new Date(clockNow());
   const tenantId = principal.tenant_id;
 
   const gates = new Map<string, Promise<{ any: boolean; allows: (id: string) => boolean }>>();

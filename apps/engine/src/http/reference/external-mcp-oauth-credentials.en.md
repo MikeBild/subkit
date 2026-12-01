@@ -31,3 +31,9 @@ You can save such a connector before anyone has signed in, also from a chat. It 
 Whether older confidential clients at providers without dynamic registration can be recovered through the public setup APIs is not verified yet. Do not assume that entering an issuer afterwards restores those credentials. Put such connections into service only once their recovery has been verified. Do not edit stored credentials to bypass this check.
 
 Changed discovery metadata does not migrate existing credentials. A new sign-in never inherits a refresh token issued by a different server. Review a provider change before you authorize it: the binding says nothing about whether a newly selected provider is trustworthy.
+
+### Enterprise-managed authorization
+
+Set `config.mcp.auth.kind` to `enterprise_managed` and `config.mcp.auth.issuer` to the trusted resource authorization server. Configure the resource client credentials for the connector environment. Each user who accesses that server also needs an `enterprise_idp` credential with their identity provider’s `issuer`, `id_token`, `client_id` and `client_secret`. Submit these through the authenticated connector credential API. Supply the identity token’s expiration time as `expires_at` so SubKit can request a new sign-in when it expires.
+
+SubKit uses the calling user’s identity for tool calls and for subsequent task polling. To renew an expired identity, provision a fresh credential as the same user.

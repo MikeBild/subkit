@@ -197,7 +197,14 @@ async function loadInFlightFidStrings(
             ),
         })
         .from(executions)
-        .where(inArray(executions.status, ["queued", "waiting_for_device", "running"]));
+        .where(
+          inArray(executions.status, [
+            "queued",
+            "waiting_for_device",
+            "waiting_for_mcp_task",
+            "running",
+          ]),
+        );
       const stepReferences = db
         .select({
           id: executionSteps.id,

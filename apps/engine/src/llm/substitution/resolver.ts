@@ -696,6 +696,7 @@ export function flattenCredential(
       return { client_id: d.client_id };
     }
     case "signed_jwt":
+    case "enterprise_idp":
     case "none":
       return {};
   }

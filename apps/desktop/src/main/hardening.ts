@@ -138,6 +138,29 @@ export function guardWebContents(
   contents.on("will-attach-webview", (event) => event.preventDefault());
 }
 
+const cockpitWindows = new WeakMap<Session, Set<number>>();
+
+export function confineMcpAppSubframes(contents: WebContents): void {
+  const { session, id } = contents;
+  let windows = cockpitWindows.get(session);
+  if (!windows) {
+    const ids = new Set<number>();
+    windows = ids;
+    cockpitWindows.set(session, ids);
+    session.webRequest.onBeforeRequest((details, callback) => {
+      const cockpit = details.webContentsId !== undefined && ids.has(details.webContentsId);
+      const child =
+        details.resourceType === "subFrame" ||
+        (details.resourceType !== "mainFrame" && details.frame?.parent !== null);
+      const localDocument = details.url === "about:blank" || details.url === "about:srcdoc";
+      callback({ cancel: cockpit && child && !localDocument });
+    });
+  }
+  if (windows.has(id)) return;
+  windows.add(id);
+  contents.once("destroyed", () => windows.delete(id));
+}
+
 export function installGlobalGuards(): void {
   app.on("web-contents-created", (_event, contents) => {
     contents.on("will-attach-webview", (event) => event.preventDefault());

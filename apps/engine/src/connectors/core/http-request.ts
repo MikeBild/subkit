@@ -115,6 +115,10 @@ export function applyAuthMaterial(
       throw new Error(
         "oauth2_private_key credentials are not directly applied to HTTP requests — they are consumed by the MCP client pool's PrivateKeyJwtProvider.",
       );
+    case "enterprise_idp":
+      throw new Error(
+        "enterprise_idp credentials are only consumed by the MCP enterprise authorization flow.",
+      );
   }
 
   void (credential.mode satisfies "none" | "aws_sigv4" | "signed_jwt");
@@ -129,6 +133,7 @@ export function deriveAppliedAuthMethod(
     case "none":
     case "oauth2_client":
     case "oauth2_private_key":
+    case "enterprise_idp":
       return "none";
     case "bearer":
       return "bearer";
@@ -326,12 +331,25 @@ export function probeVerdict(
     };
   }
   if (status === 401 || status === 403) {
-    return { ok: false, warning_only: false, unverified_fallback: hasCredential, warnings: [] };
+    return {
+      ok: false,
+      warning_only: false,
+      unverified_fallback: hasCredential,
+      warnings: [],
+    };
   }
-  return { ok: status < 500, warning_only: false, unverified_fallback: false, warnings: [] };
+  return {
+    ok: status < 500,
+    warning_only: false,
+    unverified_fallback: false,
+    warnings: [],
+  };
 }
 
-export function unverifiedProbeWarning(status: number): { code: string; message: string } {
+export function unverifiedProbeWarning(status: number): {
+  code: string;
+  message: string;
+} {
   return {
     code: "PROBE_AUTH_UNVERIFIED",
     message: `Fallback probe GET / returned ${status}: the root path requires sign-in, so the credential was not verified. Set config.probe_endpoint to a cheap authenticated read.`,

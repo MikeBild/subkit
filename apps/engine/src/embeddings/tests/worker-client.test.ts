@@ -90,3 +90,13 @@ test("failed worker startup falls back without propagating infrastructure errors
   expect(await client.available()).toBe(false);
   expect(await client.embed(["text"])).toEqual([]);
 });
+
+test("shutdown releases pending work and prevents worker restart", async () => {
+  const f = fixture();
+  const vectors = f.client.embed(["pending"]);
+  f.client.close();
+  f.client.close();
+  expect(await vectors).toEqual([]);
+  expect(await f.client.available()).toBe(false);
+  expect(f.stopped()).toBe(1);
+});

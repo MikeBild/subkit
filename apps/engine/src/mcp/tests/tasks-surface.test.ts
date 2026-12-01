@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Client } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import {
   CallToolResultSchema,
   CancelTaskResultSchema,
@@ -10,6 +10,9 @@ import { eq } from "drizzle-orm";
 import { mcpTasks, users } from "../../db/schema/index.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { seedConversation as seedConversationRow, seedTenant } from "../../test-helpers/seed.ts";
+import { CLIENT_CAPABILITIES } from "../client/negotiation.ts";
+import { performRemoteCall } from "../client/remote-call.ts";
+import { receiveTaskHandles } from "../client/task-transport.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
 
 let suite: McpTestSuite;
@@ -44,8 +47,48 @@ function cancelTask(client: Client, taskId: string) {
   return requestTask(client, "tasks/cancel", { taskId }, CancelTaskResultSchema);
 }
 
+let modernKey: string;
+
+async function modernRequest(
+  method: string,
+  params: Record<string, unknown>,
+  opts: { mcpName?: string } = {},
+): Promise<{ status: number; body: { result?: Record<string, unknown>; error?: unknown } }> {
+  const response = await fetch(`${suite.http.baseUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${modernKey}`,
+      accept: "application/json",
+      "content-type": "application/json",
+      "mcp-method": method,
+      "mcp-protocol-version": "2026-07-28",
+      ...(opts.mcpName ? { "mcp-name": opts.mcpName } : {}),
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": { name: "tasks-extension-test", version: "0.0.0" },
+          "io.modelcontextprotocol/clientCapabilities": {
+            extensions: { "io.modelcontextprotocol/tasks": {} },
+          },
+        },
+      },
+    }),
+  });
+  return {
+    status: response.status,
+    body: (await response.json()) as { result?: Record<string, unknown>; error?: unknown },
+  };
+}
+
 beforeAll(async () => {
   suite = await startMcpTestSuite("tasks-surface", { withQueue: true });
+  modernKey = (await suite.issueApiKey(["mcp:authoring"])).plaintext;
 });
 
 afterAll(async () => {
@@ -108,6 +151,89 @@ async function seedOtherTenantPrincipal(): Promise<{ apiKey: string; tenantId: s
 }
 
 describe("MCP tasks surface", () => {
+  test("2026 Tasks extension advertises and returns durable task handles", async () => {
+    const discovered = await modernRequest("server/discover", {});
+    expect(discovered.status).toBe(200);
+    expect(discovered.body.result?.capabilities).toMatchObject({
+      extensions: { "io.modelcontextprotocol/tasks": {} },
+    });
+
+    const started = await modernRequest(
+      "tools/call",
+      {
+        name: "conversation_start",
+        arguments: { message: "List the available workflows." },
+      },
+      { mcpName: "conversation_start" },
+    );
+    expect(started.status).toBe(200);
+    expect(started.body.result).toMatchObject({
+      resultType: "task",
+      taskId: expect.any(String),
+      status: "working",
+      ttlMs: expect.any(Number),
+      pollIntervalMs: expect.any(Number),
+    });
+  });
+
+  test("outbound SDK receives a task handle over Streamable HTTP", async () => {
+    const client = new Client(
+      { name: "subkit-wire", version: "1" },
+      { capabilities: CLIENT_CAPABILITIES, versionNegotiation: { mode: "auto" } },
+    );
+    const transport = new StreamableHTTPClientTransport(new URL(`${suite.http.baseUrl}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${modernKey}` } },
+    });
+    try {
+      await client.connect(transport);
+      receiveTaskHandles(transport);
+      const response = await performRemoteCall(
+        client,
+        {
+          operation: "call_tool",
+          tool: "conversation_start",
+          arguments: { message: "List available workflows." },
+        },
+        { timeout_ms: 10_000 },
+      );
+      expect(response.task?.task_id).toEqual(expect.any(String));
+    } finally {
+      await client.close();
+    }
+  });
+
+  test("2026 Tasks extension projects completed state and accepts cancellation", async () => {
+    const conversationId = await seedConversation();
+    const completedTaskId = await seedTask(conversationId, {
+      result: {
+        conversation_id: conversationId,
+        status: "active",
+        events: [{ type: "completed" }],
+      },
+    });
+    const completed = await modernRequest(
+      "tasks/get",
+      { taskId: completedTaskId },
+      { mcpName: completedTaskId },
+    );
+    expect(completed.status).toBe(200);
+    expect(completed.body.result).toMatchObject({
+      resultType: "complete",
+      taskId: completedTaskId,
+      status: "completed",
+      result: { isError: false },
+    });
+
+    const workingTaskId = await seedTask(conversationId);
+    const cancelled = await modernRequest(
+      "tasks/cancel",
+      { taskId: workingTaskId },
+      { mcpName: workingTaskId },
+    );
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.result).toMatchObject({ resultType: "complete" });
+  });
+
   test("tools/call starts a native task for a task-capable client", async () => {
     const client = await suite.connectTasks();
     const result = await client.callTool({

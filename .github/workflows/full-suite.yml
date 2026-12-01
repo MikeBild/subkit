@@ -117,7 +117,7 @@ jobs:
 
   report:
     needs: suite
-    if: always()
+    if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       issues: write

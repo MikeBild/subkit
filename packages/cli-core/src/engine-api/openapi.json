@@ -28278,6 +28278,53 @@
           "finished_at"
         ]
       },
+      "ExternalMcpTaskInputsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "step_key": {
+                  "type": "string"
+                },
+                "input_requests": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "type": "string"
+                      },
+                      "request": {}
+                    },
+                    "required": [
+                      "id",
+                      "revision"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "step_key",
+                "input_requests"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "ExecutionCost": {
         "type": "object",
         "properties": {
@@ -28506,6 +28553,39 @@
         "required": [
           "step_key",
           "outcome"
+        ]
+      },
+      "ExternalMcpTaskInputResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ExternalMcpTaskInputBody": {
+        "type": "object",
+        "properties": {
+          "input_request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "input_request_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "input": {}
+        },
+        "required": [
+          "input_request_id",
+          "input_request_revision"
         ]
       },
       "ExecutionSignalResponse": {
@@ -31696,7 +31776,8 @@
               "token_mint",
               "oauth2_client",
               "oauth2_private_key",
-              "signed_jwt"
+              "signed_jwt",
+              "enterprise_idp"
             ]
           },
           "base_url": {
@@ -32003,6 +32084,7 @@
               "basic",
               "aws_sigv4",
               "signed_jwt",
+              "enterprise_idp",
               "connection"
             ]
           },
@@ -32045,6 +32127,26 @@
             "minLength": 1,
             "maxLength": 16384,
             "description": "PKCS#8 PEM private key for signed_jwt. Secret; never returned."
+          },
+          "issuer": {
+            "type": "string",
+            "format": "uri"
+          },
+          "id_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "client_secret": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -32229,7 +32331,8 @@
               "token_mint",
               "oauth2_client",
               "oauth2_private_key",
-              "signed_jwt"
+              "signed_jwt",
+              "enterprise_idp"
             ]
           },
           "base_url": {
@@ -35031,6 +35134,10 @@
             "default": [],
             "description": "Who needs this guidance; one ranking signal for workflow generation. authoring: core drafting rules, ranked high. runtime: interactive and operator guidance, never pre-included. connector:<slug>: ranked first when a connector with that slug or template slug is in scope. driver:<driver>: ranked high when a connector of that driver is in scope. Empty ranks the skill like authoring. Every applicable skill stays listed in the generation skill index and loadable on demand."
           },
+          "mcp_published": {
+            "type": "boolean",
+            "default": false
+          },
           "rules": {
             "type": "array",
             "items": {
@@ -35105,6 +35212,7 @@
           "tags",
           "applies_to",
           "audience",
+          "mcp_published",
           "rules",
           "domains"
         ]
@@ -36124,6 +36232,9 @@
             "maxItems": 16,
             "description": "Who needs this guidance; one ranking signal for workflow generation. authoring: core drafting rules, ranked high. runtime: interactive and operator guidance, never pre-included. connector:<slug>: ranked first when a connector with that slug or template slug is in scope. driver:<driver>: ranked high when a connector of that driver is in scope. Empty ranks the skill like authoring. Every applicable skill stays listed in the generation skill index and loadable on demand."
           },
+          "mcp_published": {
+            "type": "boolean"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -36527,6 +36638,9 @@
             },
             "maxItems": 16,
             "description": "Who needs this guidance; one ranking signal for workflow generation. authoring: core drafting rules, ranked high. runtime: interactive and operator guidance, never pre-included. connector:<slug>: ranked first when a connector with that slug or template slug is in scope. driver:<driver>: ranked high when a connector of that driver is in scope. Empty ranks the skill like authoring. Every applicable skill stays listed in the generation skill index and loadable on demand."
+          },
+          "mcp_published": {
+            "type": "boolean"
           },
           "status": {
             "type": "string",
@@ -45365,6 +45479,50 @@
           "confirm"
         ],
         "additionalProperties": false
+      },
+      "ConversationMcpAppResource": {
+        "type": "object",
+        "properties": {
+          "connector_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "object",
+            "properties": {
+              "uri": {
+                "type": "string"
+              },
+              "mime_type": {
+                "type": "string"
+              },
+              "html": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "uri",
+              "mime_type",
+              "html"
+            ]
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "content": {},
+              "structured_content": {}
+            }
+          }
+        },
+        "required": [
+          "connector_id",
+          "tool",
+          "resource",
+          "result"
+        ]
       },
       "ToolPoliciesResponse": {
         "type": "object",
@@ -72785,6 +72943,52 @@
         }
       }
     },
+    "/v1/executions/{id}/mcp-task-inputs": {
+      "get": {
+        "tags": [
+          "executions"
+        ],
+        "summary": "List pending external MCP task questions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalMcpTaskInputsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/executions/{id}/result": {
       "get": {
         "tags": [
@@ -72984,6 +73188,80 @@
           },
           "409": {
             "description": "The run or the step is not uncertain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/mcp-task-inputs/{external_task_id}": {
+      "post": {
+        "tags": [
+          "executions"
+        ],
+        "summary": "Answer a pending external MCP task question",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "external_task_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalMcpTaskInputBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalMcpTaskInputResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The question is no longer pending",
             "content": {
               "application/json": {
                 "schema": {
@@ -74504,6 +74782,238 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/mcp/event-bindings": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Subscribe an MCP event to a workflow",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connector_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "workflow_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "event_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "arguments": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "default": {}
+                  }
+                },
+                "required": [
+                  "connector_id",
+                  "workflow_id",
+                  "event_name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "connector_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "workflow_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "event_name": {
+                      "type": "string"
+                    },
+                    "arguments": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "active": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "connector_id",
+                    "workflow_id",
+                    "event_name",
+                    "arguments",
+                    "cursor",
+                    "active",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "List MCP event bindings",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "connector_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "workflow_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "event_name": {
+                            "type": "string"
+                          },
+                          "arguments": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "cursor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "active": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "connector_id",
+                          "workflow_id",
+                          "event_name",
+                          "arguments",
+                          "cursor",
+                          "active",
+                          "created_at",
+                          "updated_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/event-bindings/{id}": {
+      "delete": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Delete an MCP event binding",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
           }
         }
       }
@@ -78673,6 +79183,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/discover-mcp": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Discover a connector's verified MCP Skills as drafts",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connector_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "connector_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "imported": {
+                      "type": "integer"
+                    },
+                    "updated": {
+                      "type": "integer"
+                    },
+                    "unchanged": {
+                      "type": "integer"
+                    },
+                    "draft_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "imported",
+                    "updated",
+                    "unchanged",
+                    "draft_ids"
+                  ]
                 }
               }
             }
@@ -86124,6 +86701,121 @@
           },
           "409": {
             "description": "already_private; task_run_conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/mcp-apps/{tool_call_id}": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Load the explicitly bound external MCP App for a successful chat tool call",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tool_call_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMcpAppResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing conversation or connector permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No bound app resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Resource too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Resource fetch failed",
             "content": {
               "application/json": {
                 "schema": {

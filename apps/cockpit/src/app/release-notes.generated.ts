@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "4c035ada3acf675aa3de3b2d9c38f04eeb275537",
+  "source": "a90560037649ef3947bda3fb085e2a5cb3df2fe6",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2559,14 +2559,26 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Start and restart self-hosted object storage with private credentials on new and existing volumes.",
         "Upgrade a self-hosted PostgreSQL 18 database to PostgreSQL 19 with a private backup and a separate data volume."
       ]
+    },
+    {
+      "version": "v14.3.0",
+      "notes": [
+        "review skill drafts and compare examples in the cockpit",
+        "create, preview and publish versioned team skills"
+      ],
+      "highlights": [
+        "Save a recurring team practice as a draft and review it before activation.",
+        "Try a skill on sample data and compare the result with an answer produced without the skill.",
+        "Improve an active skill in a separate draft and publish the exact version you reviewed.",
+        "Find relevant skills beyond the first catalog page and load supporting files when needed.",
+        "Import or export instructions, references, and templates as a portable skill package.",
+        "Open the skill editor from SubKit Desktop or create and review drafts from the terminal."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "review skill drafts and compare examples in the cockpit",
-      "create, preview and publish versioned team skills"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -2761,6 +2773,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Find relevant skills beyond the first catalog page and load supporting files when needed.",
       "Import or export instructions, references, and templates as a portable skill package.",
       "Open the skill editor from SubKit Desktop or create and review drafts from the terminal."
+    ],
+    "14.4.0": [
+      "Publish reviewed workspace skills to MCP clients. Import a remote skill and its supporting files as a draft for your team to review.",
+      "Follow long-running MCP workflow steps through restarts and cancel them from SubKit. Poll for completion events using a saved cursor.",
+      "Display workflow results as MCP Apps. SubKit Desktop can also display an administrator-approved connector app alongside the tool call that produced its result.",
+      "Connect a terminal MCP client to the engine through stdio and inspect the engine's public server card before signing in.",
+      "The Desktop menu and Cockpit overview now count the same active attention items. Multiple signals for one item appear once, and snoozed items stay in their own list."
     ]
   }
 };

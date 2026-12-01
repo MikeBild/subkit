@@ -86,6 +86,7 @@ export interface RunState {
   finalStatus: ExecutionStatus;
   validationError: { code: string; message: string; details?: unknown } | null;
   budgetPark: { step_id: string; step_row_id: string } | null;
+  mcpTaskPark: { step_id: string; step_row_id: string } | null;
 }
 
 export interface StepFrame {
@@ -112,6 +113,7 @@ export function initialRunState(env: RunEnv): RunState {
     finalStatus: "succeeded",
     validationError: null,
     budgetPark: null,
+    mcpTaskPark: null,
   };
 }
 

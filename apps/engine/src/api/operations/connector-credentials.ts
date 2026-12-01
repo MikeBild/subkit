@@ -24,6 +24,7 @@ export const CredentialBody = z
       "basic",
       "aws_sigv4",
       "signed_jwt",
+      "enterprise_idp",
       "connection",
     ]),
     connection_id: z.string().uuid().optional(),
@@ -41,12 +42,27 @@ export const CredentialBody = z
       .max(16384)
       .optional()
       .describe("PKCS#8 PEM private key for signed_jwt. Secret; never returned."),
+    issuer: z.string().url().optional(),
+    id_token: z.string().min(1).optional(),
+    expires_at: z.iso.datetime({ offset: true }).optional(),
+    client_id: z.string().min(1).optional(),
+    client_secret: z.string().min(1).optional(),
   })
   .openapi("CredentialBody");
 
 export type StaticCredentialValue = Extract<
   CredentialPlaintext & DecryptedCredential,
-  { mode: "none" | "header" | "query" | "bearer" | "basic" | "aws_sigv4" | "signed_jwt" }
+  {
+    mode:
+      | "none"
+      | "header"
+      | "query"
+      | "bearer"
+      | "basic"
+      | "aws_sigv4"
+      | "signed_jwt"
+      | "enterprise_idp";
+  }
 >;
 
 export interface CredentialBodyInput {
@@ -58,6 +74,7 @@ export interface CredentialBodyInput {
     | "basic"
     | "aws_sigv4"
     | "signed_jwt"
+    | "enterprise_idp"
     | "connection";
   headers?: Record<string, string> | undefined;
   query?: Record<string, string> | undefined;
@@ -68,6 +85,11 @@ export interface CredentialBodyInput {
   access_key_id?: string | undefined;
   secret_access_key?: string | undefined;
   session_token?: string | undefined;
+  issuer?: string | undefined;
+  id_token?: string | undefined;
+  expires_at?: string | undefined;
+  client_id?: string | undefined;
+  client_secret?: string | undefined;
 }
 
 export function credentialValueOf(body: CredentialBodyInput): StaticCredentialValue | Rejection {
@@ -88,11 +110,28 @@ export function credentialValueOf(body: CredentialBodyInput): StaticCredentialVa
     case "signed_jwt":
       if (!body.private_key) return reject.badRequest("signed_jwt requires private_key");
       return { mode: "signed_jwt", private_key: body.private_key };
+    case "enterprise_idp":
+      if (!body.issuer || !body.id_token || !body.client_id || !body.client_secret)
+        return reject.badRequest(
+          "enterprise_idp requires issuer, id_token, client_id, and client_secret",
+        );
+      return {
+        mode: "enterprise_idp",
+        issuer: body.issuer,
+        id_token: body.id_token,
+        ...(body.expires_at ? { expires_at: new Date(body.expires_at) } : {}),
+        client_id: body.client_id,
+        client_secret: body.client_secret,
+      };
     case "basic":
       if (!body.username || body.password === undefined) {
         return reject.badRequest("basic mode requires username and password");
       }
-      return { mode: "basic", username: body.username, password: body.password };
+      return {
+        mode: "basic",
+        username: body.username,
+        password: body.password,
+      };
     case "aws_sigv4":
       if (!body.access_key_id || !body.secret_access_key) {
         return reject.badRequest("aws_sigv4 mode requires access_key_id and secret_access_key");
@@ -143,7 +182,10 @@ export const getConnectorCredentialOperation = defineOperation<
     );
     if (!summary || !credentialServesAuthType(connector.auth_type, summary.mode)) return null;
     const diff = await computeConnectorScopeDiff(scope.db, scope.tenant_id, connector);
-    return { ...summary, missing_scopes: diff?.partial_grant === true ? diff.missing : [] };
+    return {
+      ...summary,
+      missing_scopes: diff?.partial_grant === true ? diff.missing : [],
+    };
   },
   http: {
     method: "get",
@@ -205,6 +247,13 @@ export const attachConnectorCredentialsOperation = defineOperation<
 
     const value = credentialValueOf(body);
     if (isRejection(value)) return value;
+    if (value.mode === "enterprise_idp") {
+      const mcpAuth = (connector.config?.mcp as { auth?: { kind?: unknown } } | undefined)?.auth;
+      if (mcpAuth?.kind !== "enterprise_managed")
+        return reject.badRequest(
+          "enterprise_idp credentials require mcp.auth.kind enterprise_managed",
+        );
+    }
     if (value.mode === "signed_jwt") {
       try {
         const config = parseSignedJwtConfig(connector.config ?? {});
@@ -216,8 +265,8 @@ export const attachConnectorCredentialsOperation = defineOperation<
       }
     }
 
-    if (connector.auth_type !== body.mode) {
-      await updateConnector(scope.tenant_id, body.id, { auth_type: body.mode }, actor, scope.db);
+    if (value.mode !== "enterprise_idp" && connector.auth_type !== value.mode) {
+      await updateConnector(scope.tenant_id, body.id, { auth_type: value.mode }, actor, scope.db);
     }
 
     const row = await upsertCredential(
@@ -225,7 +274,7 @@ export const attachConnectorCredentialsOperation = defineOperation<
         tenant_id: scope.tenant_id,
         connector_id: body.id,
         environment: connector.environment,
-        mode: body.mode,
+        mode: value.mode,
         value,
         actor_id: principal.id,
         actor,

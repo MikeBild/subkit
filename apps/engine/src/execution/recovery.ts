@@ -7,6 +7,7 @@ import {
   deviceCommands,
   executionSteps,
   executions,
+  externalMcpTasks,
   workflowVersions,
 } from "../db/schema/index.ts";
 import { closeCommandsOfExecution } from "../devices/channel.ts";
@@ -35,7 +36,12 @@ import {
 import { wrapEnvelope } from "./engine/envelope.ts";
 import { resolveOffloaded } from "./offload.ts";
 import { isSensitivePayload } from "./sensitive-payload.ts";
-import { claimStaleRunning, markExecutionUncertain, terminalizeExecutionRow } from "./state.ts";
+import {
+  claimStaleRunning,
+  markExecutionUncertain,
+  terminalizeExecutionRow,
+  transitionExecution,
+} from "./state.ts";
 import { RUN_HEARTBEAT_LEASE_MS } from "./timeouts.ts";
 
 const DEFAULT_WORKFLOW_TIMEOUT_MS = 6 * 60 * 60 * 1000;
@@ -403,11 +409,53 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
     .where(and(eq(executions.tenant_id, tenant_id), eq(executions.id, execution_id)))
     .limit(1);
   if (!row) return { kind: "start" };
+
+  const [externalTask] = await db
+    .select({ id: externalMcpTasks.id })
+    .from(externalMcpTasks)
+    .innerJoin(
+      executionSteps,
+      and(
+        eq(executionSteps.tenant_id, externalMcpTasks.tenant_id),
+        eq(executionSteps.execution_id, externalMcpTasks.execution_id),
+        eq(executionSteps.step_key, externalMcpTasks.step_key),
+      ),
+    )
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, tenant_id),
+        eq(externalMcpTasks.execution_id, execution_id),
+        eq(executionSteps.status, "waiting_for_mcp_task"),
+      ),
+    )
+    .limit(1);
+  if (externalTask) {
+    await transitionExecution(db, {
+      tenant_id,
+      execution_id,
+      from: ["running", "queued"],
+      to: "waiting_for_mcp_task",
+      set: {},
+    });
+    return { kind: "skip", reason: "waiting_for_mcp_task" };
+  }
   const running = row.status === "running";
-  const resolved = row.status === "queued" && row.attempt > 0 && row.budget_park === null;
+
+  const resolved = row.status === "queued" && row.budget_park === null;
   if (!running && !resolved) return { kind: "start" };
 
   const rows = await loadStepRows(db, tenant_id, execution_id);
+  const [completedExternalTask] = await db
+    .select({ id: externalMcpTasks.id })
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, tenant_id),
+        eq(externalMcpTasks.execution_id, execution_id),
+        eq(externalMcpTasks.status, "completed"),
+      ),
+    )
+    .limit(1);
   const facts: ResumeFacts = {
     status: row.status,
     heartbeat_age_ms: row.heartbeat_at ? now.getTime() - row.heartbeat_at.getTime() : null,
@@ -416,7 +464,8 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
     held: row.hold_writes || row.tool_approval_id !== null,
     child: row.parent_execution_id !== null,
     unsaved: row.workflow_id === null || row.workflow_version_id === null,
-    direct: row.execution_authority_id === null,
+
+    direct: row.execution_authority_id === null && !completedExternalTask,
     device: await hasDeviceCommands(db, tenant_id, execution_id),
     steps: await loadResumeSteps(db, tenant_id, row.workflow_version_id),
     rows: resumeRows(rows),

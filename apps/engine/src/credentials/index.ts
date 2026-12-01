@@ -4,6 +4,7 @@ export * from "./oauth2/client.ts";
 export * from "./oauth2/local-origin.ts";
 export * from "./oauth2/redirect-uri.ts";
 export * from "./oauth2/types.ts";
+export { getEnterpriseIdpCredential } from "./persistence/enterprise-idp.ts";
 export * from "./provider-identity.ts";
 export { CredentialRequestError } from "./request.ts";
 export * from "./service.ts";

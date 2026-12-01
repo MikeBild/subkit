@@ -19,7 +19,12 @@ export function MessageTasks({
     <ul className="mt-1 flex flex-wrap justify-end gap-2" data-testid={testId}>
       {onCreateSkill && (
         <li>
-          <Button size="sm" variant="ghost" onClick={onCreateSkill}>
+          <Button
+            data-testid={`${testId}-create-skill`}
+            size="sm"
+            variant="ghost"
+            onClick={onCreateSkill}
+          >
             {t("kn.skills.fromAnswer")}
           </Button>
         </li>

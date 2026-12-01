@@ -88,10 +88,12 @@ export const BRIDGE_PROTOCOL_VERSION = 7;
 
 export interface BridgeCapabilities {
   screenshot: { optIn: boolean; masksSecretFields: boolean; masksVisibleText: boolean };
+  mcpAppSandbox: true;
 }
 
 export const BRIDGE_CAPABILITIES: BridgeCapabilities = {
   screenshot: { optIn: true, masksSecretFields: true, masksVisibleText: false },
+  mcpAppSandbox: true,
 };
 
 export type CheckStatus = Compatibility | "unreachable" | "not-subkit" | AddressProblem;

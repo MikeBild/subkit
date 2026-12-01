@@ -16,6 +16,7 @@ export const RUN_STATUSES = [
   "aborted",
   "timed_out",
   "waiting_for_device",
+  "waiting_for_mcp_task",
   "uncertain",
 ] as const;
 

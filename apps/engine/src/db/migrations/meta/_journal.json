@@ -281,6 +281,48 @@
       "when": 1796066417710,
       "tag": "0039_skill_authoring",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796137200000,
+      "tag": "0040_mcp_skill_publication",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796137260000,
+      "tag": "0041_external_mcp_skill_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796137320000,
+      "tag": "0042_external_mcp_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796137380000,
+      "tag": "0043_external_mcp_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796137440000,
+      "tag": "0044_enterprise_idp_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796137500000,
+      "tag": "0045_external_mcp_task_wait",
+      "breakpoints": true
     }
   ]
 }

@@ -366,6 +366,7 @@ describe("skill reads follow the contract", () => {
       body: "Ship on green.",
       examples: [],
       best_practices: [],
+      mcp_published: false,
       pitfalls: [],
       doc_refs: [],
       gates_tools: [],

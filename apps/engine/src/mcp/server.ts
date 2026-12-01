@@ -14,9 +14,14 @@ import { errorFields, logger } from "../logging/index.ts";
 import { buildOperatorHealthSummary } from "../operator/health-digest.ts";
 import { can } from "../rbac/evaluator.ts";
 import { buildCatalogSummaryLine } from "../workflows/catalog-view.ts";
+import { registerExecutionEvents } from "./adapters/execution-events.ts";
+import { registerSkillsCapability } from "./adapters/skills.ts";
 import { registerCompletionCapability } from "./capabilities/completion.ts";
 import { ELICITATION_FORM_TIMEOUT_MS } from "./capabilities/conversation-native-elicitation.ts";
-import { deliverPendingNativeElicitation } from "./capabilities/conversations.ts";
+import {
+  deliverPendingNativeElicitation,
+  resumeConversationTaskFromMcpInput,
+} from "./capabilities/conversations.ts";
 import { registerPromptsCapability } from "./capabilities/prompts.ts";
 import { registerResourcesCapability } from "./capabilities/resources.ts";
 import { registerToolsCapability } from "./capabilities/tools.ts";
@@ -27,6 +32,7 @@ interface CreateMcpServerParams {
   db: Db;
   principal: ResolvedPrincipal;
   transport: "http" | "stdio";
+  protocol?: "legacy" | "2026-07-28";
 }
 
 function resolveEngineVersion(): string {
@@ -165,6 +171,7 @@ async function connectHealthSummary(
 
 export async function createMcpServer(p: CreateMcpServerParams): Promise<Server> {
   const { db, principal, transport } = p;
+  const modern = p.protocol === "2026-07-28";
 
   const taskStore = new ConversationTaskStore({ db, tenant_id: principal.tenant_id, principal });
 
@@ -206,7 +213,9 @@ export async function createMcpServer(p: CreateMcpServerParams): Promise<Server>
         tools: {},
         resources: { subscribe: true },
         prompts: {},
-        tasks: { list: {}, cancel: {}, requests: { tools: { call: {} } } },
+        ...(modern
+          ? { extensions: { "io.modelcontextprotocol/tasks": {} } }
+          : { tasks: { list: {}, cancel: {}, requests: { tools: { call: {} } } } }),
       },
       ...(instructions ? { instructions } : {}),
     },
@@ -220,33 +229,61 @@ export async function createMcpServer(p: CreateMcpServerParams): Promise<Server>
       throw new ProtocolError(ProtocolErrorCode.ResourceNotFound, `task not found: ${taskId}`);
     return task;
   };
-  server.setRequestHandler(
-    "tasks/list",
-    { params: z.object({ cursor: z.string().optional() }), result: legacyResult },
-    async ({ cursor }) => await taskStore.listTasks(cursor),
-  );
-  server.setRequestHandler(
-    "tasks/get",
-    { params: taskIdParams, result: legacyResult },
-    async ({ taskId }) => await requireTask(taskId),
-  );
-  server.setRequestHandler(
-    "tasks/result",
-    { params: taskIdParams, result: legacyResult },
-    async ({ taskId }) => {
-      await requireTask(taskId);
-      return await taskStore.getTaskResult(taskId);
-    },
-  );
-  server.setRequestHandler(
-    "tasks/cancel",
-    { params: taskIdParams, result: legacyResult },
-    async ({ taskId }) => {
-      await requireTask(taskId);
-      await taskStore.updateTaskStatus(taskId, "cancelled");
-      return await requireTask(taskId);
-    },
-  );
+  if (modern) {
+    server.setRequestHandler(
+      "tasks/get",
+      { params: taskIdParams, result: legacyResult },
+      async ({ taskId }) => await taskStore.getModernTask(taskId),
+    );
+    server.setRequestHandler(
+      "tasks/update",
+      {
+        params: z.object({ taskId: z.string(), inputResponses: z.record(z.string(), z.unknown()) }),
+        result: legacyResult,
+      },
+      async ({ taskId, inputResponses }) => {
+        await taskStore.updateModernTask(taskId, inputResponses);
+        return {};
+      },
+    );
+    server.setRequestHandler(
+      "tasks/cancel",
+      { params: taskIdParams, result: legacyResult },
+      async ({ taskId }) => {
+        await requireTask(taskId);
+        await taskStore.updateTaskStatus(taskId, "cancelled");
+        return {};
+      },
+    );
+  } else {
+    server.setRequestHandler(
+      "tasks/list",
+      { params: z.object({ cursor: z.string().optional() }), result: legacyResult },
+      async ({ cursor }) => await taskStore.listTasks(cursor),
+    );
+    server.setRequestHandler(
+      "tasks/get",
+      { params: taskIdParams, result: legacyResult },
+      async ({ taskId }) => await requireTask(taskId),
+    );
+    server.setRequestHandler(
+      "tasks/result",
+      { params: taskIdParams, result: legacyResult },
+      async ({ taskId }) => {
+        await requireTask(taskId);
+        return await taskStore.getTaskResult(taskId);
+      },
+    );
+    server.setRequestHandler(
+      "tasks/cancel",
+      { params: taskIdParams, result: legacyResult },
+      async ({ taskId }) => {
+        await requireTask(taskId);
+        await taskStore.updateTaskStatus(taskId, "cancelled");
+        return await requireTask(taskId);
+      },
+    );
+  }
 
   taskStore.setInputRequiredHandler(async (task) => {
     const capabilities = server.getClientCapabilities()?.elicitation;
@@ -307,9 +344,20 @@ export async function createMcpServer(p: CreateMcpServerParams): Promise<Server>
     });
     return true;
   });
+  taskStore.setInputResponsesHandler(async (task, inputResponses) => {
+    await resumeConversationTaskFromMcpInput({
+      db,
+      principal,
+      task_id: task.id,
+      conversation_id: task.conversation_id,
+      inputResponses,
+    });
+  });
 
-  registerToolsCapability({ server, db, principal, transport });
+  registerToolsCapability({ server, db, principal, transport, protocol: p.protocol });
   registerResourcesCapability({ server, db, principal });
+  if (modern) registerExecutionEvents(server, db, principal);
+  if (modern) registerSkillsCapability({ server, db, principal });
   registerPromptsCapability({ server, db, principal });
   registerCompletionCapability({ server, db, principal });
 

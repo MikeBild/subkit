@@ -1,12 +1,16 @@
 import type { Request, RequestId, Result, Task } from "@modelcontextprotocol/client";
 import { and, eq } from "drizzle-orm";
-import type { ResolvedPrincipal } from "../../auth/types.ts";
+import type { ResolvedPrincipal } from "../../auth/index.ts";
+import {
+  type FormBridgeToolName,
+  mapAskUserToPrimitiveSchema,
+} from "../../conversations/public/elicitation.ts";
 import {
   assertConversationWriter,
   canWriteConversationById,
   stopConversationTaskTurn,
 } from "../../conversations/public/lifecycle.ts";
-import type { Db } from "../../db/client.ts";
+import type { Db } from "../../db/index.ts";
 import {
   conversationElicitations,
   conversations,
@@ -38,6 +42,10 @@ export class ConversationTaskStore {
   private readonly tenantId: string;
   private readonly principal: ResolvedPrincipal | null;
   private inputRequiredHandler?: (row: McpTaskRow) => Promise<boolean>;
+  private inputResponsesHandler?: (
+    row: McpTaskRow,
+    inputResponses: Record<string, unknown>,
+  ) => Promise<void>;
 
   constructor(p: ConversationTaskStoreParams) {
     this.db = p.db;
@@ -60,6 +68,12 @@ export class ConversationTaskStore {
 
   setInputRequiredHandler(handler: (row: McpTaskRow) => Promise<boolean>): void {
     this.inputRequiredHandler = handler;
+  }
+
+  setInputResponsesHandler(
+    handler: (row: McpTaskRow, inputResponses: Record<string, unknown>) => Promise<void>,
+  ): void {
+    this.inputResponsesHandler = handler;
   }
 
   createTask(
@@ -86,6 +100,19 @@ export class ConversationTaskStore {
       }
     }
     return this.deriveTask(row);
+  }
+
+  async getModernTask(taskId: string): Promise<Record<string, unknown>> {
+    const row = await this.visible(await getMcpTask(this.tenantId, taskId, this.db));
+    if (!row) throw new Error(`task not found: ${taskId}`);
+    return await this.deriveModernTask(row);
+  }
+
+  async updateModernTask(taskId: string, inputResponses: Record<string, unknown>): Promise<void> {
+    const row = await this.visible(await getMcpTask(this.tenantId, taskId, this.db));
+    if (!row) throw new Error(`task not found: ${taskId}`);
+    if (!(await this.derivesInputRequired(row))) return;
+    await this.inputResponsesHandler?.(row, inputResponses);
   }
 
   async getTaskResult(taskId: string): Promise<Result> {
@@ -239,6 +266,74 @@ export class ConversationTaskStore {
       return { ...base, status: "completed", lastUpdatedAt: new Date().toISOString() };
     }
     return { ...base, status: "working", lastUpdatedAt: new Date().toISOString() };
+  }
+
+  private baseModernTask(row: McpTaskRow): Record<string, unknown> {
+    return {
+      resultType: "complete",
+      taskId: row.id,
+      ttlMs: CONVERSATION_TASK_TTL_MS,
+      createdAt: row.created_at.toISOString(),
+      lastUpdatedAt: (row.heartbeat_at ?? row.cancelled_at ?? row.created_at).toISOString(),
+      pollIntervalMs: CONVERSATION_TASK_POLL_INTERVAL_MS,
+    };
+  }
+
+  private async deriveModernTask(row: McpTaskRow): Promise<Record<string, unknown>> {
+    const base = this.baseModernTask(row);
+    if (row.failure_reason) {
+      return {
+        ...base,
+        status: "failed",
+        error: { code: -32603, message: row.failure_reason },
+      };
+    }
+    if (row.cancelled_at) return { ...base, status: "cancelled" };
+
+    const pending = await this.pendingElicitation(row);
+    if (pending) {
+      const mapped = mapAskUserToPrimitiveSchema(
+        pending.tool_name as FormBridgeToolName,
+        pending.input,
+      );
+      if (!mapped.degrade) {
+        return {
+          ...base,
+          status: "input_required",
+          statusMessage: "Waiting for input.",
+          inputRequests: {
+            [pending.id]: {
+              method: "elicitation/create",
+              params: {
+                mode: "form",
+                message: mapped.message,
+                requestedSchema: mapped.requestedSchema,
+              },
+            },
+          },
+        };
+      }
+    }
+    if (row.result) {
+      return { ...base, status: "completed", result: await this.getTaskResult(row.id) };
+    }
+    return { ...base, status: "working" };
+  }
+
+  private async pendingElicitation(row: McpTaskRow) {
+    if (!(await this.derivesInputRequired(row))) return null;
+    const [pending] = await this.db
+      .select()
+      .from(conversationElicitations)
+      .where(
+        and(
+          eq(conversationElicitations.tenant_id, this.tenantId),
+          eq(conversationElicitations.conversation_id, row.conversation_id),
+          eq(conversationElicitations.status, "pending"),
+        ),
+      )
+      .limit(1);
+    return pending ?? null;
   }
 
   private async derivesInputRequired(row: McpTaskRow): Promise<boolean> {

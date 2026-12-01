@@ -242,6 +242,15 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 
 `subkit` zeigt einen Run mit unklarem Ausgang als `uncertain (Outcome unknown)` und nennt die Schritte, die auf eine Antwort warten. `--accept` nimmt die Nummern der Änderungen, beginnend bei 0, in der Reihenfolge der Vorschau. Für einen Teil einer Korrektur nimmst du den `review_digest` aus dem Dry-Run genau dieser Auswahl. Ohne `--accept` übernimmst du die ganze Korrektur, mit dem Digest aus `preview`.
 
+Eine externe MCP-Aufgabe kann auch bei einer Frage anhalten. Lies zuerst ihre aktuelle Frage mit der Revision und sende dann genau ein MCP-Elicitation-Ergebnis. Die Revision bindet die Antwort an genau die gelesene Frage; hat sie sich geändert, lies sie neu statt die alte Antwort erneut zu senden.
+
+```bash
+subkit executions mcp-task-inputs <run-id>
+subkit executions answer-mcp-task <run-id> --task <task-id> --request <request-id> --revision <revision> --input '{"action":"accept","content":{"region":"eu"}}'
+```
+
+Die Antwort ist JSON, weil die Kommandozeile auch Schemas unterstützt, die das Cockpit nicht darstellen kann. Für eine Formularfrage nutze `{\"action\":\"accept\",\"content\":{…}}`; mit `{\"action\":\"decline\"}` lehnst du ab. Beide Befehle brauchen `execution:abort`.
+
 | Route | Bewirkt |
 | --- | --- |
 | `GET /v1/workflows/{id}/schedule-occurrences` | Liest den Verlauf eines Workflows, neueste zuerst. Braucht `workflow:read`. |
@@ -251,6 +260,8 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 | `GET /v1/workflows/{id}/schedule-cost?cron=…&timezone=…` | Schätzt die monatlichen Kosten für einen Rhythmus, bevor du ihn speicherst. Braucht `workflow:read`. |
 | `POST /v1/executions/{id}/cancel` | Stoppt einen laufenden Run. Ein Run mit unklarem Ausgang endet als abgebrochen. |
 | `POST /v1/executions/{id}/resolve-write` mit `{"step_key": "<step-key>", "outcome": "arrived"}` | Antwortet für einen Schritt eines Runs mit unklarem Ausgang: `arrived` oder `not_arrived`. Braucht `execution:abort`. Antwortet mit `409`, wenn der Run oder der Schritt auf keine Antwort wartet. |
+| `GET /v1/executions/{id}/mcp-task-inputs` | Listet unbeantwortete Formularfragen externer MCP-Aufgaben. Braucht `execution:read`. |
+| `POST /v1/executions/{id}/mcp-task-inputs/{external_task_id}` mit `input_request_id`, `input_request_revision` und `input` | Sendet eine Antwort an genau die gelesene Frage einer externen MCP-Aufgabe. Braucht `execution:abort`. Antwortet mit `409` bei einer veralteten Frage oder wenn die Aufgabe nicht mehr wartet. |
 | `POST /v1/patch-candidates/{id}/dry-run` mit `{"accepted_operations": [0, 2]}` | Testet die ausgewählten Änderungen einer Korrektur, ohne den Workflow zu ändern. Braucht `workflow:read`. |
 | `POST /v1/patch-candidates/{id}/approve` mit `expected_review_digest` und `accepted_operations` | Übernimmt die ausgewählten Änderungen. Braucht `workflow:write`. |
 

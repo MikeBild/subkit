@@ -1,6 +1,9 @@
 export { assertInsertRow } from "./assert-insert.ts";
 export { writeAudit } from "./audit.ts";
-export { CatalogVocabularyBusyError, lockCatalogVocabulary } from "./catalog-vocabulary.ts";
+export {
+  CatalogVocabularyBusyError,
+  lockCatalogVocabulary,
+} from "./catalog-vocabulary.ts";
 export type { Db, Executor, Transaction } from "./client.ts";
 export {
   closeDb,
@@ -25,7 +28,10 @@ export type {
 export type { OutboxChannel } from "./events.ts";
 export { writeEvent } from "./events.ts";
 export type { HostedContentQuotaCode } from "./hosted-control-receipt.ts";
-export { HOSTED_CONTENT_QUOTA_MESSAGE, hostedControlReceiptId } from "./hosted-control-receipt.ts";
+export {
+  HOSTED_CONTENT_QUOTA_MESSAGE,
+  hostedControlReceiptId,
+} from "./hosted-control-receipt.ts";
 export {
   HostedResourceCountError,
   HostedStorageQuotaError,
@@ -40,7 +46,11 @@ export {
   parseKeysetCursor,
 } from "./keyset-cursor.ts";
 export type { ListResult } from "./list-result.ts";
-export { catalogGroupOrder, resolveWindowTotal, totalOverWindow } from "./list-result.ts";
+export {
+  catalogGroupOrder,
+  resolveWindowTotal,
+  totalOverWindow,
+} from "./list-result.ts";
 export {
   DriftReportSchema,
   detectDrift,
@@ -57,14 +67,27 @@ export { attentionSnoozes } from "./schema/attention-snoozes.ts";
 export { auditLog } from "./schema/audit.ts";
 export { catalogCategories } from "./schema/catalog_categories.ts";
 export { telegramBots, telegramPairingCodes } from "./schema/chat.ts";
-export { cloudBrokerDeliveries, cloudBrokerInstances } from "./schema/cloud-broker.ts";
+export {
+  cloudBrokerDeliveries,
+  cloudBrokerInstances,
+} from "./schema/cloud-broker.ts";
 export type { CockpitInstallationKind } from "./schema/cockpit-installations.ts";
 export { cockpitInstallations } from "./schema/cockpit-installations.ts";
-export { cockpitPushKeys, cockpitPushSubscriptions } from "./schema/cockpit-push.ts";
-export { connectorDocumentChunks, connectorDocuments } from "./schema/connector_docs.ts";
+export {
+  cockpitPushKeys,
+  cockpitPushSubscriptions,
+} from "./schema/cockpit-push.ts";
+export {
+  connectorDocumentChunks,
+  connectorDocuments,
+} from "./schema/connector_docs.ts";
 export { connectors, schemaVersions, vaultItems } from "./schema/connectors.ts";
 export { conversationMessages, conversations } from "./schema/conversations.ts";
-export { discoveryArtifacts, discoveryFiles, discoveryRuns } from "./schema/discovery.ts";
+export {
+  discoveryArtifacts,
+  discoveryFiles,
+  discoveryRuns,
+} from "./schema/discovery.ts";
 export { events } from "./schema/events.ts";
 export {
   executionFixtures,
@@ -72,6 +95,11 @@ export {
   executions,
   patchCandidates,
 } from "./schema/executions.ts";
+export {
+  externalMcpEventBindings,
+  externalMcpEventSeen,
+} from "./schema/external_mcp_events.ts";
+export { externalMcpTasks } from "./schema/external_mcp_tasks.ts";
 export {
   type ExternalApprovalRule,
   externalApprovalPolicies,
@@ -243,7 +271,10 @@ export type {
 } from "./schema/intake.ts";
 export type { KnowledgeVersionContent } from "./schema/knowledge_sources.ts";
 export { llmConnections, llmRoleRoutes } from "./schema/llm.ts";
-export { localPasskeyChallenges, localPasskeys } from "./schema/local-passkeys.ts";
+export {
+  localPasskeyChallenges,
+  localPasskeys,
+} from "./schema/local-passkeys.ts";
 export { localPasswordCredentials } from "./schema/local-password.ts";
 export type {
   NotificationChannelRow,
@@ -253,6 +284,7 @@ export type {
 export { notificationChannels } from "./schema/notifications.ts";
 export type { PersonalNoteArchiveReason } from "./schema/personal-notes.ts";
 export { personalNoteSources, personalNotes } from "./schema/personal-notes.ts";
+export { externalMcpSkillImports } from "./schema/skills.ts";
 export {
   VAULT_PAYMENT_STATUSES,
   VAULT_USE_PURPOSES,
@@ -266,7 +298,11 @@ export {
 } from "./schema/vault-uses.ts";
 export type { TenantBootstrapPayload } from "./seed.ts";
 export { printIssuedKey, seedAtBoot, seedTenantBootstrap } from "./seed.ts";
-export type { RateLimitVerdict, SharedRateLimiter, WindowLimit } from "./shared-rate-limit.ts";
+export type {
+  RateLimitVerdict,
+  SharedRateLimiter,
+  WindowLimit,
+} from "./shared-rate-limit.ts";
 export { createSharedRateLimiter } from "./shared-rate-limit.ts";
 export type { TaskRunConversationFilter } from "./task-run-conversations.ts";
 export {
@@ -280,7 +316,11 @@ export {
   tenantRolePreflight,
 } from "./tenant-role-preflight.ts";
 export type { ScopedTx } from "./tenant-scope.ts";
-export { withRowScope, withSystemScope, withTenantScope } from "./tenant-scope.ts";
+export {
+  withRowScope,
+  withSystemScope,
+  withTenantScope,
+} from "./tenant-scope.ts";
 export { isTransientDbError, retryTransient } from "./transient.ts";
 export { lockAndCheckFreshVaultDatabase } from "./vault-first-boot.ts";
 export {

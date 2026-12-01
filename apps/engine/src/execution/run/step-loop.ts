@@ -170,6 +170,10 @@ export async function runStepLoop(env: RunEnv, plan: RunPlan, state: RunState): 
     const verdict = step.for_each
       ? await runForEachStep(env, plan, state, frame, step.for_each)
       : await dispatchStep(env, plan, state, frame);
+    if (verdict.status === "waiting_for_mcp_task") {
+      state.mcpTaskPark = { step_id: step.id, step_row_id };
+      break;
+    }
     const pause = budgetPause({
       error_code: verdict.error?.code,
       step_kind: step.kind,

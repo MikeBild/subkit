@@ -57,6 +57,7 @@ export const skills = pgTable(
     tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     applies_to: text("applies_to").$type<SkillAppliesTo>().notNull().default("both"),
     audience: jsonb("audience").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    mcp_published: boolean("mcp_published").notNull().default(false),
     rules: jsonb("rules").$type<SkillRule[]>().notNull().default(sql`'[]'::jsonb`),
     domains: jsonb("domains").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     ...timestamps,
@@ -101,6 +102,22 @@ export const skillResources = pgTable(
     content_base64: text("content_base64").notNull(),
   },
   (t) => [primaryKey({ columns: [t.skill_id, t.version, t.path] })],
+);
+
+export const externalMcpSkillImports = pgTable(
+  "external_mcp_skill_imports",
+  {
+    tenant_id: tenantId().references(() => tenants.id, { onDelete: "cascade" }),
+    connector_id: uuid("connector_id").notNull(),
+    skill_uri: text("skill_uri").notNull(),
+    package_digest: text("package_digest").notNull(),
+    skill_id: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    imported_at: timestamp("imported_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenant_id, t.connector_id, t.skill_uri] })],
 );
 
 export const tenantSkillOverrides = pgTable(

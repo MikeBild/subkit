@@ -756,6 +756,7 @@ function SkillEditor({
             <Label htmlFor="sk-purpose">{t("kn.skills.when")}</Label>
             <Input
               className="mt-2"
+              data-testid="kn-skill-purpose"
               id="sk-purpose"
               value={f.description ?? ""}
               maxLength={1024}
@@ -887,6 +888,18 @@ function SkillDetail({ skill }: { skill: Skill }) {
     },
     onError: fail,
   });
+  const mcpPublication = useMutation({
+    mutationFn: () =>
+      apiCall("patch", "/v1/skills/{id}", {
+        path: { id: skill.id },
+        body: { mcp_published: !skill.mcp_published, expected_version: skill.version },
+      }),
+    onSuccess: (n) => {
+      toast.success(t(n.mcp_published ? "kn.skills.mcpPublished" : "kn.skills.mcpUnpublished"));
+      saved(n);
+    },
+    onError: fail,
+  });
   const save = useMutation({
     mutationFn: (d: Draft) =>
       skill.status === "active"
@@ -1004,10 +1017,26 @@ function SkillDetail({ skill }: { skill: Skill }) {
         }}
         actions={
           canWrite ? (
-            <Button data-testid="kn-skills-edit" variant="outline" onClick={() => setEditing(true)}>
-              <Pencil className="size-4" aria-hidden />
-              {t("kn.edit")}
-            </Button>
+            <div className="flex gap-2">
+              {on && (
+                <Button
+                  data-testid="kn-skills-mcp-publish"
+                  variant="outline"
+                  disabled={mcpPublication.isPending}
+                  onClick={() => mcpPublication.mutate()}
+                >
+                  {t(skill.mcp_published ? "kn.skills.unpublishMcp" : "kn.skills.publishMcp")}
+                </Button>
+              )}
+              <Button
+                data-testid="kn-skills-edit"
+                variant="outline"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil className="size-4" aria-hidden />
+                {t("kn.edit")}
+              </Button>
+            </div>
           ) : undefined
         }
         menu={
@@ -1018,7 +1047,10 @@ function SkillDetail({ skill }: { skill: Skill }) {
             extra={
               session.permissions.includes("skill:read") ? (
                 <>
-                  <DropdownMenuItem onSelect={() => setReviewing(true)}>
+                  <DropdownMenuItem
+                    data-testid="kn-skill-review-menu"
+                    onSelect={() => setReviewing(true)}
+                  >
                     {t("kn.skills.tryExample")}
                   </DropdownMenuItem>
                   {canWrite && meta.items}

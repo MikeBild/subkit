@@ -86,6 +86,7 @@ export function parseMcpToolName(name: string): { slug: string; remote_tool: str
 interface McpDriverConfig {
   transport: "http" | "sse" | "stdio";
   remote_tool_call_timeout_ms?: number;
+  files_pilot?: boolean;
 }
 
 function parseMcpConnectorConfig(connector: ConnectorView): McpDriverConfig {
@@ -105,6 +106,7 @@ function parseMcpConnectorConfig(connector: ConnectorView): McpDriverConfig {
   if (typeof block.remote_tool_call_timeout_ms === "number") {
     out.remote_tool_call_timeout_ms = block.remote_tool_call_timeout_ms;
   }
+  if (typeof block.files_pilot === "boolean") out.files_pilot = block.files_pilot;
   return out;
 }
 
@@ -327,6 +329,7 @@ export interface McpInvokeResult {
   effect: InvokeRemoteToolResult["effect"];
   wire_method: string;
   tool_name?: string;
+  task?: InvokeRemoteToolResult["task"];
 }
 
 export function mcpEgressInput(p: {
@@ -371,6 +374,8 @@ export async function invokeMcpConnectorCall(p: {
   call: RemoteCall;
   requestSource?: RequestSource;
   signal?: AbortSignal;
+
+  can_read_file?: (id: string) => Promise<boolean>;
 }): Promise<McpInvokeResult> {
   const tool_name =
     p.call.operation === "call_tool" ? buildMcpToolName(p.connector.slug, p.call.tool) : undefined;
@@ -392,6 +397,25 @@ export async function invokeMcpConnectorCall(p: {
     ...(cfg.remote_tool_call_timeout_ms !== undefined
       ? { timeout_ms: cfg.remote_tool_call_timeout_ms }
       : {}),
+    ...(p.call.operation === "call_tool"
+      ? {
+          prepare_call: async (call, tool, filesAdvertised) => {
+            if (call.operation !== "call_tool" || !tool) return call;
+            return {
+              ...call,
+              arguments: await (await import("../../mcp/index.ts")).bindOutboundCsvFiles({
+                enabled: cfg.files_pilot === true,
+                remoteFilesExtension: filesAdvertised,
+                canReadFile: p.can_read_file,
+                db: p.db,
+                tenantId: p.tenant_id,
+                tool,
+                arguments: call.arguments,
+              }),
+            };
+          },
+        }
+      : {}),
   });
   return {
     ok: res.ok,
@@ -402,5 +426,6 @@ export async function invokeMcpConnectorCall(p: {
     effect: res.effect,
     wire_method: MCP_WIRE_METHOD[p.call.operation],
     ...(tool_name !== undefined ? { tool_name } : {}),
+    ...(res.task ? { task: res.task } : {}),
   };
 }

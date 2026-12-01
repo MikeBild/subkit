@@ -25,6 +25,11 @@ import { can } from "../../rbac/index.ts";
 import * as skillCandidateSvc from "../../skill-candidates/service.ts";
 import { getObjectStore } from "../../storage/object-store.ts";
 import * as workflowSvc from "../../workflows/service.ts";
+import {
+  executionApp,
+  executionAppAvailable,
+  readExecutionApp,
+} from "../adapters/execution-app.ts";
 import { resourceNotFound } from "../transports/protocol-errors.ts";
 import { renderKnowledgeResourceText } from "./knowledge-resource.ts";
 import { readOffloadedExecutionResource } from "./offloaded-resource.ts";
@@ -41,6 +46,7 @@ function catalogResourceDescription(
 
 import { getSkill, readSkillResource, resourcePath } from "../../skills/index.ts";
 import { isUuid } from "../../utils/index.ts";
+import { readPublishedSkillResource } from "../adapters/skills.ts";
 
 interface RegisterResourcesParams {
   server: Server;
@@ -194,7 +200,7 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
 
   server.setRequestHandler("resources/list", async (req) => {
     const { rows: items } = await connectorSvc.listConnectors(principal.tenant_id, {}, db);
-    const resources: Resource[] = [];
+    const resources: Resource[] = (await executionAppAvailable()) ? [executionApp] : [];
     for (const cn of items) {
       if (principal.allowed_connectors && principal.allowed_connectors !== "all") {
         if (!principal.allowed_connectors.includes(cn.id)) continue;
@@ -465,6 +471,17 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
 
   server.setRequestHandler("resources/read", async (req) => {
     const uri = req.params.uri;
+    if (uri === executionApp.uri) {
+      const resource = await readExecutionApp();
+      if (!resource) throw resourceNotFound(uri, "Execution result view unavailable");
+      return { contents: [resource] };
+    }
+
+    if (uri.startsWith("skill://")) {
+      const resource = await readPublishedSkillResource(db, principal, uri);
+      if (!resource) throw resourceNotFound(uri, "Unknown published skill resource");
+      return { contents: [{ uri, ...resource }] };
+    }
 
     if (uri === OPERATOR_HEALTH_DIGEST_URI) {
       const decision = await can(db, {

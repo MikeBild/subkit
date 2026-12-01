@@ -281,7 +281,7 @@ export interface HeldRequest {
 }
 
 export interface StepResult {
-  status: "succeeded" | "failed" | "aborted" | "timed_out" | "skipped";
+  status: StepStatus;
   held?: true;
   held_request?: HeldRequest;
   output?: unknown;

@@ -1,4 +1,5 @@
 import type { McpOperation } from "@shared/index.ts";
+import { receivedTaskHandle } from "./task-transport.ts";
 
 type RemoteOperation = McpOperation | "list_resources" | "list_resource_templates" | "list_prompts";
 
@@ -19,7 +20,6 @@ interface RemoteCallOptions {
 export interface RemoteCallClient {
   callTool(
     params: { name: string; arguments?: Record<string, unknown> },
-    resultSchema?: undefined,
     options?: SdkRequestOptions,
   ): Promise<{
     [key: string]: unknown;
@@ -29,12 +29,10 @@ export interface RemoteCallClient {
   }>;
   readResource(
     params: { uri: string },
-    resultSchema?: undefined,
     options?: SdkRequestOptions,
   ): Promise<{ [key: string]: unknown; contents?: unknown }>;
   getPrompt(
     params: { name: string; arguments?: Record<string, string> },
-    resultSchema?: undefined,
     options?: SdkRequestOptions,
   ): Promise<{ [key: string]: unknown; messages?: unknown }>;
   listResources?(
@@ -65,6 +63,11 @@ interface RemoteCallOutcome {
   content: unknown;
   structured_content?: unknown;
   remote_error: boolean;
+  task?: {
+    task_id: string;
+    status: "working" | "input_required" | "completed" | "cancelled" | "failed";
+    poll_interval_ms?: number;
+  };
 }
 
 export const MCP_WIRE_METHOD: Record<RemoteOperation, string> = {
@@ -119,27 +122,45 @@ export async function performRemoteCall(
   };
   switch (call.operation) {
     case "call_tool": {
-      const res = await client.callTool(
-        { name: call.tool, arguments: call.arguments },
-        undefined,
-        options,
-      );
+      const res = await client
+        .callTool({ name: call.tool, arguments: call.arguments }, options)
+        .catch((error: unknown) => {
+          const handle = receivedTaskHandle(error);
+          if (!handle) throw error;
+          return { ...handle, content: undefined, structuredContent: undefined, isError: false };
+        });
       return {
         content: res.content,
         ...(res.structuredContent !== undefined
           ? { structured_content: res.structuredContent }
           : {}),
         remote_error: Boolean(res.isError),
+        ...(res.resultType === "task" && typeof res.taskId === "string"
+          ? {
+              task: {
+                task_id: res.taskId,
+                status:
+                  res.status === "input_required" ||
+                  res.status === "completed" ||
+                  res.status === "cancelled" ||
+                  res.status === "failed"
+                    ? res.status
+                    : "working",
+                ...(typeof res.pollIntervalMs === "number"
+                  ? { poll_interval_ms: res.pollIntervalMs }
+                  : {}),
+              },
+            }
+          : {}),
       };
     }
     case "read_resource": {
-      const res = await client.readResource({ uri: call.uri }, undefined, options);
+      const res = await client.readResource({ uri: call.uri }, options);
       return { content: res.contents, remote_error: false };
     }
     case "get_prompt": {
       const res = await client.getPrompt(
         { name: call.prompt, arguments: stringifyPromptArgs(call.arguments) },
-        undefined,
         options,
       );
       return { content: res.messages, remote_error: false };

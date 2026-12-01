@@ -161,8 +161,11 @@ Diese Funktionen brauchen SubKit Desktop auf einem Mac mit Apple Silicon. Auf de
 | subkit-CLI | Du entwirfst, änderst und startest Workflows als Dateien im Terminal, auch mit mehreren Engines. | Überall | [Die subkit-CLI auf deinem Rechner verwenden](setup.md#die-subkit-cli-auf-deinem-rechner-verwenden) |
 | Befehlsreferenz | Jeder `subkit`-Befehl mit seinen Argumenten. | Überall | [subkit-CLI-Referenz](cli.md) |
 | HTTP-API | Du startest Workflows aus deinem eigenen Code und liest ihre Ergebnisse; beschrieben in OpenAPI unter `/openapi.json`. | Überall | [Die HTTP-API nutzen](setup.md#die-http-api-nutzen) |
-| MCP-Server | Jeder freigegebene Workflow ist ein Tool in Claude Code, Codex und anderen MCP-Clients, mit Anmeldung im Browser oder API-Key. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
-| Aufgaben aus einem KI-Client | Du legst Aufgaben aus einem MCP-Client an und verfolgst sie. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
+| MCP-Server | Freigegebene Workflows, geführte Unterhaltungen, Prompts und Ressourcen sind in Claude Code, Codex und anderen MCP-Clients erreichbar, mit Anmeldung im Browser oder API-Key. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
+| MCP-Server Card | Lies öffentliche Verbindungsmetadaten vor der Anmeldung. Sie nennen den Server, ohne den Katalog eines Arbeitsbereichs preiszugeben. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
+| Skills over MCP | Veröffentliche einen aktiven Skill eines Arbeitsbereichs ausdrücklich für MCP-Clients, einschließlich seiner aktuellen unterstützenden Dateien. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
+| MCP-Task für Unterhaltungen | Verfolge, beantworte oder stoppe einen langen Aufruf einer Unterhaltung mit ihrem MCP-Task-Handle. Das ist etwas anderes als eine gespeicherte SubKit-Aufgabe. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
+| SubKit-Aufgaben aus einem KI-Client | Du legst gespeicherte SubKit-Aufgaben aus einem MCP-Client an und verfolgst sie. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
 
 ### Benachrichtigungen
 

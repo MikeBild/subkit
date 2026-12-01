@@ -51,6 +51,40 @@ function applyDeclaredSecrets(step: StepDef, value: unknown): unknown {
   return out;
 }
 
+export function processStepResultOutput(
+  step: StepDef,
+  initial: StepResult,
+): {
+  result: StepResult;
+  scope_value: unknown;
+  raw_output?: unknown;
+} {
+  let result = initial;
+  let scope_value = result.output;
+  let raw_output: unknown;
+  if (result.status === "succeeded" && step.data_selector) {
+    raw_output = result.output;
+    try {
+      scope_value = applySelector(step.data_selector, result.output);
+    } catch (err) {
+      result = {
+        ...result,
+        status: "failed",
+        error: {
+          code: "data_selector_error",
+          message: err instanceof Error ? err.message : String(err),
+        },
+      };
+      scope_value = undefined;
+    }
+  }
+  return {
+    result,
+    scope_value: applyDeclaredSecrets(step, scope_value),
+    ...(raw_output !== undefined ? { raw_output } : {}),
+  };
+}
+
 export async function runStep(
   ctx: StepRunContext,
   scope: Record<string, unknown>,
@@ -353,26 +387,11 @@ export async function runStep(
     });
   }
 
-  let scope_value = result.output;
-  let raw_output: unknown;
-  if (result.status === "succeeded" && step.data_selector) {
-    raw_output = result.output;
-    try {
-      scope_value = applySelector(step.data_selector, result.output);
-    } catch (err) {
-      result = {
-        ...result,
-        status: "failed",
-        error: {
-          code: "data_selector_error",
-          message: err instanceof Error ? err.message : String(err),
-        },
-      };
-      scope_value = undefined;
-    }
-  }
-
-  const scrubbedScope = applyDeclaredSecrets(step, scope_value);
+  const processed = processStepResultOutput(step, result);
+  result = processed.result;
+  const scope_value = processed.scope_value;
+  const raw_output = processed.raw_output;
+  const scrubbedScope = scope_value;
 
   const offload = await maybeOffload(ctx.db, {
     tenant_id: ctx.tenant_id,

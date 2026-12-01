@@ -25,4 +25,4 @@ export const skillAuthoringTools: ConversationTool[] = [
   toConversationTool(createSkillOperation),
   toConversationTool(reviseSkillOperation),
   toConversationTool(publishSkillOperation),
-].map((tool) => ({ ...tool, authoring_only: true, visible_when_readonly: true }));
+].map((tool) => ({ ...tool, authoring_only: true }));

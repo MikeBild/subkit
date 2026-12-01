@@ -36,6 +36,7 @@ export async function seedMcpConnector(
         oauth2: "oauth2",
         oauth2_client_credentials: "oauth2_client",
         oauth2_private_key_jwt: "oauth2_private_key",
+        enterprise_managed: "oauth2_client",
       } satisfies Record<McpAuthConfig["kind"], NonNullable<SeedMcpConnectorInput["auth_type"]>>
     )[input.auth?.kind ?? "none"];
   const view = await createConnector(
@@ -54,7 +55,9 @@ export async function seedMcpConnector(
             transport: input.transport ?? "http",
             ...(input.auth ? { auth: input.auth } : {}),
             ...(input.remote_tool_call_timeout_ms !== undefined
-              ? { remote_tool_call_timeout_ms: input.remote_tool_call_timeout_ms }
+              ? {
+                  remote_tool_call_timeout_ms: input.remote_tool_call_timeout_ms,
+                }
               : {}),
           },
         },

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { PLATFORM_TABLES } from "../../identity/tenant-erasure-tables.ts";
@@ -9,7 +9,6 @@ import { createTestDb, type TestDb } from "../tests/setup.ts";
 import { EMBEDDED_MIGRATIONS } from "./embedded.ts";
 
 const migration = EMBEDDED_MIGRATIONS.find((item) => item.idx === 0);
-const latestIdx = Math.max(...EMBEDDED_MIGRATIONS.map((item) => item.idx));
 const expected: typeof schedulerSweepProducerEnum.enumValues = [
   "catalog",
   "docs",
@@ -37,12 +36,16 @@ test("migration stays embedded and seeds precisely the closed producer set", asy
   const body = readFileSync(join(import.meta.dir, `${migration.tag}.sql`), "utf8");
   expect(migration.hash).toBe(createHash("sha256").update(body).digest("hex"));
   expect(schedulerSweepProducerEnum.enumValues).toEqual(expected);
+  const latestSnapshot = readdirSync(join(import.meta.dir, "meta"))
+    .filter((name) => /^\d{4}_snapshot\.json$/.test(name))
+    .sort()
+    .at(-1);
+  if (!latestSnapshot) throw new Error("scheduler_sweep_snapshot_missing");
   const snapshot = JSON.parse(
-    readFileSync(
-      join(import.meta.dir, `meta/${String(latestIdx).padStart(4, "0")}_snapshot.json`),
-      "utf8",
-    ),
-  ) as { enums: Record<string, { values: string[] }> };
+    readFileSync(join(import.meta.dir, "meta", latestSnapshot), "utf8"),
+  ) as {
+    enums: Record<string, { values: string[] }>;
+  };
   const values = snapshot.enums["public.scheduler_sweep_producer"]?.values;
   if (!values) throw new Error("scheduler_sweep_producers_missing");
   expect(values).toEqual(expected);

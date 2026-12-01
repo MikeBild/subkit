@@ -311,7 +311,19 @@ const tenantsCommand = defineCommand({
 
 const mcpCommand = defineCommand({
   meta: { name: "mcp", description: "Run a stdio MCP server proxied to the engine" },
-  args: { ...commonArgs },
+  args: {
+    ...commonArgs,
+    "server-card": {
+      type: "boolean",
+      description: "Print public MCP server metadata for the active engine",
+      default: false,
+    },
+    "engine-tools": {
+      type: "boolean",
+      description: "Expose the active engine’s MCP endpoint over stdio",
+      default: false,
+    },
+  },
   async run({ args }) {
     const profile = resolveProfile({
       engine_url: args["engine-url"] as string | undefined,
@@ -319,9 +331,21 @@ const mcpCommand = defineCommand({
       tenant: args.tenant as string | undefined,
       profile: args.profile as string | undefined,
     });
+    if (args["server-card"]) {
+      const { readEngineServerCard } = await import("./mcp-server-card.ts");
+      process.stdout.write(
+        `${JSON.stringify(await readEngineServerCard(profile.engine_url), null, 2)}\n`,
+      );
+      return;
+    }
     if (!profile.api_key) {
       process.stderr.write("subkit mcp: not logged in — run 'subkit login' first\n");
       process.exit(2);
+    }
+    if (args["engine-tools"]) {
+      const { runEngineMcpBridge } = await import("./mcp-engine-bridge.ts");
+      await runEngineMcpBridge(profile);
+      return;
     }
     await runMcpProxy(profile);
   },

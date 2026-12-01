@@ -31,3 +31,9 @@ Du kannst einen solchen Connector speichern, bevor sich jemand angemeldet hat, a
 Ob sich ältere vertrauliche Clients bei Anbietern ohne dynamische Registrierung über die öffentlichen Setup-APIs wiederherstellen lassen, ist noch nicht geprüft. Geh nicht davon aus, dass ein nachgetragener Aussteller diese Zugangsdaten wiederherstellt. Nimm solche Verbindungen erst in Betrieb, wenn ihre Wiederherstellung geprüft ist. Bearbeite gespeicherte Zugangsdaten nicht, um diese Prüfung zu umgehen.
 
 Geänderte Discovery-Metadaten übertragen bestehende Zugangsdaten nicht. Eine neue Anmeldung übernimmt nie ein Refresh-Token, das ein anderer Server ausgestellt hat. Prüfe einen Anbieterwechsel, bevor du ihn autorisierst: Die Bindung sagt nichts darüber, ob ein neu gewählter Anbieter vertrauenswürdig ist.
+
+### Zentral verwaltete Autorisierung
+
+Setze `config.mcp.auth.kind` auf `enterprise_managed` und `config.mcp.auth.issuer` auf den vertrauenswürdigen Autorisierungsserver der Ressource. Hinterlege die Client-Zugangsdaten für die Umgebung des Connectors. Jede zugreifende Person braucht zusätzlich Zugangsdaten im Modus `enterprise_idp` mit `issuer`, `id_token`, `client_id` und `client_secret` ihres Identitätsanbieters. Übergib diese Werte über die authentifizierte API für Connector-Zugangsdaten. Mit dem Ablaufzeitpunkt `expires_at` kann SubKit nach Ablauf des Identitätstokens eine erneute Anmeldung verlangen.
+
+SubKit verwendet die Identität der aufrufenden Person für Toolaufrufe und spätere Statusabfragen zu ihren Tasks. Nach Ablauf hinterlegt die Person unter demselben Konto neue Zugangsdaten.

@@ -745,6 +745,7 @@ async function executeExternalMcpTool(
   const fullPayload: Record<string, unknown> = {
     ok: invoked.ok,
     status: invoked.ok ? "succeeded" : "failed",
+    connector_id,
     connector_slug,
     remote_tool: spec.target,
     content: invoked.content,

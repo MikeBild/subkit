@@ -8,6 +8,7 @@ export {
 export { registerAllHandlers } from "./handlers/index.ts";
 export { enqueueIngest, type IngestDocsJob } from "./handlers/ingest-docs.ts";
 export { enqueueKnowledgeIngest, type IngestKnowledgeJob } from "./handlers/ingest-knowledge.ts";
+export { enqueueDueMcpTaskPolls, enqueueExternalMcpTaskPoll } from "./handlers/mcp-task-poll.ts";
 export { enqueueHostedWork, HostedWorkQuotaError, listUnsettledHostedWork } from "./hosted-work.ts";
 export {
   HostedWorkReviewError,

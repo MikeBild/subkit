@@ -84,3 +84,16 @@ describe("profile flow: a join that cannot start is logged and rethrown", () => 
     expect(recorded).toEqual([["login.sign-in", failure]]);
   });
 });
+
+test("a notification link waits for its own profile and opens only once", () => {
+  const views: string[] = [];
+  const flow = new ProfileFlow({
+    store: { data: { activeProfileId: "active", profiles: [{ id: "target" }] } },
+    showConnect: (view: string) => views.push(view),
+  } as unknown as Core);
+  flow.openNotification("target", "/executions/run");
+  expect(views).toEqual(["connect"]);
+  expect(flow.notificationHref("active")).toBeUndefined();
+  expect(flow.notificationHref("target")).toBe("/executions/run");
+  expect(flow.notificationHref("target")).toBeUndefined();
+});

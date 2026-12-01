@@ -23,15 +23,15 @@ function recordingClient(): {
   const state = { isError: false };
   const seen: SeenCall[] = [];
   const client: RemoteCallClient = {
-    async callTool(params, _s, options) {
+    async callTool(params, options) {
       seen.push({ method: "callTool", params, timeout: options?.timeout, options });
       return { content: [{ type: "text", text: "tool" }], isError: state.isError };
     },
-    async readResource(params, _s, options) {
+    async readResource(params, options) {
       seen.push({ method: "readResource", params, timeout: options?.timeout, options });
       return { contents: [{ uri: params.uri, text: "res" }] };
     },
-    async getPrompt(params, _s, options) {
+    async getPrompt(params, options) {
       seen.push({ method: "getPrompt", params, timeout: options?.timeout, options });
       return { messages: [{ role: "user" }] };
     },

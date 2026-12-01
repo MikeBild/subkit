@@ -8,6 +8,7 @@ import { registerCollectionRoutes } from "./collection.ts";
 import { registerDirectToolRoutes } from "./direct-tools.ts";
 import { registerElicitationRoutes } from "./elicitations.ts";
 import { registerLifecycleRoutes } from "./lifecycle.ts";
+import { registerConversationMcpAppRoutes } from "./mcp-apps.ts";
 import { registerMessagesRoutes } from "./messages.ts";
 import { registerStreamRoutes } from "./stream.ts";
 import { registerSuggestNextFeedbackRoute } from "./suggest-next-feedback.ts";
@@ -57,6 +58,7 @@ export function registerConversationRoutes(app: OpenAPIHono<AppEnv>): void {
   registerMessagesRoutes(app);
   registerElicitationRoutes(app);
   registerLifecycleRoutes(app);
+  registerConversationMcpAppRoutes(app);
   registerToolPoliciesRoutes(app);
   registerWorkflowReviewRoutes(app);
   registerStreamRoutes(app);

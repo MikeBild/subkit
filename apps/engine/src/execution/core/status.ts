@@ -1,6 +1,7 @@
 export const EXECUTION_STATUSES = [
   "queued",
   "waiting_for_device",
+  "waiting_for_mcp_task",
   "running",
   "uncertain",
   "succeeded",
@@ -18,6 +19,7 @@ export type StepStatus = (typeof STEP_STATUSES)[number];
 export const NON_TERMINAL_EXECUTION_STATUSES = [
   "queued",
   "waiting_for_device",
+  "waiting_for_mcp_task",
   "running",
   "uncertain",
 ] as const satisfies readonly ExecutionStatus[];
@@ -46,9 +48,15 @@ export const BEFORE_START_EXECUTION_STATUSES = [
 
 export const EXECUTION_TRANSITIONS: Readonly<Record<ExecutionStatus, readonly ExecutionStatus[]>> =
   {
-    queued: ["waiting_for_device", "running", ...TERMINAL_EXECUTION_STATUSES],
+    queued: [
+      "waiting_for_device",
+      "waiting_for_mcp_task",
+      "running",
+      ...TERMINAL_EXECUTION_STATUSES,
+    ],
     waiting_for_device: ["waiting_for_device", "queued", "failed", "aborted"],
-    running: ["queued", "uncertain", ...TERMINAL_EXECUTION_STATUSES],
+    waiting_for_mcp_task: ["queued", "failed", "aborted"],
+    running: ["queued", "waiting_for_mcp_task", "uncertain", ...TERMINAL_EXECUTION_STATUSES],
     uncertain: ["queued", "failed", "aborted"],
     succeeded: [],
     failed: [],

@@ -38,6 +38,7 @@ export const credentialModeEnum = pgEnum("credential_mode", [
   "oauth2_client",
   "oauth2_private_key",
   "signed_jwt",
+  "enterprise_idp",
   "structured",
 ]);
 export const connectorTemplateSourceEnum = pgEnum("connector_template_source", [
@@ -231,9 +232,13 @@ export const vaultItems = pgTable(
       .notNull()
       .$defaultFn(() => `item-${randomUUID().slice(0, 8)}`),
     description: text("description"),
-    owner_user_id: uuid("owner_user_id").references(() => users.id, { onDelete: "cascade" }),
+    owner_user_id: uuid("owner_user_id").references(() => users.id, {
+      onDelete: "cascade",
+    }),
     template_slug: text("template_slug"),
-    connector_id: uuid("connector_id").references(() => connectors.id, { onDelete: "cascade" }),
+    connector_id: uuid("connector_id").references(() => connectors.id, {
+      onDelete: "cascade",
+    }),
     environment: environmentEnum("environment").notNull(),
     mode: credentialModeEnum("mode").notNull(),
     authority_revision: integer("authority_revision").notNull().default(1),
@@ -260,7 +265,12 @@ export const vaultItems = pgTable(
     ...timestamps,
   },
   (t) => [
-    uniqueIndex("vault_items_connector_env_mode_key").on(t.connector_id, t.environment, t.mode),
+    uniqueIndex("vault_items_connector_env_mode_owner_key").on(
+      t.connector_id,
+      t.environment,
+      t.mode,
+      sql`coalesce(${t.owner_user_id}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+    ),
     uniqueIndex("vault_items_name_key")
       .on(
         t.tenant_id,

@@ -23,7 +23,7 @@ const fakeClient: McpClientLike = {
   async listTools() {
     return { tools: [{ name: "search", description: "search", inputSchema: { type: "object" } }] };
   },
-  async callTool(_params, _schema, options) {
+  async callTool(_params, options) {
     events.push("remote_call");
     seenSignals.push(options?.signal);
     return { content: [{ type: "text", text: "ok" }], isError: false };

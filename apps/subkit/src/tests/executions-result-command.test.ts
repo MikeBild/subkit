@@ -99,3 +99,19 @@ describe("sk executions result (#597)", () => {
     expect(textRun.stdout).toContain("unformatted-ledger");
   });
 });
+
+test("external MCP task commands expose the bound question arguments", () => {
+  const commands = executionsCommand.subCommands as Record<string, CommandDef>;
+  expect(commands["mcp-task-inputs"]?.meta).toMatchObject({
+    description: expect.stringContaining("pending questions"),
+  });
+  expect(commands["answer-mcp-task"]?.meta).toMatchObject({
+    description: expect.stringContaining("external MCP task"),
+  });
+  expect(commands["answer-mcp-task"]?.args).toMatchObject({
+    task: { required: true },
+    request: { required: true },
+    revision: { required: true },
+    input: { required: true },
+  });
+});

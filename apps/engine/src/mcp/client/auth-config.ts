@@ -8,7 +8,8 @@ export interface McpAuthConfig {
     | "header"
     | "oauth2"
     | "oauth2_client_credentials"
-    | "oauth2_private_key_jwt";
+    | "oauth2_private_key_jwt"
+    | "enterprise_managed";
   issuer?: string;
   client_id?: string;
   scope?: string;
@@ -27,6 +28,7 @@ export const McpAuthConfigSchema = z
       "oauth2",
       "oauth2_client_credentials",
       "oauth2_private_key_jwt",
+      "enterprise_managed",
     ]),
     issuer: z.string().url().optional(),
     client_id: z.string().optional(),

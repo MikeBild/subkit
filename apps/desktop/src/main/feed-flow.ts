@@ -134,6 +134,7 @@ export class FeedFlow {
     summary: boolean,
   ): void {
     const { core } = this;
+    if (core.store.data.activeProfileId !== profileId) return;
     core.state = model.needsYou(core.state, items.length, vaultApproval(items));
     const notifications = core.store.data.settings.notifications
       ? toNotifications(notify, core.locale(), summary)
@@ -142,10 +143,7 @@ export class FeedFlow {
       showNotification(notification, (href) => {
         if (notification.onDevice === "permissions") return core.showConnect("permissions");
         if (notification.onDevice === "handover") return core.device.live.show();
-        const profile = findProfile(core.store.data, profileId);
-        if (isSignedIn(profile) && core.store.data.activeProfileId === profileId)
-          core.openCockpit(profile, href ?? undefined);
-        else core.open();
+        core.profiles.openNotification(profileId, href ?? undefined);
       });
     }
     core.render();

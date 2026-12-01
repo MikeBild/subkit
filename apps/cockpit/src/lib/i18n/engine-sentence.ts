@@ -72,6 +72,8 @@ export const engineSentenceEn = {
     "This caller can run only a saved workflow version, not a draft.",
   "engine.code.engine_stopped_during_write":
     "SubKit stopped while this step was sending a change. The change may have arrived. Check the target before you run again.",
+  "engine.code.mcp_transport_during_write":
+    "The connection failed while sending a change. Check the target before running the step again.",
   "engine.code.mcp_timeout_during_write":
     "The tool did not answer in time while this step was sending a change. The change may have arrived. Check the target before you run again.",
   "engine.code.execution_authority_required":
@@ -161,6 +163,8 @@ export const engineSentenceDe: Record<keyof typeof engineSentenceEn, string> = {
     "Dieser Aufrufer kann nur eine gespeicherte Workflow-Version ausführen, keinen Entwurf.",
   "engine.code.engine_stopped_during_write":
     "SubKit wurde beendet, während dieser Schritt eine Änderung gesendet hat. Die Änderung ist vielleicht angekommen. Prüf das Ziel, bevor du den Run noch einmal startest.",
+  "engine.code.mcp_transport_during_write":
+    "Beim Senden einer Änderung ist die Verbindung abgebrochen. Prüfe das Ziel, bevor du den Schritt erneut startest.",
   "engine.code.mcp_timeout_during_write":
     "Das Tool hat nicht rechtzeitig geantwortet, während dieser Schritt eine Änderung gesendet hat. Die Änderung ist vielleicht angekommen. Prüf das Ziel, bevor du den Run noch einmal startest.",
   "engine.code.execution_authority_required":

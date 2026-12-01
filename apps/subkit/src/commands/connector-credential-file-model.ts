@@ -13,6 +13,12 @@ export const CREDENTIAL_MODE_FIELDS: Readonly<
   basic: { username: "string", password: "optional_string" },
   aws_sigv4: { access_key_id: "string", secret_access_key: "string" },
   signed_jwt: { private_key: "string" },
+  enterprise_idp: {
+    issuer: "string",
+    id_token: "string",
+    client_id: "string",
+    client_secret: "string",
+  },
   connection: { connection_id: "string" },
 };
 

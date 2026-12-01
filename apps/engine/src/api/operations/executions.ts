@@ -1,11 +1,17 @@
 import { z } from "@hono/zod-openapi";
 import { executionStartTraceId } from "../../audit/execution-traces.ts";
-import { AuditAction } from "../../audit/types.ts";
+import { AuditAction, type AuditActionValue } from "../../audit/types.ts";
 import { loadRecordLinks, type RecordLink } from "../../connectors/index.ts";
 import { KEYSET_CURSOR_PATTERN } from "../../db/keyset-cursor.ts";
 import { cancelExecutionRequest, resolveUncertainWrite } from "../../execution/control-service.ts";
 import { EXECUTION_STATUSES } from "../../execution/core/status.ts";
 import { describeExecutionEvidence } from "../../execution/evidence.ts";
+import {
+  claimExternalMcpInput,
+  listExternalMcpInputTasks,
+  restoreExternalMcpInput,
+  updateExternalMcpInputTask,
+} from "../../execution/index.ts";
 import {
   type ExecutionListResult,
   type ExecutionRow,
@@ -461,6 +467,146 @@ export const cancelExecutionOperation = defineOperation<{ readonly id: string },
     errors: { 404: "Not found" },
     toInput: ({ param }) => ({ id: (param as { id: string }).id }),
     toBody: () => null,
+  },
+});
+
+const ExternalMcpTaskInputBody = z
+  .object({
+    input_request_id: z.string().min(1).max(500),
+    input_request_revision: z.string().regex(/^[a-f0-9]{64}$/),
+    input: z.unknown(),
+  })
+  .openapi("ExternalMcpTaskInputBody");
+
+const ExternalMcpTaskInputResponse = z
+  .object({ status: z.literal("accepted") })
+  .openapi("ExternalMcpTaskInputResponse");
+
+const ExternalMcpTaskInputsResponse = z
+  .object({
+    items: z.array(
+      z.object({
+        id: z.string().uuid(),
+        step_key: z.string(),
+        input_requests: z.array(
+          z.object({ id: z.string(), revision: z.string(), request: z.unknown() }),
+        ),
+      }),
+    ),
+  })
+  .openapi("ExternalMcpTaskInputsResponse");
+
+export const listExternalMcpTaskInputsOperation = defineOperation<
+  { readonly id: string },
+  NonNullable<Awaited<ReturnType<typeof listExternalMcpInputTasks>>>
+>({
+  id: "executions.external_mcp_task_inputs",
+  summary: "List pending external MCP task questions",
+  permission: "execution:read",
+  resource: { type: "execution", param: "id" },
+  effect: "read",
+  async handler(scope, { id }) {
+    if (!scope.principal) return reject.unauthorized();
+    return (
+      (await listExternalMcpInputTasks(scope.db, scope.tenant_id, id, scope.principal)) ??
+      reject.notFound("execution")
+    );
+  },
+  http: {
+    method: "get",
+    path: "/v1/executions/{id}/mcp-task-inputs",
+    tags: ["executions"],
+    params: IdParam,
+    response: ExternalMcpTaskInputsResponse,
+    errors: { 404: "Not found" },
+    toInput: ({ param }) => ({ id: (param as { id: string }).id }),
+    toBody: (items) => ({ items }),
+  },
+});
+
+export const submitExternalMcpTaskInputOperation = defineOperation<
+  {
+    readonly id: string;
+    readonly external_task_id: string;
+    readonly body: z.infer<typeof ExternalMcpTaskInputBody>;
+  },
+  { status: "accepted" }
+>({
+  id: "executions.external_mcp_task_input",
+  summary: "Answer a pending external MCP task question",
+  permission: "execution:abort",
+  resource: { type: "execution", param: "id" },
+  effect: "write",
+  audit: AuditAction.EXECUTION_EXTERNAL_MCP_INPUT_SUBMITTED as AuditActionValue,
+  async handler(scope, { id, external_task_id, body }) {
+    if (!scope.principal) return reject.unauthorized();
+    const claim = await claimExternalMcpInput(scope.db, {
+      tenant_id: scope.tenant_id,
+      execution_id: id,
+      external_task_id,
+      input_request_id: body.input_request_id,
+      input_request_revision: body.input_request_revision,
+      principal: scope.principal,
+    });
+    if (claim.kind === "not_found") return reject.notFound("execution");
+    if (claim.kind === "not_pending")
+      return reject.conflict(
+        "This external MCP task is not waiting for input.",
+        undefined,
+        "mcp_task_not_pending",
+      );
+    if (claim.kind === "forbidden")
+      return reject.forbidden("This task must be answered by its original actor.");
+    if (claim.kind === "stale")
+      return reject.conflict(
+        "This question is no longer pending. Read the current execution state before answering.",
+        undefined,
+        "mcp_task_input_stale",
+      );
+    try {
+      const { updateRemoteMcpTask } = await import("../../mcp/index.ts");
+      const remote = await updateRemoteMcpTask({
+        db: scope.db,
+        tenant_id: scope.tenant_id,
+        connector_id: claim.row.connector_id,
+        task_id: claim.row.remote_task_id,
+        ...(claim.row.actor_id ? { actor_id: claim.row.actor_id } : {}),
+        ...(scope.request_source ? { requestSource: scope.request_source } : {}),
+        input: { [body.input_request_id]: body.input },
+      });
+      const status = typeof remote.status === "string" ? remote.status : "working";
+      await updateExternalMcpInputTask(scope.db, claim.row.id, scope.tenant_id, claim.lease_token, {
+        status,
+        input_requests: remote.inputRequests ?? null,
+        ...(typeof remote.pollIntervalMs === "number"
+          ? { poll_interval_ms: remote.pollIntervalMs }
+          : {}),
+      });
+      const { enqueueExternalMcpTaskPoll } = await import("../../queue/index.ts");
+      await enqueueExternalMcpTaskPoll(
+        { tenant_id: scope.tenant_id, external_task_id: claim.row.id },
+        scope.boss,
+      );
+      return { status: "accepted" };
+    } catch (error) {
+      await restoreExternalMcpInput(scope.db, claim.row, claim.lease_token);
+      throw error;
+    }
+  },
+  http: {
+    method: "post",
+    path: "/v1/executions/{id}/mcp-task-inputs/{external_task_id}",
+    tags: ["executions"],
+    params: z.object({ id: z.string().uuid(), external_task_id: z.string().uuid() }),
+    body: ExternalMcpTaskInputBody,
+    response: ExternalMcpTaskInputResponse,
+    errors: { 404: "Not found", 409: "The question is no longer pending" },
+    toInput: ({ param, json }) => ({
+      id: (param as { id: string }).id,
+      external_task_id: (param as { external_task_id: string }).external_task_id,
+      body: json as z.infer<typeof ExternalMcpTaskInputBody>,
+    }),
+    toBody: (body) => body,
   },
 });
 

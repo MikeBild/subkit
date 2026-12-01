@@ -13,6 +13,7 @@ import { registerEventFanoutHandler } from "./event-fanout.ts";
 import { registerExecutionRunHandler } from "./execution-run.ts";
 import { registerIngestDocsHandler } from "./ingest-docs.ts";
 import { registerIngestKnowledgeHandler } from "./ingest-knowledge.ts";
+import { registerMcpTaskPollHandler } from "./mcp-task-poll.ts";
 import { registerPersonalNotesLearnHandler } from "./personal-notes-learn.ts";
 import { registerSkillCandidateAnalyzeHandler } from "./skill-candidate-analyze.ts";
 import { registerTaskRunTurnHandler } from "./task-run-turn.ts";
@@ -44,6 +45,7 @@ interface RegisteredHandlers {
   webhookDeliverWorkerId: string | null;
   eventFanoutWorkerId: string;
   chatEventWorkerId: string | null;
+  mcpTaskPollWorkerId: string;
 }
 
 export async function registerAllHandlers(
@@ -67,6 +69,7 @@ export async function registerAllHandlers(
     boss: opts.boss,
     db: opts.db,
   });
+  const mcpTaskPollWorkerId = await registerMcpTaskPollHandler({ boss: opts.boss, db: opts.db });
   const oauth2RefreshWorkerId = await registerOAuth2RefreshHandler({
     boss: opts.boss,
     db: opts.db,
@@ -156,5 +159,6 @@ export async function registerAllHandlers(
     webhookDeliverWorkerId,
     eventFanoutWorkerId,
     chatEventWorkerId,
+    mcpTaskPollWorkerId,
   };
 }

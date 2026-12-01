@@ -14,6 +14,7 @@ function fakeSkill(overrides: Partial<Skill> & { id: string; title: string }): S
     body: "",
     examples: [],
     best_practices: [],
+    mcp_published: false,
     pitfalls: [],
     doc_refs: [],
     gates_tools: [],

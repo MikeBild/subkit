@@ -275,6 +275,7 @@ describe("recorded execution on a repeated replay", () => {
   const expected: Record<ExecutionStatus, ReturnType<typeof decideRecordedExecution>> = {
     queued: { action: "enqueue" },
     waiting_for_device: { action: "settle" },
+    waiting_for_mcp_task: { action: "settle" },
     running: { action: "settle" },
     uncertain: { action: "settle" },
     succeeded: { action: "settle" },

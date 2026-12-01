@@ -95,6 +95,7 @@ import {
   RESOLVE_WRITE_PERMISSION,
   uncertainStepKeys,
 } from "../model/uncertain-write";
+import { ExternalMcpTaskInput } from "./external-mcp-task-input";
 import { RunRecordsCard } from "./run-result-card";
 import { UncertainWrite } from "./uncertain-write";
 
@@ -440,6 +441,11 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           runId={current.id}
           stepKeys={uncertainStepKeys(current, stepItems)}
           canResolve={session.permissions.includes(RESOLVE_WRITE_PERMISSION)}
+        />
+      ) : current.status === "waiting_for_mcp_task" ? (
+        <ExternalMcpTaskInput
+          executionId={current.id}
+          canAnswer={session.permissions.includes("execution:abort")}
         />
       ) : isLive(current.status) ? (
         <StatusStrip

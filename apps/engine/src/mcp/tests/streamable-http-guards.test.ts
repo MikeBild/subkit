@@ -44,6 +44,19 @@ async function initSession(): Promise<string> {
 }
 
 describe("streamable-http transport guards", () => {
+  test("serves public connection metadata without exposing a caller's catalog", async () => {
+    const response = await fetch(`${suite.http.baseUrl}/mcp/server-card`);
+    expect(response.status).toBe(200);
+    const card = await response.json();
+    expect(card.$schema).toBe(
+      "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+    );
+    expect(card.name).toBe("dev.mikebild.subkit/engine");
+    expect(card.version).toBeString();
+    expect(card).not.toHaveProperty("tools");
+    expect(card).not.toHaveProperty("resources");
+  });
+
   test("rejects an invalid Origin header with 403 before auth", async () => {
     const res = await fetch(`${suite.http.baseUrl}/mcp`, {
       method: "POST",

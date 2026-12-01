@@ -1,13 +1,18 @@
 import type { OAuthClientProvider } from "@modelcontextprotocol/client";
 import {
   ClientCredentialsProvider,
+  CrossAppAccessProvider,
+  discoverAndRequestJwtAuthGrant,
   PrivateKeyJwtProvider,
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
 import type { LocalMcpScope } from "../../connectors/index.ts";
 import { type EgressGuardContext, getDriverFetch, guardedFetch } from "../../connectors/index.ts";
 import type { CredentialUseSnapshot } from "../../credentials/index.ts";
-import { recordCredentialProviderIdentity } from "../../credentials/index.ts";
+import {
+  getEnterpriseIdpCredential,
+  recordCredentialProviderIdentity,
+} from "../../credentials/index.ts";
 import {
   getCredentialForConnector,
   getOAuth2ClientCredential,
@@ -97,12 +102,16 @@ export async function resolveAuthMaterial(
   connector_id: string,
   auth: McpAuthConfig,
   environment: "dev" | "prod",
-): Promise<{ headers: Record<string, string>; snapshot: CredentialUseSnapshot | null }> {
+): Promise<{
+  headers: Record<string, string>;
+  snapshot: CredentialUseSnapshot | null;
+}> {
   if (auth.kind === "none") return { headers: {}, snapshot: null };
   if (
     auth.kind === "oauth2" ||
     auth.kind === "oauth2_client_credentials" ||
-    auth.kind === "oauth2_private_key_jwt"
+    auth.kind === "oauth2_private_key_jwt" ||
+    auth.kind === "enterprise_managed"
   )
     return { headers: {}, snapshot: null };
 
@@ -143,7 +152,8 @@ export function resolveStaticAuthHeaders(
   if (
     auth.kind === "oauth2" ||
     auth.kind === "oauth2_client_credentials" ||
-    auth.kind === "oauth2_private_key_jwt"
+    auth.kind === "oauth2_private_key_jwt" ||
+    auth.kind === "enterprise_managed"
   ) {
     throw new McpPreflightError(
       "credential_invalid",
@@ -313,6 +323,7 @@ export async function resolveAuthProvider(
   auth: McpAuthConfig,
   environment: "dev" | "prod",
   requestSource: RequestSource,
+  actor_id: string | null = null,
 ): Promise<OAuthClientProvider | undefined> {
   switch (auth.kind) {
     case "oauth2":
@@ -377,6 +388,52 @@ export async function resolveAuthProvider(
           ...(auth.scope ? { scope: auth.scope } : {}),
         }),
         cred.credential_snapshot,
+        auth.issuer,
+        db,
+        tenant_id,
+        requestSource,
+      );
+    }
+
+    case "enterprise_managed": {
+      if (!actor_id)
+        throw new McpPreflightError(
+          "credential_missing",
+          "enterprise-managed authorization requires an authenticated actor",
+        );
+      const resource = await getOAuth2ClientCredential(tenant_id, row.id, environment, db);
+      const enterprise = await getEnterpriseIdpCredential(
+        tenant_id,
+        row.id,
+        actor_id,
+        environment,
+        db,
+      );
+      if (!resource?.client_secret || !enterprise)
+        throw new McpPreflightError(
+          "credential_missing",
+          "enterprise-managed authorization needs actor-bound enterprise identity and resource client credentials",
+        );
+      return bindM2mCredential(
+        new CrossAppAccessProvider({
+          expectedIssuer: requiredOAuthIssuer(auth),
+          clientId: resource.client_id,
+          clientSecret: resource.client_secret,
+          assertion: async (ctx) =>
+            (
+              await discoverAndRequestJwtAuthGrant({
+                idpUrl: enterprise.issuer,
+                audience: ctx.authorizationServerUrl,
+                resource: ctx.resourceUrl,
+                idToken: enterprise.id_token,
+                clientId: enterprise.client_id,
+                clientSecret: enterprise.client_secret,
+                ...(ctx.scope ? { scope: ctx.scope } : {}),
+                fetchFn: ctx.fetchFn,
+              })
+            ).jwtAuthGrant,
+        }),
+        enterprise.credential_snapshot,
         auth.issuer,
         db,
         tenant_id,

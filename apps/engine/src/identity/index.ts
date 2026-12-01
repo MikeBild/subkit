@@ -23,7 +23,7 @@ export * from "./recovery.ts";
 export * from "./registration.ts";
 export * from "./self-service.ts";
 export * from "./service.ts";
-export { storedAskBeforeWriting } from "./setup-preferences.ts";
+export { activeApprover, storedAskBeforeWriting } from "./setup-preferences.ts";
 export * from "./tenant-branding.ts";
 export * from "./tenant-branding-access.ts";
 export * from "./tenant-branding-contract.ts";
