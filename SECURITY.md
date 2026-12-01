@@ -31,7 +31,7 @@ planned and when it ships. Credit in the release notes is yours if you want it.
 
 ## What the repository checks on every push
 
-Every push to `main` runs CodeQL, Semgrep and gitleaks (`.github/workflows/security.yml`). The
+Pull requests targeting `main` and pushes to `main` run CodeQL, Semgrep and gitleaks (`.github/workflows/security.yml`). The
 `pre-push` hook runs gitleaks on the pushed commits before they leave your machine, and every
 release verifies the image and its software inventory with `bun run release security`.
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assertHttpsUrl } from "./lib/open-browser.ts";
 
 const Card = z
   .object({
@@ -10,14 +11,21 @@ const Card = z
   })
   .passthrough();
 
+export function publicServerCardUrl(engineUrl: string): URL {
+  const url = new URL(assertHttpsUrl(engineUrl.trim()));
+  if (url.username || url.password)
+    throw new Error("engine URL must not contain credentials for public discovery");
+  url.pathname = `${url.pathname.replace(/\/$/, "")}/mcp/server-card`;
+  url.search = "";
+  url.hash = "";
+  return url;
+}
+
 export async function readEngineServerCard(
   engineUrl: string,
   fetchImpl: (url: URL, init: RequestInit) => Promise<Response> = fetch,
 ) {
-  const url = new URL(engineUrl);
-  url.pathname = `${url.pathname.replace(/\/$/, "")}/mcp/server-card`;
-  url.search = "";
-  url.hash = "";
+  const url = publicServerCardUrl(engineUrl);
   const response = await fetchImpl(url, {
     headers: { accept: "application/json" },
     credentials: "omit",
