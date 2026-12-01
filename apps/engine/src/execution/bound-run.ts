@@ -76,6 +76,7 @@ export async function bindExistingRun(
       options.hold_writes ||
       options.self_healing?.enabled ||
       options.step_output_fixtures !== undefined ||
+      options.step_summary_fixtures !== undefined ||
       (options.tool_approval_id && options.tool_approval_id !== row.tool_approval_id)
     )
       throw mismatch();
@@ -125,7 +126,8 @@ export async function bindExistingRun(
     if (
       options.self_healing?.enabled ||
       options.hold_writes ||
-      options.step_output_fixtures !== undefined
+      options.step_output_fixtures !== undefined ||
+      options.step_summary_fixtures !== undefined
     )
       throw mismatch();
     await assertExecutionAuthorityCurrent(db, tenant_id, row.id);

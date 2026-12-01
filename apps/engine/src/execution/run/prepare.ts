@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { VERSION } from "@cli-core/version.ts";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { Db } from "../../db/client.ts";
-import { deviceCommands, executionSteps, executions } from "../../db/schema/index.ts";
+import { deviceCommands, executionSteps, executions, llmUsage } from "../../db/schema/index.ts";
 import { RunLlmBudget } from "../../llm/accounting/index.ts";
 import { SANDBOX_TOOL_MANIFEST, STDLIB_VERSION } from "../../sandboxes/quickjs/stdlib/index.ts";
 import { normalizeWorkflowRunInput } from "../../workflows/run-input.ts";
@@ -60,6 +60,18 @@ export interface RunExecutionParams {
 export type PreparedRun =
   | { kind: "not_started"; result: RunResult }
   | { kind: "ready"; env: RunEnv };
+
+async function executionLlmTokens(
+  db: Db,
+  tenant_id: string,
+  execution_id: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`COALESCE(SUM(${llmUsage.total_tokens}), 0)` })
+    .from(llmUsage)
+    .where(and(eq(llmUsage.tenant_id, tenant_id), eq(llmUsage.execution_id, execution_id)));
+  return Number(row?.total ?? 0);
+}
 
 export async function prepareRun(
   p: RunExecutionParams,
@@ -342,6 +354,10 @@ export async function prepareRun(
     db,
   );
 
+  const priorLlmTokens = opts.existing_execution_id
+    ? await executionLlmTokens(db, tenant_id, execution_id)
+    : 0;
+
   return {
     kind: "ready",
     env: {
@@ -370,7 +386,7 @@ export async function prepareRun(
       beforeExternalRequest,
       beforeWriteDispatch,
       mcpTasksPermitted,
-      llmBudget: new RunLlmBudget(def.max_llm_tokens_per_run ?? null),
+      llmBudget: new RunLlmBudget(def.max_llm_tokens_per_run ?? null, priorLlmTokens),
       abort: ctrl,
       totalTimeout: totalTimeoutCtrl,
       totalTimer,

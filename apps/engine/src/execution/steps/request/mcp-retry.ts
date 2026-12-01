@@ -5,7 +5,7 @@ import { recordRequestRetry } from "../../../observability/instrumentation.ts";
 import type { RequestStep } from "../../../workflows/types.ts";
 import { type Clock, SYSTEM_CLOCK } from "../../clock.ts";
 import { WRITE_OUTCOME_GUIDANCE } from "../../core/status.ts";
-import type { ConnectorResolutionSummary, StepResult, StepWarning } from "../../types.ts";
+import type { ConnectorResolutionSummary, StepResult } from "../../types.ts";
 import { RequestError } from "./errors.ts";
 import { backoffMs, requestMaxAttempts, resolveRetryPolicy } from "./retry.ts";
 
@@ -49,6 +49,45 @@ interface RunMcpWithRetryParams {
   connector: ConnectorResolutionSummary;
   operation: string;
   connector_id: string;
+}
+
+export function mcpRemoteErrorResult(p: {
+  step: Pick<RequestStep, "error_policy">;
+  operation: string;
+  content: unknown;
+  output: unknown;
+  retry_count: number;
+  duration_ms: number;
+  request_meta?: StepResult["request_meta"];
+}): StepResult {
+  const detail = remoteErrorText(p.content);
+  const requestMeta = p.request_meta === undefined ? {} : { request_meta: p.request_meta };
+  if ((p.step.error_policy ?? "none") === "all") {
+    return {
+      status: "succeeded",
+      output: p.output,
+      retry_count: p.retry_count,
+      duration_ms: p.duration_ms,
+      ...requestMeta,
+      warnings: [
+        {
+          code: "mcp_remote_error",
+          message: `mcp ${p.operation} reported an error: ${detail}`,
+        },
+      ],
+    };
+  }
+  return {
+    status: "failed",
+    output: p.output,
+    retry_count: p.retry_count,
+    duration_ms: p.duration_ms,
+    ...requestMeta,
+    error: {
+      code: "mcp_remote_error",
+      message: `mcp ${p.operation} failed: ${detail}`,
+    },
+  };
 }
 
 export async function runMcpWithRetry(p: RunMcpWithRetryParams): Promise<StepResult> {
@@ -114,27 +153,24 @@ export async function runMcpWithRetry(p: RunMcpWithRetryParams): Promise<StepRes
 
   const detail = remoteErrorText(last.content);
 
-  if ((p.step.error_policy ?? "none") === "all" && last.failure === "remote_error") {
-    const warnings: StepWarning[] = [
-      {
-        code: "mcp_remote_error",
-        message: `mcp ${p.operation} reported an error: ${detail}`,
-      },
-    ];
+  if (last.failure === "remote_error") {
+    const result = mcpRemoteErrorResult({
+      step: p.step,
+      operation: p.operation,
+      content: last.content,
+      output,
+      retry_count: finalAttempt,
+      duration_ms: clock.now() - p.start,
+      request_meta,
+    });
+    if (result.status !== "succeeded") return result;
     logger.warn({
       module: "execution",
       action: "mcp.remote_error_accepted",
       connector_id: p.connector_id,
       operation: p.operation,
     });
-    return {
-      status: "succeeded",
-      output,
-      retry_count: finalAttempt,
-      duration_ms: clock.now() - p.start,
-      request_meta,
-      warnings,
-    };
+    return result;
   }
 
   if (writeOutcomeUnclear(last)) {

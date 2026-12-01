@@ -44,6 +44,7 @@ import {
   transitionExecution,
 } from "./state.ts";
 import { RUN_HEARTBEAT_LEASE_MS } from "./timeouts.ts";
+import type { RunOptions, StepResult } from "./types.ts";
 
 const DEFAULT_WORKFLOW_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 const DEVICE_STEP_INTERRUPTED = "device_step_interrupted";
@@ -339,14 +340,17 @@ async function rowEnvelope(db: Db, tenant_id: string, row: StepRow): Promise<unk
   });
 }
 
+type StepSummaryFixtures = NonNullable<RunOptions["step_summary_fixtures"]>;
+
 async function rebuildFixtures(
   db: Db,
   tenant_id: string,
   rows: readonly StepRow[],
   decision: Extract<ResumeDecision, { kind: "resume" }>,
-): Promise<Record<string, unknown>> {
+): Promise<{ values: Record<string, unknown>; summaries: StepSummaryFixtures }> {
   const wanted = new Set(decision.fixtures);
   const envelopes: Record<string, unknown> = {};
+  const summaries: StepSummaryFixtures = {};
   for (const row of rows) {
     if (
       !["succeeded", "failed", "timed_out", "aborted"].includes(row.status) ||
@@ -354,8 +358,15 @@ async function rebuildFixtures(
     )
       continue;
     envelopes[row.step_key] = await rowEnvelope(db, tenant_id, row);
+    summaries[row.step_key] = {
+      status: row.status as StepStatus,
+      duration_ms: row.duration_ms,
+      retry_count: row.retry_count,
+      error: row.error,
+      request_meta: (row.request_meta as NonNullable<StepResult["request_meta"]> | null) ?? null,
+    };
   }
-  return assembleFixtures(envelopes, decision.completed_for_each);
+  return { values: assembleFixtures(envelopes, decision.completed_for_each), summaries };
 }
 
 async function supersedeRows(
@@ -389,7 +400,12 @@ async function supersedeRows(
 export type ResumePlan =
   | { kind: "skip"; reason: string }
   | { kind: "start" }
-  | { kind: "run"; crash_resume: Record<string, unknown>; claimed: boolean }
+  | {
+      kind: "run";
+      crash_resume: Record<string, unknown>;
+      crash_summaries: StepSummaryFixtures;
+      claimed: boolean;
+    }
   | { kind: "settled"; status: "uncertain" | "failed" };
 
 interface PlanResumeParams {
@@ -500,11 +516,17 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
     decision: decision.kind,
     ...(decision.kind === "not_resumable" ? { reason: decision.reason } : {}),
   });
-  if (decision.kind === "fresh") return { kind: "run", crash_resume: {}, claimed: true };
+  if (decision.kind === "fresh")
+    return { kind: "run", crash_resume: {}, crash_summaries: {}, claimed: true };
   if (decision.kind === "resume") {
-    const crash_resume = await rebuildFixtures(db, tenant_id, rows, decision);
+    const rebuilt = await rebuildFixtures(db, tenant_id, rows, decision);
     await supersedeRows(db, tenant_id, execution_id, decision.superseded, now);
-    return { kind: "run", crash_resume, claimed: running };
+    return {
+      kind: "run",
+      crash_resume: rebuilt.values,
+      crash_summaries: rebuilt.summaries,
+      claimed: running,
+    };
   }
   const settlement = {
     tenant_id,

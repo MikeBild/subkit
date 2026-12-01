@@ -10,7 +10,7 @@ import {
   type DiscoveryStrategyOptions,
 } from "./types.ts";
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TABLES_DEFAULT = 200;
 
 interface ColumnRow {

@@ -314,6 +314,13 @@ export interface RunOptions {
   hold_writes?: boolean;
   sensitive_metadata_preview?: boolean;
   step_output_fixtures?: Record<string, unknown>;
+  step_summary_fixtures?: Record<
+    string,
+    Pick<
+      RunResult["steps"][number],
+      "status" | "duration_ms" | "retry_count" | "error" | "request_meta"
+    >
+  >;
   budget_resume?: Record<string, unknown>;
   crash_resume?: Record<string, unknown>;
   crash_claimed?: boolean;

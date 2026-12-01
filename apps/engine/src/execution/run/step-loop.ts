@@ -86,7 +86,9 @@ function enterStep(
         );
       }
       if (step.kind === "branch") skipUntakenArm(state, step as BranchStep, entry.data);
-      state.stepSummaries.push(fixtureStepSummary(step, index, entry.data));
+      state.stepSummaries.push(
+        fixtureStepSummary(step, index, entry.data, env.opts.step_summary_fixtures?.[step.id]),
+      );
       return false;
     case "held":
       state.heldOrSkippedStepIds.add(step.id);

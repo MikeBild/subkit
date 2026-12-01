@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { decryptSecret, encryptSecret } from "../crypto/index.ts";
-import type { Db } from "../db/client.ts";
+import type { Executor } from "../db/client.ts";
 import { withTenantScope } from "../db/index.ts";
 import { workflowRunState } from "../db/schema/workflow_run_state.ts";
 
@@ -22,7 +22,7 @@ function inferKind(v: unknown): string {
 }
 
 export async function readWorkflowState(
-  db: Db,
+  db: Executor,
   tenant_id: string,
   workflow_id: string,
   key: string,
@@ -59,7 +59,7 @@ export async function readWorkflowState(
 }
 
 export async function writeWorkflowState(
-  db: Db,
+  db: Executor,
   p: {
     tenant_id: string;
     workflow_id: string;

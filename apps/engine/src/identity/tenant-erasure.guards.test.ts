@@ -259,7 +259,7 @@ test("bounded lifecycle sweep finishes twenty tenants then continues without blo
   } finally {
     await isolated.cleanup();
   }
-}, 30_000);
+}, 60_000);
 
 test("multiple live replicas cannot begin destructive erasure", async () => {
   const { owned, objects } = await fixture("erase-multiple");

@@ -111,11 +111,27 @@ test("an external MCP task parks, survives recovery, and resumes downstream exac
     options: {
       existing_execution_id: parked.execution_id,
       crash_resume: resumed.crash_resume,
+      step_summary_fixtures: resumed.crash_summaries,
       crash_claimed: resumed.claimed,
     },
   });
   expect(final.status).toBe("succeeded");
   expect(final.output).toBe(42);
+  const [remoteRow] = await ctx.testDb.db
+    .select({ duration_ms: executionSteps.duration_ms, retry_count: executionSteps.retry_count })
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, ctx.tenantId),
+        eq(executionSteps.execution_id, parked.execution_id),
+        eq(executionSteps.step_key, "remote"),
+      ),
+    );
+  expect(final.steps.find((step) => step.step_key === "remote")).toMatchObject({
+    status: "succeeded",
+    duration_ms: remoteRow?.duration_ms,
+    retry_count: remoteRow?.retry_count,
+  });
   expect(final.steps.map((step) => step.step_key)).toContain("downstream");
   expect(remote.toolCalls).toBe(1);
   const steps = await ctx.testDb.db

@@ -232,6 +232,7 @@ async function handleOne(
     }
     if (resume.kind === "run") {
       runOptions.crash_resume = resume.crash_resume;
+      runOptions.step_summary_fixtures = resume.crash_summaries;
       runOptions.crash_claimed = resume.claimed;
     }
     const [boundary] = data.execution_id
