@@ -14,12 +14,14 @@ export interface ResumeStep {
   kind: string;
   for_each: boolean;
   secret_outputs: boolean;
+  on_error: "fail" | "continue" | undefined;
 }
 
 export interface ResumeRow {
   step_key: string;
   status: StepStatus;
   write_dispatched: boolean;
+  container_output_complete?: boolean;
 }
 
 export interface ResumeFacts {
@@ -105,11 +107,18 @@ export function resumeDecision(facts: ResumeFacts): ResumeDecision {
   const completedForEach = new Set<string>();
   const superseded = new Set<string>();
   for (const row of rows) {
-    if (FAILED_STEP_STATUSES.has(row.status)) return refuse("step_failed");
     const base = baseStepKey(row.step_key);
     const step = stepsById.get(base);
     if (!step) return refuse("unknown_step");
-    if (UNREBUILDABLE_KINDS.has(step.kind)) return refuse("container_step");
+    if (FAILED_STEP_STATUSES.has(row.status)) {
+      if (step.on_error !== "continue") return refuse("step_failed");
+      fixtures.add(row.step_key);
+      continue;
+    }
+    if (UNREBUILDABLE_KINDS.has(step.kind) && row.status !== "succeeded")
+      return refuse("container_step");
+    if (step.kind === "parallel" && row.container_output_complete === false)
+      return refuse("container_step");
     if (row.status !== "succeeded") {
       if (step.kind === "call") return refuse("container_step");
       superseded.add(row.step_key);

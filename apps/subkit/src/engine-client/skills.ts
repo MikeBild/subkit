@@ -36,6 +36,10 @@ export const skillsMethods = {
     const { data } = await this.api.POST("/v1/skills/import", { body });
     return data!;
   },
+  async discoverMcpSkills(this: EngineClient, body: ApiBody<"/v1/skills/discover-mcp", "post">) {
+    const { data } = await this.api.POST("/v1/skills/discover-mcp", { body });
+    return data!;
+  },
   async exportSkillPackage(this: EngineClient, id: string) {
     const { data } = await this.api.GET("/v1/skills/{id}/package", { params: { path: { id } } });
     return data!;

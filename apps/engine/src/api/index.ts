@@ -174,6 +174,7 @@ export {
 export { conversationCollectionOperations } from "./operations/conversation-collection.ts";
 export { conversationDirectToolOperations } from "./operations/conversation-direct-tools.ts";
 export { conversationLifecycleOperations } from "./operations/conversation-lifecycle.ts";
+export { getConversationMcpAppResourceOperation } from "./operations/conversation-mcp-apps.ts";
 export { conversationSuggestNextOperations } from "./operations/conversation-suggest-next.ts";
 export { conversationToolPolicyOperations } from "./operations/conversation-tool-policies.ts";
 export { conversationWorkflowReviewOperations } from "./operations/conversation-workflow-reviews.ts";
@@ -197,9 +198,16 @@ export {
   getSensitiveExecutionResultOperation,
   listExecutionStepsOperation,
   listExecutionsOperation,
+  listExternalMcpTaskInputsOperation,
   resolveExecutionWriteOperation,
+  submitExternalMcpTaskInputOperation,
 } from "./operations/executions.ts";
 export { getExternalApprovals, putExternalApprovals } from "./operations/external-approvals.ts";
+export {
+  createExternalMcpEventBindingOperation,
+  deleteExternalMcpEventBindingOperation,
+  listExternalMcpEventBindingsOperation,
+} from "./operations/external-mcp-events.ts";
 export { submitFeedbackOperation } from "./operations/feedback.ts";
 export {
   deleteFileOperation,

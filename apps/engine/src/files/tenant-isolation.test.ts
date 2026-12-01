@@ -21,12 +21,15 @@ const uuid = createDeterministicUuidFactory(0x1501a7);
 const nextHex = createDeterministicHexFactory(0x150bbb);
 
 type RequestHandlerEntry = {
-  schema: { shape: { method: { value: string } } };
-  handler: (req: unknown) => Promise<unknown>;
+  method: string;
+  handler: (req: unknown, extra?: unknown) => Promise<unknown>;
 };
 
 interface StubServer {
-  setRequestHandler: (schema: unknown, handler: (req: unknown) => Promise<unknown>) => void;
+  setRequestHandler: (
+    method: string,
+    handler: (req: unknown, extra?: unknown) => Promise<unknown>,
+  ) => void;
   registerCapabilities: (caps: unknown) => void;
   sendResourceUpdated: (p: { uri: string }) => Promise<void>;
   onclose?: () => void;
@@ -37,8 +40,8 @@ function newStub(): StubServer {
   const handlers: RequestHandlerEntry[] = [];
   return {
     handlers,
-    setRequestHandler(schema, handler) {
-      handlers.push({ schema: schema as RequestHandlerEntry["schema"], handler });
+    setRequestHandler(method, handler) {
+      handlers.push({ method, handler });
     },
     registerCapabilities: () => {},
     sendResourceUpdated: async () => {},
@@ -46,7 +49,7 @@ function newStub(): StubServer {
 }
 
 function handlerFor(stub: StubServer, method: string) {
-  const e = stub.handlers.find((h) => h.schema.shape.method.value === method);
+  const e = stub.handlers.find((h) => h.method === method);
   if (!e) throw new Error(`no handler for ${method}`);
   return e.handler;
 }

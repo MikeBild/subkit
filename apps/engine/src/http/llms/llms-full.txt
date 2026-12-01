@@ -775,6 +775,24 @@ There is no npm package. Builds exist for macOS on Apple silicon, Linux (x64 and
 
 The engine also describes itself: the HTTP API at `/openapi.json`, the documentation for AI clients at `/llms.txt`.
 
+### Use the CLI as an MCP server
+
+Some AI clients can start a command but cannot connect to a remote MCP address. Run this command from a signed-in profile:
+
+```bash
+subkit mcp
+```
+
+Its default mode offers a small local set of conversation tools. To pass the full MCP catalog of the active engine through stdio, use:
+
+```bash
+subkit mcp --engine-tools
+```
+
+Read public connection metadata before signing in with `subkit mcp --server-card`.
+
+This bridge uses the active profile's identity, tenant and permissions. It does not create another user or expand access. Keep its standard output for the MCP protocol; messages about a connection failure go to standard error.
+
 ### Sign in with an API key
 
 Use this for scripts, or for a self-hosted engine without an identity provider.
@@ -903,7 +921,35 @@ This chapter is for anyone who wants to use SubKit from an AI client such as Cla
 You register your engine there once as a server and sign in.
 Afterwards the client finds and runs your workflows, with your permissions and with an entry in the history.
 
+### External MCP Apps
+
+External MCP Apps are disabled by default. A connector administrator may opt in per remote tool with `mcp.apps.enabled: true` and a binding containing the remote `tool`, its exact `ui://` `resource_uri`, and the SHA-256 digest of the exact HTML document (`sha256:<hex>`). At display time the engine requires all three to agree: the configured binding, the live tool `_meta.ui.resourceUri` declaration, and the fetched document digest. Only text/html (or the MCP Apps HTML MIME type) up to 512 KiB is accepted.
+
+The Cockpit loads a bound app only from a successful originating tool call at `GET /v1/conversations/{conversation_id}/mcp-apps/{tool_call_id}`. The caller must be allowed to read both the conversation and its connector. The response contains only that call's result plus the bound resource; it never forwards tools or unrelated conversation data to the app.
+
 For Claude Code, Codex, Cursor and other AI clients, SubKit is an MCP server: every approved workflow is a tool there, plus connectors, knowledge and skills – with the permissions of the access, nothing beyond. A write can require a one-time approval. For a connected MCP server, an administrator can choose which tools require a prompt in that workspace.
+
+SubKit Desktop displays the approved app in an isolated frame alongside its originating tool call. In a web browser, the Cockpit displays the native tool result. Both views keep the original call order when tools finish at different times.
+
+### What this MCP connection provides
+
+The HTTP address accepts MCP revision `2026-07-28`. It provides tools, prompts, resources with subscriptions and completion. A conversation that takes longer can return an MCP task. The client reads its state with `tasks/get`, sends a pending answer with `tasks/update` and can stop it with `tasks/cancel`. A completed task includes its final result.
+
+Before signing in, a client or administrator can read public connection metadata at `https://<your-engine>/mcp/server-card`. It identifies the server and its HTTP address. It never exposes a workspace's tools or resources.
+
+If SubKit needs information before it can continue, it asks through MCP elicitation when the client supports a form or a URL. Otherwise the result tells you where to continue in the Cockpit.
+
+An MCP task is the protocol record of one conversation call. It is different from a SubKit task, which is a saved goal with its own runs and schedule.
+
+SubKit also publishes an active workspace skill through Skills over MCP only when someone has explicitly marked it for MCP publication. A client sees only skills it may read, with the current version and its supporting files. An MCP Apps host can display the result of `get_execution` in the same card as the Cockpit. A polling client can subscribe to `execution.finished` for one run it may read. Start with a null cursor, keep the returned cursor and pass it to the next poll.
+
+`subkit skills discover-mcp <connector-id>` and `POST /v1/skills/discover-mcp` import only SDK-verified static remote skills as inactive, reviewable drafts. Repeating the same package hash does not duplicate a draft. Discovery never publishes a remote skill automatically.
+
+### Experimental CSV files pilot
+
+To use `ingest_csv_file`, the client must advertise `io.modelcontextprotocol/files` in its MCP HTTP request (2026-07-28). The credential needs the `mcp:admin` scope and the `file:write` permission, and the engine must allow writes. The tool accepts one inline CSV file (`text/csv`, up to 5 MiB), verifies its size and SHA-256 digest, and stores it through the standard file intake and scanning process.
+
+External MCP connectors receive a CSV only after their administrator sets `mcp.files_pilot: true` on that connector and the remote handshake advertises `io.modelcontextprotocol/files`. A workflow uses the local-reference form `{ "$subkit_file_id": "<file-id>" }`; SubKit requires `file:read`, a live tenant-local CSV, and an argument explicitly marked `x-mcp-file` for `text/csv` in that remote tool's manifest. It replaces only that declared argument with an inline, digest-bound FileInput. Other types, unmarked arguments and arbitrary upload targets are refused.
 
 ### What you need
 
@@ -975,7 +1021,9 @@ codex mcp add subkit --url https://<your-engine>/mcp --bearer-token-env-var SUBK
 
 Other clients send the header `Authorization: Bearer <your-key>` with every request.
 
-If your client can only start local MCP servers, there is the command `subkit mcp`. It uses your signed-in `subkit` profile but offers only five tools: a connection check and four tools for conversations with SubKit. Your client reaches workflows, connectors and knowledge only through your engine's `/mcp` address.
+If your client can only start local MCP servers, run `subkit mcp` on the signed-in machine. Its default mode offers five local tools: a connection check and four tools for conversations with SubKit. Your client reaches workflows, connectors and knowledge through your engine's `/mcp` address.
+
+Use `subkit mcp --engine-tools` when that client needs the active engine's full MCP catalog over stdio. It is a direct bridge to the signed-in profile's `/mcp` address, so it has the same permissions and tools as that profile. Keep the command running while the client is connected.
 
 A key without an MCP scope connects in **Read** mode.
 If the client should also build, add `mcp:authoring` to `--scopes` when you create the key with `subkit apikeys create`.
@@ -1067,6 +1115,8 @@ A run that a client starts has the same limits as every run: it uses only what i
 The other direction: an MCP server your team already uses becomes a connector in SubKit. Workflows and the chat then call its tools.
 Each tool asks before it runs, unless the operator has enabled it individually. Only someone allowed to change the connector can do that; a normal edit of the connector does not change this list.
 `subkit connectors mcp-inspect <id>` shows which tools the server actually offers. If the server needs OAuth client credentials, follow "External MCP OAuth credentials".
+
+If the connection breaks after a connector tool started a change, SubKit does not send that write a second time automatically. The run reports that the outcome may be unclear. Check the target before you retry it yourself.
 
 ### If something does not work
 
@@ -2431,6 +2481,10 @@ When the assistant drafts a workflow, it gets a list of all skills and the full 
 
 A skill without `audience` keeps its previous behaviour: it ranks like `authoring`. Set the field with `PATCH /v1/skills/{id}`, for example `{"audience": ["connector:google-gmail"]}`.
 
+### Publish a skill for MCP clients
+
+An active skill stays inside SubKit until you publish it for MCP. Set `mcp_published` with `PATCH /v1/skills/{id}`, for example `{"mcp_published": true}`. An MCP client then sees the skill only when its access has `skill:read`. It receives the current version and its supporting files through Skills over MCP. Set the field to `false` to withdraw it from new MCP reads.
+
 ### Replace a file
 
 1. Open **Files** and click the file.
@@ -3778,6 +3832,17 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 
 `subkit` shows a run with an unknown outcome as `uncertain (Outcome unknown)` and names the steps that wait for an answer. `--accept` takes the numbers of the changes, starting at 0, in the order of the preview. For part of a fix, use the `review_digest` from the dry-run of exactly that selection. Without `--accept` you take the whole fix, with the digest from `preview`.
 
+To let a connector finish work asynchronously, use a top-level request step in a saved workflow that SubKit can resume. The workflow timeout includes time spent waiting for the connector. Direct chat calls, parallel branches and `for_each` iterations request synchronous results.
+
+An external MCP task can also stop for a question. First read its current question and revision, then send one MCP elicitation result. The revision binds the answer to exactly the question you read; if it changed, read it again instead of retrying the old answer.
+
+```bash
+subkit executions mcp-task-inputs <run-id>
+subkit executions answer-mcp-task <run-id> --task <task-id> --request <request-id> --revision <revision> --input '{"action":"accept","content":{"region":"eu"}}'
+```
+
+The answer is JSON because the CLI also supports schemas the Cockpit cannot render. For a form request, use `{\"action\":\"accept\",\"content\":{…}}`; use `{\"action\":\"decline\"}` to decline. Both commands need `execution:abort`.
+
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows/{id}/schedule-occurrences` | Reads the history of a workflow, newest first. Needs `workflow:read`. |
@@ -3787,6 +3852,8 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 | `GET /v1/workflows/{id}/schedule-cost?cron=…&timezone=…` | Estimates the monthly cost for a rhythm before you save it. Needs `workflow:read`. |
 | `POST /v1/executions/{id}/cancel` | Stops a running run. A run with an unknown outcome ends as aborted. |
 | `POST /v1/executions/{id}/resolve-write` with `{"step_key": "<step-key>", "outcome": "arrived"}` | Answers for one step of a run with an unknown outcome: `arrived` or `not_arrived`. Needs `execution:abort`. Answers `409` when the run or the step is not waiting for an answer. |
+| `GET /v1/executions/{id}/mcp-task-inputs` | Lists unanswered form requests from external MCP tasks. Needs `execution:read`. |
+| `POST /v1/executions/{id}/mcp-task-inputs/{external_task_id}` with `input_request_id`, `input_request_revision` and `input` | Sends one answer to the exact external MCP task question that was read. Needs `execution:abort`. Answers `409` for a stale question or a task that is no longer waiting. |
 | `POST /v1/patch-candidates/{id}/dry-run` with `{"accepted_operations": [0, 2]}` | Tests the selected changes of a fix without changing the workflow. Needs `workflow:read`. |
 | `POST /v1/patch-candidates/{id}/approve` with `expected_review_digest` and `accepted_operations` | Applies the selected changes. Needs `workflow:write`. |
 
@@ -4810,6 +4877,12 @@ You can save such a connector before anyone has signed in, also from a chat. It 
 Whether older confidential clients at providers without dynamic registration can be recovered through the public setup APIs is not verified yet. Do not assume that entering an issuer afterwards restores those credentials. Put such connections into service only once their recovery has been verified. Do not edit stored credentials to bypass this check.
 
 Changed discovery metadata does not migrate existing credentials. A new sign-in never inherits a refresh token issued by a different server. Review a provider change before you authorize it: the binding says nothing about whether a newly selected provider is trustworthy.
+
+### Enterprise-managed authorization
+
+Set `config.mcp.auth.kind` to `enterprise_managed` and `config.mcp.auth.issuer` to the trusted resource authorization server. Configure the resource client credentials for the connector environment. Each user who accesses that server also needs an `enterprise_idp` credential with their identity provider’s `issuer`, `id_token`, `client_id` and `client_secret`. Submit these through the authenticated connector credential API. Supply the identity token’s expiration time as `expires_at` so SubKit can request a new sign-in when it expires.
+
+SubKit uses the calling user’s identity for tool calls and for subsequent task polling. To renew an expired identity, provision a fresh credential as the same user.
 ## Direct signed-JWT connector credentials
 
 Some APIs, such as App Store Connect, expect a JWT signed with your private key instead of a password or OAuth token. You need this chapter when you set up such a service as a connector. Afterwards SubKit creates a fresh token for every request, and your private key sits only encrypted on the connector.
@@ -5021,7 +5094,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.3.0`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.4.0`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5038,7 +5111,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.3.0-beta.1` counts as older than `14.3.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.4.0-beta.1` counts as older than `14.4.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5427,7 +5500,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.3.0`, also with a pre-release tag such as `14.3.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.4.0`, also with a pre-release tag such as `14.4.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5508,7 +5581,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.3.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.4.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.
@@ -5883,8 +5956,11 @@ These features need SubKit Desktop on a Mac with Apple Silicon. Nothing runs on 
 | subkit CLI | Draft, change and run workflows as files from the terminal, on several engines. | All | [Use the subkit CLI on your machine](setup.md#use-the-subkit-cli-on-your-machine) |
 | Command reference | Every `subkit` command with its arguments. | All | [subkit CLI reference](cli.md) |
 | HTTP API | Start workflows from your own code and read their results; described in OpenAPI at `/openapi.json`. | All | [Use the HTTP API](setup.md#use-the-http-api) |
-| MCP server | Every approved workflow is a tool in Claude Code, Codex and other MCP clients, with browser sign-in or an API key. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
-| Tasks from an AI client | Create and follow tasks from an MCP client. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| MCP server | Approved workflows, governed conversations, prompts and resources are available in Claude Code, Codex and other MCP clients, with browser sign-in or an API key. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| MCP server card | Read public connection metadata before signing in. It identifies the server without exposing a workspace catalog. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| Skills over MCP | Publish an active workspace skill explicitly for MCP clients, including its current supporting files. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| MCP conversation task | Follow, answer or stop a long conversation call with its MCP task handle. This is separate from a saved SubKit task. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| SubKit tasks from an AI client | Create and follow saved SubKit tasks from an MCP client. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
 
 ### Notifications
 
@@ -6539,7 +6615,7 @@ The `requires` column names the permission that shows a command in
 | `subkit discovery` | `discovery:read` | Manage discovery runs and artifacts | `approve`, `artifacts`, `create`, `get`, `list`, `reject` |
 | `subkit doctor` | — | Diagnose engine connectivity, authentication, and setup. Exits 0 (ok or warn) or 2 (blocked). | — |
 | `subkit events` | `audit:read` | Query audit events | `get`, `list` |
-| `subkit executions` | `execution:read` | Manage workflow executions | `abort`, `get`, `list`, `rerun`, `resolve-write`, `result`, `show`, `steps`, `tail` |
+| `subkit executions` | `execution:read` | Manage workflow executions | `abort`, `answer-mcp-task`, `get`, `list`, `mcp-task-inputs`, `rerun`, `resolve-write`, `result`, `show`, `steps`, `tail` |
 | `subkit extract` | `conversation:write` | Extract structured data from a file (LLM for text, native parsers for binary) | — |
 | `subkit files` | `file:read` | Manage files (upload, download, link, …) | `delete`, `download`, `get`, `link`, `list`, `patch`, `replace`, `restore`, `stats`, `upload`, `versions` |
 | `subkit health` | — | Runtime posture: liveness, token budget, failing runs, risk signals, schema drift, and process runtime. Use `subkit doctor` for connectivity/setup. | — |
@@ -6570,7 +6646,7 @@ The `requires` column names the permission that shows a command in
 | `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked) | `configure`, `discover-local-models`, `get`, `list`, `set` |
 | `subkit show` | — | Show cached metadata for a session by id or alias | — |
 | `subkit skill-candidates` | `skill:read` | Manage skill candidates | `approve`, `get`, `list`, `reject` |
-| `subkit skills` | `skill:read` | Manage skills | `activate`, `archive`, `author`, `create`, `delete`, `edit`, `export`, `get`, `history`, `import`, `list`, `patch`, `preview`, `publish`, `restore`, `revise`, `sync` |
+| `subkit skills` | `skill:read` | Manage skills | `activate`, `archive`, `author`, `create`, `delete`, `discover-mcp`, `edit`, `export`, `get`, `history`, `import`, `list`, `patch`, `preview`, `publish`, `publish-mcp`, `restore`, `revise`, `sync`, `unpublish-mcp` |
 | `subkit stats` | `stats:read` | Tenant-scoped runtime statistics (needs stats:read) | `chat`, `connectors`, `conversations`, `events`, `executions`, `http`, `llm`, `mcp`, `operations` |
 | `subkit status` | — | Print the active profile, engine readiness and AI status | — |
 | `subkit subscriptions` | `subscription:read` | Manage event subscriptions | `create`, `delete`, `deliveries`, `get`, `list`, `patch`, `replay` |
@@ -6998,7 +7074,7 @@ Create a connector from a template slug (--template) or a definition file (--fil
 
 - `--template` (string) — Template slug
 - `--file` (string) — Path to a connector definition JSON file
-- `--credential` (string) — Path to a credential JSON file used to sign the pre-save probe. Never stored — attach the credential with `subkit vault attach` after create. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key. Example: {"mode":"bearer","token":"…"}
+- `--credential` (string) — Path to a credential JSON file used to sign the pre-save probe. Never stored — attach the credential with `subkit vault attach` after create. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret. Example: {"mode":"bearer","token":"…"}
 - `--name` (string) — Override connector name (--template only)
 - `--skip-checks` — Skip the checks (NOT recommended).
 - `--json` — JSON-only output (suppresses narration)
@@ -7118,7 +7194,7 @@ Probe a connector's upstream boundary. With an id, probes the saved connector (a
 
 - `<id>` (positional) — Connector id
 - `--file` (string) — Path to a connector definition JSON file — probes it without saving it
-- `--credential` (string) — Path to a credential JSON file. Signs this probe only; never stored. Required when the definition's auth_type is not 'none'. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key. Example: {"mode":"bearer","token":"…"}
+- `--credential` (string) — Path to a credential JSON file. Signs this probe only; never stored. Required when the definition's auth_type is not 'none'. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret. Example: {"mode":"bearer","token":"…"}
 - `--json` — JSON-only output
 
 #### `subkit connectors promote`
@@ -7259,6 +7335,16 @@ Request an abort of a queued, waiting or running execution. A finished execution
 
 - `<id>` (positional) — Execution id
 
+#### `subkit executions answer-mcp-task`
+
+Answer a question from an external MCP task waiting in an execution
+
+- `<id>` (positional, required) — Execution id
+- `--task` (string, required) — External MCP task id
+- `--request` (string, required) — Pending input request id
+- `--revision` (string, required) — Pending input request revision
+- `--input` (string, required) — Answer as JSON
+
 #### `subkit executions get`
 
 Get an execution by id
@@ -7278,6 +7364,12 @@ List executions
 - `--to` (string) — Only runs that started before this instant (exclusive; default: open)
 - `--cursor` (string) — Continue after a previous page (the next_cursor it printed)
 - `--json` (default: false) — JSON output
+
+#### `subkit executions mcp-task-inputs`
+
+Show pending questions from external MCP tasks
+
+- `<id>` (positional, required) — Execution id
 
 #### `subkit executions rerun`
 
@@ -7759,6 +7851,8 @@ Run a stdio MCP server proxied to the engine
 - `--tenant` (string) — Active tenant id
 - `--profile` (string) — Profile name (~/.subkit/config.json)
 - `--verbose` — Print each request with its trace id and timing to stderr (same as SUBKIT_DEBUG=1)
+- `--server-card` (default: false) — Print public MCP server metadata for the active engine
+- `--engine-tools` (default: false) — Expose the active engine’s MCP endpoint over stdio
 
 
 ### `subkit notifications`
@@ -8285,6 +8379,13 @@ Delete a skill
 
 - `<id>` (positional, required) — Skill id
 
+#### `subkit skills discover-mcp`
+
+Import verified static MCP Skills from one connector as reviewable drafts
+
+- `<connector>` (positional, required) — MCP connector id
+- `--json` (default: false) — JSON output
+
 #### `subkit skills edit`
 
 Update a skill
@@ -8356,6 +8457,12 @@ Publish the reviewed draft version
 - `<id>` (positional, required)
 - `--version` (string, required) — Reviewed version number
 
+#### `subkit skills publish-mcp`
+
+Expose an active skill through MCP Skills
+
+- `<id>` (positional, required) — Skill id
+
 #### `subkit skills restore`
 
 Restore a skill to a prior audited snapshot
@@ -8376,6 +8483,12 @@ Materialize domain skills as SKILL.md for Claude Code and Codex
 
 - `--domains` (string) — Comma-separated domain slugs (default: .subkit/agent.json of the repo)
 - `--json` (default: false) — JSON output
+
+#### `subkit skills unpublish-mcp`
+
+Stop exposing a skill through MCP Skills
+
+- `<id>` (positional, required) — Skill id
 
 
 ### `subkit stats`

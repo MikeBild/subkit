@@ -148,7 +148,10 @@ export function deriveExecutionOutcome<
   facts: OutcomeFacts<Classification, Refusal, Connector>,
 ): ExecutionOutcome<Classification, Refusal, Connector> {
   const running =
-    exec.status === "queued" || exec.status === "waiting_for_device" || exec.status === "running";
+    exec.status === "queued" ||
+    exec.status === "waiting_for_device" ||
+    exec.status === "waiting_for_mcp_task" ||
+    exec.status === "running";
   let succeeded = 0;
   let failed = 0;
   let held = 0;

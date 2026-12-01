@@ -228,6 +228,7 @@ export async function runForEachStep(
   const items = collectionResult.items;
   const slots: (Record<string, unknown> | undefined)[] = new Array(items.length);
   let forEachFailure: RunStepOutcome | null = null;
+  let stopFanOut = false;
 
   const runIteration = async (itemIdx: number): Promise<void> => {
     const resumed = env.opts.crash_resume?.[`${step.id}[${itemIdx}]`];
@@ -263,6 +264,7 @@ export async function runForEachStep(
       scope: childScope,
       evaluation_seed: `${ctx.evaluation_seed ?? execution_id}:for_each:${step.id}:${itemIdx}`,
       step_row_id: iterStepRowId,
+      mcp_task_mode: "forbid",
     };
     const iterOutcome = await runInstrumentedStep(env, iterCtx, childScope, {
       step_id: step.id,
@@ -277,19 +279,20 @@ export async function runForEachStep(
     if (forEachFailure === null && isFailedStepStatus(iterOutcome.result.status)) {
       forEachFailure = iterOutcome;
     }
+    if (iterOutcome.result.error?.code === "mcp_task_container_unsupported") stopFanOut = true;
   };
 
   const concurrency = resolveForEachConcurrency(step, items.length, preflight.baseUrl);
   if (concurrency <= 1) {
     for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
-      if (signal.aborted) break;
+      if (signal.aborted || stopFanOut) break;
       await runIteration(itemIdx);
     }
   } else {
     let cursor = 0;
     const worker = async (): Promise<void> => {
       for (;;) {
-        if (signal.aborted) return;
+        if (signal.aborted || stopFanOut) return;
         const myIdx = cursor++;
         if (myIdx >= items.length) return;
         await runIteration(myIdx);

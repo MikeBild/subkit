@@ -60,27 +60,17 @@ import { runTaskSweep } from "./task-sweep.ts";
 import { fireEverySchedule, runWorkflowCronSweep } from "./workflow-schedule-sweep.ts";
 
 const FILES_CLEANUP_CADENCE_MS = 60 * 60 * 1000;
-
 const MCP_OAUTH_CLEANUP_CADENCE_MS = 60 * 60 * 1000;
 const CONNECTION_REFRESH_CADENCE_MS = 60 * 1000;
-
 const CHAT_DEDUP_CLEANUP_CADENCE_MS = 60 * 60 * 1000;
-
 const CONVERSATION_TITLE_SWEEP_CADENCE_MS = 5 * 60 * 1000;
-
 const NOTIFICATION_INBOX_RETENTION_CADENCE_MS = 60 * 60 * 1000;
-
 const TOOL_APPROVALS_CLEANUP_CADENCE_MS = 60 * 60 * 1000;
-
 const ELICITATION_EXPIRY_CADENCE_MS = 5 * 60 * 1000;
 const TRANSCRIPTION_RESERVATION_CADENCE_MS = 5 * 60 * 1000;
-
 const RISK_SIGNAL_EDGE_CADENCE_MS = 60 * 1000;
-
 export const COCKPIT_PUSH_ATTENTION_CADENCE_MS = 60 * 1000;
-
 const EMBEDDING_BACKFILL_CADENCE_MS = 5 * 60 * 1000;
-
 const CONNECTOR_SELF_DESCRIPTION_CADENCE_MS = 24 * 60 * 60 * 1000;
 const CONNECTOR_SELF_DESCRIPTION_BATCH = 10;
 const CONNECTOR_SELF_DESCRIPTION_DISCOVERY_TIMEOUT_MS = 8_000;
@@ -93,10 +83,9 @@ export interface ReconcilerOptions {
   probeRunner?: typeof probeAllSelfDescriptionLinks;
   cockpitPushAttentionRunner?: typeof runCockpitPushAttention;
   backgroundWork?: BackgroundWork | undefined;
+  externalMcpEventsRunner?: (db: Db, boss: PgBoss) => Promise<unknown>;
 }
-
 export { isCronDue } from "./cron.ts";
-
 export class SchedulerReconciler {
   private timer: NodeJS.Timeout | null = null;
   private readonly everySweep: EveryScheduleSweep;
@@ -363,6 +352,19 @@ export class SchedulerReconciler {
           },
         ),
       ),
+      ...(this.opts.externalMcpEventsRunner
+        ? [
+            this.guardedProducerPass(
+              "external-mcp-events",
+              "external_mcp_events",
+              () => this.opts.externalMcpEventsRunner!(this.opts.db, this.opts.boss),
+              {
+                action: "external_mcp_events_failed",
+                msg: "scheduler external MCP events poll failed",
+              },
+            ),
+          ]
+        : []),
       this.guardedProducerPass(
         "catalog",
         "catalog_describe",

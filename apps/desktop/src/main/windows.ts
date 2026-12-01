@@ -12,7 +12,7 @@ import {
   windowBackground,
 } from "../shared/window-frame.ts";
 import { appLog } from "./app-log.ts";
-import { guardWebContents, securePreferences } from "./hardening.ts";
+import { confineMcpAppSubframes, guardWebContents, securePreferences } from "./hardening.ts";
 
 export const CONNECT_PARTITION = "connect";
 
@@ -76,6 +76,7 @@ export function createCockpitWindow(
     webPreferences: securePreferences(PATHS.cockpitPreload, partitionFor(profile.id)),
   });
   appLog.info("window.cockpit.created");
+  confineMcpAppSubframes(window.webContents);
   guardWebContents(window.webContents, (url) => {
     const decision = decideNavigation(url, profile.serverOrigin);
     return decision === "external" && intercept(url) ? "deny" : decision;

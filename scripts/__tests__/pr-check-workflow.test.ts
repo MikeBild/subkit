@@ -38,9 +38,11 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
   const root = mkdtempSync(join(tmpdir(), "subkit-pr-first-failure-"));
   const head = join(root, "head");
   const base = join(root, "base");
+  const runnerTemp = join(root, "runner-temp");
   const file = "apps/engine/src/http/routes/cockpit-events.test.ts";
   try {
     mkdirSync(head);
+    mkdirSync(runnerTemp);
     mkdirSync(join(base, "apps/desktop"), { recursive: true });
     writeFileSync(join(head, "shard.txt"), `${file}\n`);
     writeFileSync(join(head, "delivery-tests.txt"), `${file}\n`);
@@ -65,18 +67,23 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
       .replace(/^ {10}/gm, "");
     const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
       cwd: head,
-      env: { ...process.env, PATH: `${root}:${process.env.PATH}`, BASE_SHA: "test" },
+      env: {
+        ...process.env,
+        PATH: `${root}:${process.env.PATH}`,
+        BASE_SHA: "test",
+        RUNNER_TEMP: runnerTemp,
+      },
       encoding: "utf8",
     });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("unstable (failed first, passed on retry)");
-    expect(readFileSync(join(head, "shard-logs", file, "first.log"), "utf8")).toContain(
+    expect(readFileSync(join(runnerTemp, "shard-logs", file, "first.log"), "utf8")).toContain(
       "first-line evidence",
     );
-    expect(readFileSync(join(head, "shard-logs", file, "retry.log"), "utf8")).toContain(
+    expect(readFileSync(join(runnerTemp, "shard-logs", file, "retry.log"), "utf8")).toContain(
       "retry passed",
     );
-    expect(affected).toContain("path: shard-logs/**/*.log");
+    expect(affected).toMatch(/path: \$\{\{ runner\.temp \}\}\/shard-logs\/\*\*\/\*\.log/);
     expect(affected).toContain("apps/engine/src/notifications/cockpit-push-attention.test.ts");
     expect(affected).toContain(file);
   } finally {

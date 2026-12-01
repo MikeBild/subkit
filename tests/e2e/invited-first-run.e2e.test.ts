@@ -73,9 +73,31 @@ test.each([
     const browser = endpoint
       ? await chromium.connect(endpoint, { exposeNetwork: "<loopback>" })
       : await chromium.launch();
+    const browserEvidence: string[] = [];
     try {
       const page = await browser.newPage();
       const settingsWrites = recordSettingsWrites(page);
+      page.on("pageerror", (error) => browserEvidence.push(`pageerror: ${error.message}`));
+      page.on("console", (message) => {
+        if (message.type() === "error") browserEvidence.push(`console: ${message.text()}`);
+      });
+      page.on("requestfailed", (request) =>
+        browserEvidence.push(
+          `requestfailed: ${new URL(request.url()).pathname} ${request.failure()?.errorText ?? ""}`,
+        ),
+      );
+      page.on("response", (response) => {
+        const url = new URL(response.url());
+        if (!url.pathname.startsWith("/cockpit/assets/")) return;
+        const contentType = response.headers()["content-type"] ?? "";
+        const wrongType =
+          (url.pathname.endsWith(".js") && !contentType.includes("javascript")) ||
+          (url.pathname.endsWith(".css") && !contentType.includes("text/css"));
+        if (response.status() >= 400 || wrongType)
+          browserEvidence.push(
+            `asset: ${response.status()} ${contentType || "missing-content-type"} ${url.pathname}`,
+          );
+      });
       page.setDefaultTimeout(30_000);
       const screens: string[] = [];
       page.on("framenavigated", (frame) => {
@@ -85,9 +107,22 @@ test.each([
         const path = url.pathname.replace(/\/$/, "");
         if (screens.at(-1) !== path) screens.push(path);
       });
-      await page.goto(`${ctx.baseUrl}/cockpit/invite#${invitation.invite.plaintext_token}`, {
-        waitUntil: "domcontentloaded",
-      });
+      const inviteUrl = `${ctx.baseUrl}/cockpit/invite#${invitation.invite.plaintext_token}`;
+      await page.goto(inviteUrl, { waitUntil: "domcontentloaded" });
+      try {
+        await page.getByTestId("invite-provider-0").waitFor();
+      } catch (error) {
+        const onlyNetworkChanged =
+          browserEvidence.length > 0 &&
+          browserEvidence.every(
+            (entry) =>
+              /^requestfailed: .* net::ERR_NETWORK_CHANGED$/.test(entry) ||
+              entry === "console: Failed to load resource: net::ERR_NETWORK_CHANGED",
+          );
+        if (!onlyNetworkChanged) throw error;
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByTestId("invite-provider-0").waitFor();
+      }
       await page.getByTestId("invite-provider-0").click();
       if (!name) {
         await page.getByTestId("invite-name-input").fill("Chosen Name");
@@ -135,6 +170,10 @@ test.each([
       await page.getByText(firstAnswer, { exact: true }).first().waitFor();
       expect(screens).toEqual(["/cockpit/invite", "/cockpit", chatPath]);
       expect(settingsWrites).toEqual([]);
+    } catch (error) {
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}\nBrowser evidence:\n${browserEvidence.join("\n") || "none"}`,
+      );
     } finally {
       await browser.close();
     }

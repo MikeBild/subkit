@@ -1,4 +1,8 @@
 export const knEn = {
+  "kn.skills.mcpPublished": "Published over MCP",
+  "kn.skills.mcpUnpublished": "MCP publication stopped",
+  "kn.skills.unpublishMcp": "Stop MCP publication",
+  "kn.skills.publishMcp": "Publish over MCP",
   "kn.inbox.published": "Published",
   "kn.inbox.author": "Author",
   "cn.sort.tested": "Last tested",
@@ -406,6 +410,10 @@ export const knEn = {
 } as const;
 
 export const knDe: Record<keyof typeof knEn, string> = {
+  "kn.skills.mcpPublished": "Über MCP veröffentlicht",
+  "kn.skills.mcpUnpublished": "MCP-Veröffentlichung beendet",
+  "kn.skills.unpublishMcp": "MCP-Veröffentlichung beenden",
+  "kn.skills.publishMcp": "Über MCP veröffentlichen",
   "kn.inbox.published": "Veröffentlicht",
   "kn.inbox.author": "Autor",
   "cn.sort.tested": "Zuletzt getestet",
@@ -591,7 +599,7 @@ export const knDe: Record<keyof typeof knEn, string> = {
   "kn.skills.withoutSkill": "Ohne diese Anleitung",
   "kn.skills.sampleResult": "Mit dieser Anleitung",
   "kn.skills.compareSample": "Ohne Anleitung vergleichen",
-  "kn.skills.sample": "Beispielaufgabe und Daten",
+  "kn.skills.sample": "Beispiel und Eingabedaten",
   "kn.skills.reviewVersion": "Fassung {n}",
   "kn.skills.tryExample": "Beispiel prüfen",
   "kn.skills.when": "Wann soll SubKit diese Anleitung verwenden?",

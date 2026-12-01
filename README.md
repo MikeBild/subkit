@@ -219,7 +219,7 @@
     <td width="50%" valign="top"><strong>Chat, where your team works.</strong><br />Ask and start approved workflows from Slack, Google Chat or a paired private Telegram chat.</td>
   </tr>
   <tr>
-    <td valign="top"><strong>MCP, from your AI client.</strong><br />Every approved workflow is a tool in Claude Code, Codex and others.</td>
+    <td valign="top"><strong>MCP, from your AI client.</strong><br />Approved workflows, governed conversations and their status are available in Claude Code, Codex and others.</td>
     <td valign="top"><strong><code>subkit</code>, in the terminal.</strong><br />Workflows as files you review before they land.</td>
   </tr>
 </table>
@@ -491,8 +491,9 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Share reviewed skills over MCP, import remote skills for review, and follow a workflow through MCP tasks and events | 14.4.0 |
 | Draft a team skill, try it on an example, and publish the version you reviewed | 14.3.0 |
-| Connect an MCP client using the July 2026 protocol | 14.2.2 |
+| Connect an MCP client using the July 2026 protocol, with tools, prompts, resources and conversation tasks | 14.2.2 |
 | Ask which AI model answered and test a service URL directly from chat | 14.1.1 |
 | Connect a self-hosted workspace to Docker services over HTTP or HTTPS on their configured ports | 14.1.1 |
 | Set approval rules for a connection or an individual action | 14.1.0 |

@@ -13,7 +13,13 @@ import { TEST_WORKSPACE_REGISTRATION } from "../test-helpers/workspace-registrat
 import { createDbFromUrl } from "./client.ts";
 import { hostedQuotaError } from "./hosted-quota-errors.ts";
 import { EMBEDDED_MIGRATIONS } from "./migrations/embedded.ts";
-import { catalogCategories, hostedTenantUsage, tenants } from "./schema/index.ts";
+import {
+  catalogCategories,
+  hostedTenantUsage,
+  skillResources,
+  skills,
+  tenants,
+} from "./schema/index.ts";
 
 let ctx: HttpTestServer;
 beforeAll(async () => {
@@ -437,4 +443,44 @@ test("missing or zero canonical policy cannot be replaced by a positive live con
     );
     await policy("50000000");
   }
+});
+
+test("skill resource payloads are hosted-metered and deletion releases their bytes", async () => {
+  const result = await owned("quota-skill-resource");
+  const [before] = await ctx.db
+    .select()
+    .from(hostedTenantUsage)
+    .where(eq(hostedTenantUsage.tenant_id, result.tenant.id));
+  const [skill] = await ctx.db
+    .insert(skills)
+    .values({
+      tenant_id: result.tenant.id,
+      scope: "global",
+      title: "Quota resource",
+      description: "Meter this package payload",
+      body: "Review it.",
+      lifecycle: "draft",
+    })
+    .returning({ id: skills.id });
+  await ctx.db.insert(skillResources).values({
+    tenant_id: result.tenant.id,
+    skill_id: skill!.id,
+    version: 1,
+    path: "references/payload.txt",
+    media_type: "text/plain",
+    content_base64: Buffer.from("metered skill resource payload").toString("base64"),
+  });
+  const [metered] = await ctx.db
+    .select()
+    .from(hostedTenantUsage)
+    .where(eq(hostedTenantUsage.tenant_id, result.tenant.id));
+  expect(metered!.resource_counts.skill_resources).toBe("1");
+  expect(metered!.logical_bytes).toBeGreaterThan(before!.logical_bytes);
+  await ctx.db.delete(skills).where(eq(skills.id, skill!.id));
+  const [released] = await ctx.db
+    .select()
+    .from(hostedTenantUsage)
+    .where(eq(hostedTenantUsage.tenant_id, result.tenant.id));
+  expect(released!.resource_counts.skill_resources).toBe("0");
+  expect(released!.logical_bytes).toBe(before!.logical_bytes);
 });

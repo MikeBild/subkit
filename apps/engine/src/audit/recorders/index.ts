@@ -78,6 +78,7 @@ export {
   recordToolPolicyConfirmationRequired,
 } from "./policy.ts";
 export type { AuditOutcome, RecordedEntry, RecorderBase } from "./types.ts";
+export { resolveActor } from "./types.ts";
 export {
   type RecordWorkflowCommittedParams,
   type RecordWorkflowCreatedParams,

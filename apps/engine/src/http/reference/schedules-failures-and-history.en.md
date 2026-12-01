@@ -242,6 +242,17 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 
 `subkit` shows a run with an unknown outcome as `uncertain (Outcome unknown)` and names the steps that wait for an answer. `--accept` takes the numbers of the changes, starting at 0, in the order of the preview. For part of a fix, use the `review_digest` from the dry-run of exactly that selection. Without `--accept` you take the whole fix, with the digest from `preview`.
 
+To let a connector finish work asynchronously, use a top-level request step in a saved workflow that SubKit can resume. The workflow timeout includes time spent waiting for the connector. Direct chat calls, parallel branches and `for_each` iterations request synchronous results.
+
+An external MCP task can also stop for a question. First read its current question and revision, then send one MCP elicitation result. The revision binds the answer to exactly the question you read; if it changed, read it again instead of retrying the old answer.
+
+```bash
+subkit executions mcp-task-inputs <run-id>
+subkit executions answer-mcp-task <run-id> --task <task-id> --request <request-id> --revision <revision> --input '{"action":"accept","content":{"region":"eu"}}'
+```
+
+The answer is JSON because the CLI also supports schemas the Cockpit cannot render. For a form request, use `{\"action\":\"accept\",\"content\":{…}}`; use `{\"action\":\"decline\"}` to decline. Both commands need `execution:abort`.
+
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows/{id}/schedule-occurrences` | Reads the history of a workflow, newest first. Needs `workflow:read`. |
@@ -251,6 +262,8 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 | `GET /v1/workflows/{id}/schedule-cost?cron=…&timezone=…` | Estimates the monthly cost for a rhythm before you save it. Needs `workflow:read`. |
 | `POST /v1/executions/{id}/cancel` | Stops a running run. A run with an unknown outcome ends as aborted. |
 | `POST /v1/executions/{id}/resolve-write` with `{"step_key": "<step-key>", "outcome": "arrived"}` | Answers for one step of a run with an unknown outcome: `arrived` or `not_arrived`. Needs `execution:abort`. Answers `409` when the run or the step is not waiting for an answer. |
+| `GET /v1/executions/{id}/mcp-task-inputs` | Lists unanswered form requests from external MCP tasks. Needs `execution:read`. |
+| `POST /v1/executions/{id}/mcp-task-inputs/{external_task_id}` with `input_request_id`, `input_request_revision` and `input` | Sends one answer to the exact external MCP task question that was read. Needs `execution:abort`. Answers `409` for a stale question or a task that is no longer waiting. |
 | `POST /v1/patch-candidates/{id}/dry-run` with `{"accepted_operations": [0, 2]}` | Tests the selected changes of a fix without changing the workflow. Needs `workflow:read`. |
 | `POST /v1/patch-candidates/{id}/approve` with `expected_review_digest` and `accepted_operations` | Applies the selected changes. Needs `workflow:write`. |
 

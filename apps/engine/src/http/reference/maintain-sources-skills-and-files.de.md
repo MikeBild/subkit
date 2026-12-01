@@ -96,6 +96,10 @@ Wenn der Assistent einen Workflow entwirft, bekommt er eine Liste aller Skills u
 
 Ein Skill ohne `audience` behält sein bisheriges Verhalten: Er zählt wie `authoring`. Du setzt das Feld mit `PATCH /v1/skills/{id}`, zum Beispiel `{"audience": ["connector:google-gmail"]}`.
 
+### Einen Skill für MCP-Clients veröffentlichen
+
+Ein aktiver Skill bleibt in SubKit, bis du ihn für MCP veröffentlichst. Setze `mcp_published` mit `PATCH /v1/skills/{id}`, zum Beispiel `{"mcp_published": true}`. Ein MCP-Client sieht den Skill dann nur, wenn sein Zugang `skill:read` hat. Er erhält die aktuelle Version und ihre unterstützenden Dateien über Skills over MCP. Setze das Feld auf `false`, um ihn aus neuen MCP-Lesevorgängen zurückzunehmen.
+
 ### Eine Datei ersetzen
 
 1. Öffne **Dateien** und klicke auf die Datei.

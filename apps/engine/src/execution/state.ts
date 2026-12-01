@@ -511,6 +511,8 @@ interface FinalizeExecutionDetails {
   attempt?: number;
 }
 
+type FinalizationEffect = (db: Db) => Promise<void>;
+
 export function finalizeExecution(
   db: Db,
   tenant_id: string,
@@ -518,15 +520,41 @@ export function finalizeExecution(
   outcome: ExecutionOutcome,
   details: FinalizeExecutionDetails = {},
 ): Promise<boolean> {
-  return applyFinalization(db, tenant_id, execution_id, outcomeTransition(outcome), details);
+  return applyFinalization(
+    db,
+    tenant_id,
+    execution_id,
+    outcomeTransition(outcome),
+    details,
+    (effect) => effect(db),
+  );
+}
+
+export function finalizeExecutionInTransaction(
+  tx: Executor,
+  tenant_id: string,
+  execution_id: string,
+  outcome: ExecutionOutcome,
+  details: FinalizeExecutionDetails,
+  afterCommit: (effect: FinalizationEffect) => void,
+): Promise<boolean> {
+  return applyFinalization(
+    tx,
+    tenant_id,
+    execution_id,
+    outcomeTransition(outcome),
+    details,
+    afterCommit,
+  );
 }
 
 async function applyFinalization(
-  db: Db,
+  db: Executor,
   tenant_id: string,
   execution_id: string,
   transition: OutcomeTransition,
   details: FinalizeExecutionDetails,
+  runEffect: (effect: FinalizationEffect) => Promise<void> | void,
 ): Promise<boolean> {
   const { status, sources: expectedStatuses, refused } = transition;
   const result_storage_uri = details.result_storage_uri ?? null;
@@ -539,7 +567,7 @@ async function applyFinalization(
   let duration_ms: number | null = null;
   let applied = false;
   let afterCommit: ((db: Db) => Promise<void>) | undefined;
-  await db.transaction(async (tx) => {
+  const finalize = async (tx: Executor) => {
     afterCommit = undefined;
     const [persisted] = await tx
       .select({ input: executions.input })
@@ -620,7 +648,9 @@ async function applyFinalization(
         ...(failure ? { failure } : {}),
       },
     });
-  });
+  };
+  if ("transaction" in db) await db.transaction(finalize);
+  else await finalize(db);
   if (!applied) {
     logger.info({
       module: "execution",
@@ -631,28 +661,30 @@ async function applyFinalization(
     });
     return false;
   }
-  logger.info({
-    module: "execution",
-    action: `execution.${status}`,
-    msg: `execution ${status}`,
-    execution_id,
-  });
-  recordExecutionTerminal({
-    tenant_id,
-    workflow_id: workflow_id ?? "",
-    status,
-    request_source,
-    duration_ms,
-  });
-  await afterCommit?.(db).catch((error: unknown) =>
-    logger.warn({
+  await runEffect(async (committedDb) => {
+    logger.info({
       module: "execution",
-      action: "execution.erasure_follow_up_failed",
-      msg: "the caller was erased; ending the open task run conversations failed",
+      action: `execution.${status}`,
+      msg: `execution ${status}`,
       execution_id,
-      error: error instanceof Error ? error.message : String(error),
-    }),
-  );
+    });
+    recordExecutionTerminal({
+      tenant_id,
+      workflow_id: workflow_id ?? "",
+      status,
+      request_source,
+      duration_ms,
+    });
+    await afterCommit?.(committedDb).catch((error: unknown) =>
+      logger.warn({
+        module: "execution",
+        action: "execution.erasure_follow_up_failed",
+        msg: "the caller was erased; ending the open task run conversations failed",
+        execution_id,
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  });
   return true;
 }
 
@@ -710,7 +742,7 @@ export const GOVERNANCE_REFUSALS: ReadonlySet<string> = new Set([
 ]);
 
 export async function finalizeStepRow(
-  db: Db,
+  db: Executor,
   step_row_id: string,
   status: StepStatus,
   result: StepResult,
@@ -720,9 +752,10 @@ export async function finalizeStepRow(
     result_preview: string | null;
     result_storage_uri: string | null;
     result_sha256?: string | null;
+    expected_statuses?: readonly StepStatus[];
   },
 ): Promise<void> {
-  await db.transaction(async (tx) => {
+  const finalize = async (tx: Executor) => {
     const [persisted] = await tx
       .select({
         input: executions.input,
@@ -790,7 +823,7 @@ export async function finalizeStepRow(
         and(
           eq(executionSteps.tenant_id, options.tenant_id),
           eq(executionSteps.id, step_row_id),
-          eq(executionSteps.status, "running"),
+          inArray(executionSteps.status, options.expected_statuses ?? ["running"]),
         ),
       )
       .returning({
@@ -854,5 +887,60 @@ export async function finalizeStepRow(
         ...(result.error ? { error_code: result.error.code } : {}),
       },
     });
-  });
+  };
+  if ("transaction" in db) await db.transaction(finalize);
+  else await finalize(db);
+}
+
+export async function persistCompletedContainerOutput(
+  db: Executor,
+  step_row_id: string,
+  options: {
+    tenant_id: string;
+    output_preview: unknown | null;
+    result_preview: string | null;
+    result_storage_uri: string | null;
+    result_sha256?: string | null;
+  },
+): Promise<void> {
+  const [persisted] = await db
+    .select({
+      input: executions.input,
+      tenant: executions.tenant_id,
+      execution: executions.id,
+    })
+    .from(executionSteps)
+    .innerJoin(
+      executions,
+      and(
+        eq(executions.id, executionSteps.execution_id),
+        eq(executions.tenant_id, executionSteps.tenant_id),
+      ),
+    )
+    .where(and(eq(executionSteps.tenant_id, options.tenant_id), eq(executionSteps.id, step_row_id)))
+    .limit(1);
+  const sensitive = persisted && isSensitivePayload(persisted.input);
+  await db
+    .update(executionSteps)
+    .set({
+      output_preview:
+        sensitive && persisted
+          ? protectExecutionPayload(
+              options.output_preview,
+              persisted.tenant,
+              persisted.execution,
+              `step:${step_row_id}`,
+            )
+          : (options.output_preview ?? null),
+      result_preview: sensitive ? null : options.result_preview,
+      result_storage_uri: options.result_storage_uri,
+      result_sha256: sensitive ? null : (options.result_sha256 ?? null),
+    })
+    .where(
+      and(
+        eq(executionSteps.tenant_id, options.tenant_id),
+        eq(executionSteps.id, step_row_id),
+        eq(executionSteps.status, "succeeded"),
+      ),
+    );
 }

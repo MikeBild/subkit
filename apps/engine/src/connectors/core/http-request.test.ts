@@ -172,6 +172,10 @@ describe("applyAuthMaterial", () => {
     );
   });
 
+  test("enterprise IdP material cannot be applied to HTTP requests", () => {
+    expect(() => applied(cred({ mode: "enterprise_idp" }))).toThrow("MCP enterprise authorization");
+  });
+
   test("a bearer credential always wins over a static Authorization header", () => {
     fc.assert(
       fc.property(fc.string(), fc.string(), (token, stat) => {
@@ -202,6 +206,7 @@ describe("deriveAppliedAuthMethod", () => {
     expect(m("token_mint", true)).toBe("token_mint_refreshed");
     expect(m("oauth2_client")).toBe("none");
     expect(m("oauth2_private_key")).toBe("none");
+    expect(m("enterprise_idp")).toBe("none");
     expect(m("signed_jwt")).toBe("signed_jwt");
   });
 });

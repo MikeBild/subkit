@@ -34,6 +34,7 @@ export interface McpConnectorRow {
   auth: McpAuthConfig;
   environment: "dev" | "prod";
   enabled: boolean;
+  app_bindings?: ReadonlyMap<string, { resource_uri: string; sha256: string }>;
   tls?: LocalTls;
   stdio?: McpStdioRow;
 }
@@ -50,6 +51,40 @@ function parseLocalTls(raw: unknown): LocalTls | undefined {
   if (typeof value.ca_pem === "string" && value.ca_pem.length > 0) tls.ca_pem = value.ca_pem;
   if (value.skip_verify === true) tls.skip_verify = true;
   return Object.keys(tls).length > 0 ? tls : undefined;
+}
+
+function parseAppBindings(
+  raw: unknown,
+): ReadonlyMap<string, { resource_uri: string; sha256: string }> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const apps = raw as { enabled?: unknown; bindings?: unknown };
+  if (apps.enabled !== true || !Array.isArray(apps.bindings)) return undefined;
+  const bindings = new Map<string, { resource_uri: string; sha256: string }>();
+  for (const binding of apps.bindings) {
+    if (!binding || typeof binding !== "object" || Array.isArray(binding)) return undefined;
+    const item = binding as {
+      tool?: unknown;
+      resource_uri?: unknown;
+      sha256?: unknown;
+    };
+    if (
+      typeof item.tool !== "string" ||
+      typeof item.resource_uri !== "string" ||
+      typeof item.sha256 !== "string"
+    )
+      return undefined;
+    if (
+      !item.resource_uri.startsWith("ui://") ||
+      !/^sha256:[0-9a-f]{64}$/.test(item.sha256) ||
+      bindings.has(item.tool)
+    )
+      return undefined;
+    bindings.set(item.tool, {
+      resource_uri: item.resource_uri,
+      sha256: item.sha256,
+    });
+  }
+  return bindings.size > 0 ? bindings : undefined;
 }
 
 const MCP_CONNECTOR_COLUMNS = {
@@ -77,11 +112,15 @@ export type McpConnectorColumns = {
 export function projectMcpConnector(row: McpConnectorColumns): McpConnectorRow | null {
   if (row.driver !== "mcp") return null;
   const block =
-    (row.config as { mcp?: { transport?: unknown; auth?: unknown; tls?: unknown } } | null)?.mcp ??
-    {};
+    (
+      row.config as {
+        mcp?: { transport?: unknown; auth?: unknown; tls?: unknown };
+      } | null
+    )?.mcp ?? {};
   const spec = block.transport === "stdio" ? stdioSpecFromConfig(row.config) : null;
   if (!spec && !row.base_url) return null;
   const tls = spec ? undefined : parseLocalTls(block.tls);
+  const app_bindings = parseAppBindings((block as { apps?: unknown }).apps);
   const transport = spec ? "stdio" : block.transport === "sse" ? "sse" : "http";
   const confirmed = spec ? stdioConfirmationFromConfig(row.config).confirmed_command_hash : null;
   const stdio: McpStdioRow | undefined = spec
@@ -101,6 +140,7 @@ export function projectMcpConnector(row: McpConnectorColumns): McpConnectorRow |
     auth: parseAuthConfig((block.auth as Record<string, unknown> | undefined) ?? null),
     environment: row.environment as "dev" | "prod",
     enabled: row.enabled,
+    ...(app_bindings ? { app_bindings } : {}),
     ...(tls ? { tls } : {}),
     ...(stdio ? { stdio } : {}),
   };
@@ -296,7 +336,10 @@ export async function getMcpSessionBackoff(
   db: Executor,
   tenant_id: string,
   connector_id: string,
-): Promise<{ consecutive_failures: number; backoff_until: Date | null } | null> {
+): Promise<{
+  consecutive_failures: number;
+  backoff_until: Date | null;
+} | null> {
   const rows = await db
     .select({
       consecutive_failures: connectorMcpSessions.consecutive_failures,

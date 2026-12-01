@@ -447,6 +447,56 @@ const resolveWriteCommand = defineCommand({
   },
 });
 
+const answerMcpTaskCommand = defineCommand({
+  meta: {
+    name: "answer-mcp-task",
+    description: "Answer a question from an external MCP task waiting in an execution",
+  },
+  args: {
+    id: { type: "positional", required: true, description: "Execution id" },
+    task: { type: "string", required: true, description: "External MCP task id" },
+    request: { type: "string", required: true, description: "Pending input request id" },
+    revision: { type: "string", required: true, description: "Pending input request revision" },
+    input: { type: "string", required: true, description: "Answer as JSON" },
+  },
+  async run({ args }) {
+    let input: unknown;
+    try {
+      input = JSON.parse(String(args.input));
+    } catch (error) {
+      process.stderr.write(
+        `invalid JSON for --input: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      process.exitCode = 1;
+      return;
+    }
+    const { engine_url, api_key, active_tenant_id } = resolveProfile();
+    const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
+    return withCommandErrors(async () => {
+      await client.submitExternalMcpTaskInput(String(args.id), String(args.task), {
+        input_request_id: String(args.request),
+        input_request_revision: String(args.revision),
+        input,
+      });
+      process.stdout.write(
+        `${pc.green("accepted")}: answer sent; use subkit executions tail ${args.id} to follow the run\n`,
+      );
+    });
+  },
+});
+
+const mcpTaskInputsCommand = defineCommand({
+  meta: { name: "mcp-task-inputs", description: "Show pending questions from external MCP tasks" },
+  args: { id: { type: "positional", required: true, description: "Execution id" } },
+  async run({ args }) {
+    const { engine_url, api_key, active_tenant_id } = resolveProfile();
+    const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
+    return withCommandErrors(async () =>
+      printJson(await client.externalMcpTaskInputs(String(args.id))),
+    );
+  },
+});
+
 const rerunCommand = defineCommand({
   meta: {
     name: "rerun",
@@ -539,6 +589,8 @@ export const executionsCommand = defineCommand({
     abort: abortCommand,
     tail: tailCommand,
     "resolve-write": resolveWriteCommand,
+    "answer-mcp-task": answerMcpTaskCommand,
+    "mcp-task-inputs": mcpTaskInputsCommand,
     rerun: rerunCommand,
   },
 });

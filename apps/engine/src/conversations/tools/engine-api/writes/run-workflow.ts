@@ -446,7 +446,12 @@ export const runWorkflowTool: ConversationTool = {
       const admitted = outcome.admitted;
       const holdWrites = admitted.hold_writes;
       if (outcome.kind === "replayed") {
-        const replayRunning = ["queued", "waiting_for_device", "running"].includes(admitted.status);
+        const replayRunning = [
+          "queued",
+          "waiting_for_device",
+          "waiting_for_mcp_task",
+          "running",
+        ].includes(admitted.status);
         return {
           ok: true,
           data: withStatus(

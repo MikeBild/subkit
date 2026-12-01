@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   type CatalogGroupBy,
   catalogMetadataView,
@@ -75,6 +75,7 @@ function rowToSkill(row: SkillRow): Skill {
     tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
     applies_to: row.applies_to,
     audience: Array.isArray(row.audience) ? row.audience : [],
+    mcp_published: row.mcp_published,
     rules: Array.isArray(row.rules) ? row.rules : [],
     domains: Array.isArray(row.domains) ? row.domains : [],
     status: row.lifecycle as SkillLifecycle,
@@ -143,6 +144,7 @@ export async function createSkill(p: CreateSkillParams, db: Executor): Promise<S
         tags: p.input.tags ?? [],
         applies_to: p.input.applies_to ?? "both",
         audience: p.input.audience ?? [],
+        mcp_published: p.input.mcp_published ?? false,
         rules: p.conventions?.rules ?? [],
         domains: p.conventions?.domains ?? [],
       })
@@ -296,6 +298,28 @@ export async function listSkillSummaries(p: ListSkillsParams, db: Executor) {
   }));
 }
 
+export async function listPublishedSkillsAfter(
+  db: Executor,
+  tenant: string,
+  after: string | undefined,
+  limit: number,
+): Promise<Skill[]> {
+  const rows = await db
+    .select()
+    .from(skills)
+    .where(
+      and(
+        eq(skills.tenant_id, tenant),
+        eq(skills.lifecycle, "active"),
+        eq(skills.mcp_published, true),
+        after ? gt(skills.id, after) : undefined,
+      ),
+    )
+    .orderBy(asc(skills.id))
+    .limit(limit);
+  return rows.map(rowToSkill);
+}
+
 export async function listSkills(p: ListSkillsParams, db: Executor): Promise<Skill[]> {
   const rows = await db
     .select()
@@ -418,6 +442,7 @@ export async function updateSkill(
     if (patch.tags !== undefined) set.tags = patch.tags;
     if (patch.applies_to !== undefined) set.applies_to = patch.applies_to;
     if (patch.audience !== undefined) set.audience = patch.audience;
+    if (patch.mcp_published !== undefined) set.mcp_published = patch.mcp_published;
     if (conventions?.rules !== undefined) set.rules = conventions.rules;
     if (conventions?.domains !== undefined) set.domains = conventions.domains;
     Object.assign(

@@ -23,6 +23,10 @@ export type ExecutionListItem = Schemas["ExecutionListItem"];
 export type ExecutionDetail = Schemas["ExecutionDetail"];
 export type ExecutionStep = Schemas["ExecutionStep"];
 export type RerunExecutionBody = ApiBody<"/v1/executions/{id}/rerun", "post">;
+export type ExternalMcpTaskInputBody = ApiBody<
+  "/v1/executions/{id}/mcp-task-inputs/{external_task_id}",
+  "post"
+>;
 
 export const executionsMethods = {
   async runExecution(
@@ -73,6 +77,23 @@ export const executionsMethods = {
       ResolveWriteBodySchema.parse(body),
     );
     return ResolveWriteResponseSchema.parse(data ?? {});
+  },
+  async externalMcpTaskInputs(this: EngineClient, id: string) {
+    const { data } = await this.api.GET("/v1/executions/{id}/mcp-task-inputs", {
+      params: { path: { id } },
+    });
+    return data as Schemas["ExternalMcpTaskInputsResponse"];
+  },
+  async submitExternalMcpTaskInput(
+    this: EngineClient,
+    id: string,
+    externalTaskId: string,
+    body: ExternalMcpTaskInputBody,
+  ): Promise<void> {
+    await this.api.POST("/v1/executions/{id}/mcp-task-inputs/{external_task_id}", {
+      params: { path: { id, external_task_id: externalTaskId } },
+      body,
+    });
   },
   streamExecution(this: EngineClient, id: string): Promise<Response> {
     return this.stream(`/v1/executions/${encodeURIComponent(id)}/stream`);

@@ -15,6 +15,7 @@ import { parkRun } from "./budget-park.ts";
 import { assertCallerExecutionSource } from "./caller-context.ts";
 import { resolveExecutionCallerActor } from "./caller-origin.ts";
 import { SYSTEM_CLOCK } from "./clock.ts";
+import { parkForMcpTask } from "./mcp-task-park.ts";
 import { type RunExecutionSource, resolveDefinition } from "./resolve-definition.ts";
 import { checkFinalOutput } from "./run/checks.ts";
 import { initialRunState } from "./run/env.ts";
@@ -131,6 +132,7 @@ async function executeRun(p: RunExecutionParams): Promise<RunResult> {
   const state = initialRunState(env);
   await runStepLoop(env, plan, state);
   if (state.budgetPark) return parkRun(env, state);
+  if (state.mcpTaskPark) return parkForMcpTask(env, state);
   await resolveFinalOutput(env, state);
   const checks = await checkFinalOutput(env, state);
   return finalizeRun(env, state, checks);

@@ -3,6 +3,7 @@ import type { Db } from "../db/client.ts";
 import { type EngineBootLifetime, installEngineScheduler } from "../engine-boot-lifetime.ts";
 import type { LocalWorkspace } from "../identity/local-workspace.ts";
 import { errorFields, logger } from "../logging/index.ts";
+import { runExternalMcpEvents } from "../mcp/index.ts";
 import { SchedulerReconciler } from "../scheduler/reconciler.ts";
 
 const RESTART_REMINDER_INTERVAL_MS = 5 * 60 * 1000;
@@ -18,7 +19,12 @@ export interface SchedulerDeps {
 export function startScheduler(db: Db, deps: SchedulerDeps): void {
   const { lifetime, boss, localWorkspace } = deps;
   lifetime.assertRunning();
-  const reconciler = new SchedulerReconciler({ boss, db, backgroundWork: localWorkspace?.power });
+  const reconciler = new SchedulerReconciler({
+    boss,
+    db,
+    backgroundWork: localWorkspace?.power,
+    externalMcpEventsRunner: runExternalMcpEvents,
+  });
   installEngineScheduler(lifetime, reconciler, {
     completed: () =>
       logger.info({

@@ -144,6 +144,29 @@ const syncCommand = defineCommand({
   },
 });
 
+const discoverMcpCommand = defineCommand({
+  meta: {
+    name: "discover-mcp",
+    description: "Import verified static MCP Skills from one connector as reviewable drafts",
+  },
+  args: {
+    connector: { type: "positional", required: true, description: "MCP connector id" },
+    json: { type: "boolean", description: "JSON output", default: false },
+  },
+  async run({ args }) {
+    return withCommandErrors(async () => {
+      const { engine_url, api_key, active_tenant_id } = resolveProfile();
+      const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
+      const result = await client.discoverMcpSkills({ connector_id: args.connector });
+      if (args.json) return printJson(result);
+      process.stdout.write(
+        `${pc.green("discovered")} ${result.imported} draft(s), ${result.updated} updated, ${result.unchanged} unchanged\n`,
+      );
+      for (const id of result.draft_ids) process.stdout.write(`${id}\n`);
+    });
+  },
+});
+
 const authorCommand = defineCommand({
   meta: { name: "author", description: "Create a reviewable skill draft from a working practice" },
   args: {
@@ -349,6 +372,32 @@ function reviewedSkillCommand(action: "publish" | "revise") {
   });
 }
 
+function mcpPublicationCommand(published: boolean) {
+  return defineCommand({
+    meta: {
+      name: published ? "publish-mcp" : "unpublish-mcp",
+      description: published
+        ? "Expose an active skill through MCP Skills"
+        : "Stop exposing a skill through MCP Skills",
+    },
+    args: { id: { type: "positional", required: true, description: "Skill id" } },
+    async run({ args }) {
+      return withCommandErrors(async () => {
+        const { engine_url, api_key, active_tenant_id } = resolveProfile();
+        const client = new EngineClient({ engine_url, api_key, tenant: active_tenant_id });
+        const current = await client.getSkill(args.id);
+        if (current.status !== "active")
+          throw new Error("Only active skills can be published through MCP.");
+        const skill = await client.patchSkill(args.id, {
+          mcp_published: published,
+          expected_version: current.version,
+        });
+        process.stdout.write(`${published ? "MCP published" : "MCP unpublished"}: ${skill.id}\n`);
+      });
+    },
+  });
+}
+
 const activateCommand = defineCommand({
   meta: { name: "activate", description: "Activate a skill" },
   args: {
@@ -454,6 +503,8 @@ export const skillsCommand = defineCommand({
     patch: patchCommand,
     edit: patchCommand,
     publish: reviewedSkillCommand("publish"),
+    "publish-mcp": mcpPublicationCommand(true),
+    "unpublish-mcp": mcpPublicationCommand(false),
     revise: reviewedSkillCommand("revise"),
     activate: activateCommand,
     archive: archiveCommand,
@@ -461,5 +512,6 @@ export const skillsCommand = defineCommand({
     restore: restoreCommand,
     delete: deleteCommand,
     sync: syncCommand,
+    "discover-mcp": discoverMcpCommand,
   },
 });

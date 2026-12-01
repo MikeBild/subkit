@@ -1,11 +1,14 @@
+import { createHash } from "node:crypto";
 import {
   ProtocolError,
   SdkError,
   SdkErrorCode,
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
+import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { backoffDelay } from "@shared/backoff.ts";
 import { classifyMcpToolSideEffect, type SideEffect } from "@shared/index.ts";
+import { z } from "zod";
 import {
   recordConnectorMcpHandshakeOk,
   recordMcpExternalToolInvoked,
@@ -18,6 +21,7 @@ import type { Db } from "../../db/client.ts";
 import { logger } from "../../logging/index.ts";
 import type { RequestSource } from "../../observability/service-metadata.ts";
 import { withMcpCredentialObserver } from "./credential-observation.ts";
+import { EventsPollResult } from "./events.ts";
 import {
   capManifest,
   hashManifest,
@@ -87,6 +91,8 @@ interface PooledClient {
   client: McpClientLike;
   slug: string;
   connector_id: string;
+
+  actor_id: string | null;
   tools: RemoteToolDescriptor[];
   manifest_hash: string;
   capabilities: NegotiatedServerCapabilities | null;
@@ -115,9 +121,22 @@ function tenantBucket(tenant_id: string): TenantMcpPool {
   return bucket;
 }
 
+function poolKey(
+  row: Pick<McpConnectorRow, "id" | "auth">,
+  actor_id: string | null,
+  environment: "dev" | "prod",
+): string {
+  const actor = row.auth.kind === "enterprise_managed" ? (actor_id ?? "") : "";
+  return `${row.id}\u0000${environment}\u0000${actor}`;
+}
+
 function backoffWindow(failures: number): number {
   return (
-    Date.now() + backoffDelay(failures - 1, 1, { baseMs: BACKOFF_BASE_MS, maxMs: BACKOFF_MAX_MS })
+    Date.now() +
+    backoffDelay(failures - 1, 1, {
+      baseMs: BACKOFF_BASE_MS,
+      maxMs: BACKOFF_MAX_MS,
+    })
   );
 }
 
@@ -141,8 +160,23 @@ async function connectClient(
   actor: McpAuditActor = { actor_id: null },
 ): Promise<ConnectClientOutcome> {
   const bucket = tenantBucket(tenant_id);
+  const key = poolKey(row, actor.actor_id, environment);
   try {
-    const opened = await openMcpSession(db, tenant_id, row, environment, requestSource);
+    if (row.auth.kind === "enterprise_managed" && !actor.actor_id) {
+      throw new McpPreflightError(
+        "credential_missing",
+        "enterprise-managed authorization is actor-bound and cannot open a shared MCP session",
+      );
+    }
+    const opened = await openMcpSession(
+      db,
+      tenant_id,
+      row,
+      environment,
+      requestSource,
+      undefined,
+      actor.actor_id,
+    );
     const {
       client,
       tools,
@@ -186,6 +220,7 @@ async function connectClient(
       client,
       slug: row.slug,
       connector_id: row.id,
+      actor_id: row.auth.kind === "enterprise_managed" ? actor.actor_id : null,
       tools,
       manifest_hash,
       capabilities,
@@ -197,8 +232,8 @@ async function connectClient(
       active_calls: 0,
       lifecycle: "pooled",
     };
-    bucket.clients.set(row.id, pooled);
-    bucket.backoff.delete(row.id);
+    bucket.clients.set(key, pooled);
+    bucket.backoff.delete(key);
     return { pooled };
   } catch (err) {
     const message =
@@ -207,13 +242,13 @@ async function connectClient(
         : err instanceof Error
           ? err.message
           : String(err);
-    const prior = bucket.backoff.get(row.id)?.consecutive_failures ?? 0;
+    const prior = bucket.backoff.get(key)?.consecutive_failures ?? 0;
     const failures = prior + 1;
-    bucket.backoff.set(row.id, {
+    bucket.backoff.set(key, {
       consecutive_failures: failures,
       backoff_until: backoffWindow(failures),
     });
-    retireClient(bucket, row.id);
+    retireClient(bucket, key);
     await parkMcpConnectorFailure(db, row, err, (n) => new Date(backoffWindow(n)));
     logger.warn({
       module: "mcp_client",
@@ -225,7 +260,10 @@ async function connectClient(
       consecutive_failures: failures,
       error: message,
     });
-    return { pooled: null, error: redactUpstreamDetail(publicHandshakeDetail(row, message)) };
+    return {
+      pooled: null,
+      error: redactUpstreamDetail(publicHandshakeDetail(row, message)),
+    };
   }
 }
 
@@ -326,18 +364,20 @@ export async function getTenantMcpTools(
   const out: TenantMcpToolSet[] = [];
 
   for (const row of servers) {
-    const cached = bucket.clients.get(row.id);
+    const key = poolKey(row, opts?.actor_id ?? null, environment);
+    const cached = bucket.clients.get(key);
     if (cached) {
       out.push(toolSetOf(cached, row));
       continue;
     }
-    const window = bucket.backoff.get(row.id);
+    const window = bucket.backoff.get(key);
     if (window && window.backoff_until > now) continue;
-    if (!window) {
+
+    if (!window && row.auth.kind !== "enterprise_managed") {
       const persisted = await getMcpSessionBackoff(db, tenant_id, row.id);
       const until = persisted?.backoff_until?.getTime() ?? 0;
       if (until > now) {
-        bucket.backoff.set(row.id, {
+        bucket.backoff.set(key, {
           backoff_until: until,
           consecutive_failures: persisted?.consecutive_failures ?? 1,
         });
@@ -356,7 +396,11 @@ export async function getTenantMcpTools(
 
 type ConnectServerOutcome =
   | { ok: true; tools: TenantMcpToolSet }
-  | { ok: false; reason: "not_found" | "disabled" | "handshake_failed"; detail: string | null };
+  | {
+      ok: false;
+      reason: "not_found" | "disabled" | "handshake_failed";
+      detail: string | null;
+    };
 
 export async function connectServerById(
   db: Db,
@@ -374,7 +418,7 @@ export async function connectServerById(
   const row = await getMcpConnector(db, tenant_id, connector_id);
   if (!row) return { ok: false, reason: "not_found", detail: null };
   if (!row.enabled) return { ok: false, reason: "disabled", detail: null };
-  tenantBucket(tenant_id).backoff.delete(connector_id);
+  tenantBucket(tenant_id).backoff.delete(poolKey(row, opts?.actor_id ?? null, environment));
   const outcome = await connectClient(db, tenant_id, row, environment, requestSource, {
     actor_id: opts?.actor_id ?? null,
     ...(opts?.actor_type ? { actor_type: opts.actor_type } : {}),
@@ -386,7 +430,14 @@ export async function connectServerById(
 }
 
 export interface InvokeRemoteToolInput {
+  task_mode?: "allow" | "forbid";
   before_call?: (tool: RemoteToolDescriptor | null) => Promise<void>;
+
+  prepare_call?: (
+    call: RemoteCall,
+    tool: RemoteToolDescriptor | null,
+    filesAdvertised: boolean,
+  ) => Promise<RemoteCall>;
   on_dispatch?: () => void;
   on_credential_use?: (snapshot: CredentialUseSnapshot) => Promise<void>;
   db: Db;
@@ -411,6 +462,11 @@ export interface InvokeRemoteToolResult {
   bytes: number;
   failure: "not_connected" | "transport" | "timeout" | "remote_error" | "cancelled" | null;
   effect: SideEffect;
+  task?: {
+    task_id: string;
+    status: "working" | "input_required" | "completed" | "cancelled" | "failed";
+    poll_interval_ms?: number;
+  };
 }
 
 function classifyCallFailure(
@@ -434,8 +490,14 @@ export async function pooledToolDescriptors(args: {
   environment?: "dev" | "prod";
   requestSource?: RequestSource;
   fresh?: boolean;
+  actor_id?: string | null;
 }): Promise<RemoteToolDescriptor[] | null> {
-  const pooled = tenantBucket(args.tenant_id).clients.get(args.connector_id);
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
+  const servers = await listConnectableMcpConnectorsForTenant(args.db, args.tenant_id);
+  const row = servers.find((server) => server.id === args.connector_id);
+  if (!row) return null;
+  const key = poolKey(row, args.actor_id ?? null, environment);
+  const pooled = tenantBucket(args.tenant_id).clients.get(key);
   if (pooled && !args.fresh) return pooled.tools;
   if (pooled) {
     try {
@@ -461,18 +523,15 @@ export async function pooledToolDescriptors(args: {
       return null;
     }
   }
-  const backoff = tenantBucket(args.tenant_id).backoff.get(args.connector_id);
+  const backoff = tenantBucket(args.tenant_id).backoff.get(key);
   if (backoff && backoff.backoff_until > Date.now()) return null;
-  const servers = await listConnectableMcpConnectorsForTenant(args.db, args.tenant_id);
-  const row = servers.find((server) => server.id === args.connector_id);
-  if (!row) return null;
   const outcome = await connectClient(
     args.db,
     args.tenant_id,
     row,
-    args.environment ?? MCP_CREDENTIAL_ENVIRONMENT,
+    environment,
     args.requestSource ?? "api",
-    { actor_id: null },
+    { actor_id: args.actor_id ?? null },
   );
   return outcome.pooled?.tools ?? null;
 }
@@ -481,16 +540,168 @@ export function invokeRemoteTool(args: InvokeRemoteToolInput): Promise<InvokeRem
   return withMcpCredentialObserver(args.on_credential_use, () => invokeRemoteToolWithContext(args));
 }
 
+type TaskRequestTarget = {
+  db: Db;
+  tenant_id: string;
+  connector_id: string;
+  task_id: string;
+  actor_id?: string | null;
+  environment?: "dev" | "prod";
+  requestSource?: RequestSource;
+  timeout_ms?: number;
+};
+export function getRemoteMcpTask(args: TaskRequestTarget) {
+  return requestRemoteTask(args, "tasks/get");
+}
+export function cancelRemoteMcpTask(args: TaskRequestTarget) {
+  return requestRemoteTask(args, "tasks/cancel");
+}
+export function updateRemoteMcpTask(args: TaskRequestTarget & { input: Record<string, unknown> }) {
+  return requestRemoteTask(args, "tasks/update");
+}
+async function requestRemoteTask(
+  args: TaskRequestTarget,
+  method: "tasks/cancel" | "tasks/get" | "tasks/update",
+): Promise<Record<string, unknown>> {
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
+  if (!(await pooledToolDescriptors({ ...args, environment })))
+    throw new Error("mcp connector is unavailable");
+  const row = await getMcpConnector(args.db, args.tenant_id, args.connector_id);
+  const pooled = row
+    ? tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id ?? null, environment))
+    : undefined;
+  if (!pooled) throw new Error("mcp connector is not connected");
+  if (!pooled.client.request) throw new Error("MCP extension requests unavailable");
+  return z.record(z.string(), z.unknown()).parse(
+    await pooled.client.request(
+      {
+        method,
+        params: {
+          taskId: args.task_id,
+          ...(method === "tasks/update"
+            ? {
+                inputResponses: (args as TaskRequestTarget & { input: Record<string, unknown> })
+                  .input,
+              }
+            : {}),
+        },
+      },
+      z.record(z.string(), z.unknown()),
+      {
+        timeout: Math.max(
+          1,
+          Math.min(
+            remoteToolCallTimeoutMs(args.tenant_id),
+            args.timeout_ms ?? Number.POSITIVE_INFINITY,
+          ),
+        ),
+      },
+    ),
+  );
+}
+
+const MCP_APP_RESOURCE_MAX_BYTES = 512 * 1024;
+
+export async function readBoundMcpAppResource(args: {
+  db: Db;
+  tenant_id: string;
+  connector_id: string;
+  actor_id: string | null;
+  tool: string;
+
+  resource_uri?: string;
+  environment?: "dev" | "prod";
+  requestSource?: RequestSource;
+}): Promise<{ uri: string; mime_type: string; html: string }> {
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
+  const row = await getMcpConnector(args.db, args.tenant_id, args.connector_id);
+  if (!row?.enabled) throw new Error("MCP connector is not available");
+  const binding = row.app_bindings?.get(args.tool);
+  if (!binding || (args.resource_uri !== undefined && binding.resource_uri !== args.resource_uri))
+    throw new Error("MCP App resource is not approved for this connector tool");
+  const resource_uri = binding.resource_uri;
+  const tools = await pooledToolDescriptors({ ...args, environment, fresh: true });
+  const tool = tools?.find((candidate) => candidate.name === args.tool);
+  if (!tool || tool.app_resource_uri !== resource_uri)
+    throw new Error("MCP App resource does not match the live tool declaration");
+  const pooled = tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id, environment));
+  if (!pooled) throw new Error("MCP connector is not connected");
+  const response = await pooled.client.readResource(
+    { uri: resource_uri },
+    {
+      timeout: remoteToolCallTimeoutMs(args.tenant_id),
+    },
+  );
+  const contents = (response as { contents?: unknown }).contents;
+  if (!Array.isArray(contents)) throw new Error("MCP App resource response is invalid");
+  const item = contents.find(
+    (entry): entry is { uri: string; mimeType?: string; text: string } =>
+      Boolean(entry) &&
+      typeof entry === "object" &&
+      (entry as { uri?: unknown }).uri === resource_uri &&
+      typeof (entry as { text?: unknown }).text === "string",
+  );
+  if (!item) throw new Error("MCP App resource has no text document");
+  const mime_type = item.mimeType ?? "text/html";
+  if (mime_type !== RESOURCE_MIME_TYPE && mime_type !== "text/html")
+    throw new Error("MCP App resource has an unsupported MIME type");
+  if (Buffer.byteLength(item.text, "utf8") > MCP_APP_RESOURCE_MAX_BYTES)
+    throw new Error("MCP App resource exceeds size limit");
+  const digest = `sha256:${createHash("sha256").update(item.text).digest("hex")}`;
+  if (digest !== binding.sha256) throw new Error("MCP App resource integrity check failed");
+  return { uri: resource_uri, mime_type, html: item.text };
+}
+
+export async function pollRemoteMcpEvents(args: {
+  db: Db;
+  tenant_id: string;
+  connector_id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+  cursor: string | null;
+  maxAgeMs?: number;
+  maxEvents?: number;
+  actor_id?: string | null;
+  environment?: "dev" | "prod";
+  requestSource?: RequestSource;
+}): Promise<Record<string, unknown>> {
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
+  if (!(await pooledToolDescriptors({ ...args, environment })))
+    throw new Error("mcp connector is unavailable");
+  const row = await getMcpConnector(args.db, args.tenant_id, args.connector_id);
+  const pooled = row
+    ? tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id ?? null, environment))
+    : undefined;
+  if (!pooled) throw new Error("mcp connector is not connected");
+  if (!pooled.client.request) throw new Error("MCP extension requests unavailable");
+  return z.record(z.string(), z.unknown()).parse(
+    await pooled.client.request(
+      {
+        method: "events/poll",
+        params: {
+          name: args.name,
+          arguments: args.arguments,
+          cursor: args.cursor,
+          ...(args.maxAgeMs === undefined ? {} : { maxAgeMs: args.maxAgeMs }),
+          ...(args.maxEvents === undefined ? {} : { maxEvents: args.maxEvents }),
+        },
+      },
+      EventsPollResult,
+      { timeout: remoteToolCallTimeoutMs(args.tenant_id) },
+    ),
+  );
+}
+
 async function invokeRemoteToolWithContext(
   args: InvokeRemoteToolInput,
 ): Promise<InvokeRemoteToolResult> {
   const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
   const requestSource: RequestSource = args.requestSource ?? "chat";
   const bucket = tenantBucket(args.tenant_id);
-  let pooled = bucket.clients.get(args.connector_id);
+  const servers = await listConnectableMcpConnectorsForTenant(args.db, args.tenant_id);
+  const row = servers.find((s) => s.id === args.connector_id);
+  let pooled = row ? bucket.clients.get(poolKey(row, args.actor_id, environment)) : undefined;
   if (!pooled) {
-    const servers = await listConnectableMcpConnectorsForTenant(args.db, args.tenant_id);
-    const row = servers.find((s) => s.id === args.connector_id);
     if (!row) {
       return {
         ok: false,
@@ -529,14 +740,17 @@ async function invokeRemoteToolWithContext(
     };
   }
 
+  const listedTool =
+    args.call.operation === "call_tool"
+      ? (pooled.tools.find((tool) => tool.name === remoteCallTarget(args.call)) ?? null)
+      : null;
   if (args.before_call) {
     const call = args.call;
-    await args.before_call(
-      call.operation === "call_tool"
-        ? (pooled.tools.find((tool) => tool.name === call.tool) ?? null)
-        : null,
-    );
+    await args.before_call(call.operation === "call_tool" ? listedTool : null);
   }
+  const preparedCall = args.prepare_call
+    ? await args.prepare_call(args.call, listedTool, pooled.capabilities?.files === true)
+    : args.call;
 
   const started = Date.now();
   let outcome: "success" | "error" | "cancelled" = "success";
@@ -546,12 +760,14 @@ async function invokeRemoteToolWithContext(
   let content: unknown;
   let structured_content: unknown;
   let hasStructured = false;
+  let task: InvokeRemoteToolResult["task"];
   const caller = pooled;
   caller.active_calls += 1;
   try {
     args.on_dispatch?.();
-    const res = await performRemoteCall(pooled.client, args.call, {
+    const res = await performRemoteCall(pooled.client, preparedCall, {
       timeout_ms: args.timeout_ms ?? remoteToolCallTimeoutMs(args.tenant_id),
+      ...(args.task_mode ? { task_mode: args.task_mode } : {}),
       ...(args.signal ? { signal: args.signal } : {}),
       ...(args.onProgress ? { onProgress: args.onProgress } : {}),
     });
@@ -560,6 +776,7 @@ async function invokeRemoteToolWithContext(
       structured_content = res.structured_content;
       hasStructured = true;
     }
+    task = res.task;
     if (res.remote_error) {
       outcome = "error";
       failure = "remote_error";
@@ -623,7 +840,8 @@ async function invokeRemoteToolWithContext(
     ...(hasStructured ? { structured_content } : {}),
     bytes: rawBytes,
     failure,
-    effect: callEffect(pooled, args.call),
+    effect: callEffect(pooled, preparedCall),
+    ...(task ? { task } : {}),
   };
 }
 
@@ -651,18 +869,22 @@ export function evictTenant(tenant_id: string): void {
 export function evictServer(tenant_id: string, connector_id: string): void {
   const bucket = POOL.get(tenant_id);
   if (!bucket) return;
-  const pooled = bucket.clients.get(connector_id);
-  if (pooled) {
-    bucket.clients.delete(connector_id);
+  for (const [key, pooled] of bucket.clients) {
+    if (pooled.connector_id !== connector_id) continue;
+    bucket.clients.delete(key);
     void pooled.client.close().catch(() => {});
   }
-  bucket.backoff.delete(connector_id);
+  for (const key of bucket.backoff.keys()) {
+    if (key === connector_id || key.startsWith(`${connector_id}\u0000`)) bucket.backoff.delete(key);
+  }
 }
 
 function retireClient(bucket: TenantMcpPool, connector_id: string, pooled?: PooledClient): void {
   const target = pooled ?? bucket.clients.get(connector_id);
   if (!target) return;
-  if (bucket.clients.get(connector_id) === target) bucket.clients.delete(connector_id);
+  for (const [key, candidate] of bucket.clients) {
+    if (candidate === target) bucket.clients.delete(key);
+  }
   if (target.lifecycle === "pooled") target.lifecycle = "retiring";
   closeWhenIdle(target);
 }
@@ -676,7 +898,9 @@ function closeWhenIdle(pooled: PooledClient): void {
 export function invalidateCachedManifest(tenant_id: string, connector_id: string): void {
   const bucket = POOL.get(tenant_id);
   if (!bucket) return;
-  retireClient(bucket, connector_id);
+  for (const [key, pooled] of bucket.clients) {
+    if (pooled.connector_id === connector_id) retireClient(bucket, key, pooled);
+  }
 }
 
 export function __resetMcpClientPoolForTests(): void {

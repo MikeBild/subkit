@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
+import type { Db, Executor } from "../db/index.ts";
 import { type ResolvedFile, SPOOL_THRESHOLD_BYTES, walkAndResolve } from "../files/resolver.ts";
 import { log, logger } from "../logging/index.ts";
 import { readWorkflowState, writeWorkflowState } from "../workflow-state/index.ts";
@@ -49,6 +50,151 @@ function applyDeclaredSecrets(step: StepDef, value: unknown): unknown {
     if (key in out) out[key] = "***REDACTED:secret_output***";
   }
   return out;
+}
+
+function persistedStepOutput(step: StepDef, value: unknown): unknown {
+  const scrubbed = applyDeclaredSecrets(step, value);
+  if (step.kind !== "request" || !step.data_selector) return scrubbed;
+  const outputs = (step as { outputs?: Record<string, { secret?: boolean }> }).outputs;
+  if (!outputs) return scrubbed;
+  const declaredSecret = Object.entries(outputs).some(
+    ([key, output]) => output?.secret === true && step.data_selector === `$.${key}`,
+  );
+  return declaredSecret ? "***REDACTED:secret_output***" : scrubbed;
+}
+
+export function processStepResultOutput(
+  step: StepDef,
+  initial: StepResult,
+): {
+  result: StepResult;
+  scope_value: unknown;
+  raw_output?: unknown;
+} {
+  let result = initial;
+  let scope_value = result.output;
+  let raw_output: unknown;
+  if (result.status === "succeeded" && step.data_selector) {
+    raw_output = applyDeclaredSecrets(step, result.output);
+    try {
+      scope_value = applySelector(step.data_selector, result.output);
+    } catch (err) {
+      result = {
+        ...result,
+        status: "failed",
+        error: {
+          code: "data_selector_error",
+          message: err instanceof Error ? err.message : String(err),
+        },
+      };
+      scope_value = undefined;
+    }
+  }
+  const persistedOutput = persistedStepOutput(step, scope_value);
+  return {
+    result: result.output === undefined ? result : { ...result, output: persistedOutput },
+    scope_value,
+    ...(raw_output !== undefined ? { raw_output } : {}),
+  };
+}
+
+export async function persistStepResultOutput(
+  db: Db,
+  params: {
+    tenant_id: string;
+    execution_id: string;
+    execution_privacy: "sensitive" | undefined;
+    step_row_id: string;
+    result: StepResult;
+    expected_statuses?: readonly StepResult["status"][];
+  },
+): Promise<Awaited<ReturnType<typeof maybeOffload>>> {
+  const offload = await maybeOffload(db, {
+    tenant_id: params.tenant_id,
+    execution_id: params.execution_id,
+    execution_privacy: params.execution_privacy,
+    step_id: params.step_row_id,
+    result: params.result.output ?? null,
+  });
+  const warnings = params.result.warnings;
+  const output_preview = offload.storage_uri
+    ? null
+    : warnings?.length
+      ? { value: params.result.output ?? null, warnings }
+      : (params.result.output ?? null);
+  await finalizeStepRow(db, params.step_row_id, params.result.status, params.result, {
+    tenant_id: params.tenant_id,
+    output_preview,
+    result_preview: offload.preview ?? previewOf(params.result.output ?? null),
+    result_storage_uri: offload.storage_uri,
+    result_sha256: offload.sha256,
+    ...(params.expected_statuses ? { expected_statuses: params.expected_statuses } : {}),
+  });
+  return offload;
+}
+
+export async function applyRequestStateWrite(
+  db: Executor,
+  context: {
+    tenant_id: string;
+    workflow_id: string;
+    execution_id: string;
+    step: Extract<StepDef, { kind: "request" }>;
+    output: unknown;
+  },
+): Promise<{ error?: { code: "state_write_failed"; message: string } }> {
+  const sw = context.step.state_write;
+  if (!sw) return {};
+  const plan = planStateWrite(context.output, sw.value_path);
+  try {
+    if (plan.write) {
+      await writeWorkflowState(db, {
+        tenant_id: context.tenant_id,
+        workflow_id: context.workflow_id,
+        key: sw.key,
+        value: plan.value,
+      });
+    }
+    await auditAwait(
+      {
+        tenant_id: context.tenant_id,
+        actor_type: "system",
+        action: AuditAction.STATE_WRITE,
+        resource_type: "workflow",
+        resource_id: context.workflow_id,
+        result: "success",
+        metadata: {
+          execution_id: context.execution_id,
+          step_id: context.step.id,
+          key: sw.key,
+          value_path: sw.value_path,
+          value_kind: stateValueKind(plan),
+        },
+      },
+      db,
+    );
+    return {};
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await auditAwait(
+      {
+        tenant_id: context.tenant_id,
+        actor_type: "system",
+        action: AuditAction.STATE_WRITE,
+        resource_type: "workflow",
+        resource_id: context.workflow_id,
+        result: "error",
+        reason: message,
+        metadata: {
+          execution_id: context.execution_id,
+          step_id: context.step.id,
+          key: sw.key,
+        },
+      },
+      db,
+    );
+    return { error: { code: "state_write_failed", message } };
+  }
 }
 
 export async function runStep(
@@ -249,7 +395,7 @@ export async function runStep(
       result = await runBranchStep({ ctx, step, scope });
       break;
     case "parallel":
-      result = await runParallelStep({ ctx, step });
+      result = runParallelStep();
       break;
     case "model":
       result = await runModelStep({ ctx, step, scope });
@@ -271,58 +417,18 @@ export async function runStep(
   }
 
   if (result.status === "succeeded" && step.kind === "request" && step.state_write) {
-    const sw = step.state_write;
-    const plan = planStateWrite(result.output, sw.value_path);
-    try {
-      if (plan.write) {
-        await writeWorkflowState(ctx.db, {
-          tenant_id: ctx.tenant_id,
-          workflow_id: ctx.workflow_id,
-          key: sw.key,
-          value: plan.value,
-        });
-      }
-      await auditAwait(
-        {
-          tenant_id: ctx.tenant_id,
-          actor_type: "system",
-          action: AuditAction.STATE_WRITE,
-          resource_type: "workflow",
-          resource_id: ctx.workflow_id,
-          result: "success",
-          metadata: {
-            execution_id: ctx.execution_id,
-            step_id: step.id,
-            key: sw.key,
-            value_path: sw.value_path,
-            value_kind: stateValueKind(plan),
-          },
-        },
-        ctx.db,
-      );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      await auditAwait(
-        {
-          tenant_id: ctx.tenant_id,
-          actor_type: "system",
-          action: AuditAction.STATE_WRITE,
-          resource_type: "workflow",
-          resource_id: ctx.workflow_id,
-          result: "error",
-          reason: message,
-          metadata: {
-            execution_id: ctx.execution_id,
-            step_id: step.id,
-            key: sw.key,
-          },
-        },
-        ctx.db,
-      );
+    const stateWrite = await applyRequestStateWrite(ctx.db, {
+      tenant_id: ctx.tenant_id,
+      workflow_id: ctx.workflow_id,
+      execution_id: ctx.execution_id,
+      step,
+      output: result.output,
+    });
+    if (stateWrite.error) {
       result = {
         ...result,
         status: "failed",
-        error: { code: "state_write_failed", message },
+        error: stateWrite.error,
       };
     }
   }
@@ -353,47 +459,16 @@ export async function runStep(
     });
   }
 
-  let scope_value = result.output;
-  let raw_output: unknown;
-  if (result.status === "succeeded" && step.data_selector) {
-    raw_output = result.output;
-    try {
-      scope_value = applySelector(step.data_selector, result.output);
-    } catch (err) {
-      result = {
-        ...result,
-        status: "failed",
-        error: {
-          code: "data_selector_error",
-          message: err instanceof Error ? err.message : String(err),
-        },
-      };
-      scope_value = undefined;
-    }
-  }
-
-  const scrubbedScope = applyDeclaredSecrets(step, scope_value);
-
-  const offload = await maybeOffload(ctx.db, {
+  const processed = processStepResultOutput(step, result);
+  result = processed.result;
+  const scope_value = processed.scope_value;
+  const raw_output = processed.raw_output;
+  const offload = await persistStepResultOutput(ctx.db, {
     tenant_id: ctx.tenant_id,
     execution_id: ctx.execution_id,
     execution_privacy: ctx.execution_privacy,
-    step_id: ctx.step_row_id,
-    result: scrubbedScope ?? result.output ?? null,
-  });
-
-  const warnings = result.warnings && result.warnings.length > 0 ? result.warnings : null;
-  const output_preview = offload.storage_uri
-    ? null
-    : warnings
-      ? { value: scrubbedScope ?? null, warnings }
-      : (scrubbedScope ?? null);
-  await finalizeStepRow(ctx.db, ctx.step_row_id, result.status, result, {
-    tenant_id: ctx.tenant_id,
-    output_preview,
-    result_preview: offload.preview ?? previewOf(scrubbedScope ?? null),
-    result_storage_uri: offload.storage_uri,
-    result_sha256: offload.sha256,
+    step_row_id: ctx.step_row_id,
+    result,
   });
 
   logger.debug({

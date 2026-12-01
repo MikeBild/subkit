@@ -6,7 +6,9 @@ import {
   getSensitiveExecutionResultOperation,
   listExecutionStepsOperation,
   listExecutionsOperation,
+  listExternalMcpTaskInputsOperation,
   resolveExecutionWriteOperation,
+  submitExternalMcpTaskInputOperation,
 } from "../../../api/operations/executions.ts";
 import { toHonoRoute } from "../../../api/operations/hono.ts";
 import type { AppEnv } from "../../openapi.ts";
@@ -23,10 +25,12 @@ export function registerExecutionRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, listExecutionsOperation);
   toHonoRoute(app, getExecutionOperation);
   toHonoRoute(app, listExecutionStepsOperation);
+  toHonoRoute(app, listExternalMcpTaskInputsOperation);
   toHonoRoute(app, getSensitiveExecutionResultOperation);
   registerExecutionStreamRoute(app);
   toHonoRoute(app, getExecutionCostOperation);
   toHonoRoute(app, cancelExecutionOperation);
   toHonoRoute(app, resolveExecutionWriteOperation);
+  toHonoRoute(app, submitExternalMcpTaskInputOperation);
   registerSignalRoute(app);
 }

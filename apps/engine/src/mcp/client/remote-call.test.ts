@@ -23,15 +23,15 @@ function recordingClient(): {
   const state = { isError: false };
   const seen: SeenCall[] = [];
   const client: RemoteCallClient = {
-    async callTool(params, _s, options) {
+    async callTool(params, options) {
       seen.push({ method: "callTool", params, timeout: options?.timeout, options });
       return { content: [{ type: "text", text: "tool" }], isError: state.isError };
     },
-    async readResource(params, _s, options) {
+    async readResource(params, options) {
       seen.push({ method: "readResource", params, timeout: options?.timeout, options });
       return { contents: [{ uri: params.uri, text: "res" }] };
     },
-    async getPrompt(params, _s, options) {
+    async getPrompt(params, options) {
       seen.push({ method: "getPrompt", params, timeout: options?.timeout, options });
       return { messages: [{ role: "user" }] };
     },
@@ -134,6 +134,30 @@ describe("performRemoteCall", () => {
     );
     expect("onprogress" in seen[0]!.options!).toBe(false);
     expect("signal" in seen[0]!.options!).toBe(false);
+  });
+
+  test("a synchronous-only call overrides task capability without dropping other capabilities", async () => {
+    const { client, seen } = recordingClient();
+    await performRemoteCall(
+      client,
+      { operation: "call_tool", tool: "write", arguments: {} },
+      { timeout_ms: 5_000, task_mode: "forbid" },
+    );
+    expect(seen[0]!.params).toEqual({
+      name: "write",
+      arguments: {},
+      _meta: {
+        "io.modelcontextprotocol/clientCapabilities": {
+          extensions: {
+            "io.modelcontextprotocol/files": {
+              upload: { inline: true, maxInlineBytes: 5 * 1024 * 1024 },
+            },
+            "io.modelcontextprotocol/skills": {},
+            "io.modelcontextprotocol/events": {},
+          },
+        },
+      },
+    });
   });
 
   test("a thrown transport failure is not swallowed here", async () => {

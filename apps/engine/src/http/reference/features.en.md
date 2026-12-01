@@ -161,8 +161,11 @@ These features need SubKit Desktop on a Mac with Apple Silicon. Nothing runs on 
 | subkit CLI | Draft, change and run workflows as files from the terminal, on several engines. | All | [Use the subkit CLI on your machine](setup.md#use-the-subkit-cli-on-your-machine) |
 | Command reference | Every `subkit` command with its arguments. | All | [subkit CLI reference](cli.md) |
 | HTTP API | Start workflows from your own code and read their results; described in OpenAPI at `/openapi.json`. | All | [Use the HTTP API](setup.md#use-the-http-api) |
-| MCP server | Every approved workflow is a tool in Claude Code, Codex and other MCP clients, with browser sign-in or an API key. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
-| Tasks from an AI client | Create and follow tasks from an MCP client. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| MCP server | Approved workflows, governed conversations, prompts and resources are available in Claude Code, Codex and other MCP clients, with browser sign-in or an API key. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| MCP server card | Read public connection metadata before signing in. It identifies the server without exposing a workspace catalog. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| Skills over MCP | Publish an active workspace skill explicitly for MCP clients, including its current supporting files. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| MCP conversation task | Follow, answer or stop a long conversation call with its MCP task handle. This is separate from a saved SubKit task. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
+| SubKit tasks from an AI client | Create and follow saved SubKit tasks from an MCP client. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
 
 ### Notifications
 

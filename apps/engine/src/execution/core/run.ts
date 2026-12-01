@@ -203,15 +203,24 @@ export function branchSkippedStepSummary(step: SummaryStep, index: number): Step
   };
 }
 
-export function fixtureStepSummary(step: SummaryStep, index: number, data: unknown): StepSummary {
+export function fixtureStepSummary(
+  step: SummaryStep,
+  index: number,
+  data: unknown,
+  persisted?: Pick<
+    StepSummary,
+    "status" | "duration_ms" | "retry_count" | "error" | "request_meta"
+  >,
+): StepSummary {
   return {
     step_key: step.id,
     step_index: index,
     kind: step.kind,
-    status: "succeeded",
-    duration_ms: 0,
-    retry_count: 0,
-    error: null,
+    status: persisted?.status ?? "succeeded",
+    duration_ms: persisted?.duration_ms ?? 0,
+    retry_count: persisted?.retry_count ?? 0,
+    error: persisted?.error ?? null,
+    ...(persisted?.request_meta !== undefined ? { request_meta: persisted.request_meta } : {}),
     output_preview: data,
   };
 }
@@ -438,6 +447,7 @@ type SensitiveRunOptions = Pick<
   | "tool_approval_id"
   | "request_source"
   | "step_output_fixtures"
+  | "step_summary_fixtures"
 >;
 
 export function allowsSensitiveMetadataPreview(
@@ -482,7 +492,12 @@ export function sensitiveRunUnsupported(
       step.kind === "wait_for_event" ||
       (step.kind === "request" && Boolean(step.state_write || step.state_read)),
   );
-  return unsafe || Boolean(opts.tool_approval_id) || Boolean(opts.step_output_fixtures);
+  return (
+    unsafe ||
+    Boolean(opts.tool_approval_id) ||
+    Boolean(opts.step_output_fixtures) ||
+    Boolean(opts.step_summary_fixtures)
+  );
 }
 
 export function defaultCallerOrigin(

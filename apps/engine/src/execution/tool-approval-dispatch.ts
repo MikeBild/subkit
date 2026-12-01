@@ -48,7 +48,7 @@ export async function assertToolApprovalDispatch(
       !run?.tool_approval_id ||
       !run.workflow_id ||
       run.abort_requested_at ||
-      !["queued", "waiting_for_device", "running"].includes(run.status)
+      !["queued", "waiting_for_device", "waiting_for_mcp_task", "running"].includes(run.status)
     )
       denied("tool_approval_unavailable");
     const [decision] = await tx

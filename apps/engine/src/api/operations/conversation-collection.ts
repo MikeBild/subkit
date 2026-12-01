@@ -25,6 +25,17 @@ import {
 import { IdParam } from "../common-schemas.ts";
 import { defineOperation, reject } from "./index.ts";
 
+export function conversationReadableForOperation(
+  scope: { db: Db; tenant_id: string; principal?: ResolvedPrincipal | null | undefined },
+  id: string,
+) {
+  return isConversationReadable(scope.db, {
+    tenant_id: scope.tenant_id,
+    conversation_id: id,
+    principal: scope.principal,
+  });
+}
+
 const ListConversationsQuery = z
   .object({
     status: z.enum(["active", "awaiting_input", "committed", "abandoned"]).optional(),
@@ -264,11 +275,7 @@ export function conversationCollectionOperations(svc: ConversationCollectionServ
     async handler(scope, { id }) {
       const principal = scope.principal;
       if (!principal) return reject.unauthorized();
-      const readable = await isConversationReadable(scope.db, {
-        tenant_id: scope.tenant_id,
-        conversation_id: id,
-        principal,
-      });
+      const readable = await conversationReadableForOperation(scope, id);
       if (!readable) return reject.notFound("conversation");
       const headers = scope.request?.headers;
       const loaded = await svc.getConversation(

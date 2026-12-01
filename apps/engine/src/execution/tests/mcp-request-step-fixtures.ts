@@ -92,10 +92,17 @@ export function mcpRequestStepFixtures(state: {
     async connect() {},
     async listTools() {
       return {
-        tools: [{ name: "search", description: "search", inputSchema: { type: "object" } }],
+        tools: [
+          {
+            name: "search",
+            description: "search",
+            annotations: { readOnlyHint: true },
+            inputSchema: { type: "object" },
+          },
+        ],
       };
     },
-    async callTool(params, _resultSchema, options) {
+    async callTool(params, options) {
       remote.toolCalls.push({ name: params.name, arguments: params.arguments });
       remote.toolCallTimeouts.push(options?.timeout);
       try {
@@ -119,7 +126,7 @@ export function mcpRequestStepFixtures(state: {
         remote.inFlight -= 1;
       }
     },
-    async readResource(params, _resultSchema, options) {
+    async readResource(params, options) {
       remote.resourceReads.push(params.uri);
       try {
         await enterCall(options?.signal);
@@ -128,7 +135,7 @@ export function mcpRequestStepFixtures(state: {
         remote.inFlight -= 1;
       }
     },
-    async getPrompt(params, _resultSchema, options) {
+    async getPrompt(params, options) {
       remote.promptGets.push({ name: params.name, arguments: params.arguments });
       try {
         await enterCall(options?.signal);

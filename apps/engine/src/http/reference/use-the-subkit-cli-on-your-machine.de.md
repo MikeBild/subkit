@@ -63,6 +63,24 @@ Ein npm-Paket gibt es nicht. Builds gibt es für macOS mit Apple-Chip, Linux (x6
 
 Die Engine beschreibt sich auch selbst: die HTTP-API unter `/openapi.json`, die Dokumentation für KI-Clients unter `/llms.txt`.
 
+### Die CLI als MCP-Server verwenden
+
+Manche KI-Clients können einen Befehl starten, aber keine entfernte MCP-Adresse anbinden. Führe diesen Befehl mit einem angemeldeten Profil aus:
+
+```bash
+subkit mcp
+```
+
+Im Standardmodus stellt er eine kleine lokale Auswahl an Tools für Unterhaltungen bereit. Um den vollständigen MCP-Katalog der aktiven Engine über stdio weiterzureichen, nutze:
+
+```bash
+subkit mcp --engine-tools
+```
+
+Mit `subkit mcp --server-card` kannst du die öffentlichen Verbindungsdaten vor der Anmeldung abrufen.
+
+Die Brücke verwendet Identität, Arbeitsbereich und Rechte des aktiven Profils. Sie legt keinen weiteren Nutzer an und erweitert keinen Zugriff. Lass die Standardausgabe für das MCP-Protokoll frei. Meldungen über eine unterbrochene Verbindung stehen in der Standardfehlerausgabe.
+
 ### Mit einem API-Schlüssel anmelden
 
 Diesen Weg nimmst du für Skripte oder für eine selbst betriebene Engine ohne Anmeldeanbieter.

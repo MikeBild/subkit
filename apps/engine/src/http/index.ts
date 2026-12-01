@@ -1,3 +1,4 @@
+export { cachedCockpitAsset } from "./cockpit.ts";
 export {
   BadRequestError,
   ConflictError,

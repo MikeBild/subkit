@@ -20,6 +20,7 @@ import {
   toolApprovals,
   workflows,
 } from "../../db/schema/index.ts";
+import { embeddingsAvailable } from "../../embeddings/index.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { getMetrics, METRIC_NAMES } from "../../observability/metrics.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
@@ -245,6 +246,7 @@ async function waitForResumedTask(conversationId: string): Promise<void> {
 
 beforeAll(async () => {
   testEnv.LLM_PROVIDER = "mock";
+  await embeddingsAvailable();
   suite = await startMcpTestSuite("confirm-gate-parity-http", {
     withQueue: true,
     askBeforeWriting: false,

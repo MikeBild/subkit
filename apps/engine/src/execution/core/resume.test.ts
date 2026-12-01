@@ -16,7 +16,14 @@ import {
 const LEASE = 300_000;
 
 function step(id: string, over: Partial<ResumeStep> = {}): ResumeStep {
-  return { id, kind: "request", for_each: false, secret_outputs: false, ...over };
+  return {
+    id,
+    kind: "request",
+    for_each: false,
+    secret_outputs: false,
+    on_error: undefined,
+    ...over,
+  };
 }
 
 function row(step_key: string, status: ResumeRow["status"], write_dispatched = false): ResumeRow {
@@ -194,12 +201,27 @@ describe("resumeDecision", () => {
     });
   });
 
-  test.each(["loop", "parallel"])("a %s step cannot be rebuilt", (kind) => {
-    for (const status of ["succeeded", "running"] as const) {
+  test.each(["loop", "parallel"])(
+    "a completed %s step is a fixture but an interrupted one is not",
+    (kind) => {
       expect(
-        resumeDecision(facts({ steps: [step("a", { kind })], rows: [row("a", status)] })),
+        resumeDecision(facts({ steps: [step("a", { kind })], rows: [row("a", "succeeded")] })),
+      ).toEqual({ kind: "resume", fixtures: ["a"], completed_for_each: [], superseded: [] });
+      expect(
+        resumeDecision(facts({ steps: [step("a", { kind })], rows: [row("a", "running")] })),
       ).toEqual({ kind: "not_resumable", reason: "container_step", interrupted_writes: [] });
-    }
+    },
+  );
+
+  test("a failed on_error continue step is retained as a fixture", () => {
+    expect(
+      resumeDecision(
+        facts({
+          steps: [step("a", { on_error: "continue" })],
+          rows: [row("a", "failed")],
+        }),
+      ),
+    ).toEqual({ kind: "resume", fixtures: ["a"], completed_for_each: [], superseded: [] });
   });
 
   test("a call step in flight is not started twice, a finished one is a fixture", () => {

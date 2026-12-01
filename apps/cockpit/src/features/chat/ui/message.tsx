@@ -63,6 +63,7 @@ import { ChatApprovalCard } from "./approval-card";
 import { ChatChoiceCard } from "./choice-card";
 import { ChatFormCard } from "./form-card";
 import { ChatJudgeFindingsCard } from "./judge-findings-card";
+import { ChatMcpApp } from "./mcp-app";
 import { MentionChips } from "./mention-picker";
 import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { AttachmentChip, PatchProposalDiff, ResultLink } from "./parts";
@@ -529,6 +530,12 @@ export function ChatMessage({
               />
             ) : null}
             <ToolOutput output={tool.output} errorText={tool.errorText} />
+            <ChatMcpApp
+              conversationId={conversationId}
+              callId={tool.toolCallId}
+              toolName={toolNameOf(tool)}
+              succeeded={tool.state === "output-available"}
+            />
           </ToolContent>
         </Tool>
         <ToolPolicyNote

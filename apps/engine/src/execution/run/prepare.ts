@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { VERSION } from "@cli-core/version.ts";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { Db } from "../../db/client.ts";
-import { executions } from "../../db/schema/index.ts";
+import { deviceCommands, executionSteps, executions, llmUsage } from "../../db/schema/index.ts";
 import { RunLlmBudget } from "../../llm/accounting/index.ts";
 import { SANDBOX_TOOL_MANIFEST, STDLIB_VERSION } from "../../sandboxes/quickjs/stdlib/index.ts";
 import { normalizeWorkflowRunInput } from "../../workflows/run-input.ts";
@@ -16,7 +16,7 @@ import { markBillableDispatch } from "../caller-budget.ts";
 import { assertCallerMatches, callerFromPrincipal } from "../caller-context.ts";
 import { resolveExecutionCallerActor, resolveExecutionCallerOrigin } from "../caller-origin.ts";
 import { type Clock, type IdGen, SYSTEM_CLOCK, SYSTEM_IDS } from "../clock.ts";
-import { RUN_SUPERSEDED, runSuperseded } from "../core/resume.ts";
+import { baseStepKey, RUN_SUPERSEDED, runSuperseded } from "../core/resume.ts";
 import {
   allowsSensitiveMetadataPreview,
   defaultCallerOrigin,
@@ -24,6 +24,7 @@ import {
   sensitiveRunUnsupported,
 } from "../core/run.ts";
 import { validateAgainstJsonSchema } from "../engine/envelope.ts";
+import { hasSecretOutputs } from "../mcp-task-eligibility.ts";
 import { capturePreparedWorkflowReferences } from "../prepared-workflow-references.ts";
 import { type RunExecutionSource, resolveDefinition } from "../resolve-definition.ts";
 import {
@@ -59,6 +60,18 @@ export interface RunExecutionParams {
 export type PreparedRun =
   | { kind: "not_started"; result: RunResult }
   | { kind: "ready"; env: RunEnv };
+
+async function executionLlmTokens(
+  db: Db,
+  tenant_id: string,
+  execution_id: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`COALESCE(SUM(${llmUsage.total_tokens}), 0)` })
+    .from(llmUsage)
+    .where(and(eq(llmUsage.tenant_id, tenant_id), eq(llmUsage.execution_id, execution_id)));
+  return Number(row?.total ?? 0);
+}
 
 export async function prepareRun(
   p: RunExecutionParams,
@@ -191,6 +204,14 @@ export async function prepareRun(
         idempotency_key: opts.idempotency_key ?? null,
       });
 
+  const [existingExecution] = opts.existing_execution_id
+    ? await db
+        .select({ started_at: executions.started_at })
+        .from(executions)
+        .where(and(eq(executions.tenant_id, tenant_id), eq(executions.id, execution_id)))
+        .limit(1)
+    : [];
+
   const evaluationSeed = preparedClock?.seed ?? execution_id;
   const ownConnectorCredentials =
     resolved.source_kind === "saved" && !opts.hold_writes
@@ -207,10 +228,13 @@ export async function prepareRun(
   }
   const totalTimeoutCtrl = new AbortController();
   const workflowTimeoutMs = def.timeout_ms ?? WORKFLOW_TIMEOUT_DEFAULT_MS;
-  const workflowDeadlineMs = rateLimitNow() + workflowTimeoutMs;
+  const workflowDeadlineMs =
+    (existingExecution?.started_at?.getTime() ?? rateLimitNow()) + workflowTimeoutMs;
+  const remainingWorkflowMs = Math.max(0, workflowDeadlineMs - rateLimitNow());
+  if (remainingWorkflowMs === 0) totalTimeoutCtrl.abort("workflow_timeout");
   const totalTimer = setTimeout(
     () => totalTimeoutCtrl.abort("workflow_timeout"),
-    workflowTimeoutMs,
+    remainingWorkflowMs,
   );
   const signal = combineSignals([ctrl.signal, totalTimeoutCtrl.signal]);
 
@@ -264,6 +288,37 @@ export async function prepareRun(
         });
       return policy;
     };
+  const secretStepIds = new Set(def.steps.filter(hasSecretOutputs).map((step) => step.id));
+  const mcpTasksPermitted = async (): Promise<boolean> => {
+    if (
+      resolved.source_kind !== "saved" ||
+      !resolved.persist_workflow_refs ||
+      execution_privacy === "sensitive" ||
+      opts.hold_writes === true ||
+      opts.tool_approval_id !== undefined ||
+      parent_execution_id !== null
+    )
+      return false;
+    const [deviceCommand] = await db
+      .select({ id: deviceCommands.id })
+      .from(deviceCommands)
+      .where(
+        and(eq(deviceCommands.tenant_id, tenant_id), eq(deviceCommands.execution_id, execution_id)),
+      )
+      .limit(1);
+    if (deviceCommand) return false;
+    const priorRows = await db
+      .select({ step_key: executionSteps.step_key })
+      .from(executionSteps)
+      .where(
+        and(
+          eq(executionSteps.tenant_id, tenant_id),
+          eq(executionSteps.execution_id, execution_id),
+          eq(executionSteps.status, "succeeded"),
+        ),
+      );
+    return !priorRows.some((row) => secretStepIds.has(baseStepKey(row.step_key)));
+  };
 
   startHeartbeat(
     db,
@@ -299,6 +354,10 @@ export async function prepareRun(
     db,
   );
 
+  const priorLlmTokens = opts.existing_execution_id
+    ? await executionLlmTokens(db, tenant_id, execution_id)
+    : 0;
+
   return {
     kind: "ready",
     env: {
@@ -326,7 +385,8 @@ export async function prepareRun(
       attempt,
       beforeExternalRequest,
       beforeWriteDispatch,
-      llmBudget: new RunLlmBudget(def.max_llm_tokens_per_run ?? null),
+      mcpTasksPermitted,
+      llmBudget: new RunLlmBudget(def.max_llm_tokens_per_run ?? null, priorLlmTokens),
       abort: ctrl,
       totalTimeout: totalTimeoutCtrl,
       totalTimer,

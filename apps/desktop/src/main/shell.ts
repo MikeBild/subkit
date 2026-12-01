@@ -231,7 +231,8 @@ export class Shell implements ShellCore {
 
   openCockpit(profile: Profile & { cockpitPath: string }, href?: string): void {
     this.sessions.sessionFor(profile.serverOrigin);
-    if (this.windows.openCockpit(profile, href)) this.render();
+    const pendingHref = this.profiles.notificationHref(profile.id);
+    if (this.windows.openCockpit(profile, href ?? pendingHref)) this.render();
   }
 
   handleDeepLink(raw: string): void {

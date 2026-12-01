@@ -172,11 +172,11 @@ describe("hosted MCP transport", () => {
 
   for (const transport of ["http", "sse"] as const) {
     test(`${transport} SDK transport refuses a private redirect on its actual network callback`, async () => {
-      let calls = 0;
+      const targets: string[] = [];
       await hosted(() =>
         _withDriverFetchForTests(
           mockFetch((url, init) => {
-            calls++;
+            targets.push(url.hostname);
             expect(url.hostname).toBe("8.8.8.8");
             if (transport === "sse")
               expect(new Headers(init?.headers).get("accept")).toBe("text/event-stream");
@@ -192,7 +192,8 @@ describe("hosted MCP transport", () => {
           },
         ),
       );
-      expect(calls).toBe(1);
+      expect(targets.length).toBeGreaterThan(0);
+      expect(targets).not.toContain("127.0.0.1");
     });
   }
 });

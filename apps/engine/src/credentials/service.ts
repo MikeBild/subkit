@@ -31,6 +31,7 @@ import {
   type CredentialMode,
   credentialServesAuthType,
   type DecryptedCredential,
+  EnterpriseIdpCredentialValue,
 } from "./types.ts";
 
 export type { CredentialPlaintext } from "./credential-value.ts";
@@ -81,7 +82,12 @@ type CredentialWriteSource =
 
 async function connectorItemNameFor(
   tx: ScopedTx,
-  input: { tenant_id: string; connector_id: string; environment: "dev" | "prod"; mode: string },
+  input: {
+    tenant_id: string;
+    connector_id: string;
+    environment: "dev" | "prod";
+    mode: string;
+  },
 ): Promise<string> {
   const [connector] = await tx
     .select({ slug: connectors.slug })
@@ -109,7 +115,26 @@ export async function upsertCredential(
   input: UpsertCredentialInput,
   db: Executor,
 ): Promise<CredentialRow> {
-  const ownerPredicate = eq(vaultItems.connector_id, input.connector_id);
+  if (input.mode === "enterprise_idp") {
+    if (!input.actor_id || !isUuid(input.actor_id)) {
+      throw Object.assign(new Error("enterprise_idp credentials require an authenticated actor"), {
+        code: "enterprise_idp_actor_required",
+      });
+    }
+    const parsed = EnterpriseIdpCredentialValue.safeParse(input.value);
+    if (!parsed.success) {
+      throw Object.assign(new Error("enterprise_idp credential is invalid"), {
+        code: "enterprise_idp_credential_invalid",
+      });
+    }
+  }
+  const ownerPredicate =
+    input.mode === "enterprise_idp" && input.actor_id
+      ? and(
+          eq(vaultItems.connector_id, input.connector_id),
+          eq(vaultItems.owner_user_id, input.actor_id),
+        )
+      : eq(vaultItems.connector_id, input.connector_id);
   const row = await withTenantScope(db, input.tenant_id, async (tx) => {
     if (input.mode === "signed_jwt") {
       if (input.value.mode !== "signed_jwt") {
@@ -153,9 +178,12 @@ export async function upsertCredential(
       await validateSignedJwtPrivateKey(input.value.private_key, config.algorithm);
     }
     const isClientSlot = input.mode === "oauth2_client";
+    const isEnterpriseSlot = input.mode === "enterprise_idp";
     const slotPredicate = isClientSlot
       ? eq(vaultItems.mode, "oauth2_client")
-      : ne(vaultItems.mode, "oauth2_client");
+      : isEnterpriseSlot
+        ? eq(vaultItems.mode, "enterprise_idp")
+        : and(ne(vaultItems.mode, "oauth2_client"), ne(vaultItems.mode, "enterprise_idp"));
     const existing = await tx
       .select({
         id: vaultItems.id,
@@ -196,6 +224,9 @@ export async function upsertCredential(
           kind: "connector",
           name,
           connector_id: input.connector_id,
+          ...(input.mode === "enterprise_idp" && input.actor_id
+            ? { owner_user_id: input.actor_id }
+            : {}),
           environment: input.environment,
           mode: input.mode,
           ciphertext: Buffer.from(placeholder.ciphertext),
@@ -216,7 +247,11 @@ export async function upsertCredential(
     if (prior) {
       try {
         const previousPlain = decryptSecret(
-          { ciphertext: prior.ciphertext, iv: prior.iv, auth_tag: prior.auth_tag },
+          {
+            ciphertext: prior.ciphertext,
+            iv: prior.iv,
+            auth_tag: prior.auth_tag,
+          },
           aadFor(input.tenant_id, id),
         );
         const previousRefresh =
@@ -262,6 +297,9 @@ export async function upsertCredential(
       .update(vaultItems)
       .set({
         mode: input.mode,
+        ...(input.mode === "enterprise_idp" && input.actor_id
+          ? { owner_user_id: input.actor_id }
+          : {}),
         credential_generation: priorId ? sql`${vaultItems.credential_generation} + 1` : 1,
         verified_identity: input.verified_identity
           ? VerifiedProviderIdentitySchema.parse(input.verified_identity)
@@ -312,6 +350,11 @@ export async function upsertCredential(
     };
   });
   invalidateTenantState(input.tenant_id);
+
+  if (input.mode === "enterprise_idp" || input.mode === "oauth2_client") {
+    const { evictServer } = await import("../mcp/client/pool.ts");
+    evictServer(input.tenant_id, input.connector_id);
+  }
   return row;
 }
 
@@ -432,7 +475,10 @@ export async function rotateOAuth2Tokens(
         resource_type: "vault_item",
         resource_id: input.credential_id,
         result: "success",
-        metadata: { reason: "oauth2_refresh", authority_changed: authorityChanged },
+        metadata: {
+          reason: "oauth2_refresh",
+          authority_changed: authorityChanged,
+        },
       },
       tx,
     );
@@ -660,7 +706,13 @@ export async function describeCredentialForConnector(
 
 function headerNamesOf(
   tenant_id: string,
-  row: { id: string; mode: string; ciphertext: Uint8Array; iv: Uint8Array; auth_tag: Uint8Array },
+  row: {
+    id: string;
+    mode: string;
+    ciphertext: Uint8Array;
+    iv: Uint8Array;
+    auth_tag: Uint8Array;
+  },
 ): string[] {
   if (row.mode !== "header") return [];
   const plain = decryptSecret(row, aadFor(tenant_id, row.id));
@@ -852,120 +904,9 @@ export async function getOAuth2PrivateKeyCredential(
   };
 }
 
-export async function recordCredentialProviderIdentity(
-  input: {
-    tenant_id: string;
-    snapshot: CredentialUseSnapshot;
-    identity: VerifiedProviderIdentity | null;
-    request_source: import("../observability/service-metadata.ts").RequestSource;
-  },
-  db: Executor,
-): Promise<void> {
-  const credentialId = input.snapshot.credential_id;
-  const generation = input.snapshot.credential_generation;
-  if (!credentialId || generation === null) return;
-  const identity = input.identity ? VerifiedProviderIdentitySchema.parse(input.identity) : null;
-  await withTenantScope(db, input.tenant_id, async (tx) => {
-    const rows = await tx
-      .update(vaultItems)
-      .set({ verified_identity: identity })
-      .where(
-        and(
-          eq(vaultItems.tenant_id, input.tenant_id),
-          eq(vaultItems.id, credentialId),
-          eq(vaultItems.connector_id, input.snapshot.connector_id),
-          eq(vaultItems.environment, input.snapshot.environment),
-          eq(vaultItems.credential_generation, generation),
-          inArray(vaultItems.mode, ["oauth2_client", "oauth2_private_key"]),
-          sql`${vaultItems.verified_identity} IS DISTINCT FROM ${identity ? JSON.stringify(identity) : null}::jsonb`,
-        ),
-      )
-      .returning({ id: vaultItems.id });
-    const row = rows[0];
-    if (!row) return;
-    await auditAwait(
-      {
-        tenant_id: input.tenant_id,
-        actor_type: "system",
-        actor_id: null,
-        action: AuditAction.VAULT_ITEM_UPDATED,
-        resource_type: "vault_item",
-        resource_id: row.id,
-        result: "success",
-        metadata: { reason: "provider_identity_observed", request_source: input.request_source },
-      },
-      tx,
-    );
-  });
-}
-
-export async function credentialExists(
-  db: Executor,
-  tenant_id: string,
-  credential_id: string,
-): Promise<boolean> {
-  const rows = await withTenantScope(db, tenant_id, (tx) =>
-    tx
-      .select({ id: vaultItems.id })
-      .from(vaultItems)
-      .where(and(eq(vaultItems.tenant_id, tenant_id), eq(vaultItems.id, credential_id)))
-      .limit(1),
-  );
-  return rows.length > 0;
-}
-
-export async function findLiveCredential(
-  db: Executor,
-  tenant_id: string,
-  credential_id: string,
-): Promise<typeof vaultItems.$inferSelect | null> {
-  const [row] = await withTenantScope(db, tenant_id, (tx) =>
-    tx
-      .select()
-      .from(vaultItems)
-      .where(
-        and(
-          eq(vaultItems.tenant_id, tenant_id),
-          eq(vaultItems.id, credential_id),
-          isNull(vaultItems.deleted_at),
-        ),
-      )
-      .limit(1),
-  );
-  return row ?? null;
-}
-
-export async function deleteCredential(
-  tenant_id: string,
-  credential_id: string,
-  actor_input: string | Actor | null,
-  db: Executor,
-): Promise<boolean> {
-  const ok = await withTenantScope(db, tenant_id, async (tx) => {
-    const deleted = await tx
-      .delete(vaultItems)
-      .where(and(eq(vaultItems.tenant_id, tenant_id), eq(vaultItems.id, credential_id)))
-      .returning({ connector_id: vaultItems.connector_id });
-    if (deleted.length === 0) return false;
-    await emitCredentialChange(tx, tenant_id, deleted[0]?.connector_id);
-    await auditAwait(
-      {
-        tenant_id,
-        ...(typeof actor_input === "string"
-          ? resolveActor({ tenant_id, actor_id: actor_input })
-          : actor_input
-            ? auditActor(actor_input)
-            : resolveActor({ tenant_id, actor_id: null })),
-        action: AuditAction.VAULT_ITEM_DELETED,
-        resource_type: "vault_item",
-        resource_id: credential_id,
-        result: "success",
-        metadata: {},
-      },
-      tx,
-    );
-    return true;
-  });
-  if (ok) invalidateTenantState(tenant_id);
-  return ok;
-}
+export {
+  credentialExists,
+  deleteCredential,
+  findLiveCredential,
+  recordCredentialProviderIdentity,
+} from "./persistence/lifecycle.ts";

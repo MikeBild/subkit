@@ -75,6 +75,8 @@ interface ExecutionContext {
   own_connector_credentials?: boolean;
   persist_workflow_refs: boolean;
   workflow_deadline_ms?: number;
+  mcp_tasks_permitted?: () => Promise<boolean>;
+  mcp_task_mode?: "forbid";
   clock?: Clock;
   ids?: IdGen;
 }
@@ -281,7 +283,7 @@ export interface HeldRequest {
 }
 
 export interface StepResult {
-  status: "succeeded" | "failed" | "aborted" | "timed_out" | "skipped";
+  status: StepStatus;
   held?: true;
   held_request?: HeldRequest;
   output?: unknown;
@@ -312,6 +314,13 @@ export interface RunOptions {
   hold_writes?: boolean;
   sensitive_metadata_preview?: boolean;
   step_output_fixtures?: Record<string, unknown>;
+  step_summary_fixtures?: Record<
+    string,
+    Pick<
+      RunResult["steps"][number],
+      "status" | "duration_ms" | "retry_count" | "error" | "request_meta"
+    >
+  >;
   budget_resume?: Record<string, unknown>;
   crash_resume?: Record<string, unknown>;
   crash_claimed?: boolean;

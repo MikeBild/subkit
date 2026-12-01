@@ -1,5 +1,8 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import { attentionEntries } from "@shared/attention-entries.ts";
 import { type Locale, t } from "./i18n.ts";
+
+export { attentionEntries } from "@shared/attention-entries.ts";
 
 type ApiAttentionItem = components["schemas"]["AttentionItem"];
 type ApiAttentionAction = components["schemas"]["AttentionAction"];
@@ -16,6 +19,7 @@ export interface VaultFacts {
 }
 
 export type AttentionItem = Pick<ApiAttentionItem, "id" | "class" | "severity" | "kind"> & {
+  subject?: { kind: string; id: string } | null;
   subjectName: string | null;
   reason: string;
   since?: string | null;
@@ -78,7 +82,8 @@ function parseItem(raw: unknown): AttentionItem | null {
     if (!action || typeof action.verb !== "string" || typeof action.href !== "string") continue;
     actions.push({ verb: action.verb, href: action.href, primary: action.primary === true });
   }
-  const name = record(item.subject)?.name;
+  const subject = record(item.subject);
+  const name = subject?.name;
   return {
     id: item.id,
     class: CLASSES.has(String(item.class)) ? (item.class as AttentionClass) : "decide",
@@ -86,6 +91,10 @@ function parseItem(raw: unknown): AttentionItem | null {
       ? (item.severity as AttentionSeverity)
       : "notice",
     kind: typeof item.kind === "string" ? item.kind : "",
+    subject:
+      typeof subject?.kind === "string" && typeof subject.id === "string"
+        ? { kind: subject.kind, id: subject.id }
+        : null,
     subjectName: typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : null,
     reason: typeof item.reason === "string" ? item.reason : "",
     since: typeof item.since === "string" ? item.since : null,
@@ -105,7 +114,7 @@ export function parseAttention(json: unknown): AttentionItem[] | null {
     seen.add(item.id);
     items.push(item);
   }
-  return items;
+  return attentionEntries(items);
 }
 
 export function primaryAction(item: AttentionItem): AttentionAction | null {

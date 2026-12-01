@@ -60,7 +60,10 @@ export {
   taskRunApprovalRefusal,
   taskRunApprovalTrace,
 } from "../service/task-run-access.ts";
-export { isConversationTitleOpening, refreshConversationTitle } from "../title.ts";
+export {
+  isConversationTitleOpening,
+  refreshConversationTitle,
+} from "../title.ts";
 export {
   type ConversationTurnRelease,
   onConversationTurnReleased,

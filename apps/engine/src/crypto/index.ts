@@ -15,7 +15,12 @@ export {
 } from "./aes-gcm.ts";
 export { sha256OfFile } from "./file-digest.ts";
 export { initializeServerMasterKey, useExistingMasterKey } from "./master-key-file.ts";
-export { type CommandSpecForDigest, commandSpecDigest, sha256HexOfText } from "./text-digest.ts";
+export {
+  type CommandSpecForDigest,
+  canonicalJson,
+  commandSpecDigest,
+  sha256HexOfText,
+} from "./text-digest.ts";
 export {
   sha256HexOfBytes,
   type VaultAadSubject,

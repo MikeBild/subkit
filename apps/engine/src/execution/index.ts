@@ -20,7 +20,11 @@ export {
   type PreviewClassification,
 } from "./classify.ts";
 export * from "./control-service.ts";
-export { TERMINAL_EXECUTION_STATUSES } from "./core/status.ts";
+export {
+  type ExecutionStatus,
+  isTerminalExecutionStatus,
+  TERMINAL_EXECUTION_STATUSES,
+} from "./core/status.ts";
 export * from "./engine.ts";
 export { describeExecutionEvidence } from "./evidence.ts";
 export { executionVisibilityFilter, executionVisibleToPrincipal } from "./execution-owner.ts";
@@ -29,6 +33,8 @@ export * from "./jsonata-engine.ts";
 export * from "./list.ts";
 export { buildLoopChildScope, resolveForEachCollection } from "./loop-scope.ts";
 export * from "./outcome.ts";
+export { finishWaitingMcpSteps, settleExternalMcpStep } from "./persistence/external-mcp-step.ts";
+export * from "./persistence/external-mcp-task-input.ts";
 export {
   type ProductContext,
   type ProductHealth,
@@ -56,6 +62,7 @@ export {
   waitForTenantWorkDrain,
   withTenantWork,
 } from "./tenant-work.ts";
+export { WORKFLOW_TIMEOUT_DEFAULT_MS } from "./timeouts.ts";
 export {
   listTransactionalMailReceipts,
   TransactionalMailReceiptSchema,
@@ -67,6 +74,7 @@ export {
   type RunRefusal,
   runWorkflow,
 } from "./use-cases/run-workflow.ts";
+export { findVisibleExecution } from "./visible-reads.ts";
 export {
   captureWorkflowPermission,
   matchingWorkflowPermission,

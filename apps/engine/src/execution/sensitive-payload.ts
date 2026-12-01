@@ -111,6 +111,7 @@ const safeFailureCodes = new Set([
   "timed_out",
   "engine_stopped_during_write",
   "mcp_timeout_during_write",
+  "mcp_transport_during_write",
   "sandbox_memory",
   "sandbox_interrupt",
   "sandbox_timeout",
@@ -140,6 +141,8 @@ const SAFE_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   execution_authority_changed:
     "The run would do something its approval does not cover. Review what changed and approve it, then run again. Nothing was sent by this step.",
   skipped: "This step was skipped by the workflow's control flow or after an earlier step failed.",
+  mcp_transport_during_write:
+    "The connection failed while sending a change. Check the target before running the step again.",
   mcp_timeout_during_write:
     "A tool did not answer in time while it was sending a change. It may have reached the target; check there before you run it again.",
   engine_stopped_during_write:

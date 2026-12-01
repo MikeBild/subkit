@@ -21,6 +21,12 @@ describe("credentialServesAuthType", () => {
     expect(credentialServesAuthType("none", "oauth2")).toBe(false);
   });
 
+  test("an enterprise identity serves only enterprise-managed connectors", () => {
+    expect(credentialServesAuthType("enterprise_idp", "enterprise_idp")).toBe(true);
+    expect(credentialServesAuthType("bearer", "enterprise_idp")).toBe(false);
+    expect(credentialServesAuthType("enterprise_idp", "oauth2")).toBe(false);
+  });
+
   test("a minted token keeps serving the connector it was set up for", () => {
     expect(credentialServesAuthType("bearer", "token_mint")).toBe(true);
     expect(credentialServesAuthType("oauth2_private_key", "oauth2_private_key")).toBe(true);

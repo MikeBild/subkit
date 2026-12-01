@@ -104,6 +104,13 @@ for (const scenario of [
   { name: "missing shard results", shards: 7, result: "success", closes: false },
   { name: "failed shard execution", shards: 8, result: "failure", closes: false },
   { name: "cancelled shard execution", shards: 8, result: "cancelled", closes: false },
+  {
+    name: "failed artifact download",
+    shards: 8,
+    result: "success",
+    download: "failure",
+    closes: false,
+  },
   { name: "all eight successful shards", shards: 8, result: "success", closes: true },
 ]) {
   test(`nightly report handles ${scenario.name}`, () => {
@@ -127,6 +134,7 @@ for (const scenario of [
           GITHUB_REPOSITORY: "test/subkit",
           RUN_URL: "https://example.com/run",
           SUITE_RESULT: scenario.result,
+          DOWNLOAD_RESULT: scenario.download ?? "success",
         },
         encoding: "utf8",
       });

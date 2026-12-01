@@ -29,6 +29,7 @@ function makeSkill(n: number, bodyWords = 200): Skill {
     body: Array.from({ length: bodyWords }, (_, i) => `word${i}`).join(" "),
     examples: [],
     best_practices: [],
+    mcp_published: false,
     pitfalls: n === 1 ? ["never do the bad thing"] : [],
     doc_refs: [],
     gates_tools: [],

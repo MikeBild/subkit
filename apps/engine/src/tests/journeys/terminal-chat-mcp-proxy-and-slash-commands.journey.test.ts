@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { initialSessionState, type SkSessionState } from "@cli-core/index.ts";
-import { Server } from "@modelcontextprotocol/server";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import type { ResolvedProfile } from "../../../../subkit/src/config.ts";
 import { EngineClient } from "../../../../subkit/src/engine-client.ts";
+import { runMcpProxy } from "../../../../subkit/src/mcp-proxy.ts";
 import { handleSlash } from "../../../../subkit/src/repl/slash/handler.ts";
 import * as conversationsSvc from "../../conversations/service/index.ts";
 import { skills } from "../../db/schema/index.ts";
@@ -12,143 +13,11 @@ describe("the subkit terminal chat proxies MCP and answers slash commands", () =
   describe("the MCP stdio proxy", () => {
     let ctx: JourneyCtx;
 
-    class NoopTransport {
-      onmessage?: (msg: unknown) => void;
-      onclose?: () => void;
-      onerror?: (err: Error) => void;
-      async start(): Promise<void> {}
-      async send(_msg: unknown): Promise<void> {}
-      async close(): Promise<void> {
-        this.onclose?.();
-      }
-    }
-
-    async function buildServer(): Promise<{
-      server: Server;
-      listTools: () => Promise<unknown>;
-      callTool: (name: string, args: Record<string, unknown>) => Promise<unknown>;
-    }> {
-      const client = new EngineClient({
-        engine_url: ctx.baseUrl,
-        api_key: ctx.apiKey,
-        tenant: ctx.tenantId,
-        user_agent: "subkit-cli/0.0.1 (mcp-test)",
-      });
-
-      const server = new Server(
-        { name: "subkit-cli", version: "0.0.1" },
-        { capabilities: { tools: {} } },
-      );
-
-      server.setRequestHandler("tools/list", async () => ({
-        tools: [
-          { name: "sk.ping", description: "ping", inputSchema: { type: "object", properties: {} } },
-          {
-            name: "sk.conversation.create",
-            description: "create",
-            inputSchema: {
-              type: "object",
-              properties: {
-                initial_message: { type: "string" },
-                memory: { type: "string" },
-              },
-            },
-          },
-          {
-            name: "sk.conversation.append",
-            description: "append",
-            inputSchema: {
-              type: "object",
-              required: ["conversation_id", "message"],
-              properties: {
-                conversation_id: { type: "string" },
-                message: { type: "string" },
-              },
-            },
-          },
-          {
-            name: "sk.conversation.get",
-            description: "get",
-            inputSchema: {
-              type: "object",
-              required: ["conversation_id"],
-              properties: { conversation_id: { type: "string" } },
-            },
-          },
-          {
-            name: "sk.conversation.list",
-            description: "list",
-            inputSchema: { type: "object", properties: { limit: { type: "integer" } } },
-          },
-        ],
-      }));
-
-      server.setRequestHandler("tools/call", async (request) => {
-        const name = request.params.name;
-        const args = (request.params.arguments ?? {}) as Record<string, unknown>;
-        try {
-          if (name === "sk.ping") {
-            const [h, ready] = await Promise.all([client.health(), client.ready()]);
-            return {
-              content: [
-                {
-                  type: "text",
-                  text: `engine=${ctx.baseUrl} live=${h.status} ready=${ready.status}`,
-                },
-              ],
-            };
-          }
-          if (name === "sk.conversation.create") {
-            const created = await client.createConversation({
-              ...(typeof args.initial_message === "string"
-                ? { initial_message: args.initial_message }
-                : {}),
-              ...(typeof args.memory === "string" ? { memory: args.memory } : {}),
-            });
-            return { content: [{ type: "text", text: JSON.stringify(created) }] };
-          }
-          if (name === "sk.conversation.append") {
-            const out = await client.appendConversationMessage(String(args.conversation_id), {
-              message: String(args.message),
-            });
-            return { content: [{ type: "text", text: JSON.stringify(out) }] };
-          }
-          if (name === "sk.conversation.get") {
-            const detail = await client.getConversation(String(args.conversation_id));
-            return { content: [{ type: "text", text: JSON.stringify(detail) }] };
-          }
-          if (name === "sk.conversation.list") {
-            const res = await client.listConversations({ owner: "me", limit: 5 });
-            return { content: [{ type: "text", text: JSON.stringify(res) }] };
-          }
-          return { content: [{ type: "text", text: `unknown tool: ${name}` }], isError: true };
-        } catch (err) {
-          return {
-            content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }],
-            isError: true,
-          };
-        }
-      });
-
-      await server.connect(new NoopTransport() as never);
-
-      const handlers = (
-        server as unknown as {
-          _requestHandlers: Map<string, (req: unknown, extra: unknown) => Promise<unknown>>;
-        }
-      )._requestHandlers;
-      const listToolsHandler = handlers.get("tools/list");
-      const callToolHandler = handlers.get("tools/call");
-      if (!listToolsHandler || !callToolHandler) {
-        throw new Error("MCP handlers not registered");
-      }
-      return {
-        server,
-        listTools: async () => listToolsHandler({ method: "tools/list", params: {} }, {}),
-        callTool: async (name, args) =>
-          callToolHandler({ method: "tools/call", params: { name, arguments: args } }, {}),
-      };
-    }
+    let client: Client;
+    let server: Awaited<ReturnType<typeof runMcpProxy>>;
+    const listTools = () => client.listTools();
+    const callTool = (name: string, args: Record<string, unknown>) =>
+      client.callTool({ name, arguments: args });
 
     interface ToolResponse {
       content: Array<{ type: string; text?: string }>;
@@ -157,35 +26,48 @@ describe("the subkit terminal chat proxies MCP and answers slash commands", () =
 
     beforeAll(async () => {
       ctx = await createJourneyCtx("subkit-cli-13-mcp-stdio");
+      const [local, remote] = InMemoryTransport.createLinkedPair();
+      client = new Client({ name: "journey", version: "1.0.0" });
+      server = await runMcpProxy(
+        {
+          name: "journey",
+          engine_url: ctx.baseUrl,
+          api_key: ctx.apiKey,
+          active_tenant_id: ctx.tenantId,
+          persona_hint: "admin",
+        },
+        remote,
+      );
+      await client.connect(local);
     }, JOURNEY_HOOK_TIMEOUT);
 
     afterAll(async () => {
+      await client?.close();
+      await server?.close();
       await ctx.cleanup();
     }, JOURNEY_HOOK_TIMEOUT);
 
-    test("AC1: ListTools returns all 5 sk.* tools", async () => {
-      const { listTools } = await buildServer();
+    test("AC1: ListTools returns all five CLI tools", async () => {
       const out = (await listTools()) as { tools: Array<{ name: string; inputSchema: unknown }> };
       const names = out.tools.map((t) => t.name);
-      expect(names).toContain("sk.ping");
-      expect(names).toContain("sk.conversation.create");
-      expect(names).toContain("sk.conversation.append");
-      expect(names).toContain("sk.conversation.get");
-      expect(names).toContain("sk.conversation.list");
+      expect(names).toHaveLength(5);
+      expect(names).toContain("subkit_ping");
+      expect(names).toContain("subkit_conversation_create");
+      expect(names).toContain("subkit_conversation_append");
+      expect(names).toContain("subkit_conversation_get");
+      expect(names).toContain("subkit_conversation_list");
       for (const t of out.tools) expect(t.inputSchema).toBeDefined();
     });
 
-    test("AC2: sk.ping returns the engine URL + health status", async () => {
-      const { callTool } = await buildServer();
-      const out = (await callTool("sk.ping", {})) as ToolResponse;
+    test("AC2: subkit_ping returns the engine URL + health status", async () => {
+      const out = (await callTool("subkit_ping", {})) as ToolResponse;
       expect(out.isError).toBeFalsy();
       expect(out.content[0]?.text).toContain("engine=");
       expect(out.content[0]?.text).toContain(ctx.baseUrl);
     });
 
-    test("AC3: sk.conversation.create creates a conversation on the engine side", async () => {
-      const { callTool } = await buildServer();
-      const out = (await callTool("sk.conversation.create", {
+    test("AC3: subkit_conversation_create creates a conversation on the engine side", async () => {
+      const out = (await callTool("subkit_conversation_create", {
         initial_message: "list my workflows",
       })) as ToolResponse;
       expect(out.isError).toBeFalsy();
@@ -195,11 +77,10 @@ describe("the subkit terminal chat proxies MCP and answers slash commands", () =
       expect(parsed.conversation?.id).toBeDefined();
     });
 
-    test("AC4: sk.conversation.list returns conversations owned by me", async () => {
-      const { callTool } = await buildServer();
-      await callTool("sk.conversation.create", { initial_message: "first" });
-      await callTool("sk.conversation.create", { initial_message: "second" });
-      const out = (await callTool("sk.conversation.list", { limit: 5 })) as ToolResponse;
+    test("AC4: subkit_conversation_list returns conversations owned by me", async () => {
+      await callTool("subkit_conversation_create", { initial_message: "first" });
+      await callTool("subkit_conversation_create", { initial_message: "second" });
+      const out = (await callTool("subkit_conversation_list", { limit: 5 })) as ToolResponse;
       expect(out.isError).toBeFalsy();
       const parsed = JSON.parse(out.content[0]?.text ?? "{}") as {
         items?: Array<{ owner_id?: string | null }>;

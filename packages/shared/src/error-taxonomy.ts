@@ -82,6 +82,7 @@ export const ERROR_CODES = {
   graphql_throttle: entry("rate_limited", "wait"),
   placeholder_unresolved: entry("placeholder_unresolved", "patch"),
   engine_stopped_during_write: entry("aborted", null),
+  mcp_transport_during_write: entry("connector_unavailable", null),
   mcp_timeout_during_write: entry("timeout", null),
 } as const satisfies Record<string, ErrorClass>;
 

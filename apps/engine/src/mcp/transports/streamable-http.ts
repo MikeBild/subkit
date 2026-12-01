@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { OpenAPIHono } from "@hono/zod-openapi";
+import { VERSION } from "@cli-core/version.ts";
+import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   createMcpHandler,
   WebStandardStreamableHTTPServerTransport,
@@ -67,6 +68,45 @@ function isEventStream(response: Response): boolean {
 export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
   const { sessions, startSweeper, stopSweeper, evictOverflow, hasAdmissionRoom, retain, release } =
     createSessionLeaseManager();
+
+  const serverCard = createRoute({
+    method: "get",
+    path: "/mcp/server-card",
+    summary: "Read the public MCP server card",
+    security: [],
+    responses: {
+      200: {
+        description: "Public server identity and configured remote endpoint",
+        content: {
+          "application/json": {
+            schema: z.object({
+              $schema: z.url(),
+              name: z.string(),
+              title: z.string(),
+              description: z.string(),
+              version: z.string(),
+              remotes: z
+                .array(z.object({ type: z.literal("streamable-http"), url: z.url() }))
+                .optional(),
+            }),
+          },
+        },
+      },
+    },
+  });
+  app.openapi(serverCard, (c) => {
+    const base = getConfig().server.public_base_url;
+    return c.json({
+      $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+      name: "dev.mikebild.subkit/engine",
+      title: "SubKit",
+      description: "Design, review and run approved workflows in your SubKit workspace.",
+      version: VERSION,
+      ...(base
+        ? { remotes: [{ type: "streamable-http" as const, url: `${base.replace(/\/$/, "")}/mcp` }] }
+        : {}),
+    });
+  });
 
   app.all("/mcp", async (c) => {
     const requestStartedAt = now();
@@ -160,7 +200,8 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
 
     if (protocolVersion === "2026-07-28") {
       const modern = createMcpHandler(
-        async () => await createMcpServer({ db, principal, transport: "http" }),
+        async () =>
+          await createMcpServer({ db, principal, transport: "http", protocol: "2026-07-28" }),
         {
           legacy: "reject",
           responseMode: "auto",

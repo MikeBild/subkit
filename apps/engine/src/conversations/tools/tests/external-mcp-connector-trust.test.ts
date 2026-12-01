@@ -7,6 +7,7 @@ import {
   auditLog,
   connectors,
   conversations,
+  conversationToolCalls,
   externalApprovalPolicies,
   users,
 } from "../../../db/schema/index.ts";
@@ -150,6 +151,41 @@ async function palette() {
 }
 
 describe("external MCP tool — operator trust", () => {
+  test("an unexpected remote task is recorded without reporting success or repeating the call", async () => {
+    const original = fakeClient.callTool;
+    let calls = 0;
+    fakeClient.callTool = async () => {
+      calls += 1;
+      return { resultType: "task", taskId: "chat-task", status: "working" };
+    };
+    try {
+      const run = await palette();
+      const result = await run("mcp_examplemcp__search_items")({ q: "pending" });
+      const expected = {
+        ok: false,
+        error_code: "unexpected_mcp_task",
+        remote_task_id: "chat-task",
+        remote_task_status: "working",
+      };
+      expect(result.data).toMatchObject(expected);
+      const persisted = await ctx.db
+        .select()
+        .from(conversationToolCalls)
+        .where(
+          and(
+            eq(conversationToolCalls.tenant_id, tenant_id),
+            eq(conversationToolCalls.conversation_id, conversation_id),
+          ),
+        );
+      expect(persisted).toContainEqual(
+        expect.objectContaining({ outcome: "error", output: expect.objectContaining(expected) }),
+      );
+      expect(calls).toBe(1);
+    } finally {
+      fakeClient.callTool = original;
+    }
+  });
+
   test("a listed tool runs without the pause and its audit row names the rule", async () => {
     const before = remoteCallToolCalls;
     const run = await palette();

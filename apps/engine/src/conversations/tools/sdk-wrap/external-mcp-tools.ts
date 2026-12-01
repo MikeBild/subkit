@@ -725,6 +725,7 @@ async function executeExternalMcpTool(
         connector_slug,
         call: resolved.call,
         requestSource: "chat",
+        task_mode: "forbid",
         ...(verify ? { before_call: verify } : {}),
         ...(gateRule ? { gate_rule: gateRule } : {}),
         ...(p.abortSignal ? { signal: p.abortSignal } : {}),
@@ -742,17 +743,28 @@ async function executeExternalMcpTool(
       }),
   );
 
+  const succeeded = invoked.ok && !invoked.task;
   const fullPayload: Record<string, unknown> = {
-    ok: invoked.ok,
-    status: invoked.ok ? "succeeded" : "failed",
+    ok: succeeded,
+    status: succeeded ? "succeeded" : "failed",
+    connector_id,
     connector_slug,
     remote_tool: spec.target,
     content: invoked.content,
+    ...(invoked.task
+      ? {
+          error_code: "unexpected_mcp_task",
+          error:
+            "The connector accepted the call as a task. Check its status on the connector before taking further action. Do not repeat this call.",
+          remote_task_id: invoked.task.task_id,
+          remote_task_status: invoked.task.status,
+        }
+      : {}),
     ...(invoked.structured_content !== undefined
       ? { structured_content: invoked.structured_content }
       : {}),
   };
-  await updateToolCallOutput(db, toolCallId, fullPayload, invoked.ok ? "ok" : "error");
+  await updateToolCallOutput(db, toolCallId, fullPayload, succeeded ? "ok" : "error");
   await appendMessage(db, ctx.tenant_id, ctx.conversation_id, "tool", {
     tool: name,
     output: fullPayload,
@@ -777,8 +789,8 @@ async function executeExternalMcpTool(
   recordConversationToolCall({
     category: "tenant_write",
     tool: name,
-    outcome: invoked.ok ? "ok" : "error",
+    outcome: succeeded ? "ok" : "error",
     duration_ms: Date.now() - startedAt,
   });
-  return { ok: invoked.ok, data: modelOutput };
+  return { ok: succeeded, data: modelOutput };
 }

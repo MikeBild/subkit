@@ -1,3 +1,4 @@
+export { runRecordLinks, runStepTally } from "./model/record-links";
 export {
   payloadEvidence,
   runDisplayState,

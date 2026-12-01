@@ -18,6 +18,7 @@ export interface RemoteToolDescriptor {
   title?: string;
   annotations?: RemoteToolAnnotations;
   outputSchema?: Record<string, unknown>;
+  app_resource_uri?: string;
 }
 
 const AnnotationsSchema = z
@@ -31,6 +32,16 @@ const AnnotationsSchema = z
   .optional();
 
 const JsonObjectSchema = z.record(z.string(), z.unknown());
+const UiMetaSchema = z
+  .object({
+    ui: z.object({ resourceUri: z.string().regex(/^ui:\/\//) }).optional(),
+    "ui/resourceUri": z
+      .string()
+      .regex(/^ui:\/\//)
+      .optional(),
+  })
+  .passthrough()
+  .optional();
 
 const RemoteToolWireSchema = z.object({
   name: z.string().min(1),
@@ -39,6 +50,7 @@ const RemoteToolWireSchema = z.object({
   inputSchema: JsonObjectSchema,
   outputSchema: JsonObjectSchema.optional(),
   annotations: AnnotationsSchema,
+  _meta: UiMetaSchema,
 });
 
 interface ParsedRemoteManifest {
@@ -55,10 +67,16 @@ export function parseRemoteManifest(raw: readonly unknown[]): ParsedRemoteManife
     const parsed = RemoteToolWireSchema.safeParse(entry);
     if (!parsed.success) {
       const name = (entry as { name?: unknown } | null)?.name;
-      rejected.push({ name: typeof name === "string" ? name : "<unnamed>", reason: "malformed" });
+      rejected.push({
+        name: typeof name === "string" ? name : "<unnamed>",
+        reason: "malformed",
+      });
       continue;
     }
     const t = parsed.data;
+    const nested = t._meta?.ui?.resourceUri;
+    const legacy = t._meta?.["ui/resourceUri"];
+    const app_resource_uri = nested && legacy && nested !== legacy ? undefined : (nested ?? legacy);
     if (seen.has(t.name)) {
       rejected.push({ name: t.name, reason: "duplicate_name" });
       continue;
@@ -71,6 +89,7 @@ export function parseRemoteManifest(raw: readonly unknown[]): ParsedRemoteManife
       ...(t.title !== undefined ? { title: t.title } : {}),
       ...(t.outputSchema !== undefined ? { outputSchema: t.outputSchema } : {}),
       ...(t.annotations !== undefined ? { annotations: t.annotations } : {}),
+      ...(app_resource_uri ? { app_resource_uri } : {}),
     });
   }
   return { tools, rejected };
@@ -159,6 +178,7 @@ function manifestHashProjection(tools: readonly RemoteToolDescriptor[]): unknown
     inputSchema: t.inputSchema,
     outputSchema: t.outputSchema ?? null,
     annotations: t.annotations ?? null,
+    app_resource_uri: t.app_resource_uri ?? null,
   }));
 }
 

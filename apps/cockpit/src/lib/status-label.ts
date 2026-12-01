@@ -16,6 +16,7 @@ const STATUS_KEYS: Partial<Record<string, TranslationKey>> = {
   cancelled: "status.cancelled",
   aborted: "status.aborted",
   timed_out: "status.timedOut",
+  waiting_for_mcp_task: "status.waitingForMcpTask",
   waiting_for_device: "status.waitingForDevice",
   uncertain: "status.uncertain",
   approved: "status.approved",

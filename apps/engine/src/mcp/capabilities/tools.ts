@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { ElicitResultSchema as McpElicitResultSchema } from "@modelcontextprotocol/core/internal";
+
 import type { Server, ServerContext } from "@modelcontextprotocol/server";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
@@ -15,9 +16,11 @@ import {
   createRunWorkflow,
   principalExecutionEnvironment,
 } from "../../execution/use-cases/run-workflow.ts";
+import { createInlineFile } from "../../files/index.ts";
 import { logger } from "../../logging/index.ts";
 import { globalEmitter } from "../../pubsub/emitter.ts";
 import type { EventEnvelope } from "../../pubsub/types.ts";
+import { can } from "../../rbac/index.ts";
 import {
   CONVERSATION_TOOL_MCP_UNAVAILABLE_REASON,
   getUnifiedRegistry,
@@ -25,7 +28,13 @@ import {
 } from "../../tools/index.ts";
 import type { ToolInvocation } from "../../tools/types.ts";
 import { callToolViaDispatcher } from "../adapter.ts";
+import {
+  executionApp,
+  executionAppAvailable,
+  supportsExecutionApp,
+} from "../adapters/execution-app.ts";
 import { toMcpErrorText } from "../error-adapter.ts";
+import { MCP_FILES_EXTENSION, parseInlineCsvInput } from "../files/csv-pilot.ts";
 import {
   AUTHORING_SCOPE_REQUIRED,
   authoringScopeRequiredMessage,
@@ -57,11 +66,22 @@ const WF_INLINE_TIMEOUT_MS = 50_000;
 const TOOLS_CALL_DEADLINE_MS = 30_000;
 const TOOL_LIST_CHANGED_DEBOUNCE_MS = 250;
 
+function requestCapabilities(context: ServerContext | undefined) {
+  const envelope = context?.mcpReq?.envelope as
+    | Record<string, { extensions?: Record<string, unknown> }>
+    | undefined;
+  return envelope?.["io.modelcontextprotocol/clientCapabilities"];
+}
+function requestExtensions(context: ServerContext | undefined) {
+  return requestCapabilities(context)?.extensions;
+}
+
 interface RegisterToolsParams {
   server: Server;
   db: Db;
   principal: ResolvedPrincipal;
   transport: "http" | "stdio";
+  protocol?: "legacy" | "2026-07-28" | undefined;
 }
 
 function asLegacyTaskCallResult(value: unknown): CallToolResult {
@@ -112,7 +132,7 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
     readOnly = getConfig().mcp.read_only;
   } catch {}
 
-  server.setRequestHandler("tools/list", async (request) => {
+  server.setRequestHandler("tools/list", async (request, extra: ServerContext) => {
     const mode = resolveMcpMode(principal);
     const clientCaps = server.getClientCapabilities();
     const clientInfo = server.getClientVersion();
@@ -136,6 +156,42 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
       limit: DEFAULT_PALETTE_LIMIT,
     });
     const tools = assembleCatalog({ principal, readOnly, mode, fullPalette });
+    const caps = requestCapabilities(extra) ?? clientCaps;
+    if (supportsExecutionApp(caps as typeof clientCaps) && (await executionAppAvailable())) {
+      const detail = tools.find((tool) => tool.name === "get_execution");
+      if (detail) detail._meta = { ...detail._meta, ui: { resourceUri: executionApp.uri } };
+    }
+
+    const fileWrite = await can(db, {
+      tenant_id: principal.tenant_id,
+      principal,
+      permission: "file:write",
+      quiet: true,
+    });
+    if (
+      p.protocol === "2026-07-28" &&
+      requestExtensions(extra)?.[MCP_FILES_EXTENSION] !== undefined &&
+      modeFlags(mode, readOnly).showTenantWrites &&
+      fileWrite.allow
+    ) {
+      tools.push({
+        name: "ingest_csv_file",
+        description: "Experimental: store one inline CSV file in this workspace.",
+        inputSchema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["file"],
+          properties: {
+            file: {
+              type: "object",
+              "x-mcp-file": { mimeTypes: ["text/csv"] },
+              description:
+                "An inline CSV FileInput supplied through io.modelcontextprotocol/files.",
+            },
+          },
+        },
+      });
+    }
     const catalogFingerprint = createHash("sha256")
       .update(
         tools
@@ -181,6 +237,50 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
   server.setRequestHandler("tools/call", async (request, extra: ServerContext) => {
     const name = request.params.name;
     const args = request.params.arguments ?? {};
+    if (name === "ingest_csv_file") {
+      const mcpModeForFiles = resolveMcpMode(principal);
+      const allowed = await can(db, {
+        tenant_id: principal.tenant_id,
+        principal,
+        permission: "file:write",
+      });
+      if (
+        p.protocol !== "2026-07-28" ||
+        requestExtensions(extra)?.[MCP_FILES_EXTENSION] === undefined ||
+        !modeFlags(mcpModeForFiles, readOnly).showTenantWrites ||
+        !allowed.allow
+      ) {
+        return { isError: true, content: [{ type: "text", text: "files_pilot_not_enabled" }] };
+      }
+      try {
+        const parsed = parseInlineCsvInput((args as Record<string, unknown>).file);
+        const saved = await createInlineFile(
+          db,
+          { principal, request_source: "mcp" },
+          {
+            filename: parsed.name,
+            content_type: "text/csv",
+            bytes: parsed.bytes,
+            started_at: Date.now(),
+          },
+        );
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({ file_id: saved.row.id, created: saved.created }),
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: error instanceof Error ? error.message : "csv_ingest_failed" },
+          ],
+        };
+      }
+    }
     const progressToken = request.params._meta?.progressToken;
     const envMeta = (request.params._meta as { environment?: unknown } | undefined)?.environment;
     let requestedEnvironment: "dev" | "prod" | undefined;
@@ -298,8 +398,11 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
         (request.params._meta as { sk_playground?: unknown } | undefined)?.sk_playground === true;
       const taskParamPresent = request.params.task !== undefined;
       const clientCapabilities = server.getClientCapabilities();
+      const modernTaskCapable =
+        p.protocol === "2026-07-28" &&
+        requestExtensions(extra)?.["io.modelcontextprotocol/tasks"] !== undefined;
       const clientTasksCapable = clientCapabilities?.tasks !== undefined;
-      const taskAugmented = taskParamPresent && clientTasksCapable;
+      const taskAugmented = modernTaskCapable || (taskParamPresent && clientTasksCapable);
       const elicitationCapabilities = clientCapabilities?.elicitation;
       const formElicitationCapable =
         elicitationCapabilities !== undefined &&
@@ -364,6 +467,14 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
         task_augmented: taskAugmented,
       });
       if (result.createTaskResult) {
+        if (p.protocol === "2026-07-28") {
+          return {
+            resultType: "task",
+            ...result.createTaskResult.task,
+            ttlMs: result.createTaskResult.task.ttl,
+            pollIntervalMs: result.createTaskResult.task.pollInterval,
+          } as unknown as CallToolResult;
+        }
         return asLegacyTaskCallResult(result.createTaskResult);
       }
       return {

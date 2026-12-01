@@ -41,6 +41,7 @@ const MCP_AUTH_KIND_BY_TYPE: Readonly<
       | "oauth2"
       | "oauth2_client_credentials"
       | "oauth2_private_key_jwt"
+      | "enterprise_managed"
     >
   >
 > = {
@@ -146,7 +147,12 @@ export function validateMcpAuthConsistency(
   if (!expected) return [];
   const block = config?.mcp;
   if (!block || typeof block !== "object" || Array.isArray(block)) {
-    return [{ path: "config.mcp", message: "config.mcp is required for an mcp connector" }];
+    return [
+      {
+        path: "config.mcp",
+        message: "config.mcp is required for an mcp connector",
+      },
+    ];
   }
   const auth = (block as Record<string, unknown>).auth;
   if (!auth || typeof auth !== "object" || Array.isArray(auth)) {
@@ -158,6 +164,7 @@ export function validateMcpAuthConsistency(
     ];
   }
   const actual = (auth as Record<string, unknown>).kind;
+  if (actual === "enterprise_managed") return [];
   return actual === expected
     ? []
     : [

@@ -312,6 +312,7 @@ export const SkillSchema = z
     tags: z.array(z.string().min(1)).default([]),
     applies_to: SkillAppliesToSchema.default("both"),
     audience: SkillGuidanceAudienceSchema.default([]),
+    mcp_published: z.boolean().default(false),
     rules: z
       .array(SkillRuleSchema)
       .default([])
@@ -355,6 +356,7 @@ export const CreateSkillSchema = z
     tags: z.array(z.string().min(1)).optional(),
     applies_to: SkillAppliesToSchema.optional(),
     audience: SkillGuidanceAudienceSchema.optional(),
+    mcp_published: z.boolean().optional(),
     status: SkillLifecycleSchema.optional(),
     source: SkillSourceSchema.optional(),
   })
@@ -382,6 +384,7 @@ export const UpdateSkillSchema = z
     tags: z.array(z.string().min(1)).optional(),
     applies_to: SkillAppliesToSchema.optional(),
     audience: SkillGuidanceAudienceSchema.optional(),
+    mcp_published: z.boolean().optional(),
     status: SkillLifecycleSchema.optional(),
   })
   .refine(descriptionAcceptanceValid, {

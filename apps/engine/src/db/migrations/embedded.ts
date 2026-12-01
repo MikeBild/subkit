@@ -57,6 +57,12 @@ import sql0036HostedCapabilityTestFlow from "./0036_hosted_capability_test_flow.
 import sql0037ExternalApprovalPolicy from "./0037_external_approval_policy.sql" with { type: "text" };
 import sql0038McpOauthDiscoveryState from "./0038_mcp_oauth_discovery_state.sql" with { type: "text" };
 import sql0039SkillAuthoring from "./0039_skill_authoring.sql" with { type: "text" };
+import sql0040McpSkillPublication from "./0040_mcp_skill_publication.sql" with { type: "text" };
+import sql0041ExternalMcpSkillImports from "./0041_external_mcp_skill_imports.sql" with { type: "text" };
+import sql0042ExternalMcpTasks from "./0042_external_mcp_tasks.sql" with { type: "text" };
+import sql0043ExternalMcpEvents from "./0043_external_mcp_events.sql" with { type: "text" };
+import sql0044EnterpriseIdpCredential from "./0044_enterprise_idp_credential.sql" with { type: "text" };
+import sql0045ExternalMcpTaskWait from "./0045_external_mcp_task_wait.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -121,6 +127,12 @@ const SQL_BY_TAG: Record<string, string> = {
   "0037_external_approval_policy": sql0037ExternalApprovalPolicy,
   "0038_mcp_oauth_discovery_state": sql0038McpOauthDiscoveryState,
   "0039_skill_authoring": sql0039SkillAuthoring,
+  "0040_mcp_skill_publication": sql0040McpSkillPublication,
+  "0041_external_mcp_skill_imports": sql0041ExternalMcpSkillImports,
+  "0042_external_mcp_tasks": sql0042ExternalMcpTasks,
+  "0043_external_mcp_events": sql0043ExternalMcpEvents,
+  "0044_enterprise_idp_credential": sql0044EnterpriseIdpCredential,
+  "0045_external_mcp_task_wait": sql0045ExternalMcpTaskWait,
 };
 
 const journal = journalMeta as unknown as Journal;

@@ -13,12 +13,12 @@ const timedOut = (effect: "read" | "write"): McpInvokeResult => ({
   tool_name: "acme__create_invoice",
 });
 
-function run(effect: "read" | "write") {
+function run(effect: "read" | "write", failure: McpInvokeResult["failure"] = "timeout") {
   let attempts = 0;
   const outcome = runMcpWithRetry({
     attempt: async () => {
       attempts++;
-      return timedOut(effect);
+      return { ...timedOut(effect), failure };
     },
     step: { max_retries: 2, retry_backoff_ms: 0 },
     signal: new AbortController().signal,
@@ -48,4 +48,14 @@ describe("a timed-out MCP call", () => {
     expect(attempts).toBe(3);
     expect(result.error?.code).toBe("mcp_unavailable");
   });
+});
+
+test("a broken connection after dispatch stops write retries", async () => {
+  const { attempts, result } = await run("write", "transport");
+  expect(attempts).toBe(1);
+  expect(result.error?.code).toBe("mcp_transport_during_write");
+});
+
+test("connection setup failures before dispatch remain retryable for writes", async () => {
+  expect((await run("write", "not_connected")).attempts).toBe(3);
 });

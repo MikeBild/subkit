@@ -27,7 +27,18 @@ export function findComments(file: string, text: string): CommentHit[] {
     ts.forEachChild(node, collect);
   };
   collect(sf);
-  const insideJsxText = (pos: number) => jsxText.some(([start, end]) => pos >= start && pos < end);
+  const insideJsxText = (pos: number) => {
+    let low = 0;
+    let high = jsxText.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >>> 1;
+      const [start, end] = jsxText[mid]!;
+      if (pos < start) high = mid - 1;
+      else if (pos >= end) low = mid + 1;
+      else return true;
+    }
+    return false;
+  };
   const hits = new Map<number, CommentHit>();
   const kept = new Set<number>();
   const visit = (pos: number) => {

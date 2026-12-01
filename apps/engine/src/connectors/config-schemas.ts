@@ -42,6 +42,28 @@ const DeviceConnectorConfigSchema = z.object({ device_id: z.string().uuid() }).s
 
 const STDIO_ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+const McpAppsConfigSchema = z
+  .object({
+    enabled: z.literal(true),
+    bindings: z
+      .array(
+        z
+          .object({
+            tool: z.string().min(1).max(256),
+            resource_uri: z.string().regex(/^ui:\/\/[A-Za-z0-9._~!$&'()*+,;=:@/%?-]+$/),
+            sha256: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(64)
+      .refine(
+        (bindings) => new Set(bindings.map((binding) => binding.tool)).size === bindings.length,
+        "each external MCP App tool may have only one resource binding",
+      ),
+  })
+  .strict();
+
 const STDIO_ONLY_FIELDS = [
   "command",
   "args",
@@ -65,6 +87,9 @@ export const McpConnectorConfigSchema = z
         transport: z.enum(["http", "sse", "stdio"]).default("http"),
         auth: McpAuthConfigSchema.optional(),
         remote_tool_call_timeout_ms: z.number().int().min(1_000).max(300_000).optional(),
+
+        files_pilot: z.boolean().optional(),
+        apps: McpAppsConfigSchema.optional(),
         tools_without_confirmation: z.array(z.string().min(1).max(256)).max(512).optional(),
         tls: z
           .object({
@@ -243,7 +268,12 @@ export function validateMcpAuthConsistency(
   if (!expected) return [];
   const block = config?.mcp;
   if (!block || typeof block !== "object" || Array.isArray(block)) {
-    return [{ path: "config.mcp", message: "config.mcp is required for an mcp connector" }];
+    return [
+      {
+        path: "config.mcp",
+        message: "config.mcp is required for an mcp connector",
+      },
+    ];
   }
   const auth = (block as Record<string, unknown>).auth;
   if (!auth || typeof auth !== "object" || Array.isArray(auth)) {
@@ -255,6 +285,7 @@ export function validateMcpAuthConsistency(
     ];
   }
   const actual = (auth as Record<string, unknown>).kind;
+  if (actual === "enterprise_managed") return [];
   return actual === expected
     ? []
     : [

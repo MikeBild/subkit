@@ -21,8 +21,13 @@ export class LlmBudgetExceededError extends Error {
 }
 
 export class RunLlmBudget {
-  private running = 0;
-  constructor(readonly cap: number | null) {}
+  private running: number;
+  constructor(
+    readonly cap: number | null,
+    initial_total_tokens = 0,
+  ) {
+    this.running = Math.max(0, initial_total_tokens);
+  }
 
   get total(): number {
     return this.running;

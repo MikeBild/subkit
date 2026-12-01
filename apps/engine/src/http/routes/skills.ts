@@ -4,6 +4,7 @@ import {
   archiveSkillOperation,
   createSkillOperation,
   deleteSkillOperation,
+  discoverMcpSkillsOperation,
   exportSkillPackage,
   fetchSkillResource,
   getSkillHistoryEntryOperation,
@@ -26,6 +27,7 @@ export function registerSkillRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, listSkillsOperation);
   toHonoRoute(app, createSkillOperation);
   toHonoRoute(app, importSkillPackage);
+  toHonoRoute(app, discoverMcpSkillsOperation);
   toHonoRoute(app, exportSkillPackage);
   toHonoRoute(app, listSkillResources);
   toHonoRoute(app, fetchSkillResource);

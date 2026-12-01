@@ -1,6 +1,7 @@
 const ABORTABLE_EXECUTION_STATUSES: ReadonlySet<string> = new Set([
   "queued",
   "waiting_for_device",
+  "waiting_for_mcp_task",
   "running",
   "uncertain",
 ]);

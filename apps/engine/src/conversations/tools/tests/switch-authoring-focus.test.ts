@@ -33,8 +33,10 @@ function stubCtx(draft: DraftDocument): ToolContext & { current: () => DraftDocu
     actor_id: null,
     connector_id: null,
     workflow_id: null,
-    // biome-ignore lint/suspicious/noExplicitAny: skills catalog stub
-    engineClient: { skills: { list: async () => [] } } as any,
+    engineClient: {
+      context: { actor_id: null, actor_type: "system" },
+      skills: { resolveActive: async () => null, searchEntries: async () => [] },
+    } as unknown as ToolContext["engineClient"],
     getDraft: () => live,
     setDraft: async (next) => {
       live = next;

@@ -14037,6 +14037,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/executions/{id}/mcp-task-inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pending external MCP task questions */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalMcpTaskInputsResponse"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/executions/{id}/result": {
         parameters: {
             query?: never;
@@ -14234,6 +14281,67 @@ export interface paths {
                     };
                 };
                 /** @description The run or the step is not uncertain */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/mcp-task-inputs/{external_task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a pending external MCP task question */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    external_task_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ExternalMcpTaskInputBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalMcpTaskInputResponse"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The question is no longer pending */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -15584,6 +15692,148 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/event-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List MCP event bindings */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                connector_id: string;
+                                /** Format: uuid */
+                                workflow_id: string;
+                                event_name: string;
+                                arguments: {
+                                    [key: string]: unknown;
+                                };
+                                cursor: string | null;
+                                active: string;
+                                /** Format: date-time */
+                                created_at: string | null;
+                                /** Format: date-time */
+                                updated_at: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Subscribe an MCP event to a workflow */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        connector_id: string;
+                        /** Format: uuid */
+                        workflow_id: string;
+                        event_name: string;
+                        /** @default {} */
+                        arguments?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            connector_id: string;
+                            /** Format: uuid */
+                            workflow_id: string;
+                            event_name: string;
+                            arguments: {
+                                [key: string]: unknown;
+                            };
+                            cursor: string | null;
+                            active: string;
+                            /** Format: date-time */
+                            created_at: string | null;
+                            /** Format: date-time */
+                            updated_at: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/event-bindings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an MCP event binding */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -18263,6 +18513,54 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/discover-mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discover a connector's verified MCP Skills as drafts */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        connector_id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            imported: number;
+                            updated: number;
+                            unchanged: number;
+                            draft_ids: string[];
+                        };
                     };
                 };
             };
@@ -24497,6 +24795,108 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/mcp-apps/{tool_call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load the explicitly bound external MCP App for a successful chat tool call */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    tool_call_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConversationMcpAppResource"];
+                    };
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing conversation or connector permission */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No bound app resource */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Resource too large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Invalid resource */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Resource fetch failed */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -31591,6 +31991,55 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/server-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the public MCP server card */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Public server identity and configured remote endpoint */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            $schema: string;
+                            name: string;
+                            title: string;
+                            description: string;
+                            version: string;
+                            remotes?: {
+                                /** @enum {string} */
+                                type: "streamable-http";
+                                /** Format: uri */
+                                url: string;
+                            }[];
+                        };
                     };
                 };
             };
@@ -38898,6 +39347,18 @@ export interface components {
             started_at: string | null;
             finished_at: string | null;
         };
+        ExternalMcpTaskInputsResponse: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                step_key: string;
+                input_requests: {
+                    id: string;
+                    revision: string;
+                    request?: unknown;
+                }[];
+            }[];
+        };
         ExecutionCost: {
             llm: {
                 calls: number;
@@ -38955,6 +39416,15 @@ export interface components {
              * @enum {string}
              */
             outcome: "arrived" | "not_arrived";
+        };
+        ExternalMcpTaskInputResponse: {
+            /** @enum {string} */
+            status: "accepted";
+        };
+        ExternalMcpTaskInputBody: {
+            input_request_id: string;
+            input_request_revision: string;
+            input?: unknown;
         };
         ExecutionSignalResponse: {
             /** Format: uuid */
@@ -39742,7 +40212,7 @@ export interface components {
             /** @enum {string} */
             environment: "dev" | "prod";
             /** @enum {string} */
-            auth_type: "none" | "header" | "query" | "bearer" | "basic" | "oauth2" | "aws_sigv4" | "token_mint" | "oauth2_client" | "oauth2_private_key" | "signed_jwt";
+            auth_type: "none" | "header" | "query" | "bearer" | "basic" | "oauth2" | "aws_sigv4" | "token_mint" | "oauth2_client" | "oauth2_private_key" | "signed_jwt" | "enterprise_idp";
             base_url: string | null;
             dsn: string | null;
             config: {
@@ -39821,7 +40291,7 @@ export interface components {
         /** @description Credential to sign the probe with. Used for this request only and never stored. Required when the definition sets an auth_type other than 'none'. */
         CredentialBody: {
             /** @enum {string} */
-            mode: "none" | "header" | "query" | "bearer" | "basic" | "aws_sigv4" | "signed_jwt" | "connection";
+            mode: "none" | "header" | "query" | "bearer" | "basic" | "aws_sigv4" | "signed_jwt" | "enterprise_idp" | "connection";
             /** Format: uuid */
             connection_id?: string;
             headers?: {
@@ -39838,6 +40308,13 @@ export interface components {
             session_token?: string;
             /** @description PKCS#8 PEM private key for signed_jwt. Secret; never returned. */
             private_key?: string;
+            /** Format: uri */
+            issuer?: string;
+            id_token?: string;
+            /** Format: date-time */
+            expires_at?: string;
+            client_id?: string;
+            client_secret?: string;
         };
         ImportConnectorResponse: {
             draft?: {
@@ -39890,7 +40367,7 @@ export interface components {
             /** @enum {string} */
             environment: "dev" | "prod";
             /** @enum {string} */
-            auth_type: "none" | "header" | "query" | "bearer" | "basic" | "oauth2" | "aws_sigv4" | "token_mint" | "oauth2_client" | "oauth2_private_key" | "signed_jwt";
+            auth_type: "none" | "header" | "query" | "bearer" | "basic" | "oauth2" | "aws_sigv4" | "token_mint" | "oauth2_client" | "oauth2_private_key" | "signed_jwt" | "enterprise_idp";
             base_url: string | null;
             dsn: string | null;
             config: {
@@ -40607,6 +41084,8 @@ export interface components {
              * @default []
              */
             audience: string[];
+            /** @default false */
+            mcp_published: boolean;
             /**
              * @description Confirmed tenant conventions of this skill. Read-only here: only a confirmed intake proposal publishes them.
              * @default []
@@ -40904,6 +41383,7 @@ export interface components {
             applies_to?: "chat" | "authoring" | "both";
             /** @description Who needs this guidance; one ranking signal for workflow generation. authoring: core drafting rules, ranked high. runtime: interactive and operator guidance, never pre-included. connector:<slug>: ranked first when a connector with that slug or template slug is in scope. driver:<driver>: ranked high when a connector of that driver is in scope. Empty ranks the skill like authoring. Every applicable skill stays listed in the generation skill index and loadable on demand. */
             audience?: string[];
+            mcp_published?: boolean;
             /** @enum {string} */
             status?: "draft" | "active" | "archived";
             /** @enum {string} */
@@ -40994,6 +41474,7 @@ export interface components {
             applies_to?: "chat" | "authoring" | "both";
             /** @description Who needs this guidance; one ranking signal for workflow generation. authoring: core drafting rules, ranked high. runtime: interactive and operator guidance, never pre-included. connector:<slug>: ranked first when a connector with that slug or template slug is in scope. driver:<driver>: ranked high when a connector of that driver is in scope. Empty ranks the skill like authoring. Every applicable skill stays listed in the generation skill index and loadable on demand. */
             audience?: string[];
+            mcp_published?: boolean;
             /** @enum {string} */
             status?: "draft" | "active" | "archived";
         };
@@ -43053,6 +43534,20 @@ export interface components {
              * @enum {boolean}
              */
             confirm: true;
+        };
+        ConversationMcpAppResource: {
+            /** Format: uuid */
+            connector_id: string;
+            tool: string;
+            resource: {
+                uri: string;
+                mime_type: string;
+                html: string;
+            };
+            result: {
+                content?: unknown;
+                structured_content?: unknown;
+            };
         };
         ToolPoliciesResponse: {
             policies: {

@@ -1,5 +1,5 @@
 import { ErrorNotice } from "@ui/molecules/error-notice";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Button,
   ChatCard,
@@ -33,12 +33,16 @@ export function ChatFormCard({
   error,
   onAnswer,
   testId,
+  title,
+  submitLabel,
 }: {
   form: ChatForm;
   busy: boolean;
   error: boolean;
   onAnswer: (id: string, output: Record<string, unknown>) => void;
   testId: string;
+  title?: ReactNode;
+  submitLabel?: string;
 }) {
   const { t } = useI18n();
   const fieldLabels: Record<string, string> = {
@@ -74,14 +78,16 @@ export function ChatFormCard({
     <ChatCard
       testId={testId}
       title={
-        <span className="flex items-center gap-1">
-          {t("chat.form.title")}
-          {runQuestion ? (
-            <ContextHelp label={t("chat.form.title")} testId={`${testId}-help`}>
-              {t("chat.form.runQuestionHelp")}
-            </ContextHelp>
-          ) : null}
-        </span>
+        title ?? (
+          <span className="flex items-center gap-1">
+            {t("chat.form.title")}
+            {runQuestion ? (
+              <ContextHelp label={t("chat.form.title")} testId={`${testId}-help`}>
+                {t("chat.form.runQuestionHelp")}
+              </ContextHelp>
+            ) : null}
+          </span>
+        )
       }
       line={question}
       secondary={
@@ -100,7 +106,7 @@ export function ChatFormCard({
           disabled={busy || expired || output === null}
           onClick={() => output && onAnswer(form.id, { values: output })}
         >
-          {t(busy ? "chat.decision.processing" : "chat.form.submit")}
+          {busy ? t("chat.decision.processing") : (submitLabel ?? t("chat.form.submit"))}
         </Button>
       }
     >

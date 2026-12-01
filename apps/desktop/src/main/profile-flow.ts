@@ -20,7 +20,32 @@ import { checkAddress, inviteLinkOf } from "./server-checks.ts";
 import type { ShellCore } from "./shell-core.ts";
 
 export class ProfileFlow {
+  private notificationTarget: { profileId: string; href: string } | null = null;
+
   constructor(private readonly core: ShellCore) {}
+
+  openNotification(profileId: string, href?: string): void {
+    const { core } = this;
+    this.notificationTarget = null;
+    const profile = findProfile(core.store.data, profileId);
+    if (!profile) {
+      core.showConnect("connect");
+      return;
+    }
+    if (core.store.data.activeProfileId === profileId && isSignedIn(profile)) {
+      core.open(href);
+      return;
+    }
+    if (href) this.notificationTarget = { profileId, href };
+    core.showConnect("connect");
+  }
+
+  notificationHref(profileId: string): string | undefined {
+    if (this.notificationTarget?.profileId !== profileId) return undefined;
+    const { href } = this.notificationTarget;
+    this.notificationTarget = null;
+    return href;
+  }
 
   activate(id: string): void {
     const { core } = this;
@@ -125,6 +150,7 @@ export class ProfileFlow {
       : await dialog.showMessageBox(options);
     if (choice.response !== 0) return;
     core.windows.closeCockpit(id);
+    this.notificationHref(id);
     core.state = model.serverRemoved(core.state, id);
     await core.sessions.clear(profile.serverOrigin);
     core.store.update((data) => removeProfile(data, id));

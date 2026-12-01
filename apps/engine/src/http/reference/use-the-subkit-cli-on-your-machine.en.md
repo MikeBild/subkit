@@ -63,6 +63,24 @@ There is no npm package. Builds exist for macOS on Apple silicon, Linux (x64 and
 
 The engine also describes itself: the HTTP API at `/openapi.json`, the documentation for AI clients at `/llms.txt`.
 
+### Use the CLI as an MCP server
+
+Some AI clients can start a command but cannot connect to a remote MCP address. Run this command from a signed-in profile:
+
+```bash
+subkit mcp
+```
+
+Its default mode offers a small local set of conversation tools. To pass the full MCP catalog of the active engine through stdio, use:
+
+```bash
+subkit mcp --engine-tools
+```
+
+Read public connection metadata before signing in with `subkit mcp --server-card`.
+
+This bridge uses the active profile's identity, tenant and permissions. It does not create another user or expand access. Keep its standard output for the MCP protocol; messages about a connection failure go to standard error.
+
 ### Sign in with an API key
 
 Use this for scripts, or for a self-hosted engine without an identity provider.

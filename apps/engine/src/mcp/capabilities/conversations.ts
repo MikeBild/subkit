@@ -7,7 +7,10 @@ import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { appendUserMessage, createConversation } from "../../conversations/public/authoring.ts";
 import {
   type ElicitationRecord,
+  type FormBridgeToolName,
   getElicitation,
+  listElicitationsForConversation,
+  mapElicitResultToAskUserOutput,
   stageElicitationAnswer,
 } from "../../conversations/public/elicitation.ts";
 import {
@@ -341,6 +344,74 @@ export async function deliverPendingNativeElicitation(p: {
         ...(resume.reason ? { reason: resume.reason } : {}),
       }),
   });
+}
+
+export async function resumeConversationTaskFromMcpInput(p: {
+  db: Db;
+  principal: ResolvedPrincipal;
+  task_id: string;
+  conversation_id: string;
+  inputResponses: Record<string, unknown>;
+}): Promise<void> {
+  const elicitation = (
+    await listElicitationsForConversation(p.principal.tenant_id, p.conversation_id, p.db)
+  ).find((row) => row.status === "pending" && Object.hasOwn(p.inputResponses, row.id));
+  if (!elicitation) return;
+  if (approvalHandleFromElicitationInput(elicitation.input)) return;
+
+  const response = p.inputResponses[elicitation.id];
+  if (!response || typeof response !== "object" || Array.isArray(response)) return;
+  const result = response as { action?: unknown; content?: unknown };
+  const action = result.action;
+  if (action !== "accept" && action !== "decline" && action !== "cancel") return;
+
+  const output =
+    action === "accept" &&
+    result.content &&
+    typeof result.content === "object" &&
+    !Array.isArray(result.content)
+      ? mapElicitResultToAskUserOutput(
+          elicitation.tool_name as FormBridgeToolName,
+          elicitation.input,
+          result.content as Record<string, unknown>,
+        )
+      : null;
+
+  await assertConversationWriter(p.db, {
+    tenant_id: p.principal.tenant_id,
+    conversation_id: p.conversation_id,
+    actor_id: p.principal.id,
+    principal: p.principal,
+  });
+  await withReservedConversationTurn(
+    p.db,
+    p.principal.tenant_id,
+    p.conversation_id,
+    async (turn_id) => {
+      const staged = await stageElicitationAnswer(
+        {
+          tenant_id: p.principal.tenant_id,
+          conversation_id: p.conversation_id,
+          id: elicitation.id,
+          output,
+        },
+        p.db,
+      );
+      if (staged.kind !== "staged") return { isError: true };
+      await backgroundTurn({
+        db: p.db,
+        principal: p.principal,
+        conversation_id: p.conversation_id,
+        turn_id,
+        kind: "respond_elicitation",
+        user_message_id: null,
+        elicitation_id: elicitation.id,
+        answer_channel: "mcp_native",
+        reuse_task_id: p.task_id,
+      });
+      return { isError: false };
+    },
+  );
 }
 
 async function refuseApprovalElicitation(

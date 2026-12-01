@@ -7,6 +7,7 @@ import {
   deviceCommands,
   executionSteps,
   executions,
+  externalMcpTasks,
   workflowVersions,
 } from "../db/schema/index.ts";
 import { closeCommandsOfExecution } from "../devices/channel.ts";
@@ -33,10 +34,17 @@ import {
   type TerminalExecutionStatus,
 } from "./core/status.ts";
 import { wrapEnvelope } from "./engine/envelope.ts";
+import { hasSecretOutputs } from "./mcp-task-eligibility.ts";
 import { resolveOffloaded } from "./offload.ts";
 import { isSensitivePayload } from "./sensitive-payload.ts";
-import { claimStaleRunning, markExecutionUncertain, terminalizeExecutionRow } from "./state.ts";
+import {
+  claimStaleRunning,
+  markExecutionUncertain,
+  terminalizeExecutionRow,
+  transitionExecution,
+} from "./state.ts";
 import { RUN_HEARTBEAT_LEASE_MS } from "./timeouts.ts";
+import type { RunOptions, StepResult } from "./types.ts";
 
 const DEFAULT_WORKFLOW_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 const DEVICE_STEP_INTERRUPTED = "device_step_interrupted";
@@ -60,12 +68,6 @@ async function hasDeviceCommands(
   return Boolean(row);
 }
 
-function hasSecretOutputs(step: StepDef): boolean {
-  if (step.kind !== "request") return false;
-  const outputs = (step as { outputs?: Record<string, { secret?: boolean } | undefined> }).outputs;
-  return Object.values(outputs ?? {}).some((output) => output?.secret === true);
-}
-
 function resumeSteps(dag: unknown): ResumeStep[] {
   let steps: readonly StepDef[];
   try {
@@ -78,6 +80,7 @@ function resumeSteps(dag: unknown): ResumeStep[] {
     kind: step.kind,
     for_each: Boolean(step.for_each),
     secret_outputs: hasSecretOutputs(step),
+    on_error: step.on_error,
   }));
 }
 
@@ -98,6 +101,10 @@ function resumeRows(rows: readonly StepRow[]): ResumeRow[] {
     step_key: row.step_key,
     status: row.status as StepStatus,
     write_dispatched: row.write_dispatched_at !== null,
+    container_output_complete:
+      row.kind !== "parallel" ||
+      Array.isArray(storedStepOutput(row.output_preview)) ||
+      (row.result_storage_uri !== null && row.result_preview?.startsWith("[") === true),
   }));
 }
 
@@ -318,24 +325,48 @@ async function rowEnvelope(db: Db, tenant_id: string, row: StepRow): Promise<unk
   return wrapEnvelope({
     data,
     duration_ms: row.duration_ms ?? 0,
-    error: null,
+    error:
+      row.status !== "succeeded" &&
+      row.error &&
+      typeof row.error === "object" &&
+      "code" in row.error &&
+      "message" in row.error
+        ? {
+            code: String(row.error.code),
+            message: String(row.error.message),
+          }
+        : null,
     request_meta: (row.request_meta as Record<string, unknown> | null) ?? null,
   });
 }
+
+type StepSummaryFixtures = NonNullable<RunOptions["step_summary_fixtures"]>;
 
 async function rebuildFixtures(
   db: Db,
   tenant_id: string,
   rows: readonly StepRow[],
   decision: Extract<ResumeDecision, { kind: "resume" }>,
-): Promise<Record<string, unknown>> {
+): Promise<{ values: Record<string, unknown>; summaries: StepSummaryFixtures }> {
   const wanted = new Set(decision.fixtures);
   const envelopes: Record<string, unknown> = {};
+  const summaries: StepSummaryFixtures = {};
   for (const row of rows) {
-    if (row.status !== "succeeded" || !wanted.has(row.step_key)) continue;
+    if (
+      !["succeeded", "failed", "timed_out", "aborted"].includes(row.status) ||
+      !wanted.has(row.step_key)
+    )
+      continue;
     envelopes[row.step_key] = await rowEnvelope(db, tenant_id, row);
+    summaries[row.step_key] = {
+      status: row.status as StepStatus,
+      duration_ms: row.duration_ms,
+      retry_count: row.retry_count,
+      error: row.error,
+      request_meta: (row.request_meta as NonNullable<StepResult["request_meta"]> | null) ?? null,
+    };
   }
-  return assembleFixtures(envelopes, decision.completed_for_each);
+  return { values: assembleFixtures(envelopes, decision.completed_for_each), summaries };
 }
 
 async function supersedeRows(
@@ -369,7 +400,12 @@ async function supersedeRows(
 export type ResumePlan =
   | { kind: "skip"; reason: string }
   | { kind: "start" }
-  | { kind: "run"; crash_resume: Record<string, unknown>; claimed: boolean }
+  | {
+      kind: "run";
+      crash_resume: Record<string, unknown>;
+      crash_summaries: StepSummaryFixtures;
+      claimed: boolean;
+    }
   | { kind: "settled"; status: "uncertain" | "failed" };
 
 interface PlanResumeParams {
@@ -403,11 +439,53 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
     .where(and(eq(executions.tenant_id, tenant_id), eq(executions.id, execution_id)))
     .limit(1);
   if (!row) return { kind: "start" };
+
+  const [externalTask] = await db
+    .select({ id: externalMcpTasks.id })
+    .from(externalMcpTasks)
+    .innerJoin(
+      executionSteps,
+      and(
+        eq(executionSteps.tenant_id, externalMcpTasks.tenant_id),
+        eq(executionSteps.execution_id, externalMcpTasks.execution_id),
+        eq(executionSteps.step_key, externalMcpTasks.step_key),
+      ),
+    )
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, tenant_id),
+        eq(externalMcpTasks.execution_id, execution_id),
+        eq(executionSteps.status, "waiting_for_mcp_task"),
+      ),
+    )
+    .limit(1);
+  if (externalTask) {
+    await transitionExecution(db, {
+      tenant_id,
+      execution_id,
+      from: ["running", "queued"],
+      to: "waiting_for_mcp_task",
+      set: {},
+    });
+    return { kind: "skip", reason: "waiting_for_mcp_task" };
+  }
   const running = row.status === "running";
-  const resolved = row.status === "queued" && row.attempt > 0 && row.budget_park === null;
+
+  const resolved = row.status === "queued" && row.budget_park === null;
   if (!running && !resolved) return { kind: "start" };
 
   const rows = await loadStepRows(db, tenant_id, execution_id);
+  const [settledExternalTask] = await db
+    .select({ id: externalMcpTasks.id })
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, tenant_id),
+        eq(externalMcpTasks.execution_id, execution_id),
+        inArray(externalMcpTasks.status, ["completed", "failed", "cancelled"]),
+      ),
+    )
+    .limit(1);
   const facts: ResumeFacts = {
     status: row.status,
     heartbeat_age_ms: row.heartbeat_at ? now.getTime() - row.heartbeat_at.getTime() : null,
@@ -416,7 +494,8 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
     held: row.hold_writes || row.tool_approval_id !== null,
     child: row.parent_execution_id !== null,
     unsaved: row.workflow_id === null || row.workflow_version_id === null,
-    direct: row.execution_authority_id === null,
+
+    direct: row.execution_authority_id === null && !settledExternalTask,
     device: await hasDeviceCommands(db, tenant_id, execution_id),
     steps: await loadResumeSteps(db, tenant_id, row.workflow_version_id),
     rows: resumeRows(rows),
@@ -437,11 +516,17 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
     decision: decision.kind,
     ...(decision.kind === "not_resumable" ? { reason: decision.reason } : {}),
   });
-  if (decision.kind === "fresh") return { kind: "run", crash_resume: {}, claimed: true };
+  if (decision.kind === "fresh")
+    return { kind: "run", crash_resume: {}, crash_summaries: {}, claimed: true };
   if (decision.kind === "resume") {
-    const crash_resume = await rebuildFixtures(db, tenant_id, rows, decision);
+    const rebuilt = await rebuildFixtures(db, tenant_id, rows, decision);
     await supersedeRows(db, tenant_id, execution_id, decision.superseded, now);
-    return { kind: "run", crash_resume, claimed: running };
+    return {
+      kind: "run",
+      crash_resume: rebuilt.values,
+      crash_summaries: rebuilt.summaries,
+      claimed: running,
+    };
   }
   const settlement = {
     tenant_id,

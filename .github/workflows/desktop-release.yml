@@ -304,6 +304,9 @@ jobs:
           node node_modules/electron/install.js
           printf 'module.exports = async () => false;\n' > "$RUNNER_TEMP/before-build.cjs"
 
+      - name: Verify Cockpit and MCP App frame isolation
+        run: bun apps/desktop/scripts/test-mcp-app-sandbox.ts
+
       - name: Stage the signed engine for local mode
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
