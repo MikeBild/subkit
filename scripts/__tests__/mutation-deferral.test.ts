@@ -39,7 +39,7 @@ describe("release evidence", () => {
 
   test("the gate status records the deferral and reads it back", () => {
     expect(releaseGateDescription("verified")).toBe(
-      "Mandatory local verification and live models passed",
+      "Mandatory local verification and model contract checks passed",
     );
     expect(releaseGateDescription("deferred")).toEndWith("; mutation: deferred");
     expect(mutationFromGateDescription(releaseGateDescription("deferred"))).toBe("deferred");

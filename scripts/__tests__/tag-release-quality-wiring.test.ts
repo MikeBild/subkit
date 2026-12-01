@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gateFor, plan } from "../lib/commands.ts";
@@ -42,15 +43,29 @@ test("pre-push runs the push profile of the same gate list", () => {
   for (const id of ids("push")) expect(prePush).not.toContain(`bun run ${id}`);
 });
 
-test("tagging checks the mutation evidence before the paid check and never runs mutation itself", () => {
+test("tagging checks the mutation evidence before the local model contract and never runs mutation itself", () => {
   const evidence = tagRelease.indexOf('["run", "quality", "release", "--check"]');
-  const paid = tagRelease.indexOf('["run", "verify", "llm-live"');
-  const gate = tagRelease.indexOf('["run", "verify", "release", ...(mutation === "deferred"');
+  const contract = tagRelease.indexOf('["scripts/release-model-contract.ts"]');
+  const gate = tagRelease.indexOf('["run", "verify", "release",');
   expect(evidence).toBeGreaterThan(-1);
-  expect(paid).toBeGreaterThan(evidence);
-  expect(gate).toBeGreaterThan(paid);
+  expect(contract).toBeGreaterThan(evidence);
+  expect(gate).toBeGreaterThan(contract);
+  expect(tagRelease).not.toContain('"verify", "llm-live"');
+  expect(tagRelease).toContain("release model checks run locally");
   expect(tagRelease).not.toContain('["run", "quality", "release"]');
   expect(tagRelease).not.toContain('["run", "verify", "full"]');
+});
+
+test("tagging rejects live-model flags before any remote release operation without echoing values", () => {
+  const secret = "test-release-flag-secret";
+  const result = spawnSync("bun", ["scripts/tag-release.ts", "--models", secret], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("unsupported arguments");
+  expect(result.stderr).toContain("release model checks run locally");
+  expect(result.stderr).not.toContain(secret);
 });
 
 test("quality CI runs the suite with global coverage once and keeps mutation out of the push path", () => {

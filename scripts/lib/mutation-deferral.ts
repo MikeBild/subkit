@@ -9,7 +9,10 @@ export interface MutationDeferral {
 
 export function parseMutationDeferral(argv: readonly string[]): MutationDeferral {
   const rest = argv.filter((arg) => arg !== DEFER_MUTATION_FLAG);
-  return { mutation: rest.length === argv.length ? "verified" : "deferred", rest };
+  return {
+    mutation: rest.length === argv.length ? "verified" : "deferred",
+    rest,
+  };
 }
 
 export function mutationDeferralWarning(subject: string): string {
@@ -23,7 +26,7 @@ export function mutationDeferralWarning(subject: string): string {
   ].join("\n");
 }
 
-const GATE_DESCRIPTION = "Mandatory local verification and live models passed";
+const GATE_DESCRIPTION = "Mandatory local verification and model contract checks passed";
 
 export function releaseGateDescription(mutation: MutationEvidence): string {
   return mutation === "deferred" ? `${GATE_DESCRIPTION}; mutation: deferred` : GATE_DESCRIPTION;
