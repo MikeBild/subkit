@@ -196,6 +196,10 @@ export function useChatTurn({
       const intakeItemIds = chatSeedFromUrl(window.location.search).intakeItemIds;
       let targetId = conversationId;
       let text = message;
+      const rememberConversation = (id: string) => {
+        operation.startedId = id;
+        if (ownsOperation(operation)) setChatPath(id, true);
+      };
       if (attachments.length > 0 || trayIds.length > 0) {
         if (!targetId) {
           const opened = await createEmptyConversation({
@@ -203,7 +207,7 @@ export function useChatTurn({
             intakeItemIds,
           });
           targetId = opened.id;
-          operation.startedId = opened.id;
+          rememberConversation(opened.id);
         }
         const slugs: string[] = [];
         for (const attachment of attachments)
@@ -236,7 +240,7 @@ export function useChatTurn({
         (event) => {
           if (event.type === "conversation_started") {
             const id = (event.conversation as { id?: unknown } | undefined)?.id;
-            if (typeof id === "string") operation.startedId = id;
+            if (typeof id === "string") rememberConversation(id);
             return;
           }
           if (ownsOperation(operation)) onTurnEvent(event);

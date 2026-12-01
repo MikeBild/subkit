@@ -56,8 +56,13 @@ test("a hosted owner opens the first composer and previews sample data without c
     expect(provider.calls).toHaveLength(0);
     await page.getByTestId("chat-composer-submit").click();
     await page.getByText("Model answered.", { exact: true }).first().waitFor();
+    expect(new URL(page.url()).pathname).toMatch(/^\/cockpit\/chat\/[a-f\d-]+$/i);
     await page.reload();
     await page.getByText("Model answered.", { exact: true }).first().waitFor();
+    await page
+      .getByTestId("chat-trial-remaining")
+      .getByText(/2 von 3/)
+      .waitFor();
     expect(provider.calls.length).toBeGreaterThan(0);
   } finally {
     trial.restore();
