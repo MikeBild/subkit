@@ -56,6 +56,7 @@ export interface RunEnv {
     step_key: string,
   ) => NonNullable<StepRunContext["before_external_request"]>;
   beforeWriteDispatch: NonNullable<StepRunContext["before_write_dispatch"]>;
+  mcpTasksPermitted: (step: StepDef) => Promise<boolean>;
   llmBudget: RunLlmBudget;
   abort: AbortController;
   totalTimeout: AbortController;
@@ -87,6 +88,7 @@ export interface RunState {
   validationError: { code: string; message: string; details?: unknown } | null;
   budgetPark: { step_id: string; step_row_id: string } | null;
   mcpTaskPark: { step_id: string; step_row_id: string } | null;
+  persistedContainerOutputs: Map<string, unknown>;
 }
 
 export interface StepFrame {
@@ -114,6 +116,7 @@ export function initialRunState(env: RunEnv): RunState {
     validationError: null,
     budgetPark: null,
     mcpTaskPark: null,
+    persistedContainerOutputs: new Map<string, unknown>(),
   };
 }
 
@@ -124,6 +127,7 @@ export function buildStepContext(
   step_row_id: string,
   scope: Record<string, unknown>,
   evaluation_seed: string,
+  mcp_task_mode?: "forbid",
 ): StepRunContext {
   return {
     ...(env.preparedReferences ? { prepared_workflow_references: env.preparedReferences } : {}),
@@ -156,6 +160,8 @@ export function buildStepContext(
     ids: env.ids,
     persist_workflow_refs: env.resolved.persist_workflow_refs,
     workflow_deadline_ms: env.workflowDeadlineMs,
+    mcp_tasks_permitted: () => env.mcpTasksPermitted(step),
+    ...(mcp_task_mode ? { mcp_task_mode } : {}),
     ...(env.ownConnectorCredentials ? { own_connector_credentials: true } : {}),
     ...(env.opts.hold_writes ? { hold_writes: true } : {}),
   };

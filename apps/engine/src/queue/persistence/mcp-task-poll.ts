@@ -1,9 +1,17 @@
-import { and, eq, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import { type Db, type Executor, executions, externalMcpTasks } from "../../db/index.ts";
+import { and, eq, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import {
+  type Db,
+  type Executor,
+  executionSteps,
+  executions,
+  externalMcpTasks,
+  workflowVersions,
+} from "../../db/index.ts";
 import {
   finalizeExecutionInTransaction,
   settleExternalMcpStep,
   transitionExecution,
+  WORKFLOW_TIMEOUT_DEFAULT_MS,
 } from "../../execution/index.ts";
 import type { McpTaskPollJob } from "../queues.ts";
 
@@ -36,18 +44,120 @@ export async function claimTaskPoll(db: Db, job: McpTaskPollJob, token: string, 
     .returning();
   if (!row) return row;
   const [execution] = await db
-    .select({ execution_mode: executions.execution_mode })
+    .select({
+      execution_mode: executions.execution_mode,
+      started_at: executions.started_at,
+      workflow_timeout_ms: sql<
+        number | null
+      >`NULLIF(${workflowVersions.dag}->>'timeout_ms', '')::int`,
+    })
     .from(executions)
+    .leftJoin(
+      workflowVersions,
+      and(
+        eq(workflowVersions.tenant_id, executions.tenant_id),
+        eq(workflowVersions.id, executions.workflow_version_id),
+      ),
+    )
     .where(and(eq(executions.tenant_id, row.tenant_id), eq(executions.id, row.execution_id)))
     .limit(1);
   if (!execution) throw new Error("external MCP task execution is unavailable");
-  return { ...row, execution_mode: execution.execution_mode };
+  const timeout = execution.workflow_timeout_ms ?? WORKFLOW_TIMEOUT_DEFAULT_MS;
+  return {
+    ...row,
+    execution_mode: execution.execution_mode,
+    deadline_at: execution.started_at ? new Date(execution.started_at.getTime() + timeout) : null,
+  };
 }
 
-export async function retryTaskPoll(db: Db, job: McpTaskPollJob, token: string) {
+type ClaimedTaskPoll = typeof externalMcpTasks.$inferSelect & {
+  execution_mode: "dev" | "prod";
+  deadline_at: Date | null;
+};
+
+export async function timeoutTaskPoll(
+  db: Db,
+  row: ClaimedTaskPoll,
+  token: string,
+  now: Date,
+): Promise<boolean> {
+  let afterCommit: ((db: Db) => Promise<void>) | undefined;
+  const timedOut = await db.transaction(async (tx) => {
+    const [execution] = await tx
+      .select({ status: executions.status })
+      .from(executions)
+      .where(and(eq(executions.tenant_id, row.tenant_id), eq(executions.id, row.execution_id)))
+      .limit(1);
+    if (execution?.status !== "waiting_for_mcp_task") return false;
+    const [claimed] = await tx
+      .update(externalMcpTasks)
+      .set({
+        status: "timed_out",
+        next_poll_at: null,
+        lease_token: null,
+        lease_until: null,
+        updated_at: now,
+      })
+      .where(and(eq(externalMcpTasks.id, row.id), eq(externalMcpTasks.lease_token, token)))
+      .returning({ id: externalMcpTasks.id });
+    if (!claimed) return false;
+    await tx
+      .update(executionSteps)
+      .set({
+        status: "timed_out",
+        finished_at: now,
+        duration_ms: sql<number>`CASE
+          WHEN ${executionSteps.started_at} IS NULL THEN NULL
+          ELSE LEAST(2147483647, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (${now} - ${executionSteps.started_at})) * 1000)))::int
+        END`,
+        error: {
+          code: "workflow_timeout",
+          message: "Workflow deadline expired while waiting for an external MCP task",
+        },
+      })
+      .where(
+        and(
+          eq(executionSteps.tenant_id, row.tenant_id),
+          eq(executionSteps.execution_id, row.execution_id),
+          eq(executionSteps.step_key, row.step_key),
+          eq(executionSteps.status, "waiting_for_mcp_task"),
+        ),
+      );
+    return await finalizeExecutionInTransaction(
+      tx,
+      row.tenant_id,
+      row.execution_id,
+      { type: "timed_out" },
+      {
+        failure: {
+          step_id: row.step_key,
+          error_code: "workflow_timeout",
+          error_message: "Workflow deadline expired while waiting for an external MCP task",
+        },
+        output_contract: "none",
+      },
+      (effect) => {
+        afterCommit = effect;
+      },
+    );
+  });
+  await afterCommit?.(db);
+  return timedOut;
+}
+
+export async function retryTaskPoll(
+  db: Db,
+  job: McpTaskPollJob,
+  token: string,
+  deadline_at: Date | null,
+  now: Date = new Date(),
+) {
+  const retryAt = new Date(
+    Math.min(now.getTime() + 5_000, deadline_at?.getTime() ?? Number.POSITIVE_INFINITY),
+  );
   await db
     .update(externalMcpTasks)
-    .set({ lease_token: null, lease_until: null, next_poll_at: new Date(Date.now() + 5000) })
+    .set({ lease_token: null, lease_until: null, next_poll_at: retryAt })
     .where(
       and(
         eq(externalMcpTasks.tenant_id, job.tenant_id),
@@ -55,11 +165,12 @@ export async function retryTaskPoll(db: Db, job: McpTaskPollJob, token: string) 
         eq(externalMcpTasks.lease_token, token),
       ),
     );
+  return retryAt;
 }
 
 export async function saveTaskPoll(
   db: Db,
-  row: typeof externalMcpTasks.$inferSelect,
+  row: ClaimedTaskPoll,
   token: string,
   remote: Record<string, unknown>,
   status: string,
@@ -67,6 +178,10 @@ export async function saveTaskPoll(
   terminal: boolean,
   enqueue: (tx: Executor, workflowId: string) => Promise<void>,
 ) {
+  const now = new Date();
+  const nextPollAt = row.deadline_at
+    ? new Date(Math.min(now.getTime() + Math.max(250, interval), row.deadline_at.getTime()))
+    : new Date(now.getTime() + Math.max(250, interval));
   let afterCommit: ((db: Db) => Promise<void>) | undefined;
   const pending = await db.transaction(async (tx) => {
     const [updated] = await tx
@@ -75,15 +190,15 @@ export async function saveTaskPoll(
         status,
         input_requests: status === "input_required" ? (remote.inputRequests ?? null) : null,
         poll_interval_ms: interval,
-        next_poll_at: terminal ? null : new Date(Date.now() + Math.max(250, interval)),
+        next_poll_at: terminal ? null : nextPollAt,
         lease_token: null,
         lease_until: null,
-        updated_at: new Date(),
+        updated_at: now,
       })
       .where(and(eq(externalMcpTasks.id, row.id), eq(externalMcpTasks.lease_token, token)))
       .returning({ id: externalMcpTasks.id });
     if (!updated) return false;
-    if (!terminal) return true;
+    if (!terminal) return nextPollAt;
     if (row.cancelled_at) return false;
     const settled = await settleExternalMcpStep(tx, row, remote, status);
     if (settled.succeeded || settled.continued) {

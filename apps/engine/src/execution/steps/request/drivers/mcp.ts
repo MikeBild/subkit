@@ -11,6 +11,7 @@ import {
   mcpBoundary,
   mcpToolDescriptorPin,
 } from "../../../../workflows/mcp-boundary.ts";
+import { hasSecretOutputs } from "../../../mcp-task-eligibility.ts";
 import { GOVERNANCE_REFUSALS } from "../../../state.ts";
 import type { ConnectorResolutionSummary, StepResult } from "../../../types.ts";
 import { buildStepErrorDetail } from "../../error-detail.ts";
@@ -168,6 +169,12 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
         );
       }
     };
+    const task_mode =
+      p.ctx.mcp_task_mode === "forbid" ||
+      hasSecretOutputs(p.step) ||
+      !(await p.ctx.mcp_tasks_permitted?.())
+        ? ("forbid" as const)
+        : undefined;
     const result = await runMcpWithRetry({
       attempt: () =>
         withEgressAudit(
@@ -198,7 +205,7 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
               actor_id,
               connector,
               call,
-              ...(p.step.for_each ? { task_mode: "forbid" as const } : {}),
+              ...(task_mode ? { task_mode } : {}),
               requestSource: p.ctx.request_source,
               signal: d.signal,
               can_read_file: async (id) => {
@@ -235,11 +242,11 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
       } | null
     )?.extras?.external_mcp_task;
     if (result.status === "succeeded" && remoteTask) {
-      if (p.step.for_each) {
+      if (task_mode === "forbid") {
         return failedStep(d, {
-          code: "mcp_task_for_each_unsupported",
+          code: "mcp_task_container_unsupported",
           message:
-            "MCP server returned a task despite this for_each call negotiating synchronous-only execution. The iteration was stopped so no additional items are sent; the remote change may still be in progress.",
+            "MCP server returned a task despite this run negotiating synchronous-only execution. The enclosing execution cannot safely park this handle; the remote change may still be in progress.",
         });
       }
       await (await import("../../../../mcp/index.ts")).persistExternalMcpTask(p.ctx.db, {

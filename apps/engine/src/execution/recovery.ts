@@ -34,6 +34,7 @@ import {
   type TerminalExecutionStatus,
 } from "./core/status.ts";
 import { wrapEnvelope } from "./engine/envelope.ts";
+import { hasSecretOutputs } from "./mcp-task-eligibility.ts";
 import { resolveOffloaded } from "./offload.ts";
 import { isSensitivePayload } from "./sensitive-payload.ts";
 import {
@@ -64,12 +65,6 @@ async function hasDeviceCommands(
     )
     .limit(1);
   return Boolean(row);
-}
-
-function hasSecretOutputs(step: StepDef): boolean {
-  if (step.kind !== "request") return false;
-  const outputs = (step as { outputs?: Record<string, { secret?: boolean } | undefined> }).outputs;
-  return Object.values(outputs ?? {}).some((output) => output?.secret === true);
 }
 
 function resumeSteps(dag: unknown): ResumeStep[] {
@@ -105,6 +100,10 @@ function resumeRows(rows: readonly StepRow[]): ResumeRow[] {
     step_key: row.step_key,
     status: row.status as StepStatus,
     write_dispatched: row.write_dispatched_at !== null,
+    container_output_complete:
+      row.kind !== "parallel" ||
+      Array.isArray(storedStepOutput(row.output_preview)) ||
+      (row.result_storage_uri !== null && row.result_preview?.startsWith("[") === true),
   }));
 }
 

@@ -16,7 +16,9 @@ export async function parkForMcpTask(env: RunEnv, state: RunState): Promise<RunR
     to: "waiting_for_mcp_task",
     set: { heartbeat_at: new Date(env.clock.now()) },
   });
-  const { externalMcpTaskForExecutionStep } = await import("../mcp/index.ts");
+  const { capExternalMcpTaskPollAt, externalMcpTaskForExecutionStep } = await import(
+    "../mcp/index.ts"
+  );
   const receipt = await externalMcpTaskForExecutionStep(
     env.db,
     env.tenant_id,
@@ -24,12 +26,18 @@ export async function parkForMcpTask(env: RunEnv, state: RunState): Promise<RunR
     park.step_id,
   );
   if (!receipt) throw new Error("Missing external MCP task receipt");
+  const nextPoll = await capExternalMcpTaskPollAt(
+    env.db,
+    env.tenant_id,
+    receipt.id,
+    new Date(env.workflowDeadlineMs),
+  );
   try {
     const { enqueueExternalMcpTaskPoll } = await import("../queue/index.ts");
     await enqueueExternalMcpTaskPoll(
       { tenant_id: env.tenant_id, external_task_id: receipt.id },
       undefined,
-      receipt.next_poll_at ?? undefined,
+      nextPoll,
     );
   } catch (error) {
     logger.warn({

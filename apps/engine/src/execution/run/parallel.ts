@@ -20,6 +20,13 @@ import {
   type StepFrame,
 } from "./env.ts";
 
+export function persistedBranchEnvelope(outcome: RunStepOutcome): ReturnType<typeof envelopeFor> {
+  return envelopeFor({
+    result: outcome.result,
+    scope_value: outcome.result.output,
+  });
+}
+
 async function runParallelBranch(
   env: RunEnv,
   plan: RunPlan,
@@ -29,9 +36,10 @@ async function runParallelBranch(
   branchStepIds: readonly string[],
   branchIndex: number,
   failure: { current: RunStepOutcome | null },
-): Promise<Record<string, unknown>> {
+): Promise<{ live: Record<string, unknown>; persisted: Record<string, unknown> }> {
   const branchScope: Record<string, unknown> = { ...state.scope };
   const branchOutput: Record<string, unknown> = {};
+  const persistedBranchOutput: Record<string, unknown> = {};
   const branchHeldIds = new Set<string>();
   for (const branchStepId of branchStepIds) {
     const branchStepDef = env.def.steps.find((s) => s.id === branchStepId) as StepDef | undefined;
@@ -51,6 +59,7 @@ async function runParallelBranch(
         });
         branchScope[branchStepId] = skippedEnv;
         branchOutput[branchStepId] = skippedEnv;
+        persistedBranchOutput[branchStepId] = skippedEnv;
         continue;
       }
     }
@@ -68,6 +77,7 @@ async function runParallelBranch(
       branchStepRowId,
       branchScope,
       `${env.evaluationSeed}:parallel:${parallelStep.id}:${branchIndex}`,
+      "forbid",
     );
     const branchOutcome = await runInstrumentedStep(env, branchCtx, branchScope, {
       step_id: branchStepDef.id,
@@ -76,15 +86,20 @@ async function runParallelBranch(
     branchScope[branchStepId] = envelopeFor(branchOutcome);
     recordHeldChild(state, frame, branchStepId, branchCtx, branchOutcome);
     branchOutput[branchStepId] = envelopeFor(branchOutcome);
+    persistedBranchOutput[branchStepId] = persistedBranchEnvelope(branchOutcome);
     if (hasHeldOutput(branchOutcome.result)) {
       branchHeldIds.add(branchStepId);
     }
-    if (branchOutcome.result.status !== "succeeded" && stopsRunOnFailure(branchStepDef)) {
+    if (
+      branchOutcome.result.status !== "succeeded" &&
+      (stopsRunOnFailure(branchStepDef) ||
+        branchOutcome.result.error?.code === "mcp_task_container_unsupported")
+    ) {
       failure.current ??= branchOutcome;
       break;
     }
   }
-  return branchOutput;
+  return { live: branchOutput, persisted: persistedBranchOutput };
 }
 
 export async function runParallelBranches(
@@ -121,11 +136,15 @@ export async function runParallelBranches(
       ),
   });
   state.scope[parallelStep.id] = wrapEnvelope({
-    data: branchResults,
+    data: branchResults.map((branch) => branch.live),
     duration_ms: outcome.result.duration_ms ?? 0,
     error: null,
   });
-  state.lastOutput = branchResults;
+  state.persistedContainerOutputs.set(
+    parallelStep.id,
+    branchResults.map((branch) => branch.persisted),
+  );
+  state.lastOutput = branchResults.map((branch) => branch.live);
   if (frame.childHeld) state.heldOrSkippedStepIds.add(parallelStep.id);
   if (!failure.current) return outcome;
   return withContainerFailure(outcome, failure.current.result, {

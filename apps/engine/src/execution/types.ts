@@ -75,6 +75,8 @@ interface ExecutionContext {
   own_connector_credentials?: boolean;
   persist_workflow_refs: boolean;
   workflow_deadline_ms?: number;
+  mcp_tasks_permitted?: () => Promise<boolean>;
+  mcp_task_mode?: "forbid";
   clock?: Clock;
   ids?: IdGen;
 }

@@ -21,6 +21,7 @@ export interface ResumeRow {
   step_key: string;
   status: StepStatus;
   write_dispatched: boolean;
+  container_output_complete?: boolean;
 }
 
 export interface ResumeFacts {
@@ -115,6 +116,8 @@ export function resumeDecision(facts: ResumeFacts): ResumeDecision {
       continue;
     }
     if (UNREBUILDABLE_KINDS.has(step.kind) && row.status !== "succeeded")
+      return refuse("container_step");
+    if (step.kind === "parallel" && row.container_output_complete === false)
       return refuse("container_step");
     if (row.status !== "succeeded") {
       if (step.kind === "call") return refuse("container_step");

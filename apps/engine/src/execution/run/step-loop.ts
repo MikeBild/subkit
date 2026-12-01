@@ -14,8 +14,9 @@ import {
   untakenArmStepIds,
 } from "../core/run.ts";
 import { envelopeFor } from "../engine/envelope.ts";
+import { maybeOffload, previewOf } from "../offload.ts";
 import { previewOffloadRefs } from "../offload-rehydrate.ts";
-import { insertStepRow } from "../state.ts";
+import { insertStepRow, persistCompletedContainerOutput } from "../state.ts";
 import type { RunStepOutcome } from "../step-runner.ts";
 import { hasHeldOutput } from "../types.ts";
 import {
@@ -149,6 +150,25 @@ async function dispatchStep(
   }
   if (step.kind === "parallel" && outcome.result.status === "succeeded") {
     outcome = await runParallelBranches(env, plan, state, frame, outcome);
+    if (outcome.result.status === "succeeded") {
+      const output = state.persistedContainerOutputs.get(step.id);
+      if (output !== undefined) {
+        const offload = await maybeOffload(env.db, {
+          tenant_id: env.tenant_id,
+          execution_id: env.execution_id,
+          execution_privacy: env.execution_privacy,
+          step_id: frame.step_row_id,
+          result: output,
+        });
+        await persistCompletedContainerOutput(env.db, frame.step_row_id, {
+          tenant_id: env.tenant_id,
+          output_preview: offload.storage_uri ? null : output,
+          result_preview: offload.preview ?? previewOf(output),
+          result_storage_uri: offload.storage_uri,
+          result_sha256: offload.sha256,
+        });
+      }
+    }
   }
   let outputPreview: unknown = outcome.result.output;
   if (step.kind === "parallel") {

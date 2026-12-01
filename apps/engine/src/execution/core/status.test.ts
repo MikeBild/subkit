@@ -82,6 +82,7 @@ describe("canTransition", () => {
       "waiting_for_mcp_task>queued",
       "waiting_for_mcp_task>failed",
       "waiting_for_mcp_task>aborted",
+      "waiting_for_mcp_task>timed_out",
       "running>queued",
       "running>waiting_for_mcp_task",
       "running>uncertain",
@@ -360,7 +361,7 @@ describe("outcomeTransition", () => {
       },
       {
         status: "timed_out",
-        sources: ["queued", "running"],
+        sources: ["queued", "waiting_for_mcp_task", "running"],
         refused: false,
         event_type: "execution.timed_out",
       },

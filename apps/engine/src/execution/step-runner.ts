@@ -295,7 +295,7 @@ export async function runStep(
       result = await runBranchStep({ ctx, step, scope });
       break;
     case "parallel":
-      result = await runParallelStep({ ctx, step });
+      result = runParallelStep();
       break;
     case "model":
       result = await runModelStep({ ctx, step, scope });

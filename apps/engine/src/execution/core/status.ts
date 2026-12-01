@@ -55,7 +55,7 @@ export const EXECUTION_TRANSITIONS: Readonly<Record<ExecutionStatus, readonly Ex
       ...TERMINAL_EXECUTION_STATUSES,
     ],
     waiting_for_device: ["waiting_for_device", "queued", "failed", "aborted"],
-    waiting_for_mcp_task: ["queued", "failed", "aborted"],
+    waiting_for_mcp_task: ["queued", "failed", "aborted", "timed_out"],
     running: ["queued", "waiting_for_mcp_task", "uncertain", ...TERMINAL_EXECUTION_STATUSES],
     uncertain: ["queued", "failed", "aborted"],
     succeeded: [],

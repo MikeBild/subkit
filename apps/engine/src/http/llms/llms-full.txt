@@ -3832,7 +3832,7 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 
 `subkit` shows a run with an unknown outcome as `uncertain (Outcome unknown)` and names the steps that wait for an answer. `--accept` takes the numbers of the changes, starting at 0, in the order of the preview. For part of a fix, use the `review_digest` from the dry-run of exactly that selection. Without `--accept` you take the whole fix, with the digest from `preview`.
 
-To let a connector finish work asynchronously, use a workflow request step. Direct chat calls and individual `for_each` iterations request synchronous tool results.
+To let a connector finish work asynchronously, use a top-level request step in a saved workflow that SubKit can resume. The workflow timeout includes time spent waiting for the connector. Direct chat calls, parallel branches and `for_each` iterations request synchronous results.
 
 An external MCP task can also stop for a question. First read its current question and revision, then send one MCP elicitation result. The revision binds the answer to exactly the question you read; if it changed, read it again instead of retrying the old answer.
 

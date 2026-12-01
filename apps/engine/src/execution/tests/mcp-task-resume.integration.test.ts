@@ -1,90 +1,28 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { closeDb } from "../../db/client.ts";
 import { executionSteps, executions, externalMcpTasks } from "../../db/schema/index.ts";
-import {
-  __resetMcpClientPoolForTests,
-  __setMcpPoolFactoriesForTests,
-  type McpClientLike,
-} from "../../mcp/client/pool.ts";
-import { seedMcpConnector } from "../../mcp/client/test-fixtures.ts";
 import { pollOne } from "../../queue/handlers/mcp-task-poll.ts";
-import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { cancelExecutionRequest } from "../control-service.ts";
 import { runExecution } from "../engine.ts";
 import { planResume } from "../recovery.ts";
-import { createEngineCtx, createWorkflowRow, type EngineTestCtx } from "./setup.ts";
+import { createMcpTaskFixture } from "./mcp-task-fixtures.ts";
+import { createWorkflowRow, type EngineTestCtx } from "./setup.ts";
 
 let ctx: EngineTestCtx;
 let connectorId: string;
-const originalDatabaseUrl = testEnv.DATABASE_URL;
-const remote = {
-  toolCalls: 0,
-  gets: 0,
-  status: "working",
-  result: { content: [], structuredContent: { value: 41 } } as unknown,
-};
-
-const client: McpClientLike = {
-  async connect() {},
-  async close() {},
-  async listTools() {
-    return { tools: [{ name: "long_task", description: "long", inputSchema: { type: "object" } }] };
-  },
-  async callTool() {
-    remote.toolCalls += 1;
-    return {
-      content: [],
-      resultType: "task",
-      taskId: "remote-task-1",
-      status: "working",
-      pollIntervalMs: 1,
-    };
-  },
-  async readResource() {
-    return { contents: [] };
-  },
-  async getPrompt() {
-    return { messages: [] };
-  },
-  async request(request) {
-    if (request.method === "tasks/cancel") {
-      remote.status = "cancelled";
-      return {};
-    }
-    expect(request.method).toBe("tasks/get");
-    remote.gets += 1;
-    return {
-      status: remote.status,
-      pollIntervalMs: 1,
-      ...(remote.status === "completed" ? { result: remote.result } : {}),
-    };
-  },
-};
+let remote: Awaited<ReturnType<typeof createMcpTaskFixture>>["remote"];
+let cleanup: (() => Promise<void>) | undefined;
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => client });
-  ctx = await createEngineCtx("mcp-task-resume");
-  await closeDb();
-  testEnv.DATABASE_URL = ctx.testDb.url;
-  const connector = await seedMcpConnector(ctx.testDb.db, {
-    tenant_id: ctx.tenantId,
-    slug: "taskresume",
-    display_name: "Task resume",
-    environment: "dev",
-    transport: "http",
-    url: "https://mcp.example.test/tasks",
-  });
-  connectorId = connector.id;
+  const fixture = await createMcpTaskFixture("mcp-task-resume");
+  ctx = fixture.ctx;
+  connectorId = fixture.connectorId;
+  remote = fixture.remote;
+  cleanup = fixture.cleanup;
 });
 
 afterAll(async () => {
-  __resetMcpClientPoolForTests();
-  __setMcpPoolFactoriesForTests(null);
-  await closeDb();
-  if (originalDatabaseUrl === undefined) delete testEnv.DATABASE_URL;
-  else testEnv.DATABASE_URL = originalDatabaseUrl;
-  await ctx.cleanup();
+  await cleanup?.();
 });
 
 test("an external MCP task parks, survives recovery, and resumes downstream exactly once", async () => {
@@ -226,7 +164,7 @@ test("a task handle returned against synchronous for_each negotiation stops befo
   expect(remote.toolCalls).toBe(1);
   expect(result.steps.find((step) => step.step_key === "remote")?.status).toBe("failed");
   expect(result.steps.find((step) => step.step_key === "remote")?.error).toMatchObject({
-    code: "mcp_task_for_each_unsupported",
+    code: "mcp_task_container_unsupported",
   });
   const tasks = await ctx.testDb.db
     .select()
@@ -250,6 +188,62 @@ test("a task handle returned against synchronous for_each negotiation stops befo
   expect(steps.filter((step) => step.step_key.startsWith("remote["))).toHaveLength(1);
 });
 
+test("a task handle inside a parallel branch remains a visible container failure", async () => {
+  remote.toolCalls = 0;
+  remote.gets = 0;
+  remote.status = "working";
+  const { workflow_id } = await createWorkflowRow(ctx, {
+    name: "parallel rejects unexpected task handle",
+    steps: [
+      { kind: "parallel", id: "parallel", branches: [["remote"], ["sibling"]] },
+      {
+        kind: "request",
+        id: "remote",
+        connector_id: connectorId,
+        protocol: "mcp",
+        mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
+        on_error: "continue",
+      },
+      { kind: "transform", id: "sibling", expression: "return { completed: true };" },
+    ],
+  });
+  const result = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+  });
+  expect(result.status).toBe("failed");
+  expect(remote.toolCalls).toBe(1);
+  expect(result.steps.find((step) => step.step_key === "parallel")?.error).toMatchObject({
+    code: "mcp_task_container_unsupported",
+  });
+  const [remoteStep] = await ctx.testDb.db
+    .select({ status: executionSteps.status, error: executionSteps.error })
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, ctx.tenantId),
+        eq(executionSteps.execution_id, result.execution_id),
+        eq(executionSteps.step_key, "remote"),
+      ),
+    );
+  expect(remoteStep).toMatchObject({
+    status: "failed",
+    error: { code: "mcp_task_container_unsupported" },
+  });
+  const tasks = await ctx.testDb.db
+    .select({ id: externalMcpTasks.id })
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, ctx.tenantId),
+        eq(externalMcpTasks.execution_id, result.execution_id),
+      ),
+    );
+  expect(tasks).toHaveLength(0);
+});
+
 test("a settled task resumes after a completed parallel container", async () => {
   remote.toolCalls = 0;
   remote.status = "working";
@@ -257,9 +251,18 @@ test("a settled task resumes after a completed parallel container", async () => 
   const { workflow_id } = await createWorkflowRow(ctx, {
     name: "parallel before task",
     steps: [
+      { kind: "transform", id: "before", expression: "return 40;" },
       { kind: "parallel", id: "parallel", branches: [["left"], ["right"]] },
-      { kind: "transform", id: "left", expression: "return 1;" },
-      { kind: "transform", id: "right", expression: "return 2;" },
+      {
+        kind: "transform",
+        id: "left",
+        expression: "return input.scope.before.data + 1;",
+      },
+      {
+        kind: "transform",
+        id: "right",
+        expression: "return input.scope.before.data + 2;",
+      },
       {
         kind: "request",
         id: "remote",
@@ -268,7 +271,12 @@ test("a settled task resumes after a completed parallel container", async () => 
         mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
         data_selector: "$.structured_content.value",
       },
-      { kind: "transform", id: "downstream", expression: "return input.scope.remote.data + 1;" },
+      {
+        kind: "transform",
+        id: "downstream",
+        expression:
+          "return { parallel: input.scope.parallel.data, prior: input.scope.before.data, remote: input.scope.remote.data };",
+      },
     ],
   });
   const parked = await runExecution({
@@ -286,6 +294,21 @@ test("a settled task resumes after a completed parallel container", async () => 
         eq(externalMcpTasks.execution_id, parked.execution_id),
       ),
     );
+  const [parallelBeforePause] = await ctx.testDb.db
+    .select()
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, ctx.tenantId),
+        eq(executionSteps.execution_id, parked.execution_id),
+        eq(executionSteps.step_key, "parallel"),
+      ),
+    );
+  const parallelDataBeforePause = parallelBeforePause?.output_preview;
+  expect(parallelDataBeforePause).toMatchObject([
+    { left: { data: 41, error: null } },
+    { right: { data: 42, error: null } },
+  ]);
   remote.status = "completed";
   await pollOne(ctx.testDb.db, { send: async () => "job" } as never, {
     tenant_id: ctx.tenantId,
@@ -297,6 +320,10 @@ test("a settled task resumes after a completed parallel container", async () => 
   });
   expect(resumed.kind).toBe("run");
   if (resumed.kind !== "run") throw new Error("completed task did not make a resume plan");
+  expect(resumed.crash_resume.parallel).toMatchObject({
+    data: parallelDataBeforePause,
+    error: null,
+  });
   const final = await runExecution({
     db: ctx.testDb.db,
     tenant_id: ctx.tenantId,
@@ -309,8 +336,28 @@ test("a settled task resumes after a completed parallel container", async () => 
     },
   });
   expect(final.status).toBe("succeeded");
-  expect(final.output).toBe(42);
+  expect(final.output).toEqual({
+    parallel: parallelDataBeforePause,
+    prior: 40,
+    remote: 41,
+  });
   expect(remote.toolCalls).toBe(1);
+  const rows = await ctx.testDb.db
+    .select()
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, ctx.tenantId),
+        eq(executionSteps.execution_id, parked.execution_id),
+      ),
+    );
+  expect(rows.filter((row) => row.step_key === "before")).toHaveLength(1);
+  expect(rows.filter((row) => row.step_key === "parallel")).toHaveLength(1);
+  expect(rows.filter((row) => row.step_key === "left")).toHaveLength(1);
+  expect(rows.filter((row) => row.step_key === "right")).toHaveLength(1);
+  expect(rows.find((row) => row.step_key === "parallel")?.output_preview).toEqual(
+    parallelDataBeforePause,
+  );
 });
 
 test.each([

@@ -7,7 +7,8 @@ export type ExternalMcpTaskStatus =
   | "input_required"
   | "completed"
   | "cancelled"
-  | "failed";
+  | "failed"
+  | "timed_out";
 
 export async function persistExternalMcpTask(
   db: Db,
@@ -61,4 +62,25 @@ export async function externalMcpTaskForExecutionStep(
     )
     .limit(1);
   return row ?? null;
+}
+
+export async function capExternalMcpTaskPollAt(
+  db: Db,
+  tenant_id: string,
+  id: string,
+  deadline: Date,
+): Promise<Date> {
+  const [row] = await db
+    .select({ next_poll_at: externalMcpTasks.next_poll_at })
+    .from(externalMcpTasks)
+    .where(and(eq(externalMcpTasks.tenant_id, tenant_id), eq(externalMcpTasks.id, id)))
+    .limit(1);
+  const next_poll_at = row?.next_poll_at
+    ? new Date(Math.min(row.next_poll_at.getTime(), deadline.getTime()))
+    : deadline;
+  await db
+    .update(externalMcpTasks)
+    .set({ next_poll_at })
+    .where(and(eq(externalMcpTasks.tenant_id, tenant_id), eq(externalMcpTasks.id, id)));
+  return next_poll_at;
 }

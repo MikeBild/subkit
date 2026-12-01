@@ -548,6 +548,7 @@ type TaskRequestTarget = {
   actor_id?: string | null;
   environment?: "dev" | "prod";
   requestSource?: RequestSource;
+  timeout_ms?: number;
 };
 export function getRemoteMcpTask(args: TaskRequestTarget) {
   return requestRemoteTask(args, "tasks/get");
@@ -587,7 +588,13 @@ async function requestRemoteTask(
       },
       z.record(z.string(), z.unknown()),
       {
-        timeout: remoteToolCallTimeoutMs(args.tenant_id),
+        timeout: Math.max(
+          1,
+          Math.min(
+            remoteToolCallTimeoutMs(args.tenant_id),
+            args.timeout_ms ?? Number.POSITIVE_INFINITY,
+          ),
+        ),
       },
     ),
   );

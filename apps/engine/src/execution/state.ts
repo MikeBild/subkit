@@ -891,3 +891,56 @@ export async function finalizeStepRow(
   if ("transaction" in db) await db.transaction(finalize);
   else await finalize(db);
 }
+
+export async function persistCompletedContainerOutput(
+  db: Executor,
+  step_row_id: string,
+  options: {
+    tenant_id: string;
+    output_preview: unknown | null;
+    result_preview: string | null;
+    result_storage_uri: string | null;
+    result_sha256?: string | null;
+  },
+): Promise<void> {
+  const [persisted] = await db
+    .select({
+      input: executions.input,
+      tenant: executions.tenant_id,
+      execution: executions.id,
+    })
+    .from(executionSteps)
+    .innerJoin(
+      executions,
+      and(
+        eq(executions.id, executionSteps.execution_id),
+        eq(executions.tenant_id, executionSteps.tenant_id),
+      ),
+    )
+    .where(and(eq(executionSteps.tenant_id, options.tenant_id), eq(executionSteps.id, step_row_id)))
+    .limit(1);
+  const sensitive = persisted && isSensitivePayload(persisted.input);
+  await db
+    .update(executionSteps)
+    .set({
+      output_preview:
+        sensitive && persisted
+          ? protectExecutionPayload(
+              options.output_preview,
+              persisted.tenant,
+              persisted.execution,
+              `step:${step_row_id}`,
+            )
+          : (options.output_preview ?? null),
+      result_preview: sensitive ? null : options.result_preview,
+      result_storage_uri: options.result_storage_uri,
+      result_sha256: sensitive ? null : (options.result_sha256 ?? null),
+    })
+    .where(
+      and(
+        eq(executionSteps.tenant_id, options.tenant_id),
+        eq(executionSteps.id, step_row_id),
+        eq(executionSteps.status, "succeeded"),
+      ),
+    );
+}

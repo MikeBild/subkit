@@ -62,6 +62,7 @@ export {
   waitForTenantWorkDrain,
   withTenantWork,
 } from "./tenant-work.ts";
+export { WORKFLOW_TIMEOUT_DEFAULT_MS } from "./timeouts.ts";
 export {
   listTransactionalMailReceipts,
   TransactionalMailReceiptSchema,

@@ -57,6 +57,7 @@ export {
   settleEventBinding,
 } from "./persistence/events.ts";
 export {
+  capExternalMcpTaskPollAt,
   externalMcpTaskForExecutionStep,
   persistExternalMcpTask,
 } from "./persistence/external-tasks.ts";
