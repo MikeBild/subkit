@@ -113,11 +113,8 @@ describe("the setup form", () => {
     expect(canContinue(screen({ step: 1 }), INITIAL_FORM)).toBe(false);
     expect(canContinue(screen({ step: 1 }), { ...INITIAL_FORM, name: "Anna" })).toBe(true);
     expect(canContinue(screen({ step: 2 }), INITIAL_FORM)).toBe(false);
-    expect(canContinue(screen({ step: 2 }), { ...INITIAL_FORM, key: "k" })).toBe(true);
-    expect(canContinue(screen({ step: 2 }), { ...INITIAL_FORM, aiKind: "model" })).toBe(true);
-    expect(canContinue(screen({ step: 3 }), INITIAL_FORM)).toBe(false);
-    expect(canContinue(screen({ step: 3, done: true }), INITIAL_FORM)).toBe(true);
-    expect(canContinue(screen({ step: 3, done: true, error: "disk" }), INITIAL_FORM)).toBe(false);
+    expect(canContinue(screen({ step: 2, done: true }), INITIAL_FORM)).toBe(true);
+    expect(canContinue(screen({ step: 2, done: true, error: "disk" }), INITIAL_FORM)).toBe(false);
   });
 
   test("a rejected key and an invalid entry show at the AI field", () => {
@@ -150,7 +147,13 @@ describe("copy and remedies", () => {
   });
 
   test("steps and phases have labels", () => {
-    expect([0, 1, 2, 3, 9].map(stepName)).toEqual(["folder", "you", "ai", "setting", "setting"]);
+    expect([0, 1, 2, 3, 9].map(stepName)).toEqual([
+      "folder",
+      "you",
+      "setting",
+      "setting",
+      "setting",
+    ]);
     for (const key of [...Object.values(STEP_LABEL), ...Object.values(PHASE_LABEL)])
       expect(keys.has(key)).toBe(true);
     expect(PHASE_LABEL).toEqual({
@@ -161,7 +164,6 @@ describe("copy and remedies", () => {
     expect(STEP_LABEL).toEqual({
       folder: "workspace.step.folder",
       you: "workspace.step.you",
-      ai: "workspace.step.ai",
       setting: "workspace.step.setting",
     });
   });

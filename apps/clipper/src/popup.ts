@@ -7,7 +7,13 @@ import {
   IntakeApi,
 } from "./api.ts";
 import { chromeApi, sendRuntimeMessage } from "./chrome-api.ts";
-import { apiUrl, isDraftForEngine, loadSettings, normalizeSourceUrl } from "./clipper.ts";
+import {
+  apiUrl,
+  isDraftForEngine,
+  loadSettings,
+  normalizeSourceUrl,
+  rememberCaptureResume,
+} from "./clipper.ts";
 import { loadConnection } from "./connection.ts";
 import { intakeSubmission } from "./intake.ts";
 import type { CaptureError, Draft } from "./types.ts";
@@ -675,7 +681,14 @@ discard?.addEventListener("click", () => {
     }, persistenceFailure);
 });
 captureAgain?.addEventListener("click", () => void discardAndCapture());
-setup?.addEventListener("click", () => void chromeApi.runtime.openOptionsPage());
+setup?.addEventListener("click", () => {
+  void (async () => {
+    const current = await persist();
+    await draftWrite;
+    if (current) await rememberCaptureResume(chromeApi.storage, current.id);
+    await chromeApi.runtime.openOptionsPage();
+  })().catch(persistenceFailure);
+});
 checkConnection?.addEventListener("click", () => {
   const current = draft;
   if (!current) return;

@@ -67,6 +67,8 @@ export interface ModelInitOptions {
   defaultModel?: string;
   modelOverride?: string;
   apiKeyOverride?: string;
+  baseUrlOverride?: string;
+  serverOnlyRoute?: boolean;
   directOpenAi?: boolean;
 }
 
@@ -422,13 +424,17 @@ function resolveGatewayModel(
   };
 }
 
-function anthropicOptions(tenantId?: string, apiKeyOverride?: string): Record<string, unknown> {
+function anthropicOptions(
+  tenantId?: string,
+  apiKeyOverride?: string,
+  baseUrlOverride?: string,
+): Record<string, unknown> {
   const options: Record<string, unknown> = {
     apiKey: apiKeyOverride ?? requireEnv("ANTHROPIC_API_KEY", "anthropic", tenantId),
     headers: { "anthropic-beta": "context-1m-2025-08-07" },
     fetch: fetchWithResponseTimeout(),
   };
-  const baseURL = readEnv("ANTHROPIC_BASE_URL", tenantId);
+  const baseURL = baseUrlOverride ?? readEnv("ANTHROPIC_BASE_URL", tenantId);
   if (baseURL) options.baseURL = baseURL;
   return options;
 }
@@ -438,9 +444,10 @@ function resolveAnthropic(
   modelOverride?: string,
   tenantId?: string,
   apiKeyOverride?: string,
+  baseUrlOverride?: string,
 ): ResolvedModel {
   const modelId = modelOverride ?? readEnv("ANTHROPIC_MODEL", tenantId) ?? defaultModel;
-  const provider = createAnthropic(anthropicOptions(tenantId, apiKeyOverride));
+  const provider = createAnthropic(anthropicOptions(tenantId, apiKeyOverride, baseUrlOverride));
   return {
     provider: "anthropic",
     modelId,
@@ -479,13 +486,14 @@ function resolveOpenAi(
   tenantId?: string,
   apiKeyOverride?: string,
   direct = false,
+  baseUrlOverride?: string,
 ): ResolvedModel {
   const modelId = modelOverride ?? readEnv("OPENAI_MODEL", tenantId) ?? defaultModel;
   const openaiOptions: Record<string, unknown> = {
     apiKey: apiKeyOverride ?? requireEnv("OPENAI_API_KEY", "openai", tenantId),
     fetch: fetchWithResponseTimeout(),
   };
-  const baseURL = direct ? undefined : readOpenAiBaseUrl(tenantId);
+  const baseURL = baseUrlOverride ?? (direct ? undefined : readOpenAiBaseUrl(tenantId));
   openaiOptions.baseURL = baseURL ?? OPENAI_DEFAULT_BASE_URL;
   const provider = createOpenAI(openaiOptions);
   const model = (baseURL ? provider.chat(modelId) : provider(modelId)) as unknown as LanguageModel;
@@ -501,13 +509,14 @@ function resolveGemini(
   modelOverride?: string,
   tenantId?: string,
   apiKeyOverride?: string,
+  baseUrlOverride?: string,
 ): ResolvedModel {
   const modelId = modelOverride ?? readEnv("GEMINI_MODEL", tenantId) ?? defaultModel;
   const geminiOptions: Record<string, unknown> = {
     apiKey: apiKeyOverride ?? requireEnv("GEMINI_API_KEY", "gemini", tenantId),
     fetch: fetchWithResponseTimeout(),
   };
-  const baseURL = readEnv("GEMINI_BASE_URL", tenantId);
+  const baseURL = baseUrlOverride ?? readEnv("GEMINI_BASE_URL", tenantId);
   if (baseURL) geminiOptions.baseURL = baseURL;
   const provider = createGoogleGenerativeAI(geminiOptions);
   return {
@@ -695,11 +704,24 @@ async function resolveModel(options?: ModelInitOptions): Promise<ResolvedModel> 
 
   switch (provider) {
     case "anthropic":
-      return resolveAnthropic(defaultModel, modelOverride, tenantId, apiKey);
+      return resolveAnthropic(
+        defaultModel,
+        modelOverride,
+        tenantId,
+        apiKey,
+        options?.baseUrlOverride,
+      );
     case "openai":
-      return resolveOpenAi(defaultModel, modelOverride, tenantId, apiKey, options?.directOpenAi);
+      return resolveOpenAi(
+        defaultModel,
+        modelOverride,
+        tenantId,
+        apiKey,
+        options?.directOpenAi,
+        options?.baseUrlOverride,
+      );
     case "gemini":
-      return resolveGemini(defaultModel, modelOverride, tenantId, apiKey);
+      return resolveGemini(defaultModel, modelOverride, tenantId, apiKey, options?.baseUrlOverride);
     case "azure":
       return resolveAzure(defaultModel, modelOverride, tenantId, apiKey);
     case "bedrock":
@@ -729,7 +751,7 @@ export async function initializeModel(options?: ModelInitOptions): Promise<Resol
       connectionId: options.connectionId,
     };
   }
-  if (tenantId) {
+  if (tenantId && !options?.serverOnlyRoute) {
     const policy = getConfig(tenantId).llm.connection_policy;
     if (policy.allowlist !== undefined || policy.gateway_id)
       throw new LlmAccessMissing("This workspace requires an allowed named AI connection.");
@@ -737,6 +759,7 @@ export async function initializeModel(options?: ModelInitOptions): Promise<Resol
   const resolveOptions = { ...options, ...(tenantId ? { tenantId } : {}) };
   const provider = detectConfiguredProvider(resolveOptions);
   if (
+    !options?.serverOnlyRoute &&
     provider !== "mock" &&
     (provider === "unconfigured" ||
       modelKeyOwner(provider, tenantId, options?.apiKeyOverride) !== "workspace")

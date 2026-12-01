@@ -60,6 +60,9 @@ export async function resolveLanguageModel(
   modelId: string,
   tenantId?: string,
   exec?: Executor,
+  apiKeyOverride?: string,
+  baseUrlOverride?: string,
+  serverOnlyRoute?: boolean,
 ): Promise<LanguageModel | string> {
   const bare = unqualifyModelId(modelId);
   const initOptions: ModelInitOptions = {
@@ -68,6 +71,9 @@ export async function resolveLanguageModel(
     modelOverride: bare,
     ...(tenantId ? { tenantId } : {}),
     ...(exec ? { exec } : {}),
+    ...(apiKeyOverride ? { apiKeyOverride } : {}),
+    ...(baseUrlOverride ? { baseUrlOverride } : {}),
+    ...(serverOnlyRoute ? { serverOnlyRoute: true } : {}),
   };
   const resolved = await initializeModel(initOptions);
   return await maybeWrapForDevtools(

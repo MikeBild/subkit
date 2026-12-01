@@ -31,14 +31,12 @@ export function useWelcomeSubmit({
   onExpired,
   onStale,
   onFailure,
-  onModelSelection,
 }: {
   csrfToken: string;
   onSuccess(redirectTo: string): void;
   onExpired(): void;
   onStale(): void;
   onFailure(failure: WelcomeFailure): void;
-  onModelSelection(selection: { models: readonly string[]; manual: boolean }): void;
 }) {
   return useMutation({
     mutationFn: (values: WelcomeValues) =>
@@ -48,13 +46,6 @@ export function useWelcomeSubmit({
       }),
     onSuccess: (result) => onSuccess(result.redirect_to),
     onError: (error) => {
-      if (error instanceof ApiError && error.code === "model_selection_required") {
-        const models = Array.isArray(error.details?.models)
-          ? error.details.models.filter((model): model is string => typeof model === "string")
-          : [];
-        onModelSelection({ models, manual: error.details?.manual_model === true });
-        return;
-      }
       const failure = welcomeFailure(error instanceof ApiError ? error : { status: 0, code: null });
       if (failure === "expired") return onExpired();
       if (failure === "stale") return onStale();

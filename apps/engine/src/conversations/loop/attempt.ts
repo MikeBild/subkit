@@ -1,4 +1,5 @@
 import { type ModelMessage, stepCountIs, streamText, type ToolSet } from "ai";
+import { hostedTrialModelConfig, refundHostedTrialTurn } from "../../identity/index.ts";
 import { actorFields } from "../../llm/accounting/index.ts";
 import {
   createToolSelection,
@@ -55,6 +56,33 @@ import { consumeAttemptStream } from "./stream.ts";
 import type { Attempt, ModelRoute, TurnEnv, TurnState } from "./types.ts";
 
 export const CONVERSE_FIRST_CHUNK_TIMEOUT_MS = PROVIDER_RESPONSE_TIMEOUT_MS;
+
+// The funded route starts with the compact authoring palette. Further scoped
+// tools are added only after a bounded model step, avoiding a first-request
+// schema payload that would consume the entire funded input allowance.
+const FUNDED_INITIAL_TOOLS = new Set([
+  "ask_user_choice",
+  "ask_user_confirm",
+  "ask_user_form",
+  "ask_user_multi",
+  "ask_user_text",
+  "cannot_help",
+  "inspect_playbook",
+  "update_playbook",
+  "open_workflow_draft",
+  "inspect_workflow_draft",
+  "author_workflow",
+  "edit_workflow_patch",
+  "validate_draft",
+  "search_knowledge",
+  "preview_attachment",
+]);
+
+function fundedInitialTools(tools: ToolSet): ToolSet {
+  return Object.fromEntries(
+    Object.entries(tools).filter(([name]) => FUNDED_INITIAL_TOOLS.has(name)),
+  );
+}
 
 let firstChunkTimeoutMsOverride: number | null = null;
 export function _setConverseFirstChunkTimeoutMsForTests(ms: number | null): void {
@@ -171,6 +199,8 @@ export async function runAttempt(
 ): Promise<void> {
   const { p } = env;
   await assertConversationTurn(env.abort.signal);
+  if (target.funded_trial && !hostedTrialModelConfig())
+    throw new Error("hosted trial route was disabled during a turn");
   if (target.connection_id) {
     const connection = await loadConnectionLanguageModel(
       p.db,
@@ -190,7 +220,13 @@ export async function runAttempt(
       ),
     );
   }
-  const model = await resolveLanguageModel(target.provider, target.model, p.tenant_id, p.db);
+  const model = await resolveLanguageModel(
+    target.provider,
+    target.model,
+    p.tenant_id,
+    p.db,
+    target.funded_trial ? { funded_trial: true } : {},
+  );
   return streamAttempt(env, state, target, model, prebuiltMessages, true);
 }
 
@@ -219,6 +255,9 @@ async function streamAttempt(
     enabled: cacheSupported,
     ttl: "1h",
   });
+  const fundedTrial = target.funded_trial ? hostedTrialModelConfig() : null;
+  if (target.funded_trial && !fundedTrial)
+    throw new Error("hosted trial route was disabled during a turn");
   events.push({ type: "activity", phase: "composing", label: "composing reply" });
   const toolsByName: Record<string, ConversationTool> = {};
   for (const t of listTools()) toolsByName[t.name] = t;
@@ -242,6 +281,8 @@ async function streamAttempt(
     turnRepairCount: 0,
     capturedError: undefined,
     timeoutError: null,
+    funded_trial: target.funded_trial === true,
+    trial_reservation_keys: [],
   };
   const { thinkingDecision, turnStageReadOnly } = resolveThinking(
     env,
@@ -253,12 +294,14 @@ async function streamAttempt(
   const webSearchSetting = nativeWebSearchSetting(p.tenant_id);
   const webSearchEnabled =
     !textOnly &&
+    !target.funded_trial &&
     nativeWebSearch &&
     taskRunAllowsWebSearch(taskRunMarkerOf(env.ctx)) &&
     anthropicWebSearchApplies(provider, modelId, webSearchSetting);
-  const turnTools: ToolSet = webSearchEnabled
+  const unscopedTurnTools: ToolSet = webSearchEnabled
     ? { ...env.tools, web_search: buildAnthropicWebSearchTool(5, p.tenant_id) }
     : { ...env.tools };
+  const turnTools = target.funded_trial ? fundedInitialTools(unscopedTurnTools) : unscopedTurnTools;
   attempt.turnTools = turnTools;
   logPromptPrefix(env, attempt, cacheBlocks, cacheSupported);
   const result = streamText({
@@ -273,10 +316,11 @@ async function streamAttempt(
           toolOrder: [],
           toolChoice: turnToolChoice(env.preferredTool, env.forceNoTools),
         }),
-    reasoning: thinkingDecision.effort,
+    reasoning: target.funded_trial ? undefined : thinkingDecision.effort,
+    ...(fundedTrial ? { maxOutputTokens: fundedTrial.max_output_tokens } : {}),
     ...attemptProviderOptions(env, provider, cacheSupported, turnStageReadOnly),
     experimental_repairToolCall: ({ toolCall, tools: callTools, error, messages, system }) => {
-      if (textOnly) return Promise.resolve(null);
+      if (textOnly || target.funded_trial) return Promise.resolve(null);
       if (attempt.turnRepairCount >= MAX_REPAIRS_PER_TURN) {
         recordConversationRepair({ kind: "capped" });
         logger.warn({
@@ -312,7 +356,7 @@ async function streamAttempt(
     },
     prepareStep: (step) => (textOnly ? {} : prepareAttemptStep(env, state, attempt, step)),
     stopWhen: textOnly ? stepCountIs(1) : env.stopWhen,
-    maxRetries: 2,
+    maxRetries: target.funded_trial ? 0 : 2,
     abortSignal: env.abort.signal,
     timeout: { totalMs: budgetMs, firstChunkMs: firstChunkTimeoutMs },
     onAbort: (event) => onAttemptAbort(env, attempt, event),
@@ -345,5 +389,11 @@ async function streamAttempt(
     },
     onStepFinish: (step) => finishAttemptStep(env, state, attempt, step),
   });
-  await consumeAttemptStream(env, attempt, result);
+  try {
+    await consumeAttemptStream(env, attempt, result);
+  } catch (error) {
+    for (const idempotency_key of attempt.trial_reservation_keys)
+      await refundHostedTrialTurn(p.db, { tenant_id: p.tenant_id, idempotency_key });
+    throw error;
+  }
 }

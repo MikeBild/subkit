@@ -6,22 +6,11 @@ import { Panel, Pill } from "@ui/atoms/pill";
 import { Skel } from "@ui/atoms/skeleton";
 import { Switch } from "@ui/atoms/switch";
 import { ErrorNotice, FieldError } from "@ui/molecules/error-notice";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/molecules/select";
 import { SettingsRow } from "@ui/molecules/settings-row";
 import { StepFooter } from "@ui/molecules/step-footer";
-import { Building2, Cpu, Database, Folder, KeyRound, Server, User } from "lucide-react";
-import { isAiSetupError } from "../../../shared/local/local-workspace-model.ts";
+import { Building2, Cpu, Database, Folder, User } from "lucide-react";
 import { useSignIn } from "../../adapter/index.ts";
-import { LocalModelOptions } from "./LocalModelOptions.tsx";
 import {
-  type AiKind,
-  aiFieldError,
   canContinue,
   ERROR_CODES,
   errorCopy,
@@ -31,26 +20,19 @@ import {
 } from "./local-setup-model.ts";
 import { useLocalSetup } from "./use-local-setup.ts";
 
-const STEP_ICON = [Folder, User, KeyRound, Cpu] as const;
+const STEP_ICON = [Folder, User, Cpu] as const;
 const PHASE_ICON = {
   database: Database,
   engine: Cpu,
   workspace: Building2,
 } as const;
-const PROVIDERS = [
-  ["anthropic", "Anthropic"],
-  ["openai", "OpenAI"],
-  ["gemini", "Google Gemini"],
-] as const;
-
 export function LocalSetup() {
   const { s, form, a } = useLocalSetup();
   const { main, t, dispatch } = useSignIn();
   const current = stepName(s.step);
-  const fieldError = aiFieldError(form, s.error);
   const unfinishedPhase =
-    s.step === 3 ? s.rows.find((row) => row.state !== "done")?.phase : undefined;
-  const copy = s.error && !isAiSetupError(s.error) ? errorCopy(s.error, unfinishedPhase) : null;
+    s.step === 2 ? s.rows.find((row) => row.state !== "done")?.phase : undefined;
+  const copy = s.error ? errorCopy(s.error, unfinishedPhase) : null;
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
@@ -98,90 +80,6 @@ export function LocalSetup() {
           </div>
         )}
         {s.step === 2 && (
-          <>
-            <div className="mb-4 grid gap-2 sm:grid-cols-2">
-              {(["provider", "model"] as const satisfies readonly AiKind[]).map((kind) => (
-                <Button
-                  data-testid={`local-ai-${kind}`}
-                  key={kind}
-                  variant={form.aiKind === kind ? "secondary" : "outline"}
-                  aria-pressed={form.aiKind === kind}
-                  className="h-auto min-h-16 justify-start whitespace-normal p-4 text-left"
-                  onClick={() => a.edit({ field: "aiKind", value: kind })}
-                >
-                  <IconTile icon={kind === "provider" ? KeyRound : Server} size="md" />
-                  {t(kind === "provider" ? "workspace.providerKey" : "workspace.model")}
-                </Button>
-              ))}
-            </div>
-            {form.aiKind === "provider" ? (
-              <div className="flex flex-col gap-4">
-                <div>
-                  <Label>{t("workspace.provider")}</Label>
-                  <Select
-                    value={form.provider}
-                    onValueChange={(value) => {
-                      const match = PROVIDERS.find(([id]) => id === value);
-                      if (match) a.edit({ field: "provider", value: match[0] });
-                    }}
-                  >
-                    <SelectTrigger
-                      data-testid="local-provider"
-                      aria-label={t("workspace.provider")}
-                      className="mt-2"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PROVIDERS.map(([id, label]) => (
-                        <SelectItem key={id} value={id}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label htmlFor="local-key">{t("workspace.key")}</Label>
-                  <Input
-                    data-testid="local-key"
-                    id="local-key"
-                    data-sensitive
-                    autoComplete="off"
-                    type="password"
-                    value={form.key}
-                    aria-invalid={fieldError !== null}
-                    onChange={(event) => a.edit({ field: "key", value: event.target.value })}
-                    className="mt-2"
-                  />
-                  <p className="mt-2 text-xs text-muted-foreground">{t("workspace.keyHint")}</p>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <LocalModelOptions form={form} edit={a.edit} />
-                <Label htmlFor="local-origin">{t("workspace.address")}</Label>
-                <Input
-                  data-testid="local-origin"
-                  id="local-origin"
-                  inputMode="url"
-                  spellCheck={false}
-                  value={form.origin}
-                  aria-invalid={fieldError !== null}
-                  onChange={(event) => a.edit({ field: "origin", value: event.target.value })}
-                  className="mt-2 font-mono"
-                />
-                <div className="mt-2 min-h-6">
-                  <Pill tone="neutral">{t("workspace.private")}</Pill>
-                </div>
-              </div>
-            )}
-            <div className="min-h-20">
-              {fieldError && <FieldError testId="local-ai-error">{t(fieldError)}</FieldError>}
-            </div>
-          </>
-        )}
-        {s.step === 3 && (
           <>
             <Panel className="divide-y py-1">
               {s.rows.map((row) => (
@@ -270,11 +168,9 @@ export function LocalSetup() {
         back={s.starting ? undefined : a.back}
         backLabel={t("common.back")}
         nextLabel={t("common.next")}
-        label={s.step === 3 ? t("workspace.done") : undefined}
+        label={s.step === 2 ? t("workspace.done") : undefined}
         disabled={!canContinue(s, form)}
         next={a.next}
-        skip={s.step === 2 ? a.skipAi : undefined}
-        skipLabel={t("workspace.later")}
       />
     </div>
   );

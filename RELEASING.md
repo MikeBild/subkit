@@ -1,5 +1,9 @@
 # Releasing SubKit
 
+For hosted sign-in, registration and first-workspace acceptance criteria, see
+[onboarding acceptance runbook](scripts/runbooks/onboarding.md). It distinguishes local readiness
+from verification with an authorized external fixture.
+
 A release is cut from `main` on your machine. `bun run release tag` runs the release gate, sets a
 commit status and pushes the tag; the `release` workflow then builds, verifies and publishes the
 image and the binaries. The desktop app follows with its own workflow, see

@@ -323,6 +323,13 @@
       "when": 1796137500000,
       "tag": "0045_external_mcp_task_wait",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796129885859,
+      "tag": "0046_hosted_trial",
+      "breakpoints": true
     }
   ]
 }

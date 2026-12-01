@@ -23,6 +23,10 @@ export type PatchCandidateDecision =
   | "closed_inapplicable";
 
 export const METRIC_NAMES = {
+  HOSTED_REGISTRATION_STARTED_TOTAL: "subkit_hosted_registration_started_total",
+  HOSTED_REGISTRATIONS_TOTAL: "subkit_hosted_registrations_total",
+  HOSTED_WORKSPACE_FIRST_ASSISTANT_RESULTS_TOTAL:
+    "subkit_hosted_workspace_first_assistant_results_total",
   OPERATIONAL_BLOCKED: "subkit_operational_blocked",
   OPERATIONAL_FAILING: "subkit_operational_failing",
   OPERATIONAL_OVERDUE: "subkit_operational_overdue",
@@ -177,6 +181,21 @@ function buildRegistry(): MetricsRegistry {
     });
   }
 
+  reg.registerCounter({
+    name: METRIC_NAMES.HOSTED_REGISTRATION_STARTED_TOTAL,
+    help: "Hosted registration journeys that reached the welcome form.",
+    labels: [],
+  });
+  reg.registerCounter({
+    name: METRIC_NAMES.HOSTED_REGISTRATIONS_TOTAL,
+    help: "New hosted workspaces admitted through verified registration.",
+    labels: [],
+  });
+  reg.registerCounter({
+    name: METRIC_NAMES.HOSTED_WORKSPACE_FIRST_ASSISTANT_RESULTS_TOTAL,
+    help: "First persisted non-empty assistant result in each hosted workspace.",
+    labels: ["surface"],
+  });
   reg.registerCounter({
     name: METRIC_NAMES.EXECUTION_TOTAL,
     help: "Workflow executions, partitioned by terminal status.",

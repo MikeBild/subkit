@@ -4,7 +4,7 @@ import { localBundle, platformCapabilities } from "../platform-capabilities.ts";
 import { normalizeServerAddress } from "../server-address.ts";
 import type { BackupReason, SupervisorPhase } from "./supervisor-model.ts";
 
-export const LOCAL_SETUP_STEPS = ["folder", "you", "ai", "setting"] as const;
+export const LOCAL_SETUP_STEPS = ["folder", "you", "setting"] as const;
 export type LocalSetupStep = (typeof LOCAL_SETUP_STEPS)[number];
 export const LAST_SETUP_STEP = LOCAL_SETUP_STEPS.length - 1;
 

@@ -21,37 +21,34 @@ const two = [
 ];
 
 describe("first-run steps after sign-in", () => {
-  test("a first run asks for workspace, notifications and diagnostics in that order", () => {
-    expect(onboardingSteps(2, fresh)).toEqual(["workspace", "notifications", "diagnostics"]);
+  test("a first run asks only for a workspace when there is a choice", () => {
+    expect(onboardingSteps(2, fresh)).toEqual(["workspace"]);
   });
 
   test("a single workspace skips the choice", () => {
-    expect(onboardingSteps(1, fresh)).toEqual(["notifications", "diagnostics"]);
-    expect(onboardingSteps(0, fresh)).toEqual(["notifications", "diagnostics"]);
+    expect(onboardingSteps(1, fresh)).toEqual([]);
+    expect(onboardingSteps(0, fresh)).toEqual([]);
   });
 
-  test("a later sign-in never asks the answered questions again", () => {
+  test("the saved consent choices do not affect workspace selection", () => {
     expect(onboardingSteps(1, answered)).toEqual([]);
     expect(onboardingSteps(3, answered)).toEqual(["workspace"]);
   });
 
-  test("steps finish one after the other and end at the device", () => {
+  test("the workspace selection ends first run", () => {
     let flow = startOnboarding(two, fresh);
     expect(currentStep(flow)).toBe("workspace");
     flow = chooseWorkspace(flow, "t2");
     expect(flow.chosen).toBe("t2");
-    expect(currentStep(flow)).toBe("notifications");
-    flow = completeStep(flow, "notifications");
-    flow = completeStep(flow, "diagnostics");
     expect(currentStep(flow)).toBeNull();
-    expect(completeStep(flow, "diagnostics")).toBe(flow);
+    expect(completeStep(flow, "workspace")).toBe(flow);
   });
 
   test("after a failed switch the person can stay in the current workspace", () => {
     const failed = workspaceFailed(startOnboarding(two, fresh));
     const kept = completeStep(failed, "workspace");
     expect(kept.chosen).toBeNull();
-    expect(currentStep(kept)).toBe("notifications");
+    expect(currentStep(kept)).toBeNull();
   });
 
   test("an unknown workspace changes nothing, a failed switch is remembered until the next step", () => {

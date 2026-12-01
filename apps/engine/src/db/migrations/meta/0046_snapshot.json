@@ -1,6 +1,6 @@
 {
-  "id": "ff37ce3c-1dfb-441c-90a5-ef410a652a13",
-  "prevId": "65ba8082-5912-4cb5-bc54-b4cae21be6bb",
+  "id": "b7db3cb9-4c88-4d3a-9533-c6578c8a72d6",
+  "prevId": "ff37ce3c-1dfb-441c-90a5-ef410a652a13",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5068,6 +5068,39 @@
         }
       },
       "indexes": {
+        "vault_items_connector_env_mode_owner_key": {
+          "name": "vault_items_connector_env_mode_owner_key",
+          "columns": [
+            {
+              "expression": "connector_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"owner_user_id\", '00000000-0000-0000-0000-000000000000'::uuid)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "vault_items_name_key": {
           "name": "vault_items_name_key",
           "columns": [
@@ -5141,39 +5174,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "vault_items_connector_env_mode_owner_key": {
-          "name": "vault_items_connector_env_mode_owner_key",
-          "columns": [
-            {
-              "expression": "connector_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "environment",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "mode",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"owner_user_id\", '00000000-0000-0000-0000-000000000000'::uuid)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9673,6 +9673,498 @@
       },
       "isRLSEnabled": false
     },
+    "public.external_mcp_event_bindings": {
+      "name": "external_mcp_event_bindings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workflow_id": {
+          "name": "workflow_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_name": {
+          "name": "event_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arguments": {
+          "name": "arguments",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_poll_at": {
+          "name": "next_poll_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "poll_interval_ms": {
+          "name": "poll_interval_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 30000
+        },
+        "lease_token": {
+          "name": "lease_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_type": {
+          "name": "actor_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'true'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "external_mcp_event_bindings_due_idx": {
+          "name": "external_mcp_event_bindings_due_idx",
+          "columns": [
+            {
+              "expression": "next_poll_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_mcp_event_bindings_tenant_idx": {
+          "name": "external_mcp_event_bindings_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connector_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "external_mcp_event_bindings_tenant_id_tenants_id_fk": {
+          "name": "external_mcp_event_bindings_tenant_id_tenants_id_fk",
+          "tableFrom": "external_mcp_event_bindings",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "external_mcp_event_bindings_connector_id_connectors_id_fk": {
+          "name": "external_mcp_event_bindings_connector_id_connectors_id_fk",
+          "tableFrom": "external_mcp_event_bindings",
+          "tableTo": "connectors",
+          "columnsFrom": ["connector_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "external_mcp_event_bindings_workflow_id_workflows_id_fk": {
+          "name": "external_mcp_event_bindings_workflow_id_workflows_id_fk",
+          "tableFrom": "external_mcp_event_bindings",
+          "tableTo": "workflows",
+          "columnsFrom": ["workflow_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "external_mcp_event_bindings_name_check": {
+          "name": "external_mcp_event_bindings_name_check",
+          "value": "char_length(\"external_mcp_event_bindings\".\"event_name\") <= 200"
+        },
+        "external_mcp_event_bindings_arguments_check": {
+          "name": "external_mcp_event_bindings_arguments_check",
+          "value": "octet_length(\"external_mcp_event_bindings\".\"arguments\"::text) <= 65536"
+        },
+        "external_mcp_event_bindings_actor_type_check": {
+          "name": "external_mcp_event_bindings_actor_type_check",
+          "value": "\"external_mcp_event_bindings\".\"actor_type\" IN ('user','system_account')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.external_mcp_event_seen": {
+      "name": "external_mcp_event_seen",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "binding_id": {
+          "name": "binding_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seen_at": {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "external_mcp_event_seen_retention_idx": {
+          "name": "external_mcp_event_seen_retention_idx",
+          "columns": [
+            {
+              "expression": "seen_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "external_mcp_event_seen_tenant_id_tenants_id_fk": {
+          "name": "external_mcp_event_seen_tenant_id_tenants_id_fk",
+          "tableFrom": "external_mcp_event_seen",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "external_mcp_event_seen_binding_id_external_mcp_event_bindings_id_fk": {
+          "name": "external_mcp_event_seen_binding_id_external_mcp_event_bindings_id_fk",
+          "tableFrom": "external_mcp_event_seen",
+          "tableTo": "external_mcp_event_bindings",
+          "columnsFrom": ["binding_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "external_mcp_event_seen_tenant_id_binding_id_event_id_pk": {
+          "name": "external_mcp_event_seen_tenant_id_binding_id_event_id_pk",
+          "columns": ["tenant_id", "binding_id", "event_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.external_mcp_tasks": {
+      "name": "external_mcp_tasks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "execution_id": {
+          "name": "execution_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "step_key": {
+          "name": "step_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remote_task_id": {
+          "name": "remote_task_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_requests": {
+          "name": "input_requests",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "poll_interval_ms": {
+          "name": "poll_interval_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_poll_at": {
+          "name": "next_poll_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_token": {
+          "name": "lease_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "external_mcp_tasks_due_idx": {
+          "name": "external_mcp_tasks_due_idx",
+          "columns": [
+            {
+              "expression": "next_poll_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_mcp_tasks_execution_step_uidx": {
+          "name": "external_mcp_tasks_execution_step_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "execution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "step_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "external_mcp_tasks_connector_remote_idx": {
+          "name": "external_mcp_tasks_connector_remote_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connector_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "remote_task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "external_mcp_tasks_tenant_id_tenants_id_fk": {
+          "name": "external_mcp_tasks_tenant_id_tenants_id_fk",
+          "tableFrom": "external_mcp_tasks",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "external_mcp_tasks_connector_id_connectors_id_fk": {
+          "name": "external_mcp_tasks_connector_id_connectors_id_fk",
+          "tableFrom": "external_mcp_tasks",
+          "tableTo": "connectors",
+          "columnsFrom": ["connector_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "external_mcp_tasks_execution_id_executions_id_fk": {
+          "name": "external_mcp_tasks_execution_id_executions_id_fk",
+          "tableFrom": "external_mcp_tasks",
+          "tableTo": "executions",
+          "columnsFrom": ["execution_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.external_approval_policies": {
       "name": "external_approval_policies",
       "schema": "",
@@ -10576,6 +11068,242 @@
         "hosted_tenant_usage_bytes_check": {
           "name": "hosted_tenant_usage_bytes_check",
           "value": "\"hosted_tenant_usage\".\"logical_bytes\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hosted_trial_entitlements": {
+      "name": "hosted_trial_entitlements",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_identity_id": {
+          "name": "owner_identity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_result_at": {
+          "name": "first_result_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message_limit": {
+          "name": "message_limit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "messages_used": {
+          "name": "messages_used",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "hosted_trial_entitlements_owner_identity_key": {
+          "name": "hosted_trial_entitlements_owner_identity_key",
+          "columns": [
+            {
+              "expression": "owner_identity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hosted_trial_entitlements_tenant_id_tenants_id_fk": {
+          "name": "hosted_trial_entitlements_tenant_id_tenants_id_fk",
+          "tableFrom": "hosted_trial_entitlements",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "hosted_trial_entitlements_message_limit_check": {
+          "name": "hosted_trial_entitlements_message_limit_check",
+          "value": "\"hosted_trial_entitlements\".\"message_limit\" > 0"
+        },
+        "hosted_trial_entitlements_messages_used_check": {
+          "name": "hosted_trial_entitlements_messages_used_check",
+          "value": "\"hosted_trial_entitlements\".\"messages_used\" >= 0 AND \"hosted_trial_entitlements\".\"messages_used\" <= \"hosted_trial_entitlements\".\"message_limit\""
+        },
+        "hosted_trial_entitlements_window_check": {
+          "name": "hosted_trial_entitlements_window_check",
+          "value": "\"hosted_trial_entitlements\".\"starts_at\" < \"hosted_trial_entitlements\".\"expires_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hosted_trial_operator_budgets": {
+      "name": "hosted_trial_operator_budgets",
+      "schema": "",
+      "columns": {
+        "bucket": {
+          "name": "bucket",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "reserved_eur": {
+          "name": "reserved_eur",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "hosted_trial_operator_budgets_amount_check": {
+          "name": "hosted_trial_operator_budgets_amount_check",
+          "value": "\"hosted_trial_operator_budgets\".\"reserved_eur\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hosted_trial_turn_reservations": {
+      "name": "hosted_trial_turn_reservations",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reserved_eur": {
+          "name": "reserved_eur",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumes_message": {
+          "name": "consumes_message",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "hosted_trial_turn_reservations_tenant_id_tenants_id_fk": {
+          "name": "hosted_trial_turn_reservations_tenant_id_tenants_id_fk",
+          "tableFrom": "hosted_trial_turn_reservations",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "hosted_trial_turn_reservations_pk": {
+          "name": "hosted_trial_turn_reservations_pk",
+          "columns": ["tenant_id", "idempotency_key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "hosted_trial_turn_reservations_amount_check": {
+          "name": "hosted_trial_turn_reservations_amount_check",
+          "value": "\"hosted_trial_turn_reservations\".\"reserved_eur\" > 0"
+        },
+        "hosted_trial_turn_reservations_state_check": {
+          "name": "hosted_trial_turn_reservations_state_check",
+          "value": "\"hosted_trial_turn_reservations\".\"state\" IN ('reserved', 'committed', 'refunded')"
         }
       },
       "isRLSEnabled": false
@@ -20166,6 +20894,87 @@
       },
       "isRLSEnabled": false
     },
+    "public.external_mcp_skill_imports": {
+      "name": "external_mcp_skill_imports",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_uri": {
+          "name": "skill_uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "package_digest": {
+          "name": "package_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_id": {
+          "name": "skill_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "external_mcp_skill_imports_tenant_id_tenants_id_fk": {
+          "name": "external_mcp_skill_imports_tenant_id_tenants_id_fk",
+          "tableFrom": "external_mcp_skill_imports",
+          "tableTo": "tenants",
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "external_mcp_skill_imports_skill_id_skills_id_fk": {
+          "name": "external_mcp_skill_imports_skill_id_skills_id_fk",
+          "tableFrom": "external_mcp_skill_imports",
+          "tableTo": "skills",
+          "columnsFrom": ["skill_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "external_mcp_skill_imports_tenant_id_connector_id_skill_uri_pk": {
+          "name": "external_mcp_skill_imports_tenant_id_connector_id_skill_uri_pk",
+          "columns": ["tenant_id", "connector_id", "skill_uri"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.skill_candidate_evidence": {
       "name": "skill_candidate_evidence",
       "schema": "",
@@ -21050,6 +21859,13 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "mcp_published": {
+          "name": "mcp_published",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "rules": {
           "name": "rules",
           "type": "jsonb",
@@ -21077,13 +21893,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "mcp_published": {
-          "name": "mcp_published",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -26343,579 +27152,6 @@
           "value": "(\"workflows_schedules\".\"paused_reason\" IS NULL AND \"workflows_schedules\".\"paused_at\" IS NULL AND \"workflows_schedules\".\"paused_failure_class\" IS NULL AND \"workflows_schedules\".\"paused_failure_count\" IS NULL) OR (\"workflows_schedules\".\"paused\" AND \"workflows_schedules\".\"paused_at\" IS NOT NULL AND \"workflows_schedules\".\"paused_reason\" = 'repeated_failures' AND char_length(\"workflows_schedules\".\"paused_failure_class\") BETWEEN 1 AND 200 AND \"workflows_schedules\".\"paused_failure_count\" >= 1)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.external_mcp_event_bindings": {
-      "name": "external_mcp_event_bindings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "connector_id": {
-          "name": "connector_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "workflow_id": {
-          "name": "workflow_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_name": {
-          "name": "event_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "arguments": {
-          "name": "arguments",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cursor": {
-          "name": "cursor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_poll_at": {
-          "name": "next_poll_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "poll_interval_ms": {
-          "name": "poll_interval_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 30000
-        },
-        "lease_token": {
-          "name": "lease_token",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_until": {
-          "name": "lease_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor_type": {
-          "name": "actor_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "active": {
-          "name": "active",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'true'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "external_mcp_event_bindings_due_idx": {
-          "name": "external_mcp_event_bindings_due_idx",
-          "columns": [
-            {
-              "expression": "next_poll_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "external_mcp_event_bindings_tenant_idx": {
-          "name": "external_mcp_event_bindings_tenant_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "connector_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "external_mcp_event_bindings_tenant_id_tenants_id_fk": {
-          "name": "external_mcp_event_bindings_tenant_id_tenants_id_fk",
-          "tableFrom": "external_mcp_event_bindings",
-          "tableTo": "tenants",
-          "columnsFrom": ["tenant_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "external_mcp_event_bindings_connector_id_connectors_id_fk": {
-          "name": "external_mcp_event_bindings_connector_id_connectors_id_fk",
-          "tableFrom": "external_mcp_event_bindings",
-          "tableTo": "connectors",
-          "columnsFrom": ["connector_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "external_mcp_event_bindings_workflow_id_workflows_id_fk": {
-          "name": "external_mcp_event_bindings_workflow_id_workflows_id_fk",
-          "tableFrom": "external_mcp_event_bindings",
-          "tableTo": "workflows",
-          "columnsFrom": ["workflow_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "external_mcp_event_bindings_name_check": {
-          "name": "external_mcp_event_bindings_name_check",
-          "value": "char_length(\"external_mcp_event_bindings\".\"event_name\") <= 200"
-        },
-        "external_mcp_event_bindings_arguments_check": {
-          "name": "external_mcp_event_bindings_arguments_check",
-          "value": "octet_length(\"external_mcp_event_bindings\".\"arguments\"::text) <= 65536"
-        },
-        "external_mcp_event_bindings_actor_type_check": {
-          "name": "external_mcp_event_bindings_actor_type_check",
-          "value": "\"external_mcp_event_bindings\".\"actor_type\" IN ('user','system_account')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.external_mcp_event_seen": {
-      "name": "external_mcp_event_seen",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "binding_id": {
-          "name": "binding_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seen_at": {
-          "name": "seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "external_mcp_event_seen_retention_idx": {
-          "name": "external_mcp_event_seen_retention_idx",
-          "columns": [
-            {
-              "expression": "seen_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "external_mcp_event_seen_tenant_id_tenants_id_fk": {
-          "name": "external_mcp_event_seen_tenant_id_tenants_id_fk",
-          "tableFrom": "external_mcp_event_seen",
-          "tableTo": "tenants",
-          "columnsFrom": ["tenant_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "external_mcp_event_seen_binding_id_external_mcp_event_bindings_id_fk": {
-          "name": "external_mcp_event_seen_binding_id_external_mcp_event_bindings_id_fk",
-          "tableFrom": "external_mcp_event_seen",
-          "tableTo": "external_mcp_event_bindings",
-          "columnsFrom": ["binding_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "external_mcp_event_seen_tenant_id_binding_id_event_id_pk": {
-          "name": "external_mcp_event_seen_tenant_id_binding_id_event_id_pk",
-          "columns": ["tenant_id", "binding_id", "event_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.external_mcp_skill_imports": {
-      "name": "external_mcp_skill_imports",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "connector_id": {
-          "name": "connector_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "skill_uri": {
-          "name": "skill_uri",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "package_digest": {
-          "name": "package_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "skill_id": {
-          "name": "skill_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "imported_at": {
-          "name": "imported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "external_mcp_skill_imports_tenant_id_tenants_id_fk": {
-          "name": "external_mcp_skill_imports_tenant_id_tenants_id_fk",
-          "tableFrom": "external_mcp_skill_imports",
-          "tableTo": "tenants",
-          "columnsFrom": ["tenant_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "external_mcp_skill_imports_skill_id_skills_id_fk": {
-          "name": "external_mcp_skill_imports_skill_id_skills_id_fk",
-          "tableFrom": "external_mcp_skill_imports",
-          "tableTo": "skills",
-          "columnsFrom": ["skill_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "external_mcp_skill_imports_tenant_id_connector_id_skill_uri_pk": {
-          "name": "external_mcp_skill_imports_tenant_id_connector_id_skill_uri_pk",
-          "columns": ["tenant_id", "connector_id", "skill_uri"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.external_mcp_tasks": {
-      "name": "external_mcp_tasks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "connector_id": {
-          "name": "connector_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "execution_id": {
-          "name": "execution_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "step_key": {
-          "name": "step_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "remote_task_id": {
-          "name": "remote_task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "input_requests": {
-          "name": "input_requests",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "result": {
-          "name": "result",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "poll_interval_ms": {
-          "name": "poll_interval_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_poll_at": {
-          "name": "next_poll_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_token": {
-          "name": "lease_token",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_until": {
-          "name": "lease_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "external_mcp_tasks_due_idx": {
-          "name": "external_mcp_tasks_due_idx",
-          "columns": [
-            {
-              "expression": "next_poll_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "external_mcp_tasks_execution_step_uidx": {
-          "name": "external_mcp_tasks_execution_step_uidx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "execution_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "step_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "external_mcp_tasks_connector_remote_idx": {
-          "name": "external_mcp_tasks_connector_remote_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "connector_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "remote_task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "external_mcp_tasks_tenant_id_tenants_id_fk": {
-          "name": "external_mcp_tasks_tenant_id_tenants_id_fk",
-          "tableFrom": "external_mcp_tasks",
-          "tableTo": "tenants",
-          "columnsFrom": ["tenant_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "external_mcp_tasks_connector_id_connectors_id_fk": {
-          "name": "external_mcp_tasks_connector_id_connectors_id_fk",
-          "tableFrom": "external_mcp_tasks",
-          "tableTo": "connectors",
-          "columnsFrom": ["connector_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "external_mcp_tasks_execution_id_executions_id_fk": {
-          "name": "external_mcp_tasks_execution_id_executions_id_fk",
-          "tableFrom": "external_mcp_tasks",
-          "tableTo": "executions",
-          "columnsFrom": ["execution_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

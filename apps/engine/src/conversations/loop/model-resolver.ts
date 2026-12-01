@@ -1,4 +1,5 @@
 import type { Executor } from "../../db/client.ts";
+import { hostedTrialModelConfig } from "../../identity/index.ts";
 import { assertMockProviderAllowed } from "../../llm/index.ts";
 import { createMockLanguageModel } from "../../llm/mock-stream.ts";
 import { resolveLanguageModel as resolveSdkModel } from "../../llm/runtime/invoke.ts";
@@ -19,10 +20,26 @@ export async function resolveLanguageModel(
   modelId: string,
   tenantId?: string,
   exec?: Executor,
+  options?: { funded_trial?: boolean },
 ) {
   if (provider === "mock") {
     assertMockProviderAllowed();
     return createMockLanguageModel(modelId);
   }
-  return await resolveSdkModel(provider, modelId, tenantId, exec);
+  const trial = hostedTrialModelConfig();
+  if (options?.funded_trial && (!trial || trial.provider !== provider || trial.model !== modelId))
+    throw new Error("hosted trial route no longer matches its server-only model configuration");
+  const apiKeyOverride =
+    options?.funded_trial && trial && trial.provider === provider && trial.model === modelId
+      ? trial.api_key
+      : undefined;
+  return await resolveSdkModel(
+    provider,
+    modelId,
+    tenantId,
+    exec,
+    apiKeyOverride,
+    options?.funded_trial ? trial?.base_url : undefined,
+    options?.funded_trial === true,
+  );
 }

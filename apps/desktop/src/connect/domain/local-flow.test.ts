@@ -77,21 +77,20 @@ describe("choosing to run SubKit only on this Mac", () => {
     expect(viewOf(refused.state)?.screen.kind).toBe("welcome");
   });
 
-  test("the setup has four steps with their own dots", () => {
+  test("the setup has three steps with their own dots", () => {
     const view = viewOf(opened());
     expect(view?.screen).toMatchObject({ kind: "local", step: 0, folder: FOLDER, starting: false });
-    expect(view?.frame.dots).toEqual({ visible: true, current: 0, total: 4 });
+    expect(view?.frame.dots).toEqual({ visible: true, current: 0, total: 3 });
   });
 
   test("leaving the folder step starts the database while the person goes on", () => {
     const next = run(opened(), { type: "LocalNext" });
     expect(next.effects).toEqual([{ kind: "localBegin" }]);
     expect(viewOf(next.state)?.screen).toMatchObject({ kind: "local", step: 1 });
-    const ai = run(next.state, { type: "LocalNext" });
-    expect(ai.effects).toEqual([]);
+    const name = run(next.state, { type: "LocalNext" });
+    expect(name.effects).toEqual([]);
     expect(run(next.state, { type: "LocalDiscover" }).effects).toEqual([]);
-    expect(run(ai.state, { type: "LocalDiscover" }).effects).toEqual([{ kind: "localDiscover" }]);
-    expect(viewOf(ai.state)?.screen).toMatchObject({ step: 2 });
+    expect(viewOf(name.state)?.screen).toMatchObject({ step: 1 });
   });
 
   test("a refused folder blocks the next step and picking another asks main", () => {
@@ -102,15 +101,12 @@ describe("choosing to run SubKit only on this Mac", () => {
     ]);
   });
 
-  test("finishing hands name and AI access to main once and shows the phases", () => {
-    const atAi = run(run(opened(), { type: "LocalNext" }).state, { type: "LocalNext" }).state;
-    const input = {
-      name: "Anna",
-      ai: { kind: "model" as const, origin: "http://localhost:11434" },
-    };
-    const finished = run(atAi, { type: "LocalFinish", input });
+  test("finishing directly after the name hands a keyless input to main once", () => {
+    const atName = run(opened(), { type: "LocalNext" }).state;
+    const input = { name: "Anna", ai: null };
+    const finished = run(atName, { type: "LocalFinish", input });
     expect(finished.effects).toEqual([{ kind: "localFinish", input }]);
-    expect(viewOf(finished.state)?.screen).toMatchObject({ step: 3 });
+    expect(viewOf(finished.state)?.screen).toMatchObject({ step: 2 });
     expect(run(finished.state, { type: "LocalFinish", input }).effects).toEqual([]);
     const working = received(finished.state, {
       working: true,
@@ -129,17 +125,13 @@ describe("choosing to run SubKit only on this Mac", () => {
     expect(run(done, { type: "LocalOpen" }).effects).toEqual([{ kind: "localOpen" }]);
   });
 
-  test("a rejected key returns to the AI step, a refused folder to the folder step", () => {
-    const atAi = run(run(opened(), { type: "LocalNext" }).state, { type: "LocalNext" }).state;
-    const input = {
-      name: "Anna",
-      ai: { kind: "provider" as const, provider: "anthropic" as const, key: "sk-x" },
-    };
-    const finished = run(atAi, { type: "LocalFinish", input }).state;
+  test("a setup error stays on progress and a refused folder returns to the folder", () => {
+    const atName = run(opened(), { type: "LocalNext" }).state;
+    const finished = run(atName, { type: "LocalFinish", input: { name: "Anna", ai: null } }).state;
     for (const error of ["keyRejected", "providerUnavailable", "modelUnavailable"] as const)
       expect(viewOf(received(finished, { error }))?.screen).toMatchObject({ step: 2 });
     expect(viewOf(received(finished, { error: "folder" }))?.screen).toMatchObject({ step: 0 });
-    expect(viewOf(received(finished, { error: "disk" }))?.screen).toMatchObject({ step: 3 });
+    expect(viewOf(received(finished, { error: "disk" }))?.screen).toMatchObject({ step: 2 });
   });
 
   test("back walks the steps and leaving the first step cancels the local start", () => {
@@ -162,7 +154,7 @@ describe("a local workspace that is starting", () => {
   test("shows only the phases, without dots or a way back", () => {
     const state = received(INITIAL_STATE, { configured: true, attention: true, working: true });
     const view = viewOf(state);
-    expect(view?.screen).toMatchObject({ kind: "local", step: 3, starting: true });
+    expect(view?.screen).toMatchObject({ kind: "local", step: 2, starting: true });
     expect(view?.frame.dots.visible).toBe(false);
     expect(run(state, { type: "LocalBack" }).effects).toEqual([]);
   });

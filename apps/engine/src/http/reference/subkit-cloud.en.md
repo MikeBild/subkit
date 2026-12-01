@@ -17,17 +17,17 @@ You sign in from the browser and work in the Cockpit of your workspace.
 
 1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with an account**.
 2. On the sign-in page, select **Create an account**, enter your email address and a password, and confirm your address with the link in the email.
-3. Sign in with your new account.
+3. After confirmation, the link takes you back to SubKit. Sign in to open your workspace setup.
 4. Enter your name, a name for your workspace and your time zone.
-5. Choose your AI provider, enter your API key and select **Get started**.
-6. Build your first workflow with “Your first workflow”.
+5. Try the sample with fictional data. If the chat shows a trial allowance, you can also ask your own question.
+6. Connect your own AI provider later when you want to continue.
 
 Invited to an existing workspace? Open the invitation link instead, as described in “Join a workspace”.
 
 ### What you need
 
 - An account with your workspace’s sign-in service. You create it yourself when you first sign in.
-- An invitation link to an existing workspace, or an API key from your AI provider to start a workspace of your own.
+- An invitation link to an existing workspace if you do not want to start one of your own.
 - The address `https://subkit-cloud.mikebild.dev`. It takes you straight to the Cockpit.
 
 ### Get access
@@ -53,10 +53,9 @@ If you have no account yet, create one with your sign-in service. After your fir
 
 1. Open `https://subkit-cloud.mikebild.dev` and select **Sign in with an account**.
 2. Select **Create an account**, enter your name, email address and a password with at least 12 characters, and select **Create account**.
-3. Open the link in the email to confirm your address, then sign in.
+3. Confirm your address using the email link and complete sign-in when it returns you to SubKit.
 4. On the welcome page, enter your name, a name for your workspace and your time zone.
-5. Choose your AI provider and enter your API key, as described in “Your AI access”.
-6. Select **Get started**.
+5. Describe your first task in the chat or start the sample with fictional data.
 
 ### Sign in
 
@@ -67,20 +66,20 @@ If you have no account yet, create one with your sign-in service. After your fir
 The Cockpit opens in your workspace.
 Your session ends after 8 hours of inactivity, or after 24 hours at the latest.
 
-To build your first workflow, follow “Your first workflow”.
+After your first setup, the chat opens for your first task.
 
 ### Your AI access
 
-SubKit works with the AI service you choose. The provider bills you directly for what you use.
+SubKit works with the AI service you choose. A new Cloud workspace can try three answered messages during its first seven days. Your own provider bills you directly once you continue after that.
 
-When you create a workspace, you choose the provider and enter your API key:
+Connect your provider when you want to continue after the trial:
 
 1. Select **Anthropic**, **OpenAI** or **Google**.
 2. Enter the API key from your account with that provider.
-3. Select the button that creates the workspace.
+3. Select **Save**.
 
 SubKit checks the key once with the provider and stores it encrypted. It is never shown again.
-If the provider refuses the key, nothing is created. Check the key and submit the form again.
+If the provider refuses the key, your workspace remains available. Check the key and try again.
 
 People you invite never enter a key. They work with the key of the workspace.
 
@@ -173,10 +172,8 @@ For SubKit Cloud, the engine address is `https://subkit-cloud.mikebild.dev`.
 SubKit Cloud runs the same engine as a self-hosted installation.
 Some settings are managed by the operator instead of by you.
 
-- **Your own AI access.** Every workspace brings its own AI provider and API key. See “Your AI access”.
-  The key is the only setting you change for your workspace; the operator sets all limits.
-- **No AI without your own key.** A workspace that has no API key of its own cannot use the chat or run AI steps.
-  The operator's AI access is never used for your workspace.
+- **First three messages.** When the Cloud trial is available, your first workspace can use up to three answered chat messages in its first seven days. The chat shows the remaining allowance. Afterwards connect your own AI provider under **Settings** > **AI assistant**.
+- **Your own AI access.** Your own provider applies to your workspace and all later chat messages and AI steps. The operator sets the other limits.
 - **Built-in web search runs on your key.** With an Anthropic model, the assistant can use the model's built-in web search.
   Anthropic bills each search to your account. The operator can turn this off for all workspaces.
 - **Public addresses only.** Connectors reach only services on the public internet.
@@ -200,14 +197,14 @@ When you reach one, SubKit shows a message. Most of these messages appear in Eng
 | “The monthly request allowance is exhausted.” | The month's request allowance is used up. Wait for the next month or contact the operator. |
 | “The workspace storage allowance for files and saved content is exhausted. Retained content remains charged until physical cleanup succeeds.” | Storage is full. Delete files and saved content you no longer need, or contact the operator. |
 | “The workspace resource limit is exhausted. Ask the engine operator to review retained resources.” | Too many resources. Delete workflows or connectors you no longer need, or contact the operator. |
-| “This workspace has no AI access yet. Enter your provider and API key under Settings → AI assistant.” (in the chat) | Your workspace has no API key of its own. Enter your provider and key under **Settings** > **AI assistant**. |
+| “This workspace has no AI access yet. Enter your provider and API key under Settings → AI assistant.” (in the chat) | The first three messages are used or the trial period has ended. Enter your provider and key under **Settings** > **AI assistant**. |
 
 ### If something does not work
 
 | What you see | What to do |
 | --- | --- |
 | The invitation link or sign-in does not work | Sign in with the email address the invitation is for. If the link has expired, ask for a new one. If it was already used, your account exists: sign in. |
-| You forgot your password | Your sign-in service sends you an email to reset it. |
+| You forgot your password | New reset and verification links return automatically to SubKit and start sign-in. Older links keep their previous return behaviour: return to the browser window where you opened SubKit, or open `https://subkit-cloud.mikebild.dev` and select **Sign in with an account**. |
 | You want to use a different account | Follow “Switch accounts”. |
 | You are signed out unexpectedly | Your session ended after 8 hours of inactivity or 24 hours. Sign in again. |
 | `subkit login` or the MCP client cannot connect | Use `https://subkit-cloud.mikebild.dev` and `https://subkit-cloud.mikebild.dev/mcp`, without `/cockpit`. |

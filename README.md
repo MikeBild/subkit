@@ -415,7 +415,7 @@ SubKit is in Preview. Everything for self-hosting, from the Compose file to SubK
 
 <table>
   <tr>
-    <td width="33%" valign="top"><strong>SubKit Cloud</strong><br />SubKit runs for you. Set up your workspace in the browser.<br /><br /><a href="https://subkit.mikebild.dev/en/documentation/subkit-cloud/">How SubKit Cloud works</a></td>
+    <td width="33%" valign="top"><strong>SubKit Cloud</strong><br />SubKit runs for you. Open your workspace in the browser without a provider key.<br /><br /><a href="https://subkit.mikebild.dev/en/documentation/subkit-cloud/">How SubKit Cloud works</a></td>
     <td width="33%" valign="top"><strong>Your own server</strong><br />The engine and everything it needs, started with Docker Compose.<br /><br /><a href="https://subkit.mikebild.dev/en/documentation/run-the-engine/">How self-hosting works</a></td>
     <td width="33%" valign="top"><strong>SubKit Desktop</strong><br />The Cockpit as an app on your Mac or Windows PC, with or without a server.<br /><br /><a href="https://subkit.mikebild.dev/en/documentation/subkit-desktop/">How to get SubKit Desktop</a></td>
   </tr>
@@ -427,7 +427,7 @@ SubKit is in Preview. Everything for self-hosting, from the Compose file to SubK
 
 1. Open [subkit-cloud.mikebild.dev](https://subkit-cloud.mikebild.dev) and select **Sign in with an account**.
 2. Select **Create an account** and confirm your email address with the link you receive.
-3. Sign in, name your workspace and add the API key of your AI provider.
+3. Confirm your workspace details to open the chat. You can try the example with sample data immediately.
 
 **Then connect your tools.** Install the `subkit` CLI for the terminal ([guide](https://subkit.mikebild.dev/en/documentation/use-the-subkit-cli-on-your-machine/)).
 
@@ -491,6 +491,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Open a new workspace without an AI key and try a sample workflow with fictional tickets | 14.5.0 |
 | Share reviewed skills over MCP, import remote skills for review, and follow a workflow through MCP tasks and events | 14.4.0 |
 | Draft a team skill, try it on an example, and publish the version you reviewed | 14.3.0 |
 | Connect an MCP client using the July 2026 protocol, with tools, prompts, resources and conversation tasks | 14.2.2 |

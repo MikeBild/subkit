@@ -19,14 +19,14 @@ Willst du zuerst mit Beispieldaten arbeiten, führt dich der persönliche Einsti
   - Cloud: `https://subkit-cloud.mikebild.dev`
   - Selbst betrieben: `https://<deine-engine>`. Die Adresse öffnet im Browser das Cockpit.
 - Das Recht, Workflows anzulegen und zu starten. Fehlt ein Button, bitte eine Administratorin oder einen Administrator darum.
-- Einen KI-Anbieter. Die Cloud stellt ihn bereit. Eine selbst betriebene Engine nutzt den Anbieter, den du bei `subkit init` gewählt hast.
+- Einen KI-Anbieter für längerfristige Arbeit. Ein neuer Cloud-Arbeitsbereich kann zuerst drei beantwortete Nachrichten innerhalb von sieben Tagen ausprobieren. Eine selbst betriebene Engine nutzt einen bereits eingerichteten Anbieter oder zeigt das Beispiel mit fiktiven Daten.
 
 ### Anmelden
 
 1. Öffne das Cockpit.
 2. Wähle **Mit Konto anmelden**.
 
-Du landest in deinem Arbeitsbereich auf **Übersicht**.
+Nach einer neuen Cloud-Registrierung landest du direkt im Chat. Sonst öffnet sich dein zuletzt gewählter Einstieg im Arbeitsbereich.
 Selbst betrieben ohne Anmeldeanbieter? Wähle stattdessen **Mit API-Schlüssel anmelden** und gib deinen Schlüssel ein.
 
 ### Die Aufgabe beschreiben

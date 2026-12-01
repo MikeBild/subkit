@@ -155,4 +155,6 @@ export interface Attempt {
   turnRepairCount: number;
   capturedError: unknown;
   timeoutError: LlmTimeoutError | null;
+  funded_trial: boolean;
+  trial_reservation_keys: string[];
 }

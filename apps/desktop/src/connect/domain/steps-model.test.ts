@@ -13,7 +13,7 @@ const signin: Screen = {
 describe("step model", () => {
   test("every way in has the same fixed length and shares every step after the first", () => {
     for (const steps of Object.values(PATH_STEPS)) {
-      expect(steps).toHaveLength(6);
+      expect(steps).toHaveLength(4);
       expect([...steps.slice(1)]).toEqual([...PATH_STEPS.server.slice(1)] as never);
     }
   });
@@ -26,8 +26,14 @@ describe("step model", () => {
   test("a screen keeps its place whatever came before it", () => {
     expect(stepIndex(signin, "server")).toBe(1);
     expect(stepIndex(signin, "invite")).toBe(1);
-    const consent: Screen = { kind: "consent", topic: "diagnostics", choice: null };
-    expect(frameFor(consent, "invite").dots).toEqual({ visible: true, current: 4, total: 6 });
+    const done: Screen = {
+      kind: "signed-in",
+      profileId: "p1",
+      host: "subkit.example.com",
+      serverVersion: null,
+      device: "Mac",
+    };
+    expect(frameFor(done, "invite").dots).toEqual({ visible: true, current: 3, total: 4 });
   });
 
   test("screens outside the path hide the dots", () => {

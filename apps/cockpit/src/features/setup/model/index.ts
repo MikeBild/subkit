@@ -56,7 +56,6 @@ export {
   zoneLine,
 } from "./setup-model";
 export {
-  KEY_MAX,
   NAME_MAX,
   suggestedName,
   type WelcomeFailure,

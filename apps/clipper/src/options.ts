@@ -1,7 +1,12 @@
 import { connectionErrorMessage, IntakeApi } from "./api.ts";
 import { browserLogin } from "./browser-login.ts";
 import { chromeApi, sendRuntimeMessage } from "./chrome-api.ts";
-import { loadSettings, normalizeEngineUrl, parseInstallConfig } from "./clipper.ts";
+import {
+  loadSettings,
+  normalizeEngineUrl,
+  parseInstallConfig,
+  takeCaptureResume,
+} from "./clipper.ts";
 import { changeConnection, connectionLock, loadConnection } from "./connection.ts";
 import type { Copy } from "./ui.ts";
 import { applyText, copy, language as resolveLanguage, showHelpLink } from "./ui.ts";
@@ -121,6 +126,12 @@ form?.addEventListener("submit", async (event) => {
     void showUpdateNotice(nextUrl, text);
     await sendRuntimeMessage({ type: "settings-updated" });
     await verifyConnection(nextUrl, session?.accessToken ?? key ?? "");
+    const resumeDraftId = await takeCaptureResume(chromeApi.storage);
+    if (resumeDraftId) {
+      const resume = new URL(chromeApi.runtime.getURL("popup.html"));
+      resume.searchParams.set("draft", resumeDraftId);
+      await chromeApi.tabs.create({ url: resume.toString() });
+    }
     if (!revoked) setStatus(text.revocationFailed, true);
   } catch {
     setStatus(manual ? text.connectionFailed : text.signInFailed, true);

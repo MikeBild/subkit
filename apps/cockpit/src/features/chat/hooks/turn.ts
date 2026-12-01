@@ -243,6 +243,7 @@ export function useChatTurn({
         },
       );
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["hosted-trial"] }),
     onError: async (_error, variables) => {
       await queryClient.invalidateQueries({ queryKey: ["conversation", variables.conversationId] });
     },

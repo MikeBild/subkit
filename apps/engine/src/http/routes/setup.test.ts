@@ -207,6 +207,40 @@ describe("browser first-run setup", () => {
 });
 
 describe("POST /v1/setup", () => {
+  test("creates the first workspace without model credentials", async () => {
+    const token = await mintToken();
+    const res = await fetch(`${ctx.baseUrl}/v1/setup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        token,
+        admin_email: "ops@example.com",
+        tenant_name: "Keyless workspace",
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ api_key: expect.stringMatching(/^wf_live_/) });
+  }, 20_000);
+
+  test("rejects incomplete model credentials", async () => {
+    const token = await mintToken();
+    const res = await fetch(`${ctx.baseUrl}/v1/setup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        token,
+        admin_email: "ops@example.com",
+        tenant_name: "Incomplete model setup",
+        llm_provider: "anthropic",
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      code: "validation_failed",
+      message: "Supply the API key.",
+    });
+  }, 20_000);
+
   test("happy path returns 200 + admin api key + writes audit row", async () => {
     const token = await mintToken();
     const res = await fetch(`${ctx.baseUrl}/v1/setup`, {

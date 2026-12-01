@@ -2,6 +2,7 @@ import { hasToolCall, stepCountIs } from "ai";
 import { withTenantWork } from "../../execution/tenant-work.ts";
 import { localModelTools } from "../../identity/index.ts";
 import { contextCapFor } from "../../llm/index.ts";
+import { logger } from "../../logging/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
 import { runTurnAttempts } from "./attempts.ts";
@@ -55,9 +56,20 @@ function turnStopConditions(budget: number): TurnStopConditions {
 }
 
 export async function runLoop(p: RunLoopParams): Promise<RunLoopResult> {
-  return withTenantWork(p.tenant_id, () =>
-    withHostedWork(p.db, p.tenant_id, "chat", () => runLoopAdmitted(p)),
-  );
+  try {
+    return await withTenantWork(p.tenant_id, () =>
+      withHostedWork(p.db, p.tenant_id, "chat", () => runLoopAdmitted(p)),
+    );
+  } catch (error) {
+    logger.warn({
+      module: "llm",
+      action: "converse.turn_failed",
+      conversation_id: p.conversation_id,
+      tenant_id: p.tenant_id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
 }
 
 async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {

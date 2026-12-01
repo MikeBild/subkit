@@ -16,7 +16,7 @@ import {
 
 setupBrowserMemberships();
 
-test("a hosted owner configures a public gateway and reopens its assigned connection", async () => {
+test("an existing registration client can configure a public gateway and reopen it in settings", async () => {
   const login = await beginLogin("hosted-gateway-browser", true, { name: "Example owner" });
   const redirect = await login.adapter.finishLogin?.(new Request(login.callback));
   const cookie = redirect && responseCookie(redirect, "subkit_identity_registration");
@@ -46,25 +46,29 @@ test("a hosted owner configures a public gateway and reopens its assigned connec
       },
     ]);
     await page.goto(`${ctx.baseUrl}/cockpit/welcome`);
-    await page.getByTestId("ai-provider-other-openai").click();
-    await page.locator("#ai-provider-protocol").selectOption("anthropic_compatible");
-    await page.locator('input[name="baseUrl"]').fill("https://api.anthropic.com/v1");
-    await page.locator('input[name="apiKey"]').fill("fixture-gateway-key");
-    const completed = () =>
-      page.waitForResponse(
-        (response) =>
-          response.url().endsWith("/v1/identity/onboarding") &&
-          response.request().method() === "POST",
-      );
-    const choose = completed();
-    await page.locator('form button[type="submit"]').click();
-    expect((await choose).status()).toBe(422);
-    await page.getByTestId("ai-provider-model").selectOption("fixture-gateway-model");
-    expect(await page.locator('input[name="apiKey"]').inputValue()).toBe("fixture-gateway-key");
-    const saved = completed();
-    await page.locator('form button[type="submit"]').click();
-    expect((await saved).status()).toBe(200);
-    await page.waitForURL((url) => !url.pathname.endsWith("/welcome"));
+    const completeLegacyRegistration = (model: string | null) =>
+      page.evaluate(async (model) => {
+        const { csrf_token } = await (await fetch("/v1/identity/onboarding")).json();
+        const response = await fetch("/v1/identity/onboarding", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-subkit-onboarding-csrf": csrf_token },
+          body: JSON.stringify({
+            display_name: "Example owner",
+            workspace_name: "Example workspace",
+            timezone: "UTC",
+            llm_provider: "anthropic_compatible",
+            llm_preset: "other-anthropic",
+            llm_api_key: "fixture-gateway-key",
+            llm_base_url: "https://api.anthropic.com/v1",
+            ...(model ? { llm_model: model } : {}),
+          }),
+        });
+        return { status: response.status, body: await response.json() };
+      }, model);
+    const choose = await completeLegacyRegistration(null);
+    expect(choose.status).toBe(422);
+    expect(choose.body.details.models).toContain("fixture-gateway-model");
+    expect((await completeLegacyRegistration("fixture-gateway-model")).status).toBe(200);
     expect(provider.calls.map((call) => new URL(call.url).pathname)).toEqual([
       "/v1/models",
       "/v1/messages",
@@ -100,7 +104,6 @@ test("a hosted owner configures a public gateway and reopens its assigned connec
       unpriced_calls: 1,
       unpriced_models: ["fixture-gateway-model"],
     });
-    await page.getByTestId("setup-skip").click();
 
     await page.goto(`${ctx.baseUrl}/cockpit/settings?area=ai`);
     const current = page.getByTestId("settings-workspace-ai-current");

@@ -1,49 +1,25 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useSetup } from "@/api/setup";
-import {
-  About,
-  postponeSetup,
-  type SetupGateView,
-  setupGateView,
-  setupOffered,
-  setupPostponed,
-} from "@/features/setup";
+import { About, setupOffered } from "@/features/setup";
 import { useI18n } from "@/lib/i18n-context";
 import { useSession } from "./session";
 import { AppToaster } from "./toaster";
 
 export function SetupGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const session = useSession();
-  const person = useMemo(
-    () => ({ tenantId: session.tenant.id, userId: session.principal.id }),
-    [session.tenant.id, session.principal.id],
-  );
-  const offered = setupOffered(session.permissions);
-  const setup = useSetup(offered);
-  const [state, setState] = useState<SetupGateView>("checking");
-  const view = setupGateView({
-    permissions: session.permissions,
-    postponed: setupPostponed(person),
-    setup: setup.data,
-    failed: setup.isError,
-  });
-  useEffect(() => {
-    if (state === "checking" && view !== "checking") setState(view);
-  }, [state, view]);
-  const shown = state === "checking" ? view : state;
-  if (shown === "passed") return children;
-  if (shown === "open" && setup.data)
+  const requested = new URLSearchParams(window.location.search).get("setup") === "1";
+  const offered = setupOffered(useSession().permissions);
+  const setup = useSetup(requested && offered);
+  if (!requested || !offered || setup.isError) return children;
+  function close() {
+    const target = new URL(window.location.href);
+    target.searchParams.delete("setup");
+    window.location.replace(target.href);
+  }
+  if (setup.data)
     return (
       <>
-        <About
-          setup={setup.data}
-          onDone={() => setState("passed")}
-          onLater={() => {
-            postponeSetup(person);
-            setState("passed");
-          }}
-        />
+        <About setup={setup.data} onDone={close} onLater={close} />
         <AppToaster />
       </>
     );

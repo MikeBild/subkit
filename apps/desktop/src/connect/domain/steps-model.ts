@@ -2,9 +2,9 @@ import { LOCAL_SETUP_STEPS } from "../../shared/local/local-workspace-model.ts";
 import type { FlowPath, Screen } from "./screens-model.ts";
 
 export const PATH_STEPS = {
-  server: ["connect", "signin", "workspace", "notifications", "diagnostics", "done"],
-  invite: ["invite", "signin", "workspace", "notifications", "diagnostics", "done"],
-  create: ["connect", "signin", "workspace", "notifications", "diagnostics", "done"],
+  server: ["connect", "signin", "workspace", "done"],
+  invite: ["invite", "signin", "workspace", "done"],
+  create: ["connect", "signin", "workspace", "done"],
 } as const satisfies Record<FlowPath, readonly string[]>;
 
 export type PathStep = (typeof PATH_STEPS)[FlowPath][number];
@@ -17,7 +17,7 @@ export function pathStepOf(screen: Screen): PathStep | null {
     case "workspace":
       return screen.kind;
     case "consent":
-      return screen.topic;
+      return null;
     case "signed-in":
       return "done";
     default:

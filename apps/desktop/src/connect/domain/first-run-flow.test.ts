@@ -108,7 +108,7 @@ describe("first run: welcome", () => {
     expect(viewOf(ready())?.frame.dots.visible).toBe(false);
     const { state } = run(ready(), { type: "StartConnect" });
     expect(viewOf(state)?.screen.kind).toBe("connect");
-    expect(viewOf(state)?.frame.dots).toEqual({ visible: true, current: 0, total: 6 });
+    expect(viewOf(state)?.frame.dots).toEqual({ visible: true, current: 0, total: 4 });
     expect(run(state, { type: "GoBack" }).state.flow.step).toBe("welcome");
   });
 
@@ -127,7 +127,7 @@ describe("first run: create a workspace", () => {
     const { state } = run(ready(), { type: "CreateWorkspace" });
     expect(state.flow.path).toBe("create");
     expect(viewOf(state)?.screen.kind).toBe("connect");
-    expect(viewOf(state)?.frame.dots).toEqual({ visible: true, current: 0, total: 6 });
+    expect(viewOf(state)?.frame.dots).toEqual({ visible: true, current: 0, total: 4 });
     const back = run(state, { type: "GoBack" }).state;
     expect(back.flow.step).toBe("welcome");
     expect(back.flow.path).toBe("server");
@@ -146,7 +146,7 @@ describe("first run: create a workspace", () => {
     ]);
     const signin = run(checked, { type: "ContinueToSignIn" }).state;
     const view = viewOf(signin);
-    expect(view?.frame.dots).toEqual({ visible: true, current: 1, total: 6 });
+    expect(view?.frame.dots).toEqual({ visible: true, current: 1, total: 4 });
     expect(view?.screen.kind === "signin" && view.screen.hint).toBe("signin.create");
     expect(run(signin, { type: "StartSignIn", origin: ORIGIN }).effects).toEqual([
       { kind: "login", origin: ORIGIN },
@@ -184,7 +184,7 @@ describe("first run: invitation link", () => {
     expect(decide(state, { type: "OpenInvite" }, CONTEXT)).toEqual({ events: [], effects: [] });
     const view = viewOf(shown());
     expect(view?.screen.kind).toBe("invite");
-    expect(view?.frame.dots).toEqual({ visible: true, current: 0, total: 6 });
+    expect(view?.frame.dots).toEqual({ visible: true, current: 0, total: 4 });
     expect(shown().flow.path).toBe("invite");
   });
 
@@ -220,7 +220,7 @@ describe("first run: invitation link", () => {
     });
     const view = viewOf(waiting);
     expect(view?.screen.kind).toBe("signin");
-    expect(view?.frame.dots).toEqual({ visible: true, current: 1, total: 6 });
+    expect(view?.frame.dots).toEqual({ visible: true, current: 1, total: 4 });
     const screen = view?.screen;
     expect(screen?.kind === "signin" && screen.signin.phase).toBe("waiting");
     expect(screen?.kind === "signin" && screen.hint).toBe("signin.join");
@@ -281,35 +281,5 @@ describe("first run: invitation link", () => {
     expect(landed.flow.check).toEqual({ phase: "done", result: old });
     const failed = evolve(state, { type: "InviteCheckFailed", requestId: 7, link: LINK });
     expect(failed.flow.check).toEqual({ phase: "failed" });
-  });
-});
-
-describe("first run: one consent pattern", () => {
-  const signedIn = { profileId: "p1", origin: ORIGIN, serverVersion: "11.2.0" };
-  const steps = ["notifications", "diagnostics"] as ("notifications" | "diagnostics")[];
-
-  test("Next waits for a choice, then sends exactly that answer", () => {
-    const asking = ready({ signedIn, onboarding: { ...NO_ONBOARDING, steps } });
-    expect(decide(asking, { type: "ConfirmConsent" }, CONTEXT).effects).toEqual([]);
-    const allowed = run(asking, { type: "ChooseConsent", give: true }).state;
-    expect(viewOf(allowed)?.screen).toEqual({
-      kind: "consent",
-      topic: "notifications",
-      choice: true,
-    });
-    expect(decide(allowed, { type: "ConfirmConsent" }, CONTEXT).effects).toEqual([
-      { kind: "answerNotifications", allow: true },
-    ]);
-  });
-
-  test("diagnostics use the same pattern and send their own answer", () => {
-    const asking = ready({
-      signedIn,
-      onboarding: { ...NO_ONBOARDING, steps, done: ["notifications"] },
-    });
-    const declined = run(asking, { type: "ChooseConsent", give: false }).state;
-    expect(decide(declined, { type: "ConfirmConsent" }, CONTEXT).effects).toEqual([
-      { kind: "answerDiagnostics", share: false },
-    ]);
   });
 });

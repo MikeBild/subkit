@@ -105,6 +105,24 @@ describe("run() — banner + token mint", () => {
 });
 
 describe("consume() — starter workflows", () => {
+  test("a keyless first run creates the workspace and starter workflows", async () => {
+    const minted = await run(tdb.db, { stdout: { write: () => undefined } });
+    const outcome = await consume(
+      tdb.db,
+      rbacIds,
+      { admin_email: "ops@example.com", tenant_name: "Keyless starter" },
+      { token: minted.plaintext_token! },
+    );
+
+    expect(outcome.status).toBe("ok");
+    if (outcome.status !== "ok") return;
+    const rows = await tdb.db
+      .select({ slug: workflows.slug })
+      .from(workflows)
+      .where(eq(workflows.tenant_id, outcome.tenant_id));
+    for (const spec of DEMO_WORKFLOWS) expect(rows.map((row) => row.slug)).toContain(spec.slug);
+  });
+
   test("a completed setup leaves the tenant with something it can actually run", async () => {
     const minted = await run(tdb.db, { stdout: { write: () => undefined } });
     const outcome = await consume(

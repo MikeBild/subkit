@@ -19,14 +19,14 @@ To try the included sample records first, follow the personal setup through your
   - Cloud: `https://subkit-cloud.mikebild.dev`
   - Self-hosted: `https://<your-engine>`. In a browser the address opens the Cockpit.
 - Permission to create and run workflows. Ask your administrator if a button is missing.
-- An AI provider. Cloud provides one. A self-hosted engine uses the provider you chose in `subkit init`.
+- An AI provider for ongoing work. A new Cloud workspace can first try three answered messages during seven days. A self-hosted engine uses an already configured provider or shows the sample with fictional data.
 
 ### Sign in
 
 1. Open the Cockpit.
 2. Select **Sign in with an account**.
 
-You land on **Overview** in your workspace.
+After a new Cloud registration you land directly in the chat. Otherwise your last selected entry point opens in the workspace.
 Self-hosted without an identity provider? Select **Sign in with API key** instead and enter your key.
 
 ### Describe the task

@@ -86,6 +86,8 @@ Engine-Adresse und Sprache bleiben erhalten. Nach dem Neuladen meldest du dich b
 2. Wähle **Im Browser anmelden** und erlaube Chrome den Zugriff auf diese Adresse.
 3. Melde dich bei SubKit an und erlaube dem **SubKit Web Clipper**, Kategorien zu lesen und Inhalte zu sammeln. Das Anmeldefenster schließt sich. Der Clipper prüft die Verbindung.
 
+Wenn du die Einstellungen aus einem offenen Clip heraus gestartet hast, darf Chrome das Popup während der Anmeldung schließen. Nach erfolgreicher Anmeldung öffnet der Clipper genau diesen Entwurf wieder; Titel, Text, Notiz und Kategorie bleiben lokal erhalten.
+
 Mit **Abmelden** entfernst du den Zugang aus der Erweiterung. Bei der Browseranmeldung widerruft SubKit auch die Sitzung auf dem Server.
 
 #### Verbindung mit einem API-Schlüssel

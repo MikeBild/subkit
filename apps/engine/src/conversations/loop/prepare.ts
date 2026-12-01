@@ -1,8 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
-import { conversations } from "../../db/schema/index.ts";
+import { getConfig } from "../../config/index.ts";
+import { conversations, tenants } from "../../db/schema/index.ts";
+import { hostedTrialModelConfig, hostedTrialStatus } from "../../identity/index.ts";
 import { engineClientActorType, monthlyUsage } from "../../llm/accounting/index.ts";
+import { LlmAccessMissing, WORKSPACE_AI_ACCESS_MISSING } from "../../llm/errors.ts";
 import { namedModelRoute, resolveModelRoute } from "../../llm/index.ts";
 import type { StepRouterSignals } from "../../llm/runtime/step-router.ts";
+import { workspaceChatSetup } from "../../llm/runtime/workspace-access.ts";
 import { engineUrlFromConfig } from "../../llm/runtime-context.ts";
 import { log, logger } from "../../logging/index.ts";
 import { now } from "../../utils/clock.ts";
@@ -168,8 +172,52 @@ export async function openTurn(
       ? "authoring"
       : "chat";
   const assigned = await namedModelRoute(p.db, p.tenant_id, role);
-  const route = assigned ?? (await resolveModelRoute(p.tenant_id, p.db));
-  const seedModel = assigned ? assigned.primary : (p.model_override ?? route.primary);
+  const [tenant] = await p.db
+    .select({ origin: tenants.origin })
+    .from(tenants)
+    .where(eq(tenants.id, p.tenant_id))
+    .limit(1);
+  const workspaceAccess =
+    !assigned && !taskRun && (role === "chat" || role === "authoring") && tenant
+      ? await workspaceChatSetup(p.db, { id: p.tenant_id, origin: tenant.origin })
+      : null;
+  const policy = tenant ? getConfig(p.tenant_id).llm.connection_policy : undefined;
+  const selfServiceInteractive =
+    !assigned &&
+    !taskRun &&
+    (role === "chat" || role === "authoring") &&
+    tenant?.origin === "self_service";
+  const policyRequiresConnection =
+    policy?.allowlist !== undefined || policy?.gateway_id !== undefined;
+  const hasOwnWorkspaceRoute =
+    workspaceAccess?.access.own_key === true ? workspaceAccess.route : null;
+  const trial =
+    selfServiceInteractive && !policyRequiresConnection && !hasOwnWorkspaceRoute
+      ? hostedTrialModelConfig()
+      : null;
+  const normalRoute = assigned ?? hasOwnWorkspaceRoute ?? null;
+  const trialStatus = trial ? await hostedTrialStatus(p.db, { tenant_id: p.tenant_id }) : null;
+  const route =
+    normalRoute ??
+    (trial && trialStatus?.eligible
+      ? {
+          tenant_id: p.tenant_id,
+          primary: trial.model,
+          fallback: "",
+          provider: trial.provider,
+          fallback_provider: trial.provider,
+          context_cap: trial.max_input_tokens,
+          funded_trial: true,
+        }
+      : selfServiceInteractive
+        ? (() => {
+            throw new LlmAccessMissing(WORKSPACE_AI_ACCESS_MISSING);
+          })()
+        : await resolveModelRoute(p.tenant_id, p.db));
+  const seedModel = route.funded_trial
+    ? route.primary
+    : (assigned?.primary ?? p.model_override ?? route.primary);
+  if (!seedModel) throw new Error("hosted trial route has no configured model");
 
   const stepRouterSignals: StepRouterSignals = {
     hadRepairThisTurn: false,

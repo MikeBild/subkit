@@ -93,6 +93,8 @@ function providers() {
 }
 
 const DEFAULT_LOGIN_REDIRECT = "/cockpit";
+const ACCOUNT_CONTINUATION = "account";
+const ACCOUNT_CONTINUATION_DESTINATION = "/cockpit/chat/new";
 
 function oidcProviders(): OidcConfig[] {
   return providers().filter((provider): provider is OidcConfig => provider.protocol === "oidc");
@@ -157,10 +159,24 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
         : undefined;
 
     if (!selectedId) {
+      const soleOidc = oidcProviders();
+      if (
+        c.req.query("continue") === ACCOUNT_CONTINUATION &&
+        !existingLoginState &&
+        soleOidc.length === 1
+      ) {
+        const state = await signLoginState({ redirect_to: ACCOUNT_CONTINUATION_DESTINATION });
+        const target = new URL("/v1/identity/login/start", c.req.url);
+        target.searchParams.set("provider", soleOidc[0]!.id);
+        target.searchParams.set("login_state", state);
+        return c.redirect(target.toString(), 302);
+      }
       const carried = safeRedirect(String(existingLoginState?.redirect_to ?? ""));
+      const requested = safeRedirect(String(c.req.query("redirect_to") ?? ""));
+      const redirectTo = carried ?? requested ?? DEFAULT_LOGIN_REDIRECT;
       const state = carried
         ? (existingState ?? "")
-        : await signLoginState({ redirect_to: DEFAULT_LOGIN_REDIRECT });
+        : await signLoginState({ redirect_to: redirectTo });
       const base = getConfig().server.public_base_url;
       const localChoice = c.get("db")
         ? [

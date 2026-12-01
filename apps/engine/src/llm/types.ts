@@ -35,6 +35,7 @@ export interface ModelRouteTarget {
   connection_id?: string;
   context_cap?: number;
   text_only?: boolean;
+  funded_trial?: boolean;
 }
 
 export interface ModelRoute {
@@ -45,6 +46,7 @@ export interface ModelRoute {
   fallback_provider: LlmProviderKind;
   context_cap: number;
   targets?: ModelRouteTarget[];
+  funded_trial?: boolean;
 }
 
 export interface UserTurn {

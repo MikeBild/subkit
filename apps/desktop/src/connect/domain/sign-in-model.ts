@@ -439,7 +439,7 @@ export function decideLocal(state: SignInState, command: LocalCommand): Decision
     case "LocalNext":
       if (local?.step === 0)
         return local.folderRefusal ? NOTHING : stepTo(1, { kind: "localBegin" });
-      return local?.step === 1 ? stepTo(2) : NOTHING;
+      return NOTHING;
     case "LocalBack":
       if (!local || local.starting) return NOTHING;
       if (local.step === 0)
@@ -449,11 +449,11 @@ export function decideLocal(state: SignInState, command: LocalCommand): Decision
         };
       return stepTo(local.step - 1);
     case "LocalFinish":
-      return local?.step === 2
+      return local?.step === 1
         ? stepTo(LAST_SETUP_STEP, { kind: "localFinish", input: command.input })
         : NOTHING;
     case "LocalDiscover":
-      return local?.step === 2 ? only({ kind: "localDiscover" }) : NOTHING;
+      return NOTHING;
     case "LocalRetry":
       return local?.error ? only({ kind: "localBegin" }) : NOTHING;
     case "LocalOpen":

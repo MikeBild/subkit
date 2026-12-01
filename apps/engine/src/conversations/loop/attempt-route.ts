@@ -11,7 +11,13 @@ export function resolveConversationAttemptRoutes(
       : route.targets;
     return eligible.length > 0 ? eligible : route.targets;
   }
-  const attempts: ModelRouteTarget[] = [{ model: seedModel, provider: route.provider }];
+  const attempts: ModelRouteTarget[] = [
+    {
+      model: seedModel,
+      provider: route.provider,
+      ...(route.funded_trial ? { funded_trial: true } : {}),
+    },
+  ];
   if (route.fallback && route.fallback !== seedModel) {
     attempts.push({ model: route.fallback, provider: route.fallback_provider });
   }

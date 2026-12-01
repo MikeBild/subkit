@@ -6,12 +6,12 @@ import { useSetupSample } from "./use-setup-sample";
 
 export function SetupSample({
   job,
-  busy,
-  persist,
+  busy = false,
+  persist = (next) => next(),
 }: {
   job: SetupJob;
-  busy: boolean;
-  persist(next: () => void): void;
+  busy?: boolean;
+  persist?(next: () => void): void;
 }) {
   const {
     t,

@@ -110,4 +110,5 @@ export {
   resolvePlaceholdersTypePreserving,
   type Unresolved,
 } from "./substitution/resolver.ts";
+export type { LlmProviderKind } from "./types.ts";
 export * from "./types.ts";

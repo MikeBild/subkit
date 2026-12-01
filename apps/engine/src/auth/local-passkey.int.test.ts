@@ -98,7 +98,7 @@ describe("local passkeys", () => {
     }, headers["x-subkit-csrf"]!);
 
     await page.goto(`${browserUrl()}/cockpit/settings?area=profile`);
-    await page.getByTestId("setup-skip").click();
+    expect(await page.getByTestId("setup-skip").count()).toBe(0);
     const addPasskey = page.getByTestId("settings-profile-passkey-add");
     await addPasskey.waitFor({ state: "visible" });
     expect(await addPasskey.isVisible()).toBe(true);

@@ -56,6 +56,14 @@ export async function runTurnAttempts(
     try {
       prepared = await prepare(target);
     } catch (error) {
+      logger.warn({
+        module: "llm",
+        action: "converse.prepare_failed",
+        conversation_id: p.conversation_id,
+        model: target.model,
+        kind: classifyProviderError(error),
+        error: errorMessage(error),
+      });
       if (!(error instanceof LlmContextTooLarge) || !attempts[index + 1]) throw error;
       base.events.push(fallbackRetryActivity(index + 1, attempts.length - 1));
       continue;

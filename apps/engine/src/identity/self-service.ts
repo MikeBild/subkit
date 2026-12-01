@@ -9,6 +9,7 @@ import { seedDefaultCliNotificationRule } from "../notifications/default-cli-rul
 import { builtinRoleId } from "../rbac/roles.ts";
 import { isIanaTimeZone } from "../workflows/types.ts";
 import { admitHostedTenantCreation } from "./hosted-admission.ts";
+import { grantHostedTrial } from "./persistence/hosted-trial.ts";
 import { assertTenantActive, SelfServiceIdentityError } from "./tenant-status.ts";
 
 const verifiedIdentitySchema = z
@@ -238,6 +239,7 @@ export async function provisionSelfServiceTenant(
       tx,
     );
     await seedDefaultCliNotificationRule(tx, tenant.id);
+    await grantHostedTrial(tx, { tenant_id: tenant.id, owner_identity_id: identity.id });
     if (identity.email !== input.email) {
       await tx
         .update(authIdentities)

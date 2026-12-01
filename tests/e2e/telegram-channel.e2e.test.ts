@@ -47,7 +47,7 @@ test("connects, pairs and disconnects a bot through the authenticated Cockpit", 
     await context.addInitScript(() => localStorage.setItem("sk-cockpit-locale", "de"));
     const page = await context.newPage();
     await page.goto(`${ctx.baseUrl}/cockpit/settings/telegram`, { waitUntil: "domcontentloaded" });
-    await page.getByTestId("setup-skip").click();
+    expect(await page.getByTestId("setup-skip").count()).toBe(0);
     await page.getByText(copy["settings.telegram.empty"], { exact: true }).waitFor();
     await page.getByRole("button", { name: copy["settings.telegram.connect"] }).click();
     await page.getByLabel(copy["settings.telegram.token"]).fill(token);

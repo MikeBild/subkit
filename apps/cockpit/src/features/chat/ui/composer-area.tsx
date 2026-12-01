@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ApiError } from "@/api/client";
 import { CHAT_COLUMN } from "@/app/shell-header";
 import { PromptInputProvider } from "@/components/ai-elements/prompt-input";
 import { useI18n } from "@/lib/i18n-context";
@@ -16,6 +17,7 @@ import { ChatActivityLine } from "./activity-line";
 import { BudgetPill } from "./budget-pill";
 import { ChatComposer } from "./composer";
 import { ComposerTrayNotice } from "./tray-view";
+import { TrialNotice } from "./trial-notice";
 
 export function ChatComposerArea({
   turn,
@@ -70,6 +72,12 @@ export function ChatComposerArea({
             </p>
           ) : null}
         </div>
+        <TrialNotice
+          accessFailed={
+            turn.turnFailure?.code === "ai_access_missing" ||
+            (turn.sendError instanceof ApiError && turn.sendError.code === "ai_access_missing")
+          }
+        />
         {starters}
         {composerHint ? (
           <p

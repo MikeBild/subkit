@@ -1,5 +1,5 @@
-export const ONBOARDING_STEPS = ["workspace", "notifications", "diagnostics"] as const;
-export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+export const ONBOARDING_STEPS = ["workspace"] as const;
+export type OnboardingStep = "workspace" | "notifications" | "diagnostics";
 
 export interface WorkspaceOption {
   tenantId: string;
@@ -34,11 +34,8 @@ export interface Asked {
 }
 
 export function onboardingSteps(workspaces: number, asked: Asked): OnboardingStep[] {
-  return ONBOARDING_STEPS.filter((step) => {
-    if (step === "workspace") return workspaces > 1;
-    if (step === "notifications") return !asked.notificationsAsked;
-    return !asked.diagnosticsAsked;
-  });
+  void asked;
+  return workspaces > 1 ? ["workspace"] : [];
 }
 
 export function startOnboarding(workspaces: WorkspaceOption[], asked: Asked): Onboarding {

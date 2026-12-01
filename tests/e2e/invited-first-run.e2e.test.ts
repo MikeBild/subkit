@@ -128,7 +128,7 @@ test.each([
         await page.getByTestId("invite-name-input").fill("Chosen Name");
         await page.getByTestId("invite-join").click();
       }
-      await page.getByTestId("setup-job-tickets").click();
+      expect(await page.getByTestId("setup-skip").count()).toBe(0);
       await page.getByTestId("setup-sample").click();
       await page.getByTestId("setup-sample-result").getByText("DEMO-12").waitFor();
       const execution = page.waitForResponse(
