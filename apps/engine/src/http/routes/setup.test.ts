@@ -222,6 +222,27 @@ describe("POST /v1/setup", () => {
     expect(await res.json()).toMatchObject({ api_key: expect.stringMatching(/^wf_live_/) });
   }, 20_000);
 
+  test("explicit invalid AI settings return a field error for both inputs", async () => {
+    const response = await fetch(`${ctx.baseUrl}/v1/setup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        token: await mintToken(),
+        admin_email: "owner@example.test",
+        tenant_name: "test",
+        llm_provider: "unsupported",
+        llm_api_key: 42,
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "bad_request",
+      details: {
+        fieldErrors: { llm_provider: [expect.any(String)], llm_api_key: [expect.any(String)] },
+      },
+    });
+  });
+
   test("rejects incomplete model credentials", async () => {
     const token = await mintToken();
     const res = await fetch(`${ctx.baseUrl}/v1/setup`, {

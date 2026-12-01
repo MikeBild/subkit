@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import { appendMessage } from "../conversations/persistence/index.ts";
 import { conversations } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
-import { grantHostedTrial } from "../identity/index.ts";
+import { provisionSelfServiceTenant } from "../identity/index.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
 import { waitFor } from "../test-helpers/determinism/wait.ts";
+import { configureHostedPolicyForTests } from "../test-helpers/hosted-policy.ts";
 import { seedTenant } from "../test-helpers/seed.ts";
+import { TEST_WORKSPACE_REGISTRATION } from "../test-helpers/workspace-registration.ts";
 import { getMetrics, resetMetricsRegistryForTests } from "./metrics.ts";
 
 const nextId = createDeterministicUuidFactory(46);
@@ -30,17 +32,23 @@ async function conversation(tenant_id: string, surface: string): Promise<string>
 }
 
 async function hostedTenant() {
-  const tenant = await seedTenant(testDb.db, { origin: "self_hosted" });
-  await grantHostedTrial(testDb.db, {
-    tenant_id: tenant.id,
-    owner_identity_id: nextId(),
-  });
-  return tenant;
+  const provisioned = await provisionSelfServiceTenant(
+    {
+      issuer_url: "https://activation.example.test",
+      subject: nextId(),
+      email: `activation-${nextId()}@example.test`,
+      email_verified: true,
+    },
+    TEST_WORKSPACE_REGISTRATION,
+    testDb.db,
+  );
+  return provisioned.tenant;
 }
 
 describe("hosted workspace activation metric", () => {
   beforeAll(async () => {
     testDb = await createTestDb("hosted_activation_metric");
+    await configureHostedPolicyForTests(testDb.db, testDb.url);
   });
 
   afterEach(() => {

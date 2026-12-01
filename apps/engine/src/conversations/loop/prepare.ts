@@ -200,13 +200,13 @@ export async function openTurn(
     !ownsProviderKey &&
     workspaceAccess?.access.configured === true &&
     workspaceAccess.access.provider === "mock";
-  const mockRoute = configuredMock ? await resolveModelRoute(p.tenant_id, p.db) : null;
-  if (mockRoute && mockRoute.provider !== "mock")
-    throw new LlmAccessMissing(WORKSPACE_AI_ACCESS_MISSING);
   const trial =
-    selfServiceInteractive && !policyRequiresConnection && !ownsProviderKey && !mockRoute
+    selfServiceInteractive && !policyRequiresConnection && !ownsProviderKey
       ? hostedTrialModelConfig()
       : null;
+  const mockRoute = configuredMock && !trial ? await resolveModelRoute(p.tenant_id, p.db) : null;
+  if (mockRoute && mockRoute.provider !== "mock")
+    throw new LlmAccessMissing(WORKSPACE_AI_ACCESS_MISSING);
   const normalRoute =
     assigned ??
     (ownsProviderKey
