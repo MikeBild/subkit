@@ -3,13 +3,17 @@ import { getConfig } from "../../config/index.ts";
 import { conversations, tenants } from "../../db/schema/index.ts";
 import { hostedTrialModelConfig, hostedTrialStatus } from "../../identity/index.ts";
 import { engineClientActorType, monthlyUsage } from "../../llm/accounting/index.ts";
-import { LlmAccessMissing, WORKSPACE_AI_ACCESS_MISSING } from "../../llm/errors.ts";
-import { namedModelRoute, resolveModelRoute } from "../../llm/index.ts";
-import type { StepRouterSignals } from "../../llm/runtime/step-router.ts";
-import { workspaceChatSetup } from "../../llm/runtime/workspace-access.ts";
-import { engineUrlFromConfig } from "../../llm/runtime-context.ts";
+import {
+  engineUrlFromConfig,
+  LlmAccessMissing,
+  namedModelRoute,
+  resolveModelRoute,
+  type StepRouterSignals,
+  WORKSPACE_AI_ACCESS_MISSING,
+  workspaceChatSetup,
+} from "../../llm/index.ts";
 import { log, logger } from "../../logging/index.ts";
-import { now } from "../../utils/clock.ts";
+import { now } from "../../utils/index.ts";
 import { resolveAttachmentSlugsInText } from "../attachments.ts";
 import { hasInProgressWorkflowDraft, startNewWorkflowDraft } from "../authoring-state/index.ts";
 import { getTaskRunMarker } from "../core/draft.ts";
@@ -189,13 +193,16 @@ export async function openTurn(
     tenant?.origin === "self_service";
   const policyRequiresConnection =
     policy?.allowlist !== undefined || policy?.gateway_id !== undefined;
-  const hasOwnWorkspaceRoute =
-    workspaceAccess?.access.own_key === true ? workspaceAccess.route : null;
+  const ownsProviderKey = workspaceAccess?.access.own_key === true;
   const trial =
-    selfServiceInteractive && !policyRequiresConnection && !hasOwnWorkspaceRoute
+    selfServiceInteractive && !policyRequiresConnection && !ownsProviderKey
       ? hostedTrialModelConfig()
       : null;
-  const normalRoute = assigned ?? hasOwnWorkspaceRoute ?? null;
+  const normalRoute =
+    assigned ??
+    (ownsProviderKey
+      ? (workspaceAccess.route ?? (await resolveModelRoute(p.tenant_id, p.db)))
+      : null);
   const trialStatus = trial ? await hostedTrialStatus(p.db, { tenant_id: p.tenant_id }) : null;
   const route =
     normalRoute ??

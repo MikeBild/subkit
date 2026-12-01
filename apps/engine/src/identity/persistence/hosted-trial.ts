@@ -1,10 +1,11 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Db, Executor } from "../../db/client.ts";
 import {
+  type Db,
+  type Executor,
   hostedTrialEntitlements,
   hostedTrialOperatorBudgets,
   hostedTrialTurnReservations,
-} from "../../db/schema/index.ts";
+} from "../../db/index.ts";
 
 import { hostedTrialModelConfig } from "../hosted-trial-model.ts";
 
@@ -28,6 +29,36 @@ export type HostedTrialReservation =
 function utcBucket(now: Date): string {
   return `day:${now.toISOString().slice(0, 10)}`;
 }
+
+async function reclaimExpiredHostedTrialSlots(db: Db, tenant_id: string, now: Date): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`hosted-trial:${tenant_id}`}, 0))`,
+    );
+    const released = await tx
+      .update(hostedTrialTurnReservations)
+      .set({ state: "refunded", updated_at: now })
+      .where(
+        and(
+          eq(hostedTrialTurnReservations.tenant_id, tenant_id),
+          eq(hostedTrialTurnReservations.state, "reserved"),
+          sql`${hostedTrialTurnReservations.lease_until} <= ${now}`,
+        ),
+      )
+      .returning({ consumes_message: hostedTrialTurnReservations.consumes_message });
+    const releasedSlots = released.filter(
+      (reservation) => reservation.consumes_message === 1,
+    ).length;
+    if (releasedSlots > 0)
+      await tx
+        .update(hostedTrialEntitlements)
+        .set({
+          messages_used: sql`GREATEST(0, messages_used - ${releasedSlots})`,
+          updated_at: now,
+        })
+        .where(eq(hostedTrialEntitlements.tenant_id, tenant_id));
+  });
+}
 export async function grantHostedTrial(
   exec: Executor,
   input: { tenant_id: string; owner_identity_id: string; now?: Date },
@@ -46,7 +77,7 @@ export async function grantHostedTrial(
 }
 
 export async function hostedTrialStatus(
-  exec: Executor,
+  db: Db,
   input: { tenant_id: string; now?: Date },
 ): Promise<{
   eligible: boolean;
@@ -55,7 +86,8 @@ export async function hostedTrialStatus(
   messages_remaining: number;
 }> {
   const now = input.now ?? new Date();
-  const [trial] = await exec
+  await reclaimExpiredHostedTrialSlots(db, input.tenant_id, now);
+  const [trial] = await db
     .select()
     .from(hostedTrialEntitlements)
     .where(eq(hostedTrialEntitlements.tenant_id, input.tenant_id))
@@ -74,7 +106,7 @@ export async function hostedTrialStatus(
     messages_remaining: Math.max(0, trial.message_limit - trial.messages_used),
   };
 }
-export async function visibleHostedTrialStatus(exec: Executor, tenant_id: string) {
+export async function visibleHostedTrialStatus(db: Db, tenant_id: string) {
   const config = hostedTrialModelConfig();
   const unavailable = {
     eligible: false,
@@ -84,13 +116,13 @@ export async function visibleHostedTrialStatus(exec: Executor, tenant_id: string
   };
   if (!config) return unavailable;
   const now = new Date();
-  const status = await hostedTrialStatus(exec, { tenant_id, now });
+  const status = await hostedTrialStatus(db, { tenant_id, now });
   if (!status.eligible) return status;
   const day = utcBucket(now);
-  const rows = await exec
+  const rows = await db
     .select()
     // tenant-filter:exempt — operator-wide cost ceilings are deliberately instance-global.
-    .from(hostedTrialOperatorBudgets)
+    .from(hostedTrialOperatorBudgets) // tenant-filter:exempt — operator-wide cost ceilings are deliberately instance-global.
     .where(inArray(hostedTrialOperatorBudgets.bucket, [day, "total"]));
   const reserved = new Map(rows.map((row) => [row.bucket, row.reserved_eur]));
   if (
@@ -115,6 +147,7 @@ export async function reserveHostedTrialTurn(
     throw new Error("hosted trial reservation needs a positive maximum EUR cost");
   const now = input.now ?? new Date();
   const lease = new Date(now.getTime() + HOSTED_TRIAL_RESERVATION_MS);
+  await reclaimExpiredHostedTrialSlots(db, input.tenant_id, now);
   return await db.transaction(async (tx) => {
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${`hosted-trial:${input.tenant_id}`}, 0))`,
@@ -129,8 +162,7 @@ export async function reserveHostedTrialTurn(
         ),
       )
       .limit(1);
-    if (existing && existing.state !== "refunded")
-      return { ok: true, replay: true, lease_until: existing.lease_until };
+    if (existing) return { ok: true, replay: true, lease_until: existing.lease_until };
     const [trial] = await tx
       .select()
       .from(hostedTrialEntitlements)
@@ -190,18 +222,26 @@ export async function reserveHostedTrialTurn(
 }
 
 export async function commitHostedTrialTurn(
-  exec: Executor,
+  db: Db,
   input: { tenant_id: string; idempotency_key: string; now?: Date },
 ): Promise<void> {
-  await exec
-    .update(hostedTrialTurnReservations)
-    .set({ state: "committed", updated_at: input.now ?? new Date() })
-    .where(
-      and(
-        eq(hostedTrialTurnReservations.tenant_id, input.tenant_id),
-        eq(hostedTrialTurnReservations.idempotency_key, input.idempotency_key),
-      ),
+  const now = input.now ?? new Date();
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`hosted-trial:${input.tenant_id}`}, 0))`,
     );
+    await tx
+      .update(hostedTrialTurnReservations)
+      .set({ state: "committed", updated_at: now })
+      .where(
+        and(
+          eq(hostedTrialTurnReservations.tenant_id, input.tenant_id),
+          eq(hostedTrialTurnReservations.idempotency_key, input.idempotency_key),
+          eq(hostedTrialTurnReservations.state, "reserved"),
+          sql`${hostedTrialTurnReservations.lease_until} > ${now}`,
+        ),
+      );
+  });
 }
 export async function refundHostedTrialTurn(
   db: Db,

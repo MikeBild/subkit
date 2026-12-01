@@ -57,9 +57,6 @@ import type { Attempt, ModelRoute, TurnEnv, TurnState } from "./types.ts";
 
 export const CONVERSE_FIRST_CHUNK_TIMEOUT_MS = PROVIDER_RESPONSE_TIMEOUT_MS;
 
-// The funded route starts with the compact authoring palette. Further scoped
-// tools are added only after a bounded model step, avoiding a first-request
-// schema payload that would consume the entire funded input allowance.
 const FUNDED_INITIAL_TOOLS = new Set([
   "ask_user_choice",
   "ask_user_confirm",

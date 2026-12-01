@@ -4,8 +4,10 @@ import { authIdentities, tenants } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
 import {
+  commitHostedTrialTurn,
   grantHostedTrial,
   HOSTED_TRIAL_DURATION_MS,
+  HOSTED_TRIAL_RESERVATION_MS,
   hostedTrialStatus,
   refundHostedTrialTurn,
   reserveHostedTrialTurn,
@@ -167,5 +169,47 @@ describe("hosted AI trial", () => {
       eligible: true,
       messages_remaining: 3,
     });
+  });
+
+  test("reclaims crashed slot holds without releasing provider cost or reusing their fence", async () => {
+    const started = new Date("2026-12-01T10:00:00.000Z");
+    const recovered = new Date(started.getTime() + HOSTED_TRIAL_RESERVATION_MS + 1);
+    await grantHostedTrial(testDb.db, { tenant_id, owner_identity_id: identity_id, now: started });
+    await reserveHostedTrialTurn(testDb.db, {
+      tenant_id,
+      idempotency_key: "crashed-turn",
+      max_cost_eur: 0.01,
+      now: started,
+    });
+
+    expect(await hostedTrialStatus(testDb.db, { tenant_id, now: recovered })).toMatchObject({
+      eligible: true,
+      messages_remaining: 3,
+    });
+    await commitHostedTrialTurn(testDb.db, {
+      tenant_id,
+      idempotency_key: "crashed-turn",
+      now: recovered,
+    });
+    expect(
+      await reserveHostedTrialTurn(testDb.db, {
+        tenant_id,
+        idempotency_key: "crashed-turn",
+        max_cost_eur: 0.01,
+        now: recovered,
+      }),
+    ).toMatchObject({ ok: true, replay: true });
+    expect(
+      await reserveHostedTrialTurn(testDb.db, {
+        tenant_id,
+        idempotency_key: "new-turn",
+        max_cost_eur: 0.01,
+        now: recovered,
+      }),
+    ).toMatchObject({ ok: true, replay: false });
+    const budgets = await testDb.db.execute(
+      sql`SELECT reserved_eur FROM hosted_trial_operator_budgets WHERE bucket = 'total'`,
+    );
+    expect(Number(budgets.rows[0]?.reserved_eur)).toBe(0.02);
   });
 });

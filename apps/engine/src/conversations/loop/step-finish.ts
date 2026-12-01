@@ -154,7 +154,7 @@ export function finishAttemptStep(
     const { p } = env;
     await logStepMemory();
     await recordStepUsage(env, state, attempt, step);
-    const hasText = !!step.text && step.text.length > 0;
+    const hasText = typeof step.text === "string" && step.text.trim().length > 0;
     state.lastStepHadText = hasText;
     const hasPendingChildren =
       env.signals.pendingChildToolCallIds.length > 0 ||

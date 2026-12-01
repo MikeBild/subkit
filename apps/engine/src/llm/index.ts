@@ -12,7 +12,7 @@ export {
   settledAudioSeconds,
 } from "./core/transcription-reservation.ts";
 export * from "./errors.ts";
-export { LlmAccessMissing } from "./errors.ts";
+export { LlmAccessMissing, WORKSPACE_AI_ACCESS_MISSING } from "./errors.ts";
 export { runExtractFlow } from "./flows/extract.ts";
 export { runGenerateFlow } from "./flows/generate.ts";
 export type { PatchProposal } from "./flows/repair.ts";
@@ -98,6 +98,7 @@ export * from "./runtime/context-assembler.ts";
 export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
 export { namedModelRoute } from "./runtime/role-route.ts";
+export { prepareStep, type StepRouterSignals, withStepNudge } from "./runtime/step-router.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
 export { createToolSelection } from "./runtime/tool-selection.ts";
 export * from "./runtime/transcription.ts";

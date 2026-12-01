@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { conversations } from "../../db/schema/index.ts";
 import { hostedTrialModelConfig, reserveHostedTrialTurn } from "../../identity/index.ts";
-import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/runtime/step-router.ts";
+import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
 import { zodToJsonSchema7 } from "../../mcp/json-schema.ts";
 import { readMemoryUsage, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
@@ -37,8 +37,6 @@ function fundedRequestUpperBound(
   schemaSources: Record<string, { inputSchema?: unknown; description?: string }>,
 ): number {
   const renderedTools = Object.entries(tools ?? {}).map(([name, tool]) => {
-    // SDK wrappers intentionally hide the original validator. The source
-    // palette is the same tool set and retains its immutable schema.
     const source = schemaSources[name];
     const schema = source?.inputSchema ?? (tool as { inputSchema?: unknown }).inputSchema;
     if (!schema || typeof schema !== "object")
