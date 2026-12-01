@@ -31,6 +31,13 @@ test("public discovery accepts an HTTP saved profile and retains its reverse-pro
   );
 });
 
+test("discovery preserves the configured authority even for a double-slash base path", () => {
+  const endpoint = publicServerCardUrl(
+    "https://engine.example.test:8443//proxy.test/a%3Fb?key=private#token",
+  );
+  expect(endpoint.href).toBe("https://engine.example.test:8443//proxy.test/a%3Fb/mcp/server-card");
+});
+
 test("public discovery refuses non-HTTP(S) profile URLs before any request", async () => {
   let called = false;
   await expect(

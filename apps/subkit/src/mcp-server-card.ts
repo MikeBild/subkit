@@ -12,13 +12,12 @@ const Card = z
   .passthrough();
 
 export function publicServerCardUrl(engineUrl: string): URL {
-  const url = new URL(assertHttpsUrl(engineUrl.trim()));
-  if (url.username || url.password)
+  const profileUrl = new URL(assertHttpsUrl(engineUrl.trim()));
+  if (profileUrl.username || profileUrl.password)
     throw new Error("engine URL must not contain credentials for public discovery");
-  url.pathname = `${url.pathname.replace(/\/$/, "")}/mcp/server-card`;
-  url.search = "";
-  url.hash = "";
-  return url;
+  const endpoint = new URL("/", profileUrl.origin);
+  endpoint.pathname = `${profileUrl.pathname.replace(/\/$/, "")}/mcp/server-card`;
+  return endpoint;
 }
 
 export async function readEngineServerCard(
