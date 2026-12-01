@@ -271,7 +271,7 @@ test("aborting a parked execution cancels the remote task and stops polling afte
   expect(
     await cancelExecutionRequest(ctx.testDb.db, {
       principal: {
-        id: crypto.randomUUID(),
+        id: "00000000-0000-4000-8000-000000000001",
         kind: "user",
         tenant_id: ctx.tenantId,
         roles: ["admin"],

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { externalMcpEventBindings } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
+import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { seedTenant, seedWorkflow } from "../../test-helpers/seed.ts";
 import { dueEventBindingsForSystemSweep } from "../persistence/events.ts";
 import { pollExternalMcpEventBinding } from "./events-runner.ts";
@@ -40,7 +41,7 @@ async function binding() {
       arguments: { project: "one" },
       actor_id: "00000000-0000-4000-8000-000000000001",
       actor_type: "user",
-      next_poll_at: new Date(),
+      next_poll_at: new Date(getTestNow()),
     })
     .returning();
   return row!;
@@ -123,7 +124,7 @@ describe("external MCP event bindings", () => {
       .update(externalMcpEventBindings)
       .set({
         lease_token: "00000000-0000-4000-8000-000000000099",
-        lease_until: new Date(Date.now() + 60_000),
+        lease_until: new Date(getTestNow() + 60_000),
       })
       .where(
         and(
@@ -145,7 +146,7 @@ describe("external MCP event bindings", () => {
     ).toBe(false);
     await ctx.db
       .update(externalMcpEventBindings)
-      .set({ lease_until: new Date(Date.now() - 1) })
+      .set({ lease_until: new Date(getTestNow() - 1) })
       .where(eq(externalMcpEventBindings.id, row.id));
     expect(
       (
@@ -184,7 +185,7 @@ describe("external MCP event bindings", () => {
       arguments: {},
       actor_id: "00000000-0000-4000-8000-000000000001",
       actor_type: "user",
-      next_poll_at: new Date(Date.now() + 60_000),
+      next_poll_at: new Date(getTestNow() + 60_000),
     });
     const [oldest] = await ctx.db
       .insert(externalMcpEventBindings)
