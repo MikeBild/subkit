@@ -529,6 +529,31 @@ describe("runtime configuration routes keep their HTTP responses byte for byte",
     record("http.setup.status", await http("GET", "/v1/setup", undefined, null));
     record("http.bootstrap.status", await http("GET", "/v1/bootstrap/status", undefined, null));
     record("http.setup.invalid", await http("POST", "/v1/setup", {}, null));
+  });
+
+  test("explicit invalid AI settings return a field error for both inputs", async () => {
+    const result = await http(
+      "POST",
+      "/v1/setup",
+      {
+        token: "a".repeat(64),
+        admin_email: "owner@example.test",
+        tenant_name: "test",
+        llm_provider: "unsupported",
+        llm_api_key: 42,
+      },
+      null,
+    );
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({
+      code: "bad_request",
+      details: {
+        fieldErrors: { llm_provider: [expect.any(String)], llm_api_key: [expect.any(String)] },
+      },
+    });
+  });
+
+  test("completed first-run setup rejects another valid submission", async () => {
     record(
       "http.setup.gone",
       await http(
