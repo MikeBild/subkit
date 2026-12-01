@@ -32,9 +32,6 @@ const APP_CSP = [
   "worker-src 'none'",
 ].join("; ");
 
-const SANDBOX_HOST_CSP = APP_CSP.replace("frame-src 'none'", "frame-src about:");
-const APP_RESOURCE_MESSAGE = "subkit:mcp-app-resource";
-const SANDBOX_READY_MESSAGE = "subkit:mcp-app-ready";
 const NAVIGATION_GUARD = `<script>(function(){
   var deny = function(){ throw new DOMException('MCP App navigation is disabled', 'SecurityError'); };
   try {
@@ -96,23 +93,6 @@ export function sandboxDocument(html: string): string {
   return `<meta http-equiv="Content-Security-Policy" content="${APP_CSP}">${NAVIGATION_GUARD}${html}`;
 }
 
-export function sandboxHostDocument(): string {
-  return `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_HOST_CSP}">
-<iframe id="app" sandbox="allow-scripts"></iframe>
-<script>
-  const app = document.getElementById('app');
-  window.addEventListener('message', (event) => {
-    if (event.source === parent && event.data?.type === '${APP_RESOURCE_MESSAGE}') {
-      app.srcdoc = ${JSON.stringify(sandboxDocument("")).replaceAll("<", "\\u003c")} + event.data.html;
-      return;
-    }
-    if (event.source === parent) app.contentWindow?.postMessage(event.data, '*');
-    else if (event.source === app.contentWindow) parent.postMessage(event.data, '*');
-  });
-  parent.postMessage({ type: '${SANDBOX_READY_MESSAGE}' }, '*');
-</script>`;
-}
-
 function McpAppFrame({ app, callId }: { app: McpAppPayload; callId: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
@@ -137,17 +117,11 @@ function McpAppFrame({ app, callId }: { app: McpAppPayload; callId: string }) {
       });
     };
     const transport = new PostMessageTransport(target, target);
-    const installResource = (event: MessageEvent) => {
-      if (event.source !== target || event.data?.type !== SANDBOX_READY_MESSAGE) return;
-      target.postMessage({ type: APP_RESOURCE_MESSAGE, html: app.resource.html }, "*");
-    };
-    window.addEventListener("message", installResource);
     void bridge.connect(transport).then(() => {
-      if (!disposed) iframe.srcdoc = sandboxHostDocument();
+      if (!disposed) iframe.srcdoc = sandboxDocument(app.resource.html);
     });
     return () => {
       disposed = true;
-      window.removeEventListener("message", installResource);
       void bridge.close();
     };
   }, [app]);
