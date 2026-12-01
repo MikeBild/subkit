@@ -118,7 +118,8 @@ function McpAppFrame({ app, callId }: { app: McpAppPayload; callId: string }) {
 
   useEffect(() => {
     const iframe = frame.current;
-    if (!iframe?.contentWindow) return;
+    const target = iframe?.contentWindow;
+    if (!iframe || !target) return;
     let disposed = false;
     const bridge = new AppBridge(
       null,
@@ -135,14 +136,10 @@ function McpAppFrame({ app, callId }: { app: McpAppPayload; callId: string }) {
           : { structuredContent: app.result.structured_content }),
       });
     };
-    const transport = new PostMessageTransport(iframe.contentWindow, iframe.contentWindow);
+    const transport = new PostMessageTransport(target, target);
     const installResource = (event: MessageEvent) => {
-      if (event.source !== iframe.contentWindow || event.data?.type !== SANDBOX_READY_MESSAGE)
-        return;
-      iframe.contentWindow.postMessage(
-        { type: APP_RESOURCE_MESSAGE, html: app.resource.html },
-        "*",
-      );
+      if (event.source !== target || event.data?.type !== SANDBOX_READY_MESSAGE) return;
+      target.postMessage({ type: APP_RESOURCE_MESSAGE, html: app.resource.html }, "*");
     };
     window.addEventListener("message", installResource);
     void bridge.connect(transport).then(() => {

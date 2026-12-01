@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "a90560037649ef3947bda3fb085e2a5cb3df2fe6",
+  "source": "8ce026b6a2eed2201121be5c1c5d081b0a41d390",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2577,9 +2577,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.4.0",
     "notes": [],
-    "highlights": null
+    "highlights": [
+      "Publish reviewed workspace skills to MCP clients. Import a remote skill and its supporting files as a draft for your team to review.",
+      "Follow long-running MCP workflow steps through restarts and cancel them from SubKit. Poll for completion events using a saved cursor.",
+      "Display workflow results as MCP Apps. SubKit Desktop can also display an administrator-approved connector app alongside the tool call that produced its result.",
+      "Connect a terminal MCP client to the engine through stdio and inspect the engine's public server card before signing in.",
+      "The Desktop menu and Cockpit overview now count the same active attention items. Multiple signals for one item appear once, and snoozed items stay in their own list."
+    ]
   },
   "highlights": {
     "12.1.0": [
