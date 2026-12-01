@@ -1,6 +1,6 @@
 {
-  "id": "b7db3cb9-4c88-4d3a-9533-c6578c8a72d6",
-  "prevId": "ff37ce3c-1dfb-441c-90a5-ef410a652a13",
+  "id": "1f428f71-ceea-4efb-8b94-b516d78dcef2",
+  "prevId": "b7db3cb9-4c88-4d3a-9533-c6578c8a72d6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11082,12 +11082,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "owner_identity_id": {
-          "name": "owner_identity_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "starts_at": {
           "name": "starts_at",
           "type": "timestamp with time zone",
@@ -11135,23 +11129,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "hosted_trial_entitlements_owner_identity_key": {
-          "name": "hosted_trial_entitlements_owner_identity_key",
-          "columns": [
-            {
-              "expression": "owner_identity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "hosted_trial_entitlements_tenant_id_tenants_id_fk": {
           "name": "hosted_trial_entitlements_tenant_id_tenants_id_fk",

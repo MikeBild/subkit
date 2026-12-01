@@ -9,8 +9,6 @@ import {
   primaryKey,
   text,
   timestamp,
-  uniqueIndex,
-  uuid,
 } from "drizzle-orm/pg-core";
 import { tenantId, timestamps } from "./_common.ts";
 import { tenants } from "./identity.ts";
@@ -33,7 +31,6 @@ export const hostedTrialEntitlements = pgTable(
     tenant_id: tenantId()
       .primaryKey()
       .references(() => tenants.id, { onDelete: "cascade" }),
-    owner_identity_id: uuid("owner_identity_id").notNull(),
     starts_at: timestamp("starts_at", { withTimezone: true }).notNull(),
     expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
     first_result_at: timestamp("first_result_at", { withTimezone: true }),
@@ -48,7 +45,6 @@ export const hostedTrialEntitlements = pgTable(
       sql`${t.messages_used} >= 0 AND ${t.messages_used} <= ${t.message_limit}`,
     ),
     check("hosted_trial_entitlements_window_check", sql`${t.starts_at} < ${t.expires_at}`),
-    uniqueIndex("hosted_trial_entitlements_owner_identity_key").on(t.owner_identity_id),
   ],
 );
 

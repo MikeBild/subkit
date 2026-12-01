@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { authIdentities, tenants } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
+import { configureHostedPolicyForTests } from "../test-helpers/hosted-policy.ts";
 import {
   commitHostedTrialTurn,
   grantHostedTrial,
@@ -20,6 +21,7 @@ let identity_id = "";
 
 beforeEach(async () => {
   testDb = await createTestDb("hosted-trial");
+  await configureHostedPolicyForTests(testDb.db, testDb.url);
   await testDb.db.execute(
     sql`UPDATE subkit.runtime_config_revisions SET document = jsonb_set(document, '{storage,hosted,tenant_bytes}', '"50000000"'::jsonb) WHERE revision = (SELECT active_revision FROM subkit.runtime_config_state WHERE key = 'runtime')`,
   );
@@ -38,6 +40,8 @@ beforeEach(async () => {
     .values({
       slug: nextId(),
       display_name: "Trial",
+      origin: "self_service",
+      owner_identity_id: identity_id,
     })
     .returning();
   if (!tenant) throw new Error("tenant fixture failed");

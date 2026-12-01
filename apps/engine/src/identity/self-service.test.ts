@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import {
   auditLog,
   authIdentities,
+  hostedTrialEntitlements,
   roles,
   tenants,
   userIdentities,
@@ -56,6 +57,12 @@ describe("self-service identity provisioning", () => {
     expect(outcome.tenant.owner_identity_id).toBe(outcome.identity.id);
     expect(outcome.membership.role).toBe("admin");
     expect(outcome.membership.is_owner).toBe(true);
+    expect(
+      await testDb.db
+        .select()
+        .from(hostedTrialEntitlements)
+        .where(eq(hostedTrialEntitlements.tenant_id, outcome.tenant.id)),
+    ).toHaveLength(1);
     expect(outcome.tenant.slug).not.toContain("concurrent");
     const events = await testDb.db
       .select({ action: auditLog.action })

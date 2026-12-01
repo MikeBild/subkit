@@ -1,10 +1,11 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   type Db,
   type Executor,
   hostedTrialEntitlements,
   hostedTrialOperatorBudgets,
   hostedTrialTurnReservations,
+  tenants,
 } from "../../db/index.ts";
 
 import { hostedTrialModelConfig } from "../hosted-trial-model.ts";
@@ -64,11 +65,16 @@ export async function grantHostedTrial(
   input: { tenant_id: string; owner_identity_id: string; now?: Date },
 ): Promise<void> {
   const now = input.now ?? new Date();
+  const [owner] = await exec
+    .select({ owner_identity_id: tenants.owner_identity_id })
+    .from(tenants)
+    .where(and(eq(tenants.id, input.tenant_id), isNull(tenants.deleted_at)))
+    .limit(1);
+  if (owner?.owner_identity_id !== input.owner_identity_id) return;
   await exec
     .insert(hostedTrialEntitlements)
     .values({
       tenant_id: input.tenant_id,
-      owner_identity_id: input.owner_identity_id,
       starts_at: now,
       expires_at: new Date(now.getTime() + HOSTED_TRIAL_DURATION_MS),
       message_limit: HOSTED_TRIAL_MESSAGE_LIMIT,
