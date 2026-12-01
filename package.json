@@ -172,7 +172,8 @@
     "qs": "^6.17.1",
     "seroval": "^1.8.2",
     "seroval-plugins": "^1.8.0",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "cross-spawn": "7.1.0"
   },
   "patchedDependencies": {
     "@stryker-mutator/api@10.1.1": "patches/@stryker-mutator%2Fapi@10.1.1.patch",
