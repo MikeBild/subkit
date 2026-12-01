@@ -3832,6 +3832,15 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 
 `subkit` shows a run with an unknown outcome as `uncertain (Outcome unknown)` and names the steps that wait for an answer. `--accept` takes the numbers of the changes, starting at 0, in the order of the preview. For part of a fix, use the `review_digest` from the dry-run of exactly that selection. Without `--accept` you take the whole fix, with the digest from `preview`.
 
+An external MCP task can also stop for a question. First read its current question and revision, then send one MCP elicitation result. The revision binds the answer to exactly the question you read; if it changed, read it again instead of retrying the old answer.
+
+```bash
+subkit executions mcp-task-inputs <run-id>
+subkit executions answer-mcp-task <run-id> --task <task-id> --request <request-id> --revision <revision> --input '{"action":"accept","content":{"region":"eu"}}'
+```
+
+The answer is JSON because the CLI also supports schemas the Cockpit cannot render. For a form request, use `{\"action\":\"accept\",\"content\":{…}}`; use `{\"action\":\"decline\"}` to decline. Both commands need `execution:abort`.
+
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows/{id}/schedule-occurrences` | Reads the history of a workflow, newest first. Needs `workflow:read`. |
@@ -3841,6 +3850,8 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 | `GET /v1/workflows/{id}/schedule-cost?cron=…&timezone=…` | Estimates the monthly cost for a rhythm before you save it. Needs `workflow:read`. |
 | `POST /v1/executions/{id}/cancel` | Stops a running run. A run with an unknown outcome ends as aborted. |
 | `POST /v1/executions/{id}/resolve-write` with `{"step_key": "<step-key>", "outcome": "arrived"}` | Answers for one step of a run with an unknown outcome: `arrived` or `not_arrived`. Needs `execution:abort`. Answers `409` when the run or the step is not waiting for an answer. |
+| `GET /v1/executions/{id}/mcp-task-inputs` | Lists unanswered form requests from external MCP tasks. Needs `execution:read`. |
+| `POST /v1/executions/{id}/mcp-task-inputs/{external_task_id}` with `input_request_id`, `input_request_revision` and `input` | Sends one answer to the exact external MCP task question that was read. Needs `execution:abort`. Answers `409` for a stale question or a task that is no longer waiting. |
 | `POST /v1/patch-candidates/{id}/dry-run` with `{"accepted_operations": [0, 2]}` | Tests the selected changes of a fix without changing the workflow. Needs `workflow:read`. |
 | `POST /v1/patch-candidates/{id}/approve` with `expected_review_digest` and `accepted_operations` | Applies the selected changes. Needs `workflow:write`. |
 
@@ -6602,7 +6613,7 @@ The `requires` column names the permission that shows a command in
 | `subkit discovery` | `discovery:read` | Manage discovery runs and artifacts | `approve`, `artifacts`, `create`, `get`, `list`, `reject` |
 | `subkit doctor` | — | Diagnose engine connectivity, authentication, and setup. Exits 0 (ok or warn) or 2 (blocked). | — |
 | `subkit events` | `audit:read` | Query audit events | `get`, `list` |
-| `subkit executions` | `execution:read` | Manage workflow executions | `abort`, `get`, `list`, `rerun`, `resolve-write`, `result`, `show`, `steps`, `tail` |
+| `subkit executions` | `execution:read` | Manage workflow executions | `abort`, `answer-mcp-task`, `get`, `list`, `mcp-task-inputs`, `rerun`, `resolve-write`, `result`, `show`, `steps`, `tail` |
 | `subkit extract` | `conversation:write` | Extract structured data from a file (LLM for text, native parsers for binary) | — |
 | `subkit files` | `file:read` | Manage files (upload, download, link, …) | `delete`, `download`, `get`, `link`, `list`, `patch`, `replace`, `restore`, `stats`, `upload`, `versions` |
 | `subkit health` | — | Runtime posture: liveness, token budget, failing runs, risk signals, schema drift, and process runtime. Use `subkit doctor` for connectivity/setup. | — |
@@ -7322,6 +7333,16 @@ Request an abort of a queued, waiting or running execution. A finished execution
 
 - `<id>` (positional) — Execution id
 
+#### `subkit executions answer-mcp-task`
+
+Answer a question from an external MCP task waiting in an execution
+
+- `<id>` (positional, required) — Execution id
+- `--task` (string, required) — External MCP task id
+- `--request` (string, required) — Pending input request id
+- `--revision` (string, required) — Pending input request revision
+- `--input` (string, required) — Answer as JSON
+
 #### `subkit executions get`
 
 Get an execution by id
@@ -7341,6 +7362,12 @@ List executions
 - `--to` (string) — Only runs that started before this instant (exclusive; default: open)
 - `--cursor` (string) — Continue after a previous page (the next_cursor it printed)
 - `--json` (default: false) — JSON output
+
+#### `subkit executions mcp-task-inputs`
+
+Show pending questions from external MCP tasks
+
+- `<id>` (positional, required) — Execution id
 
 #### `subkit executions rerun`
 
