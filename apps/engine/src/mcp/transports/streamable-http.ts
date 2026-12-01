@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { VERSION } from "@cli-core/version.ts";
-import type { OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   createMcpHandler,
   WebStandardStreamableHTTPServerTransport,
@@ -69,7 +69,32 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
   const { sessions, startSweeper, stopSweeper, evictOverflow, hasAdmissionRoom, retain, release } =
     createSessionLeaseManager();
 
-  app.get("/mcp/server-card", (c) => {
+  const serverCard = createRoute({
+    method: "get",
+    path: "/mcp/server-card",
+    summary: "Read the public MCP server card",
+    security: [],
+    responses: {
+      200: {
+        description: "Public server identity and configured remote endpoint",
+        content: {
+          "application/json": {
+            schema: z.object({
+              $schema: z.url(),
+              name: z.string(),
+              title: z.string(),
+              description: z.string(),
+              version: z.string(),
+              remotes: z
+                .array(z.object({ type: z.literal("streamable-http"), url: z.url() }))
+                .optional(),
+            }),
+          },
+        },
+      },
+    },
+  });
+  app.openapi(serverCard, (c) => {
     const base = getConfig().server.public_base_url;
     return c.json({
       $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
@@ -78,7 +103,7 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
       description: "Design, review and run approved workflows in your SubKit workspace.",
       version: VERSION,
       ...(base
-        ? { remotes: [{ type: "streamable-http", url: `${base.replace(/\/$/, "")}/mcp` }] }
+        ? { remotes: [{ type: "streamable-http" as const, url: `${base.replace(/\/$/, "")}/mcp` }] }
         : {}),
     });
   });

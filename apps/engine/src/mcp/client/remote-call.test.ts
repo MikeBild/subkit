@@ -136,6 +136,30 @@ describe("performRemoteCall", () => {
     expect("signal" in seen[0]!.options!).toBe(false);
   });
 
+  test("a synchronous-only call overrides task capability without dropping other capabilities", async () => {
+    const { client, seen } = recordingClient();
+    await performRemoteCall(
+      client,
+      { operation: "call_tool", tool: "write", arguments: {} },
+      { timeout_ms: 5_000, task_mode: "forbid" },
+    );
+    expect(seen[0]!.params).toEqual({
+      name: "write",
+      arguments: {},
+      _meta: {
+        "io.modelcontextprotocol/clientCapabilities": {
+          extensions: {
+            "io.modelcontextprotocol/files": {
+              upload: { inline: true, maxInlineBytes: 5 * 1024 * 1024 },
+            },
+            "io.modelcontextprotocol/skills": {},
+            "io.modelcontextprotocol/events": {},
+          },
+        },
+      },
+    });
+  });
+
   test("a thrown transport failure is not swallowed here", async () => {
     const client: RemoteCallClient = {
       async callTool() {

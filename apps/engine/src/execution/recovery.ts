@@ -84,6 +84,7 @@ function resumeSteps(dag: unknown): ResumeStep[] {
     kind: step.kind,
     for_each: Boolean(step.for_each),
     secret_outputs: hasSecretOutputs(step),
+    on_error: step.on_error,
   }));
 }
 
@@ -324,7 +325,17 @@ async function rowEnvelope(db: Db, tenant_id: string, row: StepRow): Promise<unk
   return wrapEnvelope({
     data,
     duration_ms: row.duration_ms ?? 0,
-    error: null,
+    error:
+      row.status !== "succeeded" &&
+      row.error &&
+      typeof row.error === "object" &&
+      "code" in row.error &&
+      "message" in row.error
+        ? {
+            code: String(row.error.code),
+            message: String(row.error.message),
+          }
+        : null,
     request_meta: (row.request_meta as Record<string, unknown> | null) ?? null,
   });
 }
@@ -338,7 +349,11 @@ async function rebuildFixtures(
   const wanted = new Set(decision.fixtures);
   const envelopes: Record<string, unknown> = {};
   for (const row of rows) {
-    if (row.status !== "succeeded" || !wanted.has(row.step_key)) continue;
+    if (
+      !["succeeded", "failed", "timed_out", "aborted"].includes(row.status) ||
+      !wanted.has(row.step_key)
+    )
+      continue;
     envelopes[row.step_key] = await rowEnvelope(db, tenant_id, row);
   }
   return assembleFixtures(envelopes, decision.completed_for_each);
@@ -445,14 +460,14 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
   if (!running && !resolved) return { kind: "start" };
 
   const rows = await loadStepRows(db, tenant_id, execution_id);
-  const [completedExternalTask] = await db
+  const [settledExternalTask] = await db
     .select({ id: externalMcpTasks.id })
     .from(externalMcpTasks)
     .where(
       and(
         eq(externalMcpTasks.tenant_id, tenant_id),
         eq(externalMcpTasks.execution_id, execution_id),
-        eq(externalMcpTasks.status, "completed"),
+        inArray(externalMcpTasks.status, ["completed", "failed", "cancelled"]),
       ),
     )
     .limit(1);
@@ -465,7 +480,7 @@ export async function planResume(db: Db, p: PlanResumeParams): Promise<ResumePla
     child: row.parent_execution_id !== null,
     unsaved: row.workflow_id === null || row.workflow_version_id === null,
 
-    direct: row.execution_authority_id === null && !completedExternalTask,
+    direct: row.execution_authority_id === null && !settledExternalTask,
     device: await hasDeviceCommands(db, tenant_id, execution_id),
     steps: await loadResumeSteps(db, tenant_id, row.workflow_version_id),
     rows: resumeRows(rows),

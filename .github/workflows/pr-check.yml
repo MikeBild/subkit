@@ -86,9 +86,9 @@ jobs:
           sort -u graph.txt scans.txt delivery-tests.txt > affected.txt
           awk -v shard="$SHARD" 'NR % 8 == shard - 1' affected.txt > shard.txt
           echo "$(wc -l < affected.txt) affected test files, $(wc -l < shard.txt) in shard $SHARD"
-      - name: Install browser for affected passkey tests
+      - name: Install Chromium for affected browser tests
         run: |
-          if grep -Fxq 'apps/engine/src/auth/local-passkey.int.test.ts' shard.txt; then
+          if grep -Eq '^tests/e2e/|^apps/engine/src/auth/local-passkey\.int\.test\.ts$' shard.txt; then
             bunx --no-install playwright install --with-deps chromium
           fi
       - name: Coverage floor of the changed source files
@@ -99,15 +99,15 @@ jobs:
           bun apps/engine/scripts/check-coverage-floor.ts --changed-files $changed
       - name: Run the shard and compare failures with the base commit
         run: |
-          : > candidates.txt
-          mkdir -p shard-logs
+          : > "$RUNNER_TEMP/candidates.txt"
+          mkdir -p "$RUNNER_TEMP/shard-logs"
           run_first() {
-            local file="$1" log="shard-logs/$1/first.log"
+            local file="$1" log="$RUNNER_TEMP/shard-logs/$1/first.log"
             mkdir -p "$(dirname "$log")"
             if bun scripts/test-files-isolated.ts "$file" > "$log" 2>&1; then
               rm "$log"
             else
-              printf '%s\n' "$file" >> candidates.txt
+              printf '%s\n' "$file" >> "$RUNNER_TEMP/candidates.txt"
               tail -40 "$log"
             fi
           }
@@ -115,12 +115,12 @@ jobs:
           if [ -s shard.txt ]; then
             tr '\n' '\0' < shard.txt | xargs -0 -P 3 -I{} bash -c 'run_first "$1"' _ {}
           fi
-          [ -s candidates.txt ] || { echo "all shard tests passed"; exit 0; }
+          [ -s "$RUNNER_TEMP/candidates.txt" ] || { echo "all shard tests passed"; exit 0; }
           git worktree add -q --detach ../base "$BASE_SHA"
           (cd ../base && bun install --frozen-lockfile >/dev/null && (cd apps/desktop && bun install --frozen-lockfile >/dev/null) && bun run build assets >/dev/null 2>&1 && bun run build subkit --skip-deps >/dev/null 2>&1)
           new=0
           while IFS= read -r file; do
-            logs="$PWD/shard-logs/$file"
+            logs="$RUNNER_TEMP/shard-logs/$file"
             if bun scripts/test-files-isolated.ts "$file" > "$logs/retry.log" 2>&1; then
               result="unstable (failed first, passed on retry)"
             else
@@ -132,13 +132,13 @@ jobs:
               echo "::error file=$file::$result"
               new=1
             fi
-          done < candidates.txt
+          done < "$RUNNER_TEMP/candidates.txt"
           exit "$new"
       - name: Keep complete logs of failed attempts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: pr-test-logs-${{ matrix.shard }}
-          path: shard-logs/**/*.log
+          path: ${{ runner.temp }}/shard-logs/**/*.log
           if-no-files-found: ignore
           retention-days: 14

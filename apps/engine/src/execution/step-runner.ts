@@ -51,6 +51,17 @@ function applyDeclaredSecrets(step: StepDef, value: unknown): unknown {
   return out;
 }
 
+function persistedStepOutput(step: StepDef, value: unknown): unknown {
+  const scrubbed = applyDeclaredSecrets(step, value);
+  if (step.kind !== "request" || !step.data_selector) return scrubbed;
+  const outputs = (step as { outputs?: Record<string, { secret?: boolean }> }).outputs;
+  if (!outputs) return scrubbed;
+  const declaredSecret = Object.entries(outputs).some(
+    ([key, output]) => output?.secret === true && step.data_selector === `$.${key}`,
+  );
+  return declaredSecret ? "***REDACTED:secret_output***" : scrubbed;
+}
+
 export function processStepResultOutput(
   step: StepDef,
   initial: StepResult,
@@ -63,7 +74,7 @@ export function processStepResultOutput(
   let scope_value = result.output;
   let raw_output: unknown;
   if (result.status === "succeeded" && step.data_selector) {
-    raw_output = result.output;
+    raw_output = applyDeclaredSecrets(step, result.output);
     try {
       scope_value = applySelector(step.data_selector, result.output);
     } catch (err) {
@@ -78,9 +89,10 @@ export function processStepResultOutput(
       scope_value = undefined;
     }
   }
+  const persistedOutput = persistedStepOutput(step, scope_value);
   return {
-    result,
-    scope_value: applyDeclaredSecrets(step, scope_value),
+    result: result.output === undefined ? result : { ...result, output: persistedOutput },
+    scope_value,
     ...(raw_output !== undefined ? { raw_output } : {}),
   };
 }
@@ -391,26 +403,26 @@ export async function runStep(
   result = processed.result;
   const scope_value = processed.scope_value;
   const raw_output = processed.raw_output;
-  const scrubbedScope = scope_value;
+  const persistedOutput = result.output;
 
   const offload = await maybeOffload(ctx.db, {
     tenant_id: ctx.tenant_id,
     execution_id: ctx.execution_id,
     execution_privacy: ctx.execution_privacy,
     step_id: ctx.step_row_id,
-    result: scrubbedScope ?? result.output ?? null,
+    result: persistedOutput ?? null,
   });
 
   const warnings = result.warnings && result.warnings.length > 0 ? result.warnings : null;
   const output_preview = offload.storage_uri
     ? null
     : warnings
-      ? { value: scrubbedScope ?? null, warnings }
-      : (scrubbedScope ?? null);
+      ? { value: persistedOutput ?? null, warnings }
+      : (persistedOutput ?? null);
   await finalizeStepRow(ctx.db, ctx.step_row_id, result.status, result, {
     tenant_id: ctx.tenant_id,
     output_preview,
-    result_preview: offload.preview ?? previewOf(scrubbedScope ?? null),
+    result_preview: offload.preview ?? previewOf(persistedOutput ?? null),
     result_storage_uri: offload.storage_uri,
     result_sha256: offload.sha256,
   });

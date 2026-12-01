@@ -24,7 +24,7 @@ describe("parseCredentialFile", () => {
 
   test("the missing-mode error lists the modes and an example", () => {
     expect(() => parseCredentialFile({ token: "t" })).toThrow(
-      'credential file: field `mode` is required (one of none|header|query|bearer|basic|aws_sigv4|signed_jwt|connection), e.g. {"mode":"bearer","token":"…"}',
+      'credential file: field `mode` is required (one of none|header|query|bearer|basic|aws_sigv4|signed_jwt|enterprise_idp|connection), e.g. {"mode":"bearer","token":"…"}',
     );
   });
 

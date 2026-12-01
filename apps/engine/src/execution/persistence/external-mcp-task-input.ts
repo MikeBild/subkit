@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import { canonicalJson, sha256HexOfText } from "../../crypto/index.ts";
-import { type Db, externalMcpTasks } from "../../db/index.ts";
+import { type Db, executions, externalMcpTasks } from "../../db/index.ts";
 import { findVisibleExecution } from "../visible-reads.ts";
 
 type InputRequests = Record<string, unknown>;
@@ -97,6 +97,13 @@ export async function claimExternalMcpInput(
   if (!question(request) || externalMcpInputRevision(request) !== p.input_request_revision)
     return { kind: "stale" as const };
 
+  const [execution] = await db
+    .select({ execution_mode: executions.execution_mode })
+    .from(executions)
+    .where(and(eq(executions.tenant_id, row.tenant_id), eq(executions.id, row.execution_id)))
+    .limit(1);
+  if (!execution) return { kind: "not_found" as const };
+
   const lease_token = randomUUID();
   const lease_until = new Date(Date.now() + 30_000);
   const [claimed] = await db
@@ -118,7 +125,13 @@ export async function claimExternalMcpInput(
     )
     .returning();
   if (!claimed) return { kind: "stale" as const };
-  return { kind: "claimed" as const, row, request, lease_token };
+  return {
+    kind: "claimed" as const,
+    row,
+    request,
+    lease_token,
+    execution_mode: execution.execution_mode,
+  };
 }
 
 export async function restoreExternalMcpInput(

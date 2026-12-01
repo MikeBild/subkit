@@ -193,6 +193,198 @@ test("an external MCP task parks, survives recovery, and resumes downstream exac
   expect(steps.find((step) => step.step_key === "remote")?.output_preview).toBe(41);
 });
 
+test("a task handle returned against synchronous for_each negotiation stops before a second dispatch", async () => {
+  remote.toolCalls = 0;
+  remote.gets = 0;
+  remote.status = "working";
+  const { workflow_id } = await createWorkflowRow(ctx, {
+    name: "for-each rejects unexpected task handle",
+    steps: [
+      {
+        kind: "transform",
+        id: "items",
+        language: "javascript",
+        expression: "return [{ id: 1 }, { id: 2 }];",
+      },
+      {
+        kind: "request",
+        id: "remote",
+        connector_id: connectorId,
+        protocol: "mcp",
+        mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
+        for_each: "(sourceData) => sourceData.items.data",
+      },
+    ],
+  });
+  const result = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+  });
+  expect(result.status).toBe("failed");
+  expect(remote.toolCalls).toBe(1);
+  expect(result.steps.find((step) => step.step_key === "remote")?.status).toBe("failed");
+  expect(result.steps.find((step) => step.step_key === "remote")?.error).toMatchObject({
+    code: "mcp_task_for_each_unsupported",
+  });
+  const tasks = await ctx.testDb.db
+    .select()
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, ctx.tenantId),
+        eq(externalMcpTasks.execution_id, result.execution_id),
+      ),
+    );
+  expect(tasks).toHaveLength(0);
+  const steps = await ctx.testDb.db
+    .select()
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, ctx.tenantId),
+        eq(executionSteps.execution_id, result.execution_id),
+      ),
+    );
+  expect(steps.filter((step) => step.step_key.startsWith("remote["))).toHaveLength(1);
+});
+
+test("a settled task resumes after a completed parallel container", async () => {
+  remote.toolCalls = 0;
+  remote.status = "working";
+  remote.result = { content: [], structuredContent: { value: 41 } };
+  const { workflow_id } = await createWorkflowRow(ctx, {
+    name: "parallel before task",
+    steps: [
+      { kind: "parallel", id: "parallel", branches: [["left"], ["right"]] },
+      { kind: "transform", id: "left", expression: "return 1;" },
+      { kind: "transform", id: "right", expression: "return 2;" },
+      {
+        kind: "request",
+        id: "remote",
+        connector_id: connectorId,
+        protocol: "mcp",
+        mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
+        data_selector: "$.structured_content.value",
+      },
+      { kind: "transform", id: "downstream", expression: "return input.scope.remote.data + 1;" },
+    ],
+  });
+  const parked = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+  });
+  const [task] = await ctx.testDb.db
+    .select()
+    .from(externalMcpTasks)
+    .where(
+      and(
+        eq(externalMcpTasks.tenant_id, ctx.tenantId),
+        eq(externalMcpTasks.execution_id, parked.execution_id),
+      ),
+    );
+  remote.status = "completed";
+  await pollOne(ctx.testDb.db, { send: async () => "job" } as never, {
+    tenant_id: ctx.tenantId,
+    external_task_id: task!.id,
+  });
+  const resumed = await planResume(ctx.testDb.db, {
+    tenant_id: ctx.tenantId,
+    execution_id: parked.execution_id,
+  });
+  expect(resumed.kind).toBe("run");
+  if (resumed.kind !== "run") throw new Error("completed task did not make a resume plan");
+  const final = await runExecution({
+    db: ctx.testDb.db,
+    tenant_id: ctx.tenantId,
+    source: { kind: "saved", workflow_id },
+    input: null,
+    options: {
+      existing_execution_id: parked.execution_id,
+      crash_resume: resumed.crash_resume,
+      crash_claimed: resumed.claimed,
+    },
+  });
+  expect(final.status).toBe("succeeded");
+  expect(final.output).toBe(42);
+  expect(remote.toolCalls).toBe(1);
+});
+
+test.each([
+  ["failed", "mcp_task_failed"],
+  ["cancelled", "mcp_task_cancelled"],
+] as const)(
+  "a %s task with on_error continue resumes downstream",
+  async (taskStatus, expectedError) => {
+    remote.toolCalls = 0;
+    remote.status = "working";
+    const { workflow_id } = await createWorkflowRow(ctx, {
+      name: "continued external task failure",
+      steps: [
+        {
+          kind: "request",
+          id: "remote",
+          connector_id: connectorId,
+          protocol: "mcp",
+          mcp: { operation: "call_tool", tool: "long_task", arguments: {} },
+          on_error: "continue",
+        },
+        {
+          kind: "transform",
+          id: "downstream",
+          expression: "return input.scope.remote.error.code;",
+        },
+      ],
+    });
+    const parked = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id },
+      input: null,
+    });
+    const [task] = await ctx.testDb.db
+      .select()
+      .from(externalMcpTasks)
+      .where(
+        and(
+          eq(externalMcpTasks.tenant_id, ctx.tenantId),
+          eq(externalMcpTasks.execution_id, parked.execution_id),
+        ),
+      );
+    remote.status = taskStatus;
+    await pollOne(ctx.testDb.db, { send: async () => "job" } as never, {
+      tenant_id: ctx.tenantId,
+      external_task_id: task!.id,
+    });
+    const resumed = await planResume(ctx.testDb.db, {
+      tenant_id: ctx.tenantId,
+      execution_id: parked.execution_id,
+    });
+    expect(resumed.kind).toBe("run");
+    if (resumed.kind !== "run")
+      throw new Error("continued task failure did not make a resume plan");
+    const final = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id },
+      input: null,
+      options: {
+        existing_execution_id: parked.execution_id,
+        crash_resume: resumed.crash_resume,
+        crash_claimed: resumed.claimed,
+      },
+    });
+    expect(final.status).toBe("succeeded");
+    expect(final.output).toBe(expectedError);
+    expect(final.warnings).toContainEqual(
+      expect.objectContaining({ code: "step_failed_continued" }),
+    );
+  },
+);
+
 test("a terminal task failure settles the execution and emits a failed step exactly once", async () => {
   remote.status = "working";
   const { workflow_id } = await createWorkflowRow(ctx, {

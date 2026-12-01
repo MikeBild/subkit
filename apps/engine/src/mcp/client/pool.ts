@@ -121,8 +121,13 @@ function tenantBucket(tenant_id: string): TenantMcpPool {
   return bucket;
 }
 
-function poolKey(row: Pick<McpConnectorRow, "id" | "auth">, actor_id: string | null): string {
-  return row.auth.kind === "enterprise_managed" ? `${row.id}\u0000${actor_id ?? ""}` : row.id;
+function poolKey(
+  row: Pick<McpConnectorRow, "id" | "auth">,
+  actor_id: string | null,
+  environment: "dev" | "prod",
+): string {
+  const actor = row.auth.kind === "enterprise_managed" ? (actor_id ?? "") : "";
+  return `${row.id}\u0000${environment}\u0000${actor}`;
 }
 
 function backoffWindow(failures: number): number {
@@ -155,7 +160,7 @@ async function connectClient(
   actor: McpAuditActor = { actor_id: null },
 ): Promise<ConnectClientOutcome> {
   const bucket = tenantBucket(tenant_id);
-  const key = poolKey(row, actor.actor_id);
+  const key = poolKey(row, actor.actor_id, environment);
   try {
     if (row.auth.kind === "enterprise_managed" && !actor.actor_id) {
       throw new McpPreflightError(
@@ -359,7 +364,7 @@ export async function getTenantMcpTools(
   const out: TenantMcpToolSet[] = [];
 
   for (const row of servers) {
-    const key = poolKey(row, opts?.actor_id ?? null);
+    const key = poolKey(row, opts?.actor_id ?? null, environment);
     const cached = bucket.clients.get(key);
     if (cached) {
       out.push(toolSetOf(cached, row));
@@ -413,7 +418,7 @@ export async function connectServerById(
   const row = await getMcpConnector(db, tenant_id, connector_id);
   if (!row) return { ok: false, reason: "not_found", detail: null };
   if (!row.enabled) return { ok: false, reason: "disabled", detail: null };
-  tenantBucket(tenant_id).backoff.delete(poolKey(row, opts?.actor_id ?? null));
+  tenantBucket(tenant_id).backoff.delete(poolKey(row, opts?.actor_id ?? null, environment));
   const outcome = await connectClient(db, tenant_id, row, environment, requestSource, {
     actor_id: opts?.actor_id ?? null,
     ...(opts?.actor_type ? { actor_type: opts.actor_type } : {}),
@@ -425,6 +430,7 @@ export async function connectServerById(
 }
 
 export interface InvokeRemoteToolInput {
+  task_mode?: "allow" | "forbid";
   before_call?: (tool: RemoteToolDescriptor | null) => Promise<void>;
 
   prepare_call?: (
@@ -486,10 +492,11 @@ export async function pooledToolDescriptors(args: {
   fresh?: boolean;
   actor_id?: string | null;
 }): Promise<RemoteToolDescriptor[] | null> {
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
   const servers = await listConnectableMcpConnectorsForTenant(args.db, args.tenant_id);
   const row = servers.find((server) => server.id === args.connector_id);
   if (!row) return null;
-  const key = poolKey(row, args.actor_id ?? null);
+  const key = poolKey(row, args.actor_id ?? null, environment);
   const pooled = tenantBucket(args.tenant_id).clients.get(key);
   if (pooled && !args.fresh) return pooled.tools;
   if (pooled) {
@@ -522,7 +529,7 @@ export async function pooledToolDescriptors(args: {
     args.db,
     args.tenant_id,
     row,
-    args.environment ?? MCP_CREDENTIAL_ENVIRONMENT,
+    environment,
     args.requestSource ?? "api",
     { actor_id: args.actor_id ?? null },
   );
@@ -555,10 +562,12 @@ async function requestRemoteTask(
   args: TaskRequestTarget,
   method: "tasks/cancel" | "tasks/get" | "tasks/update",
 ): Promise<Record<string, unknown>> {
-  if (!(await pooledToolDescriptors(args))) throw new Error("mcp connector is unavailable");
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
+  if (!(await pooledToolDescriptors({ ...args, environment })))
+    throw new Error("mcp connector is unavailable");
   const row = await getMcpConnector(args.db, args.tenant_id, args.connector_id);
   const pooled = row
-    ? tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id ?? null))
+    ? tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id ?? null, environment))
     : undefined;
   if (!pooled) throw new Error("mcp connector is not connected");
   if (!pooled.client.request) throw new Error("MCP extension requests unavailable");
@@ -597,17 +606,18 @@ export async function readBoundMcpAppResource(args: {
   environment?: "dev" | "prod";
   requestSource?: RequestSource;
 }): Promise<{ uri: string; mime_type: string; html: string }> {
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
   const row = await getMcpConnector(args.db, args.tenant_id, args.connector_id);
   if (!row?.enabled) throw new Error("MCP connector is not available");
   const binding = row.app_bindings?.get(args.tool);
   if (!binding || (args.resource_uri !== undefined && binding.resource_uri !== args.resource_uri))
     throw new Error("MCP App resource is not approved for this connector tool");
   const resource_uri = binding.resource_uri;
-  const tools = await pooledToolDescriptors({ ...args, fresh: true });
+  const tools = await pooledToolDescriptors({ ...args, environment, fresh: true });
   const tool = tools?.find((candidate) => candidate.name === args.tool);
   if (!tool || tool.app_resource_uri !== resource_uri)
     throw new Error("MCP App resource does not match the live tool declaration");
-  const pooled = tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id));
+  const pooled = tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id, environment));
   if (!pooled) throw new Error("MCP connector is not connected");
   const response = await pooled.client.readResource(
     { uri: resource_uri },
@@ -648,10 +658,12 @@ export async function pollRemoteMcpEvents(args: {
   environment?: "dev" | "prod";
   requestSource?: RequestSource;
 }): Promise<Record<string, unknown>> {
-  if (!(await pooledToolDescriptors(args))) throw new Error("mcp connector is unavailable");
+  const environment = args.environment ?? MCP_CREDENTIAL_ENVIRONMENT;
+  if (!(await pooledToolDescriptors({ ...args, environment })))
+    throw new Error("mcp connector is unavailable");
   const row = await getMcpConnector(args.db, args.tenant_id, args.connector_id);
   const pooled = row
-    ? tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id ?? null))
+    ? tenantBucket(args.tenant_id).clients.get(poolKey(row, args.actor_id ?? null, environment))
     : undefined;
   if (!pooled) throw new Error("mcp connector is not connected");
   if (!pooled.client.request) throw new Error("MCP extension requests unavailable");
@@ -681,7 +693,7 @@ async function invokeRemoteToolWithContext(
   const bucket = tenantBucket(args.tenant_id);
   const servers = await listConnectableMcpConnectorsForTenant(args.db, args.tenant_id);
   const row = servers.find((s) => s.id === args.connector_id);
-  let pooled = row ? bucket.clients.get(poolKey(row, args.actor_id)) : undefined;
+  let pooled = row ? bucket.clients.get(poolKey(row, args.actor_id, environment)) : undefined;
   if (!pooled) {
     if (!row) {
       return {
@@ -748,6 +760,7 @@ async function invokeRemoteToolWithContext(
     args.on_dispatch?.();
     const res = await performRemoteCall(pooled.client, preparedCall, {
       timeout_ms: args.timeout_ms ?? remoteToolCallTimeoutMs(args.tenant_id),
+      ...(args.task_mode ? { task_mode: args.task_mode } : {}),
       ...(args.signal ? { signal: args.signal } : {}),
       ...(args.onProgress ? { onProgress: args.onProgress } : {}),
     });

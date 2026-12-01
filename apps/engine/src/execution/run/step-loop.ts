@@ -6,6 +6,7 @@ import {
   branchArmStepIds,
   branchSkippedStepSummary,
   classifyStepEntry,
+  continuedStepWarning,
   findHeldDependency,
   fixtureStepSummary,
   heldSkippedStepSummary,
@@ -66,6 +67,23 @@ function enterStep(
     case "fixture":
       state.scope[step.id] = entry.envelope;
       state.lastOutput = entry.data;
+      if (
+        step.on_error === "continue" &&
+        entry.envelope &&
+        typeof entry.envelope === "object" &&
+        "error" in entry.envelope &&
+        entry.envelope.error &&
+        typeof entry.envelope.error === "object" &&
+        "code" in entry.envelope.error &&
+        "message" in entry.envelope.error
+      ) {
+        state.warnings.push(
+          continuedStepWarning(step.id, "failed", {
+            code: String(entry.envelope.error.code),
+            message: String(entry.envelope.error.message),
+          }),
+        );
+      }
       if (step.kind === "branch") skipUntakenArm(state, step as BranchStep, entry.data);
       state.stepSummaries.push(fixtureStepSummary(step, index, entry.data));
       return false;

@@ -94950,6 +94950,71 @@
         }
       }
     },
+    "/mcp/server-card": {
+      "get": {
+        "summary": "Read the public MCP server card",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public server identity and configured remote endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "$schema": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "remotes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "streamable-http"
+                            ]
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "url"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "$schema",
+                    "name",
+                    "title",
+                    "description",
+                    "version"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cockpit": {
       "get": {
         "operationId": "getCanonicalCockpitShell",

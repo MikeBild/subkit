@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
-import { type Db, type Executor, externalMcpTasks } from "../../db/index.ts";
+import { type Db, type Executor, executions, externalMcpTasks } from "../../db/index.ts";
 import {
   finalizeExecutionInTransaction,
   settleExternalMcpStep,
@@ -34,7 +34,14 @@ export async function claimTaskPoll(db: Db, job: McpTaskPollJob, token: string, 
       ),
     )
     .returning();
-  return row;
+  if (!row) return row;
+  const [execution] = await db
+    .select({ execution_mode: executions.execution_mode })
+    .from(executions)
+    .where(and(eq(executions.tenant_id, row.tenant_id), eq(executions.id, row.execution_id)))
+    .limit(1);
+  if (!execution) throw new Error("external MCP task execution is unavailable");
+  return { ...row, execution_mode: execution.execution_mode };
 }
 
 export async function retryTaskPoll(db: Db, job: McpTaskPollJob, token: string) {
@@ -79,7 +86,7 @@ export async function saveTaskPoll(
     if (!terminal) return true;
     if (row.cancelled_at) return false;
     const settled = await settleExternalMcpStep(tx, row, remote, status);
-    if (settled.succeeded) {
+    if (settled.succeeded || settled.continued) {
       const run = await transitionExecution(tx, {
         tenant_id: row.tenant_id,
         execution_id: row.execution_id,

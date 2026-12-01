@@ -265,6 +265,15 @@ describe("resolveForEachConcurrency · auto-selection from side-effect class", (
     expect(resolveForEachConcurrency(post(), 50)).toBe(1);
   });
 
+  test("read-only MCP fan-out retains requested parallelism", () => {
+    expect(
+      resolveForEachConcurrency(
+        get({ protocol: "mcp", for_each_concurrency: 50, side_effects: "read" }),
+        50,
+      ),
+    ).toBe(50);
+  });
+
   test("non-request (transform) body stays sequential", () => {
     expect(resolveForEachConcurrency(transform(), 50)).toBe(1);
   });

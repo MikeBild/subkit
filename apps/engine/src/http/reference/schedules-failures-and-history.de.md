@@ -242,6 +242,8 @@ subkit patch-candidates approve <candidate-id> --review-digest <digest> --accept
 
 `subkit` zeigt einen Run mit unklarem Ausgang als `uncertain (Outcome unknown)` und nennt die Schritte, die auf eine Antwort warten. `--accept` nimmt die Nummern der Änderungen, beginnend bei 0, in der Reihenfolge der Vorschau. Für einen Teil einer Korrektur nimmst du den `review_digest` aus dem Dry-Run genau dieser Auswahl. Ohne `--accept` übernimmst du die ganze Korrektur, mit dem Digest aus `preview`.
 
+Wenn ein Connector die Arbeit asynchron abschließen soll, verwende einen Request-Schritt im Workflow. Direkte Chat-Aufrufe und einzelne `for_each`-Durchläufe fordern synchrone Tool-Ergebnisse an.
+
 Eine externe MCP-Aufgabe kann auch bei einer Frage anhalten. Lies zuerst ihre aktuelle Frage mit der Revision und sende dann genau ein MCP-Elicitation-Ergebnis. Die Revision bindet die Antwort an genau die gelesene Frage; hat sie sich geändert, lies sie neu statt die alte Antwort erneut zu senden.
 
 ```bash

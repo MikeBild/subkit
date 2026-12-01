@@ -1,15 +1,8 @@
-import type { components } from "@cli-core/engine-api/openapi";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
-import { apiCall } from "@/api/call";
 import { ActionButton, StatusStrip, Textarea } from "@/components/cockpit/patterns";
-import type { ChatForm } from "@/features/chat/model/form";
-import { ChatFormCard } from "@/features/chat/ui/form-card";
-import { reportFailure } from "@/lib/action-failure";
+import { type ChatForm, ChatFormCard } from "@/features/chat";
 import { useI18n } from "@/lib/i18n-context";
-
-type PendingTasks = components["schemas"]["ExternalMcpTaskInputsResponse"];
+import { useExternalMcpTaskInput } from "../hooks/use-external-mcp-task-input";
 
 type SchemaProperty = {
   type?: unknown;
@@ -114,38 +107,8 @@ export function ExternalMcpTaskInput({
   canAnswer: boolean;
 }) {
   const { t } = useI18n();
-  const client = useQueryClient();
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const tasks = useQuery({
-    queryKey: ["run-mcp-task-inputs", executionId],
-    queryFn: () =>
-      apiCall("get", "/v1/executions/{id}/mcp-task-inputs", { path: { id: executionId } }),
-    refetchInterval: 2_000,
-  });
-  const submit = useMutation({
-    mutationFn: async (p: {
-      taskId: string;
-      requestId: string;
-      revision: string;
-      input: unknown;
-    }) =>
-      await apiCall("post", "/v1/executions/{id}/mcp-task-inputs/{external_task_id}", {
-        path: { id: executionId, external_task_id: p.taskId },
-        body: {
-          input_request_id: p.requestId,
-          input_request_revision: p.revision,
-          input: p.input,
-        },
-      }),
-    onSuccess: async () => {
-      toast.success(t("runs.mcpTaskInput.sent"));
-      await client.invalidateQueries({ queryKey: ["run-mcp-task-inputs", executionId] });
-      await client.invalidateQueries({ queryKey: ["run", executionId] });
-      await client.invalidateQueries({ queryKey: ["runs"] });
-    },
-    onError: (error) => reportFailure(t("runs.mcpTaskInput.failed"), error),
-  });
-  const items = (tasks.data as PendingTasks | undefined)?.items ?? [];
+  const { items, submit } = useExternalMcpTaskInput(executionId);
   if (items.length === 0) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="run-detail-mcp-task-input">
@@ -204,6 +167,7 @@ export function ExternalMcpTaskInput({
                 <span className="flex flex-col gap-2">
                   <span className="font-medium">{t("runs.mcpTaskInput.title")}</span>
                   <Textarea
+                    data-testid={`run-detail-mcp-task-input-${index}-json`}
                     aria-label={t("runs.mcpTaskInput.jsonLabel")}
                     value={raw}
                     disabled={!canAnswer || submit.isPending}

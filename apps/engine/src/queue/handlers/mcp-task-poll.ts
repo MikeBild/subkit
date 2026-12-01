@@ -54,6 +54,7 @@ export async function pollOne(db: Db, boss: PgBoss, job: McpTaskPollJob): Promis
       connector_id: row.connector_id,
       task_id: row.remote_task_id,
       actor_id: row.actor_id,
+      environment: row.execution_mode,
     };
     const remote = await getRemoteMcpTask(target);
     if (row.cancelled_at && (remote.status === "working" || remote.status === "input_required")) {

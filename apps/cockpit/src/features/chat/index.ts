@@ -24,6 +24,7 @@ export {
   bubbleSide,
   previousSides,
 } from "./model/bubble-model";
+export type { ChatForm } from "./model/form";
 export {
   type AttachmentPreview,
   actionLabel,
@@ -68,6 +69,7 @@ export { ChatContextDock, ChatContextSheet, useContextDock } from "./ui/context-
 export { ConversationDialogs, useConversationDialogs } from "./ui/conversation-dialogs";
 export { ConversationHead, TurnErrors } from "./ui/conversation-head";
 export { ConversationsAbout } from "./ui/conversations-about";
+export { ChatFormCard } from "./ui/form-card";
 export { ChatListPanel } from "./ui/list-panel";
 export { ChatMessage } from "./ui/message";
 export { AttachmentPreviewSheet, FollowSubmittedTurn, ReadingColumn } from "./ui/parts";

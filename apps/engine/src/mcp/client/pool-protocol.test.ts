@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   ProtocolError,
   ProtocolErrorCode,
@@ -7,12 +7,8 @@ import {
 } from "@modelcontextprotocol/client";
 import { and, eq } from "drizzle-orm";
 import { upsertCredential } from "../../credentials/service.ts";
-import { closeDb } from "../../db/client.ts";
 import { auditLog, connectorMcpSessions, users } from "../../db/schema/index.ts";
-import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
-import { testEnv } from "../../test-helpers/determinism/env.ts";
-import { seedTenant } from "../../test-helpers/seed.ts";
 import { CLIENT_CAPABILITIES } from "./negotiation.ts";
 import {
   __resetMcpClientPoolForTests,
@@ -21,131 +17,10 @@ import {
   getTenantMcpTools,
   invokeRemoteTool,
   type McpClientLike,
-  type ServerCapabilitiesLike,
-  updateRemoteMcpTask,
 } from "./pool.ts";
+import { ctx, fakeClient, invoke, serverId, state, tenantId } from "./pool-protocol.fixture.ts";
 import { getMcpConnector, parkMcpConnectorFailure, recordMcpHandshakeState } from "./registry.ts";
 import { seedMcpConnector } from "./test-fixtures.ts";
-
-interface FakeState {
-  capabilities: ServerCapabilitiesLike | undefined;
-  protocolVersion: string | null;
-  pages: Array<{ tools: unknown[]; nextCursor?: string }>;
-  callTool: () => Promise<Record<string, unknown>>;
-  closes: number;
-  listToolsCalls: number;
-  readResourceCalls: number;
-}
-
-export let state: FakeState;
-
-function freshState(): FakeState {
-  return {
-    capabilities: { tools: {} },
-    protocolVersion: null,
-    pages: [
-      {
-        tools: [
-          {
-            name: "search",
-            description: "finds things",
-            inputSchema: { type: "object", properties: {} },
-            annotations: { readOnlyHint: true },
-          },
-        ],
-      },
-    ],
-    callTool: async () => ({ content: [{ type: "text", text: "ok" }] }),
-    closes: 0,
-    listToolsCalls: 0,
-    readResourceCalls: 0,
-  };
-}
-
-export const fakeClient: McpClientLike = {
-  async connect(transport) {
-    if (state.protocolVersion !== null) transport.setProtocolVersion?.(state.protocolVersion);
-  },
-  async listTools(params) {
-    const idx = params?.cursor !== undefined ? Number(params.cursor) : 0;
-    state.listToolsCalls += 1;
-    return state.pages[idx] ?? { tools: [] };
-  },
-  async callTool() {
-    return state.callTool();
-  },
-  async readResource() {
-    state.readResourceCalls += 1;
-    return { contents: [{ uri: "f:///a", text: "res" }] };
-  },
-  async getPrompt() {
-    return { messages: [] };
-  },
-  getServerCapabilities() {
-    return state.capabilities;
-  },
-  getServerVersion() {
-    return { name: "fake-remote", version: "9.9" };
-  },
-  getInstructions() {
-    return "read the wiki first";
-  },
-  async close() {
-    state.closes += 1;
-  },
-};
-
-export let ctx: TestDb;
-export let tenantId: string;
-export let serverId: string;
-const _origDatabaseUrl = testEnv.DATABASE_URL;
-
-beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
-  ctx = await createTestDb("mcp-pool-protocol");
-  await closeDb();
-  testEnv.DATABASE_URL = ctx.url;
-  const t = await seedTenant(ctx.db, {
-    slug: "t-pool-protocol",
-    display_name: "Pool Protocol Tenant",
-  });
-  tenantId = t.id;
-  const server = await seedMcpConnector(ctx.db, {
-    tenant_id: tenantId,
-    slug: "protofix",
-    transport: "http",
-    url: "https://protofix.example.test/mcp",
-    auth: { kind: "none" },
-  });
-  serverId = server.id;
-}, 30_000);
-
-afterAll(async () => {
-  __setMcpPoolFactoriesForTests(null);
-  __resetMcpClientPoolForTests();
-  await closeDb();
-  if (_origDatabaseUrl === undefined) delete testEnv.DATABASE_URL;
-  else testEnv.DATABASE_URL = _origDatabaseUrl;
-  await ctx.cleanup();
-}, 30_000);
-
-beforeEach(() => {
-  state = freshState();
-  __resetMcpClientPoolForTests();
-});
-
-export function invoke(overrides: Partial<Parameters<typeof invokeRemoteTool>[0]> = {}) {
-  return invokeRemoteTool({
-    db: ctx.db,
-    tenant_id: tenantId,
-    actor_id: null,
-    connector_id: serverId,
-    connector_slug: "protofix",
-    call: { operation: "call_tool", tool: "search", arguments: {} },
-    environment: "prod",
-    ...overrides,
-  });
-}
 
 describe("structuredContent passthrough", () => {
   test("the typed half arrives verbatim, alongside content rather than merged into it", async () => {
@@ -400,35 +275,6 @@ describe("client capabilities", () => {
   });
 });
 
-describe("external task updates", () => {
-  test("uses the MCP tasks/update inputResponses wire field", async () => {
-    let request: unknown;
-    __setMcpPoolFactoriesForTests({
-      makeClient: () => ({
-        ...fakeClient,
-        async request(value) {
-          request = value;
-          return { status: "working" };
-        },
-      }),
-    });
-    await updateRemoteMcpTask({
-      db: ctx.db,
-      tenant_id: tenantId,
-      connector_id: serverId,
-      task_id: "remote-task-1",
-      input: { "question-1": { values: { answer: "yes" } } },
-    });
-    expect(request).toEqual({
-      method: "tasks/update",
-      params: {
-        taskId: "remote-task-1",
-        inputResponses: { "question-1": { values: { answer: "yes" } } },
-      },
-    });
-  });
-});
-
 describe("enterprise managed actor isolation", () => {
   test("lists and calls use distinct actor sessions, and rotation evicts both actor slots", async () => {
     const role_id = await builtinRoleId(ctx.db, "member");
@@ -565,5 +411,3 @@ describe("enterprise managed actor isolation", () => {
     expect((await call(actorB.id)).content).toEqual([{ type: "text", text: "client-4" }]);
   });
 });
-
-await import("./pool-protocol-audit-app.test.ts");

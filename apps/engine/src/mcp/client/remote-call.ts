@@ -1,4 +1,5 @@
 import type { McpOperation } from "@shared/index.ts";
+import { SYNC_CLIENT_CAPABILITIES } from "./negotiation.ts";
 import { receivedTaskHandle } from "./task-transport.ts";
 
 type RemoteOperation = McpOperation | "list_resources" | "list_resource_templates" | "list_prompts";
@@ -13,13 +14,14 @@ export type RemoteCall =
 
 interface RemoteCallOptions {
   timeout_ms: number;
+  task_mode?: "allow" | "forbid";
   signal?: AbortSignal;
   onProgress?: (p: { progress: number; total?: number; message?: string }) => void;
 }
 
 export interface RemoteCallClient {
   callTool(
-    params: { name: string; arguments?: Record<string, unknown> },
+    params: { name: string; arguments?: Record<string, unknown>; _meta?: Record<string, unknown> },
     options?: SdkRequestOptions,
   ): Promise<{
     [key: string]: unknown;
@@ -123,7 +125,18 @@ export async function performRemoteCall(
   switch (call.operation) {
     case "call_tool": {
       const res = await client
-        .callTool({ name: call.tool, arguments: call.arguments }, options)
+        .callTool(
+          {
+            name: call.tool,
+            arguments: call.arguments,
+            ...(opts.task_mode === "forbid"
+              ? {
+                  _meta: { "io.modelcontextprotocol/clientCapabilities": SYNC_CLIENT_CAPABILITIES },
+                }
+              : {}),
+          },
+          options,
+        )
         .catch((error: unknown) => {
           const handle = receivedTaskHandle(error);
           if (!handle) throw error;

@@ -6,10 +6,12 @@ import {
   __resetMcpClientPoolForTests,
   __setMcpPoolFactoriesForTests,
   connectServerById,
+  getRemoteMcpTask,
   getTenantMcpTools,
   readBoundMcpAppResource,
+  updateRemoteMcpTask,
 } from "./pool.ts";
-import { ctx, fakeClient, invoke, serverId, state, tenantId } from "./pool-protocol.test.ts";
+import { ctx, fakeClient, invoke, serverId, state, tenantId } from "./pool-protocol.fixture.ts";
 import { getMcpConnector, recordMcpHandshakeState } from "./registry.ts";
 import { reconcileManifestHash } from "./schema-drift.ts";
 
@@ -330,5 +332,71 @@ describe("external MCP App resources", () => {
         tool: "search",
       }),
     ).rejects.toThrow("live tool declaration");
+  });
+});
+
+describe("external task updates", () => {
+  test("task polling and submission use the session for their credential environment", async () => {
+    let created = 0;
+    const requestClients: number[] = [];
+    __setMcpPoolFactoriesForTests({
+      makeClient: () => {
+        const id = ++created;
+        return {
+          ...fakeClient,
+          async request() {
+            requestClients.push(id);
+            return { status: "working" };
+          },
+        };
+      },
+    });
+
+    await getTenantMcpTools(ctx.db, tenantId, { environment: "dev" });
+    await getRemoteMcpTask({
+      db: ctx.db,
+      tenant_id: tenantId,
+      connector_id: serverId,
+      task_id: "remote-task-environment",
+      environment: "prod",
+    });
+    await updateRemoteMcpTask({
+      db: ctx.db,
+      tenant_id: tenantId,
+      connector_id: serverId,
+      task_id: "remote-task-environment",
+      environment: "prod",
+      input: { question: { values: { answer: "yes" } } },
+    });
+
+    expect(created).toBe(2);
+    expect(requestClients).toEqual([2, 2]);
+  });
+
+  test("uses the MCP tasks/update inputResponses wire field", async () => {
+    let request: unknown;
+    __setMcpPoolFactoriesForTests({
+      makeClient: () => ({
+        ...fakeClient,
+        async request(value) {
+          request = value;
+          return { status: "working" };
+        },
+      }),
+    });
+    await updateRemoteMcpTask({
+      db: ctx.db,
+      tenant_id: tenantId,
+      connector_id: serverId,
+      task_id: "remote-task-1",
+      input: { "question-1": { values: { answer: "yes" } } },
+    });
+    expect(request).toEqual({
+      method: "tasks/update",
+      params: {
+        taskId: "remote-task-1",
+        inputResponses: { "question-1": { values: { answer: "yes" } } },
+      },
+    });
   });
 });

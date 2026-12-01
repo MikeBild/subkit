@@ -8,6 +8,7 @@ import {
   workflowVersions,
 } from "../../db/index.ts";
 import { executableDefinition, type StepDef } from "../../workflows/index.ts";
+import { decideStepFailure } from "../core/run.ts";
 import { maybeOffload, previewOf } from "../offload.ts";
 import { isSensitivePayload } from "../sensitive-payload.ts";
 import { finalizeStepRow } from "../state.ts";
@@ -29,6 +30,7 @@ export async function settleExternalMcpStep(
   status: string,
 ): Promise<{
   succeeded: boolean;
+  continued: boolean;
   error: { step_id: string; error_code: string; error_message: string } | null;
 }> {
   const [persisted] = await tx
@@ -109,7 +111,7 @@ export async function settleExternalMcpStep(
         expected_statuses: ["waiting_for_mcp_task"],
       },
     );
-    return { succeeded: false, error };
+    return { succeeded: false, continued: false, error };
   }
   const duration_ms = Math.max(0, Date.now() - (persisted.started_at?.getTime() ?? Date.now()));
   const initial: StepResult = remoteSucceeded
@@ -125,13 +127,13 @@ export async function settleExternalMcpStep(
     tenant_id: row.tenant_id,
     execution_id: row.execution_id,
     step_id: persisted.step_row_id,
-    result: processed.scope_value ?? null,
+    result: processed.result.output ?? null,
     execution_privacy: isSensitivePayload(persisted.input) ? "sensitive" : undefined,
   });
   await finalizeStepRow(tx, persisted.step_row_id, processed.result.status, processed.result, {
     tenant_id: row.tenant_id,
-    output_preview: offload.storage_uri ? null : (processed.scope_value ?? null),
-    result_preview: offload.preview ?? previewOf(processed.scope_value ?? null),
+    output_preview: offload.storage_uri ? null : (processed.result.output ?? null),
+    result_preview: offload.preview ?? previewOf(processed.result.output ?? null),
     result_storage_uri: offload.storage_uri,
     result_sha256: offload.sha256,
     expected_statuses: ["waiting_for_mcp_task"],
@@ -145,6 +147,9 @@ export async function settleExternalMcpStep(
     : null;
   return {
     succeeded: processed.result.status === "succeeded",
+    continued:
+      processed.result.status !== "succeeded" &&
+      decideStepFailure(step, processed.result.status, processed.result.error).kind === "continue",
     error,
   };
 }

@@ -1,12 +1,18 @@
 import type { Transport } from "@modelcontextprotocol/client";
 import type { McpClientLike, NegotiatedServerCapabilities } from "./pool.ts";
 
-export const CLIENT_CAPABILITIES = {
+export const SYNC_CLIENT_CAPABILITIES = {
   extensions: {
     "io.modelcontextprotocol/files": { upload: { inline: true, maxInlineBytes: 5 * 1024 * 1024 } },
     "io.modelcontextprotocol/skills": {},
-    "io.modelcontextprotocol/tasks": {},
     "io.modelcontextprotocol/events": {},
+  },
+} as const;
+
+export const CLIENT_CAPABILITIES = {
+  extensions: {
+    ...SYNC_CLIENT_CAPABILITIES.extensions,
+    "io.modelcontextprotocol/tasks": {},
   },
 } as const;
 

@@ -571,6 +571,7 @@ export const submitExternalMcpTaskInputOperation = defineOperation<
         connector_id: claim.row.connector_id,
         task_id: claim.row.remote_task_id,
         ...(claim.row.actor_id ? { actor_id: claim.row.actor_id } : {}),
+        environment: claim.execution_mode,
         ...(scope.request_source ? { requestSource: scope.request_source } : {}),
         input: { [body.input_request_id]: body.input },
       });

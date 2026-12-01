@@ -363,6 +363,7 @@ export function mcpEgressInput(p: {
 }
 
 export async function invokeMcpConnectorCall(p: {
+  task_mode?: "allow" | "forbid";
   before_call?: (tool: RemoteToolDescriptor | null) => Promise<void>;
   on_dispatch?: () => void;
   on_credential_use?: (snapshot: CredentialUseSnapshot) => Promise<void>;
@@ -394,6 +395,7 @@ export async function invokeMcpConnectorCall(p: {
     environment: p.connector.environment,
     ...(p.requestSource ? { requestSource: p.requestSource } : {}),
     ...(p.signal ? { signal: p.signal } : {}),
+    ...(p.task_mode ? { task_mode: p.task_mode } : {}),
     ...(cfg.remote_tool_call_timeout_ms !== undefined
       ? { timeout_ms: cfg.remote_tool_call_timeout_ms }
       : {}),
