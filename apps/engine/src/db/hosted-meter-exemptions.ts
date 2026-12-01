@@ -37,6 +37,12 @@ const vaultUseState =
 const vaultTicketStaging =
   "Single-use ticket that carries the encrypted values of one vault use to the device, not a storage line item: one per use by a unique key, deleted when the device claims it or when it expires after 60 seconds; the vault item is metered in vault_items.";
 
+const hostedTrialEntitlement =
+  "Trial eligibility and bounded turn allowance ledger without user content (window instants and bounded counters): it must remain writable to reserve, settle or expire a trial turn; user content is metered in conversations and conversation_messages.";
+
+const hostedTrialTurnReservation =
+  "Per-turn cost ledger with an idempotency key and expiring reservation lease. Settlement and refunds must remain writable. Conversation messages account for user content.";
+
 export const HOSTED_METER_EXEMPTIONS: Readonly<Record<string, string>> = {
   skill_revision_bases:
     "One version pointer per draft. The draft and its supporting resources are metered as skill content.",
@@ -49,6 +55,8 @@ export const HOSTED_METER_EXEMPTIONS: Readonly<Record<string, string>> = {
   external_call_metering: ledger,
   hosted_tenant_usage: ledger,
   hosted_work_admissions: ledger,
+  hosted_trial_entitlements: hostedTrialEntitlement,
+  hosted_trial_turn_reservations: hostedTrialTurnReservation,
   llm_usage: ledger,
   usage_events: ledger,
   connector_credential_setup_grants: authFlow,

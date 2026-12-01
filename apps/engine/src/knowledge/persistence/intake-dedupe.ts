@@ -10,6 +10,7 @@ import {
   absorbedRequestPrefix,
   type IntakeDuplicateMatch,
   type IntakeLearningTarget,
+  normalizeSourceUrl,
   sameLearningTarget,
   sameSourceUrl,
   sourceUrlHost,
@@ -141,6 +142,24 @@ export async function lockIntakeRequest(
 ): Promise<void> {
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtext(${`${tenantId}:intake-request:${clientRequestId}`}))`,
+  );
+}
+
+export async function lockIntakeDuplicateCandidate(
+  tx: Executor,
+  p: {
+    tenant_id: string;
+    target: IntakeLearningTarget | null;
+    source_url?: string | undefined;
+  },
+): Promise<void> {
+  const sourceUrl = normalizeSourceUrl(p.source_url);
+  if (!sourceUrl) return;
+  const target = p.target
+    ? `${p.target.scope}:${p.target.workflow_id ?? ""}:${p.target.connector_id ?? ""}`
+    : "";
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtext(${`${p.tenant_id}:intake-duplicate:${target}:${sourceUrl}`}))`,
   );
 }
 
