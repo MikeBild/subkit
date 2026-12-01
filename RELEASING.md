@@ -61,9 +61,11 @@ image and the binaries. The desktop app follows with its own workflow, see
    `release tag` refuses a dirty tree, a commit that differs from `origin/main`, a version that
    was used before and a version whose highlights are not in the committed release notes, or
    differ from a given `--highlights` file. It then checks the mutation evidence
-   (`bun run quality release --check`), runs the paid live model gate (`bun run verify llm-live`)
-   and the release gate (`bun run verify release`), and only then writes the English highlights
-   into the draft release and pushes the tag.
+   (`bun run quality release --check`), runs the local model-contract gate
+   (`bun scripts/release-model-contract.ts`) and the release gate (`bun run verify release`), and only
+   then writes the English highlights into the draft release and pushes the tag. The model-contract
+   gate uses deterministic fixtures and local transports. It reads no provider key, sends no prompt,
+   schema or tool example over the network and has no model API cost.
    To release before the mutation evidence is ready, tag with `bun run release tag --defer-mutation`.
    It skips `bun run quality release --check`, runs `bun run verify release --defer-mutation` and prints a
    loud warning. The release gate status then ends in `mutation: deferred`, and the GitHub release notes
@@ -93,9 +95,14 @@ There is one gate list, in `scripts/lib/commands.ts`. Each profile is a subset o
 | `bun run verify` | `full`: the static gate plus the whole test suite, evals, e2e, coverage and mutation |
 | `bun run verify release` | Mutation evidence, the static gate, coverage, docker tests and the smoke test |
 | `bun run verify release --defer-mutation` | The release gate without the mutation evidence check, with a warning |
+| `bun scripts/release-model-contract.ts` | The local, deterministic contract check for workflow generation, review and tool-input handling. The release command runs it automatically. |
 
 `bun run verify <check>` runs a single check, for example `bun run verify desktop`.
 `bun run verify help` lists every check.
+
+Run `bun run verify llm-live` separately only when you intend to send test prompts, workflow
+and review schemas, and tool examples to the selected model provider. This diagnostic can read
+existing provider key files and incur API charges.
 
 ## Quality
 

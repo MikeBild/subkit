@@ -13,7 +13,6 @@ import {
   LIVE_OUTPUT_TOKEN_LIMITS,
   LIVE_TOOL_EXAMPLE,
   type LiveCheckResult,
-  liveGateFailureHint,
   orderedForFlow,
   parseLiveArgs,
   parseModelRef,
@@ -274,19 +273,6 @@ describe("llm-live-checks · exitCodeFor", () => {
 
   test("all PASS is 0", () => {
     expect(exitCodeFor([result({}), result({ check: "judge_verdict" })], true)).toBe(0);
-  });
-});
-
-describe("llm-live-checks · liveGateFailureHint", () => {
-  test("names the tag, OpenAI key override and the absence of a bypass", () => {
-    const hint = liveGateFailureHint("candidate-tag");
-    expect(hint).toContain("candidate-tag");
-    expect(hint).toContain("./openai-key.txt");
-    expect(hint).toContain("--openai-key-file");
-    expect(hint).toContain("openai:<primary>,openai:<fallback>");
-    expect(hint).toContain("--models");
-    expect(hint).toContain("verify llm-live");
-    expect(hint).toContain("no bypass");
   });
 });
 

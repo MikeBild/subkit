@@ -5,7 +5,6 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { liveGateFailureHint } from "./lib/llm-live-checks.ts";
 import {
   DEFER_MUTATION_FLAG,
   mutationDeferralWarning,
@@ -39,10 +38,19 @@ if (highlightsFlag.error) {
   console.error(`release tag: ${highlightsFlag.error}`);
   process.exit(1);
 }
-const { mutation, rest: liveArgs } = parseMutationDeferral(highlightsFlag.rest);
+const { mutation, rest: unexpectedArgs } = parseMutationDeferral(highlightsFlag.rest);
+if (unexpectedArgs.length > 0) {
+  console.error("release tag: unsupported arguments");
+  console.error(
+    "release model checks run locally. Use bun run verify llm-live explicitly for an opted-in live model check.",
+  );
+  process.exit(1);
+}
 
 const version = (
-  JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")) as { version: string }
+  JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")) as {
+    version: string;
+  }
 ).version;
 const tag = `v${version}`;
 
@@ -152,7 +160,10 @@ if (mutation === "deferred") console.error(`${mutationDeferralWarning(tag)}\n`);
 else {
   console.log("release tag: checking the mutation evidence (bun run quality release --check)\n");
   try {
-    execFileSync("bun", ["run", "quality", "release", "--check"], { cwd: REPO, stdio: "inherit" });
+    execFileSync("bun", ["run", "quality", "release", "--check"], {
+      cwd: REPO,
+      stdio: "inherit",
+    });
   } catch {
     console.error(
       `release tag: refusing to tag ${tag} — no passing mutation evidence for this commit. ` +
@@ -162,14 +173,17 @@ else {
   }
 }
 
-console.log("release tag: running the live LLM gate (bun run verify llm-live)\n");
+console.log("release tag: running the local model contract gate\n");
 try {
-  execFileSync("bun", ["run", "verify", "llm-live", "--", ...liveArgs], {
+  execFileSync("bun", ["scripts/release-model-contract.ts"], {
     cwd: REPO,
     stdio: "inherit",
   });
 } catch {
-  console.error(liveGateFailureHint(tag));
+  console.error(
+    `release tag: refusing to tag ${tag} — the local model contract gate did not pass. ` +
+      "Run bun scripts/release-model-contract.ts to inspect the failure.",
+  );
   process.exit(1);
 }
 
