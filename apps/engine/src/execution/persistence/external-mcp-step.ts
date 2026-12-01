@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   type Db,
   type Executor,
@@ -6,6 +6,7 @@ import {
   executions,
   type externalMcpTasks,
   workflowVersions,
+  writeEvent,
 } from "../../db/index.ts";
 import { executableDefinition, type StepDef } from "../../workflows/index.ts";
 import { decideStepFailure } from "../core/run.ts";
@@ -202,4 +203,59 @@ export async function settleExternalMcpStep(
       decideStepFailure(step, processed.result.status, processed.result.error).kind === "continue",
     error,
   };
+}
+
+export async function finishWaitingMcpSteps(
+  tx: Executor,
+  params: {
+    tenant_id: string;
+    execution_id: string;
+    step_key?: string;
+    now: Date;
+    status: "aborted" | "timed_out";
+    error: { code: string; message: string };
+  },
+) {
+  const { tenant_id, execution_id, step_key, now, status, error } = params;
+  const steps = await tx
+    .update(executionSteps)
+    .set({
+      status,
+      finished_at: now,
+      duration_ms: sql<number>`CASE
+          WHEN ${executionSteps.started_at} IS NULL THEN NULL
+          ELSE LEAST(2147483647, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (${now} - ${executionSteps.started_at})) * 1000)))::int
+        END`,
+      error,
+    })
+    .where(
+      and(
+        eq(executionSteps.tenant_id, tenant_id),
+        eq(executionSteps.execution_id, execution_id),
+        eq(executionSteps.status, "waiting_for_mcp_task"),
+        step_key === undefined ? undefined : eq(executionSteps.step_key, step_key),
+      ),
+    )
+    .returning({
+      step_key: executionSteps.step_key,
+      step_index: executionSteps.step_index,
+      kind: executionSteps.kind,
+      duration_ms: executionSteps.duration_ms,
+    });
+  for (const step of steps) {
+    await writeEvent(tx, {
+      tenant_id,
+      channel: "execution.status",
+      type: "execution.step.finished",
+      payload: {
+        execution_id,
+        step_key: step.step_key,
+        step_index: step.step_index,
+        kind: step.kind,
+        status,
+        duration_ms: step.duration_ms,
+        error_code: error.code,
+      },
+    });
+  }
 }

@@ -48,37 +48,44 @@ export async function pollOne(db: Db, boss: PgBoss, job: McpTaskPollJob): Promis
   const now = new Date();
   const row = await claimTaskPoll(db, job, token, now);
   if (!row) return;
-  try {
-    const { getRemoteMcpTask, cancelRemoteMcpTask } = await import("../../mcp/index.ts");
-    const target = {
-      db,
-      tenant_id: row.tenant_id,
-      connector_id: row.connector_id,
-      task_id: row.remote_task_id,
-      actor_id: row.actor_id,
-      environment: row.execution_mode,
-    };
-    if (row.deadline_at && now >= row.deadline_at) {
-      if (await timeoutTaskPoll(db, row, token, now)) {
-        await cancelRemoteMcpTask(target).catch((error) =>
-          logger.warn({
-            module: "queue",
-            action: "mcp_task_timeout_cancel_failed",
-            external_task_id: row.id,
-            ...errorFields(error),
-          }),
-        );
-      }
-      return;
+  const deadline = row.deadline_at;
+  const target = {
+    db,
+    tenant_id: row.tenant_id,
+    connector_id: row.connector_id,
+    task_id: row.remote_task_id,
+    actor_id: row.actor_id,
+    environment: row.execution_mode,
+  };
+  const client = import("../../mcp/index.ts");
+  const expire = async (at: Date) => {
+    if (!(await timeoutTaskPoll(db, row, token, at))) return;
+    try {
+      await (await client).cancelRemoteMcpTask(target);
+    } catch (error) {
+      logger.warn({
+        module: "queue",
+        action: "mcp_task_timeout_cancel_failed",
+        external_task_id: job.external_task_id,
+        ...errorFields(error),
+      });
     }
-    const remote = await getRemoteMcpTask({
+  };
+  try {
+    const { getRemoteMcpTask, cancelRemoteMcpTask } = await client;
+    if (deadline && now >= deadline) return await expire(now);
+    let remote = await getRemoteMcpTask({
       ...target,
-      ...(row.deadline_at
-        ? { timeout_ms: Math.max(1, row.deadline_at.getTime() - Date.now()) }
-        : {}),
+      ...(deadline ? { timeout_ms: Math.max(1, deadline.getTime() - Date.now()) } : {}),
     });
     if (row.cancelled_at && (remote.status === "working" || remote.status === "input_required")) {
-      await cancelRemoteMcpTask(target);
+      const cancellation = await cancelRemoteMcpTask(target);
+      if (
+        cancellation.status === "completed" ||
+        cancellation.status === "failed" ||
+        cancellation.status === "cancelled"
+      )
+        remote = cancellation;
     }
     const status = typeof remote.status === "string" ? remote.status : "working";
     const terminal = ["completed", "failed", "cancelled"].includes(status);
@@ -86,19 +93,8 @@ export async function pollOne(db: Db, boss: PgBoss, job: McpTaskPollJob): Promis
       typeof remote.pollIntervalMs === "number"
         ? Math.max(250, Math.min(2_147_483_647, remote.pollIntervalMs))
         : 2_000;
-    if (row.deadline_at && new Date() >= row.deadline_at) {
-      if (await timeoutTaskPoll(db, row, token, new Date())) {
-        await cancelRemoteMcpTask(target).catch((error) =>
-          logger.warn({
-            module: "queue",
-            action: "mcp_task_timeout_cancel_failed",
-            external_task_id: row.id,
-            ...errorFields(error),
-          }),
-        );
-      }
-      return;
-    }
+    const received = new Date();
+    if (deadline && received >= deadline) return await expire(received);
     const pending = await saveTaskPoll(
       db,
       row,
@@ -118,10 +114,10 @@ export async function pollOne(db: Db, boss: PgBoss, job: McpTaskPollJob): Promis
     if (pending) await boss.send(MCP_TASK_POLL_QUEUE, job, { startAfter: pending });
   } catch (error) {
     const retryNow = new Date();
-    if (row.deadline_at && retryNow >= row.deadline_at) {
-      await timeoutTaskPoll(db, row, token, retryNow);
+    if (deadline && retryNow >= deadline) {
+      await expire(retryNow);
     } else {
-      await retryTaskPoll(db, job, token, row.deadline_at, retryNow);
+      await retryTaskPoll(db, job, token, deadline, retryNow);
     }
     throw error;
   }

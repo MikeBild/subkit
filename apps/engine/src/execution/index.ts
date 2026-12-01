@@ -33,7 +33,7 @@ export * from "./jsonata-engine.ts";
 export * from "./list.ts";
 export { buildLoopChildScope, resolveForEachCollection } from "./loop-scope.ts";
 export * from "./outcome.ts";
-export { settleExternalMcpStep } from "./persistence/external-mcp-step.ts";
+export { finishWaitingMcpSteps, settleExternalMcpStep } from "./persistence/external-mcp-step.ts";
 export * from "./persistence/external-mcp-task-input.ts";
 export {
   type ProductContext,

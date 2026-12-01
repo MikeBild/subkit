@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { AuditAction, actorType, auditAwait } from "../audit/index.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
@@ -12,8 +12,14 @@ import { verifySignalToken } from "../workflow-signals/index.ts";
 import { cancel as abortCancel } from "./abort.ts";
 import { resolvedStepState, resolveWriteVerdict, type WriteOutcome } from "./core/resume.ts";
 import { executionVisibilityFilter } from "./execution-owner.ts";
+import { finishWaitingMcpSteps } from "./persistence/external-mcp-step.ts";
 import { findOwnedExecution } from "./read-service.ts";
-import { finalizeExecution, requestExecutionAbort, requeueUncertainExecution } from "./state.ts";
+import {
+  finalizeExecution,
+  finalizeExecutionInTransaction,
+  requestExecutionAbort,
+  requeueUncertainExecution,
+} from "./state.ts";
 
 interface CancelExecutionRequest {
   principal: ResolvedPrincipal;
@@ -51,6 +57,72 @@ async function cancelQueuedJobs(boss: PgBoss | undefined, execution_id: string):
   }
 }
 
+async function abortWaitingMcpExecution(
+  db: Db,
+  tenant_id: string,
+  execution_id: string,
+): Promise<void> {
+  let afterCommit: ((db: Db) => Promise<void>) | undefined;
+  await db.transaction(async (tx) => {
+    const pendingTasks = await tx
+      .select({ id: externalMcpTasks.id })
+      .from(externalMcpTasks)
+      .where(
+        and(
+          eq(externalMcpTasks.tenant_id, tenant_id),
+          eq(externalMcpTasks.execution_id, execution_id),
+          isNotNull(externalMcpTasks.next_poll_at),
+        ),
+      )
+      .for("update");
+    const [execution] = await tx
+      .select({ status: executions.status, abort_requested_at: executions.abort_requested_at })
+      .from(executions)
+      .where(and(eq(executions.tenant_id, tenant_id), eq(executions.id, execution_id)))
+      .for("update")
+      .limit(1);
+    if (execution?.status !== "waiting_for_mcp_task" || execution.abort_requested_at === null)
+      return;
+    const now = new Date();
+    if (pendingTasks.length > 0)
+      await tx
+        .update(externalMcpTasks)
+        .set({
+          cancelled_at: now,
+          next_poll_at: now,
+          lease_token: null,
+          lease_until: null,
+        })
+        .where(
+          and(
+            eq(externalMcpTasks.tenant_id, tenant_id),
+            inArray(
+              externalMcpTasks.id,
+              pendingTasks.map((task) => task.id),
+            ),
+          ),
+        );
+    await finishWaitingMcpSteps(tx, {
+      tenant_id,
+      execution_id,
+      now,
+      status: "aborted",
+      error: { code: "aborted", message: "execution aborted" },
+    });
+    await finalizeExecutionInTransaction(
+      tx,
+      tenant_id,
+      execution_id,
+      { type: "aborted" },
+      { output_contract: "none" },
+      (effect) => {
+        afterCommit = effect;
+      },
+    );
+  });
+  await afterCommit?.(db);
+}
+
 export async function cancelExecutionRequest(
   db: Db,
   request: CancelExecutionRequest,
@@ -80,24 +152,26 @@ export async function cancelExecutionRequest(
   ) {
     await cancelQueuedJobs(request.boss, execution_id);
     await clearDeviceWait(db, principal.tenant_id, execution_id);
-    await db
-      .update(externalMcpTasks)
-      .set({
-        cancelled_at: new Date(),
-        next_poll_at: new Date(),
-        lease_token: null,
-        lease_until: null,
-      })
-      .where(
-        and(
-          eq(externalMcpTasks.tenant_id, principal.tenant_id),
-          eq(externalMcpTasks.execution_id, execution_id),
-          isNotNull(externalMcpTasks.next_poll_at),
-        ),
-      );
-    await finalizeExecution(db, principal.tenant_id, execution_id, {
-      type: row.status === "waiting_for_mcp_task" ? "aborted" : "cancelled",
-    });
+    if (row.status === "waiting_for_mcp_task") {
+      await abortWaitingMcpExecution(db, principal.tenant_id, execution_id);
+    } else {
+      await db
+        .update(externalMcpTasks)
+        .set({
+          cancelled_at: new Date(),
+          next_poll_at: new Date(),
+          lease_token: null,
+          lease_until: null,
+        })
+        .where(
+          and(
+            eq(externalMcpTasks.tenant_id, principal.tenant_id),
+            eq(externalMcpTasks.execution_id, execution_id),
+            isNotNull(externalMcpTasks.next_poll_at),
+          ),
+        );
+      await finalizeExecution(db, principal.tenant_id, execution_id, { type: "cancelled" });
+    }
   }
   if (row.status === "uncertain") {
     await finalizeExecution(db, principal.tenant_id, execution_id, { type: "aborted" });

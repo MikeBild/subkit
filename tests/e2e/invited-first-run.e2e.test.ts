@@ -107,9 +107,22 @@ test.each([
         const path = url.pathname.replace(/\/$/, "");
         if (screens.at(-1) !== path) screens.push(path);
       });
-      await page.goto(`${ctx.baseUrl}/cockpit/invite#${invitation.invite.plaintext_token}`, {
-        waitUntil: "domcontentloaded",
-      });
+      const inviteUrl = `${ctx.baseUrl}/cockpit/invite#${invitation.invite.plaintext_token}`;
+      await page.goto(inviteUrl, { waitUntil: "domcontentloaded" });
+      try {
+        await page.getByTestId("invite-provider-0").waitFor();
+      } catch (error) {
+        const onlyNetworkChanged =
+          browserEvidence.length > 0 &&
+          browserEvidence.every(
+            (entry) =>
+              /^requestfailed: .* net::ERR_NETWORK_CHANGED$/.test(entry) ||
+              entry === "console: Failed to load resource: net::ERR_NETWORK_CHANGED",
+          );
+        if (!onlyNetworkChanged) throw error;
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByTestId("invite-provider-0").waitFor();
+      }
       await page.getByTestId("invite-provider-0").click();
       if (!name) {
         await page.getByTestId("invite-name-input").fill("Chosen Name");
