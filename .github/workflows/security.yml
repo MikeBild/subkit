@@ -25,6 +25,8 @@ jobs:
   codeql:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     permissions:
       actions: read
       contents: read
