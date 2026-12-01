@@ -1,20 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
-import { apiCall } from "@/api/call";
 import { absolute, settingsHref } from "@/app/links";
 import { useSession } from "@/app/session";
 import { Button } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
+import { useHostedTrial } from "../hooks/use-hosted-trial";
 
 export function TrialNotice({ accessFailed }: { accessFailed: boolean }) {
   const session = useSession();
   const { t, dateTime } = useI18n();
   const hosted = session.tenant.origin === "self_service";
-  const trial = useQuery({
-    queryKey: ["hosted-trial", session.tenant.id],
-    enabled: hosted && !session.ai_access.own_key,
-    queryFn: () => apiCall("get", "/v1/identity/trial", {}),
-    retry: false,
-  });
+  const trial = useHostedTrial(session.tenant.id, hosted && !session.ai_access.own_key);
   const status = hosted && !session.ai_access.own_key ? trial.data : undefined;
   if (status?.eligible && status.expires_at && !accessFailed)
     return (
