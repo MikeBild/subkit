@@ -96,7 +96,7 @@ describe("entry: first run on a fresh install", () => {
     expect(connect?.screen).toMatchObject({ back: true });
   });
 
-  test("onboarding steps after the first sign-in stay in the wizard", () => {
+  test("a signed-in person reaches the usable workspace without a consent detour", () => {
     const onboarding = completeStep(
       startOnboarding([], { notificationsAsked: false, diagnosticsAsked: true }),
       "workspace",
@@ -109,7 +109,7 @@ describe("entry: first run on a fresh install", () => {
       },
       "connect",
     );
-    expect(viewOf(state)?.screen.kind).toBe("consent");
+    expect(viewOf(state)?.screen.kind).toBe("signed-in");
     expect(viewOf(state)?.frame.dots.visible).toBe(true);
   });
 });

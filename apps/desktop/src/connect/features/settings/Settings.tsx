@@ -71,6 +71,24 @@ export function Settings() {
             }
           />
         </SettingsRow>
+        <SettingsRow id="notifications" label={t("settings.notifications")}>
+          <Switch
+            data-testid="settings-notifications"
+            id="notifications"
+            checked={model.notifications}
+            onCheckedChange={(checked) =>
+              onCommand({ type: "AnswerNotifications", allow: checked })
+            }
+          />
+        </SettingsRow>
+        <SettingsRow id="diagnostics" label={t("settings.diagnostics")}>
+          <Switch
+            data-testid="settings-diagnostics"
+            id="diagnostics"
+            checked={model.shareDiagnostics}
+            onCheckedChange={(checked) => onCommand({ type: "AnswerDiagnostics", share: checked })}
+          />
+        </SettingsRow>
         <SettingsRow id="quiet" label={t("settings.quiet")}>
           <div className="flex items-center gap-2">
             <Input

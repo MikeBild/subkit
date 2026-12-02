@@ -253,6 +253,8 @@ describe("sign-in store over the preload bridge", () => {
     store.dispatch({ type: "RemoveServer", profileId: "p2" });
     store.dispatch({ type: "ToggleSettings" });
     store.dispatch({ type: "ChangeSettings", patch: { locale: "de" } });
+    store.dispatch({ type: "AnswerNotifications", allow: true });
+    store.dispatch({ type: "AnswerDiagnostics", share: false });
     store.dispatch({ type: "RunUpdateAction" });
     store.dispatch({ type: "ReportProblem" });
     store.dispatch({ type: "CopyDiagnostics" });
@@ -267,6 +269,8 @@ describe("sign-in store over the preload bridge", () => {
       ["removeProfile", "p2"],
       ["showView", "settings"],
       ["updateSettings", { locale: "de" }],
+      ["answerNotifications", true],
+      ["answerDiagnostics", false],
       ["updateAction"],
       ["reportProblem"],
       ["copyDiagnostics"],

@@ -406,6 +406,14 @@ describe("sign-in model: settings", () => {
         { type: "ChangeSettings", patch: { launchAtLogin: true } },
         { kind: "updateSettings", patch: { launchAtLogin: true } },
       ],
+      [
+        { type: "AnswerNotifications", allow: true },
+        { kind: "answerNotifications", allow: true },
+      ],
+      [
+        { type: "AnswerDiagnostics", share: false },
+        { kind: "answerDiagnostics", share: false },
+      ],
       [{ type: "RunUpdateAction" }, { kind: "updateAction" }],
       [{ type: "CheckPermissions" }, { kind: "checkPermissions" }],
       [

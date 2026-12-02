@@ -92,7 +92,9 @@ export type Command =
   | { type: "OpenInvite" }
   | { type: "JoinInvite" }
   | { type: "ChooseConsent"; give: boolean }
-  | { type: "ConfirmConsent" };
+  | { type: "ConfirmConsent" }
+  | { type: "AnswerNotifications"; allow: boolean }
+  | { type: "AnswerDiagnostics"; share: boolean };
 
 export type Event =
   | { type: "AddressEdited"; address: string }
@@ -321,6 +323,10 @@ export function decide(state: SignInState, command: Command, context: DecideCont
       return goTo(state, "permissions");
     case "ChangeSettings":
       return only({ kind: "updateSettings", patch: command.patch });
+    case "AnswerNotifications":
+      return only({ kind: "answerNotifications", allow: command.allow });
+    case "AnswerDiagnostics":
+      return only({ kind: "answerDiagnostics", share: command.share });
     case "RunUpdateAction":
       return only({ kind: "updateAction" });
     case "ReportProblem": {

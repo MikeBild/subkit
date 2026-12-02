@@ -4,12 +4,7 @@ import { openDrop, reduceDrop } from "../../src/shared/drop-model.ts";
 import { dictionary, type Locale } from "../../src/shared/i18n.ts";
 import type { InviteCheck } from "../../src/shared/invite-link.ts";
 import { type CheckResult, type ConnectState, LOCAL_UNAVAILABLE } from "../../src/shared/ipc.ts";
-import {
-  completeStep,
-  LOADING_ONBOARDING,
-  NO_ONBOARDING,
-  startOnboarding,
-} from "../../src/shared/onboarding.ts";
+import { LOADING_ONBOARDING, NO_ONBOARDING, startOnboarding } from "../../src/shared/onboarding.ts";
 import { platformCapabilities } from "../../src/shared/platform-capabilities.ts";
 import { CLOSED_REPORT, type ReportView } from "../../src/shared/problem-report.ts";
 import { INITIAL_CAPTURE } from "../../src/shared/quick-capture-model.ts";
@@ -118,6 +113,14 @@ const FIRST_RUN = startOnboarding(
   { notificationsAsked: false, diagnosticsAsked: false },
 );
 
+const SETTINGS: ConnectState["settings"] = {
+  locale: "system",
+  launchAtLogin: true,
+  quietHours: DEFAULT_QUIET_HOURS,
+  notifications: true,
+  shareDiagnostics: false,
+};
+
 export type PreviewStep = { click: string } | { type: string; into: string };
 
 export interface ConnectScenario {
@@ -184,7 +187,7 @@ const LOCAL_SETUP = {
   aiConfigured: false,
 };
 
-const LOCAL_AI_STEP: PreviewStep[] = [
+const LOCAL_START_STEPS: PreviewStep[] = [
   START,
   { click: "connect-choice-local" },
   { click: "local-next" },
@@ -309,36 +312,9 @@ export const CONNECT_SCENARIOS: ConnectScenario[] = [
     patch: { ...SIGNED_IN_PROFILE, onboarding: FIRST_RUN },
   },
   {
-    name: "local-ai-provider",
+    name: "local-start",
     patch: { local: LOCAL_SETUP },
-    steps: LOCAL_AI_STEP,
-  },
-  {
-    name: "local-ai-model-server",
-    patch: { local: LOCAL_SETUP },
-    steps: [...LOCAL_AI_STEP, { click: "local-ai-model" }],
-  },
-  {
-    name: "notification-permission",
-    patch: {
-      ...SIGNED_IN_PROFILE,
-      onboarding: completeStep(FIRST_RUN, "workspace"),
-    },
-  },
-  {
-    name: "notification-allowed",
-    patch: {
-      ...SIGNED_IN_PROFILE,
-      onboarding: completeStep(FIRST_RUN, "workspace"),
-    },
-    steps: [{ click: "first-run-notifications-on" }],
-  },
-  {
-    name: "diagnostics-consent",
-    patch: {
-      ...SIGNED_IN_PROFILE,
-      onboarding: completeStep(completeStep(FIRST_RUN, "workspace"), "notifications"),
-    },
+    steps: LOCAL_START_STEPS,
   },
   {
     name: "device-registered",
@@ -355,6 +331,14 @@ export const CONNECT_SCENARIOS: ConnectScenario[] = [
     steps: [{ click: "server-other" }],
   },
   { name: "settings", patch: { ...COMPLETED, view: "settings" } },
+  {
+    name: "settings-consent-on",
+    patch: { ...COMPLETED, view: "settings", settings: { ...SETTINGS, shareDiagnostics: true } },
+  },
+  {
+    name: "settings-consent-off",
+    patch: { ...COMPLETED, view: "settings", settings: { ...SETTINGS, notifications: false } },
+  },
   { name: "settings-first-run", patch: { view: "settings" } },
   { name: "local-capabilities", patch: { ...COMPLETED, view: "local" } },
   {
@@ -405,13 +389,7 @@ export function connectState(scenario: ConnectScenario, locale: Locale): Connect
     messages: dictionary(locale),
     view: "connect",
     profiles: [],
-    settings: {
-      locale: "system",
-      launchAtLogin: true,
-      quietHours: DEFAULT_QUIET_HOURS,
-      notifications: true,
-      shareDiagnostics: false,
-    },
+    settings: SETTINGS,
     login: { phase: "idle" },
     notice: null,
     signedIn: null,

@@ -6,6 +6,10 @@ mock.module("electron", () => ({
   Notification: class {},
 }));
 mock.module("./channel.ts", () => ({ CHANNEL: { scheme: "subkit", channel: "development" } }));
+const shown: string[] = [];
+mock.module("./notify.ts", () => ({
+  showNotification: (content: { id: string }) => shown.push(content.id),
+}));
 
 const { FeedFlow } = await import("./feed-flow.ts");
 const { INITIAL_SESSION } = await import("../shared/shell-session.ts");
@@ -34,4 +38,36 @@ test("a completed refresh from another profile cannot change the active tray cou
 
   expect(core.state.count).toBe(1);
   expect(rendered).toBe(0);
+});
+
+test("a status notice is delivered only after someone opted in to notifications", () => {
+  const settings = { notifications: true, notificationsAsked: false };
+  const core = {
+    store: { data: { activeProfileId: "workspace-a", settings } },
+    pause: { muted: () => false },
+  } as unknown as Core;
+  const flow = new FeedFlow(core);
+  const notice = {
+    notification: {
+      id: "notice",
+      title: "",
+      body: "",
+      silent: true,
+      urgency: "normal",
+      href: null,
+    },
+    target: "cockpit",
+  } as unknown as Parameters<typeof flow.announce>[0];
+  shown.length = 0;
+
+  flow.announce(notice);
+  expect(shown).toEqual([]);
+
+  settings.notificationsAsked = true;
+  flow.announce(notice);
+  expect(shown).toEqual(["notice"]);
+
+  settings.notifications = false;
+  flow.announce(notice);
+  expect(shown).toEqual(["notice"]);
 });
