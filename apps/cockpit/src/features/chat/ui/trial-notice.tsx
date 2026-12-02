@@ -30,6 +30,7 @@ export function TrialNotice({ accessFailed }: { accessFailed: boolean }) {
       {canConfigure && (
         <Button size="sm" variant="outline" asChild>
           <a
+            data-testid="chat-trial-connect-ai"
             target="_blank"
             rel="noopener noreferrer"
             href={absolute(settingsHref(null, { area: "ai" }))}

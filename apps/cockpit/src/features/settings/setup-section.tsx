@@ -207,7 +207,9 @@ export function SetupSectionPanel({
   return (
     <div className="flex flex-col gap-4" data-testid="settings-area-setup">
       <Button asChild size="sm" variant="outline" className="self-start">
-        <a href={absolute("/?setup=1")}>{t("setup.openSetup")}</a>
+        <a data-testid="settings-setup-open" href={absolute("/?setup=1")}>
+          {t("setup.openSetup")}
+        </a>
       </Button>
       {a.saveError ? (
         <ErrorNotice
