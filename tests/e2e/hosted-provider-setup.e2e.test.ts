@@ -6,7 +6,8 @@ import {
   responseCookie,
   setupBrowserMemberships,
 } from "../../apps/engine/src/http/tests/memberships-fixtures.ts";
-import { withTestEnv } from "../../apps/engine/src/test-helpers/determinism/env.ts";
+import { deleteAiConnection } from "../../apps/engine/src/llm/persistence/connections.ts";
+import { seedPilotRoute } from "../../apps/engine/src/test-helpers/pilot-route.ts";
 import { stubWorkspaceAi } from "../../apps/engine/src/test-helpers/provider-http.ts";
 
 setupBrowserMemberships();
@@ -20,16 +21,10 @@ test("a hosted owner opens the first composer and previews sample data without c
   const browser = endpoint
     ? await chromium.connect(endpoint, { exposeNetwork: "<loopback>" })
     : await chromium.launch();
-  const trial = withTestEnv({
-    HOSTED_TRIAL_ENABLED: "true",
-    HOSTED_TRIAL_LLM_PROVIDER: "anthropic",
-    HOSTED_TRIAL_LLM_MODEL: "claude-haiku-4-5",
-    HOSTED_TRIAL_LLM_API_KEY: "fixture-key",
-    HOSTED_TRIAL_LLM_BASE_URL: "https://api.anthropic.com",
-    HOSTED_TRIAL_MAX_INPUT_TOKENS: "180000",
-    HOSTED_TRIAL_MAX_OUTPUT_TOKENS: "512",
-    HOSTED_TRIAL_INPUT_EUR_PER_MILLION: "1",
-    HOSTED_TRIAL_OUTPUT_EUR_PER_MILLION: "8",
+  const pilot = await seedPilotRoute(ctx.db, ctx.tenantId, {
+    kind: "anthropic",
+    model: "claude-haiku-4-5",
+    api_key: "fixture-key",
   });
   const provider = stubWorkspaceAi("fixture-key", "Model answered.");
   try {
@@ -65,7 +60,11 @@ test("a hosted owner opens the first composer and previews sample data without c
       .waitFor();
     expect(provider.calls.length).toBeGreaterThan(0);
   } finally {
-    trial.restore();
+    await deleteAiConnection(
+      ctx.db,
+      { tenant_id: ctx.tenantId, actor_type: "system", actor_id: null },
+      pilot.id,
+    );
     provider.restore();
     await browser.close();
   }

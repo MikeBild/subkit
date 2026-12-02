@@ -1,6 +1,6 @@
 {
-  "id": "1f428f71-ceea-4efb-8b94-b516d78dcef2",
-  "prevId": "b7db3cb9-4c88-4d3a-9533-c6578c8a72d6",
+  "id": "59ed862c-0b0c-4f2f-8eb1-db95070e3285",
+  "prevId": "1f428f71-ceea-4efb-8b94-b516d78dcef2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15151,7 +15151,7 @@
       "checkConstraints": {
         "llm_role_routes_role_check": {
           "name": "llm_role_routes_role_check",
-          "value": "\"llm_role_routes\".\"role\" IN ('chat', 'authoring', 'judge', 'background', 'summarize', 'embeddings', 'transcription')"
+          "value": "\"llm_role_routes\".\"role\" IN ('chat', 'authoring', 'judge', 'background', 'summarize', 'embeddings', 'transcription', 'pilot')"
         },
         "llm_role_routes_position_check": {
           "name": "llm_role_routes_position_check",

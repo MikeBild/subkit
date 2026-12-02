@@ -97,6 +97,15 @@ export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connectio
 export * from "./runtime/context-assembler.ts";
 export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
+export {
+  loadPilotLanguageModel,
+  PILOT_LIMITS,
+  PILOT_MAX_COST_EUR,
+  type PilotRoute,
+  type PilotRouteStatus,
+  pilotRoute,
+  pilotRouteForTenant,
+} from "./runtime/pilot-route.ts";
 export { namedModelRoute } from "./runtime/role-route.ts";
 export { prepareStep, type StepRouterSignals, withStepNudge } from "./runtime/step-router.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";

@@ -2,7 +2,7 @@ import type { LanguageModel, ModelMessage, StepResult, ToolSet } from "ai";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { conversations } from "../../db/schema/index.ts";
-import { hostedTrialModelConfig, reserveHostedTrialTurn } from "../../identity/index.ts";
+import { reserveHostedTrialTurn } from "../../identity/index.ts";
 import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
 import { zodToJsonSchema7 } from "../../mcp/json-schema.ts";
@@ -294,7 +294,7 @@ async function reserveFundedStep(
   activeTools: string[] | undefined,
 ): Promise<void> {
   if (!attempt.funded_trial) return;
-  const trial = hostedTrialModelConfig();
+  const trial = env.trial;
   if (!trial) throw new Error("hosted trial route was disabled during a turn");
   const selected = activeTools
     ? Object.fromEntries(

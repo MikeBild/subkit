@@ -2450,7 +2450,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription";
+                    role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription" | "pilot";
                 };
                 cookie?: never;
             };
@@ -2498,6 +2498,15 @@ export interface paths {
                 };
                 /** @description Connection refused by workspace policy */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The hosted trial role takes one target */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -32999,14 +33008,20 @@ export interface components {
                 connection_id: string;
                 model: string;
                 /** @enum {string} */
-                role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription";
+                role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription" | "pilot";
                 /** @enum {string} */
                 kind: "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "ai_gateway" | "openai_compatible" | "anthropic_compatible" | "ollama";
             }[];
+            /** @description Present only for the operator workspace, which funds the hosted trial. */
+            pilot?: {
+                status: components["schemas"]["AiPilotRouteStatus"];
+            };
         };
+        /** @enum {string} */
+        AiPilotRouteStatus: "ready" | "not_assigned" | "missing_key" | "policy_refused" | "missing_price" | "price_above_limit";
         AiRoleRoute: {
             /** @enum {string} */
-            role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription";
+            role: "chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription" | "pilot";
             targets: {
                 /** Format: uuid */
                 connection_id: string;

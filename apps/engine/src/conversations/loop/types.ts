@@ -1,7 +1,7 @@
 import type { streamText, ToolSet } from "ai";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
-import type { ConnectionQuote, createToolSelection } from "../../llm/index.ts";
+import type { ConnectionQuote, createToolSelection, PilotRoute } from "../../llm/index.ts";
 import type { toSystemMessages } from "../../llm/runtime/cache-blocks.ts";
 import type { assembleEnhancedPrompt } from "../../llm/runtime/context-assembler.ts";
 import type { resolveModelRoute } from "../../llm/runtime/invoke.ts";
@@ -93,6 +93,7 @@ export interface TurnBase {
   workflowIdForTurn: string | null;
   ctx: ToolContext;
   route: ModelRoute;
+  trial: PilotRoute | null;
   seedModel: string;
   stepRouterSignals: StepRouterSignals;
   currentTurn: number;

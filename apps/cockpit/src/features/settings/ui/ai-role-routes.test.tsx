@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { SessionContext } from "@/app/session-context";
 import { render } from "@/components/cockpit/patterns/test-utils";
-import { AiRoleRoutes, testedModels } from "./ai-role-routes";
+import { aiRoleCopy } from "@/lib/i18n/ai-role-routes";
+import { AiRoleRoutes, PilotNotice, roleOptions, testedModels } from "./ai-role-routes";
 
 const TENANT_ID = "00000000-0000-4000-8000-000000000010";
 const CONNECTIONS_KEY = ["admin", "settings", "ai-connections", TENANT_ID];
@@ -117,5 +118,20 @@ describe("AI role routes", () => {
         updated_at: "2026-01-01T00:00:00.000Z",
       }),
     ).toEqual(["custom-model"]);
+  });
+
+  test("offers the cloud trial role only to the operator workspace", () => {
+    expect(roleOptions(false)).not.toContain("pilot");
+    expect(roleOptions(true)).toContain("pilot");
+    expect(markup()).not.toContain("ai-role-pilot");
+  });
+
+  test("names why the cloud trial is off and what to do next", () => {
+    const html = render(createElement(PilotNotice, { status: "missing_price", locale: "de" }));
+    expect(html).toContain('data-status="missing_price"');
+    expect(html).toContain(aiRoleCopy.de.pilotStatus.missing_price);
+    expect(render(createElement(PilotNotice, { status: "ready", locale: "en" }))).toContain(
+      "On: New workspaces use this model.",
+    );
   });
 });

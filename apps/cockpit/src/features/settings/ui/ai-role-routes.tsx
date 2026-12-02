@@ -29,6 +29,24 @@ type ConnectionsResponse = Awaited<
 type Connection = ConnectionsResponse["items"][number];
 type Target = { connection_id: string; model: string };
 
+type PilotStatus =
+  (typeof aiRoleCopy)["en"]["pilotStatus"] extends Record<infer K, string> ? K : never;
+
+export function roleOptions(operator: boolean): Role[] {
+  return ROLES.filter((value) => value !== "pilot" || operator);
+}
+
+export function PilotNotice({ status, locale }: { status: PilotStatus; locale: "de" | "en" }) {
+  return (
+    <div className="grid gap-1 text-sm" data-testid="ai-role-pilot">
+      <p className="text-muted-foreground">{aiRoleCopy[locale].pilotHint}</p>
+      <p data-testid="ai-role-pilot-status" data-status={status}>
+        {aiRoleCopy[locale].pilotStatus[status]}
+      </p>
+    </div>
+  );
+}
+
 export function testedModels(connection: Connection): string[] {
   return connection.last_test_result?.model ? [connection.last_test_result.model] : [];
 }
@@ -86,6 +104,9 @@ export function AiRoleRoutes({
     }
     return grouped;
   }, [routes.data]);
+  const pilot = routes.data?.pilot;
+  const visibleRoles = roleOptions(pilot !== undefined);
+  const maxTargets = role === "pilot" ? 1 : 3;
   const targets = drafts[role] ?? saved[role] ?? [];
   const connectionsById = new Map((connections.data?.items ?? []).map((item) => [item.id, item]));
   const save = useMutation({
@@ -159,7 +180,7 @@ export function AiRoleRoutes({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ROLES.map((value) => (
+                {visibleRoles.map((value) => (
                   <SelectItem data-testid={`ai-role-option-${value}`} key={value} value={value}>
                     {labels[value]}
                   </SelectItem>
@@ -167,6 +188,7 @@ export function AiRoleRoutes({
               </SelectContent>
             </Select>
           </div>
+          {role === "pilot" && pilot ? <PilotNotice status={pilot.status} locale={locale} /> : null}
           <div className="grid gap-2 rounded-xl border p-3">
             {targets.length === 0 ? (
               <p className="text-sm text-muted-foreground">{aiRoleCopy[locale].noModel}</p>
@@ -194,7 +216,7 @@ export function AiRoleRoutes({
               ))
             )}
           </div>
-          {canWrite && targets.length < 3 ? (
+          {canWrite && targets.length < maxTargets ? (
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <Select
                 value={connectionId}

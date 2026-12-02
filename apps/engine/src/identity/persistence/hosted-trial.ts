@@ -113,7 +113,7 @@ export async function hostedTrialStatus(
   };
 }
 export async function visibleHostedTrialStatus(db: Db, tenant_id: string) {
-  const config = hostedTrialModelConfig();
+  const config = await hostedTrialModelConfig(db);
   const unavailable = {
     eligible: false,
     state: "not_eligible" as const,

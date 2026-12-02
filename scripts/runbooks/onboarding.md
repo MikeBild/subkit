@@ -10,7 +10,7 @@
 
 ## Cloud pilot
 
-The Cloud deployment can opt in with a dedicated `HOSTED_TRIAL_OPENAI_API_KEY` supplied through the hosting platform's secret input. The OpenAI preset uses `gpt-5.4-mini-2026-03-17` with a maximum of 180,000 input tokens and 2,048 output tokens. Reservations use conservative ceilings of EUR 2 and EUR 10 per million input and output tokens respectively. The workspace shares three answered messages across seven days. The operator ceilings are EUR 10 per UTC day and EUR 100 over the pilot. Setting `HOSTED_TRIAL_ENABLED=false` disables the funded route.
+The operator workspace funds the pilot without a deployment. In that workspace, open Settings → AI, add an AI access with its key and assign it under “AI roles” → “Cloud trial” with exactly one model. The pilot runs only while that model has a known price of at most EUR 2 per million input tokens and EUR 10 per million output tokens; add a missing price under “Model prices” in the AI settings. The role shows whether the pilot is on and, if not, why. Each answer is limited to 180,000 input and 2,048 output tokens, and reservations use those fixed ceilings. The workspace shares three answered messages across seven days. The operator ceilings are EUR 10 per UTC day and EUR 100 over the pilot. Removing the assignment turns the pilot off. Without an operator workspace (`engine --set-operator-tenant <slug>`) the pilot stays off.
 
 ## Measurement boundaries
 
