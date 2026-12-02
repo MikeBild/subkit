@@ -300,6 +300,7 @@ describe("workspace AI role routes", () => {
     expect((await set([targets[0]!, targets[0]!])).status).toBe(400);
     expect(await list()).toEqual({
       items: targets.map((t) => ({ ...t, kind: "openai", role: "chat" })),
+      pilot: { status: "not_assigned" },
     });
     expect(await list(other.admin.apiKey)).toEqual({ items: [] });
     expect((await context.request("DELETE", `/${targets[0]!.connection_id}`)).status).toBe(409);

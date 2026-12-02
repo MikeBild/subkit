@@ -1,0 +1,2 @@
+ALTER TABLE "llm_role_routes" DROP CONSTRAINT "llm_role_routes_role_check";--> statement-breakpoint
+ALTER TABLE "llm_role_routes" ADD CONSTRAINT "llm_role_routes_role_check" CHECK ("llm_role_routes"."role" IN ('chat', 'authoring', 'judge', 'background', 'summarize', 'embeddings', 'transcription', 'pilot'));

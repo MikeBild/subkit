@@ -16,7 +16,7 @@ const suites = {
     "apps/engine/src/http/routes/identity/onboarding.test.ts",
     "apps/engine/src/http/routes/identity/onboarding-guards.test.ts",
     "apps/engine/src/identity/hosted-trial.test.ts",
-    "apps/engine/src/identity/hosted-trial-model.test.ts",
+    "apps/engine/src/llm/runtime/pilot-route.test.ts",
     "apps/engine/src/observability/hosted-activation.test.ts",
     "tests/e2e/hosted-provider-setup.e2e.test.ts",
     "tests/e2e/hosted-gateway-settings.e2e.test.ts",

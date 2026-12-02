@@ -8,6 +8,7 @@ const DE: Record<AiModelRole, string> = {
   summarize: "Zusammenfassungen",
   embeddings: "Wissenssuche",
   transcription: "Transkription",
+  pilot: "Cloud-Pilot",
 };
 const EN: Record<AiModelRole, string> = {
   chat: "Chat",
@@ -17,6 +18,7 @@ const EN: Record<AiModelRole, string> = {
   summarize: "Summaries",
   embeddings: "Knowledge search",
   transcription: "Transcription",
+  pilot: "Cloud trial",
 };
 
 export const aiRoleCopy = {
@@ -40,6 +42,18 @@ export const aiRoleCopy = {
     up: "Nach oben",
     down: "Nach unten",
     remove: "Entfernen",
+    pilotHint:
+      "Bezahlt die ersten drei Nachrichten neuer Workspaces ohne eigenen KI-Zugang. Erlaubt ist ein Modell mit höchstens 2 € je Million Eingabe- und 10 € je Million Ausgabetokens.",
+    pilotStatus: {
+      ready: "Aktiv: Neue Workspaces nutzen dieses Modell.",
+      not_assigned: "Aus: Wähle einen KI-Zugang und ein Modell.",
+      missing_key: "Aus: Hinterlege für diesen KI-Zugang einen Schlüssel.",
+      policy_refused: "Aus: Die KI-Richtlinie lässt diesen Zugang nicht zu.",
+      missing_price:
+        "Aus: Für dieses Modell ist kein Preis bekannt. Trage ihn in den KI-Einstellungen unter „Modellpreise“ ein.",
+      price_above_limit:
+        "Aus: Das Modell kostet mehr als 2 € bzw. 10 € je Million Tokens. Wähle ein günstigeres Modell.",
+    },
   },
   en: {
     roles: EN,
@@ -61,5 +75,17 @@ export const aiRoleCopy = {
     up: "Move up",
     down: "Move down",
     remove: "Remove",
+    pilotHint:
+      "Pays for the first three messages of new workspaces without their own AI access. Choose one model that costs at most €2 per million input and €10 per million output tokens.",
+    pilotStatus: {
+      ready: "On: New workspaces use this model.",
+      not_assigned: "Off: Choose AI access and a model.",
+      missing_key: "Off: Add a key to this AI access.",
+      policy_refused: "Off: The AI policy does not allow this access.",
+      missing_price:
+        "Off: This model has no known price. Add it under “Model prices” in the AI settings.",
+      price_above_limit:
+        "Off: This model costs more than €2 or €10 per million tokens. Choose a cheaper model.",
+    },
   },
 };

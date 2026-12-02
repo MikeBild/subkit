@@ -44,6 +44,7 @@ export const AI_MODEL_ROLES = [
   "summarize",
   "embeddings",
   "transcription",
+  "pilot",
 ] as const;
 export type AiModelRole = (typeof AI_MODEL_ROLES)[number];
 

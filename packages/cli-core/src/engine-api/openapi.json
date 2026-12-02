@@ -3359,7 +3359,8 @@
                     "background",
                     "summarize",
                     "embeddings",
-                    "transcription"
+                    "transcription",
+                    "pilot"
                   ]
                 },
                 "kind": {
@@ -3386,10 +3387,33 @@
               ],
               "additionalProperties": false
             }
+          },
+          "pilot": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/AiPilotRouteStatus"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "description": "Present only for the operator workspace, which funds the hosted trial."
           }
         },
         "required": [
           "items"
+        ]
+      },
+      "AiPilotRouteStatus": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "not_assigned",
+          "missing_key",
+          "policy_refused",
+          "missing_price",
+          "price_above_limit"
         ]
       },
       "AiRoleRoute": {
@@ -3404,7 +3428,8 @@
               "background",
               "summarize",
               "embeddings",
-              "transcription"
+              "transcription",
+              "pilot"
             ]
           },
           "targets": {
@@ -58073,7 +58098,8 @@
                 "background",
                 "summarize",
                 "embeddings",
-                "transcription"
+                "transcription",
+                "pilot"
               ]
             },
             "required": true,
@@ -58133,6 +58159,16 @@
           },
           "409": {
             "description": "Connection refused by workspace policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The hosted trial role takes one target",
             "content": {
               "application/json": {
                 "schema": {

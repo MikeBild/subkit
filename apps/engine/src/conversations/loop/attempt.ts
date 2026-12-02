@@ -1,5 +1,5 @@
 import { type ModelMessage, stepCountIs, streamText, type ToolSet } from "ai";
-import { hostedTrialModelConfig, refundHostedTrialTurn } from "../../identity/index.ts";
+import { refundHostedTrialTurn } from "../../identity/index.ts";
 import { actorFields } from "../../llm/accounting/index.ts";
 import {
   createToolSelection,
@@ -196,7 +196,7 @@ export async function runAttempt(
 ): Promise<void> {
   const { p } = env;
   await assertConversationTurn(env.abort.signal);
-  if (target.funded_trial && !hostedTrialModelConfig())
+  if (target.funded_trial && !env.trial)
     throw new Error("hosted trial route was disabled during a turn");
   if (target.connection_id) {
     const connection = await loadConnectionLanguageModel(
@@ -222,7 +222,7 @@ export async function runAttempt(
     target.model,
     p.tenant_id,
     p.db,
-    target.funded_trial ? { funded_trial: true } : {},
+    target.funded_trial ? { funded_trial: env.trial } : {},
   );
   return streamAttempt(env, state, target, model, prebuiltMessages, true);
 }
@@ -252,7 +252,7 @@ async function streamAttempt(
     enabled: cacheSupported,
     ttl: "1h",
   });
-  const fundedTrial = target.funded_trial ? hostedTrialModelConfig() : null;
+  const fundedTrial = target.funded_trial ? env.trial : null;
   if (target.funded_trial && !fundedTrial)
     throw new Error("hosted trial route was disabled during a turn");
   events.push({ type: "activity", phase: "composing", label: "composing reply" });

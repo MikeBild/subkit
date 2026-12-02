@@ -202,7 +202,7 @@ export async function openTurn(
     workspaceAccess.access.provider === "mock";
   const trial =
     selfServiceInteractive && !policyRequiresConnection && !ownsProviderKey
-      ? hostedTrialModelConfig()
+      ? await hostedTrialModelConfig(p.db)
       : null;
   const mockRoute = configuredMock && !trial ? await resolveModelRoute(p.tenant_id, p.db) : null;
   if (mockRoute && mockRoute.provider !== "mock")
@@ -293,6 +293,7 @@ export async function openTurn(
       workflowIdForTurn,
       ctx,
       route,
+      trial: route.funded_trial ? trial : null,
       seedModel,
       stepRouterSignals,
       currentTurn: turnRow?.turn_count ?? 1,
