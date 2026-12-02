@@ -4928,6 +4928,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/identity/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the limited hosted AI trial available to the current workspace */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Current workspace trial state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            eligible: boolean;
+                            /** @enum {string} */
+                            state: "available" | "unavailable" | "not_eligible" | "expired" | "messages_exhausted";
+                            /** Format: date-time */
+                            expires_at: string | null;
+                            messages_remaining: number;
+                            message_limit: number;
+                        };
+                    };
+                };
+                /** @description authentication_required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/identity/onboarding": {
         parameters: {
             query?: never;
@@ -4971,7 +5024,7 @@ export interface paths {
         put?: never;
         /**
          * Create the first workspace of a verified identity and sign it in
-         * @description Requires the registration cookie and X-Subkit-Onboarding-CSRF from GET /v1/identity/onboarding. The provider key is checked with one live call before anything is created; a refused key or an unreachable provider creates nothing. A repeated submit by the same identity lands in the workspace it already owns, creates nothing and leaves its stored key untouched.
+         * @description Requires the registration cookie and X-Subkit-Onboarding-CSRF from GET /v1/identity/onboarding. Omit AI provider fields to create the workspace without connecting a model. Clients supplying provider credentials use the provider validation flow. A repeated submit by the same identity lands in the workspace it already owns, creates nothing and leaves its stored key untouched.
          */
         post: {
             parameters: {
@@ -32244,8 +32297,8 @@ export interface components {
             admin_email: string;
             tenant_name: string;
             /** @enum {string} */
-            llm_provider: "mock" | "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "openai_compatible" | "anthropic_compatible" | "ollama";
-            llm_api_key: string;
+            llm_provider?: "mock" | "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "openai_compatible" | "anthropic_compatible" | "ollama";
+            llm_api_key?: string;
             /** Format: uri */
             llm_base_url?: string;
             /** @description Optional provider catalog entry selected during first-run setup */
@@ -33251,6 +33304,11 @@ export interface components {
             expires_at: string;
         };
         CompleteRegistrationBody: {
+            display_name: string;
+            workspace_name: string;
+            /** @description IANA time zone, e.g. Europe/Berlin */
+            timezone: string;
+        } | {
             display_name: string;
             workspace_name: string;
             /** @description IANA time zone, e.g. Europe/Berlin */

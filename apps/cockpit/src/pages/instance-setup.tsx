@@ -1,5 +1,4 @@
-import type { AiConnectionKind } from "@shared/llm-providers.ts";
-import { type FormEvent, type MouseEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { ApiError } from "@/api/transport";
 import {
   Button,
@@ -13,7 +12,6 @@ import {
   StandalonePage,
   WizardProgress,
 } from "@/components/cockpit/patterns";
-import { AiProviderSetup, type AiProviderSetupValue } from "@/features/ai-access";
 import { useInstanceSetupComplete, useInstanceSetupStatus } from "@/features/setup";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -61,14 +59,6 @@ function setupError(error: unknown, t: (key: TranslationKey) => string): string 
   }
 }
 
-function modelSelection(error: unknown) {
-  if (!(error instanceof ApiError) || error.code !== "model_selection_required") return null;
-  const models = Array.isArray(error.details?.models)
-    ? error.details.models.filter((model): model is string => typeof model === "string")
-    : [];
-  return { models, manual: error.details?.manual_model === true };
-}
-
 export function InstanceSetupPage() {
   const { t, locale } = useI18n();
   const id = useId();
@@ -76,10 +66,6 @@ export function InstanceSetupPage() {
   const [step, setStep] = useState(0);
   const [tenantName, setTenantName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
-  const [aiAccess, setAiAccess] = useState<AiProviderSetupValue | null>(null);
-  const [modelChoices, setModelChoices] = useState<readonly string[] | undefined>();
-  const [manualModel, setManualModel] = useState(false);
-  const [providerError, setProviderError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [exportMasterKey, setExportMasterKey] = useState(false);
@@ -100,7 +86,6 @@ export function InstanceSetupPage() {
     token,
     tenantName,
     adminEmail,
-    aiAccess,
     password,
     exportMasterKey,
     onSuccess: ({ redirect_to, master_key_backup }) => {
@@ -109,54 +94,25 @@ export function InstanceSetupPage() {
     },
   });
 
-  useEffect(() => {
-    const selection = modelSelection(complete.error);
-    if (!selection) return;
-    setModelChoices(selection.models);
-    setManualModel(selection.manual);
-    setProviderError(complete.error instanceof Error ? complete.error.message : null);
-    setStep(1);
-    complete.reset();
-  }, [complete.error, complete.reset]);
-  useEffect(() => {
-    if (
-      !(complete.error instanceof ApiError) ||
-      !["key_rejected", "llm_unreachable"].includes(complete.error.code ?? "")
-    )
-      return;
-    setProviderError(complete.error.message);
-    setStep(1);
-    complete.reset();
-  }, [complete.error, complete.reset]);
-
   const workspaceError = !tenantName.trim()
     ? t("instanceSetup.workspace.nameError")
     : !/^\S+@\S+\.\S+$/.test(adminEmail.trim())
       ? t("instanceSetup.workspace.emailError")
       : null;
-  const accessError = aiAccess ? null : t("instanceSetup.ai.keyError");
   const localPasswordErrorKey = passwordError(password, confirmation);
   const passwordInvalid = checked && localPasswordErrorKey ? t(localPasswordErrorKey) : null;
 
-  function next(event: MouseEvent<HTMLButtonElement>): void {
+  function submit(event: FormEvent): void {
     event.preventDefault();
-    event.stopPropagation();
+    if (complete.isPending) return;
     setChecked(true);
-    if (step === 0 && !workspaceError) {
+    if (workspaceError) return;
+    if (step === 0) {
       setChecked(false);
       setStep(1);
+    } else if (token && !localPasswordErrorKey) {
+      complete.mutate();
     }
-    if (step === 1 && !accessError) {
-      setChecked(false);
-      setStep(2);
-    }
-  }
-
-  function submit(event?: FormEvent): void {
-    event?.preventDefault();
-    if (step !== 2) return;
-    setChecked(true);
-    if (token && !workspaceError && !accessError && !localPasswordErrorKey) complete.mutate();
   }
 
   if (status.isPending)
@@ -222,17 +178,18 @@ export function InstanceSetupPage() {
       compactHeading
     >
       <WizardProgress
-        steps={[
-          t("instanceSetup.step.workspace"),
-          t("instanceSetup.step.ai"),
-          t("instanceSetup.step.signin"),
-        ]}
+        steps={[t("instanceSetup.step.workspace"), t("instanceSetup.step.signin")]}
         current={step}
         testId="instance-setup-progress"
         completedTone="muted"
         compactMobile
       />
-      <div className="flex flex-col gap-5" data-testid="instance-setup-form">
+      <form
+        noValidate
+        onSubmit={submit}
+        className="flex flex-col gap-5"
+        data-testid="instance-setup-form"
+      >
         {step === 0 ? (
           <section className="grid gap-5" aria-labelledby={`${id}-workspace`}>
             <SectionHeading id={`${id}-workspace`} className="text-sm leading-4 font-medium">
@@ -289,34 +246,6 @@ export function InstanceSetupPage() {
           </section>
         ) : null}
         {step === 1 ? (
-          <section className="grid gap-5" aria-label={t("instanceSetup.step.ai")}>
-            <AiProviderSetup
-              busy={false}
-              error={providerError}
-              initial={
-                aiAccess
-                  ? {
-                      presetId: aiAccess.presetId,
-                      model: aiAccess.model,
-                      baseUrl: aiAccess.baseUrl,
-                      apiKey: aiAccess.apiKey,
-                      protocol: aiAccess.provider as AiConnectionKind,
-                    }
-                  : undefined
-              }
-              modelChoices={modelChoices}
-              forceModel={manualModel || modelChoices?.length !== undefined}
-              submitLabel={t("instanceSetup.next")}
-              onSubmit={async (value) => {
-                setAiAccess(value);
-                setProviderError(null);
-                setChecked(false);
-                setStep(2);
-              }}
-            />
-          </section>
-        ) : null}
-        {step === 2 ? (
           <section className="grid gap-5" aria-labelledby={`${id}-password`}>
             <SectionHeading id={`${id}-password`} className="text-sm leading-4 font-medium">
               {t("instanceSetup.password.title")}
@@ -376,45 +305,37 @@ export function InstanceSetupPage() {
           </section>
         ) : null}
         {complete.isError ? <DataState state="error" line={setupError(complete.error, t)} /> : null}
-        {step !== 1 ? (
-          <div className="flex items-center gap-2 border-t pt-6">
-            {step > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={complete.isPending}
-                onClick={() => {
-                  setChecked(false);
-                  setStep((current) => current - 1);
-                }}
-                data-testid="instance-setup-back"
-              >
-                {t("instanceSetup.back")}
-              </Button>
-            ) : null}
-            {step === 0 ? (
-              <Button
-                type="button"
-                className="ml-auto"
-                onClick={next}
-                data-testid="instance-setup-next"
-              >
-                {t("instanceSetup.next")}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                className="ml-auto"
-                pending={complete.isPending}
-                onClick={() => submit()}
-                data-testid="instance-setup-submit"
-              >
-                {t("instanceSetup.submit")}
-              </Button>
-            )}
-          </div>
-        ) : null}
-      </div>
+        <div className="flex items-center gap-2 border-t pt-6">
+          {step > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={complete.isPending}
+              onClick={() => {
+                setChecked(false);
+                setStep((current) => current - 1);
+              }}
+              data-testid="instance-setup-back"
+            >
+              {t("instanceSetup.back")}
+            </Button>
+          ) : null}
+          {step === 0 ? (
+            <Button type="submit" className="ml-auto" data-testid="instance-setup-next">
+              {t("instanceSetup.next")}
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              className="ml-auto"
+              pending={complete.isPending}
+              data-testid="instance-setup-submit"
+            >
+              {t("instanceSetup.submit")}
+            </Button>
+          )}
+        </div>
+      </form>
     </StandalonePage>
   );
 }

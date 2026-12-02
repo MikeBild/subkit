@@ -57,26 +57,32 @@ export const PendingRegistrationSchema = z
   })
   .openapi("PendingRegistration");
 
-export const CompleteRegistrationBody = z
+const WorkspaceProfile = z
   .object({
     display_name: z.string().trim().min(1).max(120),
     workspace_name: z.string().trim().min(1).max(120),
     timezone: z.string().min(1).max(64).describe("IANA time zone, e.g. Europe/Berlin"),
-    llm_provider: HostedConnectionKindSchema.or(WorkspaceLlmProviderSchema),
-    llm_api_key: WorkspaceLlmKeySchema.describe(
-      "Provider key of the new workspace. It is checked with one live call, stored encrypted and never returned.",
-    ),
-    llm_model: WorkspaceLlmModelSchema.optional().describe(
-      "Model identifier; missing uses the provider's default",
-    ),
-    llm_preset: HostedPresetSchema.optional().describe(
-      "Shared provider catalog entry selected during setup.",
-    ),
-    llm_base_url: AiConnectionBaseUrl.optional().describe(
-      "Public HTTPS base URL for a compatible provider or gateway.",
-    ),
   })
-  .strict()
+  .strict();
+
+const RegistrationWithProvider = WorkspaceProfile.extend({
+  llm_provider: HostedConnectionKindSchema.or(WorkspaceLlmProviderSchema),
+  llm_api_key: WorkspaceLlmKeySchema.describe(
+    "Provider key of the new workspace. It is checked with one live call, stored encrypted and never returned.",
+  ),
+  llm_model: WorkspaceLlmModelSchema.optional().describe(
+    "Model identifier; missing uses the provider's default",
+  ),
+  llm_preset: HostedPresetSchema.optional().describe(
+    "Shared provider catalog entry selected during setup.",
+  ),
+  llm_base_url: AiConnectionBaseUrl.optional().describe(
+    "Public HTTPS base URL for a compatible provider or gateway.",
+  ),
+});
+
+export const CompleteRegistrationBody = z
+  .union([WorkspaceProfile, RegistrationWithProvider])
   .openapi("CompleteRegistrationBody");
 
 export interface OnboardingRefusal {
@@ -159,7 +165,7 @@ function directWorkspaceProvider(
   return ["anthropic", "openai", "gemini", "mock"].includes(provider);
 }
 
-function hostedConnection(body: z.infer<typeof CompleteRegistrationBody>) {
+function hostedConnection(body: z.infer<typeof RegistrationWithProvider>) {
   if (directWorkspaceProvider(body.llm_provider)) return null;
   const preset = AI_PROVIDER_PRESETS.find((candidate) => candidate.id === body.llm_preset);
   if (!preset || preset.group === "local" || preset.kind !== body.llm_provider) return undefined;
@@ -224,7 +230,8 @@ export async function completeOnboarding(
     } satisfies OnboardingRefusal;
   }
   try {
-    const connection = hostedConnection(body);
+    const access = "llm_provider" in body ? body : null;
+    const connection = access ? hostedConnection(access) : null;
     if (connection === undefined) {
       return {
         ok: false,
@@ -241,7 +248,7 @@ export async function completeOnboarding(
     const settled = keyed || proof.consumed;
     const registrationEnabled = getConfig().auth.hosted.registration_enabled;
     if (!ownedId && !registrationEnabled) throw new SelfServiceIdentityError("registration_closed");
-    if (!settled) {
+    if (access && !settled) {
       await waitOutWorkspaceChange(db);
       if (!(await admitRegistrationProbe(proof, db))) {
         return {
@@ -251,40 +258,36 @@ export async function completeOnboarding(
           message: "Too many attempts. Sign in again and try once more.",
         } satisfies OnboardingRefusal;
       }
-      if (directWorkspaceProvider(body.llm_provider)) {
+      if (directWorkspaceProvider(access.llm_provider)) {
         const checked = await checkLlmAccess({
-          provider: body.llm_provider,
-          api_key: body.llm_api_key,
-          ...(body.llm_model ? { model: body.llm_model } : {}),
+          provider: access.llm_provider,
+          api_key: access.llm_api_key,
+          ...(access.llm_model ? { model: access.llm_model } : {}),
         });
         if (!checked.ok) return checked satisfies OnboardingRefusal;
       }
     }
-    const {
-      llm_provider: _provider,
-      llm_api_key: _key,
-      llm_model: _model,
-      llm_preset: _preset,
-      llm_base_url: _baseUrl,
-      ...registration
-    } = body;
     const completed = await completeHostedRegistration(
       proof.identity_id,
-      registration,
+      {
+        display_name: body.display_name,
+        workspace_name: body.workspace_name,
+        timezone: body.timezone,
+      },
       { registration_enabled: registrationEnabled },
       db,
     );
     if (completed.created) await seedWorkspace(completed.tenant.id, db);
-    if (!settled && directWorkspaceProvider(body.llm_provider)) {
+    if (access && !settled && directWorkspaceProvider(access.llm_provider)) {
       try {
         await storeCheckedLlmAccess(db, {
           tenant_id: completed.tenant.id,
           actor_type: "user",
           actor_id: completed.membership.user_id,
           change: {
-            provider: body.llm_provider,
-            model: body.llm_model ?? "",
-            api_key: body.llm_api_key,
+            provider: access.llm_provider,
+            model: access.llm_model ?? "",
+            api_key: access.llm_api_key,
           },
           source: "hosted_registration",
         });
@@ -305,14 +308,14 @@ export async function completeOnboarding(
         } satisfies OnboardingRefusal;
       }
     }
-    if (connection && (!settled || proof.consumed)) {
+    if (access && connection && !settled) {
       try {
         await saveHostedConnection(
           db,
           completed.tenant.id,
           completed.membership.user_id,
           connection,
-          body.llm_model,
+          access.llm_model,
         );
       } catch (error) {
         if (error instanceof AiConnectionKeyRejected)
@@ -349,6 +352,7 @@ export async function completeOnboarding(
       tenant_id: completed.tenant.id,
       user_id: completed.membership.user_id,
       identity_id: completed.identity.id,
+      created: completed.created,
       redirect_to: redirectTo,
     };
   } catch (error) {

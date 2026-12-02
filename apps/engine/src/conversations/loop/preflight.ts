@@ -145,7 +145,7 @@ export async function preflightTurn(
     }
   }
 
-  await reserveBudget(base, estimated, estimatedPromptTokens);
+  if (!route.funded_trial) await reserveBudget(base, estimated, estimatedPromptTokens);
   return {
     messages,
     estimatedPromptTokens,

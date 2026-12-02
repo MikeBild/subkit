@@ -10,6 +10,10 @@ let shardCount = 1;
 let startAfter: string | undefined;
 const workersRaw = process.env.SUBKIT_TEST_WORKERS ?? "1";
 const workers = Number(workersRaw);
+const deadline = process.env.SUBKIT_TEST_FILE_TIMEOUT_MS;
+const deadlineMs = deadline === undefined ? undefined : Number(deadline);
+if (deadlineMs !== undefined && (!Number.isSafeInteger(deadlineMs) || deadlineMs < 1))
+  throw new Error("SUBKIT_TEST_FILE_TIMEOUT_MS must be a positive integer");
 if (!Number.isInteger(workers) || workers < 1 || workers > 4) {
   throw new Error("SUBKIT_TEST_WORKERS must be an integer between 1 and 4");
 }
@@ -148,5 +152,8 @@ for (const [index, file] of orderedTests.entries()) {
     `[isolated-test] ${index + 1}/${orderedTests.length}${shardLabel} ${file}\n`,
   );
   const root = packageRoot(file);
-  await runIsolatedTestFile(path.relative(root, file), { cwd: path.join(repoRoot, root) });
+  await runIsolatedTestFile(path.relative(root, file), {
+    cwd: path.join(repoRoot, root),
+    ...(deadlineMs ? { deadlineMs } : {}),
+  });
 }

@@ -1,6 +1,6 @@
 {
   "name": "subkit",
-  "version": "14.4.0",
+  "version": "14.5.0",
   "private": true,
   "workspaces": [
     "apps/cockpit"
@@ -28,6 +28,7 @@
     "build": "bun scripts/run.ts build",
     "test": "bun scripts/run.ts test",
     "verify": "bun scripts/run.ts verify",
+    "verify:onboarding": "bun scripts/verify-onboarding.ts",
     "quality": "bun scripts/run.ts quality",
     "demo": "bun scripts/run.ts demo",
     "release": "bun scripts/run.ts release",

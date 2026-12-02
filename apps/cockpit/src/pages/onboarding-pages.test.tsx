@@ -63,16 +63,12 @@ describe("welcome", () => {
     expect(html).toContain("Aus deinem Browser erkannt. Geplante Abläufe richten sich danach.");
   });
 
-  test("shows the signed-in identity and only the providers available to that workspace", () => {
+  test("opens the workspace without asking for provider credentials", () => {
     expect(html).toContain("Angemeldet als mira.kessler@example.com");
     expect(html).toContain('data-testid="welcome-sign-out"');
     expect(count(html, /<h1[\s>]/g)).toBe(1);
-    expect(html.indexOf(">Über dich<")).toBeLessThan(html.indexOf(">KI-Zugang wählen<"));
-    expect(count(html, /data-provider-id=/g)).toBe(4);
-    for (const provider of ["anthropic", "openai", "gemini", "other-openai"])
-      expect(html).toContain(`data-provider-id="${provider}"`);
-    expect(html).toContain(">Eigener Modellserver oder Gateway<");
-    expect(html).toContain(">Weitere Anbieter<");
+    expect(html).toContain('data-testid="welcome-submit"');
+    expect(html).not.toContain("data-provider-id=");
     expect(html).not.toMatch(/type="password"/);
   });
 
@@ -94,8 +90,8 @@ describe("welcome", () => {
     expect(en).toContain("Your name");
     expect(en).toContain('value="Mira’s workspace"');
     expect(en).toContain(">About you<");
-    expect(en).toContain(">Choose AI access<");
-    expect(count(en, /data-provider-id=/g)).toBe(4);
+    expect(en).toContain(">Get started<");
+    expect(en).not.toContain("data-provider-id=");
   });
 });
 

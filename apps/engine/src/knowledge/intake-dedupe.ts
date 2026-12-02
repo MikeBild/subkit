@@ -17,6 +17,7 @@ import {
   insertIntakeEvidence,
   intakeRowById,
   intakeRowByRequestId,
+  lockIntakeDuplicateCandidate,
   lockOpenIntakeDuplicate,
   recentOpenIntakeTexts,
 } from "./persistence/intake-dedupe.ts";
@@ -107,6 +108,11 @@ export async function appendToOpenDuplicate(
     request_source?: string | undefined;
   },
 ): Promise<IntakeItemView | null> {
+  await lockIntakeDuplicateCandidate(tx, {
+    tenant_id: p.tenant_id,
+    target: p.target,
+    source_url: p.source_url,
+  });
   const found = await lockOpenIntakeDuplicate(tx, {
     tenant_id: p.tenant_id,
     target: p.target,

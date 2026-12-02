@@ -529,6 +529,9 @@ describe("runtime configuration routes keep their HTTP responses byte for byte",
     record("http.setup.status", await http("GET", "/v1/setup", undefined, null));
     record("http.bootstrap.status", await http("GET", "/v1/bootstrap/status", undefined, null));
     record("http.setup.invalid", await http("POST", "/v1/setup", {}, null));
+  });
+
+  test("completed first-run setup rejects another valid submission", async () => {
     record(
       "http.setup.gone",
       await http(

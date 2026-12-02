@@ -8,6 +8,9 @@ import {
   cockpitPushSubscriptions,
   externalApprovalPolicies,
   hostedTenantUsage,
+  hostedTrialEntitlements,
+  hostedTrialOperatorBudgets,
+  hostedTrialTurnReservations,
   sessions,
   tenantBranding,
   tenantErasureStates,
@@ -19,6 +22,7 @@ import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.t
 import { getTestNow } from "../test-helpers/determinism/clock.ts";
 import { configureHostedPolicyForTests } from "../test-helpers/hosted-policy.ts";
 import { TEST_WORKSPACE_REGISTRATION } from "../test-helpers/workspace-registration.ts";
+import { reserveHostedTrialTurn } from "./persistence/hosted-trial.ts";
 import { runTenantErasureSweep } from "./scheduled/tenant-erasure-runner.ts";
 import { provisionSelfServiceTenant } from "./self-service.ts";
 import { eraseExpiredTenant } from "./tenant-erasure.ts";
@@ -53,6 +57,8 @@ test("erasure schema classifies every product table and orders children before p
   expect(order.indexOf("webhook_held_deliveries")).toBeLessThan(order.indexOf("workflows"));
   expect(order).not.toContain("auth_identities");
   expect(order).not.toContain("hosted_tenant_usage");
+  expect(order).toContain("hosted_trial_entitlements");
+  expect(order).toContain("hosted_trial_turn_reservations");
 });
 
 test("empty lifecycle sweep never initializes object storage", async () => {
@@ -238,6 +244,54 @@ test("expired owned tenant erases online content and objects while retaining own
       ctx.db,
     ),
   ).rejects.toThrow();
+});
+
+test("tenant erasure clears trial entitlements and turns while retaining global cost ceilings", async () => {
+  const { owned, objects } = await fixture("erase-trial-ledger");
+  const reservation = await reserveHostedTrialTurn(ctx.db, {
+    tenant_id: owned.tenant.id,
+    idempotency_key: "erase-trial-turn",
+    max_cost_eur: 0.01,
+  });
+  expect(reservation).toMatchObject({ ok: true, replay: false });
+  const [beforeBudget] = await ctx.db
+    .select({ reserved_eur: hostedTrialOperatorBudgets.reserved_eur })
+    .from(hostedTrialOperatorBudgets)
+    .where(eq(hostedTrialOperatorBudgets.bucket, "total"));
+  expect(beforeBudget?.reserved_eur).toBeGreaterThan(0);
+
+  expect(await eraseExpiredTenant(owned.tenant.id, { queue: queue(), objects }, ctx.db)).toEqual({
+    status: "completed",
+  });
+  expect(
+    await ctx.db
+      .select()
+      .from(hostedTrialTurnReservations)
+      .where(eq(hostedTrialTurnReservations.tenant_id, owned.tenant.id)),
+  ).toHaveLength(0);
+  expect(
+    await ctx.db
+      .select()
+      .from(hostedTrialEntitlements)
+      .where(eq(hostedTrialEntitlements.tenant_id, owned.tenant.id)),
+  ).toHaveLength(0);
+  await expect(
+    provisionSelfServiceTenant(
+      {
+        issuer_url: "https://erase.example.test",
+        subject: "erase-trial-ledger",
+        email: "erase-trial-ledger@example.test",
+        email_verified: true,
+      },
+      TEST_WORKSPACE_REGISTRATION,
+      ctx.db,
+    ),
+  ).rejects.toThrow("tenant_unavailable");
+  const [afterBudget] = await ctx.db
+    .select({ reserved_eur: hostedTrialOperatorBudgets.reserved_eur })
+    .from(hostedTrialOperatorBudgets)
+    .where(eq(hostedTrialOperatorBudgets.bucket, "total"));
+  expect(afterBudget?.reserved_eur).toBe(beforeBudget?.reserved_eur);
 });
 
 test("canceling an active handler cannot erase until its tracked execution actually returns", async () => {

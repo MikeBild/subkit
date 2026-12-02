@@ -34,7 +34,7 @@ The table in “Cockpit as an app” shows how it differs from the installed web
 - A Mac with Apple silicon and macOS 13 or later, or an x64 PC with Windows 10 or 11.
 - For a server: a SubKit server of version @@DESKTOP_MIN_SERVER_VERSION@@ or later. Enter its HTTP or HTTPS address, including its port.
 - An account you can sign in to the Cockpit with in the browser, an invitation link from your invitation email, or a new account for a workspace of your own.
-- For a workspace only on your Mac: no server, but an API key of Anthropic, OpenAI or Google Gemini, or a model server on your Mac.
+- For a workspace only on your Mac: no server. Connect an API key for Anthropic, OpenAI or Google Gemini, or a model server on your Mac later when you need it.
 
 ### Install
 
@@ -56,7 +56,7 @@ On Windows, download [SubKit for Windows](https://github.com/MikeBild/subkit/rel
 On the first start you see “Welcome to SubKit Desktop”. It names four things: see what needs your approval, chat and draft workflows, get tasks done step by step, and “You stay in control”.
 
 - **Get started** leads to “Connect server”.
-- **Create a new workspace** also leads to “Connect server”. When you sign in in the browser, SubKit then asks for your name, the name of the workspace, the time zone and the key of your AI provider. After that you sign the device in as usual. This works with an account that does not belong to a workspace yet, and only when the server allows new workspaces. Otherwise the browser tells you.
+- **Create a new workspace** also leads to “Connect server”. When you sign in in the browser, SubKit then asks for your name, the name of the workspace and the time zone. After that you sign the device in as usual. Set up AI later in **Settings**. This works with an account that does not belong to a workspace yet, and only when the server allows new workspaces. Otherwise the browser tells you.
 - **Use an invitation link** is for an invitation email. Paste the whole link under **Invitation link** and select **Open invitation**. You read, for example, “Anna invited you to the workspace ‘Brennwerk’.” with the address and the validity. **Join and sign in** opens the invitation in your browser, and the app waits for the confirmation. Join in the browser. Right after that, the browser shows “Sign in to SubKit Desktop” (see “Sign in in the browser”, from step 3). After **Sign in** you are signed in to the app, without a second step in the app.
 
 An invitation that has expired or was withdrawn says so. Ask the person who invited you for a new one. An invitation that was already used says so too. Your account already exists, so go back, connect the server and sign in.
@@ -84,13 +84,7 @@ The page in the browser is valid for 10 minutes. After that, start the sign-in a
 
 ### The first start after the sign-in
 
-The app asks up to three questions once:
-
-1. **Workspace.** If you have access to several workspaces, choose one. You can switch later at any time.
-2. **Allow notifications.** **Allow** lets macOS show SubKit’s notifications. A test notification confirms it: “Notifications are on”.
-3. **Diagnostics.** “Should your bug reports include diagnostics?” **Attach diagnostics** adds a cleaned diagnostics report to every bug report you send. Diagnostics stay off unless you choose this.
-
-**Not now** skips a question. You change all three later under **Settings** in the Cockpit.
+If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. Change notifications and diagnostic sharing later in **Settings**; neither blocks your first use.
 
 ### Menu bar, notifications and quiet hours
 
@@ -236,10 +230,9 @@ With **Only on this Mac**, SubKit runs the database and the engine on your Mac, 
 1. In “Connect server”, select **Only on this Mac**.
 2. **Data folder**: keep the suggested folder or choose **Choose another folder…**. The folder has to be on this Mac and must not be synced, for example not in iCloud Drive.
 3. **You**: enter **Your name**.
-4. **AI access**: choose a **Provider** (Anthropic, OpenAI or Google Gemini) and enter its **API key**, or choose **Local model server** and select a server found on your Mac. If it offers several models, select the chat model you want. You can also enter another local server under **Address**. The key is stored encrypted in your local workspace. **Set up later** skips this step; workflows without AI run anyway.
-5. **Setting up**: SubKit starts the database, the engine and the workspace. Then the Cockpit opens.
+4. **Setting up**: SubKit starts the database, the engine and the workspace. Then the Cockpit opens. No provider or API key is required.
 
-When you switch from a local model to OpenAI in Desktop setup, SubKit checks the key directly with OpenAI. Your workspace saves the new connection once the check succeeds. If OpenAI rejects the key, the previous selection stays active.
+Add a provider key or local model server later under **Settings** › **AI assistant**. The key is stored encrypted in the local workspace; workflows without AI run anyway.
 
 The local workspace runs while the app is open and the Mac is awake.
 
@@ -250,8 +243,6 @@ Under **Settings…** › **Local workspace** you find:
 - **Open at login**: starts the local workspace when you log in.
 - **Move to a server**: exports the workspace as a bundle and imports it into your server workspace (see below).
 - **Remove all local data**: stops the engine, moves the data to the Trash and forgets the keys. Workflows, runs and backups on this Mac are gone afterwards.
-
-During setup, SubKit checks whether a model at the supplied address can return a chat response. If the server is offline, the model list is empty, or the chat check fails, the form stays open. At the next sign-in, SubKit checks the saved model again.
 
 A model without tool support can answer chat messages and summarize text in the Cockpit. For actions in chat and workflow design, choose a model with tool support under **Settings** › **AI assistant**.
 

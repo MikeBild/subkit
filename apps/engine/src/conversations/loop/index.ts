@@ -1,7 +1,12 @@
 import { hasToolCall, stepCountIs } from "ai";
 import { withTenantWork } from "../../execution/tenant-work.ts";
-import { localModelTools } from "../../identity/index.ts";
+import {
+  commitHostedTrialTurn,
+  localModelTools,
+  refundHostedTrialTurn,
+} from "../../identity/index.ts";
 import { contextCapFor } from "../../llm/index.ts";
+import { logger } from "../../logging/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
 import { runTurnAttempts } from "./attempts.ts";
@@ -31,6 +36,14 @@ import type {
   TurnStopConditions,
 } from "./types.ts";
 
+async function settleHostedTrialMessageSlot(env: TurnEnv): Promise<void> {
+  if (!env.route.funded_trial) return;
+  const idempotency_key = `${env.p.conversation_id}:${env.currentTurn}:0`;
+  if (env.signals.lastAssistantText.trim())
+    await commitHostedTrialTurn(env.p.db, { tenant_id: env.p.tenant_id, idempotency_key });
+  else await refundHostedTrialTurn(env.p.db, { tenant_id: env.p.tenant_id, idempotency_key });
+}
+
 export {
   _setConverseFirstChunkTimeoutMsForTests,
   CONVERSE_FIRST_CHUNK_TIMEOUT_MS,
@@ -55,9 +68,20 @@ function turnStopConditions(budget: number): TurnStopConditions {
 }
 
 export async function runLoop(p: RunLoopParams): Promise<RunLoopResult> {
-  return withTenantWork(p.tenant_id, () =>
-    withHostedWork(p.db, p.tenant_id, "chat", () => runLoopAdmitted(p)),
-  );
+  try {
+    return await withTenantWork(p.tenant_id, () =>
+      withHostedWork(p.db, p.tenant_id, "chat", () => runLoopAdmitted(p)),
+    );
+  } catch (error) {
+    logger.warn({
+      module: "llm",
+      action: "converse.turn_failed",
+      conversation_id: p.conversation_id,
+      tenant_id: p.tenant_id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
 }
 
 async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
@@ -126,6 +150,7 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
     { require_tools: requiresTools },
   );
   await closeTurnReply(env, state);
+  await settleHostedTrialMessageSlot(env);
   await reviewTurnReply(env, state);
   const outcome = await resolveTurnOutcome(env, state);
   return finalizeTurn(env, state, outcome);

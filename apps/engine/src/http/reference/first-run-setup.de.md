@@ -1,6 +1,6 @@
 ---
 slug: first-run-setup
-summary: Lege nach dem ersten Start Admin-Konto, Arbeitsbereich und KI-Anbieter an.
+summary: Lege nach dem ersten Start Admin-Konto und Arbeitsbereich an.
 section: start
 order: 4
 audience: operator
@@ -9,7 +9,7 @@ audience: operator
 
 Öffne mit `docker compose logs engine` das Startprotokoll. Beim ersten Start steht dort hinter `Open` ein persönlicher Einrichtungslink, der 15 Minuten gültig ist. Wer ihn besitzt, kann den ersten Arbeitsbereich einrichten. Öffne den Link auf dem Rechner, auf dem SubKit läuft, oder über die HTTPS-Adresse deiner Instanz.
 
-Gib den Namen des Arbeitsbereichs, deine Admin-E-Mail und ein Passwort mit mindestens zwölf Zeichen ein. Wähle deinen KI-Anbieter und gib seinen Schlüssel ein. SubKit prüft den Zugang. Wenn der Anbieter den Schlüssel ablehnt, kannst du ihn im selben Einrichtungsversuch korrigieren.
+Gib den Namen des Arbeitsbereichs, deine Admin-E-Mail und ein Passwort mit mindestens zwölf Zeichen ein. Im Arbeitsbereich kannst du das Beispiel mit Testdaten ausführen. Für deinen ersten freien KI-Auftrag verbindest du einen Anbieter unter **Einstellungen → KI-Assistent**.
 
 Mit „Schlüssel sichern“ lädst du den Tresorschlüssel als Datei herunter. Bewahre sie getrennt vom Server an einem geschützten Ort auf. Zusammen mit der Datenbanksicherung ermöglicht sie das Entschlüsseln der gespeicherten Geheimnisse. Nach der Einrichtung bist du im Cockpit angemeldet und kannst die erste Aufgabe ausprobieren.
 
@@ -17,7 +17,7 @@ Mit „Schlüssel sichern“ lädst du den Tresorschlüssel als Datei herunter. 
 
 Die CLI verwendet denselben einmaligen Token und gibt einen API-Schlüssel für das Systemkonto aus.
 
-Gib bei Skripten mit `subkit init --defaults` den Anbieter über `--llm-provider` an. Für ein Gateway kannst du das Protokoll mit `--llm-protocol` setzen. Setze vor dem Beispiel `LLM_API_KEY` in deiner Shell.
+Gib bei Skripten mit `subkit init --defaults` den Anbieter über `--llm-provider` an. Für ein Gateway kannst du das Protokoll mit `--llm-protocol` setzen. Setze vor dem Beispiel `LLM_API_KEY` in deiner Shell. Wenn du zunächst ohne KI starten willst, lässt du die `--llm-*`-Optionen weg.
 
 ```bash
 docker compose exec engine subkit init \

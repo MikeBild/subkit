@@ -4,6 +4,8 @@ import { getConfig } from "../config/loader.ts";
 import type { Executor } from "../db/client.ts";
 import { consumePersistentRateLimits, rateLimitBucketKey } from "../db/rate-limits.ts";
 import { authIdentities, tenants } from "../db/schema/index.ts";
+import { logger } from "../logging/index.ts";
+import { getMetrics, METRIC_NAMES } from "../observability/index.ts";
 import {
   clearIdentityProofCookie,
   consumeIdentityProof,
@@ -28,7 +30,7 @@ const REGISTRATION: IdentityProofKind = {
 };
 
 export const REGISTRATION_WELCOME_PATH = "/cockpit/welcome";
-const REGISTRATION_DEFAULT_DESTINATION = "/cockpit";
+export const REGISTRATION_DEFAULT_DESTINATION = "/cockpit/chat/new";
 
 export const REGISTRATION_REDIRECT_MAX = 2048;
 export const REGISTRATION_PROBE_ATTEMPTS = 5;
@@ -67,6 +69,16 @@ export async function issuePendingRegistration(
   const headers = new Headers({ location: REGISTRATION_WELCOME_PATH, "cache-control": "no-store" });
   headers.append("set-cookie", clearBrowserSessionCookie());
   headers.append("set-cookie", issued.cookie);
+  try {
+    getMetrics().inc(METRIC_NAMES.HOSTED_REGISTRATION_STARTED_TOTAL);
+  } catch (error) {
+    logger.warn({
+      module: "observability",
+      action: "hosted_registration_start_metric_failed",
+      msg: "hosted registration start metric failed; registration continues",
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
   return new Response(null, { status: 302, headers });
 }
 
@@ -138,7 +150,10 @@ export async function finishPendingRegistration(
   db: Executor,
 ): Promise<string> {
   await db.transaction((tx) => consumeIdentityProof(proof, "registration_completed", tx));
-  return proof.context.redirect_to ?? REGISTRATION_DEFAULT_DESTINATION;
+  const destination = proof.context.redirect_to;
+  if (!destination || destination === "/cockpit" || destination === "/cockpit/")
+    return REGISTRATION_DEFAULT_DESTINATION;
+  return destination;
 }
 
 export async function abandonPendingRegistration(

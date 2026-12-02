@@ -2,7 +2,12 @@ import { app } from "electron";
 import { type Locale, t } from "../shared/i18n.ts";
 import { type DesktopSettingsView, desktopUpdateView } from "../shared/ipc.ts";
 import type { OnboardingStep } from "../shared/onboarding.ts";
-import { parseSettings, type Settings, type StoreData } from "../shared/profiles.ts";
+import {
+  notificationsOn,
+  parseSettings,
+  type Settings,
+  type StoreData,
+} from "../shared/profiles.ts";
 import type { UpdateState } from "../shared/updates.ts";
 import { launchesAtLogin, setLaunchAtLogin } from "./login-item.ts";
 import { showNotification } from "./notify.ts";
@@ -38,7 +43,7 @@ export class SettingsFlow {
       launchAtLogin: this.launchAtLogin(),
       launchAtLoginAvailable: app.isPackaged,
       shareDiagnostics: settings.shareDiagnostics,
-      notifications: settings.notifications,
+      notifications: notificationsOn(settings),
       update: desktopUpdateView(this.options.updateState(), app.getVersion(), (key, vars) =>
         t(locale, key, vars),
       ),

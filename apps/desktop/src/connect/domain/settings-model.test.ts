@@ -75,6 +75,8 @@ describe("settings model", () => {
   test("the switches mirror the saved settings", () => {
     const model = settingsFor(main());
     expect(model.launchAtLogin).toBe(true);
+    expect(model.notifications).toBe(true);
+    expect(model.shareDiagnostics).toBe(false);
     expect(model.quietHours).toEqual({ enabled: true, start: "22:00", end: "07:00" });
     expect(model.locale).toBe("system");
   });

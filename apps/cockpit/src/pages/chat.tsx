@@ -61,6 +61,7 @@ import {
   useRunOfConversation,
   waitsForPerson,
 } from "@/features/chat";
+import { SetupSample } from "@/features/setup";
 import { budgetPressure, budgetSummary } from "@/features/usage/model";
 import { LinkedPaymentApproval } from "@/features/vault";
 import { formatDateTime } from "@/lib/i18n";
@@ -569,7 +570,12 @@ export function ChatPage() {
                 failed: conversationFailed,
                 seeded: selection.kind === "new" && Boolean(initialPrompt),
               }) ? (
-                <ChatStart onPick={fillComposer} />
+                <>
+                  <ChatStart onPick={fillComposer} />
+                  {session.permissions.includes("conversation:write") && (
+                    <SetupSample job="tickets" />
+                  )}
+                </>
               ) : null
             }
           />

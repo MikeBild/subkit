@@ -100,11 +100,13 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
     expect(html).not.toContain('type="email"');
   });
 
-  test("the AI step offers a provider key or a local model server", () => {
+  test("the setup phase starts without asking for an AI provider or key", () => {
     const html = render({}, at(2));
-    expect(html).toContain("Provider key");
-    expect(html).toContain("Local model server");
-    expect(html).toContain('type="password"');
+    expect(html).toContain("Database");
+    expect(html).toContain("Engine");
+    expect(html).toContain("Workspace");
+    expect(html).not.toContain("Provider key");
+    expect(html).not.toContain('type="password"');
   });
 
   test("the setting-up step shows the real phases and a remedy for each error", () => {
@@ -170,15 +172,11 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
     expect(render({}, [], "en", "settings")).not.toContain("Local workspace");
   });
 
-  test("the AI step can be skipped and the last step offers opening at login", () => {
-    expect(render({}, at(2), "de")).toContain("Später einrichten");
-    const last = render(
-      { progress: { database: true, engine: true, workspace: true } },
-      at(3),
-      "de",
-    );
-    expect(last).toContain("Bei der Anmeldung öffnen");
-    expect(last).toContain('data-testid="local-open-at-login"');
+  test("the setup phase offers opening at login without a skipped AI step", () => {
+    const html = render({}, at(2), "de");
+    expect(html).toContain("Bei der Anmeldung öffnen");
+    expect(html).toContain('data-testid="local-open-at-login"');
+    expect(html).not.toContain("Später einrichten");
   });
 
   test("a model without tool calls is named in setup and settings", () => {

@@ -50,8 +50,8 @@ interface SetupPayload {
   token: string;
   admin_email: string;
   tenant_name: string;
-  llm_provider: LlmProvider;
-  llm_api_key: string;
+  llm_provider?: LlmProvider;
+  llm_api_key?: string;
   llm_model?: string;
   llm_base_url?: string;
 }
@@ -202,6 +202,7 @@ async function promptForMissing(
               label: entry.label,
               hint: entry.group,
             })),
+            { value: "later", label: "Set up AI later", hint: "Start with the starter example" },
             ...BOOTSTRAP_AI_PROVIDERS.filter(
               (id) => !AI_PROVIDER_PRESETS.some((entry) => entry.id === id),
             ).map((id) => ({
@@ -211,7 +212,7 @@ async function promptForMissing(
                 : bootstrapLabels[id],
             })),
           ],
-          initialValue: "anthropic",
+          initialValue: "later",
         });
         if (typeof selection !== "string") return selection;
         preset = AI_PROVIDER_PRESETS.find((entry) => entry.id === selection);
@@ -237,6 +238,7 @@ async function promptForMissing(
         });
       },
       llm_api_key: async ({ results }) => {
+        if (results.llm_provider === "later") return undefined;
         if (results.llm_provider === "mock") return LOCAL_DEFAULT_LLM_API_KEY;
         if (partial.llm_api_key) return partial.llm_api_key;
         const optional = isProtocol(results.llm_provider) && preset?.requiresKey !== true;
@@ -258,8 +260,7 @@ async function promptForMissing(
   if (
     typeof fields.admin_email !== "string" ||
     typeof fields.tenant_name !== "string" ||
-    typeof fields.llm_provider !== "string" ||
-    typeof fields.llm_api_key !== "string"
+    typeof fields.llm_provider !== "string"
   ) {
     return null;
   }
@@ -268,8 +269,10 @@ async function promptForMissing(
     token: partial.token,
     admin_email: fields.admin_email,
     tenant_name: fields.tenant_name,
-    llm_provider: fields.llm_provider as LlmProvider,
-    llm_api_key: fields.llm_api_key,
+    ...(fields.llm_provider === "later"
+      ? {}
+      : { llm_provider: fields.llm_provider as LlmProvider }),
+    ...(typeof fields.llm_api_key === "string" ? { llm_api_key: fields.llm_api_key } : {}),
     ...(typeof fields.llm_model === "string" && fields.llm_model
       ? { llm_model: fields.llm_model }
       : {}),
@@ -330,7 +333,7 @@ export const initCommand = defineCommand({
     defaults: {
       type: "boolean",
       description:
-        "Never prompt: use the local workspace name and git email when omitted. Choose the LLM provider explicitly.",
+        "Never prompt: use the local workspace name and git email when omitted. Omit the AI options to start without a provider.",
     },
   },
   async run({ args }) {
@@ -407,11 +410,7 @@ export const initCommand = defineCommand({
     if (args.defaults) {
       partial.admin_email ??= gitConfigEmail() ?? LOCAL_DEFAULT_ADMIN_EMAIL;
       partial.tenant_name ??= LOCAL_DEFAULT_TENANT_NAME;
-      if (!partial.llm_provider) {
-        process.stderr.write("subkit init: --defaults requires an explicit --llm-provider\n");
-        process.exit(2);
-      }
-      if (!partial.llm_api_key && !custom) {
+      if (partial.llm_provider && !partial.llm_api_key && !custom) {
         process.stderr.write(
           `subkit init: --defaults needs --llm-api-key when --llm-provider is ${partial.llm_provider}\n`,
         );
@@ -422,8 +421,7 @@ export const initCommand = defineCommand({
     const fullyHeadless =
       partial.admin_email &&
       partial.tenant_name &&
-      partial.llm_provider &&
-      partial.llm_api_key !== undefined &&
+      (!partial.llm_provider || partial.llm_api_key !== undefined) &&
       (!custom || (partial.llm_base_url && partial.llm_model));
 
     const payload = fullyHeadless ? (partial as SetupPayload) : await promptForMissing(partial);

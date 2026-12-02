@@ -34,7 +34,7 @@ Den Unterschied zur installierten Web-App zeigt die Tabelle in „Cockpit als Ap
 - Einen Mac mit Apple-Chip ab macOS 13 oder einen x64-PC mit Windows 10 oder 11.
 - Für einen Server: einen SubKit-Server ab Version @@DESKTOP_MIN_SERVER_VERSION@@. Gib seine HTTP- oder HTTPS-Adresse einschließlich Port ein.
 - Ein Konto, mit dem du dich im Browser am Cockpit anmelden kannst, einen Einladungslink aus deiner Einladungs-Mail oder ein neues Konto für einen eigenen Arbeitsbereich.
-- Für einen Arbeitsbereich nur auf deinem Mac: keinen Server, aber einen API-Schlüssel von Anthropic, OpenAI oder Google Gemini oder einen Modell-Server auf deinem Mac.
+- Für einen Arbeitsbereich nur auf deinem Mac: keinen Server. Einen API-Schlüssel von Anthropic, OpenAI oder Google Gemini oder einen Modell-Server auf deinem Mac verbindest du bei Bedarf später.
 
 ### Installieren
 
@@ -56,7 +56,7 @@ Unter Windows lädst du [SubKit für Windows](https://github.com/MikeBild/subkit
 Beim ersten Start siehst du „Willkommen bei SubKit Desktop“. Dort stehen vier Dinge: sehen, was deine Freigabe braucht, chatten und Workflows entwerfen, Aufgaben Schritt für Schritt erledigen lassen und „Du behältst die Kontrolle“.
 
 - **Loslegen** führt zu „Server verbinden“.
-- **Neuen Arbeitsbereich anlegen** führt ebenfalls zu „Server verbinden“. Bei der Anmeldung im Browser fragt SubKit dann nach deinem Namen, dem Namen des Arbeitsbereichs, der Zeitzone und dem Schlüssel deines KI-Anbieters. Danach meldest du das Gerät wie gewohnt an. Das geht mit einem Konto, das noch zu keinem Arbeitsbereich gehört, und nur, wenn der Server neue Arbeitsbereiche erlaubt. Sonst sagt der Browser es dir.
+- **Neuen Arbeitsbereich anlegen** führt ebenfalls zu „Server verbinden“. Bei der Anmeldung im Browser fragt SubKit dann nach deinem Namen, dem Namen des Arbeitsbereichs und der Zeitzone. Danach meldest du das Gerät wie gewohnt an. Den KI-Zugang richtest du später unter **Einstellungen** ein. Das geht mit einem Konto, das noch zu keinem Arbeitsbereich gehört, und nur, wenn der Server neue Arbeitsbereiche erlaubt. Sonst sagt der Browser es dir.
 - **Einladungslink verwenden** ist für eine Einladungs-Mail. Füg den ganzen Link unter **Einladungslink** ein und wähle **Einladung öffnen**. Du liest zum Beispiel „Anna hat dich in den Arbeitsbereich ‚Brennwerk‘ eingeladen.“ mit Adresse und Gültigkeit. **Beitreten und anmelden** öffnet die Einladung in deinem Browser, und die App wartet auf die Bestätigung. Tritt im Browser bei. Gleich danach zeigt der Browser „Bei SubKit Desktop anmelden“ (siehe „Im Browser anmelden“, ab Schritt 3). Nach **Anmelden** bist du in der App angemeldet, ohne einen zweiten Schritt in der App.
 
 Ist eine Einladung abgelaufen oder zurückgezogen, sagt die App das. Bitte die Person, die dich eingeladen hat, um eine neue. Auch eine schon verwendete Einladung zeigt die App an. Dein Konto gibt es dann schon: Geh zurück, verbinde den Server und melde dich an.
@@ -84,13 +84,7 @@ Die Seite im Browser gilt 10 Minuten. Danach startest du die Anmeldung in der Ap
 
 ### Der erste Start nach der Anmeldung
 
-Die App stellt einmal bis zu drei Fragen:
-
-1. **Arbeitsbereich.** Hast du Zugriff auf mehrere Arbeitsbereiche, wähle einen. Du kannst später jederzeit wechseln.
-2. **Benachrichtigungen erlauben.** **Erlauben** lässt macOS die Benachrichtigungen von SubKit zeigen. Eine Testbenachrichtigung bestätigt es: „Benachrichtigungen sind an“.
-3. **Diagnosedaten.** „Sollen deine Fehlerberichte Diagnosedaten enthalten?“ **Diagnosedaten anhängen** fügt jedem Fehlerbericht, den du sendest, einen bereinigten Diagnosebericht bei. Ohne diese Wahl bleiben Diagnosedaten aus.
-
-**Jetzt nicht** überspringt eine Frage. Alle drei änderst du später unter **Einstellungen** im Cockpit.
+Hast du Zugriff auf mehrere Arbeitsbereiche, wählst du einen. Sonst öffnet sich SubKit direkt. Benachrichtigungen und das Teilen von Diagnosedaten stellst du später unter **Einstellungen** ein; beides hält den ersten Start nicht auf.
 
 ### Menüleiste, Benachrichtigungen und Ruhezeiten
 
@@ -236,10 +230,9 @@ Mit **Nur auf diesem Mac** betreibt SubKit Datenbank und Engine auf deinem Mac, 
 1. Wähle in „Server verbinden“ **Nur auf diesem Mac**.
 2. **Datenordner**: Behalte den vorgeschlagenen Ordner oder wähle **Anderen Ordner wählen …**. Der Ordner muss auf diesem Mac liegen und darf nicht synchronisiert werden, also zum Beispiel nicht in iCloud Drive.
 3. **Du**: Gib **Dein Name** ein.
-4. **KI-Zugang**: Wähle einen **Anbieter** (Anthropic, OpenAI oder Google Gemini) und gib seinen **API-Schlüssel** ein, oder wähle **Lokaler Modell-Server** und wähle einen der gefundenen Server. Hat er mehrere Modelle, wähle das gewünschte Chatmodell. Unter **Adresse** kannst du auch einen anderen lokalen Server eintragen. Der Schlüssel wird verschlüsselt in deinem lokalen Arbeitsbereich gespeichert. **Später einrichten** überspringt den Schritt; Workflows ohne KI laufen trotzdem.
-5. **Einrichten**: SubKit startet Datenbank, Engine und Arbeitsbereich. Dann öffnet sich das Cockpit.
+4. **Einrichten**: SubKit startet Datenbank, Engine und Arbeitsbereich. Dann öffnet sich das Cockpit. Einen Anbieter oder API-Schlüssel brauchst du nicht.
 
-Wenn du in der Desktop-Einrichtung vom lokalen Modell zu OpenAI wechselst, prüft SubKit den Schlüssel direkt bei OpenAI. Sobald die Prüfung gelingt, speichert dein Arbeitsbereich den neuen Zugang. Bei einer Ablehnung bleibt die frühere Auswahl aktiv.
+Einen Anbieter-Schlüssel oder lokalen Modell-Server richtest du später unter **Einstellungen** › **KI-Assistent** ein. Der Schlüssel liegt verschlüsselt im lokalen Arbeitsbereich; Workflows ohne KI laufen trotzdem.
 
 Der lokale Arbeitsbereich läuft, solange die App offen und der Mac wach ist.
 
@@ -250,8 +243,6 @@ Unter **Einstellungen …** › **Lokaler Arbeitsbereich** findest du:
 - **Bei der Anmeldung öffnen**: Startet den lokalen Arbeitsbereich, wenn du dich anmeldest.
 - **Auf einen Server umziehen**: Exportiert den Arbeitsbereich als Bundle und importiert ihn in deinen Server-Arbeitsbereich (siehe unten).
 - **Alle lokalen Daten entfernen**: Stoppt die Engine, legt die Daten in den Papierkorb und vergisst die Schlüssel. Workflows, Runs und Sicherungen auf diesem Mac sind danach weg.
-
-Bei der Einrichtung prüft SubKit, ob ein Modell auf der angegebenen Adresse eine Chatantwort liefert. Ist der Server offline, die Modellliste leer oder die Chatprüfung fehlgeschlagen, bleibt das Formular geöffnet. Bei der nächsten Anmeldung prüft SubKit das gespeicherte Modell erneut.
 
 Mit einem Modell ohne Werkzeugaufrufe kannst du im Cockpit chatten und Texte zusammenfassen. Für Aktionen im Chat und für Workflow-Entwürfe wähle unter **Einstellungen** › **KI-Assistent** ein Modell mit Werkzeugaufrufen.
 

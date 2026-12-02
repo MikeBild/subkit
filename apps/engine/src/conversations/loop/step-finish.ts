@@ -1,4 +1,5 @@
 import type { StepResult, ToolSet } from "ai";
+import { commitHostedTrialTurn } from "../../identity/index.ts";
 import { actorFields, recordUsage } from "../../llm/accounting/index.ts";
 import { costOfConnectionCalls } from "../../llm/index.ts";
 import { runOutputGuard } from "../../llm/output-guard/index.ts";
@@ -150,13 +151,21 @@ export function finishAttemptStep(
   step: StepResult<ToolSet>,
 ) {
   return timePhaseAsync("converse.on_step_finish", async () => {
+    const { p } = env;
     await logStepMemory();
     await recordStepUsage(env, state, attempt, step);
-    const hasText = !!step.text && step.text.length > 0;
+    const hasText = typeof step.text === "string" && step.text.trim().length > 0;
     state.lastStepHadText = hasText;
     const hasPendingChildren =
       env.signals.pendingChildToolCallIds.length > 0 ||
       env.signals.pendingChildElicitationIds.length > 0;
     if (hasText || hasPendingChildren) await persistAssistantStep(env, attempt, step.text, hasText);
+    const messageReservation = attempt.funded_trial ? attempt.trial_reservation_keys[0] : undefined;
+    if (hasText && messageReservation) {
+      await commitHostedTrialTurn(p.db, {
+        tenant_id: p.tenant_id,
+        idempotency_key: messageReservation,
+      });
+    }
   });
 }

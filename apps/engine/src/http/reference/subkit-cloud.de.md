@@ -17,17 +17,17 @@ Du meldest dich im Browser an und arbeitest im Cockpit deines Arbeitsbereichs.
 
 1. Öffne `https://subkit-cloud.mikebild.dev` und wähle **Mit Konto anmelden**.
 2. Wähle beim Anmeldedienst **Konto anlegen**, gib deine E-Mail-Adresse und ein Passwort ein und bestätige deine Adresse mit dem Link aus der E-Mail.
-3. Melde dich mit deinem neuen Konto an.
+3. Nach der Bestätigung führt dich der Link zurück zu SubKit. Melde dich an, um deinen Arbeitsbereich einzurichten.
 4. Gib deinen Namen, einen Namen für deinen Arbeitsbereich und deine Zeitzone an.
-5. Wähle deinen KI-Anbieter, gib deinen API-Schlüssel ein und wähle **Loslegen**.
-6. Bau deinen ersten Workflow mit dem Kapitel „Dein erster Workflow“.
+5. Probiere das Beispiel mit fiktiven Daten aus. Zeigt der Chat ein Testkontingent an, kannst du auch eine eigene Frage stellen.
+6. Verbinde später deinen eigenen KI-Anbieter, wenn du weiterarbeiten möchtest.
 
 Hat dich jemand in einen bestehenden Arbeitsbereich eingeladen? Dann öffne stattdessen den Einladungslink, wie unter „Einem Arbeitsbereich beitreten“ beschrieben.
 
 ### Was du brauchst
 
 - Ein Konto beim Anmeldedienst deines Arbeitsbereichs. Du legst es bei der ersten Anmeldung selbst an.
-- Einen Einladungslink zu einem bestehenden Arbeitsbereich oder einen API-Schlüssel deines KI-Anbieters, um einen eigenen Arbeitsbereich anzulegen.
+- Einen Einladungslink zu einem bestehenden Arbeitsbereich, falls du keinen eigenen anlegen möchtest.
 - Die Adresse `https://subkit-cloud.mikebild.dev`. Die Adresse führt dich direkt ins Cockpit.
 
 ### Zugang erhalten
@@ -53,10 +53,9 @@ Hast du noch kein Konto, legst du es beim Anmeldedienst an. Nach der ersten Anme
 
 1. Öffne `https://subkit-cloud.mikebild.dev` und wähle **Mit Konto anmelden**.
 2. Wähle **Konto anlegen**, gib deinen Namen, deine E-Mail-Adresse und ein Passwort mit mindestens 12 Zeichen ein und wähle **Konto anlegen**.
-3. Öffne den Link aus der E-Mail, um deine Adresse zu bestätigen, und melde dich dann an.
+3. Bestätige deine Adresse über den Link in der E-Mail. Er führt dich zur Anmeldung bei SubKit.
 4. Gib auf der Willkommensseite deinen Namen, einen Namen für deinen Arbeitsbereich und deine Zeitzone an.
-5. Wähle deinen KI-Anbieter und gib deinen API-Schlüssel ein, wie unter „Dein KI-Zugang“ beschrieben.
-6. Wähle **Loslegen**.
+5. Beschreibe im Chat deine erste Aufgabe oder starte das Beispiel mit fiktiven Daten.
 
 ### Anmelden
 
@@ -67,20 +66,20 @@ Hast du noch kein Konto, legst du es beim Anmeldedienst an. Nach der ersten Anme
 Das Cockpit öffnet sich in deinem Arbeitsbereich.
 Deine Sitzung endet nach 8 Stunden Inaktivität, spätestens nach 24 Stunden.
 
-Deinen ersten Workflow baust du mit dem Kapitel „Dein erster Workflow“.
+Nach der ersten Einrichtung öffnet sich der Chat für deine erste Aufgabe.
 
 ### Dein KI-Zugang
 
-SubKit arbeitet mit dem KI-Dienst deiner Wahl. Die Nutzung rechnet der Anbieter direkt mit dir ab.
+SubKit arbeitet mit dem KI-Dienst deiner Wahl. In einem neuen Cloud-Arbeitsbereich kannst du zuerst drei beantwortete Nachrichten innerhalb von sieben Tagen ausprobieren. Danach rechnet dein eigener Anbieter die Nutzung direkt mit dir ab.
 
-Wenn du einen Arbeitsbereich anlegst, wählst du den Anbieter und gibst deinen API-Schlüssel ein:
+Verbinde deinen Anbieter, sobald du nach dem Test weiterarbeiten möchtest:
 
 1. Wähle **Anthropic**, **OpenAI** oder **Google**.
 2. Gib den API-Schlüssel aus deinem Konto bei diesem Anbieter ein.
-3. Wähle die Schaltfläche, die den Arbeitsbereich anlegt.
+3. Wähle **Speichern**.
 
 SubKit prüft den Schlüssel einmal beim Anbieter und speichert ihn verschlüsselt. Er wird nie wieder angezeigt.
-Lehnt der Anbieter den Schlüssel ab, wird nichts angelegt. Prüfe den Schlüssel und sende das Formular noch einmal ab.
+Lehnt der Anbieter den Schlüssel ab, bleibt dein Arbeitsbereich erhalten. Prüfe den Schlüssel und versuche es erneut.
 
 Personen, die du einlädst, geben nie einen Schlüssel ein. Sie arbeiten mit dem Schlüssel des Arbeitsbereichs.
 
@@ -173,10 +172,8 @@ In SubKit Cloud ist die Engine-Adresse `https://subkit-cloud.mikebild.dev`.
 SubKit Cloud nutzt dieselbe Engine wie eine selbst betriebene Installation.
 Einige Einstellungen verwaltet aber der Betreiber, nicht du.
 
-- **Eigener KI-Zugang.** Jeder Arbeitsbereich bringt seinen eigenen KI-Anbieter und API-Schlüssel mit. Siehe „Dein KI-Zugang“.
-  Der Schlüssel ist die einzige Einstellung, die du für deinen Arbeitsbereich änderst; alle Limits legt der Betreiber fest.
-- **Keine KI ohne eigenen Schlüssel.** Ein Arbeitsbereich ohne eigenen API-Schlüssel kann weder den Chat nutzen noch KI-Schritte ausführen.
-  Der KI-Zugang des Betreibers wird für deinen Arbeitsbereich nie verwendet.
+- **Erste drei Nachrichten.** Wenn der Cloud-Testzugang verfügbar ist, erhält dein erster eigener Arbeitsbereich innerhalb von sieben Tagen bis zu drei beantwortete Chatnachrichten. Im Chat siehst du, wie viele noch übrig sind. Danach verbindest du deinen eigenen KI-Anbieter unter **Einstellungen** > **KI-Assistent**.
+- **Eigener KI-Zugang.** Dein eigener Anbieter gilt für deinen Arbeitsbereich und alle weiteren Chatnachrichten sowie KI-Schritte. Der Betreiber legt die weiteren Limits fest.
 - **Die eingebaute Websuche läuft über deinen Schlüssel.** Mit einem Anthropic-Modell kann der Assistent die eingebaute Websuche des Modells nutzen.
   Anthropic rechnet jede Suche mit dir ab. Der Betreiber kann das für alle Arbeitsbereiche abschalten.
 - **Nur öffentliche Adressen.** Connectors erreichen nur Dienste im öffentlichen Internet.
@@ -200,14 +197,14 @@ Erreichst du eines, zeigt SubKit eine Meldung. Die meisten dieser Meldungen ersc
 | "The monthly request allowance is exhausted." | Das Anfragekontingent des Monats ist aufgebraucht. Warte auf den nächsten Monat oder wende dich an den Betreiber. |
 | "The workspace storage allowance for files and saved content is exhausted. Retained content remains charged until physical cleanup succeeds." | Der Speicher ist voll. Lösche Dateien und gespeicherte Inhalte, die du nicht mehr brauchst, oder wende dich an den Betreiber. |
 | "The workspace resource limit is exhausted. Ask the engine operator to review retained resources." | Zu viele Ressourcen. Lösche Workflows oder Connectors, die du nicht mehr brauchst, oder wende dich an den Betreiber. |
-| "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet. Trag unter Einstellungen → KI-Assistent deinen Anbieter und deinen API-Schlüssel ein." (im Chat) | Dein Arbeitsbereich hat keinen eigenen API-Schlüssel. Hinterlege Anbieter und Schlüssel unter **Einstellungen** > **KI-Assistent**. |
+| "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet. Trag unter Einstellungen → KI-Assistent deinen Anbieter und deinen API-Schlüssel ein." (im Chat) | Die drei ersten Nachrichten sind verbraucht oder der Testzeitraum ist vorbei. Hinterlege Anbieter und Schlüssel unter **Einstellungen** > **KI-Assistent**. |
 
 ### Wenn etwas nicht klappt
 
 | Was du siehst | Was du tust |
 | --- | --- |
 | Der Einladungslink oder die Anmeldung funktioniert nicht | Melde dich mit der E-Mail-Adresse an, für die die Einladung gilt. Ist der Link abgelaufen, bitte um einen neuen. Ist er schon benutzt, gibt es dein Konto bereits: Melde dich an. |
-| Du hast dein Passwort vergessen | Der Anmeldedienst schickt dir eine E-Mail, mit der du es zurücksetzt. |
+| Du hast dein Passwort vergessen | Neue Links zum Zurücksetzen oder Bestätigen führen automatisch zu SubKit und starten die Anmeldung. Ältere Links behalten ihr bisheriges Rückkehrverhalten: Kehre zum Browserfenster mit SubKit zurück oder öffne `https://subkit-cloud.mikebild.dev` und wähle **Mit Konto anmelden**. |
 | Du willst ein anderes Konto nutzen | Folge „Konto wechseln“. |
 | Du wirst unerwartet abgemeldet | Deine Sitzung ist nach 8 Stunden Inaktivität oder 24 Stunden abgelaufen. Melde dich erneut an. |
 | `subkit login` oder der MCP-Client kann sich nicht verbinden | Nutze `https://subkit-cloud.mikebild.dev` und `https://subkit-cloud.mikebild.dev/mcp`, ohne `/cockpit`. |

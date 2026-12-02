@@ -9,7 +9,6 @@ import {
 } from "../../shared/ipc.ts";
 import {
   chooseWorkspace,
-  completeStep,
   LOADING_ONBOARDING,
   NO_ONBOARDING,
   startOnboarding,
@@ -295,8 +294,8 @@ describe("connect flow: sign-in", () => {
       serverVersion: "11.2.0",
       device: "MacBook-Anna",
     });
-    expect(stepIndex(screen, "server")).toBe(5);
-    expect(frameFor(screen).dots).toEqual({ visible: true, current: 5, total: 6 });
+    expect(stepIndex(screen, "server")).toBe(3);
+    expect(frameFor(screen).dots).toEqual({ visible: true, current: 3, total: 4 });
   });
 
   test("while the first-run questions load, the sign-in step shows you are signed in", () => {
@@ -312,7 +311,7 @@ describe("connect flow: sign-in", () => {
       signin: { phase: "done", serverVersion: "11.2.0" },
       hint: null,
     });
-    expect(frameFor(screen).dots).toEqual({ visible: true, current: 1, total: 6 });
+    expect(frameFor(screen).dots).toEqual({ visible: true, current: 1, total: 4 });
   });
 
   test("after sign-in the first-run steps come before the device, the dot count stays", () => {
@@ -327,28 +326,19 @@ describe("connect flow: sign-in", () => {
     });
     const screen = screenFor(connectState({ signedIn, onboarding }), INITIAL_FLOW);
     expect(screen).toEqual({ kind: "workspace", workspaces, failed: false });
-    expect(frameFor(screen).dots).toEqual({ visible: true, current: 2, total: 6 });
+    expect(frameFor(screen).dots).toEqual({ visible: true, current: 2, total: 4 });
     const chosen = chooseWorkspace(onboarding, "t1");
-    const notifications = screenFor(connectState({ signedIn, onboarding: chosen }), INITIAL_FLOW);
-    expect(notifications).toEqual({ kind: "consent", topic: "notifications", choice: null });
-    expect(frameFor(notifications).dots.current).toBe(3);
-    const next = completeStep(chosen, "notifications");
-    const flow: FlowUi = { ...INITIAL_FLOW, consent: { notifications: true, diagnostics: false } };
-    const diagnostics = screenFor(connectState({ signedIn, onboarding: next }), flow);
-    expect(diagnostics).toEqual({ kind: "consent", topic: "diagnostics", choice: false });
-    expect(frameFor(diagnostics).dots.current).toBe(4);
-    const finished = completeStep(next, "diagnostics");
-    const device = screenFor(connectState({ signedIn, onboarding: finished }), INITIAL_FLOW);
+    const device = screenFor(connectState({ signedIn, onboarding: chosen }), INITIAL_FLOW);
     expect(device.kind).toBe("signed-in");
-    expect(frameFor(device).dots).toEqual({ visible: true, current: 5, total: 6 });
+    expect(frameFor(device).dots).toEqual({ visible: true, current: 3, total: 4 });
   });
 
-  test("a skipped first-run step keeps the dot count and is passed over", () => {
+  test("a single workspace reaches the device without a prompt", () => {
     const signedIn = { profileId: "p1", origin: profile.serverOrigin, serverVersion: "11.2.0" };
     const onboarding = startOnboarding([], { notificationsAsked: false, diagnosticsAsked: true });
     const screen = screenFor(connectState({ signedIn, onboarding }), INITIAL_FLOW);
-    expect(screen.kind === "consent" && screen.topic).toBe("notifications");
-    expect(frameFor(screen).dots).toEqual({ visible: true, current: 3, total: 6 });
+    expect(screen.kind).toBe("signed-in");
+    expect(frameFor(screen).dots).toEqual({ visible: true, current: 3, total: 4 });
   });
 });
 
@@ -430,7 +420,7 @@ describe("connect flow: notices from the main process", () => {
       },
     });
     expect(frameFor(screen)).toEqual({
-      dots: { visible: false, current: 0, total: 6 },
+      dots: { visible: false, current: 0, total: 4 },
       settingsOpen: false,
     });
   });
@@ -535,14 +525,14 @@ describe("window frame", () => {
     expect(frameFor(screenFor(connectState(), CONNECT)).dots).toEqual({
       visible: true,
       current: 0,
-      total: 6,
+      total: 4,
     });
     expect(frameFor(screenFor(connectState(), INITIAL_FLOW)).dots.visible).toBe(false);
     const signedIn = screenFor(
       connectState({ signedIn: { profileId: "p1", origin: ORIGIN, serverVersion: null } }),
       INITIAL_FLOW,
     );
-    expect(frameFor(signedIn).dots.current).toBe(5);
+    expect(frameFor(signedIn).dots.current).toBe(3);
     const expired = connectState({
       profiles: [profile],
       notice: { kind: "expired", profileId: "p1" },
@@ -552,7 +542,7 @@ describe("window frame", () => {
 
   test("settings mark the toggle as pressed", () => {
     const frame = frameFor(screenFor(connectState({ view: "settings" }), INITIAL_FLOW));
-    expect(frame).toEqual({ dots: { visible: false, current: 0, total: 6 }, settingsOpen: true });
+    expect(frame).toEqual({ dots: { visible: false, current: 0, total: 4 }, settingsOpen: true });
   });
 });
 

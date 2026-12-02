@@ -63,6 +63,8 @@ import sql0042ExternalMcpTasks from "./0042_external_mcp_tasks.sql" with { type:
 import sql0043ExternalMcpEvents from "./0043_external_mcp_events.sql" with { type: "text" };
 import sql0044EnterpriseIdpCredential from "./0044_enterprise_idp_credential.sql" with { type: "text" };
 import sql0045ExternalMcpTaskWait from "./0045_external_mcp_task_wait.sql" with { type: "text" };
+import sql0046HostedTrial from "./0046_hosted_trial.sql" with { type: "text" };
+import sql0047HostedTrialEntitlementMinimization from "./0047_hosted_trial_entitlement_minimization.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -133,6 +135,8 @@ const SQL_BY_TAG: Record<string, string> = {
   "0043_external_mcp_events": sql0043ExternalMcpEvents,
   "0044_enterprise_idp_credential": sql0044EnterpriseIdpCredential,
   "0045_external_mcp_task_wait": sql0045ExternalMcpTaskWait,
+  "0046_hosted_trial": sql0046HostedTrial,
+  "0047_hosted_trial_entitlement_minimization": sql0047HostedTrialEntitlementMinimization,
 };
 
 const journal = journalMeta as unknown as Journal;

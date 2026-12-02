@@ -49,14 +49,14 @@ describe("start-local ↔ the seeded starter workflows", () => {
 });
 
 describe("subkit init --defaults ↔ the engine's setup contract", () => {
-  test("defaults fill local fields but require an explicit provider", () => {
+  test("defaults fill local fields and permit setup before choosing an AI provider", () => {
     expect(initSource).toContain("defaults:");
     for (const field of ["admin_email", "tenant_name"]) {
       expect(initSource).toContain(`partial.${field} ??=`);
     }
     expect(initSource).not.toContain("partial.llm_provider ??=");
     expect(initSource).toContain("--defaults needs --llm-api-key");
-    expect(initSource).toContain("--defaults requires an explicit --llm-provider");
+    expect(initSource).toContain("Omit the AI options to start without a provider.");
   });
 
   test("the engine accepts the explicitly selected demo provider", () => {

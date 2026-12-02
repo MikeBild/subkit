@@ -132,6 +132,9 @@ describe("MetricsRegistry", () => {
     const text = getMetrics().render();
     const parsed = parseExposition(text);
     const requiredCounters = [
+      METRIC_NAMES.HOSTED_REGISTRATION_STARTED_TOTAL,
+      METRIC_NAMES.HOSTED_REGISTRATIONS_TOTAL,
+      METRIC_NAMES.HOSTED_WORKSPACE_FIRST_ASSISTANT_RESULTS_TOTAL,
       METRIC_NAMES.EXECUTION_TOTAL,
       METRIC_NAMES.REQUEST_RETRY_TOTAL,
       METRIC_NAMES.WEBHOOK_DELIVERY_TOTAL,

@@ -89,7 +89,7 @@ import {
   WaitingOnLine,
 } from "@/features/overview";
 import { isExecutionRecord, latestFailedRun, runName } from "@/features/runs";
-import { personalStartSteps } from "@/features/setup";
+import { personalStartSteps, SetupSample } from "@/features/setup";
 import {
   type OperatingFigureId,
   STATS_WINDOWS,
@@ -395,24 +395,26 @@ function StartSteps() {
       reportFailure(t("common.actionFailed"));
     },
   });
+  const steps = personalStartSteps(
+    startSteps(session).map((step) => ({
+      id: step.id,
+      title: t(step.title),
+      line: t(step.line),
+      href: step.href,
+      done: step.done,
+    })),
+    setup,
+    t,
+    (prompt) =>
+      session.permissions.includes("conversation:write") ? chatNewHref({ prompt }) : null,
+  );
   return (
-    <FirstSteps
-      steps={personalStartSteps(
-        startSteps(session).map((step) => ({
-          id: step.id,
-          title: t(step.title),
-          line: t(step.line),
-          href: step.href,
-          done: step.done,
-        })),
-        setup,
-        t,
-        (prompt) =>
-          session.permissions.includes("conversation:write") ? chatNewHref({ prompt }) : null,
-      )}
-      hidden={session.start_steps.hidden}
-      onHide={() => hide.mutate()}
-    />
+    <>
+      <FirstSteps steps={steps} hidden={session.start_steps.hidden} onHide={() => hide.mutate()} />
+      {!session.start_steps.hidden &&
+        steps.some((step) => !step.done) &&
+        session.permissions.includes("conversation:write") && <SetupSample job="tickets" />}
+    </>
   );
 }
 

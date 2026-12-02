@@ -6,6 +6,7 @@ import {
   activeProfile,
   findProfile,
   isSignedIn,
+  notificationsOn,
   signOutProfile,
   upsertProfile,
 } from "../shared/profiles.ts";
@@ -83,7 +84,7 @@ export class FeedFlow {
 
   announce({ notification, target }: StatusNotification): void {
     const { core } = this;
-    if (core.pause.muted() || !core.store.data.settings.notifications) return;
+    if (core.pause.muted() || !notificationsOn(core.store.data.settings)) return;
     showNotification(notification, () =>
       target === "cockpit" ? core.open() : core.showConnect(target),
     );
@@ -136,7 +137,7 @@ export class FeedFlow {
     const { core } = this;
     if (core.store.data.activeProfileId !== profileId) return;
     core.state = model.needsYou(core.state, items.length, vaultApproval(items));
-    const notifications = core.store.data.settings.notifications
+    const notifications = notificationsOn(core.store.data.settings)
       ? toNotifications(notify, core.locale(), summary)
       : [];
     for (const notification of notifications) {

@@ -4,6 +4,9 @@ export const onboardingEn = {
   "timezone.search": "Search time zone …",
   "timezone.none": "No matching time zone found.",
   "standalone.error": "That didn’t work. Try again.",
+  "welcome.trial.remaining": "Trial messages remaining: {count} of {total}, until {end}.",
+  "welcome.trial.connect": "Connect your AI provider to continue. Your message stays open here.",
+  "welcome.trial.ask": "Ask a workspace administrator to connect an AI provider.",
   "welcome.title": "Welcome to SubKit",
   "welcome.lead": "A few details, then you’re ready to go.",
   "welcome.group.you": "About you",
@@ -46,7 +49,7 @@ export const onboardingEn = {
   "welcome.signedIn": "Signed in as {email}",
   "welcome.signOut": "Sign out",
   "welcome.submit": "Get started",
-  "welcome.submitting": "Checking key …",
+  "welcome.submitting": "Opening workspace …",
   "welcome.unavailable": "New workspaces can’t be created right now. Try again later.",
   "welcome.expired.title": "Sign in to continue",
   "welcome.expired.body":
@@ -173,6 +176,10 @@ export const onboardingDe: Record<keyof typeof onboardingEn, string> = {
   "timezone.search": "Zeitzone suchen …",
   "timezone.none": "Keine passende Zeitzone gefunden.",
   "standalone.error": "Das hat nicht geklappt. Versuch es noch einmal.",
+  "welcome.trial.remaining": "Testnachrichten übrig: {count} von {total}, bis {end}.",
+  "welcome.trial.connect":
+    "Verbinde deinen KI-Anbieter, um weiterzumachen. Deine Nachricht bleibt hier geöffnet.",
+  "welcome.trial.ask": "Bitte einen Workspace-Administrator, einen KI-Anbieter zu verbinden.",
   "welcome.title": "Willkommen bei SubKit",
   "welcome.lead": "Ein paar Angaben, dann kannst du loslegen.",
   "welcome.group.you": "Über dich",
@@ -217,7 +224,7 @@ export const onboardingDe: Record<keyof typeof onboardingEn, string> = {
   "welcome.signedIn": "Angemeldet als {email}",
   "welcome.signOut": "Abmelden",
   "welcome.submit": "Loslegen",
-  "welcome.submitting": "Schlüssel wird geprüft …",
+  "welcome.submitting": "Arbeitsbereich wird geöffnet …",
   "welcome.unavailable":
     "Gerade können keine neuen Arbeitsbereiche angelegt werden. Versuch es später noch einmal.",
   "welcome.expired.title": "Melde dich an, um weiterzumachen",

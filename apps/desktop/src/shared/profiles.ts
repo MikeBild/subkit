@@ -109,6 +109,10 @@ function parseProfile(raw: unknown): Profile | null {
   };
 }
 
+export function notificationsOn(settings: Settings): boolean {
+  return settings.notificationsAsked && settings.notifications;
+}
+
 function asked(value: unknown, earlierInstall: boolean): boolean {
   return typeof value === "boolean" ? value : earlierInstall;
 }

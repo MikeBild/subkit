@@ -566,9 +566,7 @@
         "required": [
           "token",
           "admin_email",
-          "tenant_name",
-          "llm_provider",
-          "llm_api_key"
+          "tenant_name"
         ]
       },
       "BrowserSetupRequestBody": {
@@ -4723,80 +4721,111 @@
         ]
       },
       "CompleteRegistrationBody": {
-        "type": "object",
-        "properties": {
-          "display_name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "workspace_name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "timezone": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "description": "IANA time zone, e.g. Europe/Berlin"
-          },
-          "llm_provider": {
-            "anyOf": [
-              {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "display_name": {
                 "type": "string",
-                "enum": [
-                  "anthropic",
-                  "openai",
-                  "gemini",
-                  "openai_compatible",
-                  "anthropic_compatible"
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "workspace_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "timezone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "IANA time zone, e.g. Europe/Berlin"
+              }
+            },
+            "required": [
+              "display_name",
+              "workspace_name",
+              "timezone"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "display_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "workspace_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "timezone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "IANA time zone, e.g. Europe/Berlin"
+              },
+              "llm_provider": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "anthropic",
+                      "openai",
+                      "gemini",
+                      "openai_compatible",
+                      "anthropic_compatible"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "anthropic",
+                      "openai",
+                      "gemini",
+                      "mock"
+                    ],
+                    "description": "Provider whose whole access is one API key. Production engines must explicitly enable test responses to accept `mock`."
+                  }
                 ]
               },
-              {
+              "llm_api_key": {
                 "type": "string",
-                "enum": [
-                  "anthropic",
-                  "openai",
-                  "gemini",
-                  "mock"
-                ],
-                "description": "Provider whose whole access is one API key. Production engines must explicitly enable test responses to accept `mock`."
+                "minLength": 1,
+                "maxLength": 4096,
+                "description": "Provider key of the new workspace. It is checked with one live call, stored encrypted and never returned."
+              },
+              "llm_model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Model identifier; missing uses the provider's default"
+              },
+              "llm_preset": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "description": "Shared provider catalog entry selected during setup."
+              },
+              "llm_base_url": {
+                "type": "string",
+                "maxLength": 2048,
+                "format": "uri",
+                "description": "Public HTTPS base URL for a compatible provider or gateway."
               }
-            ]
-          },
-          "llm_api_key": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096,
-            "description": "Provider key of the new workspace. It is checked with one live call, stored encrypted and never returned."
-          },
-          "llm_model": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Model identifier; missing uses the provider's default"
-          },
-          "llm_preset": {
-            "type": "string",
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "Shared provider catalog entry selected during setup."
-          },
-          "llm_base_url": {
-            "type": "string",
-            "maxLength": 2048,
-            "format": "uri",
-            "description": "Public HTTPS base URL for a compatible provider or gateway."
+            },
+            "required": [
+              "display_name",
+              "workspace_name",
+              "timezone",
+              "llm_provider",
+              "llm_api_key"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "display_name",
-          "workspace_name",
-          "timezone",
-          "llm_provider",
-          "llm_api_key"
-        ],
-        "additionalProperties": false
+        ]
       },
       "UserDetail": {
         "allOf": [
@@ -61040,6 +61069,73 @@
         }
       }
     },
+    "/v1/identity/trial": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Read the limited hosted AI trial available to the current workspace",
+        "responses": {
+          "200": {
+            "description": "Current workspace trial state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "eligible": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "available",
+                        "unavailable",
+                        "not_eligible",
+                        "expired",
+                        "messages_exhausted"
+                      ]
+                    },
+                    "expires_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "messages_remaining": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "message_limit": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "eligible",
+                    "state",
+                    "expires_at",
+                    "messages_remaining",
+                    "message_limit"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/identity/onboarding": {
       "get": {
         "tags": [
@@ -61075,7 +61171,7 @@
           "identity"
         ],
         "summary": "Create the first workspace of a verified identity and sign it in",
-        "description": "Requires the registration cookie and X-Subkit-Onboarding-CSRF from GET /v1/identity/onboarding. The provider key is checked with one live call before anything is created; a refused key or an unreachable provider creates nothing. A repeated submit by the same identity lands in the workspace it already owns, creates nothing and leaves its stored key untouched.",
+        "description": "Requires the registration cookie and X-Subkit-Onboarding-CSRF from GET /v1/identity/onboarding. Omit AI provider fields to create the workspace without connecting a model. Clients supplying provider credentials use the provider validation flow. A repeated submit by the same identity lands in the workspace it already owns, creates nothing and leaves its stored key untouched.",
         "parameters": [
           {
             "schema": {

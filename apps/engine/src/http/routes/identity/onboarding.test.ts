@@ -136,7 +136,7 @@ describe("hosted registration is completed on the welcome page", () => {
 
     const completed = await submit({ "x-subkit-onboarding-csrf": state.csrf_token });
     expect(completed.status).toBe(200);
-    expect(await completed.json()).toEqual({ redirect_to: "/cockpit" });
+    expect(await completed.json()).toEqual({ redirect_to: "/cockpit/chat/new" });
     expect(
       completed.headers
         .getSetCookie()
@@ -334,6 +334,28 @@ describe("a new workspace brings its own AI provider key", () => {
       .from(runtimeSecretVersions)
       .where(like(runtimeSecretVersions.name, "tenants.%"));
   }
+
+  test("a keyless registration can be retried without creating a connection or a second workspace", async () => {
+    const { submit } = await pending("welcome-keyless");
+    const profile = { display_name: "New owner", workspace_name: "Team", timezone: "UTC" };
+    const transport = stubProviderHttp(() => anthropicAnswer());
+    try {
+      expect((await submit({ ...profile, llm_model: "unpaired" })).status).toBe(400);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await submit(profile);
+        expect(response.status).toBe(200);
+        expect(responseCookie(response, "subkit_session")).toBeTruthy();
+      }
+      const identity = await identityOf("welcome-keyless");
+      if (!identity) throw new Error("identity missing");
+      const owned = await ownedTenants(identity.id);
+      expect(owned).toHaveLength(1);
+      expect(workspaceAiAccess({ id: owned[0]!.id, origin: "self_service" }).own_key).toBe(false);
+      expect(transport.calls).toHaveLength(0);
+    } finally {
+      transport.restore();
+    }
+  });
 
   test("required fields are validated before any provider call", async () => {
     const provider = stubProviderHttp(() => anthropicAnswer());

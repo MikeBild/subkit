@@ -10,7 +10,14 @@ import {
 } from "../../../api/operations/identity-onboarding.ts";
 import { LLM_ACCESS_REFUSAL_CODES } from "../../../api/operations/workspace-ai-access.ts";
 import { issueBrowserSession } from "../../../auth/index.ts";
-import { clearPendingRegistrationCookie } from "../../../identity/index.ts";
+import {
+  clearPendingRegistrationCookie,
+  HOSTED_TRIAL_MESSAGE_LIMIT,
+  visibleHostedTrialStatus,
+} from "../../../identity/index.ts";
+import { logger } from "../../../logging/index.ts";
+import { getMetrics, METRIC_NAMES } from "../../../observability/index.ts";
+import { requireAuth } from "../../middleware/auth.ts";
 import type { AppEnv } from "../../openapi.ts";
 
 const refusal = (description: string) => ({
@@ -40,7 +47,7 @@ const completeRoute = createRoute({
   tags: ["identity"],
   summary: "Create the first workspace of a verified identity and sign it in",
   description:
-    "Requires the registration cookie and X-Subkit-Onboarding-CSRF from GET /v1/identity/onboarding. The provider key is checked with one live call before anything is created; a refused key or an unreachable provider creates nothing. A repeated submit by the same identity lands in the workspace it already owns, creates nothing and leaves its stored key untouched.",
+    "Requires the registration cookie and X-Subkit-Onboarding-CSRF from GET /v1/identity/onboarding. Omit AI provider fields to create the workspace without connecting a model. Clients supplying provider credentials use the provider validation flow. A repeated submit by the same identity lands in the workspace it already owns, creates nothing and leaves its stored key untouched.",
   request: {
     headers: z.object({
       "x-subkit-onboarding-csrf": z
@@ -81,10 +88,53 @@ const completeRoute = createRoute({
   },
 });
 
+const trialStatusRoute = createRoute({
+  method: "get",
+  path: "/v1/identity/trial",
+  tags: ["identity"],
+  summary: "Read the limited hosted AI trial available to the current workspace",
+  responses: {
+    200: {
+      description: "Current workspace trial state",
+      content: {
+        "application/json": {
+          schema: z.object({
+            eligible: z.boolean(),
+            state: z.enum([
+              "available",
+              "unavailable",
+              "not_eligible",
+              "expired",
+              "messages_exhausted",
+            ]),
+            expires_at: z.string().datetime().nullable(),
+            messages_remaining: z.number().int().min(0),
+            message_limit: z.number().int().positive(),
+          }),
+        },
+      },
+    },
+    401: refusal("authentication_required"),
+  },
+});
+
 export function registerOnboardingRoutes(
   app: OpenAPIHono<AppEnv>,
   seedWorkspace: SeedWorkspace,
 ): void {
+  app.openapi(trialStatusRoute, async (c) => {
+    const principal = requireAuth(c);
+    const status = await visibleHostedTrialStatus(c.get("db"), principal.tenant_id);
+    c.header("cache-control", "no-store");
+    return c.json(
+      {
+        ...status,
+        expires_at: status.expires_at?.toISOString() ?? null,
+        message_limit: HOSTED_TRIAL_MESSAGE_LIMIT,
+      },
+      200,
+    );
+  });
   app.openapi(readRoute, async (c) => {
     c.header("cache-control", "no-store");
     const pending = await readOnboarding(c.req.raw, c.get("db"));
@@ -105,6 +155,18 @@ export function registerOnboardingRoutes(
         },
         completed.status,
       );
+    if (completed.created) {
+      try {
+        getMetrics().inc(METRIC_NAMES.HOSTED_REGISTRATIONS_TOTAL);
+      } catch (error) {
+        logger.warn({
+          module: "observability",
+          action: "hosted_registration_metric_failed",
+          msg: "hosted registration metric failed; session issuance continues",
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
     const session = await issueBrowserSession({
       db,
       tenantId: completed.tenant_id,

@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "8ce026b6a2eed2201121be5c1c5d081b0a41d390",
+  "source": "ab9ffff44e115e75f5843d480a9668f91f79680a",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2574,18 +2574,25 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Import or export instructions, references, and templates as a portable skill package.",
         "Open the skill editor from SubKit Desktop or create and review drafts from the terminal."
       ]
+    },
+    {
+      "version": "v14.4.0",
+      "notes": [],
+      "highlights": [
+        "Publish reviewed workspace skills to MCP clients. Import a remote skill and its supporting files as a draft for your team to review.",
+        "Follow long-running MCP workflow steps through restarts and cancel them from SubKit. Poll for completion events using a saved cursor.",
+        "Display workflow results as MCP Apps. SubKit Desktop can also display an administrator-approved connector app alongside the tool call that produced its result.",
+        "Connect a terminal MCP client to the engine through stdio and inspect the engine's public server card before signing in.",
+        "The Desktop menu and Cockpit overview now count the same active attention items. Multiple signals for one item appear once, and snoozed items stay in their own list."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.4.0",
-    "notes": [],
-    "highlights": [
-      "Publish reviewed workspace skills to MCP clients. Import a remote skill and its supporting files as a draft for your team to review.",
-      "Follow long-running MCP workflow steps through restarts and cancel them from SubKit. Poll for completion events using a saved cursor.",
-      "Display workflow results as MCP Apps. SubKit Desktop can also display an administrator-approved connector app alongside the tool call that produced its result.",
-      "Connect a terminal MCP client to the engine through stdio and inspect the engine's public server card before signing in.",
-      "The Desktop menu and Cockpit overview now count the same active attention items. Multiple signals for one item appear once, and snoozed items stay in their own list."
-    ]
+    "version": null,
+    "notes": [
+      "open new workspaces before connecting an AI provider"
+    ],
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -2786,6 +2793,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Display workflow results as MCP Apps. SubKit Desktop can also display an administrator-approved connector app alongside the tool call that produced its result.",
       "Connect a terminal MCP client to the engine through stdio and inspect the engine's public server card before signing in.",
       "The Desktop menu and Cockpit overview now count the same active attention items. Multiple signals for one item appear once, and snoozed items stay in their own list."
+    ],
+    "14.5.0": [
+      "Return to SubKit after confirming your email or resetting your password, then continue into your workspace.",
+      "Open a new workspace with your name and time zone. You can connect an AI provider later in Settings.",
+      "Try a sample workflow with fictional tickets and see its result before you connect a service.",
+      "See how many trial messages remain in an eligible Cloud workspace and when the trial ends.",
+      "Open a local workspace on your Mac after choosing a folder and entering your name.",
+      "Resume a saved Web Clipper draft after signing in."
     ]
   }
 };

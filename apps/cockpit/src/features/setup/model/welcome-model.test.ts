@@ -15,8 +15,6 @@ const FILLED: WelcomeValues = {
   name: "Mira",
   workspace: "Albrecht & Partner",
   timezone: "Europe/Berlin",
-  provider: "anthropic",
-  key: "sk-ant-fixture",
 };
 
 const template = (name: string) => translate("de", "welcome.workspaceDefault", { name });
@@ -41,44 +39,20 @@ describe("welcome prefill", () => {
 
 describe("welcome validation", () => {
   test("every field is required and names what is missing", () => {
-    expect(
-      welcomeErrors({ name: " ", workspace: "", timezone: "", provider: "openai", key: "  " }),
-    ).toEqual({
+    expect(welcomeErrors({ name: " ", workspace: "", timezone: "" })).toEqual({
       name: "welcome.nameError",
       workspace: "welcome.workspaceError",
       timezone: "welcome.timezoneError",
-      key: "welcome.ai.keyError",
     });
     expect(welcomeErrors(FILLED)).toEqual({});
     expect(translate("de", "welcome.ai.keyError")).toBe("Gib deinen API-Schlüssel ein.");
   });
 
-  test("the request carries the trimmed values and the chosen provider with its key", () => {
-    expect(
-      welcomeRequest({ ...FILLED, name: " Mira ", provider: "gemini", key: " AIza-1 " }),
-    ).toEqual({
+  test("the request contains only workspace details", () => {
+    expect(welcomeRequest({ ...FILLED, name: " Mira " })).toEqual({
       display_name: "Mira",
-      workspace_name: "Albrecht & Partner",
-      timezone: "Europe/Berlin",
-      llm_provider: "gemini",
-      llm_api_key: "AIza-1",
-    });
-  });
-
-  test("the request keeps the selected catalog entry and public gateway URL together", () => {
-    expect(
-      welcomeRequest({
-        ...FILLED,
-        provider: "openai_compatible",
-        presetId: "other-openai",
-        baseUrl: "https://gateway.example.test/v1 ",
-        model: "chat-example",
-      }),
-    ).toMatchObject({
-      llm_provider: "openai_compatible",
-      llm_preset: "other-openai",
-      llm_base_url: "https://gateway.example.test/v1",
-      llm_model: "chat-example",
+      workspace_name: FILLED.workspace,
+      timezone: FILLED.timezone,
     });
   });
 });

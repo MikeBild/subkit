@@ -3,23 +3,10 @@ import { nameFromEmail } from "@/features/setup/model/display-name";
 import type { TranslationKey } from "@/lib/i18n";
 
 export const NAME_MAX = 120;
-export const KEY_MAX = 4096;
-export type HostedAiProvider =
-  | "anthropic"
-  | "openai"
-  | "gemini"
-  | "openai_compatible"
-  | "anthropic_compatible";
-
 export interface WelcomeValues {
   name: string;
   workspace: string;
   timezone: string;
-  provider: HostedAiProvider;
-  key: string;
-  model?: string;
-  presetId?: string;
-  baseUrl?: string;
 }
 
 export function suggestedName(pending: {
@@ -37,19 +24,15 @@ export function workspaceSuggestion(name: string, template: (name: string) => st
   return firstName ? template(firstName).slice(0, NAME_MAX) : "";
 }
 
-type WelcomeField = "name" | "workspace" | "timezone" | "key";
+type WelcomeField = "name" | "workspace" | "timezone";
 
 export function welcomeErrors(
-  values: Pick<WelcomeValues, "name" | "workspace" | "timezone"> &
-    Partial<Pick<WelcomeValues, "key" | "provider">>,
+  values: WelcomeValues,
 ): Partial<Record<WelcomeField, TranslationKey>> {
   return {
     ...(values.name.trim() ? {} : { name: "welcome.nameError" as const }),
     ...(values.workspace.trim() ? {} : { workspace: "welcome.workspaceError" as const }),
     ...(values.timezone ? {} : { timezone: "welcome.timezoneError" as const }),
-    ...(values.key === undefined || values.key.trim()
-      ? {}
-      : { key: "welcome.ai.keyError" as const }),
   };
 }
 
@@ -58,11 +41,6 @@ export function welcomeRequest(values: WelcomeValues) {
     display_name: values.name.trim(),
     workspace_name: values.workspace.trim(),
     timezone: values.timezone,
-    llm_provider: values.provider,
-    llm_api_key: values.key.trim(),
-    ...(values.presetId ? { llm_preset: values.presetId } : {}),
-    ...(values.baseUrl?.trim() ? { llm_base_url: values.baseUrl.trim() } : {}),
-    ...(values.model?.trim() ? { llm_model: values.model.trim() } : {}),
   };
 }
 

@@ -5,7 +5,7 @@ import { badgeLabel } from "../shared/attention.ts";
 import { dictionary, t } from "../shared/i18n.ts";
 import { COCKPIT_CHANNELS, CONNECT_CHANNELS, type ConnectState } from "../shared/ipc.ts";
 import { platformCapabilities } from "../shared/platform-capabilities.ts";
-import { activeProfile, isSignedIn } from "../shared/profiles.ts";
+import { activeProfile, isSignedIn, notificationsOn } from "../shared/profiles.ts";
 import { deviceLabel } from "../shared/server-contract.ts";
 import { profileSummaries } from "../shared/shell-session.ts";
 import { type ShellStatus, shellStatus } from "../shared/status-model.ts";
@@ -37,7 +37,7 @@ export class ShellPresenter {
         locale: settings.locale,
         launchAtLogin: core.settings.launchAtLogin(),
         quietHours: core.pause.quietHours(),
-        notifications: settings.notifications,
+        notifications: notificationsOn(settings),
         shareDiagnostics: settings.shareDiagnostics,
       },
       login,

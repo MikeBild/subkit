@@ -13,8 +13,10 @@ import {
   normalizeSourceUrl,
   parseInstallConfig,
   persistedCollectionSlug,
+  rememberCaptureResume,
   saveDraft,
   saveSettings,
+  takeCaptureResume,
 } from "./clipper.ts";
 
 function draftStorage(initial: Record<string, unknown> = {}) {
@@ -227,4 +229,15 @@ test("a key entered in this session wins over one left on the device", async () 
   };
   expect((await loadSettings(storage)).apiKey).toBe("sk_new");
   expect(JSON.stringify(storage.local.values)).not.toContain("sk_old");
+});
+
+test("an ephemeral popup draft survives browser sign-in and is consumed once on return", async () => {
+  const storage = { local: draftStorage(), session: draftStorage() };
+  await rememberCaptureResume(storage, "draft_abc-123");
+  expect(storage.local.values).toEqual({});
+  expect(await takeCaptureResume(storage)).toBe("draft_abc-123");
+  expect(await takeCaptureResume(storage)).toBeUndefined();
+  await expect(rememberCaptureResume(storage, "not a draft id")).rejects.toThrow(
+    "Invalid draft id",
+  );
 });

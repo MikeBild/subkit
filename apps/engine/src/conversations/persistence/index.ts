@@ -16,6 +16,7 @@ import { buildFileContentBlocks, type FileContentBlock } from "../../llm/runtime
 import type { ProviderKind } from "../../llm/runtime/model-init.ts";
 import { logger } from "../../logging/index.ts";
 import { scrubString } from "../../logging/scrub-secrets.ts";
+import { recordHostedWorkspaceFirstAssistantResult } from "../../observability/index.ts";
 import {
   recordFileLlmCapDowngrade,
   recordFileLlmInlineBytes,
@@ -170,8 +171,16 @@ export async function appendMessage(
     })
     .returning({ id: conversationMessages.id });
   assertInsertRow(row, "conversation_messages");
-  await touchConversation(db, tenant_id, conversation_id);
+  const [conversation] = await touchConversation(db, tenant_id, conversation_id);
   if (role === "user") await ensureConversationTitle(db, tenant_id, conversation_id, content);
+  if (
+    role === "assistant" &&
+    content &&
+    typeof content === "object" &&
+    typeof (content as { text?: unknown }).text === "string" &&
+    (content as { text: string }).text.trim().length > 0
+  )
+    recordHostedWorkspaceFirstAssistantResult(db, tenant_id, conversation?.surface ?? null);
   return row.id;
 }
 
@@ -179,7 +188,8 @@ const touchConversation = (db: Executor, tenant_id: string, conversation_id: str
   db
     .update(conversations)
     .set({ updated_at: sql`now()` })
-    .where(and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id)));
+    .where(and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id)))
+    .returning({ surface: conversations.surface });
 
 export async function updateMessageContent(
   db: Executor,

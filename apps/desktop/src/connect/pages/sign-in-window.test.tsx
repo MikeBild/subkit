@@ -7,7 +7,7 @@ import {
   type ConnectState,
   LOCAL_UNAVAILABLE,
 } from "../../shared/ipc.ts";
-import { completeStep, NO_ONBOARDING, startOnboarding } from "../../shared/onboarding.ts";
+import { NO_ONBOARDING, startOnboarding } from "../../shared/onboarding.ts";
 import { platformCapabilities } from "../../shared/platform-capabilities.ts";
 import { CLOSED_REPORT } from "../../shared/problem-report.ts";
 import { createMockLocalCapabilities, type SignInStore } from "../adapter/index.ts";
@@ -210,6 +210,10 @@ describe.skipIf(!desktopRunner)("sign-in window page", () => {
     expect(html).toContain("Deine Server");
     expect(html).toContain("work.example.com");
     expect(html).toContain("Ruhezeiten");
+    expect(html).toContain("Benachrichtigungen");
+    expect(html).toContain("Diagnosedaten senden");
+    expect(html).toContain('data-testid="settings-notifications"');
+    expect(html).toContain('data-testid="settings-diagnostics"');
     expect(html).toContain('role="switch"');
   });
   test("the permission setup shows both cards, a restart once granted and a lost permission", () => {
@@ -236,7 +240,7 @@ describe.skipIf(!desktopRunner)("sign-in window page", () => {
     expect(html).toContain("Berechtigung fehlt: Bedienungshilfen");
     expect(html).toMatch(/data-testid="permissions-next"[^>]*disabled/);
     expect(html).toContain('data-testid="permissions-skip"');
-    expect(html).toContain('aria-label="Schritt 1 von 6" aria-hidden="true"');
+    expect(html).toContain('aria-label="Schritt 1 von 4" aria-hidden="true"');
   });
 
   test("settings lead to the local capabilities of this Mac", () => {
@@ -282,37 +286,6 @@ describe("first run after sign-in", () => {
     const html = render(state({ signedIn, onboarding: { ...fresh, failed: true } }, [], "de"));
     expect(html).toContain("Der Wechsel hat nicht geklappt. Versuch es noch einmal.");
     expect(html).toContain("Im aktuellen Arbeitsbereich bleiben");
-  });
-
-  test("notifications offer allow and not now", () => {
-    const onboarding = completeStep({ ...fresh, chosen: "t1" }, "workspace");
-    const html = render(state({ signedIn, onboarding }, [], "de"));
-    expect(html).toContain("Benachrichtigungen erlauben");
-    expect(html).toContain(">Erlauben<");
-    expect(html).toContain(">Jetzt nicht<");
-  });
-
-  test("diagnostics use the same choice as notifications and wait for an answer", () => {
-    const onboarding = completeStep(completeStep(fresh, "workspace"), "notifications");
-    const html = render(state({ signedIn, onboarding }, [], "de"));
-    expect(html).toContain("Diagnosedaten");
-    expect(tagOf(html, "first-run-diagnostics-off")).toContain('aria-checked="false"');
-    expect(tagOf(html, "first-run-diagnostics-on")).toContain('aria-checked="false"');
-    expect(tagOf(html, "first-run-diagnostics-next")).toContain('disabled=""');
-  });
-
-  test("allowed notifications show the pressed choice and open Next", () => {
-    const onboarding = completeStep({ ...fresh, chosen: "t1" }, "workspace");
-    const html = render(
-      state(
-        { signedIn, onboarding },
-        [{ type: "ConsentChosen", topic: "notifications", give: true }],
-        "de",
-      ),
-    );
-    expect(tagOf(html, "first-run-notifications-on")).toContain('aria-checked="true"');
-    expect(tagOf(html, "first-run-notifications-next")).not.toContain('disabled=""');
-    expect(tagOf(html, "first-run-notifications-next")).toContain("first-run-notifications-next");
   });
 
   test("while the workspaces load, the sign-in step says you are signed in", () => {

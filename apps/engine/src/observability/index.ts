@@ -1,5 +1,6 @@
 export * from "./analytics.ts";
 export * from "./error-ring.ts";
+export { recordHostedWorkspaceFirstAssistantResult } from "./hosted-activation.ts";
 export * from "./instrumentation.ts";
 export * from "./log-ring.ts";
 export * from "./metrics.ts";

@@ -86,6 +86,8 @@ The engine address and language stay. Sign in again after reloading if needed.
 2. Select **Sign in with browser** and allow Chrome to access that address.
 3. Sign in to SubKit and allow **SubKit Web Clipper** to read categories and collect content. The sign-in window closes and the Clipper checks the connection.
 
+If you opened settings from an unfinished clip, Chrome may close the popup during sign-in. After a successful sign-in, the Clipper reopens that exact draft; its title, text, note and category remain on your device.
+
 **Sign out** removes the credential from the extension. For browser sign-in, SubKit also revokes the session on the server.
 
 #### Connect with an API key

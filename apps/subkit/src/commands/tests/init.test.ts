@@ -35,6 +35,34 @@ describe("subkit init — citty surface", () => {
 });
 
 describe("runInit — happy path", () => {
+  test("starts a workspace without provider credentials", async () => {
+    let body: Record<string, unknown> | null = null;
+    const result = await runInit({
+      payload: {
+        token: "k".repeat(64),
+        admin_email: "admin@example.test",
+        tenant_name: "Keyless workspace",
+      },
+      engine_url: "http://engine.test",
+      profile: "default",
+      out: () => undefined,
+      err: () => undefined,
+      saveProfileImpl: (() => undefined) as typeof import("../../config.ts").saveProfile,
+      fetchImpl: (async (_url, init) => {
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return Response.json({
+          tenant_id: "11111111-1111-1111-1111-111111111111",
+          user_id: "22222222-2222-2222-2222-222222222222",
+          api_key: "wf_live_test_plaintext",
+          api_key_prefix: "wf_live_test",
+        });
+      }) as typeof fetch,
+    });
+    expect(result.exitCode).toBe(0);
+    expect(body).not.toHaveProperty("llm_provider");
+    expect(body).not.toHaveProperty("llm_api_key");
+  });
+
   test("sends the canonical custom-gateway provider, URL, model and key unchanged", async () => {
     let body: Record<string, unknown> | null = null;
     const result = await runInit({

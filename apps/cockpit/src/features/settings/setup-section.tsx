@@ -206,6 +206,11 @@ export function SetupSectionPanel({
   const a = { saving, saveError, retry, invitation };
   return (
     <div className="flex flex-col gap-4" data-testid="settings-area-setup">
+      <Button asChild size="sm" variant="outline" className="self-start">
+        <a data-testid="settings-setup-open" href={absolute("/?setup=1")}>
+          {t("setup.openSetup")}
+        </a>
+      </Button>
       {a.saveError ? (
         <ErrorNotice
           testId="settings-setup-save-failed"

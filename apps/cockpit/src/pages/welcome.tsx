@@ -1,4 +1,3 @@
-import { AI_PROVIDER_PRESETS } from "@shared/llm-providers.ts";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { ApiError } from "@/api/client";
 import { absolute } from "@/app/links";
@@ -15,9 +14,7 @@ import {
   StandalonePage,
   TimezoneSelect,
 } from "@/components/cockpit/patterns";
-import { AiProviderSetup } from "@/features/ai-access";
 import {
-  type HostedAiProvider,
   NAME_MAX,
   suggestedName,
   useWelcomeLeave,
@@ -113,11 +110,8 @@ export function WelcomeForm({
   const [name, setName] = useState(() => suggestedName(pending));
   const [ownWorkspace, setOwnWorkspace] = useState<string | null>(null);
   const [timezone, setTimezone] = useState(browserTimeZone);
-  const [keyInvalid, setKeyInvalid] = useState(false);
   const [checked, setChecked] = useState(false);
   const [failure, setFailure] = useState<WelcomeFailure | null>(null);
-  const [modelChoices, setModelChoices] = useState<readonly string[] | undefined>();
-  const [manualModel, setManualModel] = useState(false);
   const profile = {
     name,
     workspace:
@@ -132,10 +126,6 @@ export function WelcomeForm({
     onExpired,
     onStale,
     onFailure: setFailure,
-    onModelSelection: ({ models, manual }) => {
-      setModelChoices(models);
-      setManualModel(manual);
-    },
   });
   const leave = useWelcomeLeave((endSessionUrl) =>
     window.location.assign(endSessionUrl ?? signInHref()),
@@ -145,7 +135,22 @@ export function WelcomeForm({
   const timezoneError =
     errors.timezone ?? (place === "timezone" ? ("welcome.timezoneError" as const) : undefined);
   return (
-    <div className="flex flex-col gap-8" data-testid="welcome-form">
+    <form
+      className="flex flex-col gap-8"
+      data-testid="welcome-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy) return;
+        setChecked(true);
+        setFailure(null);
+        const invalid = Object.keys(welcomeErrors(profile))[0];
+        if (invalid) {
+          document.getElementById(`${id}-${invalid}`)?.focus();
+          return;
+        }
+        submit.mutate(profile);
+      }}
+    >
       <WelcomeGroup title={t("welcome.group.you")} testId="welcome-group-you">
         <Field data-invalid={errors.name ? true : undefined}>
           <FieldLabel htmlFor={`${id}-name`}>{t("welcome.name")}</FieldLabel>
@@ -214,47 +219,18 @@ export function WelcomeForm({
           )}
         </Field>
       </WelcomeGroup>
-      <AiProviderSetup
-        allowedPresetIds={AI_PROVIDER_PRESETS.filter((preset) => preset.group !== "local").map(
-          (preset) => preset.id,
-        )}
-        allowedProtocols={["openai_compatible", "anthropic_compatible"]}
-        requireApiKey
-        modelRequired
-        modelChoices={modelChoices}
-        forceModel={manualModel || modelChoices?.length !== undefined}
-        busy={busy}
-        error={
-          keyInvalid
-            ? t("welcome.ai.keyError")
-            : failure && place !== "timezone"
-              ? t(welcomeFailureKey(failure))
-              : null
-        }
-        submitLabel={t(busy ? "welcome.submitting" : "welcome.submit")}
-        onSubmit={async (selection) => {
-          setChecked(true);
-          setFailure(null);
-          const values = {
-            ...profile,
-            provider: selection.provider as HostedAiProvider,
-            key: selection.apiKey,
-            model: selection.model,
-            presetId: selection.presetId,
-            baseUrl: selection.baseUrl,
-          };
-          const invalid = welcomeErrors(values);
-          setKeyInvalid(Boolean(invalid.key));
-          if (Object.keys(invalid).length) {
-            const field = Object.keys(invalid)[0];
-            document
-              .getElementById(field === "key" ? "ai-provider-api-key" : `${id}-${field}`)
-              ?.focus();
-            return;
-          }
-          submit.mutate(values);
-        }}
-      />
+      {failure && place !== "timezone" && (
+        <FieldError role="alert">{t(welcomeFailureKey(failure))}</FieldError>
+      )}
+      <Button
+        className="w-full sm:w-auto sm:self-start"
+        pending={submit.isPending}
+        disabled={busy}
+        data-testid="welcome-submit"
+        type="submit"
+      >
+        {t(submit.isPending ? "welcome.submitting" : "welcome.submit")}
+      </Button>
       <div className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground" data-testid="welcome-identity">
           {t("welcome.signedIn", { email: pending.email })}
@@ -270,7 +246,7 @@ export function WelcomeForm({
           </button>
         </p>
       </div>
-    </div>
+    </form>
   );
 }
 

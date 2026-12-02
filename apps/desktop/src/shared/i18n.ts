@@ -758,6 +758,8 @@ const MESSAGES = {
     de: "Beim Anmelden am Computer starten",
     en: "Launch when you log in to your computer",
   },
+  "settings.notifications": { de: "Benachrichtigungen", en: "Notifications" },
+  "settings.diagnostics": { de: "Diagnosedaten senden", en: "Send diagnostics" },
   "settings.quiet": { de: "Ruhezeiten", en: "Quiet hours" },
   "settings.quiet.hint": {
     de: "In den Ruhezeiten zählt SubKit weiter, zeigt aber keine Benachrichtigungen.",

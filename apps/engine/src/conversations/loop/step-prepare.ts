@@ -1,8 +1,11 @@
 import type { LanguageModel, ModelMessage, StepResult, ToolSet } from "ai";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
 import { conversations } from "../../db/schema/index.ts";
-import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/runtime/step-router.ts";
+import { hostedTrialModelConfig, reserveHostedTrialTurn } from "../../identity/index.ts";
+import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
+import { zodToJsonSchema7 } from "../../mcp/json-schema.ts";
 import { readMemoryUsage, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
 import { hasPersistedWorkflow, toMegabytes } from "../core/loop.ts";
 import { elideWithinTurnToolOutputs } from "../tool-output-elision.ts";
@@ -25,6 +28,46 @@ export interface StepPreparation {
   steps: ReadonlyArray<StepResult<ToolSet>>;
   messages: ModelMessage[];
   model: LanguageModel;
+}
+
+function fundedRequestUpperBound(
+  instructions: unknown,
+  messages: unknown,
+  tools: ToolSet | undefined,
+  schemaSources: Record<string, { inputSchema?: unknown; description?: string }>,
+): number {
+  const renderedTools = Object.entries(tools ?? {}).map(([name, tool]) => {
+    const source = schemaSources[name];
+    const schema = source?.inputSchema ?? (tool as { inputSchema?: unknown }).inputSchema;
+    if (!schema || typeof schema !== "object")
+      throw new Error(`hosted_trial_unbounded_tool_schema:${name}`);
+    let inputSchema: Record<string, unknown>;
+    try {
+      inputSchema = zodToJsonSchema7(schema as never);
+    } catch {
+      try {
+        const schemaWithJson = schema as { toJSONSchema?: () => Record<string, unknown> };
+        inputSchema = schemaWithJson.toJSONSchema
+          ? schemaWithJson.toJSONSchema()
+          : (z.toJSONSchema(schema as z.ZodType, {
+              target: "draft-07",
+              io: "output",
+              unrepresentable: "any",
+            }) as Record<string, unknown>);
+      } catch {
+        throw new Error(`hosted_trial_unbounded_tool_schema:${name}`);
+      }
+    }
+    return {
+      name,
+      description: source?.description ?? (tool as { description?: string }).description ?? "",
+      inputSchema,
+    };
+  });
+  return Buffer.byteLength(
+    JSON.stringify({ instructions, messages, tools: renderedTools }),
+    "utf8",
+  );
 }
 
 async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt): Promise<string[]> {
@@ -192,8 +235,16 @@ export function prepareAttemptStep(
     );
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};
     if (activeTools !== undefined) result.activeTools = activeTools;
-    if (!decision) return result;
-    if (!env.route.targets && decision.modelId && decision.modelId !== modelId) {
+    if (!decision) {
+      await reserveFundedStep(env, attempt, step, result, activeTools);
+      return result;
+    }
+    if (
+      !attempt.funded_trial &&
+      !env.route.targets &&
+      decision.modelId &&
+      decision.modelId !== modelId
+    ) {
       const swapped = await swapStepModel(
         env,
         attempt,
@@ -230,6 +281,45 @@ export function prepareAttemptStep(
         reason: decision.reason,
       });
     }
+    await reserveFundedStep(env, attempt, step, result, activeTools);
     return result;
   });
+}
+
+async function reserveFundedStep(
+  env: TurnEnv,
+  attempt: Attempt,
+  step: StepPreparation,
+  result: Record<string, unknown>,
+  activeTools: string[] | undefined,
+): Promise<void> {
+  if (!attempt.funded_trial) return;
+  const trial = hostedTrialModelConfig();
+  if (!trial) throw new Error("hosted trial route was disabled during a turn");
+  const selected = activeTools
+    ? Object.fromEntries(
+        activeTools.flatMap((name) => {
+          const tool = attempt.turnTools[name];
+          return tool ? [[name, tool]] : [];
+        }),
+      )
+    : attempt.turnTools;
+  const inputUpperBound = fundedRequestUpperBound(
+    result.instructions ?? attempt.systemMessages,
+    result.messages ?? step.messages,
+    selected,
+    attempt.toolsByName,
+  );
+  if (inputUpperBound > trial.max_input_tokens)
+    throw new Error("hosted_trial_prompt_exceeds_the_configured_input_limit");
+  const idempotency_key = `${env.p.conversation_id}:${env.currentTurn}:${step.stepNumber}`;
+  const reserved = await reserveHostedTrialTurn(env.p.db, {
+    tenant_id: env.p.tenant_id,
+    idempotency_key,
+    max_cost_eur: trial.max_cost_eur,
+    consumes_message: step.stepNumber === 0,
+  });
+  if (!reserved.ok) throw new Error(`hosted_trial_${reserved.code}`);
+  if (reserved.replay) throw new Error("hosted_trial_replay_requires_the_persisted_response");
+  attempt.trial_reservation_keys.push(idempotency_key);
 }

@@ -6,6 +6,7 @@ const apiKeyKey = "apiKey";
 const draftKey = "draft";
 const draftsKey = "drafts";
 const draftPrefix = "draft:";
+const resumeCaptureKey = "resumeCaptureDraftId";
 
 export function normalizeEngineUrl(input: string): string {
   const url = new URL(input.trim());
@@ -162,6 +163,19 @@ export async function saveSettings(
   if (next) await storage.session.set({ [apiKeyKey]: next });
   else await storage.session.remove(apiKeyKey);
   await storage.local.set({ [settingsKey]: persisted });
+}
+export async function rememberCaptureResume(
+  storage: SettingsStorage,
+  draftId: string,
+): Promise<void> {
+  if (!/^[a-z0-9_-]{1,128}$/i.test(draftId)) throw new Error("Invalid draft id");
+  await storage.session.set({ [resumeCaptureKey]: draftId });
+}
+
+export async function takeCaptureResume(storage: SettingsStorage): Promise<string | undefined> {
+  const draftId = (await storage.session.get(resumeCaptureKey))[resumeCaptureKey];
+  await storage.session.remove(resumeCaptureKey);
+  return typeof draftId === "string" && /^[a-z0-9_-]{1,128}$/i.test(draftId) ? draftId : undefined;
 }
 
 type DraftStorage = StorageArea;

@@ -1,6 +1,6 @@
 ---
 slug: first-run-setup
-summary: Create the admin account, workspace and AI provider after the first start.
+summary: Create the admin account and workspace after the first start.
 section: start
 order: 4
 audience: operator
@@ -9,7 +9,7 @@ audience: operator
 
 Run `docker compose logs engine` and open the setup link printed after `Open` on first start. Anyone with this link can create the first workspace. It is valid for 15 minutes. Open it on the machine running SubKit or use the HTTPS address of your instance.
 
-Enter the workspace name, your admin email and a password of at least twelve characters. Select your AI provider and enter its key. SubKit checks the connection. If the provider rejects the key, correct it and try again with the same setup link.
+Enter the workspace name, your admin email and a password of at least twelve characters. Run the example with sample data in your workspace. To ask your own AI question, connect a provider under **Settings → AI assistant**.
 
 Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task.
 
@@ -17,7 +17,7 @@ Choose the key backup option to download the vault master key. Store the file so
 
 The CLI uses the same one-time token and issues an API key for the system account.
 
-For scripts that use `subkit init --defaults`, pass the provider explicitly with `--llm-provider` or use `--llm-protocol` for a gateway. Set `LLM_API_KEY` in your shell before running the example.
+For scripts that use `subkit init --defaults`, pass the provider explicitly with `--llm-provider` or use `--llm-protocol` for a gateway. Set `LLM_API_KEY` in your shell before running the example. Leave out the `--llm-*` options to start without AI access.
 
 ```bash
 docker compose exec engine subkit init \

@@ -72,8 +72,8 @@ export const BOOTSTRAP_LLM_PROVIDERS = [
 export const BootstrapSetupPayloadSchema = z.object({
   admin_email: z.string().email().min(3).max(254),
   tenant_name: z.string().min(1).max(120),
-  llm_provider: z.enum(BOOTSTRAP_LLM_PROVIDERS),
-  llm_api_key: z.string().max(4096),
+  llm_provider: z.enum(BOOTSTRAP_LLM_PROVIDERS).optional(),
+  llm_api_key: z.string().max(4096).optional(),
   llm_base_url: AiConnectionBaseUrl.optional(),
   llm_preset_id: z
     .string()
@@ -408,6 +408,38 @@ async function consumeClaimed<T>(
     };
   }
   const payload = parsed.data;
+  const hasProvider = payload.llm_provider !== undefined;
+  const hasKey = payload.llm_api_key !== undefined;
+  if (
+    hasProvider !== hasKey ||
+    (!hasProvider && (payload.llm_base_url || payload.llm_preset_id || payload.llm_model))
+  ) {
+    return {
+      status: "failed",
+      code: "validation_failed",
+      message: hasProvider ? "Supply the API key." : "Choose the AI provider.",
+    };
+  }
+  const pending = await readSetting<PendingBootstrap>(db, BOOTSTRAP_ACTIVATION_KEY);
+  if (payload.llm_provider === undefined) {
+    if (pending) {
+      return {
+        status: "failed",
+        code: "validation_failed",
+        message: "Finish the pending provider setup with its original connection.",
+      };
+    }
+    return db.transaction(async (tx) => {
+      const result = await seedTenantBootstrap(tx, rbacIds, {
+        admin_email: payload.admin_email,
+        tenant_name: payload.tenant_name,
+        tenant_slug: deriveTenantSlug(payload.tenant_name),
+        create_metrics_key: false,
+        defer_admin_key: true,
+      });
+      return finishBootstrap(tx, result, payload, opts, issueCredentials);
+    });
+  }
   const preset = payload.llm_preset_id
     ? AI_PROVIDER_PRESETS.find((candidate) => candidate.id === payload.llm_preset_id)
     : undefined;
@@ -418,7 +450,6 @@ async function consumeClaimed<T>(
       message: "The selected provider does not match the connection protocol.",
     };
 
-  const pending = await readSetting<PendingBootstrap>(db, BOOTSTRAP_ACTIVATION_KEY);
   if (
     pending &&
     (pending.admin_email !== payload.admin_email || pending.tenant_name !== payload.tenant_name)
@@ -467,7 +498,7 @@ async function consumeClaimed<T>(
             name: preset?.label ?? new URL(baseUrl).host,
             kind: protocol,
             base_url: baseUrl,
-            api_key: payload.llm_api_key,
+            api_key: payload.llm_api_key!,
           },
           model,
         );
@@ -739,7 +770,7 @@ async function finishBootstrap<T>(
         metadata: {
           tenant_id: result.tenant_id,
           admin_email: payload.admin_email,
-          llm_provider: payload.llm_provider,
+          ...(payload.llm_provider ? { llm_provider: payload.llm_provider } : {}),
         },
       },
       tx,

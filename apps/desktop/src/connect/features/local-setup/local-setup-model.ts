@@ -116,10 +116,6 @@ export function canContinue(screen: LocalSetupModel, form: SetupForm): boolean {
       return screen.folderRefusal === null && !screen.working;
     case 1:
       return ownerName(form.name) !== null;
-    case 2:
-      return form.aiKind === "provider"
-        ? form.key.trim() !== ""
-        : form.origin.trim() !== "" && form.model !== "";
     default:
       return screen.done && screen.error === null;
   }
@@ -235,6 +231,5 @@ export const PHASE_LABEL: Record<SetupPhase, MessageKey> = {
 export const STEP_LABEL: Record<LocalSetupStep, MessageKey> = {
   folder: "workspace.step.folder",
   you: "workspace.step.you",
-  ai: "workspace.step.ai",
   setting: "workspace.step.setting",
 };

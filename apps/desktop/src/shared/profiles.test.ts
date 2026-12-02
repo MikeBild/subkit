@@ -6,6 +6,7 @@ import {
   emptyStore,
   isPendingProfile,
   isSignedIn,
+  notificationsOn,
   parseStore,
   profileIdFor,
   removeProfile,
@@ -138,6 +139,43 @@ describe("profile store", () => {
       settings: { notificationsAsked: true, diagnosticsAsked: true, shareDiagnostics: true },
     });
     expect(answered.settings).toMatchObject({ shareDiagnostics: true, diagnosticsAsked: true });
+  });
+
+  test("notifications count as on only after someone opted in", () => {
+    const fresh = parseStore({ profiles: [], settings: {} });
+    expect(notificationsOn(fresh.settings)).toBe(false);
+    expect(notificationsOn(emptyStore().settings)).toBe(false);
+
+    const profile = { id: profileIdFor(ORIGIN), serverOrigin: ORIGIN };
+    const migratedOn = parseStore({ profiles: [profile], settings: {} });
+    expect(migratedOn.settings.notificationsAsked).toBe(true);
+    expect(notificationsOn(migratedOn.settings)).toBe(true);
+    const migratedOff = parseStore({ profiles: [profile], settings: { notifications: false } });
+    expect(notificationsOn(migratedOff.settings)).toBe(false);
+
+    const allowed = { ...fresh.settings, notifications: true, notificationsAsked: true };
+    expect(notificationsOn(allowed)).toBe(true);
+    const declined = { ...allowed, notifications: false };
+    expect(notificationsOn(declined)).toBe(false);
+  });
+
+  test("answered consent survives a restart", () => {
+    const answered = parseStore({ profiles: [], settings: {} });
+    answered.settings = {
+      ...answered.settings,
+      notifications: false,
+      notificationsAsked: true,
+      shareDiagnostics: true,
+      diagnosticsAsked: true,
+    };
+    const restarted = parseStore(JSON.parse(JSON.stringify(answered)));
+    expect(restarted.settings).toMatchObject({
+      notifications: false,
+      notificationsAsked: true,
+      shareDiagnostics: true,
+      diagnosticsAsked: true,
+    });
+    expect(notificationsOn(restarted.settings)).toBe(false);
   });
 
   test("starts empty from a missing or broken file", () => {

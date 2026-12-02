@@ -1,6 +1,5 @@
 export { About } from "./about";
 export {
-  type InstanceAiAccess,
   useInstanceSetupComplete,
   useInstanceSetupStatus,
 } from "./hooks/use-instance-setup";
@@ -68,8 +67,6 @@ export {
   zoneLine,
 } from "./model/setup-model";
 export {
-  type HostedAiProvider,
-  KEY_MAX,
   NAME_MAX,
   suggestedName,
   type WelcomeFailure,
@@ -82,6 +79,7 @@ export {
   workspaceSuggestion,
 } from "./model/welcome-model";
 export { SETUP_ICON, SETUP_KEYS, type SetupKey, SetupQuestion } from "./setup-question";
+export { SetupSample } from "./setup-sample";
 export {
   type Invitation,
   usePairOption,

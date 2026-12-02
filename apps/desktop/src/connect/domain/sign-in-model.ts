@@ -92,7 +92,9 @@ export type Command =
   | { type: "OpenInvite" }
   | { type: "JoinInvite" }
   | { type: "ChooseConsent"; give: boolean }
-  | { type: "ConfirmConsent" };
+  | { type: "ConfirmConsent" }
+  | { type: "AnswerNotifications"; allow: boolean }
+  | { type: "AnswerDiagnostics"; share: boolean };
 
 export type Event =
   | { type: "AddressEdited"; address: string }
@@ -321,6 +323,10 @@ export function decide(state: SignInState, command: Command, context: DecideCont
       return goTo(state, "permissions");
     case "ChangeSettings":
       return only({ kind: "updateSettings", patch: command.patch });
+    case "AnswerNotifications":
+      return only({ kind: "answerNotifications", allow: command.allow });
+    case "AnswerDiagnostics":
+      return only({ kind: "answerDiagnostics", share: command.share });
     case "RunUpdateAction":
       return only({ kind: "updateAction" });
     case "ReportProblem": {
@@ -439,7 +445,7 @@ export function decideLocal(state: SignInState, command: LocalCommand): Decision
     case "LocalNext":
       if (local?.step === 0)
         return local.folderRefusal ? NOTHING : stepTo(1, { kind: "localBegin" });
-      return local?.step === 1 ? stepTo(2) : NOTHING;
+      return NOTHING;
     case "LocalBack":
       if (!local || local.starting) return NOTHING;
       if (local.step === 0)
@@ -449,11 +455,11 @@ export function decideLocal(state: SignInState, command: LocalCommand): Decision
         };
       return stepTo(local.step - 1);
     case "LocalFinish":
-      return local?.step === 2
+      return local?.step === 1
         ? stepTo(LAST_SETUP_STEP, { kind: "localFinish", input: command.input })
         : NOTHING;
     case "LocalDiscover":
-      return local?.step === 2 ? only({ kind: "localDiscover" }) : NOTHING;
+      return NOTHING;
     case "LocalRetry":
       return local?.error ? only({ kind: "localBegin" }) : NOTHING;
     case "LocalOpen":
