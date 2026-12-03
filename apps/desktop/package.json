@@ -37,6 +37,12 @@
     "zod": "4.6.7"
   },
   "overrides": {
-    "cross-spawn": "7.1.0"
+    "cross-spawn": "7.1.0",
+    "app-builder-lib": {
+      "minimatch": "11.0.8"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.8"
+    }
   }
 }
