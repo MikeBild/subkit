@@ -270,10 +270,32 @@ async function commandRetestTarget(args: string[]) {
   );
 }
 
+function digestOf(reports: readonly SuiteReport[]) {
+  const count = (outcome: string) => reports.filter((report) => report.outcome === outcome).length;
+  const cases = reports.flatMap((report) => report.cases);
+  return {
+    schema: "journeys-digest.v1",
+    suites: reports.length,
+    passed: count("passed"),
+    regression: count("regression"),
+    blocked: count("blocked"),
+    inconclusive: count("inconclusive"),
+    journeys: cases.length,
+    journeysPassed: cases.filter((row) => row.status === "passed").length,
+    journeysFailed: cases.filter((row) => row.status === "failed").length,
+    issues: [...new Set(cases.flatMap((row) => (row.issue ? [row.issue] : [])))].slice(0, 20),
+  };
+}
+
 async function commandSummary(args: string[]) {
-  const { positionals } = parseArgs({ args, allowPositionals: true });
+  const { positionals, values } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { digest: { type: "string" } },
+  });
   const reports = await readReports(positionals);
   process.stdout.write(summarize(reports, null));
+  if (values.digest) await writeFile(values.digest, `${JSON.stringify(digestOf(reports))}\n`);
   if (reports.some((report) => report.error)) process.exitCode = 1;
 }
 

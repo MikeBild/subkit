@@ -1,4 +1,7 @@
 name: journeys
+run-name: >-
+  journeys ${{ github.event_name == 'issues' && format('retest #{0}', github.event.issue.number)
+  || format('{0} {1} {2}', inputs.mode || 'run', inputs.target || 'main', github.event_name == 'pull_request' && 'smoke' || inputs.trigger || 'manual') }}
 
 on:
   workflow_dispatch:
@@ -283,11 +286,18 @@ jobs:
           pattern: journeys-*
           path: ${{ env.REPORT_DIR }}/reports
       - name: Summarize
+        env:
+          TARGET: ${{ inputs.target || 'main' }}
+          TRIGGER: ${{ needs.prepare.outputs.trigger }}
+          DESKTOP_TARGET: ${{ needs.prepare.outputs.desktop_target }}
         run: |
           set -euo pipefail
           mapfile -t reports < <(find "$REPORT_DIR/reports" -name reports.json)
           (( ${#reports[@]} )) || { echo "No shard wrote a report" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
-          bun qa/runner/cli.ts summary "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
+          bun qa/runner/cli.ts summary --digest "$REPORT_DIR/digest.json" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
+          digest=$(jq -c --arg target "$TARGET" --arg trigger "$TRIGGER" --arg desktop "$DESKTOP_TARGET" --arg sha "$GITHUB_SHA" \
+            '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$REPORT_DIR/digest.json")
+          echo "::notice title=journeys-digest::$digest"
 
   grow:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'grow'
