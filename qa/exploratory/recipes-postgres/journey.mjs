@@ -389,7 +389,7 @@ async function directControls(tenant) {
               assert.equal(artifact.hostname, 'subkit');
               assert.equal(localStore.hostname, '127.0.0.1');
               const content = execFileSync('curl', ['--noproxy', '*', '-fsS', '--max-time', '15',
-                '--aws-sigv4', 'aws:amz:us-east-1:s3', '--user', 'subkit:subkit-object-local-only',
+                '--aws-sigv4', 'aws:amz:us-east-1:s3', '--user', `subkit:${process.env.QA_PG_ARTIFACT_SECRET}`,
                 localStore.origin + '/subkit' + artifact.pathname], { maxBuffer: 4 * 1024 * 1024 });
               row.artifact = { bytes: content.length, actualSha256: createHash('sha256').update(content).digest('hex') };
               assert.equal(row.artifact.actualSha256, row.liveRun.resultSha256);

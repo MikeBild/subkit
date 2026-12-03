@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/compose-object-store-secret.sh"
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -72,6 +73,7 @@ services:
 YAML
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 "${compose[@]}" run --rm --no-deps object-store-init
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 export QA_FIXTURE_A=$(openssl rand -hex 16)
 export QA_FIXTURE_B=$(openssl rand -hex 16)
 node "$root/qa/exploratory/vault-connector-rotation/receiver.mjs" "$runtime/provider-port" "$output/receiver.jsonl" > "$runtime/provider.log" 2>&1 &
@@ -89,7 +91,7 @@ env -i TZ=UTC PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtim
   MASTER_KEY="$(openssl rand -hex 32)" SUBKIT_BOOTSTRAP_KEY="$QA_VAULT_BOOTSTRAP" \
   LLM_PROVIDER=mock \
   OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-  OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+  OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
   "$runtime/engine" > "$runtime/engine.log" 2>&1 &
 engine_pid=$!
 for _ in $(seq 1 50); do

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/compose-object-store-secret.sh"
 # Run only in an ephemeral managed Linux worker after qa/release.py has resolved
 # a signed published release. It makes no public ingress and removes all state.
 set -euo pipefail
@@ -23,7 +24,7 @@ readonly PROJECT="qa-oidc-${GITHUB_RUN_ID:-manual}-${RANDOM}"
 case "${QA_OIDC_ENGINE_MODE:-image}" in image|binary) ;; *) exit 2 ;; esac
 readonly OBJECT_STORE_MODE="${QA_OIDC_OBJECT_STORE:-compose}"
 s3_access=subkit
-s3_secret=subkit-object-local-only
+s3_secret=
 case "$OBJECT_STORE_MODE" in
   compose) ;;
   prestarted-loopback)
@@ -112,6 +113,7 @@ if [[ "$OBJECT_STORE_MODE" == prestarted-loopback ]]; then
 else
   "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
   "${compose[@]}" run --rm --no-deps object-store-init
+  s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 fi
 
 object_env=(

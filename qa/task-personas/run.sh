@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/compose-object-store-secret.sh"
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -87,6 +88,7 @@ services:
 YAML
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 "${compose[@]}" run --rm --no-deps object-store-init
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 cd "$runtime"
 node "$root/qa/task-personas/provider.mjs" "$runtime/provider-port" >provider.private.log 2>&1 &
 provider_pid=$!
@@ -98,7 +100,7 @@ env -i TZ="${QA_TASK_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
   MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=openai OPENAI_BASE_URL="$QA_OPENAI_URL" OPENAI_API_KEY=synthetic-offline \
   OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-  OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+  OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
   "$binary" >engine.private.log 2>&1 &
 pid=$!
 export QA_BASE="http://127.0.0.1:$port"

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/compose-object-store-secret.sh"
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
@@ -102,7 +103,7 @@ PY
 )
 start() {
   local role=$1 port=$2 database=$3 s3=$4 dir="$runtime/$1"
-  local pass key master database_name=subkit bucket=subkit
+  local pass key master s3_secret database_name=subkit bucket=subkit
   mkdir -p "$dir"/{home,config,state}
   pass=$(openssl rand -hex 20)
   key=$(openssl rand -hex 32)
@@ -113,6 +114,7 @@ start() {
     database="$db_a"
     s3="$s3_a"
     pass="$shared_pass"
+    s3_secret="$shared_s3_secret"
     database_name=subkit_target
     bucket=subkit-target
   else
@@ -135,13 +137,15 @@ YAML
   else
     "${service[@]}" run --rm --no-deps object-store-init
   fi
+  s3_secret=$(qa_compose_object_store_secret "${service[@]}")
+  if [[ $shared_substrate == true ]]; then shared_s3_secret="$s3_secret"; fi
   fi
   env -i TZ=UTC PATH="$PATH" HOME="$dir/home" CONFIGURATION_DIRECTORY="$dir/config" STATE_DIRECTORY="$dir/state" \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
     DATABASE_URL="postgres://subkit:$pass@127.0.0.1:$database/$database_name" \
     MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$key" LLM_PROVIDER=mock \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET="$bucket" \
-    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
     "$binary" >"$dir/engine.private.log" 2>&1 &
   children+=("$!")
 }

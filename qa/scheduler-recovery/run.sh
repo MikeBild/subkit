@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/compose-object-store-secret.sh"
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
@@ -70,6 +71,7 @@ services:
 YAML
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 "${compose[@]}" run --rm --no-deps object-store-init
+export QA_OBJECT_STORAGE_SECRET_ACCESS_KEY=$(qa_compose_object_store_secret "${compose[@]}")
 cd "$runtime"
 export QA_BASE="http://127.0.0.1:$port"
 export QA_ENGINE="$binary" QA_MODE="$mode"
