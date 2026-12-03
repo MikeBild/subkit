@@ -25,14 +25,13 @@ import {
 import { translate } from "@/lib/i18n";
 
 describe("the page's frame", () => {
-  test("shows one AI access picker before legacy runtime settings", () => {
+  test("the AI area is one page with the legacy settings only under Advanced", () => {
     const source = readFileSync(resolve(import.meta.dir, "settings.tsx"), "utf8");
     const guided = source.slice(source.indexOf("function GuidedArea"));
-    expect(guided).toContain(
-      "{canManageConnections ? <AiConnectionSetup /> : <AiArea ctx={ctx} />}",
-    );
-    expect(guided).toContain('<details className="group">');
-    expect(guided).toContain('{t("settings.ai.runtime.options")}');
+    expect(guided).toContain("<AiPage");
+    expect(guided).toContain("budget={seesCost ? <SpendSettings /> : undefined}");
+    expect(guided).not.toContain("settings.ai.runtime.options");
+    expect(guided.indexOf("<WorkspaceRoles />")).toBeGreaterThan(guided.indexOf("advanced={"));
   });
 
   test("the filter offers Alle and Geändert", () => {
@@ -434,7 +433,7 @@ describe("the guided settings pages", () => {
     expect(areaNav).not.toContain("overflow-x-auto");
     expect(html).not.toContain('data-testid="settings-all-areas"');
     expect(html).toContain('data-testid="settings-area-nav-expert"');
-    expect(html).toContain(">KI-Assistent<");
+    expect(html).toContain(">KI &amp; Modelle<");
     const ai = render(<AiArea ctx={ctx()} />);
     expect(ai).toMatch(/class="grid gap-3 sm:grid-cols-2" data-testid="settings-ai-providers"/);
   });

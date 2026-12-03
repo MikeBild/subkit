@@ -30,7 +30,7 @@ import { SaveNotesSwitch } from "@/features/notes";
 import type { BrandingDraftHandle, GuidedContext } from "@/features/settings";
 import {
   AiArea,
-  AiConnectionSetup,
+  AiPage,
   AiRoleRoutes,
   AreaList,
   applySettingsPatch,
@@ -737,26 +737,23 @@ function GuidedArea({
   restart: ReactNode;
 }) {
   const session = useSession();
-  const { t } = useI18n();
   if (area === "ai") {
     const canManageConnections =
       session.permissions.includes("settings:write") &&
       session.permissions.includes("identity:write");
+    const seesCost = session.permissions.includes("stats:read");
     return (
-      <div className="grid gap-5">
-        {canManageConnections ? <AiConnectionSetup /> : <AiArea ctx={ctx} />}
-        {canManageConnections ? (
-          <details className="group">
-            <summary className="cursor-pointer text-sm font-medium">
-              {t("settings.ai.runtime.options")}
-            </summary>
-            <div className="mt-5">
-              <AiArea ctx={ctx} showProvider={false} />
-            </div>
-          </details>
-        ) : null}
-        {session.permissions.includes("stats:read") ? <UsageNote /> : null}
-      </div>
+      <AiPage
+        canWrite={canManageConnections}
+        budget={seesCost ? <SpendSettings /> : undefined}
+        priceAction={seesCost ? <UsageNote /> : undefined}
+        advanced={
+          <>
+            <WorkspaceRoles />
+            <AiArea ctx={ctx} showProvider={false} />
+          </>
+        }
+      />
     );
   }
   if (area === "notifications")

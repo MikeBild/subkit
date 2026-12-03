@@ -2,7 +2,7 @@ import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel } from "@ui/atoms/pill";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { StatusStrip } from "@ui/molecules/status-strip";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import type { Setup } from "@/api/setup";
 import { absolute, peopleHref, settingsHref } from "@/app/links";
@@ -25,6 +25,7 @@ import {
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
 import { ApprovalPolicyRow } from "./approval-policy";
+import { AiSetupRow } from "./ui/ai-page";
 
 function ApproverStatus({
   setup,
@@ -145,6 +146,7 @@ export function SetupSection() {
         onSend={invite.send}
         sending={invite.pending}
         policy={<ApprovalPolicyRow />}
+        ai={permissions.includes("settings:read") ? <AiSetupRow /> : undefined}
         offerPair={offerPair}
         open={open}
         onOpen={(k) => {
@@ -176,6 +178,7 @@ export function SetupSectionPanel({
   onSend = () => {},
   sending = false,
   policy,
+  ai,
   offerPair = false,
   open,
   onOpen,
@@ -193,6 +196,7 @@ export function SetupSectionPanel({
   onSend?: (id: string, email: string) => void;
   sending?: boolean;
   policy?: ReactNode;
+  ai?: ReactNode;
   offerPair?: boolean;
   open: SetupKey | null;
   onOpen: (k: SetupKey | null) => void;
@@ -226,69 +230,72 @@ export function SetupSectionPanel({
         />
       ) : null}
       <Panel className="divide-y py-1">
-        {SETUP_KEYS.map((k) => (
-          <div key={k} className="py-3" data-testid={`settings-question-setup-${k}`}>
-            <div className="flex items-center gap-3">
-              <IconTile icon={SETUP_ICON[k]} size="md" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{t(`setup.question.${k}`)}</p>
-                <p className="truncate text-sm" data-testid={`settings-setup-value-${k}`}>
-                  {setupValue(k, s.setup, t)}
-                </p>
-                <p
-                  className="text-xs text-muted-foreground"
-                  data-testid={`settings-setup-effect-${k}`}
-                >
-                  {t("setup.sets", { effect: t(`setup.effect.${k}`) })}
-                </p>
-              </div>
-              {k === "budget" && !canSeeUsage ? null : k === "budget" ? (
-                <Button asChild size="sm" variant="outline">
-                  <a
-                    href={absolute(settingsHref(null, { area: "usage" }))}
-                    data-testid="settings-setup-open-usage"
+        {SETUP_KEYS.map((k, index) => (
+          <Fragment key={k}>
+            {index === 1 ? ai : null}
+            <div className="py-3" data-testid={`settings-question-setup-${k}`}>
+              <div className="flex items-center gap-3">
+                <IconTile icon={SETUP_ICON[k]} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{t(`setup.question.${k}`)}</p>
+                  <p className="truncate text-sm" data-testid={`settings-setup-value-${k}`}>
+                    {setupValue(k, s.setup, t)}
+                  </p>
+                  <p
+                    className="text-xs text-muted-foreground"
+                    data-testid={`settings-setup-effect-${k}`}
                   >
-                    {t("setup.openUsage")}
-                  </a>
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-expanded={open === k}
-                  disabled={a.saving}
-                  aria-label={t("setup.changeItem", { label: t(`setup.label.${k}`) })}
-                  onClick={() => onOpen(open === k ? null : k)}
-                  data-testid={`settings-setup-change-${k}`}
-                >
-                  {t("setup.change")}
-                </Button>
-              )}
-            </div>
-            {open === k && (
-              <div className="mt-3 pl-12">
-                <SetupQuestion
-                  k={k}
-                  value={s.setup}
-                  align="start"
-                  disabled={a.saving}
-                  offerPair={offerPair}
-                  onDone={(v) => onApply(k, v)}
-                />
+                    {t("setup.sets", { effect: t(`setup.effect.${k}`) })}
+                  </p>
+                </div>
+                {k === "budget" && !canSeeUsage ? null : k === "budget" ? (
+                  <Button asChild size="sm" variant="outline">
+                    <a
+                      href={absolute(settingsHref(null, { area: "usage" }))}
+                      data-testid="settings-setup-open-usage"
+                    >
+                      {t("setup.openUsage")}
+                    </a>
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-expanded={open === k}
+                    disabled={a.saving}
+                    aria-label={t("setup.changeItem", { label: t(`setup.label.${k}`) })}
+                    onClick={() => onOpen(open === k ? null : k)}
+                    data-testid={`settings-setup-change-${k}`}
+                  >
+                    {t("setup.change")}
+                  </Button>
+                )}
               </div>
-            )}
-            {k === "approver" && open !== k && (
-              <ApproverStatus
-                setup={s.stored}
-                invitation={a.invitation}
-                canSeePeople={canSeePeople}
-                canInvite={canInvite}
-                onSend={onSend}
-                sending={sending}
-              />
-            )}
-            {k === "approver" && policy}
-          </div>
+              {open === k && (
+                <div className="mt-3 pl-12">
+                  <SetupQuestion
+                    k={k}
+                    value={s.setup}
+                    align="start"
+                    disabled={a.saving}
+                    offerPair={offerPair}
+                    onDone={(v) => onApply(k, v)}
+                  />
+                </div>
+              )}
+              {k === "approver" && open !== k && (
+                <ApproverStatus
+                  setup={s.stored}
+                  invitation={a.invitation}
+                  canSeePeople={canSeePeople}
+                  canInvite={canInvite}
+                  onSend={onSend}
+                  sending={sending}
+                />
+              )}
+              {k === "approver" && policy}
+            </div>
+          </Fragment>
         ))}
       </Panel>
     </div>

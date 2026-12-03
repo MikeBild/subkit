@@ -31,26 +31,25 @@ describe("AI connection setup", () => {
     ).toBeUndefined();
   });
 
-  test("prefills an explicitly selected existing provider connection", () => {
-    expect(
-      existingConnectionInitials([
-        {
-          id: "connection-1",
-          name: "OpenAI",
-          kind: "openai",
-          base_url: "https://gateway.example.test/v1",
-          has_key: true,
-          last_test_result: { model: "chat-model" },
-        },
-      ]),
-    ).toMatchObject({
+  test("prefills an existing provider connection without asking for a model id", () => {
+    const initials = existingConnectionInitials([
+      {
+        id: "connection-1",
+        name: "OpenAI",
+        kind: "openai",
+        base_url: "https://gateway.example.test/v1",
+        has_key: true,
+        last_test_result: { model: "chat-model" },
+      },
+    ]);
+    expect(initials).toMatchObject({
       openai: {
         presetId: "openai",
         baseUrl: "https://gateway.example.test/v1",
-        model: "chat-model",
         hasSavedKey: true,
       },
     });
+    expect(initials.openai?.model).toBeUndefined();
   });
 
   test("does not select an ambiguous or differently named connection for editing", () => {
@@ -98,7 +97,6 @@ describe("AI connection setup", () => {
       presetId: "other-openai",
       label: "Team gateway",
       connectionId: "connection-1",
-      modelReadOnly: true,
     });
   });
 

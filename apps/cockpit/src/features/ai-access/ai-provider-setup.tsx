@@ -454,7 +454,7 @@ function ProviderForm({
         ) : (
           <input name="model" type="hidden" value="" readOnly />
         )}
-        {!showModel ? (
+        {!showModel && preset.group !== "direct" ? (
           <details className="text-sm">
             <summary className="cursor-pointer text-muted-foreground">{copy.advanced}</summary>
             <button

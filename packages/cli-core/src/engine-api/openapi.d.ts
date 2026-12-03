@@ -33172,7 +33172,8 @@ export interface components {
                 recommended: boolean;
                 economical: boolean;
                 capable: boolean;
-                price: components["schemas"]["AiSetupPrice"];
+                /** @description null when no price is known; such calls are not counted toward the budget. */
+                price: components["schemas"]["AiSetupPrice"] | null;
                 /** @description Estimated cost of one typical chat reply (3,000 tokens in, 600 out). */
                 typical_reply_cost: number | null;
             }[];
@@ -33190,19 +33191,18 @@ export interface components {
                 /** @description Roles with their own assignment; all other text work follows the primary model. */
                 role_overrides: ("chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription" | "pilot")[];
             };
-            budget: components["schemas"]["SpendLimit"];
+            /** @description null without stats:read. */
+            budget: components["schemas"]["SpendLimit"] | null;
             /** @enum {string} */
             next_step: "connect" | "choose_model" | "ready";
         };
-        /** @description null when no price is known; such calls are not counted toward the budget. */
         AiSetupPrice: {
             input_per_mtok: number;
             output_per_mtok: number;
             currency: string;
             /** @description catalog, catalog_normalized, override or connection */
             source: string;
-        } | null;
-        /** @description null without stats:read. */
+        };
         SpendLimit: {
             /** @description tokens.currency of the workspace. The budget only applies when it is USD. */
             currency: string;
@@ -33237,7 +33237,7 @@ export interface components {
             limit_chosen: boolean;
             /** @description Whether the caller may raise the limit or continue this month. */
             can_change: boolean;
-        } | null;
+        };
         AiSelectionBody: {
             primary: {
                 /** Format: uuid */

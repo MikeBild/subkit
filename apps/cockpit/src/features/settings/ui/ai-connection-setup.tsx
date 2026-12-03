@@ -7,7 +7,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
-import { SectionHeading } from "@/components/cockpit/patterns";
 import {
   AiProviderSetup,
   type AiProviderSetupInitial,
@@ -51,7 +50,7 @@ export function existingConnectionFor(
   return matching.length === 1 ? matching[0] : undefined;
 }
 
-type ConnectionForForm = ExistingConnection & {
+export type ConnectionForForm = ExistingConnection & {
   base_url: string | null;
   has_key: boolean;
   last_test_result: { model: string } | null;
@@ -75,12 +74,10 @@ export function existingConnectionInitials(
     initials[preset.id] = {
       presetId: preset.id,
       baseUrl: connection.base_url ?? "",
-      model: connection.last_test_result?.model,
       protocol: connection.kind,
       hasSavedKey: connection.has_key,
       connectionId: connection.id,
       label: connection.name,
-      modelReadOnly: true,
     };
   }
   return initials;
@@ -103,12 +100,10 @@ export function existingConnectionInitial(
   return {
     presetId: preset.id,
     baseUrl: connection.base_url ?? "",
-    model: connection.last_test_result?.model,
     protocol: connection.kind,
     hasSavedKey: connection.has_key,
     connectionId: connection.id,
     label: connection.name,
-    modelReadOnly: true,
   };
 }
 
@@ -121,21 +116,24 @@ function modelSelection(error: unknown) {
   return { models, manual: error.details?.manual_model === true };
 }
 
-export function AiConnectionSetup() {
+export function AiConnectionForm({
+  editing,
+  onSaved,
+}: {
+  editing: ConnectionForForm | null;
+  onSaved(): void;
+}) {
   const { t } = useI18n();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [modelChoices, setModelChoices] = useState<readonly string[] | undefined>();
   const [manualModel, setManualModel] = useState(false);
-  const [editing, setEditing] = useState<ConnectionForForm | null>(null);
   const connections = useAiConnections();
 
   async function save(value: AiProviderSetupValue) {
     setBusy(true);
     setError(null);
-    setSaved(false);
     try {
       const existing = await apiCall("get", "/v1/settings/ai/connections", {});
       const matching = value.connectionId
@@ -164,8 +162,9 @@ export function AiConnectionSetup() {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["admin", "settings"] }),
         client.invalidateQueries({ queryKey: ["attention"] }),
+        client.invalidateQueries({ queryKey: ["ai-setup"] }),
       ]);
-      setSaved(true);
+      onSaved();
     } catch (caught) {
       const selection = modelSelection(caught);
       if (selection) {
@@ -180,33 +179,6 @@ export function AiConnectionSetup() {
 
   return (
     <div className="grid gap-3" data-testid="settings-ai-connection-setup">
-      {connections.data?.items.length ? (
-        <section className="grid gap-2" aria-labelledby="settings-ai-existing-connections-title">
-          <SectionHeading
-            id="settings-ai-existing-connections-title"
-            className="text-sm font-medium"
-          >
-            {t("settings.ai.connections.existing")}
-          </SectionHeading>
-          <ul
-            className="overflow-hidden rounded-xl border p-1"
-            data-testid="settings-ai-existing-connections"
-          >
-            {connections.data.items.map((connection) => (
-              <li key={connection.id} className="border-b last:border-b-0">
-                <button
-                  type="button"
-                  className="flex min-h-13 w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-muted"
-                  data-testid={`settings-ai-connection-${connection.id}`}
-                  onClick={() => setEditing(connection)}
-                >
-                  {connection.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       <AiProviderSetup
         key={editing?.id ?? "new"}
         onSubmit={save}
@@ -220,11 +192,6 @@ export function AiConnectionSetup() {
         }
         submitLabel={t("common.save")}
       />
-      {saved ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {t("settings.aiConnectionSaved")}
-        </p>
-      ) : null}
     </div>
   );
 }

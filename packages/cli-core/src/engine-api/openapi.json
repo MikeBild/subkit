@@ -3415,7 +3415,15 @@
                   "type": "boolean"
                 },
                 "price": {
-                  "$ref": "#/components/schemas/AiSetupPrice"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AiSetupPrice"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "null when no price is known; such calls are not counted toward the budget."
                 },
                 "typical_reply_cost": {
                   "type": [
@@ -3513,7 +3521,15 @@
             ]
           },
           "budget": {
-            "$ref": "#/components/schemas/SpendLimit"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpendLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null without stats:read."
           },
           "next_step": {
             "type": "string",
@@ -3533,10 +3549,7 @@
         ]
       },
       "AiSetupPrice": {
-        "type": [
-          "object",
-          "null"
-        ],
+        "type": "object",
         "properties": {
           "input_per_mtok": {
             "type": "number",
@@ -3559,14 +3572,10 @@
           "output_per_mtok",
           "currency",
           "source"
-        ],
-        "description": "null when no price is known; such calls are not counted toward the budget."
+        ]
       },
       "SpendLimit": {
-        "type": [
-          "object",
-          "null"
-        ],
+        "type": "object",
         "properties": {
           "currency": {
             "type": "string",
@@ -3665,8 +3674,7 @@
           "choices",
           "limit_chosen",
           "can_change"
-        ],
-        "description": "null without stats:read."
+        ]
       },
       "AiSelectionBody": {
         "type": "object",

@@ -43,9 +43,9 @@ const Setup = z
           recommended: z.boolean(),
           economical: z.boolean(),
           capable: z.boolean(),
-          price: Price.nullable().describe(
-            "null when no price is known; such calls are not counted toward the budget.",
-          ),
+          price: z
+            .union([Price, z.null()])
+            .describe("null when no price is known; such calls are not counted toward the budget."),
           typical_reply_cost: z
             .number()
             .nonnegative()
@@ -65,7 +65,7 @@ const Setup = z
           "Roles with their own assignment; all other text work follows the primary model.",
         ),
     }),
-    budget: SpendLimitSchema.nullable().describe("null without stats:read."),
+    budget: z.union([SpendLimitSchema, z.null()]).describe("null without stats:read."),
     next_step: z.enum(AI_SETUP_NEXT_STEPS),
   })
   .openapi("AiSetup");
