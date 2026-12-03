@@ -1,0 +1,29 @@
+{
+  "source": "real run on the pinned release v13.3.0 (signed engine_linux_x64), factory job QA-11, 2026-11-27T15:10:52.605Z",
+  "observed": {
+    "cases": [
+      {
+        "id": "remote-web",
+        "address": "http://api.example.com",
+        "message": "Enter an address with https://. A local server such as localhost also works with http://.\n\nNothing was changed.",
+        "step": "service"
+      },
+      {
+        "id": "remote-mcp",
+        "address": "http://mcp.example.com/mcp",
+        "message": "Enter an address with https://. A local server such as localhost also works with http://.\n\nNothing was changed.",
+        "step": "service"
+      },
+      {
+        "id": "local-control",
+        "address": "http://localhost:18732/none",
+        "message": null,
+        "step": "signin"
+      }
+    ],
+    "connectors_after": 1,
+    "stored": [
+      "http://localhost:18732/none"
+    ]
+  }
+}

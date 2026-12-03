@@ -1,0 +1,26 @@
+{
+  "server": {
+    "public_base_url": "http://127.0.0.1:3000",
+    "hosted_rate_limit": {
+      "tenant_per_month": 10000, "peer_per_minute": 500, "principal_per_minute": 250,
+      "tenant_per_minute": 500, "global_per_minute": 1000
+    }
+  },
+  "auth": {
+    "providers": [
+      { "protocol": "api_key", "id": "api-key", "label": "Operator key" },
+      { "protocol": "oidc", "id": "qa-cloud", "label": "QA fixture member", "client_id": "qa-cloud",
+        "issuer_url": "http://127.0.0.1:18931", "signup_policy": "self_service" }
+    ],
+    "hosted": {
+      "enabled": true, "registration_enabled": true,
+      "admission": {
+        "retained_tenants": 10, "tenant_creations_per_minute": 5, "retained_mcp_clients": 10,
+        "mcp_clients_per_peer_per_minute": 5, "mcp_clients_per_minute": 5
+      }
+    }
+  },
+  "queue": { "hosted": { "execution_concurrency": 1, "chat_concurrency": 1, "pending_jobs": 10 } },
+  "storage": { "hosted": { "tenant_bytes": "10000000", "max_file_bytes": "1000000", "retained_rows_per_resource": 1000 } },
+  "egress": { "mode": "strict" }
+}

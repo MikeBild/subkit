@@ -1,0 +1,17 @@
+{
+  "id": "desktop-update-keeps-server-sign-in",
+  "status": "inconclusive",
+  "reason": "browser sign-in: no result",
+  "signin": {
+    "browserBundle": "com.apple.Safari",
+    "status": "inconclusive",
+    "step": "desktop-authorization-form-unavailable",
+    "originIsLoopback": true,
+    "schema_version": 1,
+    "browserAction": "only exact visible fixture button is eligible",
+    "failureWindowCaptured": true,
+    "callbackForged": false,
+    "journey": "desktop-visible-oidc-sign-in",
+    "profilePathRedacted": true
+  }
+}

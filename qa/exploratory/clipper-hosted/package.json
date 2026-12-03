@@ -1,0 +1,9 @@
+{
+  "name": "subkit-qa-clipper-hosted",
+  "private": true,
+  "type": "module",
+  "description": "Pinned browser driver for the hosted Clipper journey; bundles Chromium 156 (Promise message responses need Chromium 148 or later).",
+  "dependencies": {
+    "playwright": "1.64.1"
+  }
+}

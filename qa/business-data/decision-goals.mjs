@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+
+const oraclePath = fileURLToPath(new URL("./decision-oracle.py", import.meta.url));
+function oracle(input) {
+  return JSON.parse(execFileSync("python3", [oraclePath], {
+    input: JSON.stringify(input), encoding: "utf8",
+  }));
+}
+function goal(config) {
+  const proposed = oracle(config.input);
+  return {
+    ...config,
+    expected: JSON.stringify(proposed),
+    ...(config.second && {second: {
+      input: config.second,
+      expected: JSON.stringify(oracle(config.second)),
+    }}),
+    async consumer(proof, _browser, input) {
+      const expected = oracle(input);
+      const actual = JSON.parse(proof.result_markdown);
+      assert.deepEqual(actual, expected);
+      return {
+        oracle: "entries" in input ? "Python Decimal ROUND_HALF_EVEN" : "Python zoneinfo fold and UTC round-trip",
+        expected, actual, delivery: "persisted reader output",
+      };
+    },
+  };
+}
+
+export function decisionGoals() {
+  const entries = ["24.505", "24.515", "-12.345", "-12.355", "0.125"];
+  const settlement = goal({
+    id:"half-even-reconcile-mixed-statement", persona:"Finance statement reconciler",
+    title:"Release only a statement whose posted charges and credit notes reconcile",
+    input:{batch:"ST-214", entries, statement:"24.44"},
+    second:{batch:"ST-215", entries, statement:"24.43"},
+    expression:`const p=input.input;
+const posted=p.entries.map(value=>sk.money.round(value,2,"halfEven"));
+const total=sk.money.round(posted.reduce((sum,value)=>sk.money.add(sum,value),"0"),2,"halfEven");
+const variance=sk.money.round(sk.money.sub(total,p.statement),2,"halfEven");
+return {result_markdown:JSON.stringify({batch:p.batch,posted,total,statement:p.statement,variance,
+decision:sk.money.compare(variance,"0")===0?"release":"investigate"})};`,
+  });
+  assert.equal(oracle(settlement.input).decision, "release");
+  assert.equal(oracle(settlement.second.input).variance, "0.01");
+  const appointmentExpression = `const p=input.input;
+const parsed=sk.date.parse(p.wall,{zone:p.zone,disambiguation:p.choice});
+return {result_markdown:JSON.stringify({reference:p.reference,requested:p.wall,choice:p.choice,
+confirmed:sk.date.convertZone(parsed.instant,p.zone),instant:parsed.instant,
+recipient:sk.date.convertZone(parsed.instant,p.recipientZone)})};`;
+  function appointment(id, title, input) {
+    return goal({id,title,persona:"Appointment planner",
+      input:{...input,choice:"later"}, rejectedInput:input,
+      rejection:"Ambiguous or nonexistent local time", expression:appointmentExpression});
+  }
+  return [settlement,
+    appointment("appointment-select-later-dst-fold", "Resolve the later occurrence of a double-bookable local appointment",
+      {reference:"CALL-FOLD",wall:"2026-11-01T01:30:00",zone:"America/New_York",recipientZone:"America/Phoenix",kind:"fold"}),
+    appointment("appointment-rebook-dst-gap", "Move an appointment out of a nonexistent local hour with explicit approval",
+      {reference:"CALL-GAP",wall:"2026-03-08T02:30:00",zone:"America/Chicago",recipientZone:"America/New_York",kind:"gap"}),
+  ];
+}

@@ -1,0 +1,135 @@
+{
+  "at": "2026-11-27T15:42:53.545Z",
+  "none": {
+    "connector_id": "8140cd0c-a762-4458-a5a2-0a756f4daae3",
+    "auth_type": "none",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 12,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "decisions": [
+      {
+        "path": "/qa/signin/probe",
+        "accepted": true,
+        "authorization": false
+      }
+    ],
+    "authorization_sent": false
+  },
+  "bearer": {
+    "connector_id": "ff271805-7b02-4770-b89b-d455e936bbb2",
+    "auth_type": "bearer",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 9,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "decisions": [
+      {
+        "path": "/qa/signin/probe",
+        "accepted": true
+      }
+    ]
+  },
+  "header": {
+    "connector_id": "f2b92766-cebb-41a3-8a4d-f1076f993f82",
+    "auth_type": "header",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 6,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "decisions": [
+      {
+        "path": "/qa/signin/probe",
+        "accepted": true
+      }
+    ]
+  },
+  "wrong_key": {
+    "connector_id": "5bf3bb44-c6a8-4709-bcfc-96b2f471e734",
+    "auth_type": "header",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": false,
+        "latency_ms": 7,
+        "status": 401,
+        "warning_only": false,
+        "warnings": [],
+        "error_code": "credential_invalid",
+        "body_snippet": "{\"error\":\"unauthorized\"}",
+        "response_headers": {
+          "content-type": "application/json"
+        }
+      }
+    },
+    "decisions": [
+      {
+        "path": "/qa/signin/probe",
+        "accepted": false
+      }
+    ]
+  },
+  "oauth": {
+    "connector_id": "0b5ea80c-d557-4eb1-bfde-90823a1e163d",
+    "authorize_status": 502,
+    "authorize_code": "mcp_authorization_failed",
+    "authorize_message": "could not begin authorization — the external MCP server's authorization-server discovery or dynamic client registration failed",
+    "redirect_uri": null,
+    "redirect_uri_local": false,
+    "pkce": null,
+    "token_requests": 0,
+    "token_grants": [],
+    "callback_status": null,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": false,
+        "latency_ms": 51,
+        "detail": "authorization required",
+        "error_code": "credential_invalid"
+      }
+    },
+    "inspect_status": 502,
+    "inspect_tools": [],
+    "mcp_decisions": [
+      {
+        "path": "/mcp",
+        "accepted": false
+      },
+      {
+        "path": "/mcp",
+        "accepted": false
+      }
+    ],
+    "as_requests": [
+      "GET /.well-known/oauth-authorization-server",
+      "POST /register",
+      "GET /.well-known/oauth-authorization-server",
+      "POST /register"
+    ],
+    "mcp_requests": [
+      "POST /mcp initialize",
+      "GET /.well-known/oauth-protected-resource",
+      "POST /mcp initialize",
+      "GET /.well-known/oauth-protected-resource"
+    ]
+  }
+}

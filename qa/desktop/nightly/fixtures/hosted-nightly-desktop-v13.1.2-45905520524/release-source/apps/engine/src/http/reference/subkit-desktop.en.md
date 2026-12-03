@@ -1,0 +1,1 @@
+An invitation that has expired or was withdrawn says so. Ask the person who invited you for a new one. An invitation that was already used says so too. Your account already exists, so go back, connect the server and sign in.

@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "status": "reviewed_after_release_run",
+  "release": {
+    "tag": "v12.1.6",
+    "commit": "f42b9ea4e25ea0922a51940aac8b40a023ce3231"
+  },
+  "purpose": "Original v12.1.6 intake acceptance plan, reconciled after execution. Reviewed journey credit is maintained in the release catalog.",
+  "dedup_boundary": "Excludes completed intake skill replacement and source-change rereview goals already present in reviewed catalog; each spec differs by actor decision, negative control or persisted oracle.",
+  "specs": [
+    {
+      "id": "intake-revision-keeps-original-before-confirm",
+      "persona": "Contributor and curator",
+      "setup_login": "Two invited synthetic members; one proposed source and curator preview",
+      "supported_action": "Contributor revises one source before confirmation; curator refreshes preview",
+      "counterexample": "Curator attempts to confirm stale preview",
+      "expected_persisted_result": "Original source remains accessible, revised source is the only confirmable version and decision history identifies both versions",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "overlap_control"
+    },
+    {
+      "id": "intake-confirm-replacement-archives-prior-skill",
+      "persona": "Curator and reader",
+      "setup_login": "Two reviewed sources and active synthetic skill",
+      "supported_action": "Confirm a replacement proposal through the documented review UI",
+      "counterexample": "Confirm same proposal again",
+      "expected_persisted_result": "New skill is active, prior skill archived, source lineage and one completed decision remain readable",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "overlap_control"
+    },
+    {
+      "id": "intake-reject-preserves-unrelated-proposal",
+      "persona": "Curator and contributor",
+      "setup_login": "Two pending proposals from different contributors",
+      "supported_action": "Reject proposal A with a reason",
+      "counterexample": "Observe proposal B after reload",
+      "expected_persisted_result": "A has rejection decision, B remains pending and its source bytes/title are unchanged",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "case"
+    },
+    {
+      "id": "intake-edit-requires-rereview",
+      "persona": "Contributor and curator",
+      "setup_login": "Curator has opened proposal preview",
+      "supported_action": "Contributor edits source content",
+      "counterexample": "Curator tries original confirmation",
+      "expected_persisted_result": "Confirmation is withheld until refreshed review; history records changed-source review state",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "overlap_control"
+    },
+    {
+      "id": "intake-original-link-opens-correct-source",
+      "persona": "Curator",
+      "setup_login": "Two similarly titled synthetic sources in one proposal",
+      "supported_action": "Open original-source link from review record",
+      "counterexample": "Open distractor by title search",
+      "expected_persisted_result": "Linked immutable source matches proposal provenance; distractor is not substituted",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "case"
+    },
+    {
+      "id": "intake-confirmed-knowledge-search-visible-to-member",
+      "persona": "Curator and member",
+      "setup_login": "Reviewed proposal and ordinary member account",
+      "supported_action": "Confirm proposal then search as member",
+      "counterexample": "Search before confirmation in control fixture",
+      "expected_persisted_result": "Member finds confirmed source exactly once after confirmation and none beforehand",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "overlap_control"
+    },
+    {
+      "id": "intake-skill-replacement-keeps-briefing-readback",
+      "persona": "Curator and briefing reader",
+      "setup_login": "Active skill with a source-linked replacement",
+      "supported_action": "Confirm replacement and open domain briefing",
+      "counterexample": "Read archived skill as active control",
+      "expected_persisted_result": "Briefing uses replacement revision; archive is discoverable as historic but cannot become active implicitly",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "overlap_control"
+    },
+    {
+      "id": "intake-two-source-preview-refresh-is-scoped",
+      "persona": "Contributor and curator",
+      "setup_login": "Proposal references two sources",
+      "supported_action": "Change only source A and refresh preview",
+      "counterexample": "Inspect source B and decision state",
+      "expected_persisted_result": "Only A is marked changed/review-required; B content and identity remain unchanged",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "case"
+    },
+    {
+      "id": "intake-withdraw-source-before-confirm",
+      "persona": "Contributor and curator",
+      "setup_login": "Pending proposal with source owned by contributor",
+      "supported_action": "Withdraw source before curator confirmation",
+      "counterexample": "Curator retries proposal confirmation",
+      "expected_persisted_result": "Proposal cannot publish withdrawn source; no active knowledge/skill is created and history explains withdrawal",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "case"
+    },
+    {
+      "id": "intake-confirmation-history-survives-reload",
+      "persona": "Curator and observer",
+      "setup_login": "Confirmed proposal with completed decision",
+      "supported_action": "Reload fresh Cockpit session and open history",
+      "counterexample": "Open unrelated proposal history",
+      "expected_persisted_result": "Completed decision, actor role and selected source lineage persist only on the confirmed proposal",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "case"
+    },
+    {
+      "id": "intake-stale-confirmation-does-not-archive-active-skill",
+      "persona": "Curator",
+      "setup_login": "Active skill and stale replacement preview",
+      "supported_action": "Try stale confirmation after source revision",
+      "counterexample": "Read active skill and archive list",
+      "expected_persisted_result": "Existing active skill stays active; no archive/replacement side effect occurs until rereview",
+      "evidence_requirements": [
+        "isolated signed v12.1.6 release receipt",
+        "fresh-session Cockpit readback",
+        "independent HTTP or CLI readback",
+        "sanitized decision/history artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md",
+        "section": "Review and organize items / Confirm a proposal"
+      },
+      "recurring_role": "case"
+    }
+  ],
+  "run_review": {
+    "report_url": "https://github.com/MikeBild/subkit-qa/tree/c3a25e97de8bae32bfeb9b5f7f7fdb6f4f93636f/reports/runs/cloud-intake-decision-tranche-v12.1.6-20261123",
+    "new_passed": 6,
+    "previously_covered_controls": 5,
+    "invalid_expectations": 1
+  },
+  "withdrawn_specs": [
+    {
+      "id": "intake-member-role-cannot-confirm-proposal",
+      "reason": "The released Member role has the permissions required to confirm this proposal. A blanket refusal is an invalid expectation.",
+      "counts_as_journey": false
+    }
+  ]
+}

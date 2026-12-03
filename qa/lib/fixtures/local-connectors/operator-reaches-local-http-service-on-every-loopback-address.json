@@ -1,0 +1,203 @@
+{
+  "at": "2026-11-27T15:28:05.282Z",
+  "targets": [
+    {
+      "address": "localhost",
+      "listen": "127.0.0.1",
+      "base_url": "http://localhost:33237",
+      "marker": "d0ccd1bf-9aa",
+      "connector_id": "d3b43de0-b084-4c67-a373-2898b76fa4ce",
+      "connector_auth_type": "none",
+      "probe": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "latency_ms": 20,
+          "status": 200,
+          "warning_only": false,
+          "warnings": []
+        }
+      },
+      "call": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "headers": {
+            "connection": "close",
+            "content-type": "application/json",
+            "date": "Fri, 27 Nov 2026 15:28:05 GMT",
+            "transfer-encoding": "chunked"
+          },
+          "body": {
+            "ok": true,
+            "service": "127.0.0.1"
+          },
+          "latency_ms": 5,
+          "truncated": false,
+          "body_byte_count": 33,
+          "health": "ok",
+          "metadata": {
+            "connector_id": "d3b43de0-b084-4c67-a373-2898b76fa4ce",
+            "connector_slug": "qa-local-d0ccd1bf-9aa",
+            "driver": "http",
+            "environment": "dev",
+            "method": "GET",
+            "path": "/qa/d0ccd1bf-9aa/call",
+            "url_host": "localhost"
+          }
+        }
+      },
+      "hits": [
+        {
+          "at": "2026-11-27T15:28:05.374Z",
+          "listen": "127.0.0.1",
+          "method": "GET",
+          "path": "/qa/d0ccd1bf-9aa/probe",
+          "host_header": "localhost:33237",
+          "authorization": "absent"
+        },
+        {
+          "at": "2026-11-27T15:28:05.422Z",
+          "listen": "127.0.0.1",
+          "method": "GET",
+          "path": "/qa/d0ccd1bf-9aa/call",
+          "host_header": "localhost:33237",
+          "authorization": "absent"
+        }
+      ],
+      "elsewhere": 0
+    },
+    {
+      "address": "127.0.0.2",
+      "listen": "127.0.0.2",
+      "base_url": "http://127.0.0.2:37373",
+      "marker": "6498f150-c79",
+      "connector_id": "b0baafd1-21ae-438d-8c18-bf25d5a6a96e",
+      "connector_auth_type": "none",
+      "probe": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "latency_ms": 5,
+          "status": 200,
+          "warning_only": false,
+          "warnings": []
+        }
+      },
+      "call": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "headers": {
+            "connection": "close",
+            "content-type": "application/json",
+            "date": "Fri, 27 Nov 2026 15:28:05 GMT",
+            "transfer-encoding": "chunked"
+          },
+          "body": {
+            "ok": true,
+            "service": "127.0.0.2"
+          },
+          "latency_ms": 4,
+          "truncated": false,
+          "body_byte_count": 33,
+          "health": "ok",
+          "metadata": {
+            "connector_id": "b0baafd1-21ae-438d-8c18-bf25d5a6a96e",
+            "connector_slug": "qa-local-6498f150-c79",
+            "driver": "http",
+            "environment": "dev",
+            "method": "GET",
+            "path": "/qa/6498f150-c79/call",
+            "url_host": "127.0.0.2"
+          }
+        }
+      },
+      "hits": [
+        {
+          "at": "2026-11-27T15:28:05.469Z",
+          "listen": "127.0.0.2",
+          "method": "GET",
+          "path": "/qa/6498f150-c79/probe",
+          "host_header": "127.0.0.2:37373",
+          "authorization": "absent"
+        },
+        {
+          "at": "2026-11-27T15:28:05.487Z",
+          "listen": "127.0.0.2",
+          "method": "GET",
+          "path": "/qa/6498f150-c79/call",
+          "host_header": "127.0.0.2:37373",
+          "authorization": "absent"
+        }
+      ],
+      "elsewhere": 0
+    },
+    {
+      "address": "[::1]",
+      "listen": "::1",
+      "base_url": "http://[::1]:38565",
+      "marker": "41296fc1-d65",
+      "connector_id": "1246f4e5-8ef2-4d92-8aec-d23efcf8b46b",
+      "connector_auth_type": "none",
+      "probe": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "latency_ms": 4,
+          "status": 200,
+          "warning_only": false,
+          "warnings": []
+        }
+      },
+      "call": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "headers": {
+            "connection": "close",
+            "content-type": "application/json",
+            "date": "Fri, 27 Nov 2026 15:28:05 GMT",
+            "transfer-encoding": "chunked"
+          },
+          "body": {
+            "ok": true,
+            "service": "::1"
+          },
+          "latency_ms": 4,
+          "truncated": false,
+          "body_byte_count": 27,
+          "health": "ok",
+          "metadata": {
+            "connector_id": "1246f4e5-8ef2-4d92-8aec-d23efcf8b46b",
+            "connector_slug": "qa-local-41296fc1-d65",
+            "driver": "http",
+            "environment": "dev",
+            "method": "GET",
+            "path": "/qa/41296fc1-d65/call",
+            "url_host": "[::1]"
+          }
+        }
+      },
+      "hits": [
+        {
+          "at": "2026-11-27T15:28:05.528Z",
+          "listen": "::1",
+          "method": "GET",
+          "path": "/qa/41296fc1-d65/probe",
+          "host_header": "[::1]:38565",
+          "authorization": "absent"
+        },
+        {
+          "at": "2026-11-27T15:28:05.549Z",
+          "listen": "::1",
+          "method": "GET",
+          "path": "/qa/41296fc1-d65/call",
+          "host_header": "[::1]:38565",
+          "authorization": "absent"
+        }
+      ],
+      "elsewhere": 0
+    }
+  ]
+}

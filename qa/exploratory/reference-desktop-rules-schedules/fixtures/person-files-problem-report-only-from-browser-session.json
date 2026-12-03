@@ -1,0 +1,40 @@
+{
+  "refused": {
+    "person-api-key": {
+      "marker": "qa-report-person-api-key-844d4fa3",
+      "status": 403,
+      "body": {
+        "code": "human_confirmation_required",
+        "message": "a signed-in person is required to send feedback",
+        "trace_id": "b8fd91f4e3f13d1909d534de6bd02798"
+      }
+    },
+    "system-account": {
+      "marker": "qa-report-system-account-18159435",
+      "status": 403,
+      "body": {
+        "code": "human_confirmation_required",
+        "message": "a signed-in person is required to send feedback",
+        "trace_id": "5922aa938068c06409b401edd94aca92"
+      }
+    }
+  },
+  "browser": {
+    "marker": "qa-report-browser-37aa4c3c",
+    "clientRequestId": "b247e460-005b-4661-84db-36d5dc71b4b4",
+    "status": 201,
+    "body": {
+      "id": "b247e460-005b-4661-84db-36d5dc71b4b4",
+      "intake_item_id": "9e8c1ee1-eaab-4ac0-a834-725a3a3e9707",
+      "replayed": false
+    }
+  },
+  "inbox": [
+    {
+      "id": "9e8c1ee1-eaab-4ac0-a834-725a3a3e9707",
+      "category": "feedback",
+      "title": "Bug report: Export button does nothing (qa-report-browser-37aa4c3c)",
+      "body": "Export button does nothing (qa-report-browser-37aa4c3c)\n\n## Report\n- Kind: bug\n- Report id: b247e460-005b-4661-84db-36d5dc71b4b4\n- Removed before storing: 0\n\n## Diagnostics\n- Client: browser\n- Route: /cockpit"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "personId": "a8cecaad-fb3b-4ceb-bc78-53a89f231390",
+  "state": "HytqMFVdMqHrKLvCZISF-dGvNOb0_TyK",
+  "start": {
+    "status": 302,
+    "path": "/v1/identity/desktop-login/confirm"
+  },
+  "page": {
+    "status": 200,
+    "form": true
+  },
+  "decision": {
+    "status": 303,
+    "target": "subkit://callback",
+    "code": true,
+    "state": "HytqMFVdMqHrKLvCZISF-dGvNOb0_TyK"
+  },
+  "exchange": {
+    "status": 200,
+    "cookie": true,
+    "body": {
+      "installation_id": "91c97d65-234e-492b-ac5b-b48c1c65a2bb",
+      "cockpit_path": "/cockpit/i/91c97d65-234e-492b-ac5b-b48c1c65a2bb/",
+      "created": true
+    }
+  },
+  "desktop": {
+    "whoami": "a8cecaad-fb3b-4ceb-bc78-53a89f231390",
+    "installations": {
+      "status": 200,
+      "body": {
+        "installations": [
+          {
+            "id": "31b471e3-bd06-417d-9b25-eef9d321a6fc",
+            "kind": "desktop"
+          },
+          {
+            "id": "91c97d65-234e-492b-ac5b-b48c1c65a2bb",
+            "kind": "desktop"
+          }
+        ]
+      }
+    }
+  },
+  "browser": {
+    "installations": {
+      "status": 200,
+      "body": {
+        "installations": [
+          {
+            "id": "31b471e3-bd06-417d-9b25-eef9d321a6fc",
+            "kind": "desktop"
+          },
+          {
+            "id": "91c97d65-234e-492b-ac5b-b48c1c65a2bb",
+            "kind": "desktop"
+          }
+        ]
+      }
+    }
+  },
+  "audit": [
+    {
+      "action": "desktop_login.completed",
+      "actor_id": "a8cecaad-fb3b-4ceb-bc78-53a89f231390",
+      "resource_id": "91c97d65-234e-492b-ac5b-b48c1c65a2bb"
+    }
+  ]
+}

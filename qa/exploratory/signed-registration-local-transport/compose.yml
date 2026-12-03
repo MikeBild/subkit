@@ -1,0 +1,34 @@
+x-loopback: &loopback
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  all_proxy: ""
+  NO_PROXY: localhost,127.0.0.1,postgres,object-store,capture
+  no_proxy: localhost,127.0.0.1,postgres,object-store,capture
+services:
+  object-store:
+    environment: *loopback
+  object-store-init:
+    environment: *loopback
+  engine:
+    environment: *loopback
+  capture:
+    image: oven/bun:1.4.5-debian
+    command: ["bun", "/fixture/capture.mjs"]
+    volumes:
+      - ${QA_CAPTURE_SCRIPT:?}:/fixture/capture.mjs:ro
+      - ${QA_CAPTURE_STATE:?}:/state
+  browser-gateway:
+    image: oven/bun:1.4.5-debian
+    command: ["bun", "/fixture/gateway.mjs"]
+    volumes:
+      - ${QA_GATEWAY_SCRIPT:?}:/fixture/gateway.mjs:ro
+    ports:
+      - "127.0.0.1:${SUBKIT_HOST_PORT:?}:9080"
+    networks: [default, browser]
+networks:
+  default:
+    internal: true
+  browser: {}

@@ -1,0 +1,55 @@
+x-no-proxy: &no-proxy
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  all_proxy: ""
+services:
+  postgres:
+    ports: !reset []
+  object-store:
+    environment: *no-proxy
+  object-store-init:
+    environment: *no-proxy
+  engine:
+    image: ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+    entrypoint: ["/signed/engine_linux_x64"]
+    restart: "no"
+    ports: !reset []
+    healthcheck: !reset null
+    environment:
+      <<: *no-proxy
+      ENGINE_LISTEN_HOST: 0.0.0.0
+      HOME: /run/subkit
+      CONFIGURATION_DIRECTORY: /run/subkit
+      STATE_DIRECTORY: /run/subkit
+      NODE_EXTRA_CA_CERTS: /fixture/ca.crt
+      SSL_CERT_FILE: /fixture/ca.crt
+      SUBKIT_PUBLIC_BASE_URL: ${QA_CHAT_PUBLIC_BASE_URL:-http://localhost:8080}
+    volumes:
+      - "${QA_CHAT_ASSETS}/engine_linux_x64:/signed/engine_linux_x64:ro"
+      - "${QA_CHAT_FIXTURE}/ca.crt:/fixture/ca.crt:ro"
+      - "${QA_CHAT_FIXTURE}/config:/run/subkit"
+  fixture:
+    image: ${QA_CHAT_PYTHON_IMAGE}
+    command: ["python3", "/fixture/fixture.py"]
+    environment:
+      <<: *no-proxy
+      QA_MODEL_KEY:
+      QA_SLACK_BOT:
+    ports:
+      - "127.0.0.1:${QA_CHAT_ENGINE_PORT}:8098"
+      - "127.0.0.1:${QA_CHAT_STATE_PORT}:8099"
+    volumes:
+      - "${QA_CHAT_FIXTURE}/slack.crt:/fixture/slack.crt:ro"
+      - "${QA_CHAT_FIXTURE}/slack.key:/fixture/slack.key:ro"
+      - "${QA_CHAT_SOURCE}/fixture.py:/fixture/fixture.py:ro"
+    networks:
+      default:
+        aliases: [slack.com, fcm.googleapis.com]
+      ingress:
+networks:
+  default:
+    internal: true
+  ingress: {}

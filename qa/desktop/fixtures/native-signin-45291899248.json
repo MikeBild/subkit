@@ -1,0 +1,134 @@
+{
+  "welcome": {
+    "source": "desktop-invalid-recovery-before-ax.json",
+    "elements": [
+      {
+        "knownLabels": [
+          "Welcome to SubKit Desktop"
+        ],
+        "role": "AXStaticText",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Get started"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Create a new workspace"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      }
+    ]
+  },
+  "afterAXPress": {
+    "source": "desktop-invalid-recovery-after-ax-press-ax.json",
+    "elements": [
+      {
+        "knownLabels": [
+          "Welcome to SubKit Desktop"
+        ],
+        "role": "AXStaticText",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Get started"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Create a new workspace"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      }
+    ]
+  },
+  "serverForm": {
+    "source": "desktop-invalid-recovery-form-ax.json",
+    "elements": [
+      {
+        "knownLabels": [
+          "Server address"
+        ],
+        "role": "AXStaticText",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Server address"
+        ],
+        "role": "AXTextField",
+        "valueWritable": true
+      },
+      {
+        "knownLabels": [
+          "Check connection"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Next"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      }
+    ]
+  },
+  "invitation": {
+    "source": "desktop-invalid-invitation-entry-ax.json",
+    "elements": [
+      {
+        "knownLabels": [
+          "Welcome to SubKit Desktop"
+        ],
+        "role": "AXStaticText",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Create a new workspace"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Use an invitation link"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Invitation link"
+        ],
+        "role": "AXStaticText",
+        "valueWritable": false
+      },
+      {
+        "knownLabels": [
+          "Invitation link"
+        ],
+        "role": "AXTextField",
+        "valueWritable": true
+      },
+      {
+        "knownLabels": [
+          "Open invitation"
+        ],
+        "role": "AXButton",
+        "valueWritable": false
+      }
+    ]
+  }
+}

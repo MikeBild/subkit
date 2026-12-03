@@ -1,0 +1,15 @@
+# Workspace monthly spend and parked workflow
+
+On managed Cloud Linux with Docker Compose, Chromium, Node.js, Python, OpenSSL and curl, set `QA_PLAYWRIGHT_MODULE` to the installed Playwright module entry point and run:
+
+```sh
+bash qa/exploratory/monthly-spend/run.sh /absolute/path/to/empty-evidence
+```
+
+The release resolver checks the signed v12.1.6 manifest. Optional `QA_SPEND_ENGINE_BINARY` and `QA_SPEND_CLI_BINARY` select previously downloaded assets, which still must match the signed digests.
+
+A finance-admin browser configures the actual workspace limit through **Settings → Budget**. An invited member executes normal approved workflows using the saved-workflow API. The provider is a bounded loopback receiver with a synthetic OpenAI-style response and reported usage, configured at $21 per million output tokens in USD. Non-model endpoints are on a distinct loopback address so the host-based provider classifier cannot classify those requests as model calls. This uses no billing provider. It never inserts usage or mutates the database directly.
+
+Read-only PostgreSQL checks correlate step counts, metering and audit actions. A second browser session raises the limit, and a third session reopens the persisted controls. The queued workflow is polled under the original member, with no manual retry. No calendar rollover or optional task/chat/continue pathway is inferred.
+
+[Released AI budget contract](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/engine/src/http/reference/usage-and-costs.en.md#the-ai-budget) · [Released spend-limit operations](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/engine/src/api/operations/spend-limit.ts)

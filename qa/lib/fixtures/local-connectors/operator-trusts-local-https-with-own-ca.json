@@ -1,0 +1,166 @@
+{
+  "at": "2026-11-27T15:34:30.848Z",
+  "with_ca": {
+    "marker": "755343a1-0aa",
+    "connector_id": "d21976b3-7c1e-438e-9f25-fbacf5ff6736",
+    "base_url": "https://localhost:40657",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 27,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:34:30.952Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/755343a1-0aa/probe",
+        "host_header": "localhost:40657",
+        "authorization": "absent",
+        "body": null
+      }
+    ],
+    "handshake_errors": 0,
+    "stored_tls": [
+      "ca_pem"
+    ]
+  },
+  "without_ca": {
+    "marker": "36d57141-7cf",
+    "connector_id": "d04ed95f-e40e-48ce-93e6-4410484c3384",
+    "base_url": "https://localhost:40657",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": false,
+        "latency_ms": 8,
+        "detail": "unable to verify the first certificate",
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "hits": [],
+    "handshake_errors": 1,
+    "stored_tls": []
+  },
+  "skip_verify": {
+    "marker": "49266bca-403",
+    "connector_id": "dce57a01-3748-433b-ba84-c3276aacb0d3",
+    "base_url": "https://localhost:40657",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 8,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:34:31.064Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/49266bca-403/probe",
+        "host_header": "localhost:40657",
+        "authorization": "absent",
+        "body": null
+      }
+    ],
+    "handshake_errors": 1,
+    "stored_tls": [
+      "skip_verify"
+    ]
+  },
+  "mcp_with_ca": {
+    "marker": "766edec4-4a0",
+    "connector_id": "1e03d2ad-f67a-4138-8357-fd4db4cbb4d7",
+    "base_url": "https://localhost:45859/qa/766edec4-4a0/mcp",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 68,
+        "detail": "handshake ok — 1 tool(s)"
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:34:31.127Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/766edec4-4a0/mcp",
+        "host_header": "localhost:45859",
+        "authorization": "absent",
+        "body": {
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "subkit-mcp-client",
+              "version": "1"
+            }
+          },
+          "jsonrpc": "2.0",
+          "id": 0
+        }
+      },
+      {
+        "at": "2026-11-27T15:34:31.140Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/766edec4-4a0/mcp",
+        "host_header": "localhost:45859",
+        "authorization": "absent",
+        "body": {
+          "method": "notifications/initialized",
+          "jsonrpc": "2.0"
+        }
+      },
+      {
+        "at": "2026-11-27T15:34:31.148Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/766edec4-4a0/mcp",
+        "host_header": "localhost:45859",
+        "authorization": "absent",
+        "body": null
+      },
+      {
+        "at": "2026-11-27T15:34:31.149Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/766edec4-4a0/mcp",
+        "host_header": "localhost:45859",
+        "authorization": "absent",
+        "body": {
+          "method": "tools/list",
+          "jsonrpc": "2.0",
+          "id": 1
+        }
+      }
+    ],
+    "handshake_errors": 0,
+    "stored_tls": [
+      "ca_pem"
+    ]
+  },
+  "remote_skip_verify": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "tls (own CA or skipping verification) applies to local addresses only — localhost, 127.0.0.1, ::1 or host.docker.internal; a remote server must present a publicly trusted certificate",
+      "details": {
+        "field": "config.tls",
+        "driver": "http"
+      }
+    }
+  }
+}

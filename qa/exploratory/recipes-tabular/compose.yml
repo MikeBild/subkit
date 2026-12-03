@@ -1,0 +1,29 @@
+x-proxy: &proxy
+  http_proxy: ""
+  https_proxy: ""
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  all_proxy: ""
+
+services:
+  object-store:
+    environment: *proxy
+  object-store-init:
+    environment: *proxy
+  engine:
+    environment: *proxy
+  fixture:
+    image: node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+    user: node
+    init: true
+    read_only: true
+    command: ["node", "/qa/fixture.mjs"]
+    volumes:
+      - ${QA_TABULAR_DIR}/fixture.mjs:/qa/fixture.mjs:ro
+    ports: ["127.0.0.1::8081"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/state').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 2s
+      timeout: 2s
+      retries: 15

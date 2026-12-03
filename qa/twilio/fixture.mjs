@@ -1,0 +1,9 @@
+export const account='AC'+'1'.repeat(32);
+export const wanted='SM'+'2'.repeat(32);
+export const unrelated='SM'+'3'.repeat(32);
+export const callSid='CA'+'4'.repeat(32);
+export const from='+12025550111';
+export const to='+12025550112';
+export const other='+12025550113';
+export const reminder='Rappel café – 15:00 + 5 min & merci.';
+export const root='/Accounts/'+account;

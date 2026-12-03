@@ -1,0 +1,17 @@
+services:
+  object-store:
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+  object-store-init:
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+  engine:
+    environment:
+      NO_PROXY: "localhost,127.0.0.1,postgres,object-store"
+      no_proxy: "localhost,127.0.0.1,postgres,object-store"

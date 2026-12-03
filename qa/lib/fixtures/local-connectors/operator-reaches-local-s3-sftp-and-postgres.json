@@ -1,0 +1,148 @@
+{
+  "at": "2026-11-27T16:15:23.526Z",
+  "marker": "b9281fa8-2db",
+  "s3": {
+    "bucket": "qa-b9281fa8-2db",
+    "access_key_id": "QALOCALE6DCAB676643",
+    "listen": "::1",
+    "base_url": "http://[::1]:46163",
+    "create": {
+      "status": 201,
+      "code": null,
+      "message": null
+    },
+    "connector_id": "9660f072-5207-48ef-9719-fa1a4757a2f7",
+    "credential_status": 201,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 19,
+        "status": 200
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T16:15:23.997Z",
+        "listen": "::1",
+        "method": "GET",
+        "path": "/qa-b9281fa8-2db/",
+        "query": "?list-type=2&prefix=&delimiter=&max-keys=1000",
+        "host_header": "[::1]:46163",
+        "authorization": "present",
+        "sigv4_access_key": "QALOCALE6DCAB676643",
+        "body": null
+      }
+    ]
+  },
+  "sftp": {
+    "username": "qa-b9281fa8",
+    "folder": "/qa/b9281fa8-2db",
+    "listen": "127.0.0.2",
+    "base_url": "sftp://127.0.0.2:42329/qa/b9281fa8-2db",
+    "host_key_sha256": "SHA256:0MemyxtjT8XksZM3GCqvNCEKNKPjUoCtItbYNhoQfGA",
+    "create": {
+      "status": 201,
+      "code": null,
+      "message": null
+    },
+    "connector_id": "a297fb1c-4f17-4334-bc7a-88961d575870",
+    "credential_status": 201,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 462,
+        "status": 200
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T16:15:24.055Z",
+        "listen": "127.0.0.2",
+        "event": "connection"
+      },
+      {
+        "at": "2026-11-27T16:15:24.108Z",
+        "listen": "127.0.0.2",
+        "event": "auth",
+        "method": "none",
+        "username": "qa-b9281fa8",
+        "accepted": false
+      },
+      {
+        "at": "2026-11-27T16:15:24.156Z",
+        "listen": "127.0.0.2",
+        "event": "auth",
+        "method": "password",
+        "username": "qa-b9281fa8",
+        "accepted": true
+      },
+      {
+        "at": "2026-11-27T16:15:24.337Z",
+        "listen": "127.0.0.2",
+        "event": "sftp",
+        "op": "OPENDIR",
+        "path": "/qa/b9281fa8-2db"
+      },
+      {
+        "at": "2026-11-27T16:15:24.380Z",
+        "listen": "127.0.0.2",
+        "event": "sftp",
+        "op": "READDIR",
+        "path": "/qa/b9281fa8-2db"
+      },
+      {
+        "at": "2026-11-27T16:15:24.425Z",
+        "listen": "127.0.0.2",
+        "event": "sftp",
+        "op": "READDIR",
+        "path": "/qa/b9281fa8-2db"
+      },
+      {
+        "at": "2026-11-27T16:15:24.468Z",
+        "listen": "127.0.0.2",
+        "event": "sftp",
+        "op": "CLOSE",
+        "path": null
+      }
+    ]
+  },
+  "postgres": {
+    "user": "qa_b9281fa8",
+    "database": "qa_b9281fa8_2db",
+    "listen": "127.0.0.1",
+    "dsn_host": "localhost",
+    "create": {
+      "status": 201,
+      "code": null,
+      "message": null
+    },
+    "connector_id": "ba5fa18b-7808-4769-86da-5b7e2198524d",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 10
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T16:15:24.558Z",
+        "listen": "127.0.0.1",
+        "event": "startup",
+        "protocol": 196608,
+        "user": "qa_b9281fa8",
+        "database": "qa_b9281fa8_2db",
+        "application_name": null
+      },
+      {
+        "at": "2026-11-27T16:15:24.559Z",
+        "listen": "127.0.0.1",
+        "event": "query",
+        "protocol": "simple",
+        "query": "SELECT 1 as ok"
+      }
+    ]
+  }
+}

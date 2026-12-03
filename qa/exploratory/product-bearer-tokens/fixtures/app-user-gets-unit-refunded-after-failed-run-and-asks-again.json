@@ -1,0 +1,222 @@
+{
+  "at": "2026-11-27T13:49:43.261Z",
+  "failed": {
+    "status": 200,
+    "body": {
+      "execution_id": "74d52a81-aaa1-4876-8356-4e93f79c270e",
+      "status": "failed",
+      "error": {
+        "code": "sandbox_runtime",
+        "message": "Sensitive execution failed."
+      },
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "failed",
+          "duration_ms": 896,
+          "retry_count": 0,
+          "error": {
+            "code": "sandbox_runtime",
+            "message": "Sensitive execution failed."
+          },
+          "request_meta": null,
+          "output_preview": null,
+          "raw_preview": null
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "74d52a81-aaa1-4876-8356-4e93f79c270e",
+    "appReadStatus": "failed",
+    "appRead": {
+      "id": "74d52a81-aaa1-4876-8356-4e93f79c270e",
+      "execution_id": "74d52a81-aaa1-4876-8356-4e93f79c270e",
+      "error": {
+        "code": "sandbox_runtime"
+      },
+      "workflow_id": "44aa8c3b-a9c2-4195-9476-0246a368f579",
+      "workflow_name": "QA product greeting",
+      "workflow_version_id": "053f72e3-cd14-469a-9fda-c93248162278",
+      "caller": {
+        "kind": "user",
+        "principal_id": "bf0fd6a1-3df0-4435-b019-10327c1a26a1",
+        "provider": "app-accounts",
+        "product_id": "qa-app",
+        "verified_by": "external_bearer",
+        "channel": "api",
+        "origin_execution_id": null
+      },
+      "execution_environment": "prod",
+      "execution_authority_id": "bd615370-9de7-4014-bcb7-13126f01d6d5",
+      "permission_basis": "role",
+      "permission_phase": "admission",
+      "permission_checked_at": "2026-11-27T13:49:43.314Z",
+      "hold_writes": false,
+      "source_kind": "saved",
+      "source_ref": null,
+      "status": "failed",
+      "request_source": "api",
+      "parent_execution_id": null,
+      "input": {
+        "iv": "g9rV/NF6OJj0hKTL",
+        "auth_tag": "I581Qzk/zUsR/wlADBY7MQ==",
+        "$sensitive": true,
+        "ciphertext": "p+aJsBbs5lr1R6bPvTDmGzQXdqB2H4KQOlYq"
+      },
+      "started_at": "2026-11-27T13:49:43.496Z",
+      "finished_at": "2026-11-27T13:49:44.425Z",
+      "created_at": "2026-11-27T13:49:43.343Z",
+      "outcome": {
+        "kind": "failed",
+        "failed_step": {
+          "step_key": "receipt",
+          "kind": "transform"
+        },
+        "cause_class": "driver_error",
+        "error_code": "sandbox_runtime",
+        "refusal_reason": null,
+        "connector": null,
+        "steps": {
+          "total": 1,
+          "succeeded": 0,
+          "failed": 1,
+          "held": 0,
+          "skipped": 0
+        },
+        "output_contract": "none",
+        "rerun_safety": {
+          "mode": "repeat_safe",
+          "reason": "the complete workflow definition contains only read or local operations"
+        },
+        "planned_steps": 1
+      },
+      "trace_id": "a2b48d0c0a7617fd4fbf9d4707cd0692",
+      "result_markdown": null,
+      "result_markdown_truncated": false,
+      "record_links": []
+    }
+  },
+  "refunded": {
+    "status": 200,
+    "body": {
+      "usedToday": 0,
+      "dailyLimit": 1,
+      "day": "2026-11-27",
+      "resetsAt": "2026-11-27T23:00:00.000Z"
+    }
+  },
+  "retry": {
+    "status": 200,
+    "body": {
+      "execution_id": "de33dbb6-8539-4f0b-8fc1-9dbbb7f13420",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-e0ec1f13: asking again"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 8,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": null,
+          "output_preview": null,
+          "raw_preview": null
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "de33dbb6-8539-4f0b-8fc1-9dbbb7f13420",
+    "appReadStatus": "succeeded",
+    "appRead": {
+      "id": "de33dbb6-8539-4f0b-8fc1-9dbbb7f13420",
+      "execution_id": "de33dbb6-8539-4f0b-8fc1-9dbbb7f13420",
+      "error": null,
+      "workflow_id": "44aa8c3b-a9c2-4195-9476-0246a368f579",
+      "workflow_name": "QA product greeting",
+      "workflow_version_id": "053f72e3-cd14-469a-9fda-c93248162278",
+      "caller": {
+        "kind": "user",
+        "principal_id": "bf0fd6a1-3df0-4435-b019-10327c1a26a1",
+        "provider": "app-accounts",
+        "product_id": "qa-app",
+        "verified_by": "external_bearer",
+        "channel": "api",
+        "origin_execution_id": null
+      },
+      "execution_environment": "prod",
+      "execution_authority_id": "bd615370-9de7-4014-bcb7-13126f01d6d5",
+      "permission_basis": "role",
+      "permission_phase": "admission",
+      "permission_checked_at": "2026-11-27T13:49:44.514Z",
+      "hold_writes": false,
+      "source_kind": "saved",
+      "source_ref": null,
+      "status": "succeeded",
+      "request_source": "api",
+      "parent_execution_id": null,
+      "input": {
+        "iv": "qMB92IWthr3RZZdB",
+        "auth_tag": "s94inObNEVwXIiB5vyH7fg==",
+        "$sensitive": true,
+        "ciphertext": "/ihCfcH/9ZjCbBpDLdYRd9CPPTadrszKn+ZSdLTdEp6+POc="
+      },
+      "started_at": "2026-11-27T13:49:44.618Z",
+      "finished_at": "2026-11-27T13:49:44.649Z",
+      "created_at": "2026-11-27T13:49:44.517Z",
+      "outcome": {
+        "kind": "succeeded",
+        "failed_step": null,
+        "cause_class": null,
+        "error_code": null,
+        "refusal_reason": null,
+        "connector": null,
+        "steps": {
+          "total": 1,
+          "succeeded": 1,
+          "failed": 0,
+          "held": 0,
+          "skipped": 0
+        },
+        "output_contract": "none",
+        "rerun_safety": {
+          "mode": "repeat_safe",
+          "reason": "the complete workflow definition contains only read or local operations"
+        },
+        "planned_steps": 1
+      },
+      "trace_id": "38fe0f4bf28618b9d703dfa39ed255f7",
+      "result_markdown": null,
+      "result_markdown_truncated": false,
+      "record_links": []
+    }
+  },
+  "result": {
+    "status": 200,
+    "body": {
+      "result": {
+        "result_markdown": "product-run-e0ec1f13: asking again",
+        "usage": {
+          "usedToday": 1,
+          "dailyLimit": 1
+        }
+      }
+    }
+  },
+  "after": {
+    "status": 200,
+    "body": {
+      "usedToday": 1,
+      "dailyLimit": 1,
+      "day": "2026-11-27",
+      "resetsAt": "2026-11-27T23:00:00.000Z"
+    }
+  },
+  "marker": "product-run-e0ec1f13"
+}

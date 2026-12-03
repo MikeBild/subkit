@@ -1,0 +1,88 @@
+# Reviewed hosted-native batch
+
+The executable plan uses the existing **Manual native macOS QA** workflow, its signed release resolver, its arm64 Desktop support job and its existing sanitized artifact. Linux only evaluates the plan and resolves release metadata. No native UI runs on Linux. The batch does not add a workflow dispatch or a second macOS job.
+
+## Review and execution
+
+1. Run `python3 qa/desktop/run-reviewed-batch.py` to inspect the staged commands, dependencies and deferred IDs. The planner cross-checks the Settings cases in [the existing manifest](settings-user-cases.v1.json).
+2. After the owner reviews scope and restoration, use the existing manual workflow with both `batch_release` (exact signed published tag) and `batch_reviewed` enabled. Leave `recovery_release` empty. The old default and recovery-only entry points remain available. The batched path skips the individual native steps to avoid duplicate GUI work.
+3. The existing support entry verifies the DMG, mounts it read-only, copies and verifies the signed bundle, and launches it once for startup. Reuse the verified bundle. Subsequent GUI stages open scoped processes and disposable profiles, except the existing diagnostic reopen and same-profile language control that explicitly need prior state. The independent Apple Silicon CLI runs through its old entry point.
+4. Review `native-reviewed-batch.json` alongside the existing `spec-results.json` and sanitized artifacts. A stage exit code is orchestration evidence. Case admission requires the documented user outcome, independent readback, release ID and immutable artifact. Screenshots can corroborate a case. A timed-out stage closes its process group and leaves remaining stages unrun because cleanup or restoration could have been interrupted.
+
+## Connection-independent work first
+
+| Goal and priority | Initial state and native action | Acceptance and independent readback | Restoration or prerequisite |
+| --- | --- | --- | --- |
+| Export useful diagnostics | Fresh signed profile on Welcome. Reopen, choose Report a problem and Save as file with the existing support harness. | A file exists at the scoped destination and independently parses as a nonempty diagnostics object. Review schema and canary redaction before increasing the evidence claim. The artifact uses the existing sanitized export summary, never the raw diagnostics. | No connection required. A missing native Save field is inconclusive. Raw profile, file and path stay in private runner work storage. |
+| Establish the Settings entry and control inventory | Welcome with no usable connection. Open Settings using the existing Settings driver and observed Cmd-, route. | Unique Settings AX tree with language controls and scoped target labels. Record each target’s actual role, actions, readable value and writability. This is discovery evidence. | Read-only. No second Settings driver. Report missing or ambiguous controls rather than guessing. |
+| Restore/relaunch control | Existing language script changes an explicitly observed baseline, quits and reopens that disposable profile. | Two separate native processes show the selected language, then the original selection is read back after restore. | Existing measured Journey, reused as a control. Only the disposable language preference is touched. |
+| Help, Settings and normal macOS handoff | Separate signed processes run the existing Help/Settings and URL harnesses before any recovery probe. | Native menu/action and scoped window must exactly match the documented path. A URL dispatch without the expected restored Desktop surface stays inconclusive. Menu visibility is discovery evidence. | No simulated login or hidden app state. Scoped PID/window evidence only. |
+| Correct an invalid server or invitation | Fresh separate profile per path. Existing recovery harness must see the correct form, verify actual entry and submit before checking correction. | Evidence shows rejected synthetic input, then the intended recovery outcome for a documented valid target when available. A Welcome screen, AXPress success or form discovery cannot establish recovery. | These run last. Retain guarded click/AX reasons with no account or input secrets. No synthetic successful connection claim. |
+
+## Setup-dependent follow-on gates
+
+These endpoints stay **prepared** or **requires setup** until the runner can perform the recorded action and cleanly restore it. Use the existing native Settings driver ownership and [next-wave acceptance rows](../coverage/next-wave.v1.md) for exact personas, actions and oracles.
+
+- **Quiet hours** — mutating the toggle and time controls requires unique, proven readable and writable AX targets. Snapshot the original toggle/start/end, set distinguishable values, quit, reopen in a fresh process, read the values independently and restore the original values. Treat native time inputs lacking reliable readback as inconclusive.
+- **Launch at login** — first establish a disposable login session with a trustworthy OS-side baseline and restore. Require visible changed state and independent LaunchServices state where available before restoring. The current batch has no OS login-item mutation.
+- **Local capabilities entry** — first create a local disposable workspace. Confirm the expected capabilities screen and return to Settings without granting a permission. This navigation check supports later end-to-end permission Journeys.
+- **Device sign-in and revocation** — prepare a disposable supported server and browser callback. A fresh installed session must read the correct membership and device entry. For revocation, verify that the selected secondary device loses access while the browser and retained device can still read the workspace.
+- **Local app, browser, folder and Stop** — use an isolated local workspace with approved device, a disposable app target, separate allowed and unallowed origins, and isolated folders. Use independent fixture files and request logs to verify allowed effects and absence of unapproved effects. Stop must end the active step and leave later steps unexecuted. Capture only marked-sensitive redaction fixtures.
+- **Native backup/restore** — seed a known workflow with baseline run, create a backup through the app, make a later edit, restore, then verify the prior state and the pre-restore backup independently. The Linux installation recovery is a different endpoint. Signed updater and provider-specific setup remain in the private backlog.
+
+Release contracts: [Desktop](https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/subkit-desktop.en.md) · [Desktop sign-in](https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/desktop-sign-in.en.md) · [Local steps](https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/reference-local-steps.en.md)
+
+
+## Signed Desktop OIDC object-store failover
+
+SeaweedFS remains the preferred release-matched, loopback-only service. If its
+macOS child startup or signed roundtrip fails, the same fixture can automatically
+use the pinned RustFS 1.0.6 fallback when
+`QA_DESKTOP_OBJECT_STORE=seaweedfs` and `QA_DESKTOP_ALLOW_RUSTFS_FALLBACK=true` are set. The fallback verifies one
+`127.0.0.1` listener, records binary provenance, performs signed S3
+PUT/GET/DELETE plus post-delete 404, then starts the unmodified signed Engine
+and configures generic OIDC through the signed CLI. It is strictly an
+authentication-fixture fallback, not S3 product certification.
+
+The Linux signed Engine/browser OIDC preflight is recorded at
+`reports/runs/cloud-desktop-oidc-portable-s3-v12.1.6-20261123` (commit
+`1b1a76ee93470be158247c52a0fd9854600063b9`). macOS native confirmation,
+callback, profile readback and cleanup remain pending a single bounded hosted
+run. Before that run, `bash qa/desktop/compile-native-drivers.sh` is a required
+macOS Swift compiler gate; the Linux mechanical gate is
+`bash qa/desktop/test_prepare_signed_desktop_bundle.sh`.
+
+
+## Focused signed OIDC capability mode
+
+`manual-native-macos.yml` exposes `focused_oidc_login_only=true` for one
+bounded macOS capability run. It is valid only with:
+
+```
+batch_reviewed=true
+bundled_server_oidc=true
+batch_release=<exact release tag>
+focused_oidc_login_only=true
+```
+
+The run keeps release verification, Swift/Accessibility gating, the isolated
+loopback Engine/OIDC fixture, the fresh signed Desktop **Welcome → server form
+→ browser authorization → relaunch → fixture-bound workspace readback** path,
+teardown, and artifact upload. It does **not** run the unrelated reviewed
+native batch or CLI stage. If Welcome cannot reach the server form, the normal
+sign-in receipt stays inconclusive; the required OIDC verdict fails only after
+the sanitized artifact has been uploaded.
+
+The normal consolidated mode remains unchanged: omit
+`focused_oidc_login_only` to collect its independent reviewed stages when
+explicitly requested. Before any macOS dispatch, run the remote Linux selection
+matrix and mechanics gate:
+
+```bash
+python3 qa/desktop/linux-preflight.py
+```
+
+That gate validates the dispatch/reusable-workflow wiring and replays the
+collision, foreign-window and no-focused-window guards for the welcome mouse
+fallback. It is mechanical evidence only; it does not claim a native macOS
+outcome.

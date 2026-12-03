@@ -24,7 +24,8 @@
     "packages/chat-ui/src/**/*.tsx",
     "drizzle.config.ts",
     "scripts/release-model-contract.ts",
-    "apps/clipper/src/**/*.ts"
+    "apps/clipper/src/**/*.ts",
+    "qa/runner/**/*.ts"
   ],
   "exclude": ["node_modules", "dist", "docs"]
 }

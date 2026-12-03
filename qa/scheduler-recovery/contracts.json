@@ -1,0 +1,94 @@
+{
+  "outage": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:86",
+    "expected": "One missed time during Engine downtime starts once after restart, with its original due time and a late_start receipt."
+  },
+  "streak": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:52-63",
+    "expected": "Two failed scheduled runs, one scheduled success, then two failures and a final success proceed at consecutive due minutes without backoff."
+  },
+  "causes": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:52-63",
+    "expected": "Two validation failures followed by an authentication failure end the same-cause streak. The next due minute starts a run and receives healthy stock data."
+  },
+  "merged": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:77-98",
+    "expected": "The reopened merged history row shows the total number of real scheduled times it stands for."
+  },
+  "fast": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:77-98",
+    "expected": "A sub-minute schedule omits timely runs from history but records its missed-time catch-up after a real outage."
+  },
+  "calendar": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:77-92 and apps/engine/src/http/reference/reference-desktop-rules-schedules.en.md:54-60",
+    "expected": "A due time on an excluded date remains skipped with calendar_skip_date and has no execution after a restart across local midnight. In the parallel positive control, the unexcluded due time starts one successful execution."
+  },
+  "pagination": {
+    "contract": "apps/engine/src/http/reference/reference-desktop-rules-schedules.en.md:38-52",
+    "expected": "Paginating persisted schedule history at limit 1 and following next_before returns every row from the full independent read exactly once."
+  },
+  "offset": {
+    "contract": "apps/engine/src/http/reference/reference-desktop-rules-schedules.en.md:38-42",
+    "expected": "A valid ISO 8601 offset in before selects the same persisted schedule history row as the identical UTC instant, without changing the exclusive cutoff."
+  },
+  "pause_hold": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:40-47 and 145-160; apps/engine/src/api/operations/workflow-schedule-representation.ts:109-117",
+    "expected": "The operator can pause the input-held schedule without changing its inputs. Correcting the missing input preserves the pause and does not start a run until resume."
+  },
+  "timeout_remedy": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:21-34",
+    "expected": "For a real scheduled request timeout, the failed-run notice recommends Try again. Its actual action offers a retry for that run after the stock service recovers."
+  },
+  "interval_exclusion": {
+    "contract": "apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:154-165 and apps/engine/src/http/reference/schedules-failures-and-history.en.md:77-98",
+    "expected": "An interval schedule on an excluded local date does not execute and records calendar_skip_date. Removing the exclusion leaves the same schedule active and a subsequent regular interval succeeds."
+  },
+  "timeout_attention": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:23-32 and 59-64",
+    "expected": "The unresolved scheduled timeout is discoverable in Cockpit Overview Needs you and in the underlying attention list. The same scheduled workflow with a non-timeout failure appears as a positive control."
+  },
+  "calendar_forecast": {
+    "contract": "apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:154-165 and apps/engine/src/http/routes/workflow-invocation.ts:110-115 and apps/cockpit/src/features/workflows/ui/workflow-schedule.tsx:317-325",
+    "expected": "The Next run shown in the schedule settings and invocation HTTP read matches the next time selected by the saved cron on an allowed local date. An excluded local day never changes the scheduled clock time to midnight."
+  },
+  "interval_validation": {
+    "contract": "apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:154-165 and apps/engine/src/api/operations/workflow-schedules.ts:280-287",
+    "expected": "HTTP updates reject malformed every:N expressions with HTTP 400. Independent reads show the original schedule, and its valid cadence continues to execute."
+  },
+  "timezone_validation": {
+    "contract": "apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:154-165 and apps/engine/src/http/routes/workflow-invocation.ts:110-115",
+    "expected": "The active schedule keeps a valid IANA timezone. An invalid timezone edit is rejected, and the original window still runs. A saved active schedule must not silently lose its next start due to a malformed zone."
+  },
+  "upsert_audit": {
+    "contract": "apps/engine/src/api/operations/workflow-schedules.ts:149-215 and MikeBild/subkit#333",
+    "expected": "Two concurrent upserts for one workflow produce a 201 created and a 200 updated response for the same schedule. The independent audit read shows the matching actor for each action. The persisted updated plan produces the genuine run."
+  },
+  "write_timeout": {
+    "contract": "apps/engine/src/workflows/types.ts:293-305 and apps/engine/src/http/reference/schedules-failures-and-history.en.md:50-63,118-123",
+    "expected": "With max_retries=0 and max_calls=1, a scheduled write with a delayed response changes the synthetic receiver once and times out without automatic duplicate effects. The next real due occurrence produces one separate successful effect."
+  },
+  "input_edit_cadence": {
+    "contract": "apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:154-165 and apps/engine/src/api/operations/workflow-schedule-representation.ts:109-117",
+    "expected": "Saving only a changed workflow input in Cockpit preserves the already configured every:N interval. The same schedule runs again on that interval with the new input."
+  },
+  "calendar_input_edit": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.en.md:75-97 and apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:154-165",
+    "expected": "Changing only the workflow input in Cockpit preserves the saved date exception for the same schedule. Any subsequent genuine due time on that local date still skips with calendar_skip_date."
+  },
+  "revision_schedule_input": {
+    "contract": "apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:12-27 and apps/engine/src/api/operations/workflow-schedule-representation.ts:62-67,109-117",
+    "expected": "Activating an approved new workflow revision with the identical schedule trigger and input schema preserves previously saved workflow input and the next real due time runs the revised workflow using that input."
+  },
+  "revision_schedule_zone": {
+    "contract": "apps/engine/src/knowledge/seeds/webhooks-and-triggers.md:154-165 and apps/engine/src/api/operations/workflow-schedule-representation.ts:62-67,109-117",
+    "expected": "An approved change of only the trigger timezone preserves fixed runtime input on the same workflow schedule. The next real due time runs with the same input in the newly approved revision."
+  },
+  "calendar_german": {
+    "contract": "apps/engine/src/http/reference/schedules-failures-and-history.de.md:75-89; apps/engine/src/http/reference/reference-desktop-rules-schedules.en.md:54-61",
+    "expected": "A reopened German Cockpit identifies the date-excluded occurrence as a skipped day in German, without a linked run. A contemporaneous allowed schedule shows a timely occurrence with a linked successful run. Independent HTTP history identifies the excluded row as calendar_skip_date and the allowed row as ran."
+  },
+  "late_threshold": {
+    "contract": "apps/engine/src/http/reference/reference-desktop-rules-schedules.en.md:45-59; apps/engine/src/http/reference/schedules-failures-and-history.en.md:83-87",
+    "expected": "After one Engine restart, each workflow has exactly one successful execution attached to its original missed time. The earlier start, measured more than five minutes after its due time, is classified ran_late / late_start. The later due time starts within five minutes and is not classified as late_start."
+  }
+}

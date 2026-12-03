@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "execution_mode": "reviewed_manual_existing_arm64_job",
+  "settings_case_ids": [
+    "desktop-settings-quiet-hours-persist",
+    "desktop-settings-launch-at-login-restore",
+    "desktop-settings-local-capabilities-open-return"
+  ],
+  "stages": [
+    {
+      "id": "signed-startup-and-diagnostics",
+      "command": [
+        "qa/support-export.sh"
+      ],
+      "timeout_seconds": 190,
+      "evidence": [
+        "release.json",
+        "desktop-launch.log",
+        "support-export.json"
+      ]
+    },
+    {
+      "id": "settings-inventory",
+      "command": [
+        "qa/desktop/settings-inventory.sh"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 75,
+      "evidence": [
+        "settings-inventory.json",
+        "settings-inventory.png"
+      ]
+    },
+    {
+      "id": "settings-quiet-hours-cross-midnight-persistence",
+      "command": [
+        "qa/desktop/quiet-hours-persistence.sh"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 115,
+      "evidence": [
+        "quiet-hours-mutate.json",
+        "quiet-hours-verify.json",
+        "quiet-hours-restore.json",
+        "quiet-hours-mutated.png",
+        "quiet-hours-relaunch.png",
+        "quiet-hours-restored.png"
+      ]
+    },
+    {
+      "id": "language-relaunch-restore-control",
+      "command": [
+        "qa/desktop/preferences-persistence.sh"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 120,
+      "evidence": [
+        "preference-mutate.json",
+        "preference-verify.json"
+      ]
+    },
+    {
+      "id": "native-help-and-settings",
+      "command": [
+        "qa/desktop/native-suite.sh",
+        "native-actions"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 75,
+      "evidence": [
+        "native-actions.json",
+        "native-help-menu.png",
+        "native-settings.png"
+      ]
+    },
+    {
+      "id": "native-return-link",
+      "command": [
+        "qa/desktop/native-suite.sh",
+        "return-via-link"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 60,
+      "evidence": [
+        "native-link.json"
+      ]
+    },
+    {
+      "id": "native-normal-relaunch-lifecycle",
+      "command": [
+        "qa/desktop/native-suite.sh",
+        "navigation-lifecycle"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 75,
+      "evidence": [
+        "navigation-lifecycle.json",
+        "navigation-before-relaunch.png",
+        "navigation-after-relaunch.png"
+      ]
+    },
+    {
+      "id": "unreachable-server-recovery",
+      "command": [
+        "qa/desktop/native-suite.sh",
+        "connect-journeys"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 100,
+      "evidence": [
+        "connect-journeys.json"
+      ]
+    },
+    {
+      "id": "malformed-invitation-recovery",
+      "command": [
+        "qa/desktop/native-suite.sh",
+        "invite-journeys"
+      ],
+      "requires_app": true,
+      "timeout_seconds": 100,
+      "evidence": [
+        "invite-journeys.json"
+      ]
+    }
+  ],
+  "deferred": [
+    {
+      "id": "desktop-settings-quiet-hours-persist",
+      "status": "prepared_not_executed",
+      "gate": "Inventory must uniquely establish the toggle and concrete readable/writable AX time controls. Use the existing Settings driver."
+    },
+    {
+      "id": "desktop-settings-launch-at-login-restore",
+      "status": "prepared_not_executed",
+      "gate": "Disposable login session with readable baseline and reliable OS-side restore."
+    },
+    {
+      "id": "desktop-settings-local-capabilities-open-return",
+      "status": "prepared_not_executed",
+      "gate": "Create an isolated local workspace and verify the scoped Manage button."
+    },
+    {
+      "id": "next-desktop-sign-in-device-binding",
+      "status": "requires_setup",
+      "gate": "Supported disposable server, synthetic account and scoped browser callback."
+    },
+    {
+      "id": "next-desktop-revoke-lost-device",
+      "status": "requires_setup",
+      "gate": "Two independent device sessions and one retained browser session on a disposable server."
+    },
+    {
+      "id": "next-desktop-approve-local-app-effect",
+      "status": "requires_setup",
+      "gate": "Local workspace with explicit app allowlist, separate harmless fixture and owner approval."
+    },
+    {
+      "id": "next-desktop-browser-allow-and-deny",
+      "status": "requires_setup",
+      "gate": "Supported browser and two loopback origins with independent journals."
+    },
+    {
+      "id": "next-desktop-folder-grant-and-revoke",
+      "status": "requires_setup",
+      "gate": "Disposable folder tree, local workspace and folder-picker access."
+    },
+    {
+      "id": "next-desktop-stop-redacted-live-view",
+      "status": "requires_setup",
+      "gate": "Foreground runner with Live View, marked sensitive fixture and unstarted downstream output."
+    },
+    {
+      "id": "next-desktop-create-and-restore-local-backup",
+      "status": "requires_setup",
+      "gate": "Disposable local workspace, baseline history and verified backup restore entry."
+    },
+    {
+      "id": "next-desktop-unknown-language-device-connector-name",
+      "status": "requires_setup",
+      "gate": "Signed Desktop sign-in with a disposable installation and a workspace set to German; submit the first files-capability heartbeat without a known app language, then independently reopen the connector list and verify the new Files connector is named Dateien. A fresh English-app control must create Files instead. Revoke the disposable device and verify cleanup."
+    }
+  ]
+}

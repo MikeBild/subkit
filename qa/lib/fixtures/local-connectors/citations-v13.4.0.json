@@ -1,0 +1,16 @@
+{
+  "commit": "21b6d75d0a32261bb9ae914c776607fad0ffb183",
+  "files": {
+    "apps/cockpit/src/app/release-notes.generated.ts": {
+      "2460": "        \"Local https: trust a local certificate authority such as mkcert per connector, or skip the certificate check for local addresses only.\",",
+      "2461": "        \"Fewer needless keys: connector discovery no longer asks for a key when an API only declares one as optional.\",",
+      "2462": "        \"The same in chat and by hand: the chat sets up local connectors without asking for a key, and the Cockpit form accepts local addresses and commands.\","
+    },
+    "apps/engine/src/http/routes/connectors/mcp.ts": {
+      "129": "          502,",
+      "130": "          \"mcp_authorization_failed\",",
+      "446": "      await failAudit(\"token_exchange_failed\");",
+      "447": "      return failed(\"exchange_failed\");"
+    }
+  }
+}

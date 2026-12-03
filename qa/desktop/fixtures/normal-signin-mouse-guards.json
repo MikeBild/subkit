@@ -1,0 +1,46 @@
+[
+  {
+    "id": "unique-frontmost-owned-hit",
+    "frontmost_pid": 4242,
+    "app_pid": 4242,
+    "target_pid": 4242,
+    "hit_pid": 4242,
+    "same_focused_window": true,
+    "positive_bounds": true,
+    "hit_is_target_or_descendant": true,
+    "expected": "guard-passed"
+  },
+  {
+    "id": "collision-hit-other-control",
+    "frontmost_pid": 4242,
+    "app_pid": 4242,
+    "target_pid": 4242,
+    "hit_pid": 4242,
+    "same_focused_window": true,
+    "positive_bounds": true,
+    "hit_is_target_or_descendant": false,
+    "expected": "ax-hit-test-did-not-resolve-unique-target"
+  },
+  {
+    "id": "foreign-frontmost-window",
+    "frontmost_pid": 99,
+    "app_pid": 4242,
+    "target_pid": 4242,
+    "hit_pid": 4242,
+    "same_focused_window": true,
+    "positive_bounds": true,
+    "hit_is_target_or_descendant": true,
+    "expected": "foreign-frontmost-application"
+  },
+  {
+    "id": "missing-focused-window",
+    "frontmost_pid": 4242,
+    "app_pid": 4242,
+    "target_pid": 4242,
+    "hit_pid": 4242,
+    "same_focused_window": false,
+    "positive_bounds": true,
+    "hit_is_target_or_descendant": true,
+    "expected": "target-not-in-focused-app-window-or-no-bounds"
+  }
+]

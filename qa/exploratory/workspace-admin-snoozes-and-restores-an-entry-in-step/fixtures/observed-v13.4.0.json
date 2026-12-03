@@ -1,0 +1,154 @@
+{
+  "recorded_from": "Signed SubKit v13.4.0, 375 px Chromium, QA commit 0f3f87666fe257295aa8299f4e4a5b09f953e7de",
+  "observed": {
+    "names": {
+      "a": "QA-12 snooze A",
+      "b": "QA-12 snooze B"
+    },
+    "steps": {
+      "before": {
+        "badge": 2,
+        "list": [
+          "QA-12 snooze A",
+          "QA-12 snooze B"
+        ],
+        "snoozed_section": [],
+        "mcp": {
+          "items": [
+            "QA-12 snooze A",
+            "QA-12 snooze B"
+          ],
+          "snoozed": []
+        }
+      },
+      "api_snooze": {
+        "badge": 1,
+        "list": [
+          "QA-12 snooze B"
+        ],
+        "snoozed_section": [
+          "QA-12 snooze A"
+        ],
+        "mcp": {
+          "items": [
+            "QA-12 snooze B"
+          ],
+          "snoozed": [
+            "QA-12 snooze A"
+          ]
+        }
+      },
+      "cockpit_restore": {
+        "badge": 2,
+        "list": [
+          "QA-12 snooze A",
+          "QA-12 snooze B"
+        ],
+        "snoozed_section": [],
+        "mcp": {
+          "items": [
+            "QA-12 snooze A",
+            "QA-12 snooze B"
+          ],
+          "snoozed": []
+        }
+      },
+      "cockpit_snooze": {
+        "badge": 1,
+        "list": [
+          "QA-12 snooze A"
+        ],
+        "snoozed_section": [
+          "QA-12 snooze B"
+        ],
+        "mcp": {
+          "items": [
+            "QA-12 snooze A"
+          ],
+          "snoozed": [
+            "QA-12 snooze B"
+          ]
+        }
+      },
+      "api_unsnooze": {
+        "badge": 2,
+        "list": [
+          "QA-12 snooze A",
+          "QA-12 snooze B"
+        ],
+        "snoozed_section": [],
+        "mcp": {
+          "items": [
+            "QA-12 snooze A",
+            "QA-12 snooze B"
+          ],
+          "snoozed": []
+        }
+      },
+      "too_long": {
+        "badge": 2,
+        "list": [
+          "QA-12 snooze A",
+          "QA-12 snooze B"
+        ],
+        "snoozed_section": [],
+        "mcp": {
+          "items": [
+            "QA-12 snooze A",
+            "QA-12 snooze B"
+          ],
+          "snoozed": []
+        }
+      }
+    },
+    "keys": {
+      "a": "connector:91d7a3f3-630f-4149-842f-f95d41da2aa6|failing|needs_update",
+      "b": "connector:6d89f54f-af56-4ec5-9dc6-77d646e91462|failing|needs_update"
+    },
+    "actions": [
+      {
+        "attention_key": "connector:91d7a3f3-630f-4149-842f-f95d41da2aa6|failing|needs_update",
+        "trace_id": "590b7334bdd7a6d3f3762245168ef9a7"
+      },
+      {
+        "attention_key": "connector:91d7a3f3-630f-4149-842f-f95d41da2aa6|failing|needs_update",
+        "trace_id": "3e77ca436f9ed7817ea986cc44fcfecc"
+      },
+      {
+        "attention_key": "connector:6d89f54f-af56-4ec5-9dc6-77d646e91462|failing|needs_update",
+        "trace_id": "7c345acf1a3eaef179c372f17f6b6935"
+      },
+      {
+        "attention_key": "connector:6d89f54f-af56-4ec5-9dc6-77d646e91462|failing|needs_update",
+        "trace_id": "8cddc47cff01773de592d366702ff6f6"
+      }
+    ],
+    "too_long": {
+      "status": 422,
+      "code": "snooze_too_long",
+      "message": "A snooze lasts at most 30 days."
+    },
+    "audit": [
+      {
+        "action": "attention.unsnoozed",
+        "result": "success",
+        "trace_id": "8cddc47cff01773de592d366702ff6f6"
+      },
+      {
+        "action": "attention.snoozed",
+        "result": "success",
+        "trace_id": "7c345acf1a3eaef179c372f17f6b6935"
+      },
+      {
+        "action": "attention.unsnoozed",
+        "result": "success",
+        "trace_id": "3e77ca436f9ed7817ea986cc44fcfecc"
+      },
+      {
+        "action": "attention.snoozed",
+        "result": "success",
+        "trace_id": "590b7334bdd7a6d3f3762245168ef9a7"
+      }
+    ]
+  }
+}

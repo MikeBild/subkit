@@ -1,0 +1,341 @@
+"""Resolve and verify official release material, then pass it to isolated QA jobs."""
+import errno
+import fcntl
+import hashlib
+import json
+import os
+import shutil
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote, urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+
+PRODUCT = "MikeBild/subkit"
+ENGINE = "mikebild/subkit"
+RUNTIME = Path(os.environ.get("QA_RUNTIME", ".runtime"))
+EVIDENCE = RUNTIME / "evidence"
+CLI_AND_COMPOSE = ("docker-compose.yml", "subkit-linux-x64", "subkit-darwin-arm64")
+DESKTOP = ("subkit-desktop-mac-arm64.dmg", "latest-mac.yml")
+MANIFESTS = ("SHA256SUMS", "SHA256SUMS-desktop")
+
+
+class _DropAuthOnHostChange(HTTPRedirectHandler):
+    """Registry blobs redirect to a signed CDN URL. urllib would forward the registry
+    bearer token there; signed storage rejects a second auth mechanism with HTTP 400
+    (hosted run 45406306658) and must never receive the token anyway."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urlsplit(newurl).hostname != urlsplit(req.full_url).hostname:
+            for name in ("Authorization", "authorization"):
+                new.headers.pop(name, None)
+                new.unredirected_hdrs.pop(name, None)
+        return new
+
+
+_opener = build_opener(_DropAuthOnHostChange)
+
+
+def fetch(url, headers=None):
+    return _opener.open(Request(url, headers=headers or {}), timeout=60)
+
+
+def api(path):
+    token = os.environ.get("GH_TOKEN")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    with fetch(f"https://api.github.com/repos/{PRODUCT}/{path}", headers) as response:
+        return json.load(response)
+
+
+def digest(path):
+    value = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            value.update(block)
+    return "sha256:" + value.hexdigest()
+
+
+def materialize(source, target):
+    """Copy a verified cache entry so a suite cannot mutate the shared cache."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        target.unlink()
+    shutil.copyfile(source, target)
+
+
+def download_direct(tag, name, expected, target):
+    url = f"https://github.com/{PRODUCT}/releases/download/{quote(tag, safe='')}/{quote(name, safe='')}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_suffix(target.suffix + ".partial")
+    digest_value = hashlib.sha256()
+    # Write the final file only once its full digest matches.
+    try:
+        with fetch(url) as source, partial.open("wb") as destination:
+            for block in iter(lambda: source.read(1024 * 1024), b""):
+                digest_value.update(block)
+                destination.write(block)
+        if f"sha256:{digest_value.hexdigest()}" != expected:
+            raise ValueError(f"SHA-256 mismatch for {name}")
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def download(tag, name, expected, target):
+    """Fetch a signed asset once into an explicitly runner-owned cache.
+
+    QA_RELEASE_CACHE is intentionally opt-in: ordinary release verification has
+    unchanged semantics. A flock plus atomic rename protects concurrently-started
+    suites, and every cache hit is rehashed before use.
+    """
+    cache_root = os.environ.get("QA_RELEASE_CACHE")
+    if not cache_root:
+        return download_direct(tag, name, expected, target)
+    cache = Path(cache_root)
+    cache.mkdir(parents=True, exist_ok=True)
+    cached = cache / name
+    lock_path = cache / (name + ".lock")
+    with lock_path.open("a+") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            if not cached.is_file() or digest(cached) != expected:
+                sizes = json.loads(os.environ.get("QA_RELEASE_ASSET_SIZES", "{}"))
+                expected_size = sizes.get(name)
+                if type(expected_size) is int and expected_size >= 0:
+                    available = shutil.disk_usage(cache).free
+                    if available < expected_size:
+                        capacity = Path(os.environ.get("QA_RELEASE_CAPACITY_NOTE", cache / (name + ".capacity.json")))
+                        capacity.parent.mkdir(parents=True, exist_ok=True)
+                        partial = capacity.with_suffix(".partial")
+                        partial.write_text(json.dumps({"asset": name, "required_bytes": expected_size,
+                                                       "available_bytes": available}, sort_keys=True))
+                        partial.replace(capacity)
+                        raise OSError(errno.ENOSPC, "No space left on device for runner-owned release asset")
+                cached.unlink(missing_ok=True)
+                download_direct(tag, name, expected, cached)
+            if cached.resolve() != target.resolve():
+                materialize(cached, target)
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+def record(metadata):
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    (EVIDENCE / "release.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as stream:
+            stream.write("### SubKit release under test\n\n```json\n" +
+                         json.dumps(metadata, indent=2) + "\n```\n")
+
+
+def engine_image(version):
+    query = urlencode({"service": "registry.docker.io", "scope": f"repository:{ENGINE}:pull"})
+    with fetch(f"https://auth.docker.io/token?{query}") as response:
+        token = json.load(response)["token"]
+    accept = ", ".join(("application/vnd.oci.image.index.v1+json",
+                        "application/vnd.docker.distribution.manifest.list.v2+json",
+                        "application/vnd.oci.image.manifest.v1+json",
+                        "application/vnd.docker.distribution.manifest.v2+json"))
+    registry = f"https://registry-1.docker.io/v2/{ENGINE}"
+    headers = {"Authorization": f"Bearer {token}", "Accept": accept}
+
+    def manifest(ref):
+        with fetch(f"{registry}/manifests/{ref}", headers) as response:
+            raw = response.read()
+            digest = "sha256:" + hashlib.sha256(raw).hexdigest()
+            if digest != response.headers.get("Docker-Content-Digest"):
+                raise ValueError("Registry manifest digest mismatch")
+            return json.loads(raw), digest
+
+    index, digest = manifest(version)
+    if "manifests" in index:
+        amd64 = next(entry for entry in index["manifests"] if
+                     entry.get("platform") == {"os": "linux", "architecture": "amd64"})
+        image, platform_digest = manifest(amd64["digest"])
+        if platform_digest != amd64["digest"]:
+            raise ValueError("Registry platform manifest digest mismatch")
+    else:
+        image, platform_digest = index, digest
+    config_digest = image["config"]["digest"]
+    with fetch(f"{registry}/blobs/{config_digest}", headers) as response:
+        raw = response.read()
+    if "sha256:" + hashlib.sha256(raw).hexdigest() != config_digest:
+        raise ValueError("Registry config digest mismatch")
+    config = json.loads(raw)
+    if (config["os"], config["architecture"]) != ("linux", "amd64"):
+        raise ValueError("Engine image must support linux/amd64")
+    return f"{ENGINE}:{version}@{digest}", platform_digest, config_digest, config["config"].get("Labels") or {}
+
+
+def resolve(metadata, *, native_only=False):
+    record(metadata)
+    tag = metadata["tag"]
+    version = tag.removeprefix("v")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?", version):
+        raise ValueError("Release tag does not map to a supported SubKit version")
+    release = api(f"releases/{metadata['release_id']}")
+    if (release["draft"] or release["tag_name"] != tag or
+            release["published_at"] != metadata["published_at"]):
+        raise ValueError("Release metadata changed since discovery")
+    obj = api(f"git/ref/tags/{quote(tag, safe='')}")["object"]
+    while obj["type"] == "tag":
+        obj = api(f"git/tags/{obj['sha']}")["object"]
+    if (obj["type"], obj["sha"]) != ("commit", metadata["product_commit"]):
+        raise ValueError("Release tag commit changed since discovery")
+    assets = {}
+    asset_sizes = {}
+    for page in range(1, 1000):
+        current = api(f"releases/{metadata['release_id']}/assets?per_page=100&page={page}")
+        for asset in current:
+            assets[asset["name"]] = asset.get("digest")
+            size = asset.get("size")
+            if type(size) is not int or size < 0:
+                raise ValueError(f"Published asset has invalid size: {asset['name']}")
+            asset_sizes[asset["name"]] = size
+        if len(current) < 100:
+            break
+    verified = {}
+    # A release may ship without a Desktop build (v13.0.2). Its Desktop manifest is then
+    # absent; only native (Desktop) resolution requires it.
+    has_desktop = "SHA256SUMS-desktop" in assets and "SHA256SUMS-desktop.sig" in assets
+    if native_only and not has_desktop:
+        raise ValueError(f"{tag} ships no signed Desktop build")
+    for manifest, required in zip(MANIFESTS, (CLI_AND_COMPOSE, DESKTOP)):
+        if manifest == "SHA256SUMS-desktop" and not has_desktop:
+            continue
+        for name in (manifest, manifest + ".sig"):
+            download(tag, name, assets.get(name), EVIDENCE / name)
+            verified[name] = assets[name]
+        subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", os.environ.get("QA_RELEASE_PUBLIC_KEY", "qa/release-public-key.pem"),
+                        "-rawin", "-in", str(EVIDENCE / manifest),
+                        "-sigfile", str(EVIDENCE / (manifest + ".sig"))], check=True)
+        entries = {}
+        for line in (EVIDENCE / manifest).read_text().splitlines():
+            match = re.fullmatch(r"([a-f0-9]{64}) [ *]([A-Za-z0-9_.-]+)", line)
+            if not match or match[2] in entries:
+                raise ValueError(f"Invalid entry in {manifest}")
+            digest, name = match.groups()
+            entries[name] = f"sha256:{digest}"
+        for name in required:
+            if name not in entries:
+                raise ValueError(f"{name} missing from signed {manifest}")
+        for name, digest in entries.items():
+            if assets.get(name) != digest or (name in verified and verified[name] != digest):
+                raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
+            verified[name] = digest
+
+    for name in ("docker-compose.yml", "latest-mac.yml") if has_desktop else ("docker-compose.yml",):
+        download(tag, name, verified[name], EVIDENCE / name)
+    if has_desktop:
+        updater = (EVIDENCE / "latest-mac.yml").read_text()
+        if not re.search(r"(?m)^version: " + re.escape(version) + r"$", updater):
+            raise ValueError("Desktop updater version differs from release tag")
+    compose = (EVIDENCE / "docker-compose.yml").read_text()
+    default = "${SUBKIT_IMAGE:-mikebild/subkit:${SUBKIT_IMAGE_TAG:-" + version + "}}"
+    if default not in compose and f"image: {ENGINE}:{version}" not in compose.splitlines():
+        # A literal image declaration may be indented.
+        if not any(line.strip() == f"image: {ENGINE}:{version}" for line in compose.splitlines()):
+            raise ValueError("Released Compose does not select the expected engine version")
+    metadata.update(version=version, asset_digests=verified,
+                    asset_sizes={name: asset_sizes[name] for name in verified})
+    if native_only:
+        metadata["artifact_scope"] = "native-macos"
+    else:
+        image, platform_digest, config_digest, labels = engine_image(version)
+        if labels.get("org.opencontainers.image.revision", metadata["product_commit"]) != metadata["product_commit"]:
+            raise ValueError("Registry engine revision differs from release commit")
+        if labels.get("org.opencontainers.image.version", version).removeprefix("v") != version:
+            raise ValueError("Registry engine version differs from release tag")
+        metadata.update(engine_image=image,
+                        engine_linux_amd64_digest=platform_digest, engine_config_digest=config_digest,
+                        engine_revision_label=labels.get("org.opencontainers.image.revision"))
+    record(metadata)
+    with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+        stream.write(f"release={json.dumps(metadata, separators=(',', ':'))}\n")
+
+
+def resolve_latest():
+    """Resolve the latest published stable release without watcher claim state."""
+    resolve_published(api("releases/latest"))
+
+
+def resolve_published(release, *, native_only=False):
+    if release.get("draft") or release.get("prerelease"):
+        raise ValueError("GitHub release is not a published stable release")
+    tag = release.get("tag_name")
+    if not isinstance(tag, str) or not tag.startswith("v"):
+        raise ValueError("GitHub release has no version tag")
+    obj = api(f"git/ref/tags/{quote(tag, safe='')}")["object"]
+    while obj["type"] == "tag":
+        obj = api(f"git/tags/{obj['sha']}")["object"]
+    if obj["type"] != "commit":
+        raise ValueError("Release tag does not resolve to a commit")
+    resolve({"release_id": release["id"], "tag": tag,
+             "published_at": release["published_at"], "product_commit": obj["sha"]}, native_only=native_only)
+
+
+def prepare(metadata):
+    record(metadata)
+    with open(os.environ["GITHUB_ENV"], "a") as stream:
+        stream.write(f"QA_RELEASE_TAG={metadata['tag']}\nQA_VERSION={metadata['version']}\n")
+        if metadata.get("artifact_scope") != "native-macos":
+            stream.write(f"SUBKIT_IMAGE={metadata['engine_image']}\n")
+
+
+def main_subject():
+    path = os.environ.get("QA_SUBJECT")
+    if not path:
+        return None
+    metadata = json.loads(Path(path).read_text())
+    return metadata if metadata.get("subject") == "main" else None
+
+
+def serve_main_subject(metadata, command, argv):
+    assets = Path(metadata["assets_dir"])
+    if command.startswith("resolve"):
+        record(metadata)
+        for name in ("docker-compose.yml", "SHA256SUMS", "SHA256SUMS.sig"):
+            shutil.copyfile(assets / name, EVIDENCE / name)
+        with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+            stream.write(f"release={json.dumps(metadata, separators=(',', ':'))}\n")
+    elif command == "prepare":
+        prepare(metadata)
+    elif command == "download":
+        name = argv[2]
+        expected = metadata["asset_digests"].get(name)
+        if not expected:
+            raise ValueError(f"{name} is not part of the main subject")
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        materialize(assets / name, RUNTIME / name)
+        if digest(RUNTIME / name) != expected:
+            raise ValueError(f"{name} differs from the main subject digest")
+    else:
+        raise ValueError(f"Unknown release command: {command}")
+
+
+if __name__ == "__main__":
+    command = sys.argv[1]
+    if (subject := main_subject()) is not None:
+        serve_main_subject(subject, command, sys.argv)
+        sys.exit(0)
+    if command == "resolve-native":
+        release_path = f"releases/tags/{quote(sys.argv[2], safe='')}" if len(sys.argv) > 2 else "releases/latest"
+        resolve_published(api(release_path), native_only=True)
+    elif command == "resolve-latest":
+        resolve_latest()
+    elif command == "resolve-tag":
+        resolve_published(api(f"releases/tags/{quote(sys.argv[2], safe='')}"))
+    else:
+        target = json.loads(os.environ["QA_RELEASE"])
+        if command == "resolve":
+            resolve(target)
+        elif command == "prepare":
+            prepare(target)
+        elif command == "download":
+            name = sys.argv[2]
+            if name not in CLI_AND_COMPOSE + DESKTOP:
+                raise ValueError(f"Unexpected QA asset: {name}")
+            download(target["tag"], name, target["asset_digests"][name], RUNTIME / name)
+        else:
+            raise ValueError(f"Unknown release command: {command}")

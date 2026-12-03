@@ -1,0 +1,54 @@
+{
+  "run": {
+    "status": 200,
+    "body": {
+      "execution_id": "859e367e-fe38-4ad0-b3ee-814b63dfa265",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-5f1d84a3: same email as the admin"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 862,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": {
+            "driver": "sandbox",
+            "ticks": 1,
+            "duration_ms": 79,
+            "peak_memory_bytes": 161416
+          },
+          "output_preview": {
+            "result_markdown": "product-run-5f1d84a3: same email as the admin"
+          }
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "859e367e-fe38-4ad0-b3ee-814b63dfa265",
+    "appReadStatus": "succeeded"
+  },
+  "tokenReadsUsers": {
+    "status": 403,
+    "body": {
+      "code": "forbidden"
+    }
+  },
+  "admin": {
+    "reader": {
+      "role": "admin",
+      "email": "qa-usage-reader@example.test"
+    },
+    "newUsers": [
+      {
+        "role": "member",
+        "email": "app-accounts:23d4cb1f-3c45-41a1-b85f-e2086aa2abb4@invalid"
+      }
+    ]
+  }
+}

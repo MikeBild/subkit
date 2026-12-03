@@ -1,0 +1,105 @@
+{
+  "at": "2026-11-27T15:36:54.033Z",
+  "remote_address_kind": "host non-loopback IPv4",
+  "egress": {
+    "status": 200,
+    "effective": "permissive"
+  },
+  "control": {
+    "marker": "4841e78d-39d",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 12,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:36:54.095Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/4841e78d-39d/probe",
+        "host_header": "localhost:36561",
+        "authorization": "absent",
+        "body": null
+      }
+    ]
+  },
+  "redirect": {
+    "marker": "a4533fdf-503",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 4,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "call": {
+      "status": 200,
+      "body": {
+        "status": 200,
+        "headers": {
+          "connection": "close",
+          "content-type": "application/json",
+          "date": "Fri, 27 Nov 2026 15:36:54 GMT",
+          "transfer-encoding": "chunked"
+        },
+        "body": {
+          "ok": true,
+          "service": "127.0.0.1"
+        },
+        "latency_ms": 3,
+        "truncated": false,
+        "body_byte_count": 33,
+        "health": "ok",
+        "metadata": {
+          "connector_id": "b352bf99-e543-480e-ac26-82f6bc98fc34",
+          "connector_slug": "qa-ssrf-hop-a4533fdf-503",
+          "driver": "http",
+          "environment": "dev",
+          "method": "GET",
+          "path": "/qa/a4533fdf-503/hop",
+          "url_host": "10.88.2.161"
+        }
+      }
+    },
+    "remote_hits": 2,
+    "loopback_hits": 2
+  },
+  "mcp": {
+    "marker": "326bfc37-1ad",
+    "authorize": {
+      "status": 200,
+      "body": {
+        "has_authorization_url": true
+      }
+    },
+    "callback": {
+      "status": 400,
+      "location": null,
+      "names_reason": false,
+      "body_excerpt": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <meta name=\"robots\" content=\"noindex,nofollow,noarchive\">\n  <meta name=\"referrer\" content=\"no-referrer\">\n  <meta name=\"color-scheme\" content=\"light dark\">\n  <link"
+    },
+    "remote_hits": 5,
+    "remote_paths": [
+      "GET /.well-known/oauth-protected-resource/qa/mcp",
+      "GET /.well-known/oauth-authorization-server",
+      "POST /register",
+      "GET /.well-known/oauth-protected-resource/qa/mcp",
+      "GET /.well-known/oauth-authorization-server"
+    ],
+    "loopback_hits": 0
+  },
+  "loopback_log": [
+    "GET /qa/<m>/probe",
+    "GET /qa/<m>/landed",
+    "GET /qa/<m>/landed"
+  ]
+}

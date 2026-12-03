@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "release": "v12.1.6",
+  "source_roadmap": "qa/roadmap/release-v12.1.6-desktop-navigation-tranche.v1.json",
+  "status": "prepared_not_executed",
+  "cases": [
+    {
+      "id": "desktop-relaunch-restores-safe-window-state",
+      "status": "prepared_for_consolidated_native_batch",
+      "command": "bash qa/desktop/native-suite.sh navigation-lifecycle",
+      "independent_observation": "Normal termination, distinct replacement PID, and exactly one replacement native window.",
+      "limitations": "No hosted native receipt yet."
+    },
+    {
+      "id": "desktop-menu-bar-opens-foreground-window",
+      "status": "not_implemented",
+      "reason": "On Darwin the released tray source installs a context menu but no click-to-open handler; a fresh profile exposes no source-backed accessible tray action to assert without inventing one."
+    },
+    {
+      "id": "desktop-menu-bar-recover-after-main-window-close",
+      "status": "not_implemented",
+      "reason": "Same unsupported fresh-profile tray-action prerequisite; lifecycle relaunch is intentionally distinct and does not claim tray coverage."
+    },
+    {
+      "id": "desktop-keyboard-navigation-retains-focused-setting",
+      "status": "deduplicated",
+      "reason": "Requires a supported mutable Settings control; existing Settings cases own persistence and this tranche must not count focus traversal alone."
+    },
+    {
+      "id": "desktop-native-language-change-keeps-menu-accessibility",
+      "status": "deduplicated",
+      "reason": "Language persistence/relaunch is already covered by the existing preference driver; no independent localized tray action is source-backed."
+    }
+  ],
+  "harness_control": {
+    "id": "desktop-accessibility-denied-is-inconclusive-not-pass",
+    "status": "handled_by_driver",
+    "behavior": "Writes blocked status and never reports a journey pass."
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "expired": {
+    "status": 401,
+    "body": {
+      "code": "unauthorized",
+      "error": "unauthorized",
+      "message": "invalid bearer token"
+    },
+    "executionId": null,
+    "appReadStatus": null
+  },
+  "tolerated": {
+    "status": 200,
+    "body": {
+      "execution_id": "a084c924-0d13-40ce-940e-247cf47b55c3",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-98b975e6: inside tolerance"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 867,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": {
+            "driver": "sandbox",
+            "ticks": 1,
+            "duration_ms": 77,
+            "peak_memory_bytes": 161402
+          },
+          "output_preview": {
+            "result_markdown": "product-run-98b975e6: inside tolerance"
+          }
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "a084c924-0d13-40ce-940e-247cf47b55c3",
+    "appReadStatus": "succeeded"
+  },
+  "fresh": {
+    "status": 200,
+    "body": {
+      "execution_id": "26de493f-ed44-43c8-8744-61f548f4c285",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-98b975e6: signed in again"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 9,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": {
+            "driver": "sandbox",
+            "ticks": 1,
+            "duration_ms": 7,
+            "peak_memory_bytes": 161400
+          },
+          "output_preview": {
+            "result_markdown": "product-run-98b975e6: signed in again"
+          }
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "26de493f-ed44-43c8-8744-61f548f4c285",
+    "appReadStatus": "succeeded"
+  },
+  "admin": {
+    "productUsers": [
+      {
+        "role": "member",
+        "email_domain": "invalid"
+      }
+    ]
+  }
+}

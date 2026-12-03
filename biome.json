@@ -30,7 +30,12 @@
       "!apps/engine/src/db/migrations/embedded.ts",
       "!apps/engine/eval/out",
       "!.agent-prime.json",
-      "!apps/engine/src/sandboxes/quickjs/stdlib/helpers/*.js"
+      "!apps/engine/src/sandboxes/quickjs/stdlib/helpers/*.js",
+      "!qa/**/*.mjs",
+      "!qa/**/*.js",
+      "!qa/**/*.json",
+      "!qa/**/*.jsonl",
+      "!qa/desktop/nightly/fixtures"
     ]
   },
   "formatter": {

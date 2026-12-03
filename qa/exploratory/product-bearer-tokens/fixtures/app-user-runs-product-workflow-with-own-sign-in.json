@@ -1,0 +1,46 @@
+{
+  "run": {
+    "status": 200,
+    "body": {
+      "execution_id": "6d4dc5f6-cc6c-4cec-ae02-5ae1617c4fb5",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-22183ee2: hello from the app"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 783,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": {
+            "driver": "sandbox",
+            "ticks": 1,
+            "duration_ms": 30,
+            "peak_memory_bytes": 161406
+          },
+          "output_preview": {
+            "result_markdown": "product-run-22183ee2: hello from the app"
+          }
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "6d4dc5f6-cc6c-4cec-ae02-5ae1617c4fb5",
+    "appReadStatus": "succeeded"
+  },
+  "admin": {
+    "productUsers": [
+      {
+        "role": "member",
+        "email_domain": "invalid"
+      }
+    ]
+  },
+  "marker": "product-run-22183ee2",
+  "issuer_requests": 2
+}

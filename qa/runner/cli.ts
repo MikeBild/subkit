@@ -1,0 +1,404 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { githubClient } from "./adapters/github.ts";
+import { sofakitClient } from "./adapters/sofakit.ts";
+import { buildMainSubject, installSubject, resolveReleaseSubject } from "./adapters/subject.ts";
+import { capture } from "./adapters/system.ts";
+import { GROWTH_LABEL, grow } from "./app/grow.ts";
+import { readReports, runSuites, type SuiteReport } from "./app/run.ts";
+import { type Catalog, PLATFORMS, type Platform, parseCatalog } from "./core/catalog.ts";
+import { selectSuites, shard, type TriggerKind } from "./core/plan.ts";
+import { markerOf, verifiedComment } from "./core/publication.ts";
+import { renderSpecs } from "./core/specs.ts";
+import { occurrenceOf, type Subject, subjectLabel, validateSubject } from "./core/subject.ts";
+
+const ROOT = resolve(import.meta.dir, "../..");
+const REPO = process.env.GITHUB_REPOSITORY ?? "MikeBild/subkit";
+const CATALOG = join(ROOT, "qa/journeys/catalog.json");
+const LABELS = [
+  { name: "found-by-qa", color: "B60205", description: "Found by an automated end-user journey" },
+  { name: GROWTH_LABEL, color: "0E8A16", description: "Automates specified end-user journeys" },
+  ...["critical", "major", "minor"].map((severity) => ({
+    name: `severity:${severity}`,
+    color: "D93F0B",
+    description: `${severity} defect`,
+  })),
+  ...["desktop", "cli", "clipper", "mcp", "http", "cockpit"].map((surface) => ({
+    name: `surface:${surface}`,
+    color: "1D76DB",
+    description: `Journey surface ${surface}`,
+  })),
+];
+
+const log = (line: string) => process.stderr.write(`${line}\n`);
+
+async function loadCatalog(): Promise<{ catalog: Catalog; version: string }> {
+  const raw = await readFile(CATALOG, "utf8");
+  return {
+    catalog: parseCatalog(JSON.parse(raw)),
+    version: createHash("sha256").update(raw).digest("hex").slice(0, 12),
+  };
+}
+
+function platformOf(value: string | undefined): Platform {
+  const platform = (value ?? "linux-x64") as Platform;
+  if (!PLATFORMS.includes(platform)) throw new Error(`Unknown platform ${value}`);
+  return platform;
+}
+
+const listOf = (value: string | undefined): string[] | undefined =>
+  value?.trim() ? value.split(/[\s,]+/).filter(Boolean) : undefined;
+
+async function readSubject(dir: string): Promise<Subject> {
+  return validateSubject(
+    JSON.parse(await readFile(join(dir, "subject-meta.json"), "utf8")) as Subject,
+  );
+}
+
+async function prepareSubject(
+  target: string,
+  dir: string,
+  platform: Platform = "linux-x64",
+): Promise<Subject> {
+  await mkdir(dir, { recursive: true });
+  const subject =
+    target === "main" || target.startsWith("main=")
+      ? await buildMainSubject(ROOT, join(dir, "assets"))
+      : await resolveReleaseSubject(ROOT, target, dir, platform === "macos-arm64");
+  if (target.startsWith("main=") && !subject.commit.startsWith(target.slice(5)))
+    throw new Error(`Check out ${target.slice(5)} before running against it`);
+  await writeFile(join(dir, "subject-meta.json"), `${JSON.stringify(subject, null, 2)}\n`);
+  return subject;
+}
+
+function sofakitFromEnv() {
+  const baseUrl = process.env.SOFAKIT_URL;
+  const token = process.env.SOFAKIT_TOKEN;
+  if (!baseUrl || !token) return null;
+  return sofakitClient({
+    baseUrl,
+    token,
+    repo: REPO,
+    ...(process.env.SOFAKIT_WORKSPACE ? { workspace: process.env.SOFAKIT_WORKSPACE } : {}),
+  });
+}
+
+const githubFromEnv = () => (process.env.QA_PUBLISH === "1" ? githubClient(REPO, ROOT) : null);
+
+function summarize(reports: readonly SuiteReport[], subject: Subject | null): string {
+  const count = (outcome: string) => reports.filter((report) => report.outcome === outcome).length;
+  const lines = [
+    `## Journeys${subject ? ` on ${subjectLabel(subject)}` : ""}`,
+    "",
+    `${reports.length} suites · ${count("passed")} passed · ${count("regression")} regression · ${count("blocked")} blocked · ${count("inconclusive")} inconclusive`,
+    "",
+    "| Suite | Outcome | Cases | Issues |",
+    "|---|---|---|---|",
+  ];
+  for (const report of [...reports].sort(
+    (a, b) => a.outcome.localeCompare(b.outcome) || a.suite.localeCompare(b.suite),
+  )) {
+    const passed = report.cases.filter((row) => row.status === "passed").length;
+    const issues = [
+      ...new Set(report.cases.flatMap((row) => (row.issue ? [`#${row.issue}`] : []))),
+    ].join(" ");
+    lines.push(
+      `| \`${report.suite}\` | ${report.outcome} | ${passed}/${report.cases.length} | ${issues} |`,
+    );
+  }
+  for (const report of reports.filter((entry) => entry.diagnostic))
+    lines.push(
+      "",
+      `<details><summary>${report.suite}: ${report.reason}</summary>`,
+      "",
+      "~~~text",
+      report.diagnostic?.replace(/~~~/g, "~ ~ ~") ?? "",
+      "~~~",
+      "",
+      "</details>",
+    );
+  return `${lines.join("\n")}\n`;
+}
+
+async function commandSubject(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: { target: { type: "string" }, out: { type: "string" }, platform: { type: "string" } },
+  });
+  const subject = await prepareSubject(
+    values.target ?? "main",
+    resolve(values.out ?? ".journeys/subject"),
+    platformOf(values.platform),
+  );
+  process.stdout.write(
+    `${JSON.stringify({ tag: subject.tag, kind: subject.kind, image: subject.engineImage })}\n`,
+  );
+}
+
+async function commandEnv(args: string[]) {
+  const { values } = parseArgs({ args, options: { subject: { type: "string" } } });
+  const dir = resolve(values.subject ?? ".journeys/subject");
+  const env = await installSubject(ROOT, await readSubject(dir), join(dir, "subject.json"));
+  process.stdout.write(
+    `${Object.entries(env)
+      .map(([key, value]) => `${key}=${value}`)
+      .join("\n")}\n`,
+  );
+}
+
+async function commandPlan(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      kind: { type: "string" },
+      platform: { type: "string" },
+      shards: { type: "string" },
+      only: { type: "string" },
+      retest: { type: "string" },
+    },
+  });
+  const { catalog } = await loadCatalog();
+  const kind = values.kind === "release" ? "release" : "main";
+  const planned = selectSuites(catalog, {
+    platform: platformOf(values.platform),
+    subject: { kind } as Subject,
+    only: listOf(values.only),
+    retestFirst: new Set(listOf(values.retest) ?? []),
+  });
+  const groups = shard(planned, Math.max(1, Number(values.shards ?? "1")));
+  process.stdout.write(
+    `${JSON.stringify({ include: groups.map((suites, index) => ({ shard: index + 1, suites: suites.join(",") })) })}\n`,
+  );
+}
+
+async function commandRun(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      target: { type: "string" },
+      subject: { type: "string" },
+      suites: { type: "string" },
+      only: { type: "string" },
+      platform: { type: "string" },
+      trigger: { type: "string" },
+      occurrence: { type: "string" },
+      retest: { type: "string" },
+      out: { type: "string" },
+    },
+  });
+  const { catalog, version } = await loadCatalog();
+  const workDir = resolve(values.out ?? ".journeys/run");
+  await mkdir(workDir, { recursive: true });
+  const subjectDir = values.subject ? resolve(values.subject) : join(workDir, "subject");
+  const platform = platformOf(values.platform);
+  const subject = values.subject
+    ? await readSubject(subjectDir)
+    : await prepareSubject(values.target ?? "main", subjectDir, platform);
+  const subjectEnv = await installSubject(ROOT, subject, join(subjectDir, "subject.json"));
+  const only = listOf(values.only);
+  const suites =
+    listOf(values.suites) ??
+    selectSuites(catalog, { platform, subject, ...(only ? { only } : {}) }).map(
+      (entry) => entry.name,
+    );
+  const trigger = (values.trigger ?? "manual") as TriggerKind;
+  const runId = process.env.GITHUB_RUN_ID ?? `local-${Date.now()}`;
+  const retest = values.retest
+    ? { number: Number(values.retest.split(":")[0]), journey: values.retest.split(":")[1]! }
+    : undefined;
+  const reports = await runSuites(
+    {
+      repo: REPO,
+      catalog,
+      catalogVersion: version,
+      suites,
+      subject,
+      subjectEnv,
+      trigger,
+      occurrence: values.occurrence ?? occurrenceOf(trigger, subject, new Date(), runId),
+      runnerRevision: process.env.GITHUB_SHA ?? subject.commit,
+      runUrl: process.env.GITHUB_RUN_ID
+        ? `${process.env.GITHUB_SERVER_URL}/${REPO}/actions/runs/${process.env.GITHUB_RUN_ID}`
+        : `https://github.com/${REPO}/tree/${subject.commit}`,
+      attemptId: `${runId}-${process.env.GITHUB_RUN_ATTEMPT ?? "1"}`,
+      workDir,
+      root: ROOT,
+      platform,
+      ...(process.env.QA_CHROMIUM_EXECUTABLE
+        ? { browser: process.env.QA_CHROMIUM_EXECUTABLE }
+        : {}),
+      ...(process.env.QA_PLAYWRIGHT_MODULE
+        ? { playwrightModule: process.env.QA_PLAYWRIGHT_MODULE }
+        : {}),
+      ...(only ? { only } : {}),
+      ...(retest ? { retest } : {}),
+    },
+    { sofakit: sofakitFromEnv(), github: githubFromEnv(), log },
+  );
+  await writeFile(join(workDir, "reports.json"), `${JSON.stringify(reports, null, 2)}\n`);
+  process.stdout.write(summarize(reports, subject));
+  if (retest && process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);
+}
+
+async function reportRetest(
+  retest: { number: number; journey: string },
+  reports: readonly SuiteReport[],
+  subject: Subject,
+) {
+  const row = reports
+    .flatMap((report) => report.cases)
+    .find((entry) => entry.id === retest.journey);
+  if (row?.status !== "passed") return;
+  const runUrl = `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${REPO}/actions/runs/${process.env.GITHUB_RUN_ID ?? ""}`;
+  await githubClient(REPO, ROOT).comment(
+    retest.number,
+    verifiedComment(retest.journey, subject, runUrl),
+  );
+}
+
+async function commandRetestTarget(args: string[]) {
+  const { values } = parseArgs({ args, options: { issue: { type: "string" } } });
+  const number = Number(values.issue);
+  const issues = await githubClient(REPO, ROOT).issuesWithLabel("found-by-qa");
+  const issue = issues.find((entry) => entry.number === number);
+  const journey =
+    issue && /<!-- subkit-journey:([a-z0-9-]+):[0-9a-f]{16} -->/.exec(issue.body)?.[1];
+  process.stdout.write(
+    `${JSON.stringify(journey ? { journey, retest: `${number}:${journey}` } : {})}\n`,
+  );
+}
+
+function digestOf(reports: readonly SuiteReport[]) {
+  const count = (outcome: string) => reports.filter((report) => report.outcome === outcome).length;
+  const cases = reports.flatMap((report) => report.cases);
+  return {
+    schema: "journeys-digest.v1",
+    suites: reports.length,
+    passed: count("passed"),
+    regression: count("regression"),
+    blocked: count("blocked"),
+    inconclusive: count("inconclusive"),
+    journeys: cases.length,
+    journeysPassed: cases.filter((row) => row.status === "passed").length,
+    journeysFailed: cases.filter((row) => row.status === "failed").length,
+    issues: [...new Set(cases.flatMap((row) => (row.issue ? [row.issue] : [])))].slice(0, 20),
+  };
+}
+
+async function commandSummary(args: string[]) {
+  const { positionals, values } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { digest: { type: "string" } },
+  });
+  const reports = await readReports(positionals);
+  process.stdout.write(summarize(reports, null));
+  if (values.digest) await writeFile(values.digest, `${JSON.stringify(digestOf(reports))}\n`);
+  if (reports.some((report) => report.error)) process.exitCode = 1;
+}
+
+async function commandSpecs(args: string[]) {
+  const { values } = parseArgs({ args, options: { check: { type: "boolean" } } });
+  const { catalog } = await loadCatalog();
+  const base = join(ROOT, "qa/journeys");
+  const wanted = renderSpecs(catalog);
+  const existing = (
+    await capture(
+      [
+        "git",
+        "ls-files",
+        "--others",
+        "--cached",
+        "--exclude-standard",
+        "--deduplicate",
+        "qa/journeys",
+      ],
+      ROOT,
+    )
+  )
+    .split("\n")
+    .filter((path) => path.endsWith(".md"))
+    .map((path) => path.slice("qa/journeys/".length));
+  const stale: string[] = [];
+  for (const [name, content] of wanted) {
+    const path = join(base, name);
+    if ((await readFile(path, "utf8").catch(() => "")) === content) continue;
+    stale.push(name);
+    if (!values.check) {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, content);
+    }
+  }
+  for (const name of existing.filter((entry) => !wanted.has(entry))) {
+    stale.push(name);
+    if (!values.check) await rm(join(base, name), { force: true });
+  }
+  if (values.check && stale.length) {
+    log(
+      `${stale.length} journey specs are out of date, for example qa/journeys/${stale[0]}; run bun qa/runner/cli.ts specs`,
+    );
+    process.exitCode = 1;
+  }
+}
+
+async function commandGrow(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      count: { type: "string" },
+      "per-spec": { type: "string" },
+      "max-open": { type: "string" },
+      "dry-run": { type: "boolean" },
+    },
+  });
+  const { catalog } = await loadCatalog();
+  const specs = (await capture(["git", "ls-files", "features"], ROOT)).split("\n").filter(Boolean);
+  const github = githubClient(REPO, ROOT);
+  const result = await grow(
+    REPO,
+    catalog,
+    specs,
+    {
+      total: Number(values.count ?? "20"),
+      perSpec: Number(values["per-spec"] ?? "5"),
+      maxOpen: Number(values["max-open"] ?? "4"),
+      dryRun: values["dry-run"] === true,
+    },
+    { github, sofakit: sofakitFromEnv(), log },
+  );
+  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+}
+
+async function commandLabels() {
+  await githubClient(REPO, ROOT).ensureLabels(LABELS);
+}
+
+async function commandMarker(args: string[]) {
+  const [journey, expected] = args;
+  process.stdout.write(
+    `${await markerOf(journey!, { id: journey!, status: "failed", expected, evidence: [] })}\n`,
+  );
+}
+
+const COMMANDS: Record<string, (args: string[]) => Promise<void>> = {
+  subject: commandSubject,
+  env: commandEnv,
+  plan: commandPlan,
+  run: commandRun,
+  "retest-target": commandRetestTarget,
+  summary: commandSummary,
+  specs: commandSpecs,
+  grow: commandGrow,
+  labels: commandLabels,
+  marker: commandMarker,
+};
+
+const [command, ...rest] = process.argv.slice(2);
+const handler = command ? COMMANDS[command] : undefined;
+if (!handler) {
+  log(`Usage: bun qa/runner/cli.ts <${Object.keys(COMMANDS).join("|")}> [options]`);
+  process.exit(2);
+}
+await handler(rest);

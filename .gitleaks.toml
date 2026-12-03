@@ -87,3 +87,10 @@ paths = [
 regexes = [
   '''-----BEGIN OPENSSH PRIVATE KEY-----`\), RSA[\s\S]{0,80}\(`-----BEGIN PRIVATE KEY-----''',
 ]
+
+[[allowlists]]
+description = "journey fixtures: synthetic ids and encrypted test ciphertext, never real credentials"
+paths = [
+  '''qa/exploratory/product-bearer-tokens/fixtures/.*\.json''',
+  '''qa/desktop/nightly/test_vault_native\.py''',
+]

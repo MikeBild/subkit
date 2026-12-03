@@ -1,0 +1,16 @@
+# http-reference-unknown-chapter-recovers-via-index
+
+Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
+
+**Goal:** Request an unknown chapter and recover by following a valid link from the index.  
+**Who:** Documentation reader  
+**Given:** Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.  
+**When:** Request an unknown chapter and recover by following a valid link from the index.  
+**Read back through:** Engine HTTP  
+**Status:** automated · suite `launcher-engine-http-reference-b`
+
+**Then (acceptance criteria):**
+
+1. An unknown standalone chapter returns 404 with a usable index address from which a valid chapter opens.
+
+Harness: [`qa/exploratory/engine-http-reference-b/journey.mjs`](../../../qa/exploratory/engine-http-reference-b/journey.mjs)

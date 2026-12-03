@@ -1,0 +1,122 @@
+{
+  "personId": "008534f4-d7b4-483f-9822-178af96f26c9",
+  "systemId": "dd466dc0-b175-40b3-9aa7-4cd5b811df38",
+  "systemMarker": "System account first job 455447c1",
+  "system": {
+    "GET setup": {
+      "status": 403,
+      "body": {
+        "code": "person_required",
+        "message": "Setup choices belong to a person.",
+        "trace_id": "96df80ce4dd6bb8ab6b4844ac2be6fdf"
+      }
+    },
+    "PUT setup": {
+      "status": 403,
+      "body": {
+        "code": "person_required",
+        "message": "Setup choices belong to a person.",
+        "trace_id": "45d6caa2b1c82600527b4d72694b605f"
+      }
+    },
+    "GET approval-rules": {
+      "status": 403,
+      "body": {
+        "code": "person_required",
+        "message": "Approval rules belong to a person; a system account has none.",
+        "trace_id": "386d42a50e1887e782186a5f476a951f"
+      }
+    },
+    "POST dismiss": {
+      "status": 403,
+      "body": {
+        "code": "person_required",
+        "message": "Approval rules belong to a person; a system account has none.",
+        "trace_id": "084e3514aee408d17532b54f913bde68"
+      }
+    },
+    "DELETE rule": {
+      "status": 403,
+      "body": {
+        "code": "person_required",
+        "message": "Approval rules belong to a person; a system account has none.",
+        "trace_id": "e166600c633c4b75eea9d17d321d7886"
+      }
+    }
+  },
+  "person": {
+    "marker": "Sort the invoices of the week 31976f47",
+    "put": {
+      "status": 200,
+      "body": {
+        "first_job": "Sort the invoices of the week 31976f47"
+      }
+    },
+    "rules": {
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "67b0a11c-c17b-4e63-be65-514b93025516",
+            "state": "active",
+            "tool": "save_connector_draft",
+            "target": "qa-rules-c2bfec4c",
+            "decided_at": "2026-11-28T00:52:05.154Z",
+            "revoked_at": null
+          }
+        ]
+      }
+    },
+    "rule": {
+      "offered": {
+        "id": "67b0a11c-c17b-4e63-be65-514b93025516",
+        "state": "offered",
+        "tool": "save_connector_draft",
+        "target": "qa-rules-c2bfec4c",
+        "decided_at": null,
+        "revoked_at": null
+      },
+      "afterDismiss": {
+        "id": "67b0a11c-c17b-4e63-be65-514b93025516",
+        "state": "offered",
+        "tool": "save_connector_draft",
+        "target": "qa-rules-c2bfec4c",
+        "decided_at": null,
+        "revoked_at": null
+      },
+      "accept": {
+        "status": 200,
+        "code": null
+      },
+      "accepted": {
+        "id": "67b0a11c-c17b-4e63-be65-514b93025516",
+        "state": "active",
+        "tool": "save_connector_draft",
+        "target": "qa-rules-c2bfec4c",
+        "decided_at": "2026-11-28T00:52:05.154Z",
+        "revoked_at": null
+      },
+      "afterDelete": {
+        "id": "67b0a11c-c17b-4e63-be65-514b93025516",
+        "state": "active",
+        "tool": "save_connector_draft",
+        "target": "qa-rules-c2bfec4c",
+        "decided_at": "2026-11-28T00:52:05.154Z",
+        "revoked_at": null
+      }
+    }
+  },
+  "browser": {
+    "status": 200,
+    "body": {
+      "first_job": "Sort the invoices of the week 31976f47"
+    }
+  },
+  "audit": [
+    {
+      "action": "user.setup_updated",
+      "actor_id": "008534f4-d7b4-483f-9822-178af96f26c9",
+      "actor_type": "user"
+    }
+  ]
+}

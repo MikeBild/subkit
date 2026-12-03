@@ -1,0 +1,16 @@
+{
+  "install": "bun install --frozen-lockfile",
+  "checks": {
+    "lint": "bun run lint",
+    "typecheck": "bun run typecheck",
+    "journeys": "bun test qa/runner && bun qa/runner/cli.ts specs --check"
+  },
+  "merge": "auto",
+  "hunt": false,
+  "previewKind": "none",
+  "services": { "db": "postgres" },
+  "generated": [{ "paths": ["qa/journeys/**/*.md"], "regenerate": "bun qa/runner/cli.ts specs" }],
+  "migrations": [
+    { "directory": "apps/engine/src/db/migrations", "regenerate": "bun run db generate" }
+  ]
+}

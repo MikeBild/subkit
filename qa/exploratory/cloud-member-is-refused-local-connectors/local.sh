@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Runner-only J9. No Engine or database starts outside the hosted Linux journeys workflow.
+set -euo pipefail
+if [[ ${GITHUB_WORKFLOW_REF:-} != MikeBild/subkit/.github/workflows/journeys.yml@* ]]; then
+  echo 'J9 requires the hosted Linux journeys runner (journeys.yml).' >&2
+  exit 1
+fi
+
+root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
+source "$root/qa/release-pin.sh"
+source "$root/qa/lib/launcher.sh"
+reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
+qa_launcher_begin "$(dirname "${BASH_SOURCE[0]}")" "$1" "$reservation"
+export QA_CODE="$root/qa" QA_DRIVER_USER
+QA_DRIVER_USER="$(id -u):$(id -g)"
+issuer="$QA_CODE/desktop/oidc-server-fixture/oidc-provider.mjs"
+git diff --exit-code HEAD -- "$issuer"
+sha256sum "$QA_JOURNEY_DIR"/{compose.yml,engine-config.json,onboarding.mjs} "$issuer" qa/coverage/release-pin.json >> "$QA_RESULTS/harness.sha256"
+
+python3 qa/release.py resolve-tag "$QA_PIN_TAG"
+qa_launcher_assert_release "$QA_PIN_COMMIT"
+[[ $(jq -er .engine_image "$QA_RESULTS/release.json") == "$QA_PIN_ENGINE_IMAGE" ]]
+QA_LAUNCHER_COMPOSE+=(-f "$QA_JOURNEY_DIR/compose.yml")
+qa_launcher_start_docker_engine
+node_env=$("${QA_LAUNCHER_COMPOSE[@]}" exec -T engine printenv NODE_ENV)
+[[ $node_env == development ]]
+jq --arg mode "$node_env" '. + {node_env:$mode, model_provider:"mock", runner:"hosted Linux bulk runner"}' \
+  "$QA_RESULTS/runtime.json" > "$QA_RUNTIME/j9-runtime.json"
+mv "$QA_RUNTIME/j9-runtime.json" "$QA_RESULTS/runtime.json"
+"${QA_LAUNCHER_COMPOSE[@]}" up -d --no-deps --wait --wait-timeout 60 qa-issuer
+"${QA_LAUNCHER_COMPOSE[@]}" run --rm -T --no-deps qa-driver
+qa_launcher_docker_engine_log
+python3 qa/lib/verify-log.py "$QA_RUNTIME/engine.raw" "$QA_RESULTS"

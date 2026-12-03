@@ -50,6 +50,11 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y expect
+      - name: Cache embedding model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: apps/engine/assets/embeddings/minilm
+          key: embedding-model-${{ hashFiles('vendor/embedding-assets.json') }}
       - run: bun run build assets
       - run: bun run build subkit --skip-deps
       - run: bunx --no-install playwright install --with-deps chromium

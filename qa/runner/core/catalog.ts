@@ -1,0 +1,115 @@
+export const SURFACES = ["desktop", "cli", "clipper", "mcp", "http", "cockpit"] as const;
+export type Surface = (typeof SURFACES)[number];
+
+export const PLATFORMS = ["linux-x64", "macos-arm64"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export type SubjectKind = "main" | "release";
+export type SuiteKind = "receipt" | "launcher" | "desktop" | "clipper";
+export type JourneyStatus = "automated" | "spec-only" | "known-failing" | "blocked";
+export type Severity = "critical" | "major" | "minor";
+
+export interface SourceRef {
+  readonly path: string;
+  readonly line?: number;
+}
+
+export interface Journey {
+  readonly id: string;
+  readonly surface: Surface;
+  readonly status: JourneyStatus;
+  readonly persona?: string;
+  readonly goal?: string;
+  readonly given?: string;
+  readonly action?: string;
+  readonly expected?: string;
+  readonly readback?: string;
+  readonly channel?: string;
+  readonly criteria?: readonly string[];
+  readonly source?: SourceRef;
+  readonly suite?: string;
+  readonly severity?: Severity;
+  readonly issue?: number;
+  readonly reason?: string;
+}
+
+export interface Suite {
+  readonly kind: SuiteKind;
+  readonly platform: Platform;
+  readonly command: readonly string[];
+  readonly budgetMinutes: number;
+  readonly subjects: readonly SubjectKind[];
+  readonly cases: readonly string[];
+  readonly browser?: boolean;
+  readonly requiredFiles?: readonly string[];
+  readonly cleanupReceipt?: boolean;
+}
+
+export interface Catalog {
+  readonly schemaVersion: 1;
+  readonly product: string;
+  readonly suites: Readonly<Record<string, Suite>>;
+  readonly journeys: readonly Journey[];
+}
+
+const ID = /^[a-z0-9][a-z0-9-]{0,159}$/;
+
+const fail = (message: string): never => {
+  throw new Error(`Invalid catalog: ${message}`);
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const oneOf = <T extends string>(value: unknown, options: readonly T[], at: string): T =>
+  options.includes(value as T) ? (value as T) : fail(`${at} must be one of ${options.join(", ")}`);
+
+export function parseCatalog(raw: unknown): Catalog {
+  if (!isRecord(raw) || raw.schemaVersion !== 1) fail("schemaVersion must be 1");
+  const data = raw as Record<string, unknown>;
+  if (typeof data.product !== "string") fail("product is required");
+  if (!isRecord(data.suites) || !Array.isArray(data.journeys))
+    fail("suites and journeys are required");
+  const suites = data.suites as Record<string, Suite>;
+  for (const [name, suite] of Object.entries(suites)) {
+    if (!ID.test(name)) fail(`suite name ${name}`);
+    oneOf(suite.kind, ["receipt", "launcher", "desktop", "clipper"] as const, `${name}.kind`);
+    oneOf(suite.platform, PLATFORMS, `${name}.platform`);
+    if (!Array.isArray(suite.command) || suite.command.length === 0) fail(`${name}.command`);
+    if (
+      !Number.isInteger(suite.budgetMinutes) ||
+      suite.budgetMinutes < 1 ||
+      suite.budgetMinutes > 480
+    )
+      fail(`${name}.budgetMinutes`);
+    if (!Array.isArray(suite.subjects) || suite.subjects.length === 0) fail(`${name}.subjects`);
+    for (const kind of suite.subjects)
+      oneOf(kind, ["main", "release"] as const, `${name}.subjects`);
+    if (!Array.isArray(suite.cases)) fail(`${name}.cases`);
+  }
+  const seen = new Set<string>();
+  const journeys = data.journeys as Journey[];
+  for (const journey of journeys) {
+    if (!isRecord(journey) || typeof journey.id !== "string" || !ID.test(journey.id))
+      fail(`journey id ${String((journey as { id?: unknown })?.id)}`);
+    if (seen.has(journey.id)) fail(`duplicate journey ${journey.id}`);
+    seen.add(journey.id);
+    oneOf(journey.surface, SURFACES, `${journey.id}.surface`);
+    oneOf(
+      journey.status,
+      ["automated", "spec-only", "known-failing", "blocked"] as const,
+      `${journey.id}.status`,
+    );
+    if (journey.severity)
+      oneOf(journey.severity, ["critical", "major", "minor"] as const, `${journey.id}.severity`);
+    const runnable = journey.status === "automated" || journey.status === "known-failing";
+    if (runnable && !(journey.suite && suites[journey.suite]))
+      fail(`${journey.id} needs an existing suite`);
+    if (journey.suite && !suites[journey.suite]?.cases.includes(journey.id))
+      fail(`${journey.id} is not listed in suite ${journey.suite}`);
+  }
+  return data as unknown as Catalog;
+}
+
+export const journeyIndex = (catalog: Catalog): ReadonlyMap<string, Journey> =>
+  new Map(catalog.journeys.map((journey) => [journey.id, journey]));

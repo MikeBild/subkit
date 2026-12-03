@@ -1,0 +1,135 @@
+import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Suite } from "../core/catalog.ts";
+import type { SuiteRun } from "../core/outcome.ts";
+import type { Subject } from "../core/subject.ts";
+import { readJson, runProcess } from "./system.ts";
+
+export interface SuiteContext {
+  readonly root: string;
+  readonly workDir: string;
+  readonly subject: Subject;
+  readonly subjectEnv: Readonly<Record<string, string>>;
+  readonly ports: readonly [number, number, number];
+  readonly browser?: string | undefined;
+  readonly playwrightModule?: string | undefined;
+  readonly only?: readonly string[] | undefined;
+}
+
+export interface SuiteExecution {
+  readonly run: SuiteRun;
+  readonly evidenceDir: string;
+  readonly logPath: string;
+}
+
+const COMPOSE_OVERRIDE_SUITES = new Set(["http", "cli", "mcp", "cockpit"]);
+
+async function teardownVerified(evidenceDir: string, required: boolean): Promise<boolean> {
+  const teardown = (await readJson(join(evidenceDir, "teardown.json"))) as {
+    compose_down_exit?: number;
+    remaining_project_resources?: number;
+  } | null;
+  if (!teardown) return !required;
+  return teardown.compose_down_exit === 0 && teardown.remaining_project_resources === 0;
+}
+
+async function requiredFilesPresent(
+  evidenceDir: string,
+  files: readonly string[] | undefined,
+): Promise<boolean> {
+  if (!files?.length) return true;
+  const present = new Set(await readdir(evidenceDir).catch(() => [] as string[]));
+  return files.every((file) => present.has(file));
+}
+
+async function desktopReceipt(evidenceDir: string): Promise<unknown> {
+  const nightly = join(evidenceDir, "nightly");
+  const cases: unknown[] = [];
+  for (const id of await readdir(nightly).catch(() => [] as string[])) {
+    const result = (await readJson(join(nightly, id, "result.json"))) as Record<
+      string,
+      unknown
+    > | null;
+    if (result) cases.push({ ...result, id: result.id ?? id });
+  }
+  return { cases };
+}
+
+export async function executeSuite(
+  name: string,
+  suite: Suite,
+  context: SuiteContext,
+): Promise<SuiteExecution> {
+  const runtime = join(context.workDir, name);
+  const evidenceDir = join(runtime, "evidence");
+  const logPath = join(runtime, "suite.log");
+  await mkdir(evidenceDir, { recursive: true });
+  const [hostPort, dbPort, fixturePort] = context.ports;
+  const env: Record<string, string> = {
+    ...(process.env as Record<string, string>),
+    ...context.subjectEnv,
+    QA_RUNTIME: runtime,
+    QA_PROJECT: `subkit-journeys-${name}`.slice(0, 60),
+    SUBKIT_HOST_PORT: String(hostPort),
+    SUBKIT_DB_PORT: String(dbPort),
+    QA_FIXTURE_PORT: String(fixturePort),
+    BIND_ADDRESS: "127.0.0.1",
+    QA_EXECUTION_HOST: "github-actions-journeys",
+    QA_STORAGE_EVIDENCE: join(evidenceDir, "storage-phases.jsonl"),
+    QA_EVIDENCE: evidenceDir,
+  };
+  delete env.GITHUB_ACTIONS;
+  if (context.browser) env.QA_CHROMIUM_EXECUTABLE = context.browser;
+  if (context.playwrightModule) env.QA_PLAYWRIGHT_MODULE = context.playwrightModule;
+  if (COMPOSE_OVERRIDE_SUITES.has(name))
+    env.QA_COMPOSE_OVERRIDE ??= join(context.root, "qa/coverage/recipe-draft-cloud/compose.yml");
+  const command = [...suite.command];
+  let receiptPath: string | null = null;
+  if (suite.kind === "launcher") {
+    const reservation = join(evidenceDir, "reservation.json");
+    await writeFile(
+      reservation,
+      JSON.stringify({
+        producer: "Bulk retest",
+        release: { commit: context.subject.commit, tag: context.subject.tag },
+      }),
+    );
+    command.push(evidenceDir, reservation);
+    receiptPath = join(evidenceDir, "result.json");
+  } else if (suite.kind === "receipt") {
+    command.push(evidenceDir);
+  } else if (suite.kind === "clipper") {
+    receiptPath = join(evidenceDir, "receipts.json");
+  } else {
+    command.push(
+      "--budget-seconds",
+      String(suite.budgetMinutes * 60),
+      ...(context.only?.length ? ["--only", ...context.only] : []),
+    );
+  }
+  const timeoutMs = suite.budgetMinutes * 60_000 + 120_000;
+  const result = await runProcess(command, { cwd: context.root, env, timeoutMs, logPath });
+  const blockedByPrerequisite = result.exitCode === 77;
+  let receipt: unknown = null;
+  if (!blockedByPrerequisite) {
+    if (suite.kind === "desktop") receipt = await desktopReceipt(join(runtime, "evidence"));
+    else if (receiptPath) receipt = await readJson(receiptPath);
+    else
+      receipt =
+        (await readJson(join(evidenceDir, "spec-results.json"))) ??
+        (await readJson(join(evidenceDir, "cases.json")));
+  }
+  const cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
+  const evidenceComplete = await requiredFilesPresent(evidenceDir, suite.requiredFiles);
+  return {
+    run: {
+      exitCode: result.exitCode,
+      timedOut: result.timedOut,
+      receipt,
+      cleanupVerified,
+      evidenceComplete,
+    },
+    evidenceDir,
+    logPath,
+  };
+}
