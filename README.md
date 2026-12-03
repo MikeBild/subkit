@@ -491,6 +491,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Ask SubKit to remember something and see what it kept, with end dates for plans and events, multi-answer questions in the chat and the reason plus “Run now” for failed scheduled runs | 14.7.0 |
 | Set up AI in one place: connect providers, pick a model by price per reply, set a fallback and a monthly budget, also with `subkit ai setup` | 14.6.0 |
 | Open a new workspace without an AI key and try a sample workflow with fictional tickets | 14.5.0 |
 | Share reviewed skills over MCP, import remote skills for review, and follow a workflow through MCP tasks and events | 14.4.0 |

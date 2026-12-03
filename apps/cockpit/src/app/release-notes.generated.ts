@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "a7c6e18d23b6e93d10b3baf42cfc7cd46eda7edf",
+  "source": "1b069a3d21f8e7139bddc14634437d99c0c5315b",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2603,9 +2603,16 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.6.0",
     "notes": [],
-    "highlights": null
+    "highlights": [
+      "Set up AI in one place: Settings › AI & models shows your providers, every model your keys reach with a price per reply, a fallback model and your monthly budget.",
+      "Pick models from Anthropic, OpenAI and Gemini, from gateways such as OpenRouter, and from enterprise clouds such as Azure by typing a deployment ID.",
+      "Set up AI from the terminal with `subkit ai setup`, and compare models and prices with `subkit ai models`.",
+      "Browse Workflows, Tasks, Connectors and your knowledge lists in the same layout, with search, category filters and grouping in the same place, also on small screens.",
+      "See the same “Needs you” count in the Cockpit, SubKit Desktop and the CLI, and let SubKit Desktop recover on its own when an update install fails.",
+      "See which tool, target and environment an approval request is about and why it asks, and let admins allow reversible changes from AI clients without an approval link."
+    ]
   },
   "highlights": {
     "12.1.0": [
@@ -2822,6 +2829,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Browse Workflows, Tasks, Connectors and your knowledge lists in the same layout, with search, category filters and grouping in the same place, also on small screens.",
       "See the same “Needs you” count in the Cockpit, SubKit Desktop and the CLI, and let SubKit Desktop recover on its own when an update install fails.",
       "See which tool, target and environment an approval request is about and why it asks, and let admins allow reversible changes from AI clients without an approval link."
+    ],
+    "14.7.0": [
+      "Ask SubKit to remember something and the chat now shows what it kept, or why it kept nothing.",
+      "Notes about plans and events can carry an end date; expired, stale and duplicate notes are archived on their own.",
+      "A failed scheduled run now shows its reason and offers “Run now” right in the schedule history.",
+      "Questions in the chat can take several answers at once, and you can skip a question you don’t want to answer.",
+      "When an answer is cut off at the model’s length limit, SubKit says so and continues when you write “continue”.",
+      "Rate and quota limits now show the real waiting time from the provider, and Bifrost joins the AI gateway presets.",
+      "A new “Morning brief” setup job builds a daily summary from your calendar and mail."
     ]
   }
 };
