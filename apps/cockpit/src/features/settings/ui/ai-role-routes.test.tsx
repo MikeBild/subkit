@@ -1,10 +1,20 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createElement } from "react";
+import { createElement, useContext } from "react";
 import { SessionContext } from "@/app/session-context";
 import { render } from "@/components/cockpit/patterns/test-utils";
 import { aiRoleCopy } from "@/lib/i18n/ai-role-routes";
-import { AiRoleRoutes, PilotNotice, roleOptions, testedModels } from "./ai-role-routes";
+
+const session = await import("@/app/session");
+mock.module("@/app/session", () => ({
+  ...session,
+  useSession: () => {
+    const value = useContext(SessionContext);
+    if (!value) throw new Error("useSession requires SessionGate");
+    return value;
+  },
+}));
+const { AiRoleRoutes, PilotNotice, roleOptions, testedModels } = await import("./ai-role-routes");
 
 const TENANT_ID = "00000000-0000-4000-8000-000000000010";
 const CONNECTIONS_KEY = ["admin", "settings", "ai-connections", TENANT_ID];

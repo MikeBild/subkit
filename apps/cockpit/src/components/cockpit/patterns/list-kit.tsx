@@ -23,6 +23,7 @@ import {
 import { useSearchParamState } from "@/lib/use-search-param-state";
 import { ChipFilter } from "./chip-filter";
 import { Button } from "./controls";
+import { GroupingChoice } from "./grouping-choice";
 
 export const tid = (...parts: (string | number)[]) =>
   parts
@@ -82,11 +83,10 @@ export function useListState(defaults?: { category: string | undefined }) {
       setSortKey(next.key);
       setOrder(next.order);
     },
-    dirty: !!q || cat !== homeCat || group !== "all" || createdBy !== "all",
+    dirty: !!q || cat !== homeCat || createdBy !== "all",
     reset: () => {
       setQ("");
       setCat(defaults ? "" : "all");
-      setGroup("all");
       setCreatedBy("all");
     },
   };
@@ -194,22 +194,11 @@ export function ListToolbar({
           },
         ]
       : []),
-    {
-      label: t("kn.groupBy"),
-      value: st.group,
-      defaultValue: "all",
-      onChange: (v: string) => st.setGroup(isGroup(v) ? v : "all"),
-      testId: "kn-group",
-      options: (["all", ...groups] as GroupKey[]).map((g) => ({
-        value: g,
-        label: t(GROUP_KEYS[g]),
-      })),
-    },
   ];
   const reset = onReset ?? st.reset;
   const dirty = st.dirty || activeFilterCount(filters) > 0;
   return (
-    <div className="mb-4 flex flex-col gap-3" data-slot="list-toolbar">
+    <div className="mb-4 flex flex-col gap-2" data-slot="list-toolbar">
       <div className="flex flex-wrap items-center gap-2">
         <FilterBar
           search={{
@@ -228,20 +217,34 @@ export function ListToolbar({
         )}
         {columns && <ColumnsMenu choice={columns} />}
       </div>
-      {categories && (
-        <ChipFilter
-          label={t("catalog.block")}
-          allLabel={t("common.all")}
-          value={st.cat}
-          onChange={st.setCat}
-          options={categories.map(([value, count]) => ({
-            value,
-            label: categoryLabel(value, other),
-            count,
-          }))}
-          testId="kn-category"
-        />
-      )}
+      <div data-slot="list-grouping">
+        {groups.length > 0 && (
+          <GroupingChoice
+            label={t("common.groupBy")}
+            value={st.group}
+            onChange={(v) => st.setGroup(isGroup(v) ? v : "all")}
+            options={(["all", ...groups] as GroupKey[]).map((g) => ({
+              value: g,
+              label: t(GROUP_KEYS[g]),
+            }))}
+            testId="kn-group"
+          />
+        )}
+        {categories && (
+          <ChipFilter
+            label={t("catalog.block")}
+            allLabel={t("common.all")}
+            value={st.cat}
+            onChange={st.setCat}
+            options={categories.map(([value, count]) => ({
+              value,
+              label: categoryLabel(value, other),
+              count,
+            }))}
+            testId="kn-category"
+          />
+        )}
+      </div>
     </div>
   );
 }

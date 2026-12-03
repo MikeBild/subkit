@@ -62,6 +62,10 @@ test("a connector that needs sign-in shows the re-sign-in notice first; healthy 
     expect(markup).toContain('data-testid="page-help"');
     expect(markup).toContain('data-testid="filter-bar-open"');
     expect(markup).not.toContain('data-testid="cn-kind"');
+    expect(markup).toContain('data-testid="kn-group-category"');
+    expect(markup.indexOf('data-testid="kn-search"')).toBeLessThan(
+      markup.indexOf('data-testid="kn-group"'),
+    );
     expect(markup).not.toContain('data-testid="connectors-create"');
     const sheet = await renderInRouter(
       <QueryClientProvider client={client}>
@@ -70,7 +74,7 @@ test("a connector that needs sign-in shows the re-sign-in notice first; healthy 
         </FilterBarLayoutContext.Provider>
       </QueryClientProvider>,
     );
-    for (const filter of ["cn-filter", "cn-kind", "cn-sort", "kn-created-by", "kn-group"])
+    for (const filter of ["cn-filter", "cn-kind", "cn-sort", "kn-created-by"])
       expect(sheet).toContain(`data-testid="${filter}"`);
   } finally {
     client.clear();

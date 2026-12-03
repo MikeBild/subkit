@@ -93,7 +93,7 @@ test("an inbox row names the attachment with its size instead of the origin", as
   expect(markup).not.toContain('data-testid="kn-inbox-add"');
 });
 
-test("the inbox list has one toolbar row and keeps every filter in the Filter sheet", async () => {
+test("the inbox list keeps every filter in the Filter sheet and shows grouping beside it", async () => {
   permissions = ["intake:read"];
   const seed = () =>
     seeded([
@@ -103,8 +103,9 @@ test("the inbox list has one toolbar row and keeps every filter in the Filter sh
   const markup = await html(seed(), <InboxPage />);
   expect(markup).toContain('data-testid="filter-bar-open"');
   expect(markup).not.toContain('data-testid="kn-inbox-state"');
+  expect(markup).toContain('data-testid="kn-group-topic"');
   const sheet = await html(seed(), <InboxPage />, true);
-  for (const filter of ["kn-inbox-state", "kn-inbox-origin", "kn-group"])
+  for (const filter of ["kn-inbox-state", "kn-inbox-origin"])
     expect(sheet).toContain(`data-testid="${filter}"`);
 });
 
@@ -132,8 +133,8 @@ test("the skills list hides creation without skill:write", async () => {
     <SkillsPage />,
     true,
   );
-  for (const filter of ["kn-created-by", "kn-group"])
-    expect(sheet).toContain(`data-testid="${filter}"`);
+  expect(sheet).toContain('data-testid="kn-created-by"');
+  expect(markup).toContain('data-testid="kn-group-scope"');
 });
 
 test("a list cut off at the page cap says only the loaded entries are searched", async () => {
