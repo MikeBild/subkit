@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import * as prompts from "@clack/prompts";
+import { AI_SETUP_CLI_COMMAND } from "@shared/ai-setup.ts";
 import {
   AI_PROVIDER_PRESETS,
   AiConnectionBaseUrl,
@@ -135,6 +136,8 @@ export async function runInit(opts: RunInitOptions): Promise<RunInitResult> {
     );
     if (opts.payload.llm_provider === "mock")
       out("AI test mode is active. SubKit replies with sample text. No model calls or charges.\n");
+    if (!opts.payload.llm_provider || opts.payload.llm_provider === "mock")
+      out(`Connect an AI provider, choose the model and set the budget: ${AI_SETUP_CLI_COMMAND}\n`);
     return { status: "ok", exitCode: 0, setup: body };
   }
 
@@ -202,7 +205,7 @@ async function promptForMissing(
               label: entry.label,
               hint: entry.group,
             })),
-            { value: "later", label: "Set up AI later", hint: "Start with the starter example" },
+            { value: "later", label: "Set up AI later", hint: `Later: ${AI_SETUP_CLI_COMMAND}` },
             ...BOOTSTRAP_AI_PROVIDERS.filter(
               (id) => !AI_PROVIDER_PRESETS.some((entry) => entry.id === id),
             ).map((id) => ({

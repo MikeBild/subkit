@@ -25,7 +25,39 @@ export type EngineRestartStatus = Schemas["EngineRestartStatus"];
 
 export type EngineRestartAccepted = Schemas["EngineRestartAccepted"];
 
+export type AiSetup = Schemas["AiSetup"];
+export type AiSetupTarget = NonNullable<AiSetup["selection"]["primary"]>;
+export type SpendLimit = Schemas["SpendLimit"];
+
 export const settingsMethods = {
+  async getAiSetup(this: EngineClient, refresh = false): Promise<AiSetup> {
+    const { data } = await this.api.GET("/v1/settings/ai/setup", {
+      params: { query: refresh ? { refresh: "true" } : {} },
+    });
+    return data as AiSetup;
+  },
+
+  async putAiSelection(
+    this: EngineClient,
+    primary: AiSetupTarget,
+    fallback: AiSetupTarget | null,
+  ): Promise<AiSetup> {
+    const { data } = await this.api.PUT("/v1/settings/ai/selection", {
+      body: { primary, fallback },
+    });
+    return data as AiSetup;
+  },
+
+  async getSpendLimit(this: EngineClient): Promise<SpendLimit> {
+    const { data } = await this.api.GET("/v1/workspace/spend-limit");
+    return data as SpendLimit;
+  },
+
+  async putSpendLimit(this: EngineClient, limit_usd: number): Promise<SpendLimit> {
+    const { data } = await this.api.PUT("/v1/workspace/spend-limit", { body: { limit_usd } });
+    return data as SpendLimit;
+  },
+
   async listAiRoles(this: EngineClient): Promise<Schemas["AiRoleRoutes"]> {
     const { data } = await this.api.GET("/v1/settings/ai/roles");
     return data as Schemas["AiRoleRoutes"];
