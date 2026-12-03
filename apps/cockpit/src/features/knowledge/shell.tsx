@@ -204,27 +204,62 @@ export function OnboardingCard({
   );
 }
 
+const NARROW_FACTS = 2;
+const WIDE_CELL = "hidden @xl:table-cell";
+
 const FIT_CLASS: Record<ColumnFit, string> = {
   control: "w-12",
   name: "",
-  fit: "w-36 truncate",
+  fit: cn("w-36 truncate", WIDE_CELL),
   low: cn("w-36 truncate", priorityClass("low")),
 };
+
+function cellContent(cell: ReactNode): ReactNode {
+  return isValidElement(cell)
+    ? (cell as ReactElement<{ children?: ReactNode }>).props.children
+    : null;
+}
+
+function NarrowFacts({ facts }: { facts: ReactNode[] }) {
+  if (!facts.length) return null;
+  return (
+    <div
+      data-slot="row-facts"
+      className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-10 text-xs text-muted-foreground @xl:hidden"
+    >
+      {facts.map((fact, i) => (
+        <span key={i} data-slot="row-fact" className="min-w-0 break-words">
+          {fact}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function shownCells(el: ReactNode, mask: boolean[], fits: ColumnFit[]): ReactNode {
   if (!isValidElement(el)) return el;
   const row = el as ReactElement<{ children?: ReactNode }>;
+  const cells = Children.toArray(row.props.children).filter((_, i) => mask[i] !== false);
+  const facts = cells
+    .filter((_, i) => fits[i] === "fit")
+    .slice(0, NARROW_FACTS)
+    .map(cellContent);
   return cloneElement(
     row,
     undefined,
-    Children.toArray(row.props.children)
-      .filter((_, i) => mask[i] !== false)
-      .map((cell, i) => {
-        const fit = fits[i];
-        if (!fit || !isValidElement(cell)) return cell;
-        const td = cell as ReactElement<{ className?: string }>;
-        return cloneElement(td, { className: cn(td.props.className, FIT_CLASS[fit]) });
-      }),
+    cells.map((cell, i) => {
+      const fit = fits[i];
+      if (!fit || !isValidElement(cell)) return cell;
+      const td = cell as ReactElement<{ className?: string; children?: ReactNode }>;
+      const className = cn(td.props.className, FIT_CLASS[fit]);
+      if (fit !== "name") return cloneElement(td, { className });
+      return cloneElement(
+        td,
+        { className },
+        td.props.children,
+        <NarrowFacts key="narrow-facts" facts={facts} />,
+      );
+    }),
   );
 }
 

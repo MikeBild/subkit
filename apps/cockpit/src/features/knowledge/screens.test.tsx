@@ -158,3 +158,41 @@ test("a list cut off at the page cap says only the loaded entries are searched",
   expect(markup).toContain('data-testid="kn-list-partial"');
   expect(markup).toContain("2.000 von 2.001");
 });
+
+test("on narrow widths an inbox row stacks its columns under the title instead of squeezing them", async () => {
+  permissions = ["intake:read"];
+  const markup = await html(
+    seeded([
+      [KEYS.entries, { items: [clip] }],
+      [KEYS.proposals, { items: [] }],
+    ]),
+    <InboxPage />,
+  );
+  const headers = markup.match(/<th[^>]*>/g) ?? [];
+  expect(headers.filter((th) => th.includes("hidden @xl:table-cell"))).toHaveLength(2);
+  expect(headers.filter((th) => th.includes("hidden @4xl:table-cell"))).toHaveLength(2);
+  expect(headers[0]).not.toContain("hidden");
+  const facts = markup.match(/<div data-slot="row-facts" class="([^"]*)"/);
+  expect(facts?.[1]).toContain("@xl:hidden");
+  expect(facts?.[1]).toContain("flex-wrap");
+  expect(markup.match(/data-slot="row-fact"/g)).toHaveLength(2);
+});
+
+test("the inbox summary link wraps on narrow widths instead of running off the edge", async () => {
+  permissions = ["intake:read"];
+  const session = {
+    ...clip,
+    id: "22222222-2222-4222-8222-222222222222",
+    original_snapshot: { ...clip.original_snapshot, origin: "session" },
+  };
+  const markup = await html(
+    seeded([
+      [KEYS.entries, { items: [session] }],
+      [KEYS.proposals, { items: [] }],
+    ]),
+    <InboxPage />,
+  );
+  const link = markup.match(/<button[^>]*data-testid="intake-awaiting-review"[^>]*>/)?.[0] ?? "";
+  for (const cls of ["whitespace-normal", "shrink "]) expect(link).toContain(cls);
+  expect(link).not.toContain(" shrink-0 ");
+});

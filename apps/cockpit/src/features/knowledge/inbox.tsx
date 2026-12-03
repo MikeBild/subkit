@@ -442,7 +442,7 @@ export function InboxPage() {
                     key="awaiting"
                     data-testid="intake-awaiting-review"
                     variant="link"
-                    className="h-auto px-0 text-sm"
+                    className="h-auto shrink whitespace-normal px-0 text-left text-sm"
                     onClick={() => setOrigin("session")}
                   >
                     {t(
