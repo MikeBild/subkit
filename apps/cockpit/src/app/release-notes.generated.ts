@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "1b069a3d21f8e7139bddc14634437d99c0c5315b",
+  "source": "df8a53a7bbd7ed22660859dea63f0453b82088a5",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2600,19 +2600,25 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Open a local workspace on your Mac after choosing a folder and entering your name.",
         "Resume a saved Web Clipper draft after signing in."
       ]
+    },
+    {
+      "version": "v14.7.0",
+      "notes": [],
+      "highlights": [
+        "Ask SubKit to remember something and the chat now shows what it kept, or why it kept nothing.",
+        "Notes about plans and events can carry an end date; expired, stale and duplicate notes are archived on their own.",
+        "A failed scheduled run now shows its reason and offers “Run now” right in the schedule history.",
+        "Questions in the chat can take several answers at once, and you can skip a question you don’t want to answer.",
+        "When an answer is cut off at the model’s length limit, SubKit says so and continues when you write “continue”.",
+        "Rate and quota limits now show the real waiting time from the provider, and Bifrost joins the AI gateway presets.",
+        "A new “Morning brief” setup job builds a daily summary from your calendar and mail."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.6.0",
+    "version": null,
     "notes": [],
-    "highlights": [
-      "Set up AI in one place: Settings › AI & models shows your providers, every model your keys reach with a price per reply, a fallback model and your monthly budget.",
-      "Pick models from Anthropic, OpenAI and Gemini, from gateways such as OpenRouter, and from enterprise clouds such as Azure by typing a deployment ID.",
-      "Set up AI from the terminal with `subkit ai setup`, and compare models and prices with `subkit ai models`.",
-      "Browse Workflows, Tasks, Connectors and your knowledge lists in the same layout, with search, category filters and grouping in the same place, also on small screens.",
-      "See the same “Needs you” count in the Cockpit, SubKit Desktop and the CLI, and let SubKit Desktop recover on its own when an update install fails.",
-      "See which tool, target and environment an approval request is about and why it asks, and let admins allow reversible changes from AI clients without an approval link."
-    ]
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -2838,6 +2844,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "When an answer is cut off at the model’s length limit, SubKit says so and continues when you write “continue”.",
       "Rate and quota limits now show the real waiting time from the provider, and Bifrost joins the AI gateway presets.",
       "A new “Morning brief” setup job builds a daily summary from your calendar and mail."
+    ],
+    "14.8.0": [
+      "When a model is limited or out of quota, the chat shows one clear notice with the real waiting time and what to do next.",
+      "Spend and budgets now count AI gateway calls even when the gateway reports no price, using a catalog estimate.",
+      "One broken card in a conversation no longer takes down the whole chat; it shows a short notice and the rest stays readable.",
+      "A day after you connect Gmail or Google Calendar, the overview offers once to set up a “Morning brief”; dismiss it and it stays gone.",
+      "The morning brief setup opens straight from that offer with the job already selected."
     ]
   }
 };
