@@ -31,8 +31,15 @@ describe("release manifest workflow", () => {
     const latest = stepIndex("Push latest image aliases after release verification");
     const immutableRun = steps[immutable]?.run ?? "";
     const latestRun = steps[latest]?.run ?? "";
-    expect(WORKFLOW).not.toContain("docker.io/mikebild/subkit");
-    expect(WORKFLOW).not.toContain("DOCKERHUB_");
+    expect(immutableRun).not.toContain("docker.io");
+    expect(latestRun).not.toContain("docker.io");
+    const hubSteps = steps.filter((step) => step.run?.includes("docker.io/mikebild/subkit"));
+    expect(hubSteps.map((step) => step.name)).toEqual([
+      "Mirror version image to Docker Hub for SubKit Cloud until Upraft follows GHCR",
+      "Mirror latest image to Docker Hub for SubKit Cloud until Upraft follows GHCR",
+    ]);
+    expect(stepIndex(hubSteps[0]?.name ?? "")).toBe(immutable + 2);
+    expect(stepIndex(hubSteps[1]?.name ?? "")).toBe(latest + 1);
     expect(immutableRun).toContain('docker tag subkit:release "ghcr.io/mikebild/subkit:$VERSION"');
     expect(immutableRun).toContain('docker push "ghcr.io/mikebild/subkit:$VERSION"');
     expect(immutableRun).not.toContain('"ghcr.io/mikebild/subkit:latest"');

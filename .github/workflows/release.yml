@@ -302,6 +302,18 @@ jobs:
             docker push "ghcr.io/mikebild/subkit:$VERSION"
           fi
 
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Mirror version image to Docker Hub for SubKit Cloud until Upraft follows GHCR
+        if: ${{ inputs.recovery_image_digest == '' }}
+        run: |
+          set -euo pipefail
+          docker tag subkit:release "docker.io/mikebild/subkit:$VERSION"
+          docker push "docker.io/mikebild/subkit:$VERSION"
+
       - name: Create GitHub release draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -351,6 +363,12 @@ jobs:
           set -euo pipefail
           docker tag subkit:release "ghcr.io/mikebild/subkit:latest"
           docker push "ghcr.io/mikebild/subkit:latest"
+
+      - name: Mirror latest image to Docker Hub for SubKit Cloud until Upraft follows GHCR
+        run: |
+          set -euo pipefail
+          docker tag subkit:release "docker.io/mikebild/subkit:latest"
+          docker push "docker.io/mikebild/subkit:latest"
 
       - name: Submit the Web Clipper to the Chrome Web Store
         env:
