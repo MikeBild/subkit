@@ -1088,3 +1088,4 @@ qa/runbook-reading/journey.mjs                                                  
 qa/scheduler-recovery/journey.mjs                                                             5
 qa/task-personas/journeys.mjs                                                                 1
 qa/task-personas/provider.mjs                                                                 1
+qa/coverage/persona-role-map.v1.json                                                          44

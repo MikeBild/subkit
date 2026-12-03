@@ -9,6 +9,8 @@ benchmarks/
 .env.*.local
 .env.deploy
 coverage/
+!/qa/coverage/
+/qa/coverage/release-pin.json
 .artifacts/
 .bun/
 bun.lockb
