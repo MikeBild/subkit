@@ -74,13 +74,14 @@ export async function grow(
   const created: number[] = [];
   for (const batch of batches) {
     const markdown = renderSpec(batch);
-    const draft = (await ports.sofakit.callTool("write_spec", {
+    const written = (await ports.sofakit.callTool("write_spec", {
       repo,
       markdown,
       title: issueTitleOf(batch),
       template: "qa-journey",
       description: requestSummary(batch),
-    })) as { number?: number };
+    })) as { number?: number; task?: { number?: number } } | null;
+    const draft = written?.task ?? written;
     if (!draft?.number) throw new Error(`write_spec returned no task for ${batch.id}`);
     await ports.github.addLabels(draft.number, [GROWTH_LABEL]);
     created.push(draft.number);

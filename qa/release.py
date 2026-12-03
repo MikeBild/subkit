@@ -14,11 +14,19 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 PRODUCT = "MikeBild/subkit"
 ENGINE = "mikebild/subkit"
+ENGINE_NAMES = (ENGINE, "ghcr.io/" + ENGINE)
+
 RUNTIME = Path(os.environ.get("QA_RUNTIME", ".runtime"))
 EVIDENCE = RUNTIME / "evidence"
 CLI_AND_COMPOSE = ("docker-compose.yml", "subkit-linux-x64", "subkit-darwin-arm64")
 DESKTOP = ("subkit-desktop-mac-arm64.dmg", "latest-mac.yml")
 MANIFESTS = ("SHA256SUMS", "SHA256SUMS-desktop")
+
+
+def selects_engine(compose, version):
+    lines = [line.strip() for line in compose.splitlines()]
+    return any("${SUBKIT_IMAGE:-" + name + ":${SUBKIT_IMAGE_TAG:-" + version + "}}" in compose
+               or f"image: {name}:{version}" in lines for name in ENGINE_NAMES)
 
 
 class _DropAuthOnHostChange(HTTPRedirectHandler):
@@ -232,11 +240,8 @@ def resolve(metadata, *, native_only=False):
         if not re.search(r"(?m)^version: " + re.escape(version) + r"$", updater):
             raise ValueError("Desktop updater version differs from release tag")
     compose = (EVIDENCE / "docker-compose.yml").read_text()
-    default = "${SUBKIT_IMAGE:-mikebild/subkit:${SUBKIT_IMAGE_TAG:-" + version + "}}"
-    if default not in compose and f"image: {ENGINE}:{version}" not in compose.splitlines():
-        # A literal image declaration may be indented.
-        if not any(line.strip() == f"image: {ENGINE}:{version}" for line in compose.splitlines()):
-            raise ValueError("Released Compose does not select the expected engine version")
+    if not selects_engine(compose, version):
+        raise ValueError("Released Compose does not select the expected engine version")
     metadata.update(version=version, asset_digests=verified,
                     asset_sizes={name: asset_sizes[name] for name in verified})
     if native_only:
