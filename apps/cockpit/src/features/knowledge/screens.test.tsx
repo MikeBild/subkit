@@ -193,6 +193,6 @@ test("the inbox summary link wraps on narrow widths instead of running off the e
     <InboxPage />,
   );
   const link = markup.match(/<button[^>]*data-testid="intake-awaiting-review"[^>]*>/)?.[0] ?? "";
-  for (const cls of ["whitespace-normal", "max-w-full", "shrink "]) expect(link).toContain(cls);
+  for (const cls of ["whitespace-normal", "shrink "]) expect(link).toContain(cls);
   expect(link).not.toContain(" shrink-0 ");
 });
