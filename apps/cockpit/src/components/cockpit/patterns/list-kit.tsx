@@ -21,6 +21,7 @@ import {
   toggleColumn,
 } from "@/lib/list-state";
 import { useSearchParamState } from "@/lib/use-search-param-state";
+import { ChipFilter } from "./chip-filter";
 import { Button } from "./controls";
 
 export const tid = (...parts: (string | number)[]) =>
@@ -162,6 +163,7 @@ export function ListToolbar({
   columns,
   onReset,
   categoryLabel = (category) => category,
+  searchPlaceholder,
 }: {
   st: ListState;
   groups: GroupKey[];
@@ -171,10 +173,10 @@ export function ListToolbar({
   columns?: ColumnChoice;
   onReset?: () => void;
   categoryLabel?: (category: string, other: string) => string;
+  searchPlaceholder?: string;
 }) {
   const { t } = useI18n();
   const other = t("catalog.categoryOther");
-  const total = (categories ?? []).reduce((n, [, c]) => n + c, 0);
   const selects: FilterSelect[] = [
     ...filters,
     ...(createdBy
@@ -213,7 +215,7 @@ export function ListToolbar({
           search={{
             value: st.q,
             onChange: st.setQ,
-            placeholder: t("kn.search"),
+            placeholder: searchPlaceholder ?? t("kn.search"),
             testId: "kn-search",
           }}
           selects={selects}
@@ -226,23 +228,19 @@ export function ListToolbar({
         )}
         {columns && <ColumnsMenu choice={columns} />}
       </div>
-      {categories && (categories.length > 1 || st.cat !== "all") && (
-        <fieldset className="m-0 flex min-w-0 flex-wrap gap-1" aria-label={t("kn.groups.category")}>
-          {[["all", total] as [string, number], ...categories].map(([c, n]) => (
-            <Button
-              key={c}
-              data-testid={tid("kn-category", c)}
-              size="sm"
-              variant={st.cat === c ? "secondary" : "ghost"}
-              aria-pressed={st.cat === c}
-              className="rounded-full"
-              onClick={() => st.setCat(c)}
-            >
-              {c === "all" ? t("kn.groups.all") : categoryLabel(c, other)}
-              <span className="font-mono text-xs text-muted-foreground">{n}</span>
-            </Button>
-          ))}
-        </fieldset>
+      {categories && (
+        <ChipFilter
+          label={t("catalog.block")}
+          allLabel={t("common.all")}
+          value={st.cat}
+          onChange={st.setCat}
+          options={categories.map(([value, count]) => ({
+            value,
+            label: categoryLabel(value, other),
+            count,
+          }))}
+          testId="kn-category"
+        />
       )}
     </div>
   );
@@ -291,8 +289,7 @@ export function ListSummary({
   testId?: string;
   loaded?: { items: unknown[]; total: number; truncated?: boolean } | undefined;
 }) {
-  const { t, locale } = useI18n();
-  const count = new Intl.NumberFormat(LOCALE_TAGS[locale]);
+  const { t } = useI18n();
   const all = [...parts, aiCount ? t("catalog.aiCount", { count: aiCount }) : null].filter(
     (p) => p !== null && p !== false && p !== "",
   );
@@ -309,14 +306,25 @@ export function ListSummary({
           </Fragment>
         ))}
       </p>
-      {loaded?.truncated && (
-        <p className="mb-3 text-sm text-warning-ink" role="status" data-testid="kn-list-partial">
-          {t("kn.partial", {
-            n: count.format(loaded.items.length),
-            total: count.format(loaded.total),
-          })}
-        </p>
-      )}
+      <ListPartialNotice loaded={loaded} />
     </>
+  );
+}
+
+export function ListPartialNotice({
+  loaded,
+}: {
+  loaded?: { items: unknown[]; total: number; truncated?: boolean } | undefined;
+}) {
+  const { t, locale } = useI18n();
+  if (!loaded?.truncated) return null;
+  const count = new Intl.NumberFormat(LOCALE_TAGS[locale]);
+  return (
+    <p className="mb-3 text-sm text-warning-ink" role="status" data-testid="kn-list-partial">
+      {t("kn.partial", {
+        n: count.format(loaded.items.length),
+        total: count.format(loaded.total),
+      })}
+    </p>
   );
 }

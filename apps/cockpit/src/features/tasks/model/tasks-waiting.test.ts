@@ -120,7 +120,10 @@ describe("what a waiting run waits for", () => {
       expect(matchesFilter(row, "waiting")).toBe(false);
       const counts = taskCounts(taskRows([{ ...row.task, latest_run: row.run }]));
       expect(counts).toMatchObject({ working: 0, waiting: 0, ai: 1 });
-      expect(summaryParts(counts).map((part) => part.key)).toEqual(["tasks.summary.ai"]);
+      expect(summaryParts(counts).map((part) => part.key)).toEqual([
+        "tasks.summary.total",
+        "tasks.summary.ai",
+      ]);
     }
     expect(
       stateWords(

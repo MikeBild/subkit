@@ -388,7 +388,7 @@ export function CatalogSummary({
   testId,
 }: {
   kind: CatalogKind;
-  text: ReactNode;
+  text: ReactNode | readonly ReactNode[];
   help?: string;
   loading?: boolean;
   testId?: string;
@@ -404,7 +404,7 @@ export function CatalogSummary({
       text={
         <SummaryParts
           parts={[
-            text,
+            ...(Array.isArray(text) ? text : [text]),
             <CatalogCategories key="categories" kind={kind} />,
             count === null ? null : t("catalog.aiCount", { count }),
           ]}

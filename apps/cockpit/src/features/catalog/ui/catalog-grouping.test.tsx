@@ -32,7 +32,7 @@ describe("catalog category grouping", () => {
       ],
       "Ohne Kategorie",
     );
-    expect(chips.map((chip) => chip.label)).toEqual(["Ai", "Ohne Kategorie", "Oss Radar"]);
+    expect(chips.map((chip) => chip.label)).toEqual(["AI", "Ohne Kategorie", "OSS Radar"]);
   });
 
   test("headings use server totals and badge only rows that need attention", () => {

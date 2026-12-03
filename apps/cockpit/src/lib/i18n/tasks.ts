@@ -3,7 +3,7 @@ import { RUN_STATE_WORDS_DE, RUN_STATE_WORDS_EN } from "../task-run-words";
 export const tasksEn = {
   "nav.tasks": "Tasks",
   "tasks.kind": "Task",
-  "tasks.new": "New task",
+  "tasks.new": "Create task",
   "tasks.search": "Search tasks",
   "tasks.filter.label": "Filter tasks",
   "tasks.filter.all": "All",
@@ -326,7 +326,7 @@ export const tasksEn = {
 export const tasksDe: Record<keyof typeof tasksEn, string> = {
   "nav.tasks": "Aufgaben",
   "tasks.kind": "Aufgabe",
-  "tasks.new": "Neue Aufgabe",
+  "tasks.new": "Aufgabe erstellen",
   "tasks.search": "Aufgaben durchsuchen",
   "tasks.filter.label": "Aufgaben filtern",
   "tasks.filter.all": "Alle",

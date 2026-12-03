@@ -473,7 +473,7 @@ export function CatalogPage({ permissions }: { permissions: readonly string[] })
                   search={{
                     value: search,
                     onChange: setSearch,
-                    placeholder: t("resource.search", { resource: title }),
+                    placeholder: t("resource.workflows.search"),
                     testId: "catalog-search",
                   }}
                   selects={selects}

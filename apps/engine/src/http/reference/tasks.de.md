@@ -40,7 +40,7 @@ Eine Aufgabe kostet in jeder Arbeitsrunde KI-Aufrufe. Ein Workflow kostet sie nu
 ### Eine Aufgabe anlegen
 
 1. Öffne in der Navigation **Aufgaben**.
-2. Wähle **Neue Aufgabe**.
+2. Wähle **Aufgabe erstellen**.
 3. Fülle die drei Felder aus:
    - **Was soll erledigt werden?** Das Ziel in ein oder zwei Sätzen.
    - **Woran erkennst du, dass es fertig ist?** Die Bedingung, die die Aufgabe beendet, zum Beispiel „alle Rechnungen aus Oktober sind bezahlt“.

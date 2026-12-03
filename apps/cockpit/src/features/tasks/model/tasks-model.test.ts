@@ -16,6 +16,7 @@ import {
   hasSchedule,
   historyKey,
   historyTone,
+  inTaskCategory,
   isOpenRun,
   isTaskFilter,
   matchesFilter,
@@ -36,7 +37,9 @@ import {
   type Task,
   type TaskRun,
   taskBody,
+  taskCategoryUsage,
   taskCounts,
+  taskRows,
   taskRunContinueHref,
   taskStatus,
   triggerKey,
@@ -221,10 +224,11 @@ describe("list filter and summary", () => {
     expect(isTaskFilter("else")).toBe(false);
   });
 
-  test("the summary counts working, waiting and scheduled tasks and drops empty parts", () => {
+  test("the summary leads with the total, then working, waiting and scheduled tasks without empty parts", () => {
     const counts = taskCounts(rows);
     expect(counts).toEqual({ total: 6, working: 2, waiting: 2, ai: 0, scheduled: 2 });
     expect(summaryParts(counts).map((part) => part.key)).toEqual([
+      "tasks.summary.total",
       "tasks.summary.working",
       "tasks.summary.waiting",
       "tasks.summary.scheduled",
@@ -233,8 +237,25 @@ describe("list filter and summary", () => {
       { key: "tasks.summary.total", count: 3 },
     ]);
     expect(summaryParts({ total: 3, working: 0, waiting: 1, ai: 0, scheduled: 0 })).toEqual([
+      { key: "tasks.summary.total", count: 3 },
       { key: "tasks.summary.waiting", count: 1 },
     ]);
+  });
+
+  test("category usage counts tasks per category and the category filter keeps only that category", () => {
+    const listed = taskRows([
+      task({ id: "a", category: "finance" }),
+      task({ id: "b", category: "finance" }),
+      task({ id: "c", category: "qa" }),
+    ]);
+    expect(taskCategoryUsage(listed)).toEqual([
+      { category: "finance", count: 2 },
+      { category: "qa", count: 1 },
+    ]);
+    expect(listed.filter((row) => inTaskCategory(row, "qa")).map((row) => row.task.id)).toEqual([
+      "c",
+    ]);
+    expect(listed.filter((row) => inTaskCategory(row, "all"))).toHaveLength(3);
   });
 
   test("a one-time start counts as scheduled only until it was claimed", () => {

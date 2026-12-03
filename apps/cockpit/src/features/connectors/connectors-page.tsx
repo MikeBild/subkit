@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@ui/organisms/dialog";
-import { Bot, KeyRound, LockKeyhole, Plug, UserRound } from "lucide-react";
+import { Bot, KeyRound, LockKeyhole, Plug, SearchX, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
 import { absolute, chatNewHref, connectorHref } from "@/app/links";
@@ -24,16 +24,15 @@ import { subscribeLiveFrames } from "@/app/live-events";
 import { useSession } from "@/app/session";
 import { Button } from "@/components/cockpit/patterns/controls";
 import {
-  ListSummary,
+  ListPartialNotice,
   ListToolbar,
-  NoMatch,
   useListState,
 } from "@/components/cockpit/patterns/list-kit";
 import { TopPageHeader } from "@/components/cockpit/patterns/page-header";
 import { Screen } from "@/components/cockpit/patterns/screen";
 import { SectionHeading } from "@/components/cockpit/patterns/section";
 import { ForbiddenState } from "@/components/failure-state";
-import { useCatalogAiCount } from "@/features/catalog";
+import { CatalogSummary } from "@/features/catalog";
 import { useBrokerSignIn } from "@/features/connectors/hooks/use-broker-sign-in";
 import { useConnectorCardActions } from "@/features/connectors/hooks/use-connector-card-actions";
 import { driverLabel } from "@/features/connectors/model/connector-labels";
@@ -118,7 +117,6 @@ function ConnectorsScreen() {
     );
   }, [connectors.data, workflows.data]);
   const st = useListState();
-  const aiCount = useCatalogAiCount("connector");
   const menu = usePageMenu({ pkg: "connector", categories: "connector", category: st.cat });
   const [kind, setKind] = useSearchParamState<KindFilter>("kind", "all", isKind);
   const [health, setHealth] = useSearchParamState<ConnectorAttention>("health", "", isAttention);
@@ -173,17 +171,31 @@ function ConnectorsScreen() {
       </a>
     </Button>
   ) : null;
+  const title = t("resource.connectors.title");
+  const loaded = connectors.data;
+  const showSummary = !loaded || cards.length > 0;
   return (
     <Screen testId="connectors-cards">
       <TopPageHeader
-        title={t("nav.connectors")}
-        help={t("cn.help")}
-        action={
-          <div className="flex items-center gap-2">
-            <ChatMenu items={menu.items} prompts={[]} />
-            {create}
-          </div>
+        title={title}
+        summary={
+          showSummary ? (
+            <CatalogSummary
+              loading={!loaded}
+              kind="connector"
+              text={t(
+                shown.length === 1
+                  ? "resource.connectors.summary.one"
+                  : "resource.connectors.summary.other",
+                { count: shown.length },
+              )}
+              testId="cn-summary"
+            />
+          ) : undefined
         }
+        help={t("cn.help")}
+        action={create ?? undefined}
+        menu={<ChatMenu items={menu.items} prompts={[]} />}
       />
       {!connectors.data ? (
         connectors.isError ? (
@@ -199,7 +211,7 @@ function ConnectorsScreen() {
         can("connector:write") ? (
           <ConnectorOnboarding canChat={can("conversation:write")} />
         ) : (
-          <EmptyState icon={Plug} title={t("cn.empty")} />
+          <EmptyState icon={Plug} title={t("resource.connectors.empty")} />
         )
       ) : (
         <>
@@ -209,6 +221,7 @@ function ConnectorsScreen() {
             categories={categoryCounts(cards)}
             createdBy
             categoryLabel={humanizeCategory}
+            searchPlaceholder={t("resource.connectors.search")}
             onReset={reset}
             filters={[
               {
@@ -246,21 +259,18 @@ function ConnectorsScreen() {
               },
             ]}
           />
-          <ListSummary
-            testId="cn-summary"
-            aiCount={aiCount}
-            loaded={connectors.data}
-            parts={[
-              t(
-                shown.length === 1
-                  ? "resource.connectors.summary.one"
-                  : "resource.connectors.summary.other",
-                { count: shown.length },
-              ),
-            ]}
-          />
+          <ListPartialNotice loaded={loaded} />
           {shown.length === 0 ? (
-            <NoMatch onReset={reset} />
+            <EmptyState
+              icon={SearchX}
+              title={t("resource.noMatches")}
+              text={t("resource.broaderSearch")}
+              action={
+                <Button data-testid="kn-nomatch-reset" size="sm" variant="outline" onClick={reset}>
+                  {t("catalog.clearFilters")}
+                </Button>
+              }
+            />
           ) : (
             <div className="flex flex-col gap-6">
               {groups.map(([label, list]) => (

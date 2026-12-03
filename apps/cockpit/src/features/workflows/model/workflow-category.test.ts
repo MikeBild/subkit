@@ -7,6 +7,13 @@ describe("humanizeCategory", () => {
     ["radar", "Radar"],
     ["mikebild-dev", "Mikebild Dev"],
     ["company_reporting", "Company Reporting"],
+    ["ai", "AI"],
+    ["qa", "QA"],
+    ["subkit", "SubKit"],
+    ["subkit-support-admin", "SubKit Support Admin"],
+    ["m314-2", "M314-2"],
+    ["crm-sync", "CRM Sync"],
+    ["Finance", "Finance"],
     ["other", "Ohne Block"],
     ["", "Ohne Block"],
   ];
@@ -15,7 +22,10 @@ describe("humanizeCategory", () => {
       expect(humanizeCategory(slug, "Ohne Block")).toBe(expected);
     });
 
-  test("never prints a hyphenated slug", () => {
-    for (const [slug] of cases) expect(humanizeCategory(slug, "Ohne Block")).not.toContain("-");
+  test("keeps a hyphen only in front of a number", () => {
+    expect(humanizeCategory("release-2-hotfix", "Ohne Block")).toBe("Release-2 Hotfix");
+    expect(humanizeCategory("workshop_2", "Ohne Block")).toBe("Workshop 2");
+    for (const [slug] of cases.filter(([slug]) => !/-\d/.test(slug)))
+      expect(humanizeCategory(slug, "Ohne Block")).not.toContain("-");
   });
 });
