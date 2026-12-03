@@ -7,6 +7,7 @@ import type { SofakitClient } from "../adapters/sofakit.ts";
 import type { SuiteExecution } from "../adapters/suite.ts";
 import { parseCatalog } from "../core/catalog.ts";
 import { mainTag, validateSubject } from "../core/subject.ts";
+import { grow } from "./grow.ts";
 import { type RunRequest, runSuites } from "./run.ts";
 
 const catalog = parseCatalog({
@@ -249,5 +250,49 @@ describe("runSuites", () => {
     });
     expect(reports[0]?.outcome).toBe("passed");
     expect(sk.calls).toEqual(["open", "receipt passed 1"]);
+  });
+});
+
+describe("grow", () => {
+  test("reads the task number from the write_spec result and labels the task", async () => {
+    const growable = parseCatalog({
+      schemaVersion: 1,
+      product: "MikeBild/subkit",
+      suites: {},
+      journeys: [
+        { id: "s-one", surface: "cli", status: "spec-only", criteria: ["Shows the version"] },
+      ],
+    });
+    const labeled: string[] = [];
+    const tools: string[] = [];
+    const { github } = fakeGithub();
+    const { sofakit } = fakeSofakit();
+    const result = await grow(
+      "MikeBild/subkit",
+      growable,
+      [],
+      { total: 1, perSpec: 5, maxOpen: 4, dryRun: false },
+      {
+        github: {
+          ...github,
+          async addLabels(number, labels) {
+            labeled.push(`${number} ${labels.join(",")}`);
+          },
+        },
+        sofakit: {
+          ...sofakit,
+          async callTool(name) {
+            tools.push(name);
+            return name === "write_spec"
+              ? { task: { repo: "MikeBild/subkit", number: 1017 } }
+              : { task: { number: 1017 } };
+          },
+        },
+        log: () => {},
+      },
+    );
+    expect(result.created).toEqual([1017]);
+    expect(labeled).toEqual(["1017 journey-growth"]);
+    expect(tools).toEqual(["write_spec", "approve_spec"]);
   });
 });
