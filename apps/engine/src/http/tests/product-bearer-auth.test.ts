@@ -106,7 +106,7 @@ describe("product bearer authentication over HTTP", () => {
     expect((await call("/v1/subkit/bootstrap", ctx.apiKey)).status).toBe(200);
   });
 
-  test("a product principal is refused on the MCP endpoint before any tool runs", async () => {
+  test("bug #1020: MCP refuses a product principal with the documented code before any tool runs", async () => {
     const token = await liveToken(nextUuid());
     const mcpHeaders = { accept: "application/json, text/event-stream" };
     const messages = [
@@ -120,10 +120,11 @@ describe("product bearer authentication over HTTP", () => {
           clientInfo: { name: "product-probe", version: "1" },
         },
       },
+      { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
       ...["list_workflows", "find_user", "whoami", "get_engine_status", "run_workflow"].map(
         (name, index) => ({
           jsonrpc: "2.0",
-          id: index + 2,
+          id: index + 3,
           method: "tools/call",
           params: { name, arguments: {} },
         }),
@@ -136,10 +137,16 @@ describe("product bearer authentication over HTTP", () => {
         body: JSON.stringify(message),
       });
       expect(res.status).toBe(403);
-      expect(await res.text()).toContain("product_caller_forbidden");
+      const body = await res.json();
+      expect(body.code).toBe("product_caller_forbidden");
+      expect(body).not.toHaveProperty("result");
     }
     const stream = await call("/mcp", token, { headers: { accept: "text/event-stream" } });
     expect(stream.status).toBe(403);
+    expect(await stream.json()).toMatchObject({ code: "product_caller_forbidden" });
+    const deletion = await call("/mcp", token, { method: "DELETE" });
+    expect(deletion.status).toBe(403);
+    expect(await deletion.json()).toMatchObject({ code: "product_caller_forbidden" });
   });
 
   test("a product principal cannot run a workflow without or with another product", async () => {
