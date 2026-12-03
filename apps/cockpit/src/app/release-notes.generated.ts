@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "ab9ffff44e115e75f5843d480a9668f91f79680a",
+  "source": "a7c6e18d23b6e93d10b3baf42cfc7cd46eda7edf",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2585,13 +2585,26 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Connect a terminal MCP client to the engine through stdio and inspect the engine's public server card before signing in.",
         "The Desktop menu and Cockpit overview now count the same active attention items. Multiple signals for one item appear once, and snoozed items stay in their own list."
       ]
+    },
+    {
+      "version": "v14.5.0",
+      "notes": [
+        "fund the Cloud trial from the operator workspace's AI roles (#997)",
+        "open new workspaces before connecting an AI provider (#996)"
+      ],
+      "highlights": [
+        "Return to SubKit after confirming your email or resetting your password, then continue into your workspace.",
+        "Open a new workspace with your name and time zone. You can connect an AI provider later in Settings.",
+        "Try a sample workflow with fictional tickets and see its result before you connect a service.",
+        "See how many trial messages remain in an eligible Cloud workspace and when the trial ends.",
+        "Open a local workspace on your Mac after choosing a folder and entering your name.",
+        "Resume a saved Web Clipper draft after signing in."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "open new workspaces before connecting an AI provider"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -2801,6 +2814,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "See how many trial messages remain in an eligible Cloud workspace and when the trial ends.",
       "Open a local workspace on your Mac after choosing a folder and entering your name.",
       "Resume a saved Web Clipper draft after signing in."
+    ],
+    "14.6.0": [
+      "Set up AI in one place: Settings › AI & models shows your providers, every model your keys reach with a price per reply, a fallback model and your monthly budget.",
+      "Pick models from Anthropic, OpenAI and Gemini, from gateways such as OpenRouter, and from enterprise clouds such as Azure by typing a deployment ID.",
+      "Set up AI from the terminal with `subkit ai setup`, and compare models and prices with `subkit ai models`.",
+      "Browse Workflows, Tasks, Connectors and your knowledge lists in the same layout, with search, category filters and grouping in the same place, also on small screens.",
+      "See the same “Needs you” count in the Cockpit, SubKit Desktop and the CLI, and let SubKit Desktop recover on its own when an update install fails.",
+      "See which tool, target and environment an approval request is about and why it asks, and let admins allow reversible changes from AI clients without an approval link."
     ]
   }
 };
