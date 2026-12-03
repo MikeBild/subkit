@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { auditAwait } from "../audit/audit.ts";
 import { resolveActor } from "../audit/recorders/types.ts";
-import { AuditAction } from "../audit/types.ts";
+import { AuditAction, type AuditActionValue } from "../audit/types.ts";
 import {
   assertInsertRow,
   conversationElicitations,
@@ -641,6 +641,38 @@ export async function resolveElicitation(
   return exec.transaction((tx) => resolveElicitationWithin(p, tx));
 }
 
+export async function cancelPendingElicitations(
+  exec: Executor,
+  p: { tenant_id: string; conversation_id: string; decided_by: DecidedBy | null },
+): Promise<number> {
+  const pending = await exec
+    .select({ id: conversationElicitations.id })
+    .from(conversationElicitations)
+    .where(
+      and(
+        eq(conversationElicitations.tenant_id, p.tenant_id),
+        eq(conversationElicitations.conversation_id, p.conversation_id),
+        eq(conversationElicitations.status, "pending"),
+      ),
+    );
+  let cancelled = 0;
+  for (const row of pending) {
+    const result = await resolveElicitation(
+      {
+        tenant_id: p.tenant_id,
+        id: row.id,
+        output: null,
+        decided_by: p.decided_by,
+        status: "cancelled",
+        reason: "conversation_stopped",
+      },
+      exec,
+    );
+    if (result.kind === "resolved") cancelled += 1;
+  }
+  return cancelled;
+}
+
 function selectedChoiceLabel(input: unknown, output: unknown): string | null {
   const value =
     output && typeof output === "object" && !Array.isArray(output)
@@ -659,6 +691,23 @@ function selectedChoiceLabel(input: unknown, output: unknown): string | null {
       typeof (item as { label?: unknown }).label === "string",
   );
   return option?.label ?? null;
+}
+
+function resolveAuditAction(
+  status: ElicitationStatus,
+  tool_name: string,
+  input: unknown,
+  output: unknown,
+): AuditActionValue {
+  if (status === "timeout") return AuditAction.ELICITATION_EXPIRED;
+  if (isWorkflowInputForm(tool_name, input)) return AuditAction.CONVERSATION_UPDATED;
+  if (tool_name === "ask_user_confirm")
+    return status === "resolved" && interpretConfirmDecision(output) !== "declined"
+      ? AuditAction.APPROVAL_APPROVED
+      : AuditAction.APPROVAL_REJECTED;
+  return status === "resolved"
+    ? AuditAction.ELICITATION_ANSWERED
+    : AuditAction.ELICITATION_CANCELLED;
 }
 
 async function resolveElicitationWithin(
@@ -808,16 +857,7 @@ async function resolveElicitationWithin(
     {
       tenant_id: p.tenant_id,
       ...decidedByAuditActor(p.decided_by),
-      action:
-        status === "timeout"
-          ? AuditAction.ELICITATION_EXPIRED
-          : isWorkflowInputForm(row.tool_name, row.input)
-            ? AuditAction.CONVERSATION_UPDATED
-            : status === "resolved" &&
-                (row.tool_name !== "ask_user_confirm" ||
-                  interpretConfirmDecision(p.output) !== "declined")
-              ? AuditAction.APPROVAL_APPROVED
-              : AuditAction.APPROVAL_REJECTED,
+      action: resolveAuditAction(status, row.tool_name, row.input, p.output),
       resource_type: "conversation_elicitation",
       resource_id: row.id,
       result: "success",

@@ -164,7 +164,7 @@ test("a respond_elicitation job from a system account records the bot as the dec
     .where(
       and(
         eq(auditLog.tenant_id, ctx.tenantId),
-        eq(auditLog.action, AuditAction.APPROVAL_APPROVED),
+        eq(auditLog.action, AuditAction.ELICITATION_ANSWERED),
         eq(auditLog.resource_type, "conversation_elicitation"),
         eq(auditLog.resource_id, elicitation.id),
       ),

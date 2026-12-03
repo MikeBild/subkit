@@ -143,7 +143,7 @@ for (const route of ["elicitations", "tool-calls"]) {
           .where(
             and(
               eq(auditLog.tenant_id, srv.tenantId),
-              eq(auditLog.action, AuditAction.APPROVAL_APPROVED),
+              eq(auditLog.action, AuditAction.ELICITATION_ANSWERED),
               eq(auditLog.resource_type, "conversation_elicitation"),
               eq(auditLog.resource_id, elicitationId),
             ),
@@ -187,3 +187,43 @@ for (const route of ["elicitations", "tool-calls"]) {
     });
   }
 }
+
+describe("skipping a question", () => {
+  test("status cancelled closes the question without an answer and approves nothing", async () => {
+    const { conversationId, elicitationId } = await seedPendingQuestion(srv.userId);
+    const res = await fetch(
+      `${srv.baseUrl}/v1/conversations/${conversationId}/elicitations/${elicitationId}/respond`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${srv.apiKey}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ output: null, status: "cancelled" }),
+      },
+    );
+    expect(res.status).toBe(200);
+    const [row] = await srv.db
+      .select({ status: conversationElicitations.status })
+      .from(conversationElicitations)
+      .where(
+        and(
+          eq(conversationElicitations.tenant_id, srv.tenantId),
+          eq(conversationElicitations.id, elicitationId),
+        ),
+      );
+    expect(row?.status).toBe("cancelled");
+    const approvals = await srv.db
+      .select({ id: auditLog.id })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.tenant_id, srv.tenantId),
+          eq(auditLog.resource_id, elicitationId),
+          eq(auditLog.action, AuditAction.APPROVAL_APPROVED),
+        ),
+      );
+    expect(approvals).toHaveLength(0);
+  });
+});

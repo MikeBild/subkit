@@ -426,7 +426,7 @@ export async function assembleEnhancedPrompt(
     if (connectorOperatorQuirksBlock) sections.push(connectorOperatorQuirksBlock);
     if (connectorRecipesBlock) sections.push(connectorRecipesBlock);
     if (connectorRecipeBodiesBlock) vol(connectorRecipeBodiesBlock);
-    if (priorWorkflowsBlock) sections.push(priorWorkflowsBlock);
+    if (priorWorkflowsBlock) vol(priorWorkflowsBlock);
     if (connectorIndexBlock) sections.push(connectorIndexBlock);
     if (workflowIndexBlock) sections.push(workflowIndexBlock);
     if (conventionsBlock) sections.push(conventionsBlock);
@@ -438,13 +438,10 @@ export async function assembleEnhancedPrompt(
       generating ? "catalog" : "interactive",
     );
     if (loadedIndexBlock) sections.push(loadedIndexBlock);
-    for (const kc of knowledgeChunks) {
-      if (knowledgePreload) vol(formatKnowledgeChunk(kc));
-      else sections.push(formatKnowledgeChunk(kc));
-    }
+    for (const kc of knowledgeChunks) vol(formatKnowledgeChunk(kc));
     if (personalNotesBlock) vol(personalNotesBlock);
     if (userMemory) vol(formatUserMemory(userMemory));
-    for (const c of chunks) sections.push(formatChunk(c));
+    for (const c of chunks) vol(formatChunk(c));
     if (connectorSchemaBlock) sections.push(connectorSchemaBlock);
     if (probeShapeExamplesBlock) vol(probeShapeExamplesBlock);
     if (latestPreviewEntries.length > 0) {

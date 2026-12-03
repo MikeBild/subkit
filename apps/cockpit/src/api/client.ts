@@ -251,15 +251,29 @@ export function cancelConversation(id: string): Promise<unknown> {
   return apiCall("post", "/v1/conversations/{id}/cancel", { path: { id } });
 }
 
+export type ChoiceAnswer =
+  | { kind: "one"; value: string }
+  | { kind: "many"; values: string[] }
+  | { kind: "dismiss" };
+
+export function choiceAnswerBody(answer: ChoiceAnswer): {
+  output: unknown;
+  status?: "cancelled";
+} {
+  if (answer.kind === "one") return { output: { value: answer.value } };
+  if (answer.kind === "many") return { output: { values: answer.values } };
+  return { output: null, status: "cancelled" };
+}
+
 export function respondToChatChoice(
   conversationId: string,
   elicitationId: string,
-  value: string,
+  answer: ChoiceAnswer,
   onEvent?: (event: ConversationStreamEvent) => void,
 ): Promise<ConversationRun> {
   return streamConversation(
     `/v1/conversations/${encodeURIComponent(conversationId)}/elicitations/${encodeURIComponent(elicitationId)}/respond`,
-    { output: { value } },
+    choiceAnswerBody(answer),
     onEvent,
   );
 }

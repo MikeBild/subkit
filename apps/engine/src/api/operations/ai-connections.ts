@@ -3,6 +3,7 @@ import { z } from "@hono/zod-openapi";
 import {
   AI_CONNECTION_KINDS,
   AiConnectionBaseUrl as BaseUrl,
+  isAiProviderPresetId,
   MODEL_CAPABILITY_CHECKS,
   requiresAiConnectionUrl,
 } from "@shared/llm-providers.ts";
@@ -79,6 +80,13 @@ const CreateBody = z
       .optional()
       .describe("Discover and verify an unambiguous model before saving the connection."),
     base_url: BaseUrl.optional(),
+    preset_id: z
+      .string()
+      .refine(isAiProviderPresetId, "unknown provider preset")
+      .optional()
+      .describe(
+        "The provider preset the connection was set up from, such as litellm or bifrost. Lets SubKit recognize a gateway on any address.",
+      ),
     region: Region.optional(),
     api_key: ApiKey.optional(),
     transport: Transport.optional(),
@@ -106,6 +114,7 @@ const Connection = z
     name: Name,
     kind: Kind,
     base_url: z.string().nullable(),
+    preset_id: z.string().nullable().optional(),
     region: Region.nullable().optional(),
     has_key: z.boolean(),
     policy_refusal: z.string().nullable().optional(),

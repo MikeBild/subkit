@@ -1,3 +1,4 @@
+import { z } from "@hono/zod-openapi";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Executor } from "../db/client.ts";
 import { connectorDocumentChunks } from "../db/schema/connector_docs.ts";
@@ -134,10 +135,32 @@ export async function keepResolvableCitations(
   return citations.filter((c) => !unresolved.has(c.id));
 }
 
-const FaithfulnessJudgeSummary = {
-  PASS: "faithful",
-  DRIFT: "drift",
-} as const;
+const FaithfulnessJudgeVerdict = z.object({
+  verdict: z.enum(["faithful", "drift"]),
+  claims: z
+    .array(z.object({ text: z.string(), source_ids: z.array(z.string()) }))
+    .max(30)
+    .describe(
+      "Every factual claim of the answer with the ids of the cited sources that support it.",
+    ),
+});
+
+export function readFaithfulnessVerdict(
+  raw: unknown,
+  allowedIds: ReadonlySet<string>,
+): { faithful: boolean; reason: string } | undefined {
+  const parsed = FaithfulnessJudgeVerdict.safeParse(raw);
+  if (!parsed.success) return undefined;
+  const { verdict, claims } = parsed.data;
+  if (claims.some((claim) => claim.source_ids.some((id) => !allowedIds.has(id))))
+    return { faithful: false, reason: "judge: a claim rests on a source that was not cited" };
+  if (verdict === "drift" || claims.some((claim) => claim.source_ids.length === 0))
+    return {
+      faithful: false,
+      reason: "judge: answer asserts facts the cited sources do not support",
+    };
+  return { faithful: true, reason: "judge: prose faithful to cited sources" };
+}
 
 async function judgeParaphraseFaithful(
   text: string,
@@ -147,10 +170,10 @@ async function judgeParaphraseFaithful(
   signal: AbortSignal | undefined,
 ): Promise<{ faithful: boolean; reason: string } | undefined> {
   const sources = citations
-    .map((c, i) => {
+    .map((c) => {
       const name = c.source_name ? ` (${c.source_name})` : "";
       const ex = c.excerpt ? `\n  excerpt: ${c.excerpt}` : "";
-      return `[${i + 1}] ${c.source_type}:${c.id}${name}${ex}`;
+      return `- id ${c.id}: ${c.source_type}${name}${ex}`;
     })
     .join("\n");
   const prompt = [
@@ -164,12 +187,9 @@ async function judgeParaphraseFaithful(
     text,
     '"""',
     "",
-    "Decide whether the answer's factual claims are supported by the cited excerpts.",
-    `Reply "${FaithfulnessJudgeSummary.PASS}" if every factual claim is supported by, or a faithful paraphrase of, the cited excerpts.`,
-    `Reply "${FaithfulnessJudgeSummary.DRIFT}" if the answer asserts a fact the cited excerpts do not support (a value, name, count, or relationship that is absent from or contradicts the sources).`,
-    "Meta/clarifying sentences (offers to help, questions, formatting) are not factual claims — ignore them.",
-    "",
-    `Return ONLY one word: ${FaithfulnessJudgeSummary.PASS} or ${FaithfulnessJudgeSummary.DRIFT}.`,
+    "List every factual claim of the answer. For each claim give the ids of the cited sources whose excerpts support it, using only the ids listed above; give an empty list when no excerpt supports it.",
+    "Meta/clarifying sentences (offers to help, questions, formatting) are not factual claims — leave them out.",
+    'Set verdict to "faithful" when every claim is supported by, or a faithful paraphrase of, the cited excerpts, and to "drift" when any claim asserts a value, name, count or relationship that is absent from or contradicts them.',
   ].join("\n");
   try {
     const result = await invoke(
@@ -177,21 +197,12 @@ async function judgeParaphraseFaithful(
         flow: "judge",
         tenant_id,
         user_turns: [{ role: "user", content: prompt }],
+        schema: FaithfulnessJudgeVerdict,
         ...(signal ? { signal } : {}),
       },
       db,
     );
-    const word = result.text.trim().toLowerCase();
-    if (word.includes(FaithfulnessJudgeSummary.DRIFT)) {
-      return {
-        faithful: false,
-        reason: "judge: answer asserts facts the cited sources do not support",
-      };
-    }
-    if (word.includes(FaithfulnessJudgeSummary.PASS)) {
-      return { faithful: true, reason: "judge: prose faithful to cited sources" };
-    }
-    return undefined;
+    return readFaithfulnessVerdict(result.object, new Set(citations.map((c) => c.id)));
   } catch (err) {
     logger.warn({
       module: "conversations",

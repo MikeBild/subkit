@@ -68,7 +68,15 @@ const NoteFields = {
   archive_reason: z
     .string()
     .nullable()
-    .describe("Why the note is archived: superseded by a newer text, or manual."),
+    .describe(
+      "Why the note is archived: superseded by a newer text, manual, expired (its end date passed), stale (concluded once and never confirmed for 60 days) or merged (the same text was kept in another note).",
+    ),
+  expires_at: z
+    .string()
+    .nullable()
+    .describe(
+      "When a plan or event note stops holding. After it, the note is left out of chat and archived as expired.",
+    ),
   source_count: z
     .number()
     .int()
@@ -130,6 +138,14 @@ const UpdateBody = z
       .int()
       .min(1)
       .describe("The version the person was looking at; a newer one answers 409."),
+    expires_on: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional()
+      .describe(
+        "Last day a plan or event note holds (YYYY-MM-DD); null removes the end date, omitted keeps it.",
+      ),
   })
   .strict()
   .openapi("UpdatePersonalNoteBody");
@@ -241,6 +257,12 @@ const FAILURES: Record<NoteFailure, () => Rejection> = {
     ),
   invalid_text: () =>
     reject.unprocessable("The text is empty or too long.", undefined, "invalid_text"),
+  invalid_expiry: () =>
+    reject.unprocessable(
+      "An end date fits only a plan or event, from today up to two years ahead.",
+      undefined,
+      "invalid_expiry",
+    ),
   not_archived: () => reject.conflict("The note is not archived.", undefined, "not_archived"),
   already_archived: () =>
     reject.conflict("The note is archived. Restore it first.", undefined, "already_archived"),
@@ -268,6 +290,7 @@ function noteBody(note: NoteView) {
     version: note.version,
     archived_at: iso(note.archived_at),
     archive_reason: note.archive_reason,
+    expires_at: iso(note.expires_at),
     source_count: note.source_count,
     created_at: note.created_at.toISOString(),
     updated_at: note.updated_at.toISOString(),

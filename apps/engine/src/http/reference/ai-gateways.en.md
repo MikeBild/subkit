@@ -11,6 +11,8 @@ audience: public
 
 Open **Settings → AI access** and add the gateway as a connection. Select its protocol, enter the endpoint provided by your administrator and supply its key if required. List its models, test the one you intend to use and assign it to a role. You can also use `subkit ai connections list --json` to find the saved connection ID.
 
+If your gateway is LiteLLM Proxy or Bifrost, pick it by name in the list. SubKit then recognizes it at any address and shows price estimates for models it knows. Under **Other (OpenAI-compatible)** it shows no prices.
+
 ## Attribute requests to a workspace
 
 In the workspace settings, set `llm.cost_center` to the value your gateway expects. Under `llm.gateway_headers`, use the saved connection ID as the key and supply its metadata headers. For example, set `x-team` to `{workspace}` and `x-cost-center` to `{cost_center}`. These headers go to that connection when SubKit requests models, tests capabilities or runs a chat.

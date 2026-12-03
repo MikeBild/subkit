@@ -148,7 +148,7 @@ async function fetchList(
 function priceFor(
   tenantId: string,
   model: string,
-  connection: { kind: AiConnectionKind; base_url: string | null },
+  connection: { kind: AiConnectionKind; base_url: string | null; preset_id?: string | null },
 ): AiSetupPrice | null {
   const quote = connectionQuote(
     tenantId,
@@ -169,11 +169,12 @@ function priceFor(
 function gatewayEstimate(
   tenantId: string,
   model: string,
-  connection: { kind: AiConnectionKind; base_url: string | null },
+  connection: { kind: AiConnectionKind; base_url: string | null; preset_id?: string | null },
 ): AiSetupPrice | null {
   const gateway =
     connection.kind === "ai_gateway" ||
-    aiConnectionPreset(connection.kind, connection.base_url)?.group === "gateway";
+    aiConnectionPreset(connection.kind, connection.base_url, connection.preset_id ?? null)
+      ?.group === "gateway";
   if (!gateway) return null;
   const tokens = getConfig(tenantId).tokens;
   const found = findModelPrice(vendorModelId(model), effectiveModelPrices(tokens));
@@ -188,7 +189,12 @@ function gatewayEstimate(
 
 function modelEntry(
   tenantId: string,
-  connection: { id: string; kind: AiConnectionKind; base_url: string | null },
+  connection: {
+    id: string;
+    kind: AiConnectionKind;
+    base_url: string | null;
+    preset_id?: string | null;
+  },
   model: string,
 ): AiSetupModel {
   const price = priceFor(tenantId, model, connection);
@@ -231,7 +237,7 @@ export async function readAiSetup(
   const models: AiSetupModel[] = [];
   rows.forEach((row, index) => {
     const listed = lists[index] ?? { status: "unreachable" as const, models: [] };
-    const preset = aiConnectionPreset(row.kind, row.base_url);
+    const preset = aiConnectionPreset(row.kind, row.base_url, row.preset_id ?? null);
     connections.push({
       id: row.id,
       name: row.name,

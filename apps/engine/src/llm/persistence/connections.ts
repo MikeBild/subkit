@@ -43,6 +43,7 @@ export interface NewAiConnection {
   name: string;
   kind: AiConnectionKind;
   base_url?: string | undefined;
+  preset_id?: string | undefined;
   api_key?: string | undefined;
 }
 
@@ -92,6 +93,7 @@ async function publicConnection(db: Executor, row: typeof llmConnections.$inferS
     name: row.name,
     kind: row.kind,
     base_url: row.base_url,
+    preset_id: row.preset_id,
     region: row.region,
     has_key: isWorkspaceCredential(row)
       ? (await activeWorkspaceCredential(db, row)) !== null
@@ -202,6 +204,7 @@ async function persistAiConnection(db: Executor, actor: ConnectionActor, input: 
           name: input.name,
           kind: input.kind,
           base_url: input.base_url ?? null,
+          preset_id: input.preset_id ?? null,
           region: input.region ?? null,
         })
         .onConflictDoNothing()

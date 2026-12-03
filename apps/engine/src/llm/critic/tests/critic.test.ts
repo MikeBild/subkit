@@ -364,3 +364,26 @@ describe("chat rubric — permitted next action", () => {
     expect(v.checks?.permitted_next_action_taken).toBe(false);
   });
 });
+
+describe("chat rubric schema", () => {
+  it("keeps every check the chat critic reports", async () => {
+    const { chatRubric } = await import("../index.ts");
+    const checks = {
+      ids_grounded: true,
+      runtime_values_consistent: true,
+      no_placeholder_markers: true,
+      counts_consistent: true,
+      tool_counts_match: false,
+      no_success_after_failure: true,
+      processed_ids_in_results: true,
+      permitted_next_action_taken: false,
+    };
+    const parsed = chatRubric.schema.parse({
+      verdict: "fail",
+      confidence: 0.4,
+      reason: "x",
+      checks,
+    });
+    expect(parsed.checks).toEqual(checks);
+  });
+});

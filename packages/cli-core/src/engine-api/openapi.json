@@ -3186,6 +3186,12 @@
               "null"
             ]
           },
+          "preset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "region": {
             "type": [
               "string",
@@ -4021,6 +4027,10 @@
             "type": "string",
             "maxLength": 2048,
             "format": "uri"
+          },
+          "preset_id": {
+            "type": "string",
+            "description": "The provider preset the connection was set up from, such as litellm or bifrost. Lets SubKit recognize a gateway on any address."
           },
           "region": {
             "type": "string",
@@ -6529,7 +6539,14 @@
               "string",
               "null"
             ],
-            "description": "Why the note is archived: superseded by a newer text, or manual."
+            "description": "Why the note is archived: superseded by a newer text, manual, expired (its end date passed), stale (concluded once and never confirmed for 60 days) or merged (the same text was kept in another note)."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When a plan or event note stops holding. After it, the note is left out of chat and archived as expired."
           },
           "source_count": {
             "type": "integer",
@@ -6555,6 +6572,7 @@
           "version",
           "archived_at",
           "archive_reason",
+          "expires_at",
           "source_count",
           "created_at",
           "updated_at"
@@ -6753,7 +6771,14 @@
               "string",
               "null"
             ],
-            "description": "Why the note is archived: superseded by a newer text, or manual."
+            "description": "Why the note is archived: superseded by a newer text, manual, expired (its end date passed), stale (concluded once and never confirmed for 60 days) or merged (the same text was kept in another note)."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When a plan or event note stops holding. After it, the note is left out of chat and archived as expired."
           },
           "source_count": {
             "type": "integer",
@@ -6792,6 +6817,7 @@
           "version",
           "archived_at",
           "archive_reason",
+          "expires_at",
           "source_count",
           "created_at",
           "updated_at",
@@ -6920,7 +6946,14 @@
               "string",
               "null"
             ],
-            "description": "Why the note is archived: superseded by a newer text, or manual."
+            "description": "Why the note is archived: superseded by a newer text, manual, expired (its end date passed), stale (concluded once and never confirmed for 60 days) or merged (the same text was kept in another note)."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When a plan or event note stops holding. After it, the note is left out of chat and archived as expired."
           },
           "source_count": {
             "type": "integer",
@@ -6952,6 +6985,7 @@
           "version",
           "archived_at",
           "archive_reason",
+          "expires_at",
           "source_count",
           "created_at",
           "updated_at",
@@ -6970,6 +7004,14 @@
             "type": "integer",
             "minimum": 1,
             "description": "The version the person was looking at; a newer one answers 409."
+          },
+          "expires_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day a plan or event note holds (YYYY-MM-DD); null removes the end date, omitted keeps it."
           }
         },
         "required": [
@@ -26298,6 +26340,55 @@
             ],
             "description": "What became of the run this occurrence started: running, succeeded, failed (failed or timed out) or aborted. Null when it started no run or the run is gone."
           },
+          "run_failure": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "cause_class": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "auth_failed",
+                  "placeholder_unresolved",
+                  "schema_mismatch",
+                  "timeout",
+                  "aborted",
+                  "connector_missing",
+                  "budget_exhausted",
+                  "connector_unavailable",
+                  "refused_before_start",
+                  "authority_mismatch",
+                  "payload_invalid",
+                  "driver_error",
+                  "preview_unsupported",
+                  "unknown",
+                  "incomplete_read",
+                  "rate_limited",
+                  "step_error"
+                ],
+                "description": "Why the run failed, in the same classes the run page uses."
+              },
+              "step_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The step that failed; null when unknown."
+              },
+              "timed_out": {
+                "type": "boolean",
+                "description": "True when the run stopped because it ran out of time."
+              }
+            },
+            "required": [
+              "cause_class",
+              "step_id",
+              "timed_out"
+            ],
+            "description": "Why the started run failed. Null unless run_outcome is failed."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -26321,6 +26412,7 @@
           "execution_id",
           "task_run_id",
           "run_outcome",
+          "run_failure",
           "created_at",
           "updated_at"
         ]
@@ -43487,7 +43579,8 @@
               "weekSummary",
               "tickets",
               "prices",
-              "payment"
+              "payment",
+              "morningBrief"
             ],
             "description": "Start a private draft with built-in sample data for this task. May only be combined with title."
           },
@@ -45023,6 +45116,13 @@
           "output": {},
           "reason": {
             "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "cancelled"
+            ],
+            "description": "Dismisses the question; never approves."
           }
         }
       },

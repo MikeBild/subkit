@@ -11,6 +11,7 @@ import { logger } from "../logging/index.ts";
 import { setMcpTaskFailureIfNotTerminal } from "../mcp/tasks/store.ts";
 import { registerConversationAbort, unregisterConversationAbort } from "./abort.ts";
 import { ConversationTurnInProgressError } from "./errors.ts";
+import { runInTurnFence, type TurnFence } from "./persistence/turn-fence.ts";
 import { ConversationNotFoundError } from "./service/shared.ts";
 import { notifyConversationTurnReleased } from "./turn-listeners.ts";
 
@@ -391,9 +392,10 @@ export async function acquireConversationTurn(
     owners.set(ctrl, { id, attempt, db });
     signals.set(ctrl.signal, { ctrl, tenant: tenantId, conversation: conversationId });
     const timer = setInterval(() => {
-      void assertConversationTurn(ownedController.signal).catch((error: unknown) =>
-        ownedController.abort(error),
-      );
+      void Promise.all([
+        assertConversationTurn(ownedController.signal),
+        proof.query("SELECT 1"),
+      ]).catch((error: unknown) => ownedController.abort(error));
     }, 1000);
     timer.unref();
     timers.set(ctrl, timer);
@@ -415,6 +417,22 @@ export async function acquireConversationTurn(
 
 export function conversationTurnId(ctrl: AbortController): string | undefined {
   return owners.get(ctrl)?.id;
+}
+
+export function fenceOf(ctrl: AbortController): TurnFence | undefined {
+  const owner = owners.get(ctrl);
+  const scope = signals.get(ctrl.signal);
+  if (!owner || !scope) return undefined;
+  return {
+    tenant_id: scope.tenant,
+    conversation_id: scope.conversation,
+    turn_id: owner.id,
+    attempt_id: owner.attempt,
+  };
+}
+
+export function withTurnFence<T>(ctrl: AbortController, fn: () => Promise<T>): Promise<T> {
+  return runInTurnFence(fenceOf(ctrl), fn);
 }
 
 export function markConversationTurnFailed(ctrl: AbortController): void {

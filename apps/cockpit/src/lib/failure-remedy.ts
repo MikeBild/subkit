@@ -80,6 +80,8 @@ const BY_CODE: Record<string, FailureRemedyKind | null> = {
   rate_limit_exceeded: "retry",
   rate_limited: "retry",
   llm_provider_limited: "retry",
+  llm_provider_quota_exhausted: "admin",
+  llm_spend_limit_reached: "admin",
   llm_provider_unreachable: "retry",
   llm_provider_unavailable: "retry",
   llm_probe_rate_limited: "retry",

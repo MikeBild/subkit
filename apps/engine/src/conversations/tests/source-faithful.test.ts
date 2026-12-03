@@ -151,7 +151,12 @@ describe.skipIf(skip)("checkSourceFaithful", () => {
   });
 
   test("envelope present + faithful prose → pass (judge confirms)", async () => {
-    getMockProvider().generateOverrides.judge = () => "faithful";
+    getMockProvider().generateOverrides.judge = () => ({
+      verdict: "faithful",
+      claims: [
+        { text: "Payments carry an Idempotency-Key header.", source_ids: [resolvableChunkId] },
+      ],
+    });
     const v = await checkSourceFaithful({
       text: "Payments must carry an Idempotency-Key header, per the compliance policy.",
       citations: [
@@ -232,7 +237,10 @@ describe.skipIf(skip)("checkSourceFaithful", () => {
   });
 
   test("free-text-only claim escalates to the judge → judge 'drift' fails", async () => {
-    getMockProvider().generateOverrides.judge = () => "drift";
+    getMockProvider().generateOverrides.judge = () => ({
+      verdict: "drift",
+      claims: [{ text: "SOC 2 is required for all vendors.", source_ids: [] }],
+    });
     const v = await checkSourceFaithful({
       text: "The compliance policy requires SOC 2 certification for all vendors.",
       citations: [
@@ -247,6 +255,29 @@ describe.skipIf(skip)("checkSourceFaithful", () => {
     expect(v.verdict).toBe("fail");
     expect(v.checks.ids_resolve).toBe(true);
     expect(v.checks.quotes_grounded).toBe(true);
+    expect(v.checks.paraphrase_faithful).toBe(false);
+    delete getMockProvider().generateOverrides.judge;
+  });
+
+  test("a claim the judge ties to a source that was not cited fails", async () => {
+    getMockProvider().generateOverrides.judge = () => ({
+      verdict: "faithful",
+      claims: [
+        { text: "Vendors need SOC 2.", source_ids: ["77777777-7777-7777-7777-777777777777"] },
+      ],
+    });
+    const v = await checkSourceFaithful({
+      text: "The compliance policy requires SOC 2 certification for all vendors.",
+      citations: [
+        cite({
+          id: resolvableChunkId,
+          excerpt: "All payments must include an Idempotency-Key header.",
+        }),
+      ],
+      tenant_id: tenantId,
+      db: testDb.db,
+    });
+    expect(v.verdict).toBe("fail");
     expect(v.checks.paraphrase_faithful).toBe(false);
     delete getMockProvider().generateOverrides.judge;
   });

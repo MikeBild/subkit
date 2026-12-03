@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseSource } from "../audit/imports.ts";
 import {
+  crossAppEngineImportHits,
   getDbCallHits,
   lintSuppressionHits,
   processEnvHits,
@@ -116,6 +117,40 @@ describe("lintSuppressionHits", () => {
         "a.ts",
         'const a = "biome-ignore";\nconst r = /biome-ignore|@ts-ignore/;\n// not a biome-ignore directive\n',
       ),
+    ).toEqual([]);
+  });
+});
+
+describe("crossAppEngineImportHits", () => {
+  const resolved = (specifier: string, target: string): ResolvedImport => ({
+    specifier,
+    resolved: target,
+    typeOnly: false,
+    line: 3,
+  });
+
+  test("flags relative and aliased imports from another app into the engine", () => {
+    const hits = crossAppEngineImportHits("apps/cockpit/src/lib/x.ts", [
+      resolved("../../../engine/src/llm/errors.ts", "apps/engine/src/llm/errors.ts"),
+      imp("@engine/conversations/index.ts"),
+    ]);
+    expect(hits.map((hit) => hit.what)).toEqual([
+      "../../../engine/src/llm/errors.ts",
+      "@engine/conversations/index.ts",
+    ]);
+  });
+
+  test("allows the generated docs alias, shared code and the engine itself", () => {
+    expect(
+      crossAppEngineImportHits("apps/cockpit/src/lib/x.ts", [
+        imp("@engine/http/llms/docs.json"),
+        imp("@shared/backoff.ts"),
+      ]),
+    ).toEqual([]);
+    expect(
+      crossAppEngineImportHits("apps/engine/src/a.ts", [
+        resolved("./b.ts", "apps/engine/src/b.ts"),
+      ]),
     ).toEqual([]);
   });
 });

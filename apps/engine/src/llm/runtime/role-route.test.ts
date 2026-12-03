@@ -12,6 +12,7 @@ function assignment(results: Record<string, boolean | null | undefined>): RoleAs
     connection_id: "connection-id",
     region: null,
     base_url: null,
+    preset_id: null,
     has_key: true,
     workspace_credential: false,
     last_test: {

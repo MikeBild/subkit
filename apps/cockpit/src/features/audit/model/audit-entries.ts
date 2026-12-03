@@ -322,6 +322,8 @@ export const ACTION_KEYS: Record<string, TranslationKey> = {
   "approval.approved": "audit.action.approvalApproved",
   "approval.rejected": "audit.action.approvalRejected",
   "approval.declined": "audit.action.approvalDeclined",
+  "elicitation.answered": "audit.action.elicitationAnswered",
+  "elicitation.cancelled": "audit.action.elicitationCancelled",
   "approval.grant_abandoned": "audit.action.approvalAbandoned",
   "approval.skipped_by_policy": "audit.action.approvalSkippedByPolicy",
   "workspace.mcp_change_approvals_changed": "audit.action.mcpChangeApprovalsChanged",

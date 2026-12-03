@@ -23,6 +23,7 @@ import {
   assertConversationTurn,
   markConversationTurnFailed,
   releaseConversationTurn,
+  withTurnFence,
 } from "./turns.ts";
 import type { DraftDocument } from "./types.ts";
 
@@ -73,7 +74,7 @@ export async function invokeConversationToolDirect(
 ): Promise<DirectInvokeOutcome> {
   const ctrl = await acquireConversationTurn(p.tenant_id, p.conversation_id, p.db);
   try {
-    return await driveDirectTool(p, ctrl.signal);
+    return await withTurnFence(ctrl, () => driveDirectTool(p, ctrl.signal));
   } catch (error) {
     markConversationTurnFailed(ctrl);
     throw error;

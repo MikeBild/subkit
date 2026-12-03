@@ -2,6 +2,7 @@ import {
   AI_CONNECTION_KINDS,
   AI_PROVIDER_PRESETS,
   type AiConnectionKind,
+  isAiProviderPresetId,
 } from "@shared/llm-providers.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -152,6 +153,7 @@ export function AiConnectionForm({
           body: {
             name: nextConnectionName(value, existing.items),
             kind: kindFor(value.provider),
+            ...(isAiProviderPresetId(value.presetId) ? { preset_id: value.presetId } : {}),
             ...(value.baseUrl ? { base_url: value.baseUrl } : {}),
             ...(value.apiKey ? { api_key: value.apiKey } : {}),
             ...(value.model ? { verify_model: value.model } : {}),

@@ -36,6 +36,7 @@ export const llmConnections = pgTable(
     name: text("name").notNull(),
     kind: text("kind").$type<AiConnectionKind>().notNull(),
     base_url: text("base_url"),
+    preset_id: text("preset_id"),
     region: text("region"),
     secret_name: text("secret_name"),
     secret_version: integer("secret_version"),

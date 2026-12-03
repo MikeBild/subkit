@@ -201,16 +201,7 @@ const budgetSet = defineCommand({
   },
 });
 
-const COMMON = [
-  "anthropic",
-  "openai",
-  "gemini",
-  "openrouter",
-  "mistral",
-  "azure",
-  "bedrock",
-  "vertex",
-];
+const COMMON = ["anthropic", "openai", "gemini", "openrouter", "mistral", "litellm", "bifrost"];
 
 async function connectProvider(client: ReturnType<typeof makeClientFromArgs>): Promise<boolean> {
   const presets = AI_PROVIDER_PRESETS.filter((preset) => COMMON.includes(preset.id));
@@ -228,18 +219,32 @@ async function connectProvider(client: ReturnType<typeof makeClientFromArgs>): P
   }
   const preset = AI_PROVIDER_PRESETS.find((entry) => entry.id === picked);
   if (!preset) return false;
+  let baseUrl =
+    preset.defaultBaseUrl && preset.group !== "direct" ? preset.defaultBaseUrl : undefined;
+  if (!preset.defaultBaseUrl) {
+    const entered = await prompts.text({
+      message: `${preset.label} base URL`,
+      placeholder: "http://localhost:8080/v1",
+    });
+    if (prompts.isCancel(entered) || !entered.trim()) return false;
+    baseUrl = entered.trim();
+  }
   if (preset.keyHelpUrl) prompts.log.info(`Create a key at ${preset.keyHelpUrl}`);
-  const key = await prompts.password({ message: `${preset.label} API key` });
-  if (prompts.isCancel(key) || !key) return false;
+  const key = await prompts.password({
+    message:
+      preset.requiresKey === true
+        ? `${preset.label} API key`
+        : `${preset.label} API key (optional)`,
+  });
+  if (prompts.isCancel(key) || (!key && preset.requiresKey === true)) return false;
   const spinner = prompts.spinner();
-  spinner.start("Checking the key");
+  spinner.start("Checking the connection");
   await client.createAiConnection({
     name: preset.label,
     kind: preset.kind,
-    ...(preset.defaultBaseUrl && preset.group !== "direct"
-      ? { base_url: preset.defaultBaseUrl }
-      : {}),
-    api_key: key,
+    preset_id: preset.id,
+    ...(baseUrl ? { base_url: baseUrl } : {}),
+    ...(key ? { api_key: key } : {}),
     discover_model: true,
   });
   spinner.stop(`${preset.label} connected`);

@@ -19,6 +19,7 @@ const ProposalSchema = z.object({
   abstract: z.string(),
   quote: z.string(),
   message_id: z.string(),
+  expires_on: z.string().nullable().optional(),
 });
 
 export const WriterOutputSchema = z.object({
@@ -30,6 +31,8 @@ export interface ProposeNotesInput {
   readonly messages: readonly WriterMessage[];
   readonly known: readonly WriterKnownNote[];
   readonly hint?: string | undefined;
+  readonly today: string;
+  readonly signal?: AbortSignal | undefined;
 }
 
 export type ProposeNotes = (input: ProposeNotesInput, db: Executor) => Promise<NoteProposal[]>;
@@ -42,6 +45,7 @@ export const proposeNotes: ProposeNotes = async (input, db) => {
       user_turns: [{ role: "user", content: buildWriterPrompt(input) }],
       schema: WriterOutputSchema,
       telemetry_metadata: { purpose: "personal_notes" },
+      ...(input.signal ? { signal: input.signal } : {}),
     },
     db,
   );

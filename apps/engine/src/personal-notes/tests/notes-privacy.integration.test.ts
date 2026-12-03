@@ -31,6 +31,7 @@ function create(slug: string, text: string, message_id: string, abstract = text)
     text,
     abstract,
     confirmed: false,
+    expires_at: null,
     source: { message_id, conversation_id: suite.conversationId, quote: text },
   };
 }
@@ -53,7 +54,10 @@ describe("personal notes stay with their person", () => {
       "learning",
       AT,
     );
-    expect(applied).toEqual({ applied: 1, skipped: 0 });
+    expect(applied).toMatchObject({ applied: 1, skipped: 0 });
+    expect(applied.kept.map((note) => [note.slug, note.abstract, note.kind])).toEqual([
+      ["answer-style", "Short bullets", "created"],
+    ]);
     const [row] = await suite.ctx.db
       .select()
       .from(personalNotes)

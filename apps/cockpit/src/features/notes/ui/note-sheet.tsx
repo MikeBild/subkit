@@ -19,6 +19,8 @@ import type {
 import { useNotesText } from "@/features/notes/hooks/use-notes-text";
 import {
   channelKey,
+  expiryDay,
+  expiryKey,
   isGone,
   NOTE_AREA_LABEL,
   NOTE_KIND_LABEL,
@@ -32,6 +34,7 @@ import {
   sourceHref,
 } from "@/features/notes/model/notes";
 import type { NotesKey } from "@/features/notes/model/notes-copy";
+import type { Locale } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 
 const MENU_LABEL: Record<Exclude<NoteAction, "confirm" | "restore">, NotesKey> = {
@@ -117,6 +120,7 @@ function facts(
   note: PersonalNoteDetail,
   nt: ReturnType<typeof useNotesText>,
   dateTime: (value: string) => string,
+  locale: Locale,
 ): Fact[] {
   return [
     { label: nt("notes.fact.id"), value: <span className="font-mono">{note.id}</span> },
@@ -127,6 +131,12 @@ function facts(
     { label: nt("notes.fact.version"), value: note.version },
     { label: nt("notes.fact.origin"), value: nt(NOTE_ORIGIN_LABEL[note.origin]) },
     { label: nt("notes.fact.kind"), value: nt(NOTE_KIND_LABEL[note.fact_kind]) },
+    ...(note.expires_at
+      ? [{ label: nt("notes.fact.expires"), value: expiryDay(locale, note.expires_at) }]
+      : []),
+    ...(note.archived_at
+      ? [{ label: nt("notes.reason.other"), value: nt(reasonKey(note.archive_reason)) }]
+      : []),
     { label: nt("notes.fact.created"), value: dateTime(note.created_at) },
     { label: nt("notes.fact.updated"), value: dateTime(note.updated_at) },
   ];
@@ -154,7 +164,7 @@ export function NoteSheet({
   onAction(action: NoteAction, note: PersonalNoteDetail): void;
 }) {
   const nt = useNotesText();
-  const { dateTime } = useI18n();
+  const { dateTime, locale } = useI18n();
   const actions = note ? noteActions(note, canShare) : [];
   const primary = actions.find((action) => action === "confirm" || action === "restore");
   const menu: ActionMenuItem[] = note
@@ -208,13 +218,20 @@ export function NoteSheet({
           <p className="text-sm [overflow-wrap:anywhere]" data-testid="notes-sheet-text">
             {note.text}
           </p>
+          {note.expires_at && expiryKey(note) ? (
+            <p className="text-sm text-muted-foreground" data-testid="notes-sheet-expiry">
+              {nt(expiryKey(note) ?? "notes.sheet.expires", {
+                date: expiryDay(locale, note.expires_at),
+              })}
+            </p>
+          ) : null}
           <section className="grid gap-2" aria-labelledby="notes-sheet-why">
             <SectionHeading id="notes-sheet-why">{nt("notes.sheet.why")}</SectionHeading>
             <Sources sources={note.sources} />
           </section>
           <EarlierVersions versions={note.earlier_versions} />
           <TechnicalDetails testId="notes-sheet-technical">
-            <FactList items={facts(note, nt, dateTime)} testId="notes-sheet-facts" />
+            <FactList items={facts(note, nt, dateTime, locale)} testId="notes-sheet-facts" />
           </TechnicalDetails>
         </div>
       ) : error ? (

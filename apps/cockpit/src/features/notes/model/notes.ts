@@ -7,6 +7,7 @@ import type {
   PersonalNote,
   PersonalNoteSource,
 } from "@/features/notes/api/notes-api";
+import { LOCALE_TAGS, type Locale } from "@/lib/i18n";
 import type { NotesKey, NotesText } from "./notes-copy";
 
 export const NOTES_PATH: string = "/notes";
@@ -121,7 +122,27 @@ export function channelKey(channel: string | null): NotesKey {
 export function reasonKey(reason: string | null): NotesKey {
   if (reason === "superseded") return "notes.reason.superseded";
   if (reason === "manual") return "notes.reason.manual";
+  if (reason === "expired") return "notes.reason.expired";
+  if (reason === "stale") return "notes.reason.stale";
+  if (reason === "merged") return "notes.reason.merged";
   return "notes.reason.other";
+}
+
+export function expiryDay(locale: Locale, expires_at: string): string {
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(expires_at));
+}
+
+export function expiryKey(
+  note: Pick<PersonalNote, "expires_at" | "archived_at">,
+  now: Date = new Date(),
+): NotesKey | null {
+  if (!note.expires_at || note.archived_at) return null;
+  return new Date(note.expires_at).getTime() <= now.getTime()
+    ? "notes.sheet.expired"
+    : "notes.sheet.expires";
 }
 
 export function sourceHref(

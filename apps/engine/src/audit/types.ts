@@ -307,6 +307,8 @@ export const AuditAction = {
   APPROVAL_SKIPPED_BY_POLICY: "approval.skipped_by_policy",
   ELICITATION_DEMOTED_TO_PORTAL: "elicitation.demoted_to_portal",
   ELICITATION_EXPIRED: "elicitation.expired",
+  ELICITATION_ANSWERED: "elicitation.answered",
+  ELICITATION_CANCELLED: "elicitation.cancelled",
 
   CATALOG_METADATA_UPDATED: "catalog_metadata.updated",
   CATALOG_METADATA_GENERATED: "catalog_metadata.generated",

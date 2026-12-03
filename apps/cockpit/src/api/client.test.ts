@@ -357,11 +357,19 @@ test("choice submits exactly the declared value to the canonical request route",
     outcomeResponse(_input),
   );
   globalThis.fetch = fetchMock as unknown as typeof fetch;
-  await respondToChatChoice("conversation-1", "request-1", "dryrun");
-  expect(fetchMock).toHaveBeenCalledTimes(1);
-  const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-  expect(path).toBe("/v1/conversations/conversation-1/elicitations/request-1/respond");
-  expect(JSON.parse(String(init.body))).toEqual({ output: { value: "dryrun" } });
+  await respondToChatChoice("conversation-1", "request-1", { kind: "one", value: "dryrun" });
+  await respondToChatChoice("conversation-1", "request-1", { kind: "many", values: ["a", "b"] });
+  await respondToChatChoice("conversation-1", "request-1", { kind: "dismiss" });
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+  expect(fetchMock.mock.calls[0]?.[0]).toBe(
+    "/v1/conversations/conversation-1/elicitations/request-1/respond",
+  );
+  expect(bodies).toEqual([
+    { output: { value: "dryrun" } },
+    { output: { values: ["a", "b"] } },
+    { output: null, status: "cancelled" },
+  ]);
 });
 
 test("form submission and cancellation use the exact pending elicitation endpoint", async () => {

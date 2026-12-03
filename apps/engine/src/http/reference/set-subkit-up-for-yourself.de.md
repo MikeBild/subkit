@@ -25,7 +25,7 @@ Auf der Übersicht zeigt **Erste Schritte** den Fortschritt deines Arbeitsbereic
 
 | Frage | Auswahl | Stellt ein |
 | --- | --- | --- |
-| „Was soll SubKit dir abnehmen?“ | **Rechnungen ablegen**, **Tageszahlen per Mail**, **Woche zusammenfassen**, **Offene Tickets auflisten**, **Preisseite beobachten**, **Nach Zahlung Zugang freischalten** oder **Etwas anderes** mit eigenem Text | Den ersten Vorschlag im Chat und den Vorschlag zum ersten Workflow-Lauf auf der Übersicht. |
+| „Was soll SubKit dir abnehmen?“ | **Rechnungen ablegen**, **Tageszahlen per Mail**, **Woche zusammenfassen**, **Offene Tickets auflisten**, **Preisseite beobachten**, **Nach Zahlung Zugang freischalten**, **Morgen-Briefing** (Termine aus Google Calendar und ungelesene Mails, werktags am Morgen) oder **Etwas anderes** mit eigenem Text | Den ersten Vorschlag im Chat und den Vorschlag zum ersten Workflow-Lauf auf der Übersicht. |
 | „Welche Dienste nutzt du dafür?“ | Gmail, Google Drive, Google Sheets, Slack, Jira, GitHub, Notion, HubSpot, Stripe oder **Anderer Dienst** | Welche Connectors die „Ersten Schritte“ zuerst anbieten. |
 | „Wer gibt frei, was SubKit tun darf?“ | **Ich selbst** (empfohlen), **Jemand anderes im Team** oder **Wir zu zweit: einer baut, einer gibt frei**, jeweils mit E-Mail-Adresse | Wer Freigabe-Hinweise bekommt, ob eine Einladung vorbereitet wird und, bei „Wir zu zweit“, ob jede Workflow-Freigabe zwei Personen braucht. |
 | „Wo soll Neues zuerst laufen?“ | **Erst im Test** (empfohlen) oder **Direkt im Echtbetrieb** | Die Standardumgebung für neue Workflows und Aufgaben. |
@@ -88,6 +88,27 @@ Jede Notiz gehört zu einem Bereich: **Über dich**, **So magst du es**, **Perso
 | **Gelernt** | Das hast du in mehreren Unterhaltungen gesagt. |
 | **Einmal erwähnt** | Das hast du einmal gesagt. Bestätige, was stimmt. |
 
+### SubKit etwas merken lassen
+
+Schreib im Chat zum Beispiel: „Merk dir, dass ich vom 10. bis 14. Dezember im Urlaub bin.“ SubKit liest deine Nachricht sofort und zeigt das Ergebnis als Karte:
+
+- **Gemerkt** zeigt, was es behalten hat. **Notiz öffnen** führt zur Notiz.
+- **Nichts gemerkt** nennt den Grund: Der Text stand nicht in deinen eigenen Worten (eingefügter oder zitierter Text zählt nicht), er sah aus wie ein Passwort oder Schlüssel, deine Notizen sind voll, es ist schon notiert, oder das Enddatum war unklar.
+
+Ein Plan oder Termin mit Datum behält dieses Datum als Ende. Die Notiz zeigt **Gilt bis** mit dem Tag. Danach nutzt SubKit sie im Chat nicht mehr und archiviert sie beim nächsten Aufräumen.
+
+### Was SubKit selbst aufräumt
+
+SubKit archiviert eine Notiz in drei Fällen von selbst. Gelöscht wird nie.
+
+| Angezeigter Grund | Wann |
+| --- | --- |
+| **Das Enddatum ist vorbei** | Der Tag unter **Gilt bis** ist vorüber. |
+| **Nur einmal gefolgert, nie bestätigt** | SubKit hat es aus einer Nachricht gefolgert, du hast es nie bestätigt, und es hat sich 60 Tage nicht geändert. |
+| **In einer anderen Notiz mit gleichem Text behalten** | Zwei Notizen in einem Bereich sagten dasselbe. Die stärkere bleibt. |
+
+Du findest diese Notizen unter **Archiviert** und kannst sie wiederherstellen. Eine wiederhergestellte Notiz, deren Enddatum vorbei ist, hat danach kein Enddatum mehr.
+
 ### Deine Notizen aktuell halten
 
 Öffne eine Notiz, um sie zu ändern.
@@ -117,6 +138,7 @@ Gut zu wissen:
 - Ändern kannst nur du deine Notizen, angemeldet im Cockpit.
 - Notizen speichern nie Passwörter, Schlüssel oder Tokens. Einen Text, der danach aussieht, lehnt SubKit ab.
 - In Verwendung sind höchstens 300 Notizen mit je bis zu 600 Zeichen.
+- Ein Enddatum liegt höchstens zwei Jahre in der Zukunft.
 - Das Audit-Log hält fest, dass eine Notiz vergessen oder exportiert wurde, nie ihren Text.
 - Wird der ganze Arbeitsbereich gelöscht, sind auch alle Notizen darin gelöscht.
 

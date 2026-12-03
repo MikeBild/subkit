@@ -33205,6 +33205,7 @@ export interface components {
             /** @enum {string} */
             kind: "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "ai_gateway" | "openai_compatible" | "anthropic_compatible" | "ollama";
             base_url: string | null;
+            preset_id?: string | null;
             region?: string | null;
             has_key: boolean;
             policy_refusal?: string | null;
@@ -33393,6 +33394,8 @@ export interface components {
             discover_model?: boolean;
             /** Format: uri */
             base_url?: string;
+            /** @description The provider preset the connection was set up from, such as litellm or bifrost. Lets SubKit recognize a gateway on any address. */
+            preset_id?: string;
             region?: string;
             api_key?: string;
             transport?: {
@@ -34018,8 +34021,10 @@ export interface components {
             confirmed_at: string | null;
             version: number;
             archived_at: string | null;
-            /** @description Why the note is archived: superseded by a newer text, or manual. */
+            /** @description Why the note is archived: superseded by a newer text, manual, expired (its end date passed), stale (concluded once and never confirmed for 60 days) or merged (the same text was kept in another note). */
             archive_reason: string | null;
+            /** @description When a plan or event note stops holding. After it, the note is left out of chat and archived as expired. */
+            expires_at: string | null;
             /** @description In how many different conversations the person said this. */
             source_count: number;
             created_at: string;
@@ -34074,8 +34079,10 @@ export interface components {
             confirmed_at: string | null;
             version: number;
             archived_at: string | null;
-            /** @description Why the note is archived: superseded by a newer text, or manual. */
+            /** @description Why the note is archived: superseded by a newer text, manual, expired (its end date passed), stale (concluded once and never confirmed for 60 days) or merged (the same text was kept in another note). */
             archive_reason: string | null;
+            /** @description When a plan or event note stops holding. After it, the note is left out of chat and archived as expired. */
+            expires_at: string | null;
             /** @description In how many different conversations the person said this. */
             source_count: number;
             created_at: string;
@@ -34123,8 +34130,10 @@ export interface components {
             confirmed_at: string | null;
             version: number;
             archived_at: string | null;
-            /** @description Why the note is archived: superseded by a newer text, or manual. */
+            /** @description Why the note is archived: superseded by a newer text, manual, expired (its end date passed), stale (concluded once and never confirmed for 60 days) or merged (the same text was kept in another note). */
             archive_reason: string | null;
+            /** @description When a plan or event note stops holding. After it, the note is left out of chat and archived as expired. */
+            expires_at: string | null;
             /** @description In how many different conversations the person said this. */
             source_count: number;
             created_at: string;
@@ -34135,6 +34144,8 @@ export interface components {
             text: string;
             /** @description The version the person was looking at; a newer one answers 409. */
             expected_version: number;
+            /** @description Last day a plan or event note holds (YYYY-MM-DD); null removes the end date, omitted keeps it. */
+            expires_on?: string | null;
         };
         PersonalNoteForgotten: {
             /** @description How many versions were deleted. */
@@ -39071,6 +39082,18 @@ export interface components {
              * @enum {string|null}
              */
             run_outcome: "running" | "succeeded" | "failed" | "aborted" | null;
+            /** @description Why the started run failed. Null unless run_outcome is failed. */
+            run_failure: {
+                /**
+                 * @description Why the run failed, in the same classes the run page uses.
+                 * @enum {string}
+                 */
+                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+                /** @description The step that failed; null when unknown. */
+                step_id: string | null;
+                /** @description True when the run stopped because it ran out of time. */
+                timed_out: boolean;
+            } | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -43386,7 +43409,7 @@ export interface components {
              * @description Start a private draft with built-in sample data for this task. May only be combined with title.
              * @enum {string}
              */
-            setup_sample?: "invoices" | "dailyNumbers" | "weekSummary" | "tickets" | "prices" | "payment";
+            setup_sample?: "invoices" | "dailyNumbers" | "weekSummary" | "tickets" | "prices" | "payment" | "morningBrief";
             /** @enum {string} */
             playbook_mode?: "off" | "auto";
             intake_item_ids?: string[];
@@ -43740,6 +43763,11 @@ export interface components {
         RespondElicitationBody: {
             output?: unknown;
             reason?: string;
+            /**
+             * @description Dismisses the question; never approves.
+             * @enum {string}
+             */
+            status?: "cancelled";
         };
         DeleteConversationResponse: {
             /** Format: uuid */

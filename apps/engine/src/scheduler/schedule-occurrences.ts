@@ -9,8 +9,10 @@ import {
 } from "../db/schema/index.ts";
 import { errorFields, logger } from "../logging/index.ts";
 import {
+  type OccurrenceRunFailure,
   type OccurrenceRunOutcome,
   type OccurrenceRunRef,
+  occurrenceRunFailure,
   occurrenceRunOutcomes,
 } from "./occurrence-outcome.ts";
 import { classifyRun, type DueWindow, planOccurrenceWrite } from "./occurrence-window.ts";
@@ -189,18 +191,23 @@ export async function listScheduleOccurrences(
     .limit(limit);
 }
 
+export interface OccurrenceRun {
+  readonly outcome: OccurrenceRunOutcome | null;
+  readonly failure: OccurrenceRunFailure | null;
+}
+
 export async function readOccurrenceRunOutcomes(
   db: Db,
   tenant_id: string,
   rows: readonly OccurrenceRunRef[],
-): Promise<Map<string, OccurrenceRunOutcome | null>> {
+): Promise<Map<string, OccurrenceRun>> {
   const executionIds = rows.flatMap((row) => (row.execution_id ? [row.execution_id] : []));
   const taskRunIds = rows.flatMap((row) => (row.task_run_id ? [row.task_run_id] : []));
   const [executionRows, taskRunRows] = await Promise.all([
     executionIds.length === 0
       ? []
       : db
-          .select({ id: executions.id, status: executions.status })
+          .select({ id: executions.id, status: executions.status, failure: executions.failure })
           .from(executions)
           .where(and(eq(executions.tenant_id, tenant_id), inArray(executions.id, executionIds))),
     taskRunIds.length === 0
@@ -210,10 +217,23 @@ export async function readOccurrenceRunOutcomes(
           .from(taskRuns)
           .where(and(eq(taskRuns.tenant_id, tenant_id), inArray(taskRuns.id, taskRunIds))),
   ]);
-  return occurrenceRunOutcomes(rows, {
+  const byExecution = new Map(executionRows.map((row) => [row.id, row]));
+  const outcomes = occurrenceRunOutcomes(rows, {
     executions: new Map(executionRows.map((row) => [row.id, row.status])),
     task_runs: new Map(taskRunRows.map((row) => [row.id, row.state])),
   });
+  return new Map(
+    rows.map((row) => {
+      const execution = row.execution_id ? byExecution.get(row.execution_id) : undefined;
+      return [
+        row.id,
+        {
+          outcome: outcomes.get(row.id) ?? null,
+          failure: occurrenceRunFailure(execution?.status, execution?.failure),
+        },
+      ];
+    }),
+  );
 }
 
 export async function runScheduleOccurrenceRetention(now: Date, db: Db): Promise<number> {

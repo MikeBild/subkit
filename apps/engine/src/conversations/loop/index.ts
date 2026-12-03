@@ -9,6 +9,7 @@ import { contextCapFor } from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
+import { withTurnFence } from "../turns.ts";
 import { runTurnAttempts } from "./attempts.ts";
 import { detectConnectorAuthoringIntent } from "./authoring-intent.ts";
 import { closeTurnReply } from "./closing.ts";
@@ -70,7 +71,9 @@ function turnStopConditions(budget: number): TurnStopConditions {
 export async function runLoop(p: RunLoopParams): Promise<RunLoopResult> {
   try {
     return await withTenantWork(p.tenant_id, () =>
-      withHostedWork(p.db, p.tenant_id, "chat", () => runLoopAdmitted(p)),
+      withHostedWork(p.db, p.tenant_id, "chat", () =>
+        withTurnFence(p.turn_abort_ctrl, () => runLoopAdmitted(p)),
+      ),
     );
   } catch (error) {
     logger.warn({

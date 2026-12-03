@@ -237,6 +237,7 @@ export const AI_PROVIDER_PRESETS: readonly AiProviderPreset[] = [
     "https://vercel.com/docs/ai-gateway",
   ),
   compatible("litellm", "LiteLLM Proxy", "gateway", null, "https://docs.litellm.ai/docs/", null),
+  compatible("bifrost", "Bifrost", "gateway", null, "https://docs.getbifrost.ai/", null),
   OLLAMA_PRESET,
   local("lm-studio", "LM Studio", 1234),
   local("vllm", "vLLM", 8000),
@@ -260,7 +261,15 @@ export const LOCAL_AI_MODEL_PORTS = [
   ),
 ];
 
-export function aiConnectionPreset(kind: AiConnectionKind, baseUrl: string | null) {
+export function aiConnectionPreset(
+  kind: AiConnectionKind,
+  baseUrl: string | null,
+  presetId: string | null = null,
+) {
+  const chosen = presetId
+    ? AI_PROVIDER_PRESETS.find((preset) => preset.id === presetId && preset.kind === kind)
+    : undefined;
+  if (chosen) return chosen;
   const address =
     baseUrl ?? AI_PROVIDER_PRESETS.find((preset) => preset.id === kind)?.defaultBaseUrl;
   if (!address) return undefined;
@@ -271,6 +280,10 @@ export function aiConnectionPreset(kind: AiConnectionKind, baseUrl: string | nul
       preset.defaultBaseUrl &&
       new URL(preset.defaultBaseUrl).href.replace(/\/+$/, "") === normalized,
   );
+}
+
+export function isAiProviderPresetId(id: unknown): id is string {
+  return typeof id === "string" && AI_PROVIDER_PRESETS.some((preset) => preset.id === id);
 }
 
 export function isWorkspaceAiProvider(provider: unknown): provider is WorkspaceAiProvider {

@@ -11,6 +11,8 @@ audience: public
 
 Öffne **Einstellungen → KI-Zugang** und füge das Gateway als Verbindung hinzu. Wähle das Protokoll aus, trage die vom Administrator bereitgestellte Adresse ein und ergänze bei Bedarf den Schlüssel. Lade die Modellliste, teste das gewünschte Modell und weise es einer Rolle zu. Mit `subkit ai connections list --json` findest du die ID der gespeicherten Verbindung.
 
+Läuft dein Gateway mit LiteLLM Proxy oder Bifrost, wähle es in der Liste beim Namen aus. SubKit erkennt es dann unter jeder Adresse und zeigt für bekannte Modelle eine Preisschätzung. Unter **Other (OpenAI-compatible)** zeigt es keine Preise.
+
 ## Anfragen einem Arbeitsbereich zuordnen
 
 Trage in den Arbeitsbereich-Einstellungen unter `llm.cost_center` die Kostenstelle ein, die dein Gateway erwartet. Verwende unter `llm.gateway_headers` die gespeicherte Verbindungs-ID als Schlüssel und hinterlege dort die gewünschten Header. Setze beispielsweise `x-team` auf `{workspace}` und `x-cost-center` auf `{cost_center}`. SubKit sendet die Header an diese Verbindung, wenn es Modelle abruft, Fähigkeiten testet oder einen Chat ausführt.

@@ -15,7 +15,11 @@ export async function elicitationAnsweredInBrowser(
         eq(auditLog.tenant_id, p.tenant_id),
         eq(auditLog.resource_type, "conversation_elicitation"),
         eq(auditLog.resource_id, p.elicitation_id),
-        inArray(auditLog.action, [AuditAction.APPROVAL_APPROVED, AuditAction.APPROVAL_REJECTED]),
+        inArray(auditLog.action, [
+          AuditAction.APPROVAL_APPROVED,
+          AuditAction.APPROVAL_REJECTED,
+          AuditAction.ELICITATION_ANSWERED,
+        ]),
         eq(auditLog.actor_id, p.decided_by),
         sql`${auditLog.metadata}->>'audit_access_type' = 'browser_session'`,
       ),

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ConversationDetail } from "@/api/client";
-import { chatChoice } from "./choice";
+import { choiceAnswerBody } from "@/api/client";
+import { canSendMany, chatChoice } from "./choice";
 
 function fixture() {
   return {
@@ -58,4 +59,33 @@ test("rejects malformed or ambiguous options", () => {
     detail.tool_calls[0]!.input = { question: "Choose", options };
     expect(chatChoice(detail)).toBeNull();
   }
+});
+test("a multi-select question becomes a choice that takes several answers within its bounds", () => {
+  const detail = fixture();
+  detail.resume_summary!.pending_approval!.tool_name = "ask_user_multi";
+  detail.tool_calls[0]!.tool = "ask_user_multi";
+  detail.tool_calls[0]!.input = {
+    question: "Which channels?",
+    options: [
+      { value: "mail", label: "Mail" },
+      { value: "slack", label: "Slack" },
+      { value: "sms", label: "SMS" },
+    ],
+    max: 2,
+  };
+  const choice = chatChoice(detail);
+  expect(choice?.multiple).toBe(true);
+  expect(choice && canSendMany(choice, 0)).toBe(false);
+  expect(choice && canSendMany(choice, 2)).toBe(true);
+  expect(choice && canSendMany(choice, 3)).toBe(false);
+  expect(chatChoice(fixture())?.multiple).toBe(false);
+});
+test("each answer kind is sent in the shape the engine validates; skipping cancels", () => {
+  expect(choiceAnswerBody({ kind: "one", value: "preview" })).toEqual({
+    output: { value: "preview" },
+  });
+  expect(choiceAnswerBody({ kind: "many", values: ["mail", "sms"] })).toEqual({
+    output: { values: ["mail", "sms"] },
+  });
+  expect(choiceAnswerBody({ kind: "dismiss" })).toEqual({ output: null, status: "cancelled" });
 });

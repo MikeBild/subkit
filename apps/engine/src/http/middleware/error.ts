@@ -144,6 +144,13 @@ function mapLlmError(c: Context<AppEnv>, err: unknown): Response | null {
         details: providerErr.details,
       });
     }
+    if (providerErr.kind === "key_rejected") {
+      captureToRing(c, providerErr, 502, "llm_key_rejected", "llm_provider");
+      return envelope(c, 502, "llm_key_rejected", providerErr.message, {
+        hint: "the AI provider rejected the stored key — replace it under Settings → AI & models",
+        details: providerErr.details,
+      });
+    }
     if (providerErr.kind === "overloaded" || providerErr.kind === "other") {
       captureToRing(c, providerErr, 503, "llm_provider_unavailable", "llm_provider");
       return envelope(c, 503, "llm_provider_unavailable", providerErr.message, {

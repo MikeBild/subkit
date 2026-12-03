@@ -127,6 +127,15 @@ describe("retryAfterSecondsFromDetails", () => {
     expect(retryAfterSecondsFromDetails(null)).toBeUndefined();
     expect(retryAfterSecondsFromDetails("retry_after")).toBeUndefined();
   });
+
+  test("falls back to the wait until retry_at when no delay is given", () => {
+    const now = Date.parse("2026-12-03T10:00:00.000Z");
+    expect(retryAfterSecondsFromDetails({ retry_at: "2026-12-03T10:05:00.000Z" }, now)).toBe(300);
+    expect(
+      retryAfterSecondsFromDetails({ retry_after: 4, retry_at: "2026-12-03T11:00:00Z" }, now),
+    ).toBe(4);
+    expect(retryAfterSecondsFromDetails({ retry_at: "whenever" }, now)).toBeUndefined();
+  });
 });
 
 describe("retryAfterSecondsUntil", () => {

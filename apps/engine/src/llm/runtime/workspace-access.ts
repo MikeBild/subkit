@@ -104,7 +104,7 @@ export async function workspaceChatSetup(db: Executor, tenant: WorkspaceRef) {
   }
   const supported =
     aiConnectionEndpoint({ kind: first.kind, baseUrl: first.base_url, key: null }) !== null;
-  const preset = aiConnectionPreset(first.kind, first.base_url);
+  const preset = aiConnectionPreset(first.kind, first.base_url, first.preset_id ?? null);
   const needsKey = !first.has_key && (preset?.requiresKey ?? !first.base_url);
   const ok = supported && !needsKey;
   const access: WorkspaceAiAccess = {

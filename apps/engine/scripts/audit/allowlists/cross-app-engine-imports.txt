@@ -1,0 +1,19 @@
+# Burndown allowlist for the audit-invariants `cross_app_engine_imports` check.
+# Rule: an app other than the engine, or a package, imports from apps/engine/src; only @engine/http/llms/* is allowed. Move the shared code to packages/shared or call the engine API.
+# Format: <path from repo root>  <budget in imports>. A listed file fails once it exceeds its budget;
+# an unlisted file fails at the first hit. Budgets only shrink: fix the file, then run
+# `bun run apps/engine/scripts/audit-invariants.ts --update-baseline` (lowers budgets, drops fixed files).
+# `--accept-new` also admits new offenders; use it only for a reviewed baseline reset.
+
+apps/clipper/src/options.test.ts                             1
+apps/clipper/src/service-worker.test.ts                      1
+apps/cockpit/src/lib/refusal-reason.test.ts                  1
+apps/subkit/src/commands/files-download.test.ts              1
+apps/subkit/src/commands/workflows-invoke-snippet.test.ts    2
+apps/subkit/src/repl/reauth-card.test.tsx                    1
+apps/subkit/src/settings-ui/__tests__/config-labels.test.ts  1
+apps/subkit/src/settings-ui/__tests__/schema-walk.test.ts    1
+apps/subkit/src/tests/engine-client-oauth-callback.test.ts   1
+apps/subkit/src/tests/history-store.test.ts                  1
+apps/subkit/src/tests/sessions-resolve.test.ts               1
+packages/cli-core/src/tests/updater-fixtures.ts              1

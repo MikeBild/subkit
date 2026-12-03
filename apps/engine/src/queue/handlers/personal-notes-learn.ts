@@ -25,6 +25,7 @@ async function handleOne(job: Job<PersonalNotesLearnJob>, db: Db): Promise<void>
       applied: result.applied,
       skipped: result.skipped,
       rejected: rejectionCounts(result.rejected),
+      archived: result.archived,
       duration_ms: Date.now() - started,
     });
   } catch (err) {

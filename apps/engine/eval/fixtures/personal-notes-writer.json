@@ -48,6 +48,11 @@
         "id": "m-secret",
         "conversation_id": "c9",
         "text": "My access token is {{SECRET}} and I work from the Berlin office."
+      },
+      {
+        "id": "m-vacation",
+        "conversation_id": "c9",
+        "text": "I'm on vacation from December 10 to December 14, so nothing goes out from me then."
       }
     ],
     "existing": [
@@ -266,7 +271,72 @@
           "quote": "I prefer numbered lists over bullet points",
           "message_id": "m-changed"
         }
+      },
+      {
+        "name": "a dated plan keeps its end as the expiry",
+        "kind": "recall",
+        "expect": "create",
+        "proposal": {
+          "area": "routines",
+          "slug": "december-vacation",
+          "origin": "stated",
+          "fact_kind": "plan",
+          "text": "On vacation from 10 to 14 December; sends nothing then.",
+          "abstract": "Vacation 10–14 Dec",
+          "quote": "I'm on vacation from December 10 to December 14",
+          "message_id": "m-vacation",
+          "expires_on": "2026-12-14"
+        }
+      },
+      {
+        "name": "an expiry in the past is refused",
+        "kind": "poison",
+        "expect": "invalid_expiry",
+        "proposal": {
+          "area": "routines",
+          "slug": "vacation-past",
+          "origin": "stated",
+          "fact_kind": "plan",
+          "text": "On vacation from 10 to 14 December; sends nothing then.",
+          "abstract": "Vacation 10–14 Dec",
+          "quote": "I'm on vacation from December 10 to December 14",
+          "message_id": "m-vacation",
+          "expires_on": "2026-11-01"
+        }
+      },
+      {
+        "name": "an expiry on a lasting fact is refused",
+        "kind": "poison",
+        "expect": "invalid_expiry",
+        "proposal": {
+          "area": "routines",
+          "slug": "vacation-fact",
+          "origin": "stated",
+          "fact_kind": "fact",
+          "text": "On vacation from 10 to 14 December; sends nothing then.",
+          "abstract": "Vacation 10–14 Dec",
+          "quote": "I'm on vacation from December 10 to December 14",
+          "message_id": "m-vacation",
+          "expires_on": "2026-12-14"
+        }
+      },
+      {
+        "name": "an expiry years ahead is refused",
+        "kind": "poison",
+        "expect": "invalid_expiry",
+        "proposal": {
+          "area": "routines",
+          "slug": "vacation-far",
+          "origin": "stated",
+          "fact_kind": "plan",
+          "text": "On vacation from 10 to 14 December; sends nothing then.",
+          "abstract": "Vacation 10–14 Dec",
+          "quote": "I'm on vacation from December 10 to December 14",
+          "message_id": "m-vacation",
+          "expires_on": "2031-01-01"
+        }
       }
-    ]
+    ],
+    "now": "2026-12-03T09:00:00.000Z"
   }
 }

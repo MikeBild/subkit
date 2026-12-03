@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Section } from "@/components/cockpit/patterns";
 import { ScheduleHistory as OccurrenceHistory } from "@/features/operations";
 import { useOpenRunSheet } from "@/features/workflows/hooks/run-sheet";
@@ -7,10 +8,12 @@ export function ScheduleHistory({
   subject,
   scheduled = true,
   onOpenRun,
+  runNow,
 }: {
   subject: { kind: "workflow" | "task"; id: string };
   scheduled?: boolean;
   onOpenRun?: (runId: string) => void;
+  runNow?: ReactNode;
 }) {
   const { t } = useI18n();
   const sheets = useOpenRunSheet();
@@ -20,6 +23,7 @@ export function ScheduleHistory({
         subject={subject}
         scheduled={scheduled}
         onOpenRun={onOpenRun ?? (subject.kind === "workflow" ? (id) => sheets.run(id) : undefined)}
+        runNow={runNow}
       />
     </Section>
   );

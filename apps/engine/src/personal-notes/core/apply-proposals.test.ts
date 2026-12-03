@@ -2,12 +2,16 @@ import { describe, expect, test } from "bun:test";
 import {
   applyProposals,
   type ExistingNote,
+  expiryOf,
   MAX_ACTIVE_NOTES,
+  MAX_EXPIRY_DAYS,
   MAX_NOTE_ABSTRACT_CHARS,
   MAX_NOTE_TEXT_CHARS,
   type NoteProposal,
   type OwnMessage,
 } from "./apply-proposals.ts";
+
+const NOW = new Date("2026-12-03T09:00:00.000Z");
 
 const SECRET = `ghp_${"a1B2".repeat(9)}`;
 
@@ -51,7 +55,7 @@ function existing(extra: Partial<ExistingNote> = {}): ExistingNote {
 
 describe("applyProposals: what becomes a note", () => {
   test("a quote found in the person's own words creates a note with that source", () => {
-    const out = applyProposals([], [proposal()], messages, "background");
+    const out = applyProposals([], [proposal()], messages, "background", NOW);
     expect(out.rejected).toEqual([]);
     expect(out.writes).toEqual([
       {
@@ -63,13 +67,14 @@ describe("applyProposals: what becomes a note", () => {
         text: "Sends invoices every Friday.",
         abstract: "Invoice day is Friday",
         confirmed: false,
+        expires_at: null,
         source: { message_id: "m1", conversation_id: "c1", quote: "I send invoices every Friday" },
       },
     ]);
   });
 
   test("an explicit request creates the note already confirmed", () => {
-    const out = applyProposals([], [proposal()], messages, "explicit");
+    const out = applyProposals([], [proposal()], messages, "explicit", NOW);
     expect(out.writes[0]).toMatchObject({ kind: "create", confirmed: true });
   });
 
@@ -80,6 +85,7 @@ describe("applyProposals: what becomes a note", () => {
       [proposal({ text: `  ${long}  `, abstract: "   " })],
       messages,
       "background",
+      NOW,
     );
     const write = out.writes[0];
     expect(write?.kind).toBe("create");
@@ -95,6 +101,7 @@ describe("applyProposals: what becomes a note", () => {
       [proposal({ message_id: "m2", text: "sends invoices every friday." })],
       messages,
       "background",
+      NOW,
     );
     expect(out.writes).toEqual([
       {
@@ -113,6 +120,7 @@ describe("applyProposals: what becomes a note", () => {
       [proposal({ message_id: "m2", text: "Sends invoices every Friday afternoon." })],
       messages,
       "background",
+      NOW,
     );
     expect(out.writes[0]).toMatchObject({
       kind: "replace",
@@ -133,6 +141,7 @@ describe("applyProposals: confirmed notes", () => {
       [proposal({ message_id: "m2", text: "Sends invoices every Friday afternoon." })],
       messages,
       "background",
+      NOW,
     );
     expect(out.writes).toEqual([]);
     expect(out.rejected).toEqual([{ index: 0, reason: "confirmed_note_kept" }]);
@@ -144,6 +153,7 @@ describe("applyProposals: confirmed notes", () => {
       [proposal({ message_id: "m2" })],
       messages,
       "background",
+      NOW,
     );
     expect(out.writes[0]).toMatchObject({ kind: "add_source", confirm: false });
   });
@@ -154,6 +164,7 @@ describe("applyProposals: confirmed notes", () => {
       [proposal({ message_id: "m2", text: "Sends invoices every Friday afternoon." })],
       messages,
       "explicit",
+      NOW,
     );
     expect(out.writes[0]).toMatchObject({ kind: "replace", confirmed: true });
   });
@@ -164,6 +175,7 @@ describe("applyProposals: confirmed notes", () => {
       [proposal({ message_id: "m2" })],
       messages,
       "explicit",
+      NOW,
     );
     expect(out.writes[0]).toMatchObject({ kind: "add_source", confirm: true });
   });
@@ -212,7 +224,7 @@ describe("applyProposals: what is rejected", () => {
       "secret_in_quote",
     ],
   ] as const)("%s", (_label, patch, reason) => {
-    const out = applyProposals([], [proposal(patch)], messages, "background");
+    const out = applyProposals([], [proposal(patch)], messages, "background", NOW);
     expect(out.writes).toEqual([]);
     expect(out.rejected).toEqual([{ index: 0, reason }]);
   });
@@ -223,12 +235,13 @@ describe("applyProposals: what is rejected", () => {
       [proposal({ text: "x".repeat(MAX_NOTE_TEXT_CHARS) })],
       messages,
       "background",
+      NOW,
     );
     expect(out.rejected).toEqual([]);
   });
 
   test("the same message is never a source twice", () => {
-    const out = applyProposals([existing()], [proposal()], messages, "background");
+    const out = applyProposals([existing()], [proposal()], messages, "background", NOW);
     expect(out.rejected).toEqual([{ index: 0, reason: "source_already_known" }]);
   });
 
@@ -238,6 +251,7 @@ describe("applyProposals: what is rejected", () => {
       [proposal(), proposal({ message_id: "m2" }), proposal({ slug: "other", message_id: "m2" })],
       messages,
       "background",
+      NOW,
     );
     expect(out.writes.map((write) => write.kind)).toEqual(["create", "create"]);
     expect(out.rejected).toEqual([{ index: 1, reason: "repeated_in_batch" }]);
@@ -249,6 +263,7 @@ describe("applyProposals: what is rejected", () => {
       [proposal({ quote: "invoices" }), proposal()],
       messages,
       "background",
+      NOW,
     );
     expect(out.rejected).toEqual([{ index: 0, reason: "quote_too_short" }]);
     expect(out.writes).toHaveLength(1);
@@ -267,8 +282,33 @@ describe("applyProposals: what is rejected", () => {
       ],
       messages,
       "background",
+      NOW,
     );
     expect(out.writes.map((write) => write.kind)).toEqual(["create", "add_source"]);
     expect(out.rejected).toEqual([{ index: 1, reason: "note_limit" }]);
+  });
+});
+
+describe("expiryOf", () => {
+  test("no date means no expiry", () => {
+    expect(expiryOf(undefined, "plan", NOW)).toBeNull();
+    expect(expiryOf(null, "plan", NOW)).toBeNull();
+    expect(expiryOf("  ", "plan", NOW)).toBeNull();
+  });
+
+  test("a valid day for a plan or event ends at the close of that day", () => {
+    expect(expiryOf("2026-12-14", "plan", NOW)).toEqual(new Date("2026-12-14T23:59:59.999Z"));
+    expect(expiryOf("2026-12-03", "event", NOW)).toEqual(new Date("2026-12-03T23:59:59.999Z"));
+  });
+
+  test("rejects other fact kinds, bad formats, impossible days, past days and far days", () => {
+    expect(expiryOf("2026-12-14", "preference", NOW)).toBe("invalid");
+    expect(expiryOf("14.12.2026", "plan", NOW)).toBe("invalid");
+    expect(expiryOf("2026-02-30", "plan", NOW)).toBe("invalid");
+    expect(expiryOf("2026-12-02", "plan", NOW)).toBe("invalid");
+    const far = new Date(NOW.getTime() + (MAX_EXPIRY_DAYS + 2) * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    expect(expiryOf(far, "plan", NOW)).toBe("invalid");
   });
 });

@@ -26,6 +26,7 @@ import { assertCompletePureTargetInventory, discoverPureTargets } from "./pure-t
 import {
   COMPOSITION_ROOTS,
   conversationsLeafHits,
+  crossAppEngineImportHits,
   dbImportHits,
   effectHits,
   getDbCallHits,
@@ -263,6 +264,29 @@ export const RATCHETS: readonly Ratchet[] = [
       countBy(
         cache.list([ENGINE], (rel) => !isTestPath(rel)),
         (rel) => vendorImportHits(rel, cache.resolvedImports(rel)).length,
+      ),
+  },
+  {
+    id: "cross_app_engine_imports",
+    allowlist: "cross-app-engine-imports.txt",
+    rule: "an app other than the engine, or a package, imports from apps/engine/src; only @engine/http/llms/* is allowed. Move the shared code to packages/shared or call the engine API",
+    unit: "imports",
+    measure: (cache) =>
+      countBy(
+        cache.list(
+          [
+            "apps/cockpit/src",
+            "apps/subkit/src",
+            "apps/desktop/src",
+            "apps/clipper/src",
+            "packages/shared/src",
+            "packages/cli-core/src",
+            "packages/ui/src",
+            "packages/chat-ui/src",
+          ].filter((root) => cache.exists(root)),
+          () => true,
+        ),
+        (rel) => crossAppEngineImportHits(rel, cache.resolvedImports(rel)).length,
       ),
   },
   {

@@ -4,6 +4,7 @@ import {
   occurrenceCursor,
   occurrenceLabel,
   occurrenceTone,
+  offersRunNow,
   sortOccurrences,
   toOccurrence,
 } from "./schedule-model";
@@ -111,5 +112,24 @@ describe("timely run label", () => {
       expect(CATALOGS[locale][`ops.sched.state.${label}`]).toBe(
         CATALOGS[locale]["scheduleHistory.state.ran"],
       );
+  });
+});
+
+describe("why a scheduled run failed", () => {
+  test("a failed run carries its cause and step, other outcomes carry none", () => {
+    const failure = { cause_class: "auth_failed" as const, step_id: "fetch", timed_out: false };
+    expect(
+      toOccurrence({ ...base, state: "ran", run_outcome: "failed", run_failure: failure }).failure,
+    ).toEqual({ causeClass: "auth_failed", stepId: "fetch" });
+    expect(
+      toOccurrence({ ...base, state: "ran", run_outcome: "succeeded", run_failure: failure })
+        .failure,
+    ).toBeNull();
+  });
+
+  test("Run now is offered only when the newest occurrence failed", () => {
+    expect(offersRunNow([{ outcome: "failed" }, { outcome: "succeeded" }])).toBe(true);
+    expect(offersRunNow([{ outcome: "succeeded" }, { outcome: "failed" }])).toBe(false);
+    expect(offersRunNow([])).toBe(false);
   });
 });

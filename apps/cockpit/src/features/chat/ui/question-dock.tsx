@@ -11,6 +11,7 @@ import type { ChatTurn } from "../hooks/turn";
 import type { ChatApproval } from "../model/approval";
 import type { ChatChoice } from "../model/choice";
 import type { ChatForm } from "../model/form";
+import { showsSuggestion } from "../model/next-suggestion";
 import { liveTestState } from "../model/resume";
 import { ChatApprovalCard } from "./approval-card";
 import { ChatChoiceCard } from "./choice-card";
@@ -93,6 +94,24 @@ export function QuestionDock({
           testId="chat-form"
         />
       )}
+      {showsSuggestion({
+        suggestion: turn.suggestion,
+        busy: busy || status !== "ready",
+        openQuestion: Boolean(unanchoredDecision || unanchoredChoice || unanchoredForm),
+      }) ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="chat-next-suggestion">
+          <span className="text-xs text-muted-foreground">{t("chat.suggestion.label")}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-auto whitespace-normal text-left"
+            onClick={() => void submitTurn(turn.suggestion ?? "")}
+            data-testid="chat-next-suggestion-send"
+          >
+            {turn.suggestion}
+          </Button>
+        </div>
+      ) : null}
       {showPreparation && (
         <ChatCard
           testId="chat-preparation-next-step"

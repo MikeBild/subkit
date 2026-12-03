@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { conversations, userSetupPreferences } from "../../db/schema/index.ts";
+import { auditLog, conversations, userSetupPreferences } from "../../db/schema/index.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import type { NoteProposal } from "../core/apply-proposals.ts";
 import { learnPersonalNotes } from "../learn.ts";
 import { readNotesLearning } from "../persistence/learning-state.ts";
 import { enqueueLearningForTenant } from "../scheduled/learn-sweep.ts";
-import { listNotes } from "../service.ts";
+import { listNotes, restoreNote, searchNotes } from "../service.ts";
 import { rememberForMeTool } from "../tools.ts";
 import type { ProposeNotesInput } from "../writer.ts";
 import {
@@ -213,6 +213,128 @@ describe("learning from the person's own messages", () => {
       { now: AT, propose: propose(() => []) },
     );
     expect(other.outcome).toBe("nothing_new");
+  });
+
+  test("a dated plan keeps its end, leaves chat once it passes and is archived as expired", async () => {
+    const owner = ownerOf(suite, suite.memberId);
+    const chat = await addConversation(suite, suite.memberId);
+    const said = await addMessage(
+      suite,
+      chat,
+      "user",
+      { text: "Remember: I am on vacation from November 24 to November 26." },
+      new Date("2026-11-20T08:30:00.000Z"),
+    );
+    const result = await learnPersonalNotes(
+      suite.ctx.db,
+      {
+        tenant_id: suite.ctx.tenantId,
+        user_id: suite.memberId,
+        explicit: { conversation_id: chat, message_hint: "vacation" },
+      },
+      {
+        now: AT,
+        propose: propose(() => [
+          {
+            area: "routines",
+            slug: "november-vacation",
+            origin: "stated",
+            fact_kind: "plan",
+            text: "On vacation from 24 to 26 November.",
+            abstract: "Vacation 24–26 Nov",
+            quote: "I am on vacation from November 24 to November 26",
+            message_id: said,
+            expires_on: "2026-11-26",
+          },
+        ]),
+      },
+    );
+    expect(seen.at(-1)?.today).toBe("2026-11-20");
+    expect(result.kept).toEqual([
+      expect.objectContaining({
+        slug: "november-vacation",
+        abstract: "Vacation 24–26 Nov",
+        kind: "created",
+      }),
+    ]);
+    const kept = (await listNotes(suite.ctx.db, owner)).find(
+      (note) => note.slug === "november-vacation",
+    );
+    expect(kept?.expires_at?.toISOString()).toBe("2026-11-26T23:59:59.999Z");
+
+    const during = await searchNotes(suite.ctx.db, owner, "vacation", 8, AT);
+    expect([...during.hits, ...during.rest].map((note) => note.id)).toContain(kept?.id ?? "");
+    const after = new Date("2026-11-27T09:00:00.000Z");
+    const later = await searchNotes(suite.ctx.db, owner, "vacation", 8, after);
+    expect([...later.hits, ...later.rest].map((note) => note.id)).not.toContain(kept?.id);
+
+    const sweep = await learnPersonalNotes(
+      suite.ctx.db,
+      { tenant_id: suite.ctx.tenantId, user_id: suite.memberId },
+      { now: after, propose: propose(() => []) },
+    );
+    expect(sweep.archived).toEqual({ expired: 1 });
+    await addMessage(
+      suite,
+      chat,
+      "user",
+      { text: "Back from vacation." },
+      new Date("2026-11-27T10:00:00.000Z"),
+    );
+    const archived = await listNotes(suite.ctx.db, owner, { archived: true });
+    expect(archived.find((note) => note.id === kept?.id)?.archive_reason).toBe("expired");
+    const [audit] = await suite.ctx.db
+      .select({ metadata: auditLog.metadata, actor_type: auditLog.actor_type })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.resource_id, kept?.id ?? ""),
+          eq(auditLog.action, "personal_note.archived"),
+        ),
+      );
+    expect(audit).toEqual({
+      actor_type: "system",
+      metadata: expect.objectContaining({ reason: "expired", area: "routines" }),
+    });
+    expect(JSON.stringify(audit?.metadata)).not.toContain("vacation");
+
+    const restored = await restoreNote(suite.ctx.db, owner, kept?.id ?? "", after);
+    expect(restored.ok && restored.value.expires_at).toBeNull();
+  });
+
+  test("remember_for_me answers with what was kept or why nothing was", async () => {
+    const chat = await addConversation(suite, suite.memberId);
+    await addMessage(
+      suite,
+      chat,
+      "user",
+      { text: "Remember this: a colleague wrote that the budget is fixed." },
+      new Date("2026-11-20T08:45:00.000Z"),
+    );
+    const tool = await rememberForMeTool.execute(
+      {
+        db: suite.ctx.db,
+        tenant_id: suite.ctx.tenantId,
+        conversation_id: chat,
+        principal: principalOf(suite, suite.memberId, "browser_session"),
+      } as never,
+      { message_hint: "budget" },
+    );
+    expect(tool).toMatchObject({
+      ok: true,
+      data: { outcome: "nothing_kept", reasons: ["nothing_found"] },
+    });
+    const empty = await addConversation(suite, suite.memberId);
+    const unread = await rememberForMeTool.execute(
+      {
+        db: suite.ctx.db,
+        tenant_id: suite.ctx.tenantId,
+        conversation_id: empty,
+        principal: principalOf(suite, suite.memberId, "browser_session"),
+      } as never,
+      { message_hint: "budget" },
+    );
+    expect(unread).toMatchObject({ ok: false, error_code: "notes_writer_failed" });
   });
 
   test("the sweep enqueues people with new messages, and the switch stops learning", async () => {

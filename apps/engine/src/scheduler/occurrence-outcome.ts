@@ -1,3 +1,5 @@
+import { classifyPersistedFailure, type PREVIEW_CLASSIFICATIONS } from "../execution/index.ts";
+
 export const OCCURRENCE_RUN_OUTCOMES = ["running", "succeeded", "failed", "aborted"] as const;
 export type OccurrenceRunOutcome = (typeof OCCURRENCE_RUN_OUTCOMES)[number];
 
@@ -51,4 +53,39 @@ export function occurrenceRunOutcomes(
   states: RunStates,
 ): Map<string, OccurrenceRunOutcome | null> {
   return new Map(occurrences.map((o) => [o.id, occurrenceRunOutcome(o, states)]));
+}
+
+export interface ExecutionFailureRecord {
+  readonly step_id: string | null;
+  readonly error_code: string;
+  readonly error_message: string;
+  readonly error_class?: string | undefined;
+}
+
+export interface OccurrenceRunFailure {
+  readonly cause_class: (typeof PREVIEW_CLASSIFICATIONS)[number];
+  readonly step_id: string | null;
+  readonly timed_out: boolean;
+}
+
+export function occurrenceRunFailure(
+  status: string | undefined,
+  failure: ExecutionFailureRecord | null | undefined,
+): OccurrenceRunFailure | null {
+  if (status !== "failed" && status !== "timed_out") return null;
+  const classified = classifyPersistedFailure({
+    status,
+    error: failure
+      ? {
+          code: failure.error_code,
+          message: failure.error_message,
+          ...(failure.error_class ? { error_class: failure.error_class } : {}),
+        }
+      : null,
+  });
+  return {
+    cause_class: status === "timed_out" ? "timeout" : classified.classification,
+    step_id: failure?.step_id ?? null,
+    timed_out: status === "timed_out",
+  };
 }

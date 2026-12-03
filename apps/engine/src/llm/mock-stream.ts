@@ -93,7 +93,7 @@ function textEndPart(id: string): LanguageModelV4StreamPart {
 }
 
 function finishPart(
-  unified: "stop" | "tool-calls",
+  unified: "stop" | "tool-calls" | "length",
   promptTokens: number,
   completionTokens: number,
 ): LanguageModelV4StreamPart {
@@ -208,7 +208,11 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         chunks.push(textDeltaPart(id, step.text));
         chunks.push(textEndPart(id));
         chunks.push(
-          finishPart("stop", promptTokens, Math.max(8, Math.floor(step.text.length / 4))),
+          finishPart(
+            "finish" in step && step.finish === "length" ? "length" : "stop",
+            promptTokens,
+            Math.max(8, Math.floor(step.text.length / 4)),
+          ),
         );
       } else {
         const id = nextId("text");
