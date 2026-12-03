@@ -158,6 +158,8 @@ stage=compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 stage=object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
+s3_secret=$("${compose[@]}" exec -T object-store cat /data/.subkit/s3.json 2>/dev/null | jq -er '.identities[0].credentials[0].secretKey') ||
+  s3_secret=subkit-object-local-only
 if [[ "$journey" == qa/usage-series/journey.mjs || "$journey" == qa/usage-query/journey.mjs || ( "$journey" == qa/clipper-managed/journey.mjs && "${QA_CLIPPER_PROBE_ONLY:-0}" != 1 ) ||
       "$journey" == qa/intake-decision-tranche/journey.mjs ||
       "$journey" == qa/knowledge-intake/journey.mjs ||
@@ -193,12 +195,12 @@ start_engine() {
     DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
     MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER="$llm_provider" OPENAI_BASE_URL="$QA_OPENAI_URL" OPENAI_API_KEY=synthetic-offline \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
     "$binary" >>engine.private.log 2>&1 &
   pid=$!
   for _ in $(seq 1 50); do
     if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-    kill -0 "$pid"
+    kill -0 "$pid" 2>/dev/null || { echo "Engine exited before it was ready:" >&2; tail -n 20 engine.private.log >&2; exit 1; }
     sleep 1
   done
   curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null

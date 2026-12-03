@@ -28,6 +28,7 @@ import tempfile
 import threading
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +38,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 
 import diagnosis as diagnosis_module  # noqa: E402
+import expectations as expectations_module  # noqa: E402
 import journeys as catalog  # noqa: E402
 import local_connectors  # noqa: E402
 from provenance import HARNESS_FILES
@@ -921,6 +923,32 @@ def browser_signin(pid: int, ctx, work: Path, deadline: float) -> dict:
         return {"status": "inconclusive", "reason": "browser sign-in driver wrote no result"}
 
 
+def release_expectations() -> dict:
+    commit = json.loads(os.environ.get("QA_RELEASE") or "{}").get("product_commit") or ""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return {}
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                          timeout=30).stdout.strip()
+    if head == commit:
+        return expectations_module.check(ROOT, commit)
+    paths = {expectations_module.CONTRACT, *(path for journey in catalog.JOURNEYS for path, _, _ in journey.basis)}
+    with tempfile.TemporaryDirectory(prefix="desktop-expectations-") as tmp:
+        for path in paths:
+            url = f"https://raw.githubusercontent.com/MikeBild/subkit/{commit}/{path}"
+            try:
+                with urllib.request.urlopen(url, timeout=30) as response:
+                    target = Path(tmp) / path
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(response.read())
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise
+        expected = expectations_module.check(Path(tmp), commit)
+    if not expected["min_server"]:
+        raise SystemExit("the release's Desktop sources could not be read")
+    return expected
+
+
 def skip_reason(journey, skips: dict) -> str | None:
     """A journey is skipped, never failed, when its precondition does not exist on this release."""
     if journey.id in skips:
@@ -980,6 +1008,11 @@ def main():
     lan = lan_address()
     results = []
     skips = json.loads(os.environ.get("QA_SKIP_JOURNEYS") or "{}")
+    if not os.environ.get("QA_MIN_SERVER_VERSION") and "QA_SKIP_JOURNEYS" not in os.environ:
+        expected = release_expectations()
+        if expected.get("min_server"):
+            os.environ["QA_MIN_SERVER_VERSION"] = expected["min_server"]
+        skips = expected.get("skip") or {}
     for journey_id in ids:
         journey = journeys[journey_id]
         if journey.vault_plan:

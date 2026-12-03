@@ -7,9 +7,27 @@
 #             1 a journey is blocked or evidence is unverified, 2 setup failed.
 set -euo pipefail
 umask 077
-test "${GITHUB_ACTIONS:-}" = true
-test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-test "${RUNNER_OS:-}" = Linux
+prerequisite() { echo "clipper-nightly cannot run here: $*" >&2; exit 77; }
+[[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == Linux ]] ||
+  prerequisite "needs a disposable GitHub-hosted Linux runner"
+for tool in xdotool import gdbus; do
+  command -v "$tool" >/dev/null || prerequisite "$tool is not installed"
+done
+[[ -f /usr/share/dbus-1/services/org.a11y.Bus.service ]] || prerequisite "at-spi2-core is not installed"
+/usr/bin/python3 -c 'import pyatspi' 2>/dev/null || prerequisite "python3-pyatspi is not installed"
+(cd qa/exploratory/clipper-hosted && node --input-type=module -e "
+  import { existsSync, readFileSync } from 'node:fs';
+  const { chromium } = await import('playwright');
+  const wanted = JSON.parse(readFileSync('package.json', 'utf8')).dependencies.playwright;
+  const installed = JSON.parse(readFileSync('node_modules/playwright/package.json', 'utf8')).version;
+  process.exit(installed === wanted && existsSync(chromium.executablePath()) ? 0 : 1);
+" 2>/dev/null) || prerequisite "the pinned Playwright and its Chromium are not installed in qa/exploratory/clipper-hosted"
+if [[ -z "${DISPLAY:-}" ]]; then
+  command -v xvfb-run >/dev/null && command -v dbus-run-session >/dev/null ||
+    prerequisite "no X display and no xvfb-run with dbus-run-session"
+  exec xvfb-run -a -s '-screen 0 1280x1024x24' dbus-run-session -- \
+    bash qa/exploratory/clipper-hosted/start-native-accessibility.sh bash "$0" "$@"
+fi
 runtime=$(mktemp -d)
 export QA_RUNTIME="$runtime" QA_EVIDENCE="${QA_EVIDENCE:-$PWD/evidence/clipper-nightly}"
 mkdir -p "$QA_EVIDENCE" "$runtime/extension"

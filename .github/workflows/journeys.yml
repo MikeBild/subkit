@@ -1,7 +1,7 @@
 name: journeys
 run-name: >-
   journeys ${{ github.event_name == 'issues' && format('retest #{0}', github.event.issue.number)
-  || format('{0} {1} {2}', inputs.mode || 'run', inputs.target || 'main', github.event_name == 'pull_request' && 'smoke' || inputs.trigger || 'manual') }}
+  || format('{0} {1} {2}', inputs.mode || 'run', inputs.target || 'main', inputs.trigger || 'manual') }}
 
 on:
   workflow_dispatch:
@@ -23,8 +23,6 @@ on:
         default: ""
   issues:
     types: [closed]
-  pull_request:
-    paths: [qa/runner/**, .github/workflows/journeys.yml]
 
 permissions:
   contents: read
@@ -41,7 +39,6 @@ env:
 jobs:
   prepare:
     if: >-
-      github.event_name == 'pull_request' ||
       (github.event_name == 'workflow_dispatch' && inputs.mode == 'run') ||
       (github.event_name == 'issues' && github.event.issue.state_reason == 'completed' &&
        contains(github.event.issue.labels.*.name, 'found-by-qa'))
@@ -66,7 +63,6 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Ensure issue labels
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun qa/runner/cli.ts labels
@@ -76,8 +72,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
           TARGET: ${{ inputs.target || 'main' }}
-          TRIGGER: ${{ github.event_name == 'pull_request' && 'nightly' || inputs.trigger || 'manual' }}
-          ONLY: ${{ github.event_name == 'pull_request' && 'launcher-api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit approval-expiry-notice clipper-nightly desktop-nightly' || inputs.only }}
+          TRIGGER: ${{ inputs.trigger || 'manual' }}
+          ONLY: ${{ inputs.only }}
         run: |
           set -euo pipefail
           if [[ -n "$ISSUE" ]]; then
@@ -97,6 +93,15 @@ jobs:
       - name: Install dependencies
         if: ${{ (inputs.target || 'main') == 'main' }}
         run: for attempt in 1 2 3; do bun install --frozen-lockfile && exit 0; echo "install attempt $attempt failed"; sleep 20; done; exit 1
+      - name: Cache embedding model
+        if: ${{ (inputs.target || 'main') == 'main' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: apps/engine/assets/embeddings/minilm
+          key: embedding-model-${{ hashFiles('vendor/embedding-assets.json') }}
+      - name: Fetch embedding model into the build context
+        if: ${{ (inputs.target || 'main') == 'main' }}
+        run: bun scripts/fetch-embedding-assets.ts
       - name: Build or resolve the subject under test
         env:
           GH_TOKEN: ${{ github.token }}
@@ -177,13 +182,22 @@ jobs:
           retry sudo apt-get install -y -qq python3-pexpect jq >/dev/null
           echo "QA_CHROMIUM_EXECUTABLE=$(node -e "console.log(require('./qa/node_modules/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Install Web Clipper desktop tools
+        if: ${{ contains(matrix.suites, 'clipper-nightly') }}
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
+          retry sudo apt-get install -y -qq xdotool imagemagick python3-pyatspi at-spi2-core libglib2.0-bin openbox >/dev/null
+          retry npm ci --no-audit --no-fund --prefix qa/exploratory/clipper-hosted
+          retry qa/exploratory/clipper-hosted/node_modules/.bin/playwright install --with-deps chromium
       - name: Run shard ${{ matrix.shard }}
         env:
           GH_TOKEN: ${{ github.token }}
-          QA_PUBLISH: ${{ github.event_name != 'pull_request' && '1' || '' }}
-          SOFAKIT_URL: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_URL || '' }}
-          SOFAKIT_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_TOKEN || '' }}
-          SOFAKIT_WORKSPACE: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_WORKSPACE || '' }}
+          QA_PUBLISH: '1'
+          SOFAKIT_URL: ${{ secrets.SOFAKIT_URL }}
+          SOFAKIT_TOKEN: ${{ secrets.SOFAKIT_TOKEN }}
+          SOFAKIT_WORKSPACE: ${{ secrets.SOFAKIT_WORKSPACE }}
           SUITES: ${{ matrix.suites }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
           OCCURRENCE: ${{ needs.prepare.outputs.occurrence }}
@@ -246,10 +260,10 @@ jobs:
       - name: Run Desktop journeys
         env:
           GH_TOKEN: ${{ github.token }}
-          QA_PUBLISH: ${{ github.event_name != 'pull_request' && '1' || '' }}
-          SOFAKIT_URL: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_URL || '' }}
-          SOFAKIT_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_TOKEN || '' }}
-          SOFAKIT_WORKSPACE: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_WORKSPACE || '' }}
+          QA_PUBLISH: '1'
+          SOFAKIT_URL: ${{ secrets.SOFAKIT_URL }}
+          SOFAKIT_TOKEN: ${{ secrets.SOFAKIT_TOKEN }}
+          SOFAKIT_WORKSPACE: ${{ secrets.SOFAKIT_WORKSPACE }}
           SUITES: ${{ fromJSON(needs.prepare.outputs.desktop).include[0].suites }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
           OCCURRENCE: ${{ needs.prepare.outputs.occurrence }}
