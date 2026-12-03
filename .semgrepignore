@@ -14,3 +14,6 @@ apps/engine/eval/
 apps/desktop/scripts/
 # Generated sandbox bundles (bun run gen sandbox): minified builds of reviewed sources and pinned libraries.
 apps/engine/src/sandboxes/quickjs/stdlib/helpers/*.js
+# End-user journeys: black-box harnesses against shipped surfaces, with synthetic fixtures; the runner itself stays scanned.
+qa/
+!qa/runner/

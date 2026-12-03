@@ -1,0 +1,106 @@
+{
+  "rules": {
+    "foreign-signing-key": {
+      "status": 401,
+      "body": {
+        "code": "unauthorized",
+        "error": "unauthorized",
+        "message": "invalid bearer token"
+      },
+      "executionId": null,
+      "appReadStatus": null
+    },
+    "wrong-audience": {
+      "status": 401,
+      "body": {
+        "code": "unauthorized",
+        "error": "unauthorized",
+        "message": "invalid bearer token"
+      },
+      "executionId": null,
+      "appReadStatus": null
+    },
+    "expired-beyond-tolerance": {
+      "status": 401,
+      "body": {
+        "code": "unauthorized",
+        "error": "unauthorized",
+        "message": "invalid bearer token"
+      },
+      "executionId": null,
+      "appReadStatus": null
+    },
+    "sub-not-uuid": {
+      "status": 401,
+      "body": {
+        "code": "unauthorized",
+        "error": "unauthorized",
+        "message": "invalid bearer token"
+      },
+      "executionId": null,
+      "appReadStatus": null
+    },
+    "required-claim-mismatch": {
+      "status": 401,
+      "body": {
+        "code": "unauthorized",
+        "error": "unauthorized",
+        "message": "invalid bearer token"
+      },
+      "executionId": null,
+      "appReadStatus": null
+    },
+    "anonymous-subject": {
+      "status": 401,
+      "body": {
+        "code": "unauthorized",
+        "error": "unauthorized",
+        "message": "invalid bearer token"
+      },
+      "executionId": null,
+      "appReadStatus": null
+    }
+  },
+  "control": {
+    "status": 200,
+    "body": {
+      "execution_id": "a4d9995b-87bb-454a-b998-5771b78105dc",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-1ea20037: control"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 806,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": {
+            "driver": "sandbox",
+            "ticks": 1,
+            "duration_ms": 38,
+            "peak_memory_bytes": 161384
+          },
+          "output_preview": {
+            "result_markdown": "product-run-1ea20037: control"
+          }
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "a4d9995b-87bb-454a-b998-5771b78105dc",
+    "appReadStatus": "succeeded"
+  },
+  "admin": {
+    "productUsers": [
+      {
+        "role": "member",
+        "email_domain": "invalid"
+      }
+    ]
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "at": "2026-11-27T15:29:57.550Z",
+  "operator_id": "85f5e9f5-202e-476c-96c3-394078b5babc",
+  "connector_id": "14b606fe-d63e-4f70-bd26-bbdc11a76275",
+  "before": {
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 31,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "call": {
+      "status": 200,
+      "body": {
+        "status": 200,
+        "headers": {
+          "connection": "close",
+          "content-type": "application/json",
+          "date": "Fri, 27 Nov 2026 15:29:57 GMT",
+          "transfer-encoding": "chunked"
+        },
+        "body": {
+          "ok": true,
+          "service": "127.0.0.1"
+        },
+        "latency_ms": 6,
+        "truncated": false,
+        "body_byte_count": 33,
+        "health": "ok",
+        "metadata": {
+          "connector_id": "14b606fe-d63e-4f70-bd26-bbdc11a76275",
+          "connector_slug": "qa-local-07db4e17-c9a",
+          "driver": "http",
+          "environment": "dev",
+          "method": "GET",
+          "path": "/qa/before/call",
+          "url_host": "localhost"
+        }
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:29:57.616Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/before/probe",
+        "host_header": "localhost:36629",
+        "authorization": "absent"
+      },
+      {
+        "at": "2026-11-27T15:29:57.645Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/before/call",
+        "host_header": "localhost:36629",
+        "authorization": "absent"
+      }
+    ]
+  },
+  "deny": {
+    "status": 200,
+    "body": {
+      "value": "deny",
+      "requiresRestart": false
+    },
+    "effective": "deny",
+    "requested_at": "2026-11-27T15:29:57.652Z",
+    "answered_at": "2026-11-27T15:29:58.214Z"
+  },
+  "denied": {
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": false,
+        "latency_ms": 1,
+        "detail": "private_ip_blocked: localhost",
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "call": {
+      "status": 422,
+      "body": {
+        "code": "unprocessable_entity",
+        "message": "private_ip_blocked: localhost",
+        "trace_id": "09063074b18cc5e3a5385b069da22c10",
+        "details": {
+          "error_code": "call_failed",
+          "driver": "http",
+          "latency_ms": 0,
+          "metadata": {
+            "connector_id": "14b606fe-d63e-4f70-bd26-bbdc11a76275",
+            "connector_slug": "qa-local-07db4e17-c9a"
+          }
+        }
+      }
+    },
+    "hits": []
+  },
+  "allow": {
+    "status": 200,
+    "body": {
+      "value": "allow",
+      "requiresRestart": false
+    },
+    "effective": "allow",
+    "requested_at": "2026-11-27T15:29:59.303Z",
+    "answered_at": "2026-11-27T15:30:00.283Z"
+  },
+  "reopened": {
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 5,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "call": {
+      "status": 200,
+      "body": {
+        "status": 200,
+        "headers": {
+          "connection": "close",
+          "content-type": "application/json",
+          "date": "Fri, 27 Nov 2026 15:30:01 GMT",
+          "transfer-encoding": "chunked"
+        },
+        "body": {
+          "ok": true,
+          "service": "127.0.0.1"
+        },
+        "latency_ms": 5,
+        "truncated": false,
+        "body_byte_count": 33,
+        "health": "ok",
+        "metadata": {
+          "connector_id": "14b606fe-d63e-4f70-bd26-bbdc11a76275",
+          "connector_slug": "qa-local-07db4e17-c9a",
+          "driver": "http",
+          "environment": "dev",
+          "method": "GET",
+          "path": "/qa/reopened/call",
+          "url_host": "localhost"
+        }
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:30:01.353Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/before/probe",
+        "host_header": "localhost:36629",
+        "authorization": "absent"
+      },
+      {
+        "at": "2026-11-27T15:30:01.378Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/reopened/call",
+        "host_header": "localhost:36629",
+        "authorization": "absent"
+      }
+    ]
+  },
+  "audit": {
+    "status": 200,
+    "items": [
+      {
+        "ts": "2026-11-27T15:29:58.208Z",
+        "action": "settings.changed",
+        "resource_id": "connectors.local_servers",
+        "actor_id": "85f5e9f5-202e-476c-96c3-394078b5babc",
+        "result": "success",
+        "before": null,
+        "after": null,
+        "changes": [],
+        "changed_fields": [],
+        "details": {}
+      },
+      {
+        "ts": "2026-11-27T15:30:00.275Z",
+        "action": "settings.changed",
+        "resource_id": "connectors.local_servers",
+        "actor_id": "85f5e9f5-202e-476c-96c3-394078b5babc",
+        "result": "success",
+        "before": null,
+        "after": null,
+        "changes": [],
+        "changed_fields": [],
+        "details": {}
+      }
+    ]
+  },
+  "service_log": 4
+}

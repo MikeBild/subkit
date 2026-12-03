@@ -1,0 +1,45 @@
+{
+  "held": {
+    "status": 403,
+    "body": {
+      "code": "product_preparation_forbidden",
+      "message": "A product caller runs only under a live execution authority; held preparations are for operators.",
+      "trace_id": "0ff2510552a8edf75fcf6a871dfb28e0"
+    },
+    "executionId": null
+  },
+  "retry": {
+    "status": 200,
+    "body": {
+      "execution_id": "28377ca4-e066-405c-822d-a5aac703c84c",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-cec9fc40: live retry"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 828,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": {
+            "driver": "sandbox",
+            "ticks": 1,
+            "duration_ms": 75,
+            "peak_memory_bytes": 161390
+          },
+          "output_preview": {
+            "result_markdown": "product-run-cec9fc40: live retry"
+          }
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "28377ca4-e066-405c-822d-a5aac703c84c",
+    "appReadStatus": "succeeded"
+  }
+}

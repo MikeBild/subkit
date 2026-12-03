@@ -1,0 +1,16 @@
+# desktop-http-mention-matches-accented-title-regardless-of-case
+
+Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
+
+**Goal:** An accented quick-note title can be found by case-insensitive search, while its original title is retained.  
+**Who:** Workspace member  
+**Given:** Synthetic local workspace with two independent member identities.  
+**When:** Collect synthetic items and verify the filter via an independent workspace identity.  
+**Read back through:** HTTP  
+**Status:** spec only, waiting for a harness
+
+**Then (acceptance criteria):**
+
+1. An accented quick-note title can be found by case-insensitive search, while its original title is retained.
+
+Harness: [`qa/exploratory/clipper-desktop-http-references/retry.mjs`](../../../qa/exploratory/clipper-desktop-http-references/retry.mjs)

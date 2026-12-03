@@ -1,0 +1,137 @@
+{
+  "source": "real run on the pinned release v13.3.0 (signed engine_linux_x64), factory job QA-11, 2026-11-27T15:56:56.324Z",
+  "observed": {
+    "port": 50577,
+    "cells": [
+      {
+        "cell": {
+          "host": "localhost",
+          "signIn": "header"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "mcp",
+          "base_url": "http://localhost:50577/mcp/header",
+          "auth_type": "header"
+        },
+        "tools": {
+          "status": 200,
+          "tools": [
+            "qa_local_echo"
+          ]
+        },
+        "received": {
+          "received": true,
+          "presented": [
+            "header"
+          ],
+          "refused": 0,
+          "rpc": [
+            "initialize",
+            "tools/list"
+          ]
+        },
+        "stored_config": {
+          "mcp": {
+            "auth": {
+              "kind": "header"
+            },
+            "transport": "http"
+          }
+        }
+      },
+      {
+        "cell": {
+          "host": "127.0.0.2",
+          "signIn": "header"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "mcp",
+          "base_url": "http://127.0.0.2:50577/mcp/header",
+          "auth_type": "header"
+        },
+        "tools": {
+          "status": 200,
+          "tools": [
+            "qa_local_echo"
+          ]
+        },
+        "received": {
+          "received": true,
+          "presented": [
+            "header"
+          ],
+          "refused": 0,
+          "rpc": [
+            "initialize",
+            "tools/list"
+          ]
+        },
+        "stored_config": {
+          "mcp": {
+            "auth": {
+              "kind": "header"
+            },
+            "transport": "http"
+          }
+        }
+      },
+      {
+        "cell": {
+          "host": "[::1]",
+          "signIn": "header"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "mcp",
+          "base_url": "http://[::1]:50577/mcp/header",
+          "auth_type": "header"
+        },
+        "tools": {
+          "status": 200,
+          "tools": [
+            "qa_local_echo"
+          ]
+        },
+        "received": {
+          "received": true,
+          "presented": [
+            "header"
+          ],
+          "refused": 0,
+          "rpc": [
+            "initialize",
+            "tools/list"
+          ]
+        },
+        "stored_config": {
+          "mcp": {
+            "auth": {
+              "kind": "header"
+            },
+            "transport": "http"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+# Keyboard-only Cockpit operator regression
+
+On managed Cloud Linux install Playwright with `npm ci --prefix qa`, then run
+`QA_CHROMIUM_EXECUTABLE=/usr/bin/chromium bash qa/exploratory/keyboard-cockpit/run.sh`.
+Optional `QA_PLAYWRIGHT_MODULE` selects an existing installation and
+`QA_RELEASE_CACHE` selects a published asset cache. The runner prints its
+evidence directory and tears down its own Docker project.
+
+The harness verifies signed v12.1.6 release assets and the running engine
+identity. It seeds one synthetic Inbox note and an unused connector through
+the public API. Fixture authentication uses the released public form
+programmatically. Each tested goal starts on its recorded Cockpit route. Browser
+interactions use keyboard commands. Chromium's Accessibility domain reads the
+actual focused element's accessible role and name. Public readbacks verify
+fixture identity, note persistence and preservation after cancellation. The
+English locale and light color preference are explicit and actual theme
+attributes are recorded.
+
+The reviewed inventory includes CLI file-delete cancellation and API/CLI
+catalog lifecycle checks. This shard covers keyboard Inbox navigation and
+note entry, cancellation of the Cockpit connector deletion dialog, and
+keyboard opening and dismissal of the side panel. The inspected v12.1.6
+navigation guide documents the Inbox and panel shortcuts. It provides no
+command-palette path, so navigation to the existing note starts from the
+documented Inbox destination.
+
+[Reviewed journey inventory](../../coverage/reviewed-end-user-journeys.v1.json) ·
+[Keyboard navigation and side panel](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/engine/src/http/reference/find-your-way-in-the-cockpit.en.md) ·
+[Add and open Inbox notes](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md) ·
+[Connector confirmation in the released Cockpit](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/cockpit/src/features/connectors/ui/connector-edit.tsx)

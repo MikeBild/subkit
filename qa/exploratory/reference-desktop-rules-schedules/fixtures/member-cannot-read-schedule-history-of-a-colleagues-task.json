@@ -1,0 +1,38 @@
+{
+  "member": {
+    "id": "8f303e28-6db2-4a15-9f05-2bebb39a3277",
+    "taskId": "2fe554bd-ec81-4c5c-adaa-d5b728f14509",
+    "foreign": {
+      "status": 404,
+      "body": {
+        "code": "task_not_found",
+        "message": "task not found",
+        "trace_id": "e2e23db19a0a0b720bc27c3980ba4e5f"
+      }
+    },
+    "own": {
+      "status": 200,
+      "body": {
+        "items": [],
+        "next_before": null,
+        "next_before_id": null
+      }
+    }
+  },
+  "colleague": {
+    "id": "9329216a-4e11-465b-8f52-2bf097c67d54",
+    "taskId": "da3845a7-9acf-4c34-826b-5db0d24336ef",
+    "own": {
+      "status": 200,
+      "body": {
+        "items": [],
+        "next_before": null,
+        "next_before_id": null
+      }
+    }
+  },
+  "admin": {
+    "ownerId": "9329216a-4e11-465b-8f52-2bf097c67d54",
+    "scheduleCron": "0 7 * * 1"
+  }
+}

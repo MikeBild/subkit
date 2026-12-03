@@ -1,0 +1,31 @@
+x-runner-local: &runner-local
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  all_proxy: ""
+  NO_PROXY: localhost,127.0.0.1,postgres,object-store,fixture
+  no_proxy: localhost,127.0.0.1,postgres,object-store,fixture
+
+services:
+  object-store:
+    environment: *runner-local
+  object-store-init:
+    environment: *runner-local
+  engine:
+    environment: *runner-local
+  fixture:
+    init: true
+    image: node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+    command: ["node", "/qa-comms/fixture.mjs"]
+    user: node
+    volumes:
+      - ${QA_FIXTURE_PATH}/fixture.mjs:/qa-comms/fixture.mjs:ro
+    ports:
+      - "127.0.0.1:${QA_FIXTURE_PORT:-39074}:8081"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/count').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 2s
+      timeout: 2s
+      retries: 15

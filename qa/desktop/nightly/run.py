@@ -1,0 +1,1044 @@
+#!/usr/bin/env python3
+"""Run the nightly signed Desktop journeys on a hosted arm64 macOS runner.
+
+Isolation: every journey gets its own disposable profile, receiver, folder
+fixture, app-log window and hard timeout. A failing, hanging or crashing
+journey is recorded and the next journey starts on a clean process table.
+A global deadline stops launching journeys early enough for evidence upload
+and the results commit; skipped journeys are recorded as `not_run`.
+
+The script never edits results by hand: every verdict comes from the driver
+transcript plus the independent readback assertions in journeys.py.
+"""
+from __future__ import annotations
+
+import argparse
+from contextlib import ExitStack
+import hashlib
+import json
+import os
+import plistlib
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import tempfile
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE))
+
+import diagnosis as diagnosis_module  # noqa: E402
+import journeys as catalog  # noqa: E402
+import local_connectors  # noqa: E402
+from provenance import HARNESS_FILES
+import vault_native
+import vault_browser
+import receiver as receiver_module  # noqa: E402
+
+LOG_DIR = Path.home() / "Library/Logs/SubKit"
+PROFILE_FILES = ("profiles.json", "local-allowances.json")
+MIN_JOURNEY_SECONDS = 30
+# Same shape as the redactor in qa/evidence.py, keeping the timestamp.
+LOG_LINE = re.compile(r"^([0-9T:.Z+-]+)\s+(INFO|WARN|ERROR)\s+([a-z][a-z_.-]{0,64})(?:\s|$)")
+
+
+def utc(ts: float | None = None, *, timespec="milliseconds") -> str:
+    moment = datetime.fromtimestamp(ts if ts is not None else time.time(), timezone.utc)
+    return moment.isoformat(timespec=timespec).replace("+00:00", "Z")
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def select(ids: list[str], shard: str | None, only: list[str] | None) -> list[str]:
+    chosen = [i for i in ids if not only or i in only]
+    if shard:
+        index, total = (int(part) for part in shard.split("/"))
+        if not 1 <= index <= total:
+            raise ValueError("shard must be k/n with 1 <= k <= n")
+        chosen = [i for position, i in enumerate(chosen) if position % total == index - 1]
+    return chosen
+
+
+def substitute(value, mapping: dict[str, str]):
+    if isinstance(value, str):
+        for key, replacement in mapping.items():
+            value = value.replace("{" + key + "}", replacement)
+        return value
+    if isinstance(value, list):
+        return [substitute(item, mapping) for item in value]
+    if isinstance(value, dict):
+        return {key: substitute(item, mapping) for key, item in value.items()}
+    return value
+
+
+def phase_mapping(ctx, mapping: dict[str, str]) -> dict[str, str]:
+    """The placeholders of the next phase: the fixed ones plus what earlier phases stored in the profile."""
+    if not ctx.journey.folder:
+        return mapping
+    return {**mapping, **catalog.allowance_fields(ctx.read_json("local-allowances.json"), ctx.folder_real)}
+
+
+def classify(transcripts: list[dict], assertions: list[dict], blocked_reason: str | None,
+             harness_error: str | None) -> tuple[str, str]:
+    """Return (status, reason). Product assertions decide failed; mechanics decide inconclusive."""
+    if blocked_reason:
+        return "blocked", blocked_reason
+    if harness_error:
+        return "inconclusive", harness_error
+    for transcript in transcripts:
+        status = transcript.get("status")
+        if status == "blocked":
+            return "blocked", "accessibility-untrusted"
+        if status == "assertion_failed":
+            step = transcript.get("failed_step", {})
+            return "failed", f"assertion step {step.get('index')} ({step.get('op')}) failed"
+        if status != "completed":
+            step = transcript.get("failed_step", {})
+            return "inconclusive", f"harness: step {step.get('index')} ({step.get('op')}) {status}"
+    failed = [item["name"] for item in assertions if item.get("passed") is False]
+    if failed:
+        return "failed", "readback failed: " + "; ".join(failed)
+    gaps = [item["name"] for item in assertions if item.get("status") == "harness_gap"]
+    if gaps:
+        return "inconclusive", "harness gap: " + "; ".join(gaps)
+    if not assertions or any(item.get("passed") is not True for item in assertions):
+        return "inconclusive", "no independent readback assertion"
+    return "passed", "all steps and readbacks passed"
+
+
+def parse_log_lines(text: str, start_iso: str, end_iso: str) -> list[dict]:
+    rows = []
+    for line in text.splitlines():
+        match = LOG_LINE.match(line)
+        if not match or not (start_iso <= match[1] <= end_iso):
+            continue
+        rows.append({"at": match[1], "level": match[2], "event": match[3]})
+    return rows
+
+
+class LogWindow:
+    """Byte-offset delta of the account-wide Desktop log during one journey."""
+
+    def __init__(self):
+        self.sizes = {}
+        if LOG_DIR.is_dir():
+            for path in LOG_DIR.glob("subkit.log*"):
+                self.sizes[path.name] = (path.stat().st_ino, path.stat().st_size)
+
+    def collect(self, start_iso: str, end_iso: str) -> list[dict]:
+        rows = []
+        if not LOG_DIR.is_dir():
+            return rows
+        for path in sorted(LOG_DIR.glob("subkit.log*")):
+            stat = path.stat()
+            inode, size = self.sizes.get(path.name, (stat.st_ino, 0))
+            offset = size if inode == stat.st_ino and stat.st_size >= size else 0
+            with path.open("rb") as handle:
+                handle.seek(offset)
+                rows += parse_log_lines(handle.read(8 * 1024 * 1024).decode("utf-8", "replace"), start_iso, end_iso)
+        return sorted(rows, key=lambda row: row["at"])
+
+
+class Context:
+    def __init__(self, journey, work: Path, version: str, host: str):
+        self.journey = journey
+        self.work = work
+        self.profile = work / "profile"
+        self.version = version
+        self.host = host
+        self.home = str(Path.home())
+        self.journal: list[dict] = []
+        self.app_log: list[dict] = []
+        self.captures: dict = {}
+        self.transcripts: list[dict] = []
+        self.phase_starts: list[float] = []
+        self.snapshots: list[dict] = []
+        self.exited_by_itself = False
+        self.alive_mid = False
+        self.upstream_version: str | None = None
+        self.folder_real: str | None = None
+        self.login_items: dict | None = None
+        self.min_server = os.environ.get("QA_MIN_SERVER_VERSION") or "0.0.0"
+        self.signin: dict = {}
+        self.signin_origin = os.environ.get("QA_SIGNIN_ORIGIN") or ""
+        self.engine_log_offset = 0
+        self.update: dict = {}
+
+    def engine_requests(self):
+        return engine_requests_since(self.engine_log_offset)
+
+    def read_json(self, name):
+        path = self.profile / name
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            return None
+
+    def profile_file(self, name):
+        return (self.profile / name).exists()
+
+    def read_json_after_phase(self, index, name):
+        return self.snapshots[index].get(name) if index < len(self.snapshots) else None
+
+    def store_after_phase(self, index):
+        return self.read_json_after_phase(index, "profiles.json")
+
+    def phase_started(self, index):
+        return self.phase_starts[index] if index < len(self.phase_starts) else None
+
+
+def running(executable: str) -> list[int]:
+    result = subprocess.run(["pgrep", "-x", executable], capture_output=True, text=True, timeout=10)
+    return [int(pid) for pid in result.stdout.split()]
+
+
+def stop(process: subprocess.Popen | None, grace: float = 8) -> bool:
+    """Ask the app to quit, then force it. Returns True when it had already exited."""
+    if process is None:
+        return True
+    if process.poll() is not None:
+        return True
+    try:
+        os.kill(process.pid, signal.SIGTERM)
+        process.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=5)
+    except ProcessLookupError:
+        pass
+    return False
+
+
+def version_tuple(value: str | None) -> tuple:
+    try:
+        return tuple(int(part) for part in (value or "").split("-")[0].split("."))
+    except ValueError:
+        return ()
+
+
+def bundle_version(app: Path) -> str | None:
+    try:
+        return plistlib.loads((app / "Contents/Info.plist").read_bytes()).get("CFBundleShortVersionString")
+    except (OSError, ValueError):
+        return None
+
+
+def install_previous_release(target: Path, deadline: float = float("inf")) -> tuple[Path, str]:
+    """Download, verify and copy the previous signed Desktop release (QA_UPDATE_FROM_RELEASE).
+
+    Every call is bounded by the journey deadline; running out of time raises, which the
+    runner records as an inconclusive harness result for this journey only."""
+    def limit(seconds: float) -> float:
+        left = deadline - time.time() - 30
+        if left < 5:
+            raise TimeoutError("journey deadline reached while installing the previous release")
+        return min(seconds, left)
+
+    previous = json.loads(os.environ["QA_UPDATE_FROM_RELEASE"])
+    runtime = target / "release"
+    runtime.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "QA_RELEASE": json.dumps(previous), "QA_RUNTIME": str(runtime)}
+    for attempt in range(3):  # infrastructure retry around the download only
+        try:
+            if subprocess.run([sys.executable, "qa/release.py", "download", "subkit-desktop-mac-arm64.dmg"],
+                              cwd=ROOT, env=env, timeout=limit(240)).returncode == 0:
+                break
+        except subprocess.TimeoutExpired:
+            print(f"Previous release download attempt {attempt + 1} exceeded 240 s", flush=True)
+        time.sleep(15)
+    else:
+        raise RuntimeError("previous release download failed")
+    mount = target / "mount"
+    mount.mkdir(exist_ok=True)
+    subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", str(mount),
+                    str(runtime / "subkit-desktop-mac-arm64.dmg")], check=True, capture_output=True, timeout=limit(120))
+    try:
+        bundles = list(mount.glob("*.app"))
+        if len(bundles) != 1:
+            raise RuntimeError("previous DMG does not hold exactly one app")
+        app = target / bundles[0].name
+        subprocess.run(["ditto", str(bundles[0]), str(app)], check=True, timeout=limit(180))
+    finally:
+        try:
+            subprocess.run(["hdiutil", "detach", str(mount)], capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            subprocess.run(["hdiutil", "detach", "-force", str(mount)], capture_output=True, timeout=30)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True, capture_output=True,
+                   timeout=limit(180))
+    if bundle_version(app) != previous["version"]:
+        raise RuntimeError("previous bundle version differs from its release")
+    return app, previous["version"]
+
+
+def wait_for_update(app: Path, version: str, executable: str, seconds: float = 150) -> dict:
+    """After the restart, Squirrel replaces the bundle in place. Read it back from disk."""
+    deadline = time.time() + seconds
+    while time.time() < deadline and bundle_version(app) != version:
+        time.sleep(2)
+    # The updater may relaunch the app without our disposable profile: stop that process.
+    time.sleep(3)
+    for pid in running(executable):
+        os.kill(pid, signal.SIGKILL)
+    try:
+        check = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True,
+                               text=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        return {"version_after": bundle_version(app), "codesign_ok": False, "codesign": "codesign timed out"}
+    return {"version_after": bundle_version(app), "codesign_ok": check.returncode == 0,
+            "codesign": (check.stderr or "valid").strip()[:300]}
+
+
+def lan_address() -> str:
+    for interface in ("en0", "en1", "en2"):
+        try:
+            result = subprocess.run(["ipconfig", "getifaddr", interface], capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            continue
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip()
+    return "192.0.2.10"
+
+
+def upstream_version() -> str | None:
+    try:
+        request = urllib.request.Request(catalog.UPSTREAM + catalog.DESCRIPTOR, headers={"accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return json.load(response).get("version")
+    except Exception:  # noqa: BLE001 - any failure means the prerequisite is missing
+        return None
+
+
+def login_items() -> dict:
+    try:
+        result = subprocess.run(["sudo", "-n", "sfltool", "dumpbtm"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return {"readable": False, "reason": type(error).__name__}
+    if result.returncode:
+        return {"readable": False, "exit": result.returncode}
+    return {"readable": True, "contains_bundle": catalog.BUNDLE_ID in result.stdout}
+
+
+def downscale(folder: Path, keep_png: bool = False):
+    """Shrink screenshots for the repository. A failed journey keeps PNG, which the issue
+    publisher requires for native screenshot attachments."""
+    for image in folder.rglob("*.png"):
+        if image.name.startswith("."):
+            image.unlink(missing_ok=True)
+            continue
+        if keep_png:
+            try:
+                subprocess.run(["sips", "-Z", "1280", str(image)], capture_output=True, timeout=30)
+            except subprocess.TimeoutExpired:
+                pass
+            continue
+        target = image.with_suffix(".jpg")
+        try:
+            result = subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "60", "-Z", "1280",
+                                     str(image), "--out", str(target)], capture_output=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            continue
+        if result.returncode == 0 and target.exists():
+            image.unlink()
+
+
+def driver_env(journey) -> dict:
+    """Environment of the native driver for one journey. Every journey except the update journeys
+    dismisses a modal "Update ready" alert (pressing "Later", logged as a harness action): an app
+    older than the newest release must never block the suite. The update journeys need that alert."""
+    env = dict(os.environ)
+    env.pop("QA_DISMISS_UPDATE_ALERT", None)
+    if not journey.update_from_previous:
+        env["QA_DISMISS_UPDATE_ALERT"] = "1"
+    return env
+
+
+def stdio_fields(ctx):
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("Desktop stdio fixture requires Node on the hosted runner")
+    ctx.stdio_slug = "qa-stdio-" + os.urandom(4).hex()
+    fixture = ctx.stdio_slug + "-env-dump.mjs"
+    shutil.copyfile(ROOT / "qa/lib/fixtures/env-dump-mcp.mjs", ctx.work / fixture)
+    (ctx.work / "qa-node").symlink_to(node)
+    ctx.stdio_args = [fixture, "--start-journal", "stdio-starts.jsonl"]
+    ctx.stdio_command = shlex.join(["./qa-node", *ctx.stdio_args])
+    return {"node": "./qa-node", "stdio_args": "\n".join(ctx.stdio_args), "profile": str(ctx.profile),
+            "stdio_slug": ctx.stdio_slug, "stdio_command": ctx.stdio_command, "stdio_ps": ctx.stdio_command}
+
+
+def collect_stdio_evidence(ctx, start, end):
+    """Retain connector routes and audit rows from this Desktop workspace before deleting its profile."""
+    log = ctx.profile / "local/default/logs/engine.log"
+    ctx.stdio_events = []
+    with log.open() as source:
+        for line in source:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict) or not start <= event.get("ts", "") <= end:
+                continue
+            action = event.get("action", "")
+            path = re.sub(r"^/cockpit/i/[^/]+/api(?=/v1/)", "", event.get("path", ""))
+            if not (action.startswith("connector.") or
+                    (action == "request.completed" and re.fullmatch(r"/v1/connectors(?:/.*)?", path))):
+                continue
+            row = {k: event[k] for k in ("ts", "action", "module", "resource_id", "trace_id", "execution_id",
+                                          "actor_type", "method") if k in event}
+            if action == "request.completed":
+                row.update(path=path, logged_path=event["path"], status=event.get("status", event.get("status_code")))
+            metadata = event.get("metadata") or {}
+            row.update({k: metadata[k] for k in ("error_code", "slug") if k in metadata})
+            ctx.stdio_events.append(row)
+    (ctx.work / "stdio-engine.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ctx.stdio_events))
+    marker = ctx.work / "stdio-starts.jsonl"
+    starts = [json.loads(line) for line in marker.read_text().splitlines()] if marker.exists() else []
+    ctx.stdio_starts = [{"ts": s["started_at"], "pid": s["pid"], "matches_args": s["argv"] == ctx.stdio_args[1:]}
+                        for s in starts]
+
+
+def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, version: str, lan: str,
+                hard_deadline: float | None = None) -> dict:
+    work = out / journey.id
+    if work.exists():
+        shutil.rmtree(work)
+    (work / "profile").mkdir(parents=True)
+    started = time.time()
+    # A journey never runs past the global deadline, so the job keeps time for upload and commit.
+    deadline = min(started + journey.timeout, hard_deadline or float("inf"))
+    precision = "microseconds" if journey.vault_plan else "milliseconds"
+    result = {"id": journey.id, "title": journey.title, "started": utc(started, timespec=precision), "phases": []}
+    leftovers = running(executable)
+    if leftovers:
+        for pid in leftovers:
+            os.kill(pid, signal.SIGKILL)
+        result["killed_leftover_pids"] = leftovers
+        time.sleep(1)
+
+    fixtures = ExitStack()
+    connector_mapping = {}
+    server = thread = None
+    host = "localhost:0"
+    ctx = Context(journey, work, version, host)
+    blocked = harness_error = None
+    folder_root = None
+    update_root = None
+    try:
+        if journey.update_from_previous:
+            update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
+            shutil.rmtree(update_root, ignore_errors=True)
+            app, from_version = install_previous_release(update_root, deadline)
+            ctx.update.update(from_version=from_version, version_before=bundle_version(app))
+        if journey.receiver == {"mode": "local-connectors"}:
+            try:
+                connector_mapping = fixtures.enter_context(local_connectors.serve(work))
+            except (OSError, subprocess.SubprocessError) as error:
+                harness_error = f"localhost fixture setup: {error}"
+        elif journey.receiver:
+            mode = journey.receiver["mode"]
+            fixture = substitute(journey.receiver.get("fixture"), {"version": version})
+            server = receiver_module.serve(mode, work / "receiver-journal.jsonl", work / "receiver-port",
+                                           journey.receiver.get("host", "127.0.0.1"), fixture,
+                                           catalog.UPSTREAM if mode == "proxy" else None)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            host = f"localhost:{server.server_address[1]}"
+            ctx.host = host
+            if mode == "proxy":
+                ctx.upstream_version = upstream_version()
+                if not ctx.upstream_version:
+                    blocked = "real SubKit server descriptor unreachable from the runner"
+        if any("subkit-cloud" in json.dumps(phase) or "Use SubKit Cloud" in json.dumps(phase) for phase in journey.phases):
+            ctx.upstream_version = ctx.upstream_version or upstream_version()
+            if not ctx.upstream_version:
+                blocked = "SubKit Cloud descriptor unreachable from the runner"
+        if journey.real_server and ctx.upstream_version and \
+                version_tuple(ctx.upstream_version) < version_tuple(ctx.min_server):
+            blocked = (f"the real SubKit server runs {ctx.upstream_version}, older than this app's minimum "
+                       f"server version {ctx.min_server}")
+        mapping = {"origin": f"http://{host}", "host": host, "lan_origin": f"http://{lan}:{host.split(':')[1]}",
+                   "version": version, "home": ctx.home, "upstream": catalog.UPSTREAM, "min_server": ctx.min_server,
+                   "signin_origin": ctx.signin_origin, "profile": str(ctx.profile.resolve()), **connector_mapping}
+        if journey.vault_plan:
+            ctx.vault = fixtures.enter_context(vault_native.paired_session(work, Path(os.environ["QA_RUNTIME"]), journey.vault_plan))
+            ctx.vault_rows = []
+            mapping["members_origin"] = ctx.vault.origins["members.example.localhost"]
+            mapping["shop_origin"] = ctx.vault.origins["shop.localhost"]
+            for key, host in catalog.VAULT_WEBSITE_HOSTS.items():
+                mapping[key] = ctx.vault.origins[host]
+        if journey.local_stdio:
+            mapping.update(stdio_fields(ctx))
+        if journey.folder:
+            # Not below the checkout: `.runtime` is a hidden folder, which SubKit rightly refuses.
+            folder_root = Path.home() / "QA Nightly Desktop" / journey.id
+            folder = folder_root / f"qa-nightly-{os.urandom(3).hex()}"
+            folder.mkdir(parents=True)
+            (folder / catalog.FOLDER_FILE[0]).write_text(catalog.FOLDER_FILE[1])
+            ctx.folder_real = os.path.realpath(folder)
+            mapping.update(folder=ctx.folder_real, folder_name=folder.name,
+                           folder_display="~/" + os.path.relpath(ctx.folder_real, os.path.realpath(Path.home())))
+        if journey.signin_fixture and not blocked:
+            # Desktop hands the sign-in to the default browser; make that a browser that keeps the
+            # fixture's Secure session cookie on http://localhost before the app starts (issue #13).
+            signin_browser = prepare_signin_browser(work, ctx.signin_origin)
+            result["signin_browser"] = signin_browser
+            if signin_browser.get("status") != "ready":
+                harness_error = f"browser sign-in: {signin_browser.get('reason', 'default browser not set')}"
+        log_window = LogWindow()
+        window_start = utc()
+        for index, phase in enumerate(journey.phases if not blocked and not harness_error else []):
+            remaining = deadline - time.time()
+            if remaining < 10:
+                harness_error = f"journey timeout before phase {index}"
+                break
+            phase_dir = work / f"phase-{index}"
+            phase_dir.mkdir()
+            script = phase_dir / "script.json"
+            script.write_text(json.dumps(substitute(phase, phase_mapping(ctx, mapping)), indent=1))
+            console = (work / "console.raw").open("ab")
+            ctx.phase_starts.append(time.time())
+            process = subprocess.Popen([str(app / "Contents/MacOS" / executable), f"--user-data-dir={ctx.profile}"],
+                                       cwd=work if journey.local_stdio else None,
+                                       stdout=console, stderr=subprocess.STDOUT, start_new_session=True)
+            transcript_path = phase_dir / "transcript.json"
+            try:
+                subprocess.run([str(driver), str(process.pid), str(script), str(transcript_path), str(phase_dir)],
+                               timeout=max(5, remaining - 8), capture_output=True, env=driver_env(journey))
+            except subprocess.TimeoutExpired:
+                harness_error = f"driver timed out in phase {index}"
+            transcript = {}
+            if transcript_path.exists():
+                try:
+                    transcript = json.loads(transcript_path.read_text())
+                except ValueError:
+                    harness_error = harness_error or f"unreadable transcript in phase {index}"
+            elif not harness_error:
+                harness_error = f"driver wrote no transcript in phase {index}"
+            ctx.transcripts.append(transcript)
+            ctx.captures.update(transcript.get("captures", {}))
+            if "alive" in transcript.get("captures", {}):
+                ctx.alive_mid = transcript["captures"]["alive"] is True
+            if server and journey.await_path and transcript.get("status") == "completed":
+                # The browser is a separate process; give it a bounded time to reach the receiver.
+                waited = time.time()
+                while time.time() - waited < 20 and not any(
+                        row["path"] == journey.await_path
+                        for row in receiver_module.read_journal(work / "receiver-journal.jsonl")):
+                    time.sleep(0.5)
+                result.setdefault("browser_wait_seconds", []).append(round(time.time() - waited, 1))
+            if journey.signin_fixture and index == 0 and transcript.get("status") == "completed":
+                # The nightly driver opened the browser sign-in; the native sign-in driver now
+                # completes the provider and confirmation pages in the system browser.
+                ctx.signin = browser_signin(process.pid, ctx, work, deadline)
+                if ctx.signin.get("status") == "observed_pending_relaunch" and journey.continuation:
+                    cont_dir = work / "phase-0-continued"
+                    cont_dir.mkdir()
+                    cont_script = cont_dir / "script.json"
+                    cont_script.write_text(json.dumps(substitute(journey.continuation, mapping), indent=1))
+                    try:
+                        subprocess.run([str(driver), str(process.pid), str(cont_script), str(cont_dir / "transcript.json"),
+                                        str(cont_dir)], timeout=max(5, deadline - time.time() - 8), capture_output=True,
+                                       env=driver_env(journey))
+                    except subprocess.TimeoutExpired:
+                        harness_error = "driver timed out after the browser sign-in"
+                    continued = json.loads((cont_dir / "transcript.json").read_text()) if (cont_dir / "transcript.json").exists() else {}
+                    ctx.transcripts.append(continued)
+                    ctx.captures.update(continued.get("captures", {}))
+                    if journey.vault_plan and continued.get("status") == "completed" and not harness_error:
+                        try:
+                            def desktop_steps(directory, steps, limit=45):
+                                directory.mkdir(parents=True)
+                                script = directory / "script.json"
+                                transcript = directory / "transcript.json"
+                                script.write_text(json.dumps([catalog.attach(), *steps]))
+                                subprocess.run([str(driver), str(process.pid), str(script), str(transcript),
+                                                str(directory)], timeout=max(1, min(limit, deadline - time.time())),
+                                               capture_output=True, env=driver_env(journey))
+                                return json.loads(transcript.read_text())
+
+                            def capture_live(leg, command_id):
+                                directory = work / leg / command_id
+                                transcript = desktop_steps(directory, [
+                                    {"op": "tray_press", "any": ["Open live view"]},
+                                    catalog.text("Latest redacted screenshot", timeout=10),
+                                    {"op": "copy_live_png", "any": ["Latest redacted screenshot"]}])
+                                if transcript.get("status") != "completed":
+                                    raise RuntimeError("the paired Desktop could not export the Live View image")
+                                return directory / "live.png"
+
+                            def hand_back():
+                                try:
+                                    result = desktop_steps(work / "frame-handover", [
+                                        {"op": "tray_press", "any": ["Open live view"]},
+                                        catalog.text("Your turn", timeout=15),
+                                        catalog.press("Hand back to SubKit", roles=["AXButton"])])
+                                except (OSError, ValueError, subprocess.SubprocessError):
+                                    return None
+                                return True if result.get("status") == "completed" else None
+
+                            def payment_notice(stage):
+                                try:
+                                    transcript = desktop_steps(work / ("payment-" + stage), [
+                                        {"op": "payment_notices", "as": "notices",
+                                         "timeout": 12 if stage == "pending" else 0}])
+                                    if transcript.get("status") == "completed":
+                                        return transcript["captures"].get("notices")
+                                except (OSError, ValueError, subprocess.SubprocessError):
+                                    pass
+                                return None
+
+                            ctx.payment_notice = payment_notice
+                            ctx.hand_back = hand_back
+                            ctx.vault_rows = vault_native.run_chat(ctx, deadline, capture_live)
+                        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+                            harness_error = f"vault chat: {error}" if type(error) is RuntimeError else (
+                                f"vault chat setup or readback: {type(error).__name__}")
+                elif ctx.signin.get("status") != "observed_pending_relaunch":
+                    harness_error = harness_error or diagnosis_module.signin_reason(ctx.signin, engine_requests_since(0))
+            exited = process.poll() is not None
+            ctx.snapshots.append({name: ctx.read_json(name) for name in PROFILE_FILES})
+            if journey.id == "desktop-launch-at-login-from-menu-bar" and index == 0:
+                ctx.login_items = login_items()
+            ctx.exited_by_itself = stop(process) or exited
+            console.close()
+            if journey.signin_fixture and index == 0:
+                ctx.engine_log_offset = engine_log_size()
+            if journey.update_from_previous and index == 0 and transcript.get("status") == "completed":
+                ctx.update.update(wait_for_update(app, version, executable))
+            result["phases"].append({"index": index, "status": transcript.get("status", "missing"),
+                                     "exited_by_itself": ctx.exited_by_itself})
+            if transcript.get("status") != "completed" or harness_error:
+                break
+        window_end = utc()
+        if journey.local_stdio:
+            try:
+                collect_stdio_evidence(ctx, window_start, window_end)
+            except (OSError, KeyError, ValueError) as error:
+                harness_error = harness_error or f"Desktop stdio evidence unavailable: {error}"
+        ctx.app_log = log_window.collect(window_start, window_end)
+        if connector_mapping:
+            log = ctx.profile / "local/default/logs/engine.log"
+            ctx.local_engine = local_connectors.engine_requests(log, window_start, window_end)
+            (work / "local-engine-requests.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ctx.local_engine))
+        if server or connector_mapping:
+            ctx.journal = receiver_module.read_journal(work / "receiver-journal.jsonl")
+        if not blocked and not harness_error and all(t.get("status") == "completed" for t in ctx.transcripts):
+            try:
+                assertions = journey.check(ctx) if journey.check else []
+            except Exception as error:  # noqa: BLE001 - a broken check is a harness error, never a pass
+                assertions = []
+                harness_error = f"check raised {type(error).__name__}: {error}"
+        else:
+            assertions = []
+            # A failed product assertion still gets its independent readbacks recorded.
+            if any(t.get("status") == "assertion_failed" for t in ctx.transcripts) and journey.check:
+                try:
+                    assertions = journey.check(ctx)
+                except Exception:  # noqa: BLE001
+                    assertions = []
+        if journey.local_stdio and not assertions and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
+            harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
+        status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
+    finally:
+        fixtures.close()
+        if journey.local_stdio and hasattr(ctx, "stdio_args"):
+            (work / "qa-node").unlink(missing_ok=True)
+            (work / ctx.stdio_args[0]).unlink(missing_ok=True)
+        for pid in running(executable):
+            os.kill(pid, signal.SIGKILL)
+        if journey.needs_browser:
+            try:
+                subprocess.run(["pkill", "-x", "Safari"], capture_output=True, timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+        if journey.signin_fixture and (result.get("signin_browser") or {}).get("process"):
+            try:
+                subprocess.run(["pkill", "-x", result["signin_browser"]["process"]], capture_output=True, timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+        if server:
+            server.shutdown()
+            server.server_close()
+        if folder_root and folder_root.exists():
+            shutil.rmtree(folder_root, ignore_errors=True)
+        if update_root:
+            shutil.rmtree(update_root, ignore_errors=True)
+    console_raw = work / "console.raw"
+    if console_raw.exists():
+        try:
+            cleaned = subprocess.run([sys.executable, str(ROOT / "qa/evidence.py"), "cli"],
+                                     input=console_raw.read_bytes(), capture_output=True, timeout=60).stdout
+        except subprocess.TimeoutExpired:
+            cleaned = b""
+        (work / "console.log").write_bytes(cleaned)
+        console_raw.unlink()
+    shutil.rmtree(work / "profile", ignore_errors=True)
+    if journey.signin_fixture:
+        # Fixture Engine requests of the whole journey (method, path, status), kept for the diagnosis.
+        rows = engine_requests_since(0)
+        (work / "fixture-engine-requests.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    if status != "passed":
+        # Accessibility dump of the failing step (texts the driver saw), for harness-vs-product review.
+        dumps = [{"phase": i, "failed_step": t.get("failed_step")} for i, t in enumerate(ctx.transcripts)
+                 if t.get("failed_step")]
+        if dumps:
+            (work / "accessibility-dump.json").write_text(json.dumps(dumps, indent=1, ensure_ascii=False) + "\n")
+    downscale(work, keep_png=status != "passed" or bool(journey.vault_plan))
+    result.update(
+        status=status, reason=reason, finished=utc(timespec=precision), seconds=round(time.time() - started, 1),
+        assertions=assertions, app_log=ctx.app_log, receiver_journal=ctx.journal,
+        upstream_version=ctx.upstream_version, login_items=ctx.login_items, update=ctx.update or None,
+        signin=ctx.signin or None,
+        harness_actions=[action for t in ctx.transcripts for action in t.get("harness_actions", [])] or None,
+        min_server=ctx.min_server,
+        teardown={"profile_removed": not (work / "profile").exists(), "remaining_pids": running(executable),
+                  "folder_removed": not folder_root or not folder_root.exists()},
+        expected=journey.expected, action=journey.action, persona=journey.persona,
+        basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
+    result["diagnosis"] = diagnosis_module.diagnose(result, ctx.transcripts, work)
+    (work / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    return result
+
+
+def run_private_vault(journey, app, executable, driver, out, version, lan, hard_deadline):
+    """The profile, native diagnostics and unreviewed captures stay outside uploaded evidence."""
+    target = out / journey.id
+    target.mkdir(exist_ok=False)
+    with tempfile.TemporaryDirectory(dir=os.environ["QA_RUNTIME"], prefix="vault-native-") as tmp:
+        result = run_journey(journey, app, executable, driver, Path(tmp), version, lan, hard_deadline)
+        source = Path(tmp) / journey.id
+        safe = {k: result[k] for k in ("id", "title", "started", "finished", "seconds", "status", "reason",
+                                       "persona", "action", "expected", "basis", "assertions", "teardown", "phases")}
+        safe["source"] = "signed_release"
+        safe["desktop_version"] = version
+        safe["fixture_sources"] = {"model": "scripted recording model", "website": "loopback vault fixtures"}
+        for name in ("vault-scan.json", "vault-engine-requests.json", "fixture-journal.jsonl"):
+            if (source / name).exists():
+                shutil.copyfile(source / name, target / name)
+        for name in ("redaction-login", "redaction-card", "redaction-card-comparison"):
+            picture = source / (name + "-review.png")
+            if picture.exists():
+                shutil.copyfile(picture, target / picture.name)
+        safe["diagnosis"] = dict(result["diagnosis"])
+        if "artifacts" in safe["diagnosis"]:
+            safe["diagnosis"]["artifacts"] = diagnosis_module.artifacts(target)
+        (target / "result.json").write_text(json.dumps(safe, indent=2) + "\n")
+        return safe
+
+
+def spec_result(result: dict):
+    status = result["status"] if result["status"] in ("passed", "failed") else "inconclusive"
+    subprocess.run([sys.executable, str(ROOT / "qa/spec-result.py"), "--case", result["id"], "--title", result["title"],
+                    "--step", "nightly-desktop", "--action", result["action"], "--expected", result["expected"],
+                    "--actual", json.dumps({"reason": result["reason"], "assertions": result["assertions"]},
+                                           ensure_ascii=False)[:4000],
+                    "--status", status, "--evidence", f"nightly/{result['id']}/result.json"], check=False, timeout=60)
+
+
+def engine_log_size() -> int:
+    path = os.environ.get("QA_SIGNIN_ENGINE_LOG")
+    try:
+        return Path(path).stat().st_size if path else 0
+    except OSError:
+        return 0
+
+
+def engine_requests_since(offset: int) -> list[dict]:
+    """request.completed rows of the fixture Engine log after `offset` (method, path, status only)."""
+    path = os.environ.get("QA_SIGNIN_ENGINE_LOG")
+    rows = []
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(offset)
+            for line in handle.read().decode("utf-8", "replace").splitlines():
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(event, dict) and event.get("action") == "request.completed":
+                    rows.append({"method": event.get("method"), "path": vault_native.diagnostic_path(event.get("path")),
+                                 "status": event.get("status")})
+    except (OSError, TypeError):
+        pass
+    return rows
+
+
+# Browsers the native sign-in driver can operate, in order of preference. Safari drops the fixture
+# Engine's Secure session cookie on http://localhost (issue #13), so it is only the fallback.
+SIGNIN_BROWSERS = (("com.google.Chrome", "Google Chrome"), ("org.chromium.Chromium", "Chromium"))
+SAFARI = ("com.apple.Safari", "Safari")
+
+
+def choose_signin_browser(installed: set[str]) -> dict:
+    for bundle, _ in SIGNIN_BROWSERS:
+        if bundle in installed:
+            return {"bundle": bundle, "fallback": False}
+    return {"bundle": SAFARI[0], "fallback": True, "fallback_reason": "neither Google Chrome nor Chromium is installed"}
+
+
+def installed_browsers() -> set[str]:
+    folders = (Path("/Applications"), Path.home() / "Applications")
+    return {bundle for bundle, name in (*SIGNIN_BROWSERS, SAFARI)
+            if bundle == SAFARI[0] or any((folder / f"{name}.app").is_dir() for folder in folders)}
+
+
+def browser_readiness_probe(work: Path, origin: str, bundle: str) -> dict:
+    """Verify LaunchServices reaches a harmless, unique fixture URL before Desktop starts.
+
+    The probe intentionally uses no login route, credentials, or callback. Its only
+    success signal is a new 404 request for its unique path in the fixture log.
+    """
+    suffix = os.urandom(12).hex()
+    path = f"/qa-browser-preflight-{suffix}"
+    out = work / "browser-preflight.json"
+    control_path = f"/qa-browser-control-{os.urandom(12).hex()}"
+    record: dict[str, object] = {"status": "inconclusive", "launchRequested": False,
+                                 "fixtureRequestObserved": False, "urlIsHarmlessProbe": True}
+    try:
+        if bundle == "com.google.Chrome":
+            chrome = next((folder / "Google Chrome.app/Contents/MacOS/Google Chrome"
+                           for folder in (Path("/Applications"), Path.home() / "Applications")
+                           if (folder / "Google Chrome.app/Contents/MacOS/Google Chrome").is_file()), None)
+            if chrome is None:
+                raise OSError("Google Chrome executable is unavailable")
+            profile = Path(tempfile.mkdtemp(prefix="desktop-chrome-", dir=os.environ["RUNNER_TEMP"]))
+            subprocess.Popen([str(chrome), f"--user-data-dir={profile}", "--remote-debugging-port=9222",
+                              "--no-first-run", "--no-default-browser-check", "about:blank"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            record["browserPrelaunched"] = True
+            record["cdpEndpoint"] = "http://127.0.0.1:9222"
+            time.sleep(2)
+        control_offset = engine_log_size()
+        direct = subprocess.run(["/usr/bin/curl", "--silent", "--show-error", "--output", "/dev/null",
+                                 "--write-out", "%{http_code}", f"{origin}{control_path}"],
+                                check=False, timeout=15, capture_output=True, text=True)
+        control_rows = []
+        control_deadline = time.time() + 5
+        while time.time() < control_deadline:
+            control_rows = engine_requests_since(control_offset)
+            if any(row.get("method") == "GET" and row.get("path") == control_path for row in control_rows):
+                break
+            time.sleep(0.1)
+        control = next((row for row in control_rows if row.get("method") == "GET" and row.get("path") == control_path), None)
+        record["directControl"] = {"curlExit": direct.returncode, "httpStatus": direct.stdout.strip() or None,
+                                   "request": control, "rowsAfterOffset": len(control_rows)}
+        if control is None:
+            record["reason"] = "fixture request log did not record the direct control"
+            out.write_text(json.dumps(record, indent=1) + "\n")
+            return record
+        browser_offset = engine_log_size()
+        subprocess.run(["/usr/bin/open", f"{origin}{path}"], check=True, timeout=15,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        record["launchRequested"] = True
+        deadline = time.time() + 30
+        browser_rows = []
+        while time.time() < deadline:
+            browser_rows = engine_requests_since(browser_offset)
+            request = next((row for row in browser_rows if row.get("method") == "GET" and row.get("path") == path), None)
+            if request is not None:
+                record.update(status="ready", fixtureRequestObserved=True, browserRequest=request,
+                              rowsAfterBrowserOffset=len(browser_rows))
+                break
+            time.sleep(0.25)
+        if record["status"] != "ready":
+            record["reason"] = "default browser did not request the harmless fixture probe"
+    except subprocess.TimeoutExpired:
+        record["reason"] = "default browser readiness launch timed out"
+    except (KeyError, OSError, subprocess.CalledProcessError) as error:
+        record["reason"] = f"default browser readiness launch unavailable: {error}"
+    out.write_text(json.dumps(record, indent=1) + "\n")
+    return record
+
+
+def prepare_signin_browser(work: Path, origin: str) -> dict:
+    """Make the chosen browser the default http(s) handler and record the choice in
+    signin-browser.json. Chrome is required when installed; Safari only as the recorded fallback."""
+    choice = choose_signin_browser(installed_browsers())
+    choice["process"] = dict((*SIGNIN_BROWSERS, SAFARI))[choice["bundle"]]
+    out = work / "signin-browser.json"
+    if choice["bundle"] == "com.google.Chrome":
+        # Skip Chrome's first-run window, which would take the focus from the sign-in tab.
+        first_run = Path.home() / "Library/Application Support/Google/Chrome/First Run"
+        first_run.parent.mkdir(parents=True, exist_ok=True)
+        first_run.touch()
+    try:
+        subprocess.run([os.environ["QA_SIGNIN_DRIVER"], "--default-browser", choice["bundle"], str(out)],
+                       timeout=60, capture_output=True)
+        record = json.loads(out.read_text())
+    except subprocess.TimeoutExpired:
+        record = {"status": "inconclusive", "reason": f"setting {choice['bundle']} as default browser timed out"}
+    except (KeyError, OSError, ValueError) as error:
+        record = {"status": "inconclusive", "reason": f"default browser helper unavailable: {error}"}
+    if record.get("status") != "ready" and "reason" not in record:
+        record["reason"] = f"could not make {choice['bundle']} the default browser"
+    record = {**choice, **record}
+    if record.get("status") == "ready":
+        probe = browser_readiness_probe(work, origin, str(choice["bundle"]))
+        record["preflight"] = probe
+        if probe.get("status") != "ready":
+            record["status"] = "inconclusive"
+            record["reason"] = probe.get("reason", "default browser did not show the loopback readiness page")
+    out.write_text(json.dumps(record, indent=1) + "\n")
+    return record
+
+
+def browser_signin(pid: int, ctx, work: Path, deadline: float) -> dict:
+    """Submit the visible fixture form, then observe the native callback and profile."""
+    out = work / "browser-signin.json"
+    form = work / "browser-form.json"
+    env = {**os.environ, "QA_DESKTOP_OIDC_ISSUER_ORIGIN": os.environ.get("QA_SIGNIN_IDP_ORIGIN", "")}
+    try:
+        subprocess.run(["node", str(ROOT / "qa/desktop/nightly/browser-signin-cdp.mjs"), "http://127.0.0.1:9222",
+                        ctx.signin_origin, os.environ["QA_SIGNIN_IDP_ORIGIN"], str(form)],
+                       env=env, timeout=max(10, min(180, deadline - time.time() - 60)), capture_output=True)
+        receipt = json.loads(form.read_text())
+        if receipt.get("status") != "confirmed":
+            return receipt
+        subprocess.run([os.environ["QA_SIGNIN_DRIVER"], str(pid), ctx.signin_origin, str(ctx.profile), str(out),
+                        str(ROOT / "qa/desktop/normal-signin-navigation.json"), "--finish-browser"],
+                       env=env, timeout=max(1, min(80, deadline - time.time())), capture_output=True)
+    except ValueError:
+        return {"status": "inconclusive", "reason": "browser sign-in receipt unreadable"}
+    except subprocess.TimeoutExpired:
+        return {"status": "inconclusive", "reason": "browser sign-in driver timed out"}
+    except (KeyError, OSError) as error:
+        return {"status": "inconclusive", "reason": f"browser sign-in driver unavailable: {error}"}
+    try:
+        return json.loads(out.read_text())
+    except (OSError, ValueError):
+        return {"status": "inconclusive", "reason": "browser sign-in driver wrote no result"}
+
+
+def skip_reason(journey, skips: dict) -> str | None:
+    """A journey is skipped, never failed, when its precondition does not exist on this release."""
+    if journey.id in skips:
+        return skips[journey.id]
+    if journey.signin_fixture and not all(os.environ.get(k) for k in (
+            "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
+        return "skipped: the bundled Engine sign-in fixture did not start in this run"
+    if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE"):
+        return "skipped: no newer release than the catalog release to update to"
+    return None
+
+
+def blocked_receipt(journey, gate: dict) -> dict:
+    """The receipt of a vault case that cannot run (vault_browser.precheck): blocked, never failed, never admitted.
+    It carries no diagnosis, so ledger.finalize does not list it as a harness gap for the night audit."""
+    return {"id": journey.id, "title": journey.title, "status": "blocked", "reason": gate["reason"],
+            "source": gate["source"], "expected": journey.expected, "action": journey.action,
+            "persona": journey.persona, "assertions": []}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--shard")
+    parser.add_argument("--only", nargs="*")
+    parser.add_argument("--budget-seconds", type=int, default=1080)
+    parser.add_argument("--list", action="store_true")
+    args = parser.parse_args()
+    journeys = catalog.by_id()
+    ids = select(list(journeys), args.shard, args.only)
+    if args.list:
+        print(json.dumps({"count": len(ids), "ids": ids, "estimated_seconds": sum(journeys[i].timeout for i in ids)}, indent=1))
+        return 0
+    started = time.time()
+    runtime = Path(os.environ["QA_RUNTIME"]).resolve()
+    version = os.environ["QA_VERSION"]
+    out = runtime / "evidence" / "nightly"
+    out.mkdir(parents=True, exist_ok=True)
+    apps = sorted(runtime.glob("*.app"))
+    if len(apps) != 1:
+        raise SystemExit("exactly one verified signed app bundle is required")
+    app = apps[0]
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    if info["CFBundleShortVersionString"] != version:
+        raise SystemExit("installed bundle version differs from the resolved release")
+    executable = info["CFBundleExecutable"]
+    driver = runtime / "nightly-driver"
+    env = {**os.environ, "QA_NATIVE_STAGE": "nightly-desktop"}
+    subprocess.run(["bash", "qa/desktop/compile-swift-driver.sh", "qa/desktop/nightly/driver.swift", str(driver)],
+                   cwd=ROOT, env=env, check=True, timeout=300)
+    self_test = subprocess.run([str(driver), "--self-test"], capture_output=True, text=True, check=True, timeout=60)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                            timeout=30).stdout.strip()
+    harness = {"schema_version": 1, "qa_commit": commit, "driver_self_test": json.loads(self_test.stdout),
+               "files": {name: sha256(ROOT / name) for name in HARNESS_FILES},
+               "shard": args.shard, "release": os.environ.get("QA_RELEASE_TAG"), "version": version}
+    (out / f"harness-{(args.shard or 'all').replace('/', 'of')}.json").write_text(json.dumps(harness, indent=2) + "\n")
+    lan = lan_address()
+    results = []
+    skips = json.loads(os.environ.get("QA_SKIP_JOURNEYS") or "{}")
+    for journey_id in ids:
+        journey = journeys[journey_id]
+        if journey.vault_plan:
+            pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
+            gate = vault_browser.precheck(journey_id, pin, version)
+            if gate:
+                blocked = blocked_receipt(journey, gate)
+                (out / journey_id).mkdir(exist_ok=True)
+                (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
+                results.append(blocked)
+                continue
+        reason = skip_reason(journey, skips)
+        if reason:
+            skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
+            skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
+            results.append(skipped)
+            print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
+            continue
+        remaining = args.budget_seconds - (time.time() - started)
+        if remaining < MIN_JOURNEY_SECONDS:
+            results.append({"id": journey_id, "title": journey.title, "status": "not_run",
+                            "reason": "global deadline: not enough time left for a full journey"})
+            continue
+        print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
+              flush=True)
+        try:
+            execute = run_private_vault if journey.vault_plan else run_journey
+            result = execute(journey, app, executable, driver, out, version, lan,
+                                 hard_deadline=started + args.budget_seconds)
+        except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
+            reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
+                      else f"harness crash: {type(error).__name__}: {error}")
+            result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
+                      "reason": reason, "action": journey.action,
+                      "expected": journey.expected, "assertions": []}
+            for pid in running(executable):
+                os.kill(pid, signal.SIGKILL)
+        print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+        print("::endgroup::", flush=True)
+        results.append(result)
+        if result["status"] not in ("not_run", "skipped"):
+            try:
+                spec_result(result)
+            except subprocess.TimeoutExpired:
+                print(f"Recording the spec result of {journey_id} exceeded 60 s", flush=True)
+    summary = {"schema_version": 1, "shard": args.shard, "started": utc(started), "finished": utc(),
+               "seconds": round(time.time() - started, 1), "qa_commit": commit,
+               "counts": {s: sum(r["status"] == s for r in results)
+                          for s in ("passed", "failed", "inconclusive", "blocked", "not_run", "skipped")},
+               "journeys": [{k: r.get(k) for k in ("id", "title", "status", "reason", "seconds", "diagnosis")}
+                            for r in results]}
+    (out / f"summary-{(args.shard or 'all').replace('/', 'of')}.json").write_text(json.dumps(summary, indent=2) + "\n")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        lines = [f"### Nightly Desktop {args.shard or ''}", "", "| Journey | Status | Seconds | Reason |", "|---|---|---|---|"]
+        lines += [f"| {r['id']} | {r['status']} | {r.get('seconds', '')} | {str(r.get('reason', ''))[:120]} |" for r in results]
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
+            stream.write("\n".join(lines) + "\n\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,124 @@
+[
+  {
+    "slug": "send-message",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "sqs-send-message",
+      "description": "Send one SQS message.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "queue_url",
+          "message_body"
+        ],
+        "properties": {
+          "queue_url": {
+            "type": "string",
+            "description": "Full SQS queue URL"
+          },
+          "message_body": {
+            "type": "string",
+            "description": "Message body"
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "request",
+          "id": "send",
+          "method": "POST",
+          "url": "${connector.aws-sqs.base_url}/",
+          "headers": {
+            "x-amz-target": "AmazonSQS.SendMessage",
+            "content-type": "application/x-amz-json-1.0"
+          },
+          "body": {
+            "QueueUrl": "${input.queue_url}",
+            "MessageBody": "${input.message_body}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "receive-messages",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "sqs-receive-messages",
+      "description": "Receive up to 10 SQS messages.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "queue_url"
+        ],
+        "properties": {
+          "queue_url": {
+            "type": "string",
+            "description": "Full SQS queue URL"
+          },
+          "max_messages": {
+            "type": "number",
+            "default": 10
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "request",
+          "id": "receive",
+          "method": "POST",
+          "url": "${connector.aws-sqs.base_url}/",
+          "headers": {
+            "x-amz-target": "AmazonSQS.ReceiveMessage",
+            "content-type": "application/x-amz-json-1.0"
+          },
+          "body": {
+            "QueueUrl": "${input.queue_url}",
+            "MaxNumberOfMessages": "${input.max_messages}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "delete-message",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "sqs-delete-message",
+      "description": "Delete an SQS message.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "queue_url",
+          "receipt_handle"
+        ],
+        "properties": {
+          "queue_url": {
+            "type": "string",
+            "description": "Full SQS queue URL"
+          },
+          "receipt_handle": {
+            "type": "string",
+            "description": "ReceiptHandle from ReceiveMessage"
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "request",
+          "id": "delete",
+          "method": "POST",
+          "url": "${connector.aws-sqs.base_url}/",
+          "headers": {
+            "x-amz-target": "AmazonSQS.DeleteMessage",
+            "content-type": "application/x-amz-json-1.0"
+          },
+          "body": {
+            "QueueUrl": "${input.queue_url}",
+            "ReceiptHandle": "${input.receipt_handle}"
+          }
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,18 @@
+x-direct: &direct
+  HTTP_PROXY: ""
+  http_proxy: ""
+  HTTPS_PROXY: ""
+  https_proxy: ""
+  ALL_PROXY: ""
+  all_proxy: ""
+  NO_PROXY: localhost,127.0.0.1,postgres,object-store
+  no_proxy: localhost,127.0.0.1,postgres,object-store
+services:
+  engine:
+    environment:
+      <<: *direct
+      LOG_LEVEL: debug
+  object-store:
+    environment: *direct
+  object-store-init:
+    environment: *direct

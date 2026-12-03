@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "release": "v12.1.6",
+  "execution_state": "prepared_not_executed",
+  "scope": "Signed Desktop post-login journeys only. These are not counted until a hosted macOS run records every listed oracle.",
+  "journeys": [
+    {
+      "id": "desktop-menu-bar-reopen-signed-cockpit",
+      "persona": "signed-in workspace member",
+      "goal": "Reopen the signed Cockpit after closing the main Desktop window without losing the running Desktop process.",
+      "prerequisites": [
+        "A fresh signed Desktop profile authenticated against the disposable fixture.",
+        "The fixture has one identified workspace and an app-owned visible Cockpit window.",
+        "macOS Accessibility can observe the menu-bar item; no click is attempted if ownership or labels are ambiguous."
+      ],
+      "actions": [
+        "Close the main Desktop window with the normal close control while retaining the app process.",
+        "Open the SubKit menu-bar menu.",
+        "Select the exact localized Open SubKit menu item.",
+        "Wait for a new visible app-owned Cockpit window."
+      ],
+      "expected": "The same signed Desktop process reopens a Cockpit window for the selected disposable workspace; no sign-in or onboarding screen replaces it.",
+      "side_effect_oracle": {
+        "kind": "native_window_and_authenticated_workspace_readback",
+        "requirements": [
+          "Process ID before and after is identical and remains running.",
+          "A new app-owned window is visible after the menu action.",
+          "A fresh authenticated workspace readback names the exact disposable workspace.",
+          "No profile mutation beyond normal window state is required."
+        ]
+      },
+      "evidence": [
+        "post-login-menu-reopen.json",
+        "post-login-menu-reopen-before.png",
+        "post-login-menu-reopen-after.png",
+        "post-login-workspace-readback.json"
+      ],
+      "cleanup": "Close only the reopened app window; retain the fixture until other post-login cases finish, then remove its scoped profile.",
+      "source_contract": "apps/engine/src/http/reference/subkit-desktop.en.md#Keep-Desktop-running; apps/desktop/src/shared/tray-model.ts"
+    },
+    {
+      "id": "desktop-stop-live-run-prevents-later-output",
+      "persona": "device owner",
+      "goal": "Stop a foreground local run and prove that its later harmless file-write step never occurs.",
+      "prerequisites": [
+        "A signed device bound to the disposable server.",
+        "A normal approved workflow with a foreground blocking first step and a later files.write step targeting only a scoped disposable folder.",
+        "The target folder is allowed through the published Local capabilities UI and begins without the sentinel file."
+      ],
+      "actions": [
+        "Start the approved synthetic run through the normal product UI.",
+        "Open Live view from the menu bar while the first step is running.",
+        "Use the exact localized Stop control once.",
+        "Reopen the run history after the runner settles."
+      ],
+      "expected": "The running step is stopped, the run remains visibly stopped, and the later sentinel write is never executed.",
+      "side_effect_oracle": {
+        "kind": "independent_file_and_execution_readback",
+        "requirements": [
+          "The scoped folder has no sentinel path after Stop.",
+          "A fresh execution-history readback marks the run stopped.",
+          "The later step has no completed output or write receipt.",
+          "No path outside the allowed fixture folder is examined or changed."
+        ]
+      },
+      "evidence": [
+        "post-login-stop-live-view.json",
+        "post-login-stop-live-view.png",
+        "post-login-stop-folder-snapshot.json",
+        "post-login-stop-run-readback.json"
+      ],
+      "cleanup": "Cancel/close only the synthetic run, remove the scoped folder tree, revoke the temporary folder allowance and delete the disposable profile.",
+      "source_contract": "apps/engine/src/http/reference/subkit-desktop.en.md#Watch-and-stop; apps/engine/src/http/reference/reference-local-steps.en.md"
+    },
+    {
+      "id": "desktop-allowed-folder-output-survives-reopen",
+      "persona": "device owner",
+      "goal": "Allow one disposable folder through the normal Desktop UI, create a harmless output there, and verify it survives app reopening.",
+      "prerequisites": [
+        "A signed device and disposable server/workspace.",
+        "An empty job-scoped folder that is neither a system, hidden nor home directory.",
+        "An approved synthetic workflow with exactly one files.write action scoped to that selected folder."
+      ],
+      "actions": [
+        "Open Local capabilities from the signed Desktop settings UI.",
+        "Choose the disposable folder and select Read and write.",
+        "Run the approved synthetic workflow once through the normal product UI.",
+        "Quit and reopen the signed Desktop process, then reopen the device capability list."
+      ],
+      "expected": "The synthetic marker exists only in the selected folder with its expected hash, and the reopened Desktop still lists the same scoped folder allowance.",
+      "side_effect_oracle": {
+        "kind": "filesystem_hash_and_reopened_capability_readback",
+        "requirements": [
+          "The marker's SHA-256 matches the synthetic expected value.",
+          "A fresh post-relaunch capability readback identifies the same folder scope.",
+          "No sibling or ungranted folder contains the marker."
+        ]
+      },
+      "evidence": [
+        "post-login-folder-output.json",
+        "post-login-folder-settings.png",
+        "post-login-folder-tree.json",
+        "post-login-folder-relaunch-readback.json"
+      ],
+      "cleanup": "Remove the marker and job-scoped folder tree, revoke the temporary folder grant through the UI, and remove the disposable device profile.",
+      "source_contract": "apps/engine/src/http/reference/subkit-desktop.en.md#Let-SubKit-work-on-your-Mac; apps/engine/src/http/reference/reference-local-steps.en.md"
+    }
+  ]
+}

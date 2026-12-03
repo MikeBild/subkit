@@ -1,0 +1,211 @@
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  mainTag,
+  pinFile,
+  releaseMetadata,
+  type Subject,
+  validateSubject,
+} from "../core/subject.ts";
+import { capture, readJson, sha256File } from "./system.ts";
+
+const MAIN_ASSETS = [
+  "engine_linux_x64",
+  "subkit-linux-x64",
+  "subkit-darwin-arm64",
+  "docker-compose.yml",
+  "subkit-clipper.zip",
+];
+
+const docker = (cwd: string, ...args: string[]) => capture(["docker", ...args], cwd);
+
+async function imageExists(cwd: string, image: string): Promise<boolean> {
+  try {
+    await docker(cwd, "image", "inspect", image);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function buildMainSubject(root: string, outDir: string): Promise<Subject> {
+  const commit = (await capture(["git", "rev-parse", "HEAD"], root)).trim();
+  const version = ((await readJson(join(root, "package.json"))) as { version: string }).version;
+  const image = `subkit-qa-subject:main-${commit.slice(0, 12)}`;
+  if (!(await imageExists(root, image)))
+    await docker(
+      root,
+      "build",
+      "-q",
+      "-t",
+      image,
+      "--build-arg",
+      `ENGINE_VERSION=${version}`,
+      "--label",
+      `org.opencontainers.image.revision=${commit}`,
+      ".",
+    );
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  const runtime = (await docker(root, "create", image)).trim();
+  try {
+    await docker(
+      root,
+      "cp",
+      `${runtime}:/usr/local/bin/engine.bin`,
+      join(outDir, "engine_linux_x64"),
+    );
+    const binaries = await mkdtemp(join(tmpdir(), "subkit-binaries-"));
+    try {
+      await docker(root, "cp", `${runtime}:/usr/local/share/subkit/binaries/.`, binaries);
+      for (const name of ["subkit-linux-x64", "subkit-darwin-arm64"])
+        if ((await readdir(binaries)).includes(name))
+          await Bun.write(join(outDir, name), Bun.file(join(binaries, name)));
+    } finally {
+      await rm(binaries, { recursive: true, force: true });
+    }
+  } finally {
+    await docker(root, "rm", runtime);
+  }
+  await capture(["bun", "scripts/build-clipper.ts"], root);
+  await Bun.write(
+    join(outDir, "subkit-clipper.zip"),
+    Bun.file(join(root, "assets/clipper/clipper.zip")),
+  );
+  await Bun.write(join(outDir, "docker-compose.yml"), Bun.file(join(root, "docker-compose.yml")));
+  const digests: Record<string, string> = {};
+  const sums: string[] = [];
+  for (const name of MAIN_ASSETS) {
+    const hex = await sha256File(join(outDir, name)).catch(() => null);
+    if (!hex) continue;
+    digests[name] = `sha256:${hex}`;
+    sums.push(`${hex}  ${name}`);
+  }
+  for (const required of ["engine_linux_x64", "subkit-linux-x64", "docker-compose.yml"])
+    if (!digests[required]) throw new Error(`The main subject is missing ${required}`);
+  await writeFile(join(outDir, "SHA256SUMS"), `${sums.join("\n")}\n`);
+  await signManifest(outDir);
+  const imageId = (await docker(root, "image", "inspect", "--format", "{{.Id}}", image))
+    .trim()
+    .replace(/^sha256:/, "");
+  return validateSubject({
+    kind: "main",
+    tag: mainTag(version, commit),
+    version,
+    commit,
+    engineImage: image,
+    artifactSha256: imageId,
+    assetsDir: outDir,
+    assetDigests: digests,
+    publishedAt: new Date(
+      (await capture(["git", "show", "-s", "--format=%cI", commit], root)).trim(),
+    ).toISOString(),
+  });
+}
+
+export const subjectPublicKey = (assetsDir: string): string =>
+  join(assetsDir, "subject-public-key.pem");
+
+async function signManifest(outDir: string): Promise<void> {
+  const keys = await mkdtemp(join(tmpdir(), "subkit-subject-key-"));
+  try {
+    const key = join(keys, "private.pem");
+    await capture(["openssl", "genpkey", "-algorithm", "ed25519", "-out", key], outDir);
+    await capture(
+      ["openssl", "pkey", "-in", key, "-pubout", "-out", subjectPublicKey(outDir)],
+      outDir,
+    );
+    await capture(
+      [
+        "openssl",
+        "pkeyutl",
+        "-sign",
+        "-inkey",
+        key,
+        "-rawin",
+        "-in",
+        join(outDir, "SHA256SUMS"),
+        "-out",
+        join(outDir, "SHA256SUMS.sig"),
+      ],
+      outDir,
+    );
+  } finally {
+    await rm(keys, { recursive: true, force: true });
+  }
+}
+
+export async function resolveReleaseSubject(
+  root: string,
+  tag: string,
+  scratch: string,
+  native = false,
+): Promise<Subject> {
+  const output = join(scratch, "release-output");
+  await rm(output, { force: true });
+  await capture(
+    ["python3", "qa/release.py", native ? "resolve-native" : "resolve-tag", tag],
+    root,
+    {
+      ...(process.env as Record<string, string>),
+      QA_RUNTIME: join(scratch, "resolve"),
+      GITHUB_OUTPUT: output,
+    },
+  );
+  const line = (await Bun.file(output).text())
+    .split("\n")
+    .find((entry) => entry.startsWith("release="));
+  if (!line) throw new Error(`Release ${tag} did not resolve`);
+  const metadata = JSON.parse(line.slice("release=".length)) as {
+    tag: string;
+    version: string;
+    product_commit: string;
+    engine_image: string;
+    asset_digests: Record<string, string>;
+    release_id: number;
+    published_at: string;
+  };
+  const engine =
+    (native
+      ? metadata.asset_digests["subkit-desktop-mac-arm64.dmg"]
+      : metadata.asset_digests.engine_linux_x64) ??
+    Object.values(metadata.asset_digests)[0] ??
+    "";
+  return validateSubject({
+    kind: "release",
+    tag: metadata.tag,
+    version: metadata.version,
+    commit: metadata.product_commit,
+    engineImage: metadata.engine_image,
+    artifactSha256: engine.replace(/^sha256:/, ""),
+    assetDigests: metadata.asset_digests,
+    releaseId: metadata.release_id,
+    publishedAt: metadata.published_at,
+  });
+}
+
+export async function installSubject(
+  root: string,
+  subject: Subject,
+  subjectFile: string,
+): Promise<Record<string, string>> {
+  await writeFile(
+    join(root, "qa/coverage/release-pin.json"),
+    `${JSON.stringify(pinFile(subject), null, 2)}\n`,
+  );
+  await writeFile(subjectFile, `${JSON.stringify(releaseMetadata(subject), null, 2)}\n`);
+  const common = {
+    SUBKIT_IMAGE: subject.engineImage,
+    QA_RELEASE_TAG: subject.tag,
+    QA_VERSION: subject.version,
+    QA_RELEASE: JSON.stringify(releaseMetadata(subject)),
+  };
+  if (subject.kind !== "main" || !subject.assetsDir) return common;
+  return {
+    ...common,
+    QA_SUBJECT: subjectFile,
+    QA_RELEASE_PUBLIC_KEY: subjectPublicKey(subject.assetsDir),
+    PATH: `${join(root, "qa/runner/shims")}:${process.env.PATH ?? ""}`,
+  };
+}

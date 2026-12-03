@@ -1,0 +1,78 @@
+{
+  "forbidden": {
+    "other-product-workflow": {
+      "status": 403,
+      "body": {
+        "code": "caller_product_mismatch",
+        "message": "This caller does not match the workflow's product. A product-bound workflow runs only for a caller of that product: save the workflow, then run it as that product's caller.",
+        "trace_id": "59d4956d551d178aa2b295ab724be6fc"
+      },
+      "executionId": null,
+      "appReadStatus": null
+    },
+    "new-workflow-draft": {
+      "status": 403,
+      "body": {
+        "code": "forbidden",
+        "message": "credential_ceiling:product_permission_not_granted",
+        "trace_id": "b8a52fa9351d354c22b97a3ae4cf2fef",
+        "hint": "your credential is scoped and does not permit workflow:write; use a key or grant that includes it",
+        "details": {
+          "required": "workflow:write",
+          "cause": "credential_ceiling:product_permission_not_granted"
+        }
+      }
+    },
+    "api-key": {
+      "status": 403,
+      "body": {
+        "code": "forbidden",
+        "message": "credential_ceiling:product_permission_not_granted",
+        "trace_id": "2b19b3cbd563ef64ca5aa58ae5eeeed6",
+        "hint": "your credential is scoped and does not permit api_key:write; use a key or grant that includes it",
+        "details": {
+          "required": "api_key:write",
+          "cause": "credential_ceiling:product_permission_not_granted"
+        }
+      }
+    }
+  },
+  "own": {
+    "status": 200,
+    "body": {
+      "execution_id": "a14aed35-d0fe-4dae-82a9-6dd2ab8642cf",
+      "status": "succeeded",
+      "output": {
+        "result_markdown": "product-run-77c52838: own product"
+      },
+      "error": null,
+      "steps": [
+        {
+          "step_key": "receipt",
+          "step_index": 0,
+          "kind": "transform",
+          "status": "succeeded",
+          "duration_ms": 798,
+          "retry_count": 0,
+          "error": null,
+          "request_meta": {
+            "driver": "sandbox",
+            "ticks": 1,
+            "duration_ms": 38,
+            "peak_memory_bytes": 161392
+          },
+          "output_preview": {
+            "result_markdown": "product-run-77c52838: own product"
+          }
+        }
+      ],
+      "hold_writes": false
+    },
+    "executionId": "a14aed35-d0fe-4dae-82a9-6dd2ab8642cf",
+    "appReadStatus": "succeeded"
+  },
+  "admin": {
+    "keysBefore": 3,
+    "keysAfter": 3
+  }
+}

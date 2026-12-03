@@ -1,0 +1,197 @@
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import {createRequire} from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
+assert.equal(new URL(base).hostname, '127.0.0.1');
+const now = () => new Date().toISOString();
+const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
+let browser, cookie, csrf, prefix;
+const branding = '/v1/tenant/branding';
+async function api(path, method = 'GET', body, options = {}) {
+  const response = await fetch(base + path, {
+    method, signal: AbortSignal.timeout(15000),
+    headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(options.session ? { cookie, origin: base, 'x-subkit-csrf': csrf ?? '' } :
+        options.key ? { authorization: 'Bearer ' + options.key } : {}),
+      ...options.headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const data = await response.json().catch(() => null);
+  report.http.push({ at: now(), path, method, status: response.status, code: data?.code ?? null });
+  return { status: response.status, data, response };
+}
+async function ok(path, method, body, options, status = 200) {
+  const result = await api(path, method, body, options);
+  assert.equal(result.status, status, method + ' ' + path + ' ' + (result.data?.code ?? ''));
+  return result.data;
+}
+async function browserResponse(response) {
+  report.http.push({ at: now(), path: new URL(response.url()).pathname,
+    method: response.request().method(), status: response.status() });
+}
+async function ready(page) {
+  const skip = page.getByTestId('setup-skip');
+  const nav = page.getByTestId('nav-settings');
+  await skip.or(nav).first().waitFor({timeout: 10000});
+  if (await skip.isVisible()) await skip.click();
+  await nav.waitFor();
+}
+async function goal(id, contract, expected, check) {
+  const row = {id, contract, expected, status: 'inconclusive'};
+  report.attempts.push(row);
+  try { await check(row); row.status = 'passed'; }
+  catch (error) { row.error = String(error.message); row.status = error.name === 'AssertionError' ? 'failed' : 'inconclusive'; }
+}
+try {
+  const local = await api('/v1/identity/local-session','POST',{
+    device_id:'02ad9a28-b97c-49f2-a54f-8aae4ebd9fed', device_label:'Synthetic knowledge audit', owner:{name:'Fixture owner'},
+  },{headers:{'x-subkit-launch-secret':readFileSync(env.QA_LOCAL_LAUNCH,'utf8').trim()}});
+  assert.equal(local.status,200);
+  prefix='/cockpit/i/'+local.data.installation_id;
+  cookie=local.response.headers.getSetCookie()[0].split(';')[0];
+  const session={session:true};
+  csrf=(await ok(prefix+'/api/v1/cockpit/bootstrap','GET',undefined,session)).csrf_token;
+  browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+  const c=await browser.newContext({locale:'en-US',viewport:{width:1440,height:1150}});
+  const [name,...value]=cookie.split('=');
+  await c.addCookies([{name,value:value.join('='),url:base}]);
+  const page=await c.newPage();
+  await page.goto(base+prefix+'/');
+  await ready(page);
+  page.setDefaultTimeout(10000);
+  const actor=await ok(prefix+'/api/v1/identity/whoami','GET',undefined,session);
+  const keyFor=async id=>(await ok(prefix+'/api/v1/identity/api-keys','POST',
+    {owner_kind:'user',owner_id:id,name:'Synthetic knowledge QA'},session,201)).plaintext_key;
+  const author=await keyFor(actor.id);
+  const member=await ok(prefix+'/api/v1/identity/users','POST',{email:'knowledge-cockpit-reader@example.test',display_name:'Synthetic reader',role:'member',invite:{}},session,201);
+  await ok('/v1/identity/invites/redeem','POST',{token:member.invite.plaintext_token});
+  const reader=await keyFor(member.id);
+  const route='/v1/knowledge-sources',owner={key:author},peer={key:reader};
+  const doc='apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md';
+  const ui='apps/cockpit/src/features/knowledge/ui/';
+  const id=x=>page.getByTestId(x);
+  const detail=id=>ok(route+'/'+id,'GET',undefined,peer);
+  const data=id=>ok(route+'/'+id+'/content','GET',undefined,peer);
+  const inventory=async()=> (await ok(route,'GET',undefined,peer)).items;
+  const seed=(slug,name,content)=>ok(route+'/inline','POST',{slug,name,content},owner,201);
+  const shot=name=>page.screenshot({path:out+'/'+name+'.png'});
+  const heading=name=>page.getByRole('heading',{name,exact:true}).first();
+  const shell=slug=>base+prefix+slug;
+  const open=async source=>{await page.goto(shell('/knowledge/'+source.id));await heading(source.name).waitFor();};
+  const add=async()=>{
+    await page.goto(shell('/knowledge'));
+    await id('kn-sources-add').click();
+    await id('kn-sources-mode-text').click();
+  };
+  const review=async()=>{
+    await page.getByRole('button',{name:'More actions',exact:true}).click();
+    await id('kn-sources-review').click();
+    await id('kn-sources-review-dialog').waitFor();
+  };
+  const monitor=res=>{
+    const pathname=new URL(res.url()).pathname;
+    if(pathname.includes('/api/v1/knowledge-sources')||pathname.endsWith('/api/v1/attention'))void browserResponse(res);
+  };
+  page.on('response',monitor);
+  const original='## Raw formatting\n\nSynthetic *italic* and **bold** for 東京 and Zürich.';
+  const raw=await seed('raw-source-fixture','Raw source fixture',original);
+  const cancelled=await seed('review-cancel-fixture','Review cancellation fixture','A separate review control.');
+  const due=await seed('review-overview-fixture','Overview due source','A synthetic document for review.');
+  const bundle=(await ok(route+'/bundle','POST',{name:'Navigation bundle fixture',slug:'navigation-bundle-fixture',files:[
+    {path:'/north.md',content:'# North depot\n\nInspect the north warehouse doors.'},
+    {path:'/south.md',content:'# South depot\n\nInspect the south delivery lamps.'},
+  ]},owner,200)).knowledge_source;
+  const mainDoc='apps/cockpit/src/features/knowledge/ui/sources-list.tsx';
+  const shellDoc='apps/cockpit/src/features/knowledge/shell.tsx';
+  const rows=()=>id('kn-row');
+  const rowOf=name=>page.getByRole('row',{name,exact:true});
+  const names=()=>rows().evaluateAll(xs=>xs.map(x=>x.getAttribute('aria-label')));
+  const index=async()=>{await page.goto(shell('/knowledge'));await rowOf(raw.name).waitFor();};
+  const attr=control=>control.locator('..').getAttribute('aria-sort');
+  const {goals,doc_proof}=JSON.parse(readFileSync(out+'/reservation.json','utf8'));
+  const check=(tail,fn)=>{const i='cockpit-source-view-'+tail;return goal(i,doc_proof[i],goals[i],fn);};
+  const readNames=async()=>(await inventory()).map(x=>x.name).sort();
+  const groups=()=>page.locator('tbody th').allTextContents();
+  const group=async value=>{
+    await id('filter-bar-open').click();await id('kn-group').click();await id('kn-group-option-'+value).click();
+    await id('filter-bar-apply').click();
+  };
+  await check('kind-groups-retain-exact-source-membership',async row=>{
+    await index();await group('kind');
+    await page.waitForURL(u=>u.searchParams.get('group')==='kind');
+    const expected=await readNames();
+    const grouped=await page.locator('tbody tr').evaluateAll(trs=>{
+      const out={}; let group='';
+      for(const tr of trs){const title=tr.querySelector('th'); if(title){group=title.textContent.split(' · ')[0].trim();out[group]=[];}else out[group]?.push(tr.getAttribute('aria-label'));}
+      return out;
+    });
+    row.actual={groups:await groups(),grouped,shown:(await names()).sort(),expected};
+    await shot('group-by-source-kind');
+    assert.equal(row.actual.groups.length,2);
+    assert.deepEqual(grouped.Collection,[bundle.name]);
+    assert.deepEqual(grouped.Text.sort(),expected.filter(name=>name!==bundle.name));
+    assert.deepEqual(row.actual.shown,expected);
+  });
+  await check('column-toggle-keeps-source-membership',async row=>{
+    await index();
+    const expected=await readNames(), status=id('kn-sort-status');
+    await status.waitFor();
+    await id('kn-columns').click();await id('kn-column-status').click();
+    await status.waitFor({state:'hidden'});
+    row.actual={hidden:await status.count(),shown:(await names()).sort(),expected};
+    await shot('status-column-hidden');
+    await id('kn-columns').click();await id('kn-column-status').click();await status.waitFor();
+    row.actual.restored=await status.count();
+    assert.deepEqual(row.actual,{hidden:0,shown:expected,expected,restored:1});
+  });
+  await check('category-and-query-intersection',async row=>{
+    await ok(route+'/'+raw.id,'PATCH',{category:'local-catalog'},owner);
+    await ok(route+'/'+due.id,'PATCH',{category:'local-catalog'},owner);
+    await index();
+    await id('kn-category-local-catalog').click();
+    await id('kn-search').fill('fixture');
+    const http=await inventory();
+    const expected=http.filter(x=>x.category==='local-catalog'&&x.name.toLowerCase().includes('fixture')).map(x=>x.name).sort();
+    row.actual={shown:(await names()).sort(),expected,categoryOnly:http.filter(x=>x.category==='local-catalog').length,
+      queryOnly:http.filter(x=>x.name.toLowerCase().includes('fixture')).length};
+    await shot('category-and-query-intersection');
+    assert.deepEqual(row.actual.shown,expected);
+    assert.ok(row.actual.categoryOnly>expected.length&&row.actual.queryOnly>expected.length);
+  });
+  await check('query-link-opens-filtered-inventory-after-reload',async row=>{
+    await index();
+    await id('kn-search').fill('Raw source');
+    await page.waitForURL(u=>u.searchParams.get('q')==='Raw source');
+    await page.reload();await rowOf(raw.name).waitFor();
+    row.actual={query:await id('kn-search').inputValue(),shown:await names(),independent:(await detail(raw.id)).name};
+    await shot('source-query-after-reload');
+    assert.deepEqual(row.actual,{query:'Raw source',shown:[raw.name],independent:raw.name});
+  });
+  await check('group-link-retains-mode-after-reload',async row=>{
+    await index();await group('category');
+    await page.waitForURL(u=>u.searchParams.get('group')==='category');
+    const before=await groups(), expected=await readNames();
+    await page.reload();await rowOf(raw.name).waitFor();
+    row.actual={mode:new URL(page.url()).searchParams.get('group'),before,after:await groups(),shown:(await names()).sort()};
+    await shot('source-group-after-reload');
+    assert.ok(before.length>1);assert.deepEqual(row.actual,{mode:'category',before,after:before,shown:expected});
+  });
+  await check('group-reset-restores-ungrouped-inventory',async row=>{
+    await index();await group('kind');
+    await page.waitForURL(u=>u.searchParams.get('group')==='kind');
+    const before=await groups(), expected=await readNames();
+    await id('kn-reset').click();
+    await page.waitForURL(u=>!u.searchParams.has('group')||u.searchParams.get('group')==='all');
+    row.actual={before,after:await groups(),shown:(await names()).sort()};
+    await shot('source-group-reset');
+    assert.equal(before.length,2);assert.deepEqual(row.actual,{before,after:[],shown:expected});
+  });
+} catch(error) {report.setup_error=String(error.message).slice(0,1000);}
+finally {
+  if(browser) await browser.close();
+  report.finished=now();
+  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+  writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
+}

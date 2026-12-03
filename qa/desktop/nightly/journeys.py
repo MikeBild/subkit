@@ -1,0 +1,1808 @@
+"""Nightly signed Desktop journeys.
+
+Every journey fixes its expected result from a quoted line of the user guide
+(`apps/engine/src/http/reference/subkit-desktop.en.md`, abbreviated GUIDE) or
+of the shipped UI copy (`apps/desktop/src/shared/i18n.ts`, abbreviated COPY)
+at the release commit, before any run. `test_nightly.py` verifies each quote
+against a product checkout.
+
+A journey consists of:
+- `phases`: driver scripts. Each phase is one fresh process of the signed app
+  on the journey's own disposable profile. A later phase is a relaunch.
+- `receiver`: an optional controlled loopback receiver (see receiver.py).
+- `check(ctx)`: independent readback assertions (profile files, receiver
+  journal, timestamped app log, pasteboard, OS state). A failed assertion is a
+  product observation. Driver navigation failures are harness errors.
+
+Placeholders in scripts: {origin} {host} {lan_origin} {version} {home}
+{folder} {folder_name} {runtime} {upstream}.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+GUIDE = "apps/engine/src/http/reference/subkit-desktop.en.md"
+LOCAL_SERVERS = "apps/engine/src/http/reference/local-servers.en.md"
+COPY = "apps/desktop/src/shared/i18n.ts"
+LOCAL_STEPS = "apps/engine/src/http/reference/reference-local-steps.en.md"
+UPSTREAM = "https://subkit-cloud.mikebild.dev"
+DESCRIPTOR = "/.well-known/service-descriptor.json"
+INVITE_PREVIEW = "/v1/identity/invites/preview"
+LOGIN_START = "/v1/identity/desktop-login/start"
+BUNDLE_ID = "dev.mikebild.subkit.desktop"
+PROFILE_STORE = ("profiles.json", "local-allowances.json")
+PRODUCT_BLOB = "https://github.com/MikeBild/subkit/blob"
+REFERENCE = "apps/engine/src/http/reference"
+
+
+@dataclass
+class Journey:
+    id: str
+    title: str
+    persona: str
+    action: str
+    expected: str
+    basis: list[tuple[str, int, str]]
+    phases: list[list[dict]]
+    check: Callable | None = None
+    receiver: dict | None = None
+    timeout: int = 75
+    needs_browser: bool = False
+    # Receiver path a browser opened by the app must reach; the runner waits for it (bounded).
+    await_path: str | None = None
+    # Compare the independent server descriptor with the app's minimum server version.
+    real_server: bool = False
+    # Start from the catalog's previous signed release and update to the newest one.
+    update_from_previous: bool = False
+    # Sign in to the bundled Engine fixture (QA_SIGNIN_*); the native sign-in driver completes
+    # the browser stages after phase 0, then `continuation` runs on the same process.
+    signin_fixture: bool = False
+    continuation: list = field(default_factory=list)
+    vault_plan: str | None = None
+    local_stdio: bool = False
+    folder: bool = False
+    restore: list[dict] = field(default_factory=list)
+    # Documented promise this journey covers: {"chapter", "section", "line"} of a reference chapter.
+    doc: dict | None = None
+
+
+# ---------------------------------------------------------------- steps
+
+def attach(timeout=45):
+    return {"op": "attach", "timeout": timeout, "label": "signed app window"}
+
+
+def text(*labels, timeout=10, assert_=False, contains=True, label=None):
+    step = {"op": "wait_text", "any": list(labels), "timeout": timeout, "contains": contains}
+    if assert_:
+        step["assert"] = True
+    if label:
+        step["label"] = label
+    return step
+
+
+def all_text(*labels, timeout=10, assert_=True):
+    return {"op": "wait_text", "all": list(labels), "timeout": timeout, "assert": assert_}
+
+
+def absent(*labels, settle=1.5, assert_=True):
+    return {"op": "absent_text", "any": list(labels), "settle": settle, "assert": assert_}
+
+
+def press(*labels, timeout=10, roles=None, contains=False, index=0, click=False):
+    step = {"op": "press", "any": list(labels), "timeout": timeout, "contains": contains, "index": index, "click": click}
+    if roles:
+        step["roles"] = roles
+    return step
+
+
+def shot(name, screen=False):
+    return {"op": "screenshot", "name": name, "screen": screen, "optional": True}
+
+
+def field_(labels, value, only_field=False):
+    return {"op": "set_field", "any": labels, "text": value, "only_field": only_field}
+
+
+WELCOME = text("Welcome to SubKit Desktop", timeout=25, label="welcome visible")
+TO_CONNECT = [press("Get started"), text("Server address", label="connect form")]
+
+
+def connect(address):
+    return [field_(["Server address"], address, only_field=True), press("Check connection")]
+
+
+SETTINGS = [{"op": "key", "key": "comma", "modifiers": ["cmd"]},
+            text("Launch when you log in to your computer", timeout=12, label="settings visible")]
+LOCAL = SETTINGS + [press("Manage"), text("Let chat and tasks use this Mac", timeout=12, label="local capabilities")]
+ENABLE_LOCAL = [{"op": "toggle", "any": ["Let chat and tasks use this Mac"], "state": True}]
+
+
+def tab(name):
+    return press(name, roles=["AXRadioButton", "AXTab", "AXButton"], contains=True)
+
+
+def choose(path, confirm=("Open", "Choose", "Select", "Allow"), mode="folder"):
+    return {"op": "choose_path", "path": path, "confirm": list(confirm), "timeout": 12, "mode": mode}
+
+
+# ---------------------------------------------------------------- checks
+
+def ok(name, passed, observed):
+    return {"name": name, "passed": bool(passed), "observed": observed}
+
+
+def requests(ctx, path=None, method=None):
+    return [row for row in ctx.journal
+            if (path is None or row["path"] == path) and (method is None or row["method"] == method)]
+
+
+def events(ctx, name):
+    return [row for row in ctx.app_log if row.get("event") == name]
+
+
+def store(ctx):
+    return ctx.read_json("profiles.json") or {}
+
+
+def allowances(ctx):
+    return ctx.read_json("local-allowances.json") or {}
+
+
+def no_profile(ctx):
+    data = store(ctx)
+    return ok("no server profile on disk", not data.get("profiles") and not data.get("activeProfileId"),
+              {"profiles": len(data.get("profiles") or []), "active": data.get("activeProfileId")})
+
+
+def no_requests(ctx):
+    return ok("receiver journal has no request", not ctx.journal, ctx.journal)
+
+
+def descriptor_seen(ctx, status=200):
+    rows = requests(ctx, DESCRIPTOR, "GET")
+    return ok(f"receiver journal has GET {DESCRIPTOR} -> {status}",
+              any(row["status"] == status for row in rows), rows)
+
+
+def captured(ctx, name, default=None):
+    return ctx.captures.get(name, default)
+
+
+def tray_titles(items):
+    return [item.get("title", "") for item in items or []]
+
+
+# ---------------------------------------------------------------- fixtures
+
+def descriptor(version="{version}", desktop=True, min_version="0.1.0", callbacks=("subkit://callback",)):
+    body = {"service": "subkit", "version": version}
+    if desktop:
+        body["clients"] = {"desktop": {
+            "min_version": min_version,
+            "login": {"start": LOGIN_START, "session": "/v1/identity/desktop-session",
+                      "callbacks": list(callbacks), "code_challenge_methods": ["S256"]},
+            "anonymous_feedback_path": "/v1/feedback/anonymous"}}
+    return body
+
+
+def invite_fixture(status, body):
+    return {"mode": "fixture", "fixture": {"descriptor": descriptor(), "invite": {"status": status, "body": body}}}
+
+
+INVITE_TOKEN = "wf_invite_qaNightlySyntheticToken0001"
+
+
+def invite_link(origin_placeholder="{origin}"):
+    return f"{origin_placeholder}/cockpit/invite#{INVITE_TOKEN}"
+
+
+TO_INVITE = [press("Use an invitation link"), text("Invitation link", label="invitation form")]
+
+
+def open_invite(link):
+    return TO_INVITE + [field_(["Invitation link"], link, only_field=True), press("Open invitation")]
+
+
+# ---------------------------------------------------------------- journeys
+
+JOURNEYS: list[Journey] = []
+
+
+def journey(**kwargs):
+    JOURNEYS.append(Journey(**kwargs))
+
+
+def check_first_start(ctx):
+    return [no_profile(ctx),
+            ok("app log records app.started in the run window", events(ctx, "app.started"), events(ctx, "app.started"))]
+
+
+journey(
+    id="desktop-first-start-shows-welcome-without-profile",
+    title="A new user sees the four promises of the Welcome screen on first start",
+    persona="New Desktop user", action="Start the signed app on an empty profile and read the Welcome screen.",
+    expected="Welcome to SubKit Desktop names approvals, chat and workflows, step-by-step tasks and “You stay in control”; no server profile exists yet.",
+    basis=[(GUIDE, 56, "On the first start you see “Welcome to SubKit Desktop”. It names four things")],
+    phases=[[attach(), WELCOME,
+             all_text("See what needs your approval", "Chat and draft workflows", "Get tasks done step by step",
+                      "You stay in control"), shot("welcome.png")]],
+    check=check_first_start)
+
+
+def check_stdio_command(ctx):
+    """Match the recorded Desktop actions and first fixture start to one confirmed connector."""
+    if 'allow_click' not in ctx.captures:
+        screen = [line for line in ctx.captures.get('save_screen', []) if 'Not saved' in line]
+        rejected = [e for e in ctx.stdio_events if e.get('method') == 'POST' and e.get('path') == '/v1/connectors'
+                    and e['ts'] >= ctx.captures.get('save_at', '') and 400 <= e['status'] < 600]
+        if screen and rejected:
+            reason = f"Wizard save HTTP {rejected[0]['status']}. {screen[0]}"
+            return [ok(reason, False, {'screen': screen, 'requests': rejected})]
+        return []
+    click = ctx.captures['allow_click']
+    pids = ctx.captures['before_pids']
+    created = [e for e in ctx.stdio_events if e['action'] == 'connector.created' and
+               e.get('slug') == ctx.stdio_slug and e['ts'] < click]
+    ids = {e.get('resource_id') for e in created}
+    connector = ids.pop() if len(ids) == 1 else None
+    route = '/v1/connectors/' + (connector or 'missing')
+
+    def request(method, path, before, accepted):
+        return [e for e in ctx.stdio_events if e['action'] == 'request.completed' and
+                e.get('method') == method and e.get('path') == path and accepted(e.get('status', 0)) and
+                (e['ts'] < click) == before]
+
+    audit = [e for e in ctx.stdio_events if connector and e.get('resource_id') == connector]
+    refusal = [e for e in audit if e['action'] == 'connector.health_changed' and
+               e.get('error_code') == 'mcp_local_command_unconfirmed' and e['ts'] < click]
+    grants = [e for e in audit if e['action'] == 'connector.local_command_confirmed']
+    grant_time = grants[0]['ts'] if len(grants) == 1 else None
+    handshake = [e for e in audit if e['action'] == 'connector.mcp_handshake_ok']
+    before = [s for s in ctx.stdio_starts if s['ts'] < click]
+    clean = pids == [] and not before
+    flip = os.environ.get('QA_FLIP_EXPECTATION') == '1'
+    return [
+        ok('no fixture process or start before Allow' if not flip else 'flipped: fixture starts before Allow',
+           not clean if flip else clean, {'pids': pids, 'starts': before}),
+        ok('created connector reopens before approval', connector and
+           request('POST', '/v1/connectors', True, lambda s: s == 201) and
+           request('GET', route, True, lambda s: s == 200), created),
+        ok('the unconfirmed test was refused for this command',
+           refusal and request('POST', route + '/mcp/inspect', True, lambda s: 400 <= s < 600), refusal),
+        ok('the reopened approval dialog shows the exact command and arguments',
+           ctx.stdio_command in ctx.captures['dialog'], ctx.stdio_command),
+        ok('the owner confirmed once after Allow', grant_time and grant_time >= click and
+           grants[0].get('actor_type') == 'user' and
+           request('POST', route + '/mcp/confirm-command', False, lambda s: s == 200), grants),
+        ok('the fixture recorded its own start after confirmation',
+           grant_time and ctx.stdio_starts and all(s['matches_args'] and s['ts'] >= grant_time
+                                                   for s in ctx.stdio_starts), ctx.stdio_starts),
+        ok('the approved connector completed its handshake and returned its tools',
+           grant_time and handshake and all(e['ts'] >= grant_time for e in handshake) and
+           request('POST', route + '/mcp/inspect', False, lambda s: s == 200), handshake),
+    ]
+
+
+journey(
+    id="desktop-user-confirms-stdio-connector-in-local-workspace",
+    title="Review a local MCP command on this Mac and start it after confirmation",
+    persona="Desktop user", local_stdio=True, timeout=120,
+    action="Create a workspace only on this Mac. Enter the env-dump fixture in the connector wizard, "
+           "dismiss the first approval, test the unconfirmed connector, then review and allow the command.",
+    expected="The reopened dialog shows the exact command and arguments. Testing the unconfirmed connector "
+             "starts nothing. Allow records confirmation, starts the fixture and lists env_dump.",
+    basis=[(LOCAL_SERVERS, 90, "SubKit starts a command only after a person has confirmed it."),
+           (LOCAL_SERVERS, 94, "The confirmation dialog shows the full command: program, arguments, names of the environment variables and working folder."),
+           (LOCAL_SERVERS, 20, "SubKit Desktop on macOS, local workspace")],
+    phases=[[attach(), WELCOME, press("Create a new workspace"), press("Only on this Mac"),
+             text("Data folder"), text("{profile}", contains=False), press("Next"),
+             field_(["Your name"], "QA Desktop Owner", only_field=True), press("Next"), press("Set up later"),
+             press("Done", timeout=45), text("Not now", "Connectors", timeout=20),
+             {**press("Not now", timeout=2), "optional": True}, {"op": "key", "key": "escape"},
+             press("Connectors"), press("Add connector"), press("Set up by hand", contains=True),
+             press("MCP server"), field_(["Name"], "{stdio_slug}"), press("Local command"),
+             field_(["Command"], "{node}"), field_(["Arguments"], "{stdio_args}"), press("Next"),
+             {"op": "mark", "as": "save_at"}, press("Connect"),
+             text("Allow this command?", "Not saved"), {"op": "texts", "as": "save_screen"},
+             shot("wizard-command-save.png"),
+             absent("Not saved", settle=0), text("Allow this command?"), {"op": "key", "key": "escape"},
+             text("Command not allowed yet", "Command not confirmed"), press("Test connection"),
+             press("Check and allow command", "Review and allow command"), text("Allow this command?"),
+             text("{stdio_command}", contains=False, assert_=True), {"op": "texts", "as": "dialog"}, {"op": "matching_processes", "command": "{stdio_ps}", "as": "before_pids"},
+             shot("awaiting-command-approval.png"), {"op": "mark", "as": "allow_click"},
+             press("Allow and start command"), text("Environment names", "env_dump", timeout=12, assert_=True),
+             shot("allowed-command-tools.png")]],
+    check=check_stdio_command)
+
+
+def check_address_refused(ctx):
+    return [no_requests(ctx), no_profile(ctx)]
+
+
+def check_address_refused_with_control(ctx):
+    rows = requests(ctx, DESCRIPTOR, "GET")
+    before = [row for row in rows if row["at"] < ctx.captures.get("control_at", "9999")]
+    return [ok("no request for the refused address", not before, before),
+            ok("positive control: the same receiver got the loopback check", rows, rows),
+            no_profile(ctx)]
+
+
+journey(
+    id="desktop-connect-empty-address-asks-for-address",
+    title="Checking an empty server address asks for one without contacting any server",
+    persona="New Desktop user", action="Clear the server address and select Check connection.",
+    expected="The form says “Enter a server address.” and no request leaves the app.",
+    basis=[(COPY, 467, "Enter a server address."), (GUIDE, 67, "Enter the address of your server under **Server address** and select **Check connection**.")],
+    receiver={"mode": "silent"},
+    phases=[[attach(), WELCOME, *TO_CONNECT, {"op": "clear_field", "any": ["Server address"], "only_field": True},
+             press("Check connection"), text("Enter a server address.", assert_=True), shot("empty-address.png")]],
+    check=check_address_refused)
+
+journey(
+    id="desktop-connect-refuses-plain-http-remote-server",
+    title="A plain http:// address of a remote server is refused before any request",
+    persona="Self-hosting administrator",
+    action="Enter http://<runner LAN address>:<receiver port> and check the connection, then check http://localhost:<port> as control.",
+    expected="The app says “Use https://. Only localhost may use http://.” and the receiver sees no request; the localhost control reaches it.",
+    basis=[(GUIDE, 35, "Its address has to be reachable over `https://`; only `localhost` may use `http://`."),
+           (COPY, 472, "Use https://. Only localhost may use http://.")],
+    receiver={"mode": "fixture", "host": "0.0.0.0", "fixture": {"descriptor": descriptor()}},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{lan_origin}"),
+             text("Only localhost may use http://", assert_=True), shot("plain-http-refused.png"),
+             {"op": "mark", "as": "control_at"}, *connect("{host}"), text("Connected", timeout=20, label="control")]],
+    check=check_address_refused_with_control)
+
+journey(
+    id="desktop-connect-refuses-address-with-credentials",
+    title="A server address with embedded credentials is refused",
+    persona="Self-hosting administrator", action="Enter http://qa:secret@localhost:<port> and check the connection.",
+    expected="The app says “The address must not contain credentials.” and sends nothing; the same address without credentials reaches the receiver.",
+    basis=[(COPY, 476, "The address must not contain credentials.")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("http://qa:secret@{host}"),
+             text("must not contain credentials", assert_=True), shot("credentials-refused.png"),
+             {"op": "mark", "as": "control_at"}, *connect("{host}"), text("Connected", timeout=20, label="control")]],
+    check=check_address_refused_with_control)
+
+journey(
+    id="desktop-connect-refuses-non-web-address",
+    title="An address with a non-web scheme is called invalid",
+    persona="New Desktop user", action="Enter ftp://localhost:<port> and check the connection.",
+    expected="The app says “Not a valid address, for example …” and sends nothing; the http://localhost control reaches the receiver.",
+    basis=[(COPY, 468, "Not a valid address, for example {example}")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("ftp://{host}"),
+             text("Not a valid address", assert_=True), shot("invalid-address.png"),
+             {"op": "mark", "as": "control_at"}, *connect("{host}"), text("Connected", timeout=20, label="control")]],
+    check=check_address_refused_with_control)
+
+
+def check_not_subkit(ctx):
+    rows = requests(ctx, DESCRIPTOR, "GET")
+    return [ok("receiver answered the descriptor probe with 404", rows and all(r["status"] == 404 for r in rows), rows),
+            no_profile(ctx)]
+
+
+journey(
+    id="desktop-connect-reports-not-a-subkit-server",
+    title="An address where something else answers is reported as not a SubKit server",
+    persona="Self-hosting administrator", action="Check a loopback address whose server answers every path with an HTML 404.",
+    expected="The app shows “Not a SubKit server” and “Something else answers at this address.”",
+    basis=[(GUIDE, 70, "The app checks whether a SubKit server answers at the address"),
+           (COPY, 487, "Not a SubKit server")],
+    receiver={"mode": "not-subkit"},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
+             text("Not a SubKit server", timeout=20, assert_=True), text("Something else answers at this address", assert_=True),
+             shot("not-subkit.png")]],
+    check=check_not_subkit)
+
+
+def check_descriptor_only(ctx):
+    return [descriptor_seen(ctx), no_profile(ctx)]
+
+
+journey(
+    id="desktop-connect-refuses-too-old-server",
+    title="A server older than the app supports is refused without changes",
+    persona="Self-hosting administrator", action="Check a loopback server whose service descriptor reports version 12.0.0.",
+    expected="The app shows “Version 12.0.0 isn’t supported” and “This app needs <minimum server version> or later. Nothing was changed.”",
+    basis=[(GUIDE, 70, "When the server is too old, **Ask an administrator** copies a message for the person who runs it."),
+           (COPY, 492, "Version {version} isn’t supported"), (COPY, 496, "This app needs {needs} or later. Nothing was changed.")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(version="12.0.0")}},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
+             text("Version 12.0.0 isn’t supported", timeout=20, assert_=True),
+             text("This app needs {min_server} or later. Nothing was changed.", assert_=True), shot("server-too-old.png")]],
+    check=check_descriptor_only)
+
+
+def check_admin_message(ctx):
+    copied = captured(ctx, "clipboard", "")
+    expected = (f"Please update the SubKit server {ctx.host} from version 12.0.0 to {ctx.min_server} or later "
+                "so SubKit Desktop can connect.")
+    return [descriptor_seen(ctx), ok("pasteboard holds the documented administrator message", copied.strip() == expected,
+                                     {"pasteboard": copied, "expected": expected})]
+
+
+journey(
+    id="desktop-connect-ask-administrator-copies-update-request",
+    title="Ask an administrator copies an update request for a too-old server",
+    persona="Team member without server access", action="Check a too-old server, select Ask an administrator, read the pasteboard.",
+    expected="The pasteboard holds “Please update the SubKit server <host> from version 12.0.0 to <minimum server version> or later so SubKit Desktop can connect.” and the app confirms the copy.",
+    basis=[(GUIDE, 70, "When the server is too old, **Ask an administrator** copies a message for the person who runs it."),
+           (COPY, 505, "Please update the SubKit server {host} from version {version} to {needs} or later so SubKit Desktop can connect."),
+           (COPY, 501, "Message for your administrator copied")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(version="12.0.0")}},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"), text("isn’t supported", timeout=20),
+             {"op": "clipboard_clear"}, press("Ask an administrator", click=True),
+             {"op": "clipboard_read", "as": "clipboard", "timeout": 5, "allow_empty": True},
+             shot("administrator-message.png"),
+             text("Message for your administrator copied", assert_=True)]],
+    check=check_admin_message)
+
+journey(
+    id="desktop-connect-reports-app-too-old",
+    title="A server that needs a newer app tells the user to update Desktop",
+    persona="Desktop user", action="Check a loopback server whose descriptor requires Desktop 99.0.0.",
+    expected="The app shows “App too old” and “Update SubKit Desktop.”",
+    basis=[(COPY, 509, "App too old"), (GUIDE, 70, "whether the versions fit together")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(min_version="99.0.0")}},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
+             text("App too old", timeout=20, assert_=True), text("Update SubKit Desktop", assert_=True), shot("app-too-old.png")]],
+    check=check_descriptor_only)
+
+journey(
+    id="desktop-connect-reports-sign-in-unsupported",
+    title="A server that does not accept the Desktop sign-in callback is reported",
+    persona="Self-hosting administrator", action="Check a loopback server whose descriptor lists only a foreign login callback.",
+    expected="The app shows “Sign-in not supported” and “Update the server or SubKit Desktop.”",
+    basis=[(COPY, 514, "Sign-in not supported")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(callbacks=("other://callback",))}},
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
+             text("Sign-in not supported", timeout=20, assert_=True), text("Update the server or SubKit Desktop", assert_=True),
+             shot("sign-in-unsupported.png")]],
+    check=check_descriptor_only)
+
+
+def check_real_server(ctx):
+    rows = requests(ctx, DESCRIPTOR, "GET")
+    upstream = [row for row in rows if row.get("source") == "upstream"]
+    version = ctx.upstream_version
+    chip = captured(ctx, "texts", [])
+    return [ok("receiver forwarded GET descriptor to the real SubKit server with 200",
+               any(row["status"] == 200 for row in upstream), rows),
+            ok("the version shown matches the server's own descriptor read independently",
+               version and any(f"Version {version}" in item for item in chip), {"independent_version": version}),
+            no_profile(ctx)]
+
+
+journey(
+    id="desktop-connect-real-server-shows-connected-version",
+    title="Checking a real SubKit server shows Connected with its version",
+    persona="Self-hosting administrator", action="Check a loopback address that relays to a real SubKit server.",
+    expected="The app shows “Connected” with “Version <server version>” and Next leads on.",
+    basis=[(GUIDE, 68, "Read the result. With “Connected” everything fits, and **Next** leads to the sign-in."),
+           (COPY, 481, "Connected"), (COPY, 522, "Version {version}")],
+    receiver={"mode": "proxy"}, real_server=True,
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"), text("Connected", timeout=25, assert_=True),
+             {"op": "texts", "as": "texts"}, shot("connected.png")]],
+    check=check_real_server)
+
+
+def check_cloud(ctx):
+    value = captured(ctx, "address", "")
+    version = ctx.upstream_version
+    texts = captured(ctx, "texts", [])
+    return [ok("the server address starts as the documented SubKit Cloud address", value.rstrip("/") == UPSTREAM, value),
+            ok("the version shown matches SubKit Cloud's descriptor read independently",
+               version and any(f"Version {version}" in item for item in texts), {"independent_version": version}),
+            no_profile(ctx)]
+
+
+journey(
+    id="desktop-connect-default-address-is-subkit-cloud",
+    title="Get started offers SubKit Cloud as the server address and connects to it",
+    persona="New Desktop user", action="Select Get started, read the prefilled address, check the connection.",
+    expected="The address is https://subkit-cloud.mikebild.dev and the check shows “Connected” with SubKit Cloud's version.",
+    basis=[(GUIDE, 47, "Select **Get started** and connect to SubKit Cloud at `https://subkit-cloud.mikebild.dev` or to your own server"),
+           (COPY, 481, "Connected")], real_server=True,
+    phases=[[attach(), WELCOME, *TO_CONNECT,
+             {"op": "read_field", "any": ["Server address"], "as": "address"}, press("Check connection"),
+             text("Connected", timeout=25, assert_=True), {"op": "texts", "as": "texts"}, shot("subkit-cloud.png")]],
+    check=check_cloud)
+
+
+def login_start(ctx):
+    return requests(ctx, LOGIN_START, "GET")
+
+
+def check_pkce(ctx):
+    rows = login_start(ctx)
+    query = rows[-1].get("query", {}) if rows else {}
+    return [descriptor_seen(ctx),
+            ok("the browser requested the sign-in start route", rows, rows),
+            ok("sign-in uses PKCE S256 with the subkit:// callback and the app version",
+               query.get("code_challenge_method") == "S256" and query.get("redirect_uri") == "subkit://callback"
+               and query.get("app_version") == ctx.version and "code_challenge" in query.get("keys", []),
+               query),
+            ok("no password parameter was sent", not any("password" in key for key in query.get("keys", [])), query),
+            no_profile(ctx)]
+
+
+SIGNIN = [*TO_CONNECT, *connect("{host}"), text("Connected", timeout=20), press("Next"),
+          text("Sign in with browser", timeout=12, label="sign-in step")]
+
+journey(
+    id="desktop-signin-opens-browser-with-pkce",
+    title="Sign in hands over to the browser with a PKCE request and waits",
+    persona="Workspace member", action="Connect to a server, select Next and Open browser.",
+    expected="The app says “Waiting for confirmation in the browser…”; the browser opens the server's sign-in start with a S256 code challenge and the subkit:// callback; the app never asks for a password.",
+    basis=[(GUIDE, 74, "That way you use the sign-in you already know, and the app never sees your password."),
+           (GUIDE, 76, "In the step “Sign in with browser”, select **Open browser**. Your browser opens, and the app shows “Waiting for confirmation in the browser…”.")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}}, needs_browser=True, await_path=LOGIN_START,
+    phases=[[attach(), WELCOME, *SIGNIN, text("You enter credentials only in the browser, never here.", assert_=True),
+             press("Open browser"), text("Waiting for confirmation in the browser", timeout=15, assert_=True),
+             shot("waiting-for-browser.png"), {"op": "sleep", "seconds": 4}]],
+    check=check_pkce, timeout=90)
+
+journey(
+    id="desktop-create-workspace-signs-in-through-browser",
+    title="Create a new workspace leads through Connect server to the browser where the workspace is named",
+    persona="Founder creating a workspace", action="Select Create a new workspace, connect, select Next and Open browser.",
+    expected="The sign-in step says “Sign in in your browser. There you give your new workspace a name.” and the browser opens the sign-in start route.",
+    basis=[(GUIDE, 59, "**Create a new workspace** also leads to “Connect server”. When you sign in in the browser, SubKit then asks for your name"),
+           (COPY, 551, "Sign in in your browser. There you give your new workspace a name.")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}}, needs_browser=True, await_path=LOGIN_START,
+    phases=[[attach(), WELCOME, press("Create a new workspace"), text("Server address", label="connect form"),
+             *connect("{host}"), text("Connected", timeout=20), press("Next"),
+             text("There you give your new workspace a name", timeout=12, assert_=True), press("Open browser"),
+             text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("create-workspace.png"),
+             {"op": "sleep", "seconds": 4}]],
+    check=lambda ctx: [descriptor_seen(ctx), ok("the browser requested the sign-in start route", login_start(ctx), login_start(ctx)),
+                       no_profile(ctx)],
+    timeout=90)
+
+
+def check_cancel(ctx):
+    return [ok("the browser requested the sign-in start route", login_start(ctx), login_start(ctx)),
+            no_profile(ctx), ok("no device vault was written", not ctx.profile_file("device-vault.json"), None)]
+
+
+journey(
+    id="desktop-signin-cancel-creates-no-profile",
+    title="Cancelling the browser sign-in in the app creates no profile and no device",
+    persona="Workspace member", action="Open the browser sign-in, select Cancel in the app, relaunch.",
+    expected="Nothing happens: no profile and no device is created; a fresh launch shows Welcome again.",
+    basis=[(GUIDE, 82, "With **Cancel** on the page in the browser or **Cancel** in the app, nothing happens: no profile and no device is created.")],
+    receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}}, needs_browser=True, await_path=LOGIN_START,
+    phases=[[attach(), WELCOME, *SIGNIN, press("Open browser"), text("Waiting for confirmation in the browser", timeout=15),
+             press("Cancel"), absent("Waiting for confirmation in the browser", settle=2), shot("cancelled.png")],
+            [attach(), text("Welcome to SubKit Desktop", timeout=25, assert_=True), shot("relaunch-welcome.png")]],
+    check=check_cancel, timeout=110)
+
+
+def check_invite_preview(ctx):
+    rows = requests(ctx, INVITE_PREVIEW, "POST")
+    return [descriptor_seen(ctx), ok("receiver journal has POST invitation preview -> 200",
+                                     any(r["status"] == 200 for r in rows), rows), no_profile(ctx)]
+
+
+VALID_INVITE = invite_fixture(200, {"workspace_name": "QA Brennwerk", "invited_by_name": "QA Anna",
+                                    "email_hint": "q***@example.com", "expires_at": "2099-01-31T12:00:00Z"})
+
+journey(
+    id="desktop-invitation-preview-shows-inviter-and-workspace",
+    title="Opening a valid invitation link shows who invited you to which workspace",
+    persona="Invited teammate", action="Paste a complete invitation link and select Open invitation.",
+    expected="The app reads “QA Anna invited you to the workspace “QA Brennwerk”.” with the address hint and validity, and offers Join and sign in.",
+    basis=[(GUIDE, 60, "You read, for example, “Anna invited you to the workspace ‘Brennwerk’.” with the address and the validity."),
+           (COPY, 411, "{inviter} invited you to the workspace “{workspace}”.")],
+    receiver=VALID_INVITE,
+    phases=[[attach(), WELCOME, *open_invite(invite_link()),
+             text("QA Anna invited you to the workspace “QA Brennwerk”.", timeout=20, assert_=True),
+             text("q***@example.com", assert_=True), text("Join and sign in", assert_=True), shot("invitation-preview.png")]],
+    check=check_invite_preview)
+
+
+def refusal_phase(expect, name, follow_up="Ask the person who invited you for a new invitation."):
+    return [attach(), WELCOME, *open_invite(invite_link()), text(expect, timeout=20, assert_=True),
+            text(follow_up, assert_=True), shot(name)]
+
+
+def check_refusal(code, status):
+    def run(ctx):
+        rows = requests(ctx, INVITE_PREVIEW, "POST")
+        return [ok(f"receiver answered the preview with {status} {code}",
+                   any(r["status"] == status and r.get("code") == code for r in rows), rows), no_profile(ctx)]
+    return run
+
+
+journey(
+    id="desktop-invitation-expired-says-so",
+    title="An expired invitation says so and asks for a new one",
+    persona="Invited teammate", action="Open an invitation link the server reports as expired.",
+    expected="The app shows “This invitation has expired” and “Ask the person who invited you for a new invitation.”",
+    basis=[(GUIDE, 62, "An invitation that has expired or was withdrawn says so. Ask the person who invited you for a new one."),
+           (COPY, 424, "This invitation has expired")],
+    receiver=invite_fixture(410, {"code": "invite_expired"}),
+    phases=[refusal_phase("This invitation has expired", "invitation-expired.png")],
+    check=check_refusal("invite_expired", 410))
+
+journey(
+    id="desktop-invitation-withdrawn-says-so",
+    title="A withdrawn invitation says so and asks for a new one",
+    persona="Invited teammate", action="Open an invitation link the server reports as revoked.",
+    expected="The app shows “This invitation was withdrawn” and asks for a new invitation.",
+    basis=[(GUIDE, 62, "An invitation that has expired or was withdrawn says so. Ask the person who invited you for a new one."),
+           (COPY, 425, "This invitation was withdrawn")],
+    receiver=invite_fixture(410, {"code": "invite_revoked"}),
+    phases=[refusal_phase("This invitation was withdrawn", "invitation-withdrawn.png")],
+    check=check_refusal("invite_revoked", 410))
+
+journey(
+    id="desktop-invitation-already-used-says-so",
+    title="An invitation that was already used says so",
+    persona="Invited teammate", action="Open an invitation link the server reports as already redeemed.",
+    expected="The app shows “This invitation was already used” and “Go back, connect the server and sign in.”",
+    basis=[(GUIDE, 62, "An invitation that was already used says so too. Your account already exists, so go back, connect the server and sign in."),
+           (COPY, 473, "This invitation was already used"),
+           (COPY, 483, "Go back, connect the server and sign in.")],
+    receiver=invite_fixture(409, {"code": "invite_already_redeemed"}),
+    phases=[refusal_phase("This invitation was already used", "invitation-used.png",
+                          follow_up="Go back, connect the server and sign in.")],
+    check=check_refusal("invite_already_redeemed", 409))
+
+
+def check_real_invite(ctx):
+    rows = [r for r in requests(ctx, INVITE_PREVIEW, "POST") if r.get("source") == "upstream"]
+    return [descriptor_seen(ctx),
+            ok("the real server refused the synthetic token with 400 invite_invalid",
+               any(r["status"] == 400 and r.get("code") == "invite_invalid" for r in rows), rows), no_profile(ctx)]
+
+
+journey(
+    id="desktop-invitation-unknown-token-on-real-server",
+    title="An invitation token the real server does not know is reported as not valid",
+    persona="Invited teammate", action="Open a well-formed invitation link with an unknown token on a real SubKit server.",
+    expected="The app shows “This invitation isn’t valid” and asks for a new invitation.",
+    basis=[(COPY, 433, "This invitation isn’t valid"), (COPY, 435, "Ask the person who invited you for a new invitation.")],
+    receiver={"mode": "proxy"}, real_server=True,
+    phases=[refusal_phase("This invitation isn’t valid", "invitation-invalid-real.png")],
+    check=check_real_invite)
+
+journey(
+    id="desktop-invitation-rate-limited-asks-to-retry-later",
+    title="A rate-limited invitation check asks to try again later",
+    persona="Invited teammate", action="Open an invitation link while the server answers the preview with 429.",
+    expected="The app shows “Too many attempts right now” and “Try again in a few minutes.”",
+    basis=[(COPY, 434, "Too many attempts right now"), (COPY, 443, "Try again in a few minutes.")],
+    receiver=invite_fixture(429, {"code": "rate_limited"}),
+    phases=[[attach(), WELCOME, *open_invite(invite_link()), text("Too many attempts right now", timeout=20, assert_=True),
+             text("Try again in a few minutes.", assert_=True), shot("invitation-busy.png")]],
+    check=lambda ctx: [ok("receiver answered the preview with 429",
+                          any(r["status"] == 429 for r in requests(ctx, INVITE_PREVIEW, "POST")),
+                          requests(ctx, INVITE_PREVIEW, "POST")), no_profile(ctx)])
+
+
+def check_join(ctx):
+    rows = requests(ctx, "/cockpit/invite", "GET")
+    return [ok("the browser opened the invitation page on the inviting server with a continue target",
+               any("continue" in r.get("query", {}).get("keys", []) for r in rows), rows), no_profile(ctx)]
+
+
+journey(
+    id="desktop-invitation-join-opens-browser-and-waits",
+    title="Join and sign in opens the invitation in the browser and waits for confirmation",
+    persona="Invited teammate", action="Open a valid invitation and select Join and sign in.",
+    expected="The browser opens the invitation page of the inviting server and the app waits for the confirmation.",
+    basis=[(GUIDE, 60, "**Join and sign in** opens the invitation in your browser, and the app waits for the confirmation.")],
+    receiver=VALID_INVITE, needs_browser=True, await_path="/cockpit/invite",
+    phases=[[attach(), WELCOME, *open_invite(invite_link()), text("Join and sign in", timeout=20), press("Join and sign in"),
+             text("Waiting for confirmation in the browser", "Join in your browser", timeout=15, assert_=True),
+             shot("invitation-join.png"), {"op": "sleep", "seconds": 4}]],
+    check=check_join, timeout=90)
+
+
+# ----------------------------------------------------------- menu bar
+
+MENU_ENTRIES = ["Open SubKit", "Not signed in", "Pause notifications for 1 hour", "Launch at login",
+                "Check for updates", "Settings…", "Report a problem…", "Quit SubKit"]
+
+
+def check_menu(ctx):
+    items = captured(ctx, "menu", [])
+    titles = tray_titles(items)
+    status = next((i for i in items if i.get("title") == "Not signed in"), {})
+    missing = [entry for entry in MENU_ENTRIES if entry not in titles]
+    return [ok("menu bar menu lists every documented entry", not missing, {"titles": titles, "missing": missing}),
+            ok("signed-out status entry is shown and disabled", status and not status.get("enabled"), status),
+            ok("Launch at login starts unchecked on a fresh profile",
+               next((i for i in items if i.get("title") == "Launch at login"), {}).get("checked") is False, None)]
+
+
+journey(
+    id="desktop-menu-bar-lists-documented-entries",
+    title="The menu bar icon offers the documented entries while signed out",
+    persona="Desktop user", action="Open the SubKit menu bar icon's menu on a fresh profile.",
+    expected="The menu has Open SubKit, the status line, Pause notifications for 1 hour, Launch at login, Check for updates, Settings…, Report a problem… and Quit SubKit.",
+    basis=[(GUIDE, 99, "| Entry in the icon’s menu | What it does |"), (COPY, 20, "Not signed in")],
+    phases=[[attach(), WELCOME, {"op": "tray_open", "as": "menu"}, shot("menu-bar.png", screen=True), {"op": "tray_close"}]],
+    check=check_menu)
+
+
+def check_pause(ctx):
+    until = (ctx.store_after_phase(0) or {}).get("settings", {}).get("pauseUntil")
+    at = ctx.phase_started(0)
+    relaunch = tray_titles(captured(ctx, "menu_relaunch", []))
+    return [ok("profiles.json stores a pause ending about one hour after the click",
+               isinstance(until, (int, float)) and 3500 <= until / 1000 - at <= 3700,
+               {"pauseUntil": until, "phase_start_epoch": at}),
+            ok("a fresh process still offers Resume notifications", "Resume notifications" in relaunch, relaunch)]
+
+
+journey(
+    id="desktop-pause-notifications-survives-relaunch",
+    title="Pausing notifications for one hour holds across a relaunch",
+    persona="Desktop user in a meeting", action="Select Pause notifications for 1 hour, quit, relaunch and open the menu.",
+    expected="The pause is stored for one hour and the menu of the new process offers Resume notifications.",
+    basis=[(GUIDE, 104, "| **Pause notifications for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause notifications for 1 hour"], "contains": False},
+             {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_after"}, shot("paused-menu.png", screen=True),
+             {"op": "tray_close"}],
+            [attach(), {"op": "tray_open", "as": "menu_relaunch"}, shot("paused-relaunch.png", screen=True), {"op": "tray_close"}]],
+    check=check_pause, timeout=100)
+
+
+def check_resume(ctx):
+    data = store(ctx)
+    titles = tray_titles(captured(ctx, "menu_after", []))
+    return [ok("profiles.json no longer stores a pause", data.get("settings", {}).get("pauseUntil") is None,
+               data.get("settings", {}).get("pauseUntil")),
+            ok("menu offers Pause notifications for 1 hour again", "Pause notifications for 1 hour" in titles, titles)]
+
+
+journey(
+    id="desktop-resume-notifications-ends-pause",
+    title="Resume notifications ends an active pause",
+    persona="Desktop user after a meeting", action="Pause notifications, then select Resume notifications.",
+    expected="The pause ends: nothing is stored as paused and the menu offers the pause again.",
+    basis=[(GUIDE, 104, "**Resume notifications** ends the pause.")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause notifications for 1 hour"], "contains": False},
+             {"op": "sleep", "seconds": 1}, {"op": "tray_press", "any": ["Resume notifications"], "contains": False},
+             {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_after"}, shot("resumed-menu.png", screen=True),
+             {"op": "tray_close"}]],
+    check=check_resume)
+
+
+def check_login_item(ctx):
+    checked = next((i for i in captured(ctx, "menu_relaunch", []) if i.get("title") == "Launch at login"), {})
+    restored = next((i for i in captured(ctx, "menu_restored", []) if i.get("title") == "Launch at login"), {})
+    first = ctx.store_after_phase(0) or {}
+    return [ok("profiles.json stores launchAtLogin after the click", first.get("settings", {}).get("launchAtLogin") is True,
+               first.get("settings", {})),
+            ok("a fresh process reads the OS login item as on", checked.get("checked") is True, checked),
+            ok("switching it off again is read back as off", restored.get("checked") is False, restored),
+            ok("OS background-task list contained the app while on (observation)", True, ctx.login_items)]
+
+
+journey(
+    id="desktop-launch-at-login-from-menu-bar",
+    title="Launch at login from the menu bar registers the app with macOS",
+    persona="Desktop user", action="Select Launch at login, relaunch, read the menu, switch it off again.",
+    expected="Launch at login is checked in a fresh process (macOS login item state) and can be switched off.",
+    basis=[(GUIDE, 105, "| **Launch at login** | Starts SubKit Desktop with your Mac, without opening a window. |")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Launch at login"], "contains": False}, {"op": "sleep", "seconds": 2}],
+            [attach(), {"op": "tray_open", "as": "menu_relaunch"}, shot("login-item-on.png", screen=True), {"op": "tray_close"},
+             {"op": "tray_press", "any": ["Launch at login"], "contains": False}, {"op": "sleep", "seconds": 2},
+             {"op": "tray_open", "as": "menu_restored"}, {"op": "tray_close"}]],
+    check=check_login_item, timeout=110)
+
+
+def check_updates(ctx):
+    checks = events(ctx, "update.check")
+    current = events(ctx, "update.not_available")
+    failed = events(ctx, "update.failed")
+    return [ok("app log records update.check in the run window", checks, checks),
+            ok("app log records update.not_available (installed release is the newest)", current and not failed,
+               {"not_available": current, "failed": failed})]
+
+
+journey(
+    id="desktop-check-for-updates-reports-latest-version",
+    title="Check for updates confirms the newest release is installed",
+    persona="Desktop user", action="Select Check for updates in the menu bar on the newest signed release.",
+    expected="Settings shows “You’re on the latest version, <version>.”",
+    basis=[(GUIDE, 106, "| **Check for updates** | Looks for a new version of the app. |"),
+           (COPY, 142, "You’re on the latest version, {version}.")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Check for updates"], "contains": False},
+             text("You’re on the latest version, {version}.", timeout=40, assert_=True), shot("updates-current.png")]],
+    check=check_updates, timeout=90)
+
+
+def check_report(ctx):
+    copied = captured(ctx, "diagnostics", "")
+    return [ok("copied diagnostics name the app version", ctx.version in copied, {"length": len(copied)}),
+            ok("the dialog names SubKit Cloud as the destination", captured(ctx, "report_host") is True, None),
+            ok("copied diagnostics contain no home folder path", ctx.home not in copied and "/Users/" not in copied,
+               {"home_present": ctx.home in copied})]
+
+
+journey(
+    id="desktop-report-problem-before-connecting-copies-diagnostics",
+    title="Report a problem before connecting names its destination and copies cleaned diagnostics",
+    persona="Desktop user stuck before connecting", action="Select Report a problem… in the menu bar, then Copy diagnostics.",
+    expected="The dialog says “The report goes to subkit-cloud.mikebild.dev.” and copies diagnostics with the app version and without paths.",
+    basis=[(GUIDE, 109, "| **Report a problem…** | Opens the dialog from “Report a bug”. |"),
+           (COPY, 37, "Briefly describe what happened. The report goes to {host}."),
+           (COPY, 55, "Credentials, paths and URL parameters are removed.")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Report a problem…"], "contains": False},
+             text("What happened?", timeout=12, label="report dialog"),
+             {"op": "probe_text", "any": ["The report goes to subkit-cloud.mikebild.dev."], "as": "report_host"},
+             {"op": "clipboard_clear"}, press("Copy diagnostics", click=True),
+             {"op": "clipboard_read", "as": "diagnostics", "timeout": 6}, shot("report-before-connecting.png")]],
+    check=check_report)
+
+
+def check_quit(ctx):
+    return [ok("process ended after Quit SubKit", ctx.exited_by_itself, ctx.exited_by_itself),
+            ok("app log records app.quit", events(ctx, "app.quit"), events(ctx, "app.quit"))]
+
+
+journey(
+    id="desktop-quit-from-menu-bar-ends-app",
+    title="Quit SubKit from the menu bar ends the app",
+    persona="Desktop user", action="Select Quit SubKit in the menu bar.",
+    expected="The app process ends and logs its quit.",
+    basis=[(GUIDE, 110, "| **Quit SubKit** | Quits the app. No notifications arrive after that. |")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Quit SubKit"], "contains": False},
+             {"op": "wait_exit", "timeout": 15, "assert": True}, shot("after-quit.png", screen=True)]],
+    check=check_quit)
+
+
+def check_close(ctx):
+    return [ok("no window was on screen after closing (CGWindowList)", captured(ctx, "closed_windows") == 0,
+               captured(ctx, "closed_windows")),
+            ok("the same process kept running with the window closed", ctx.alive_mid, ctx.alive_mid),
+            ok("Open SubKit brought a window back", captured(ctx, "reopened_windows", 0) >= 1, captured(ctx, "reopened_windows"))]
+
+
+journey(
+    id="desktop-close-window-keeps-running-and-reopens",
+    title="Closing the window keeps SubKit running in the menu bar and Open SubKit brings it back",
+    persona="Desktop user", action="Close the window, check the process, select Open SubKit in the menu bar.",
+    expected="SubKit Desktop keeps running after the window closes and Open SubKit brings the window to the front.",
+    basis=[(GUIDE, 97, "When you close the window, SubKit Desktop keeps running."),
+           (GUIDE, 101, "| **Open SubKit** | Brings the window to the front. |")],
+    phases=[[attach(), WELCOME, {"op": "close_window"}, {"op": "wait_windows", "equals": 0, "timeout": 6},
+             {"op": "window_count", "as": "closed_windows"}, {"op": "probe_alive"},
+             {"op": "tray_press", "any": ["Open SubKit"], "contains": False},
+             {"op": "wait_windows", "equals": 1, "timeout": 8, "assert": True}, {"op": "window_count", "as": "reopened_windows"},
+             shot("reopened.png")]],
+    check=check_close)
+
+
+# ----------------------------------------------------------- settings
+
+def check_quiet(ctx):
+    quiet = (ctx.store_after_phase(0) or {}).get("settings", {}).get("quietHours", {})
+    return [ok("profiles.json stores quiet hours on with the presets 22:00 and 07:00",
+               quiet == {"enabled": True, "start": "22:00", "end": "07:00"}, quiet),
+            ok("a fresh process shows Quiet hours switched on", captured(ctx, "quiet_relaunch") is True,
+               captured(ctx, "quiet_relaunch"))]
+
+
+journey(
+    id="desktop-quiet-hours-switch-on-uses-presets",
+    title="Switching on quiet hours uses the documented presets and survives a relaunch",
+    persona="Desktop user", action="Open Settings with Command-comma, switch on Quiet hours, relaunch and read the switch.",
+    expected="Quiet hours are on from 22:00 to 07:00 and stay on in a fresh process.",
+    basis=[(GUIDE, 121, "Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.")],
+    phases=[[attach(), WELCOME, *SETTINGS, {"op": "toggle", "any": ["Quiet hours"], "state": True},
+             {"op": "sleep", "seconds": 1}, shot("quiet-hours-on.png")],
+            [attach(), *SETTINGS, {"op": "read_toggle", "any": ["Quiet hours"], "as": "quiet_relaunch"}, shot("quiet-hours-relaunch.png")]],
+    check=check_quiet, timeout=100)
+
+
+def check_language(ctx):
+    titles = tray_titles(captured(ctx, "menu_de", []))
+    locale = store(ctx).get("settings", {}).get("locale")
+    return [ok("menu bar entries switch to German without a relaunch",
+               "SubKit öffnen" in titles and "SubKit beenden" in titles, titles),
+            ok("profiles.json stores locale de", locale == "de", locale)]
+
+
+journey(
+    id="desktop-language-switch-localizes-menu-bar",
+    title="Choosing German in Settings also switches the menu bar menu",
+    persona="German-speaking Desktop user", action="Choose DE under Language and open the menu bar menu.",
+    expected="The menu bar menu reads “SubKit öffnen” … “SubKit beenden” right away and the choice is stored.",
+    basis=[(GUIDE, 122, "choose German, English or **Same as system** under **Language**."), (COPY, 8, "SubKit öffnen")],
+    phases=[[attach(), WELCOME, *SETTINGS, press("DE", roles=["AXRadioButton", "AXButton", "AXCheckBox"]),
+             text("Einstellungen", "Sprache", timeout=8), {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_de"},
+             shot("menu-german.png", screen=True), {"op": "tray_close"}]],
+    check=check_language)
+
+
+# ----------------------------------------------------------- local capabilities
+
+def check_local_off(ctx):
+    data = allowances(ctx)
+    return [ok("the switch reads off on a fresh profile", captured(ctx, "local_on") is False, captured(ctx, "local_on")),
+            ok("no capability is stored as enabled", not data.get("personal_enabled"), data.get("personal_enabled")),
+            ok("nothing is allowed", not any(data.get(key) for key in ("folders", "sites", "apps")),
+               {key: len(data.get(key) or []) for key in ("folders", "sites", "apps")})]
+
+
+journey(
+    id="desktop-local-capabilities-off-by-default",
+    title="Local capabilities are off until the user turns them on",
+    persona="Privacy-minded Desktop user", action="Open Settings › Local capabilities › Manage on a fresh profile.",
+    expected="Let chat and tasks use this Mac is off and nothing is allowed.",
+    basis=[(GUIDE, 150, "All three are off until you turn them on, and each uses only what you allow."),
+           (GUIDE, 20, "Nothing of this is on until you turn it on.")],
+    phases=[[attach(), WELCOME, *LOCAL, {"op": "read_toggle", "any": ["Let chat and tasks use this Mac"], "as": "local_on"},
+             shot("local-off.png")]],
+    check=check_local_off)
+
+
+def check_local_on(ctx):
+    first = ctx.read_json_after_phase(0, "local-allowances.json") or {}
+    return [ok("local-allowances.json stores personal_enabled true", first.get("personal_enabled") is True,
+               first.get("personal_enabled")),
+            ok("a fresh process shows the switch on", captured(ctx, "local_relaunch") is True, captured(ctx, "local_relaunch"))]
+
+
+journey(
+    id="desktop-local-capabilities-switch-on-persists",
+    title="Turning on local use of this Mac is stored and survives a relaunch",
+    persona="Desktop user", action="Switch on Let chat and tasks use this Mac, relaunch and read the switch.",
+    expected="The switch stays on in a fresh process.",
+    basis=[(GUIDE, 161, "Switch on **Let chat and tasks use this Mac**.")],
+    phases=[[attach(), WELCOME, *LOCAL, *ENABLE_LOCAL, {"op": "sleep", "seconds": 1}, shot("local-on.png")],
+            [attach(), *LOCAL, {"op": "read_toggle", "any": ["Let chat and tasks use this Mac"], "as": "local_relaunch"}]],
+    check=check_local_on, timeout=100)
+
+SITE = "https://qa-shop.example:8443"
+
+
+def check_site(ctx):
+    first = ctx.read_json_after_phase(0, "local-allowances.json") or {}
+    sites = [s.get("origin") for s in first.get("sites", [])]
+    return [ok("local-allowances.json lists the origin", SITE in sites, sites),
+            ok("a fresh process lists the website", captured(ctx, "site_relaunch") is True, captured(ctx, "site_relaunch"))]
+
+
+WEBSITES = [*LOCAL, *ENABLE_LOCAL, tab("Websites")]
+
+journey(
+    id="desktop-allow-website-origin",
+    title="Allowing a website origin stores it for local browser steps",
+    persona="Desktop user automating a shop", action="Under Websites, enter https://qa-shop.example:8443 and select Add; relaunch.",
+    expected="The origin is listed and still listed in a fresh process.",
+    basis=[(GUIDE, 164, "**Websites**: enter an origin, for example `https://shop.example.com:8443` or an address in your local network, without a path, and select **Add**.")],
+    phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], SITE), press("Add"),
+             text(SITE, timeout=8, assert_=True), shot("website-added.png")],
+            [attach(), *LOCAL, tab("Websites"), {"op": "probe_text", "any": [SITE], "as": "site_relaunch"}]],
+    check=check_site, timeout=110)
+
+
+def check_site_path(ctx):
+    data = allowances(ctx)
+    return [ok("nothing with a path was stored", not data.get("sites"), data.get("sites"))]
+
+
+journey(
+    id="desktop-website-with-path-refused",
+    title="A website entry with a path is refused with an explanation",
+    persona="Desktop user", action="Under Websites, enter https://qa-shop.example/checkout and select Add.",
+    expected="The app explains “Enter only an origin, e.g. https://host:port … – without a path, credentials, query or fragment.” and stores nothing.",
+    basis=[(GUIDE, 164, "enter an origin, for example `https://shop.example.com:8443` or an address in your local network, without a path"),
+           (COPY, 733, "Enter only an origin, e.g. https://host:port or http://192.168.1.20 – without a path, credentials, query or fragment.")],
+    phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], "https://qa-shop.example/checkout"),
+             press("Add"), text("Enter only an origin", timeout=6, assert_=True), shot("website-path-refused.png")]],
+    check=check_site_path)
+
+
+def check_site_removed(ctx):
+    data = allowances(ctx)
+    return [ok("local-allowances.json no longer lists the origin", SITE not in [s.get("origin") for s in data.get("sites", [])],
+               data.get("sites"))]
+
+
+journey(
+    id="desktop-remove-website-after-confirmation",
+    title="Removing an allowed website asks first and then takes the allowance back",
+    persona="Desktop user", action="Add a website, select its Remove button and confirm.",
+    expected="A dialog asks “Remove “<origin>”?” and explains workflows can no longer use it; afterwards the origin is gone.",
+    basis=[(GUIDE, 174, "**Remove** on an entry takes the allowance back. Workflows, tasks and chat can no longer use it afterwards."),
+           (COPY, 751, "Remove “{name}”?")],
+    phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], SITE), press("Add"), text(SITE, timeout=8),
+             press(f"Remove “{SITE}”", contains=True), text(f"Remove “{SITE}”?", timeout=6, assert_=True),
+             text("can no longer use this entry afterwards", assert_=True), shot("remove-website-dialog.png"),
+             press("Remove", roles=["AXButton"]), absent(SITE, settle=2), shot("website-removed.png")]],
+    check=check_site_removed)
+
+
+def folders_of(data):
+    return data.get("folders", [])
+
+
+def allowance_fields(data: dict | None, folder_real: str | None) -> dict:
+    """Placeholders a later phase can use once the app stored the journey folder's allowance.
+
+    A device workflow step names its folder as `folder_id` (local-steps reference, L31); that id
+    exists only after the app wrote the allowance to local-allowances.json.
+    """
+    match = [f for f in folders_of(data or {}) if folder_real and f.get("path") == folder_real and f.get("id")]
+    return {"folder_id": match[0]["id"]} if match else {}
+
+
+FOLDERS = [*LOCAL, *ENABLE_LOCAL, tab("Folders")]
+
+
+def check_folder_read(ctx):
+    first = ctx.read_json_after_phase(0, "local-allowances.json") or {}
+    match = [f for f in folders_of(first) if f.get("path") == ctx.folder_real]
+    return [ok("local-allowances.json lists the folder with Read access", match and match[0].get("access") == "read",
+               [{k: f.get(k) for k in ("path", "access", "display")} for f in folders_of(first)]),
+            ok("a fresh process shows the folder as Available", captured(ctx, "available") is True, captured(ctx, "available"))]
+
+
+journey(
+    id="desktop-allow-folder-read-only",
+    title="Allowing a folder with Read access stores it and shows it as available",
+    persona="Desktop user sharing reports", action="Under Folders, Choose folder…, pick a disposable folder and keep Read; relaunch.",
+    expected="The folder is listed with Read access and shown as Available after a relaunch.",
+    basis=[(GUIDE, 163, "**Folders**: **Choose folder…**, then choose **Read** or **Read and write** under **Access**."),
+           (GUIDE, 154, "| **Files** | Reads files, saves, creates folders, moves files and puts them in the Trash. | Folders, each with **Read** or **Read and write** |")],
+    folder=True,
+    phases=[[attach(), WELCOME, *FOLDERS,
+             press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8, assert_=True), shot("folder-added.png")],
+            [attach(), *LOCAL, tab("Folders"), {"op": "probe_text", "any": ["Available"], "as": "available"}, shot("folder-relaunch.png")]],
+    check=check_folder_read, timeout=120)
+
+
+def check_folder_write(ctx):
+    data = allowances(ctx)
+    match = [f for f in folders_of(data) if f.get("path") == ctx.folder_real]
+    return [ok("local-allowances.json lists the folder with Read and write access", match and match[0].get("access") == "write",
+               [{k: f.get(k) for k in ("path", "access")} for f in folders_of(data)])]
+
+
+journey(
+    id="desktop-allow-folder-read-and-write",
+    title="Allowing a folder with Read and write access stores write access",
+    persona="Desktop user letting SubKit save files", action="Under Folders, Choose folder…, pick a disposable folder, then set its Access to Read and write.",
+    expected="The folder is stored with Read and write access.",
+    basis=[(GUIDE, 163, "**Folders**: **Choose folder…**, then choose **Read** or **Read and write** under **Access**.")],
+    folder=True,
+    phases=[[attach(), WELCOME, *FOLDERS, press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8),
+             # The access select opens on pointer down, so it needs a real pointer click.
+             press("Access: {folder_display}", roles=["AXPopUpButton", "AXButton", "AXComboBox", "AXMenuButton"], click=True),
+             press("Read and write", roles=["*"], timeout=6, click=True),
+             {"op": "sleep", "seconds": 1}, shot("folder-write.png")]],
+    check=check_folder_write, timeout=100)
+
+
+def check_home(ctx):
+    data = allowances(ctx)
+    return [ok("the home folder was not stored", not folders_of(data), folders_of(data))]
+
+
+journey(
+    id="desktop-home-folder-refused",
+    title="Allowing the whole home folder is refused with a hint to pick a subfolder",
+    persona="Desktop user", action="Under Folders, Choose folder… and pick the home folder.",
+    expected="The app explains “SubKit can’t allow this folder. Choose a subfolder …” and stores nothing.",
+    basis=[(GUIDE, 168, "SubKit also refuses a whole disk, a system or hidden folder and your entire home folder. Choose a subfolder instead."),
+           (COPY, 738, "SubKit can’t allow this folder. Choose a subfolder – not a whole disk, a system or hidden folder, or your entire home folder.")],
+    phases=[[attach(), WELCOME, *FOLDERS, press("Choose folder…"), choose("{home}"),
+             text("SubKit can’t allow this folder", timeout=8, assert_=True), shot("home-refused.png")]],
+    check=check_home, timeout=100)
+
+
+def check_folder_removed(ctx):
+    data = allowances(ctx)
+    return [ok("local-allowances.json no longer lists the folder", not folders_of(data), folders_of(data))]
+
+
+journey(
+    id="desktop-remove-folder-after-confirmation",
+    title="Removing an allowed folder asks first and then takes access back",
+    persona="Desktop user", action="Allow a folder, select its Remove button and confirm.",
+    expected="The dialog says workflows, tasks and chat can no longer access the folder; afterwards it is gone.",
+    basis=[(GUIDE, 174, "**Remove** on an entry takes the allowance back."),
+           (COPY, 760, "Workflows, tasks and chat can no longer access this folder afterwards.")],
+    folder=True,
+    phases=[[attach(), WELCOME, *FOLDERS, press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8),
+             press("Remove “{folder_display}”"), text("can no longer access this folder afterwards", timeout=6, assert_=True),
+             shot("remove-folder-dialog.png"), press("Remove", roles=["AXButton"]), {"op": "sleep", "seconds": 1.5},
+             shot("folder-removed.png")]],
+    check=check_folder_removed, timeout=100)
+
+
+def check_keep_out(ctx):
+    data = allowances(ctx)
+    paths = [k.get("path") for k in data.get("keep_out", [])]
+    return [ok("local-allowances.json lists the folder as off limits", ctx.folder_real in paths, paths),
+            ok("the folder is not an allowed folder", not folders_of(data), folders_of(data))]
+
+
+journey(
+    id="desktop-off-limits-folder",
+    title="Marking a folder off limits stores it as never usable",
+    persona="Desktop user protecting private files", action="Under Off limits for SubKit, Choose folder… and pick a disposable folder.",
+    expected="The folder is listed with “Off limits” and stored as keep-out, not as an allowance.",
+    basis=[(GUIDE, 166, "Under **Off limits for SubKit**, add what SubKit must never use."), (COPY, 725, "Off limits")],
+    folder=True,
+    phases=[[attach(), WELCOME, *LOCAL, *ENABLE_LOCAL, tab("Off limits for SubKit"), press("Choose folder…"), choose("{folder}"),
+             text("{folder_name}", timeout=8, assert_=True), shot("off-limits.png")]],
+    check=check_keep_out, timeout=100)
+
+APPS = [*LOCAL, *ENABLE_LOCAL, tab("Apps")]
+
+
+def check_app(ctx):
+    data = allowances(ctx)
+    ids = [a.get("bundle_id") for a in data.get("apps", [])]
+    return [ok("local-allowances.json lists com.apple.calculator", "com.apple.calculator" in ids, ids)]
+
+
+journey(
+    id="desktop-allow-app",
+    title="Allowing an app stores it for local computer-use steps",
+    persona="Desktop user automating an app", action="Under Apps, Choose app… and pick Calculator.",
+    expected="Calculator is listed as an allowed app.",
+    basis=[(GUIDE, 165, "**Apps**: **Choose app…**."), (GUIDE, 156, "| **Apps** | Reads and uses buttons and fields in an app window, types and takes redacted screenshots. | Apps, chosen one by one |")],
+    phases=[[attach(), WELCOME, *APPS, press("Choose app…"), choose("/System/Applications/Calculator.app", mode="file"),
+             text("Calculator", timeout=8, assert_=True), shot("app-added.png")]],
+    check=check_app, timeout=100)
+
+
+def check_terminal(ctx):
+    data = allowances(ctx)
+    ids = [a.get("bundle_id") for a in data.get("apps", [])]
+    message = " ".join(captured(ctx, "terminal_texts", []))
+    return [ok("Terminal was not stored as an allowed app", "com.apple.Terminal" not in ids, ids),
+            ok("the Apps tab lists Always blocked entries", "Always blocked" in message, None),
+            ok("observation: refusal text shown", True, [t for t in captured(ctx, "terminal_texts", []) if "SubKit" in t][:3])]
+
+
+journey(
+    id="desktop-terminal-app-always-blocked",
+    title="Terminal cannot be allowed because terminals are always blocked",
+    persona="Desktop user", action="Under Apps, Choose app… and pick Terminal.",
+    expected="Terminal is refused and not stored; the Apps tab shows what is always blocked.",
+    basis=[(GUIDE, 168, "Some things are always blocked and cannot be allowed: SubKit itself, security prompts and sign-in windows, password managers, crypto wallets, banking and payments, terminals and shells"),
+           (COPY, 726, "Always blocked")],
+    phases=[[attach(), WELCOME, *APPS, press("Choose app…"), choose("/System/Applications/Utilities/Terminal.app", mode="file"),
+             {"op": "sleep", "seconds": 2}, {"op": "texts", "as": "terminal_texts"}, shot("terminal-refused.png")]],
+    check=check_terminal, timeout=100)
+
+
+def check_update(ctx):
+    before = ctx.update.get("version_before")
+    after = ctx.update.get("version_after")
+    quiet = (ctx.read_json("profiles.json") or {}).get("settings", {}).get("quietHours", {})
+    local = (ctx.read_json("local-allowances.json") or {}).get("personal_enabled")
+    return [ok("the installed bundle started as the previous signed release", before == ctx.update.get("from_version"),
+               {"before": before, "expected": ctx.update.get("from_version")}),
+            ok("app log records update.available and the downloaded update in the run window",
+               events(ctx, "update.available"), events(ctx, "update.available")),
+            ok("the same bundle path holds the newest release after the restart (Info.plist)", after == ctx.version,
+               {"after": after, "expected": ctx.version}),
+            ok("the updated bundle keeps a valid signature", ctx.update.get("codesign_ok") is True, ctx.update.get("codesign")),
+            ok("quiet hours set before the update are still on after it", quiet.get("enabled") is True, quiet),
+            ok("local use of this Mac switched on before the update is still on", local is True, local),
+            ok("the updated app shows the new version in a fresh process", captured(ctx, "new_version_shown") is True,
+               captured(ctx, "new_version_shown"))]
+
+
+journey(
+    id="desktop-auto-update-from-previous-release-keeps-settings",
+    title="Desktop on the previous release updates itself to the newest release and keeps the user's settings",
+    persona="Desktop user on an older release",
+    action="Install the previous signed release, switch on quiet hours and local use of this Mac, let the app download "
+           "the newest release, restart to install it, relaunch the same profile.",
+    expected="The app offers and downloads the newest version (“SubKit Desktop <new> is downloaded. Restart to install the update, or it is installed the next time you quit.”), "
+             "installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
+    basis=[(GUIDE, 50, "The app updates itself, so you download it only once."),
+           (COPY, 129, "SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the next time you quit."),
+           (COPY, 131, "Restart now")],
+    update_from_previous=True,
+    # The app checks for updates at launch and may finish the download within seconds, so the
+    # native "Update ready" dialog is awaited first (read through AX; the web settings view's AX
+    # text can lag, runs 45489823233 and 45491027191) and answered with Later. Settings are then
+    # changed with switches and the update is installed from Settings with Restart now.
+    # The dialog can be the only window when the update is already downloaded (nightly run 45502041411).
+    phases=[[attach(),
+             text("SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the "
+                  "next time you quit.", timeout=180, assert_=True),
+             shot("update-ready-dialog.png"), press("Later", roles=["AXButton"], timeout=10),
+             # The main window may only appear after the dialog: attach again to enable its AX tree.
+             attach(timeout=20), WELCOME,
+             *SETTINGS, {"op": "toggle", "any": ["Quiet hours"], "state": True},
+             press("Manage"), text("Let chat and tasks use this Mac", timeout=12), *ENABLE_LOCAL,
+             press("Back", timeout=5), shot("settings-before-restart.png"),
+             press("Restart now", roles=["AXButton"], timeout=20),
+             {"op": "wait_exit", "timeout": 60, "optional": True}],
+            [attach(), {"op": "probe_text", "any": ["SubKit Desktop {version}"], "as": "new_version_shown", "timeout": 15},
+             shot("after-update.png")]],
+    check=check_update, timeout=330)
+
+
+def check_update_keeps_signin(ctx):
+    origin = ctx.signin_origin
+    before = ctx.store_after_phase(0) or {}
+    after = ctx.read_json("profiles.json") or {}
+    def profile_for(data):
+        return next((p for p in data.get("profiles") or [] if p.get("serverOrigin") == origin), None)
+    kept = profile_for(after)
+    titles = tray_titles(captured(ctx, "menu_after", []))
+    requests = ctx.engine_requests()
+    authenticated = [r for r in requests if r.get("status") == 200 and str(r.get("path", "")).endswith(
+        ("/v1/attention", "/v1/cockpit/events/stream"))]
+    return [ok("the browser sign-in completed and wrote the device profile", ctx.signin.get("status") == "observed_pending_relaunch",
+               {k: ctx.signin.get(k) for k in ("status", "reason")}),
+            ok("profiles.json holds the server profile before the update", profile_for(before) is not None,
+               {"profiles": len(before.get("profiles") or [])}),
+            ok("the same bundle path holds the newest release after the restart (Info.plist)",
+               ctx.update.get("version_after") == ctx.version, {"after": ctx.update.get("version_after")}),
+            ok("the updated bundle keeps a valid signature", ctx.update.get("codesign_ok") is True, ctx.update.get("codesign")),
+            ok("after the update the same profile is kept and active",
+               kept is not None and after.get("activeProfileId") == kept.get("id"),
+               {"active_matches": bool(kept) and after.get("activeProfileId") == kept.get("id")}),
+            ok("the updated app's menu bar does not say Not signed in", titles and "Not signed in" not in titles, titles),
+            ok("the updated app made an authenticated Engine request (fixture Engine log, 200)", authenticated,
+               {"authenticated": authenticated[:3], "requests_after_relaunch": len(requests)})]
+
+
+journey(
+    id="desktop-update-keeps-server-sign-in",
+    title="A Desktop signed in to a server on the previous release stays signed in after updating itself",
+    persona="Workspace member on an older Desktop release",
+    action="On the previous signed release, connect to a disposable server, sign in through the browser, install the "
+           "downloaded newest release from the menu bar, relaunch the same profile and use the connection.",
+    expected="The sign-in ends with “Device registered”; after the update the same server profile is kept and the app "
+             "reaches the server with its session (it is not “Not signed in”).",
+    basis=[(GUIDE, 80, "You read “Device registered” with the device name, the server and the status."),
+           (GUIDE, 50, "The app updates itself, so you download it only once."),
+           (COPY, 20, "Not signed in")],
+    update_from_previous=True, signin_fixture=True,
+    phases=[[attach(),
+             text("SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the "
+                  "next time you quit.", timeout=180, assert_=True),
+             press("Later", roles=["AXButton"], timeout=10), attach(timeout=20), WELCOME, *TO_CONNECT,
+             *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True), press("Next"),
+             text("Sign in with browser", timeout=12), press("Open browser"),
+             text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")],
+            [attach(), {"op": "sleep", "seconds": 5}, {"op": "tray_open", "as": "menu_after"},
+             shot("after-update-signed-in.png", screen=True), {"op": "tray_close"}]],
+    continuation=[text("Device registered", timeout=30, assert_=True), shot("device-registered.png"),
+                  {"op": "tray_press", "any": ["Restart and install update"], "contains": False},
+                  {"op": "wait_exit", "timeout": 60, "optional": True}],
+    check=check_update_keeps_signin, timeout=420)
+
+
+CERT_WARNING = "SubKit then accepts any certificate from this local server."
+SKIP_CERT = "Don’t verify certificate (local only)"
+
+
+def local_connector_steps(scheme):
+    steps = [{**press("Connectors"), "reveal_with": "Toggle navigation"},
+             press("Add connector"), press("Set up by hand", contains=True),
+             press("Web service"), field_(["Name"], "Local " + scheme.upper() + " QA"),
+             field_(["Address"], "{" + scheme + "_origin}")]
+    if scheme == "https":
+        steps += [text(SKIP_CERT), absent(CERT_WARNING),
+                  {"op": "toggle", "any": [SKIP_CERT], "state": True},
+                  text(CERT_WARNING, assert_=True, label="local certificate warning"),
+                  {"op": "screenshot", "name": "local-certificate-warning.png"},
+                  {"op": "toggle", "any": [SKIP_CERT], "state": False}, absent(CERT_WARNING),
+                  field_(["CA certificate (optional)"], "{ca_pem}")]
+    return steps + [press("Next"), text("None"), press("Next"),
+                    {"op": "mark", "as": scheme + "_save"}, press("Connect"),
+                    text("Test connection"), {"op": "mark", "as": scheme + "_test"}, press("Test connection"),
+                    text("Connection tested", assert_=True, label=scheme + " connection result"),
+                    {"op": "mark", "as": scheme + "_done"},
+                    {"op": "screenshot", "name": scheme + "-connection-tested.png"}]
+
+
+def check_local_connectors(ctx):
+    checks = []
+    tests = []
+    for scheme in ("http", "https"):
+        if scheme == "https":
+            warning = [found for transcript in ctx.transcripts for step in transcript.get("steps", [])
+                       if step.get("label") == "local certificate warning" and step.get("ok")
+                       for found in step.get("detail", {}).get("found", [])]
+            checks.append(ok("Desktop showed the certificate warning with verification disabled",
+                             any(CERT_WARNING in item for item in warning), warning))
+        save, test, done = (ctx.captures[scheme + suffix] for suffix in ("_save", "_test", "_done"))
+        creates = [r for r in ctx.local_engine if save <= r["ts"] <= test and r["path"].endswith("/v1/connectors")]
+        probes = [r for r in ctx.local_engine if test <= r["ts"] <= done and r["path"].endswith("/test")]
+        if not creates or not probes:
+            raise ValueError(f"{scheme} save or test is missing from the bundled Engine log")
+        checks.append(ok(f"{scheme} save and test reached the bundled Engine",
+                         [r["status"] for r in creates] == [201] and [r["status"] for r in probes] == [200],
+                         creates + probes))
+        tests.extend(r["path"] for r in probes)
+        hits = [r for r in ctx.journal if test <= r["at"] <= done]
+        expected = 0 if scheme == "https" and os.getenv("QA_FLIP_EXPECTATION") == "1" else 1
+        successful = [r for r in hits if r["scheme"] == scheme and r["method"] == "GET"
+                      and r["path"] == "/" and r["status"] == 200]
+        checks.append(ok(f"{scheme} receiver answered the connection test",
+                         len(successful) == expected and len(successful) == len(hits), hits))
+    checks.append(ok("two distinct connectors tested and no extra save or test",
+                     len(set(tests)) == 2 and len(ctx.local_engine) == 4, ctx.local_engine))
+    return checks
+
+
+journey(
+    id="desktop-operator-tests-local-http-and-https-connectors",
+    title="Connect local HTTP and private-CA HTTPS services in Desktop",
+    persona="Desktop user", timeout=240, receiver={"mode": "local-connectors"},
+    action="Start Only on this Mac. Add and test two web services. For HTTPS, inspect the warning, "
+           "turn certificate verification back on, paste the mkcert root PEM and test.",
+    expected="Both services work at localhost. Selecting Don’t verify certificate shows the warning.",
+    basis=[(LOCAL_SERVERS, 20, "SubKit Desktop on macOS, local workspace"),
+           (LOCAL_SERVERS, 36, "Both `http://` and `https://` work, with any port"),
+           (LOCAL_SERVERS, 70, "Paste the CA certificate in PEM format into the connector."),
+           (LOCAL_SERVERS, 71, "The Cockpit shows a warning.")],
+    phases=[[attach(), WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
+             text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
+             field_(["Your name"], "Local Connector QA"), press("Next"), press("Set up later"),
+             press("Done", timeout=90), attach(), {**press("Not now", timeout=4), "optional": True},
+             *local_connector_steps("http"), *local_connector_steps("https")]],
+    check=check_local_connectors)
+
+# ------------------------------------------- chapter overview (QA-14)
+# "SubKit Desktop" / "What SubKit Desktop is", GUIDE lines 11-28; design:
+# qa/exploratory/subkit-desktop/design.md.
+
+LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "[::1]", "::1")
+
+
+def flipped() -> bool:
+    return os.environ.get("QA_FLIP_EXPECTATION") == "1"
+
+
+def doc_source(journey: Journey, commit: str | None) -> dict | None:
+    """The cited chapter line at the release commit, in the shape doc_coverage.citation reads."""
+    if not journey.doc:
+        return None
+    chapter, line = journey.doc["chapter"], journey.doc["line"]
+    url = f"{PRODUCT_BLOB}/{commit}/{REFERENCE}/{chapter}.en.md#L{line}" if commit else None
+    return {"chapter": chapter, "section": journey.doc["section"], "line": line, "url": url}
+
+
+def is_loopback(origin: str) -> bool:
+    host = origin.split("://", 1)[-1].split("/", 1)[0]
+    host = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+    return host in LOOPBACK_HOSTS
+
+
+def server_origins(store_data: dict) -> list[str]:
+    return [p.get("serverOrigin") for p in store_data.get("profiles") or [] if p.get("serverOrigin")]
+
+
+def completed_requests(lines) -> list[dict]:
+    """request.completed rows of a JSON-lines Engine log (method, path, status)."""
+    rows = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("action") == "request.completed":
+            rows.append({"method": event.get("method"), "path": event.get("path"),
+                         "status": event.get("status", event.get("status_code"))})
+    return rows
+
+
+def local_workspace_files(profile: Path) -> dict:
+    """Files of the local workspace under the disposable profile, split into logs and data."""
+    root = profile / "local/default"
+    files = [p for p in root.rglob("*") if p.is_file()] if root.is_dir() else []
+    logs = [p for p in files if "logs" in p.relative_to(root).parts]
+    return {"root": str(root), "logs": len(logs), "data": len(files) - len(logs),
+            "data_bytes": sum(p.stat().st_size for p in files if p not in logs)}
+
+
+def check_local_workspace_without_server(ctx):
+    data = store(ctx)
+    origins = server_origins(data)
+    remote = [o for o in origins if not is_loopback(o)]
+    log = ctx.profile / "local/default/logs/engine.log"
+    answered = [r for r in completed_requests(log.read_text(errors="replace").splitlines() if log.is_file() else [])
+                if isinstance(r["status"], int) and 200 <= r["status"] < 300]
+    files = local_workspace_files(ctx.profile)
+    # The main expectation: no server profile. Flipped, a remote server profile is expected instead.
+    server_ok = bool(remote) if flipped() else not remote
+    return [ok("flipped: a remote server profile exists" if flipped() else "no profile points at a server",
+               server_ok, {"server_origins": origins}),
+            ok("the bundled Engine on this Mac answered the Cockpit (its own log under the profile)",
+               answered, {"log": str(log), "answered": answered[:5], "count": len(answered),
+                          "engine_state": ctx.read_json("local/default/local-engine.json")}),
+            ok("the workspace data lives in the profile's data folder on this Mac",
+               files["data"] > 0 and files["data_bytes"] > 0, files)]
+
+
+journey(
+    id="desktop-local-workspace-runs-engine-and-database-without-server",
+    title="Only on this Mac runs a workspace with its own database and engine, without a server",
+    persona="Desktop user",
+    action="Start the signed app on an empty profile, select Get started, Only on this Mac, keep the data folder, "
+           "enter a name, set up the AI provider later and select Done.",
+    expected="With **Only on this Mac**, the database and the engine run on your Mac, without a server: the Cockpit "
+             "opens, the bundled Engine under the profile answers it, the data folder holds the workspace data and "
+             "no profile points at a server.",
+    basis=[(GUIDE, 21, "**It can run a workspace of its own.** With **Only on this Mac**, the database and the engine run on your Mac, without a server."),
+           (GUIDE, 13, "You can also run a workspace only on your Mac and move it to a server later.")],
+    doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 21},
+    timeout=120,
+    phases=[[attach(), WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
+             text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
+             field_(["Your name"], "Local Workspace QA"), press("Next"), press("Set up later"),
+             press("Done", timeout=60), attach(), {**press("Not now", timeout=4), "optional": True},
+             text("Connectors", timeout=20, assert_=True, label="local Cockpit open"),
+             shot("local-workspace-cockpit.png")]],
+    check=check_local_workspace_without_server)
+
+
+CREDENTIAL_KEYS = ("password", "passwd", "client_secret")
+
+
+def credential_keys(value, path="") -> list[str]:
+    """Paths of stored keys that name a password, with a non-empty value."""
+    found = []
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            here = f"{path}.{key}" if path else str(key)
+            if any(word in str(key).lower() for word in CREDENTIAL_KEYS) and inner not in (None, "", [], {}):
+                found.append(here)
+            found += credential_keys(inner, here)
+    elif isinstance(value, list):
+        for index, inner in enumerate(value):
+            found += credential_keys(inner, f"{path}[{index}]")
+    return found
+
+
+def saved_logins(profile: Path) -> dict:
+    """Rows in every Chromium "Login Data" store of the app profile (the embedded Cockpit's saved passwords)."""
+    import sqlite3
+    counts = {}
+    for path in profile.rglob("Login Data"):
+        try:
+            with sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True) as db:
+                counts[str(path.relative_to(profile))] = db.execute("select count(*) from logins").fetchone()[0]
+        except sqlite3.Error as error:
+            counts[str(path.relative_to(profile))] = f"unreadable: {error}"
+    return counts
+
+
+def check_signin_is_session_without_password(ctx):
+    origin = ctx.signin_origin
+    data = ctx.read_json("profiles.json") or {}
+    stored = {name: ctx.read_json(name) for name in PROFILE_STORE}
+    keys = {name: credential_keys(value) for name, value in stored.items() if value}
+    keys = {name: found for name, found in keys.items() if found}
+    logins = saved_logins(ctx.profile)
+    no_password = not keys and all(v == 0 for v in logins.values())
+    titles = tray_titles(captured(ctx, "menu_after", []))
+    authenticated = [r for r in ctx.engine_requests() if r.get("status") == 200 and str(r.get("path", "")).endswith(
+        ("/v1/attention", "/v1/cockpit/events/stream"))]
+    return [ok("the browser sign-in completed and wrote the device profile",
+               ctx.signin.get("status") == "observed_pending_relaunch",
+               {k: ctx.signin.get(k) for k in ("status", "reason")}),
+            ok("profiles.json holds the server profile", origin in server_origins(data), {"origins": server_origins(data)}),
+            ok("flipped: a password is stored in the profile" if flipped() else "no password is stored in the profile",
+               not no_password if flipped() else no_password, {"credential_keys": keys, "saved_logins": logins}),
+            ok("after a relaunch the menu bar does not say Not signed in", titles and "Not signed in" not in titles, titles),
+            ok("after the relaunch the app used its session at the server (fixture Engine log, 200)", authenticated,
+               {"authenticated": authenticated[:3]})]
+
+
+journey(
+    id="desktop-signin-keeps-session-not-password",
+    title="Signing in keeps a session as in the browser and stores no password",
+    persona="Workspace member",
+    action="Connect to a disposable server, sign in through the browser until first-run setup resumes, quit, relaunch the "
+           "same profile and open the menu bar.",
+    expected="SubKit Desktop does not store your password; the sign-in is a session as in the browser: no profile file "
+             "or saved-login store holds a password, and after the relaunch the app is still signed in with its session.",
+    basis=[(GUIDE, 26, "Store your password. The sign-in is a session as in the browser."),
+           (GUIDE, 90, "**Allow notifications.**"),
+           (COPY, 28, "Not signed in")],
+    doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 26},
+    signin_fixture=True, timeout=300,
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
+             press("Next"), text("Sign in with browser", timeout=12), press("Open browser"),
+             text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")],
+            [attach(), {"op": "sleep", "seconds": 5}, {"op": "tray_open", "as": "menu_after"},
+             shot("relaunch-signed-in.png", screen=True), {"op": "tray_close"}]],
+    continuation=[text("Allow notifications", timeout=30, assert_=True),
+                  press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
+                  text("Diagnostics", timeout=15, assert_=True),
+                  press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
+                  text("Device registered", timeout=30, assert_=True), shot("device-registered.png")],
+    check=check_signin_is_session_without_password)
+
+
+# The file run.py puts into the journey folder; its text is what a read step would bring into SubKit.
+FOLDER_FILE = ("synthetic-report.txt", "Synthetic QA file.\n")
+DEVICE_WORKFLOW = "qa-device-read"
+REFUSAL = ("does not allow this folder", "Nothing was changed", "outside_allowance")
+
+
+def local_workspace_setup(name):
+    """Empty profile -> Only on this Mac -> the local Cockpit is open (as in the journeys above)."""
+    return [WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
+            text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
+            field_(["Your name"], name), press("Next"), press("Set up later"), press("Done", timeout=90),
+            attach(), {**press("Not now", timeout=4), "optional": True},
+            text("Connectors", timeout=20, assert_=True, label="local Cockpit open")]
+
+
+def device_step(position, name, connector, method, path, body):
+    """One request step on this Mac's device connector through the step wizard (workflow-step-editor.tsx)."""
+    return [press(f"Add a step at position {position}", *(["Add a step"] if position == 1 else [])),
+            press("Query a service"), field_(["Search connectors"], connector),
+            press(": " + connector, contains=True), field_(["Name of the step"], name), press(method),
+            field_(["Address at the service"], path), press("Technical details", contains=True),
+            field_(["Body"], body), press("Add"), text(name, timeout=8)]
+
+
+def device_workflow(name, purpose, steps):
+    """Create a manual workflow by hand with request steps on this Mac's device connectors and approve it.
+
+    Labels: Cockpit create-choice.tsx, workflow-steps-list.tsx, workflow-step-editor.tsx and
+    workflow-review-dialog.tsx at the release commit; the step bodies follow "Reference: workflow
+    steps on your device". A workflow with a device is approved on that device, here the app itself.
+    """
+    added = [item for index, step in enumerate(steps, 1) for item in device_step(index, *step)]
+    return [press("Workflows"), press("Create workflow"), press("Set up by hand", contains=True),
+            field_(["Name"], name), field_(["Purpose"], purpose), press("Next"), press("Next"), press("Create"),
+            text("Add a step", timeout=15), *added, press("Save"), text("saved", timeout=15, assert_=True),
+            press("Approve"), text("Review workflow", timeout=15),
+            {"op": "toggle", "any": ["Activate this version and allow runs"], "state": True, "optional": True},
+            press("Save and allow runs"), {**press("Close", timeout=15), "optional": True},
+            shot("device-workflow-approved.png")]
+
+
+def start_workflow(name):
+    return [press("Workflows"), press(name, contains=True), {"op": "mark", "as": "start_at"}, press("Start"),
+            text("Start " + name, timeout=10), press("Start", roles=["AXButton"])]
+
+
+def profile_contains(profile: Path, needle: bytes) -> list[str]:
+    """Files under the local workspace (database, logs) whose bytes contain the needle."""
+    root = profile / "local/default"
+    files = [p for p in root.rglob("*") if p.is_file()] if root.is_dir() else []
+    return [str(p.relative_to(profile)) for p in files if needle in p.read_bytes()]
+
+
+def run_requests(rows) -> list[dict]:
+    """Workflow run starts the Cockpit sent to the bundled Engine and the Engine accepted."""
+    return [r for r in rows if r["method"] == "POST" and "/workflows/" in str(r["path"]) and "run" in str(r["path"])
+            and isinstance(r["status"], int) and 200 <= r["status"] < 300]
+
+
+def check_removed_folder_is_not_touched(ctx):
+    before = [f for f in folders_of(ctx.read_json_after_phase(0, "local-allowances.json") or {})
+              if f.get("path") == ctx.folder_real]
+    after = [f for f in folders_of(ctx.read_json_after_phase(1, "local-allowances.json") or {})
+             if f.get("path") == ctx.folder_real]
+    log = ctx.profile / "local/default/logs/engine.log"
+    started = run_requests(completed_requests(log.read_text(errors="replace").splitlines() if log.is_file() else []))
+    leaked = profile_contains(ctx.profile, FOLDER_FILE[1].strip().encode())
+    file = Path(ctx.folder_real or "/nonexistent") / FOLDER_FILE[0]
+    unchanged = file.is_file() and file.read_text() == FOLDER_FILE[1]
+    screen = [line for line in captured(ctx, "run_screen", []) if any(word in line for word in REFUSAL)]
+    # The main expectation: nothing of the file reached SubKit. Flipped, its text is expected in the workspace.
+    untouched = bool(leaked) if flipped() else not leaked
+    return [ok("the folder was allowed and had an id before the workflow was approved", before and before[0].get("id"),
+               [{k: f.get(k) for k in ("id", "path", "access")} for f in before]),
+            ok("Remove took the allowance back before the run", before and not after,
+               [{k: f.get(k) for k in ("id", "path")} for f in after]),
+            ok("the bundled Engine accepted the run start (its own log)", started, started[:3]),
+            ok("flipped: the file's text reached the workspace" if flipped() else
+               "the file's text is nowhere in the workspace's database or logs", untouched, {"found_in": leaked}),
+            ok("the file on the Mac is unchanged", unchanged, {"path": str(file), "exists": file.is_file()}),
+            ok("the run says the device does not allow the folder", screen, screen[:3])]
+
+
+journey(
+    id="desktop-device-step-refused-after-folder-removed",
+    title="A workflow step on this Mac does not touch a folder that is no longer allowed",
+    persona="Desktop user",
+    action="Create a workspace only on this Mac, allow a folder, create and approve a workflow that reads a file in it, "
+           "remove the folder under Local allowances, then start the workflow.",
+    expected="SubKit Desktop does not touch a folder you have not allowed: the run is refused with “The device does not "
+             "allow this folder, website or app.”, the file stays unchanged and its text never reaches the workspace.",
+    basis=[(GUIDE, 25, "Touch a folder, website or app you have not allowed."),
+           (GUIDE, 174, "**Remove** on an entry takes the allowance back. Workflows, tasks and chat can no longer use it afterwards."),
+           (LOCAL_STEPS, 36, "| `files.read_text` | `{folder_id, path}` | `text`, `size`, `sha256` (at most 256 KiB). |"),
+           (LOCAL_STEPS, 96, "| `outside_allowance`, `origin_not_allowed`, `private_address` | The device does not allow this folder, website or app. |")],
+    doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 25},
+    folder=True, timeout=240,
+    phases=[[attach(), *local_workspace_setup("Device Step QA"), *LOCAL, *ENABLE_LOCAL, tab("Folders"),
+             press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8, assert_=True),
+             shot("folder-allowed.png")],
+            [attach(), {**press("Not now", timeout=4), "optional": True},
+             *device_workflow(DEVICE_WORKFLOW, "Read the synthetic report on this Mac", [
+                 ("Read report", "Files", "Read", "/files.read_text",
+                  '{"folder_id": "{folder_id}", "path": "' + FOLDER_FILE[0] + '"}')]),
+             *LOCAL, tab("Folders"), press("Remove “{folder_display}”"),
+             text("can no longer access this folder afterwards", timeout=6), press("Remove", roles=["AXButton"]),
+             absent("{folder_name}", settle=2), shot("folder-removed-before-run.png")],
+            [attach(), {**press("Not now", timeout=4), "optional": True}, *start_workflow(DEVICE_WORKFLOW),
+             text(*REFUSAL, timeout=45, assert_=True, label="run refused"),
+             {"op": "texts", "as": "run_screen"}, shot("run-refused.png")]],
+    check=check_removed_folder_is_not_touched)
+
+
+# A run of three browser steps on this Mac against the journey's own receiver page: open, wait, open again.
+STOP_WORKFLOW = "qa-device-stop"
+STOP_PAGES = ("/qa-start", "/qa-after-stop")
+STOP_WAIT_MS = 8000
+STOPPED_STATUS = "Stopped. Later steps won’t run."
+STEP_RESULTS = ("Done", "Not run")
+
+
+def check_stop_ends_device_run(ctx):
+    start, stop = captured(ctx, "start_at"), captured(ctx, "stop_at")
+    first = [r for r in requests(ctx, STOP_PAGES[0], "GET") if start and stop and start <= r["at"] <= stop]
+    later = requests(ctx, STOP_PAGES[1])
+    log = ctx.profile / "local/default/logs/engine.log"
+    started = run_requests(completed_requests(log.read_text(errors="replace").splitlines() if log.is_file() else []))
+    live = captured(ctx, "live_view", [])
+    # The main expectation: the step after Stop never runs. Flipped, it is expected to reach the page.
+    stopped = bool(later) if flipped() else not later
+    return [ok("the bundled Engine accepted the run start (its own log)", started, started[:3]),
+            ok("the run's first step opened the page on this Mac before Stop", first,
+               {"start_at": start, "stop_at": stop, "first_page": requests(ctx, STOP_PAGES[0])}),
+            ok("flipped: a later step ran after Stop" if flipped() else "the step after Stop never reached the page",
+               stopped, {"later_page": later, "journal": len(ctx.journal)}),
+            ok(f"the live view says {STOPPED_STATUS} and shows which steps were done",
+               STOPPED_STATUS in live and all(word in live for word in STEP_RESULTS), live)]
+
+
+journey(
+    id="desktop-stop-ends-device-run-later-steps-not-run",
+    title="Stop ends a run on this Mac and its later steps do not run",
+    persona="Desktop user",
+    action="Create a workspace only on this Mac, allow the local test website, create and approve a workflow that opens a "
+           "page, waits and opens a second page, start it and select Stop while it runs.",
+    expected="SubKit Desktop does not keep working after you stop it: later steps don’t run, the second page is never "
+             "opened, and the live view says “Stopped. Later steps won’t run.” with the steps that were done.",
+    basis=[(GUIDE, 28, "Keep working after you stop it. Later steps don’t run."),
+           (GUIDE, 228, "**Stop** or ⌘⇧⎋ stops SubKit at once, from any app. The step that is running ends, and later steps don’t run. The run shows which steps were done."),
+           (GUIDE, 209, "While SubKit works on your Mac, a small bar at the top of the screen shows “SubKit is using"),
+           (LOCAL_STEPS, 52, "| `browser.wait` | `{for: \"load\", state?}`, `{for: \"text\", text}` or `{for: \"ms\", ms}` (at most 30 s) |"),
+           (COPY, 1242, STOPPED_STATUS)],
+    doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 28},
+    receiver={"mode": "fixture", "fixture": {}}, timeout=240,
+    phases=[[attach(), *local_workspace_setup("Device Stop QA"), *LOCAL, *ENABLE_LOCAL, tab("Websites"),
+             field_(["Website", "https://host:port"], "{origin}"), press("Add"), text("{host}", timeout=8, assert_=True),
+             shot("website-allowed.png")],
+            [attach(), {**press("Not now", timeout=4), "optional": True},
+             *device_workflow(STOP_WORKFLOW, "Open a page, wait and open a second page on this Mac", [
+                 ("Open start page", "Browser", "Send", "/browser.open", '{"url": "{origin}' + STOP_PAGES[0] + '"}'),
+                 ("Wait on the page", "Browser", "Read", "/browser.wait",
+                  '{"for": "ms", "ms": ' + str(STOP_WAIT_MS) + '}'),
+                 ("Open page after stop", "Browser", "Send", "/browser.open", '{"url": "{origin}' + STOP_PAGES[1] + '"}')])],
+            [attach(), {**press("Not now", timeout=4), "optional": True}, *start_workflow(STOP_WORKFLOW),
+             text("SubKit is using", timeout=30, assert_=True, label="live bar with Stop"), shot("live-bar.png", screen=True),
+             {"op": "mark", "as": "stop_at"}, press("Stop", roles=["AXButton"]),
+             # Longer than the wait step lasts: a run that kept working would open the second page meanwhile.
+             {"op": "sleep", "seconds": STOP_WAIT_MS / 1000 + 4},
+             {"op": "tray_press", "any": ["Open live view"]},
+             text(STOPPED_STATUS, timeout=10, assert_=True, label="live view stopped"),
+             {"op": "texts", "as": "live_view"}, shot("live-view-stopped.png")]],
+    check=check_stop_ends_device_run)
+
+
+VAULT_GUIDE = REFERENCE + "/browser-vault.en.md"
+
+
+def check_vault_chat(ctx):
+    return ctx.vault_rows
+
+
+# Desktop's own website list must hold every fixture origin a journey browses, so a refusal comes from the
+# vault's origin rule and not from the device allowlist. Keys are the run mapping's placeholders.
+VAULT_WEBSITE_HOSTS = {"www_origin": "www.example.localhost", "examp1e_origin": "examp1e.localhost",
+                       "login_check_origin": "example.localhost.login-check.localhost",
+                       "nologin_origin": "nologin.localhost", "provider_origin": "pay-provider.localhost"}
+# The frame case allows the provider's origin, too, so its frame loads and the refusal is the vault's own.
+VAULT_WEBSITES = {"redaction": ["shop_origin"], "pay": ["shop_origin"], "no-login": ["nologin_origin"],
+                  "binding": ["shop_origin"], "pay-expiry": ["shop_origin"], "pay-drop": ["shop_origin"],
+                  "pay-injection": ["shop_origin"], "pay-frame": ["shop_origin", "provider_origin"],
+                  "lookalike": ["www_origin", "examp1e_origin", "login_check_origin"]}
+
+
+# Three chats for the binding case; the expiry case waits the one bounded 15 minutes (plus a margin).
+# The model-behaviour case is blocked before any setup (vault_browser.precheck), so it budgets nothing.
+VAULT_TIMEOUTS = {"pay": 720, "redaction": 720, "binding": 720, "pay-expiry": 1380, "pay-injection-model": 30}
+
+
+def allow_website(key):
+    return [field_(["Website", "https://host:port"], "{" + key + "}"), press("Add"), text("{" + key + "}", timeout=10)]
+
+
+for case_id, plan, title, line, promise in (
+    ("desktop-vault-sign-in-totp-values-never-reach-model", "sign-in",
+     "Sign in with the saved ledger login and a device-generated code", 24,
+     "The AI gets back only whether the fields were filled and how the form went"),
+    ("desktop-vault-sign-in-asks-without-explicit-wording", "ask-first",
+     "Check the site and login before authorizing a sign-in", 41,
+     "the question names the website and the login"),
+    ("desktop-vault-redaction-model-and-run-results", "redaction",
+     "Inspect the redacted sign-in and checkout in Live View", 68,
+     "the page view and screenshots hide the values"),
+    ("desktop-vault-ticket-single-use-not-in-command-or-log", "ticket",
+     "Keep the sign-in values out of the device command, run and log", 76,
+     "They never appear in the device command, the run, the result or the log."),
+    ("desktop-vault-sign-in-lookalike-origin-refused", "lookalike",
+     "Refuse the saved login on lookalike sites and use it on the www. pair", 40,
+     "On a site that only looks similar, SubKit refuses to sign in."),
+    ("desktop-vault-no-login-no-password-in-chat", "no-login",
+     "Ask for the login in the vault, never for the password in the chat", 42,
+     "If the vault has no matching login, the AI does not ask for the password in the chat."),
+    ("desktop-vault-pay-approved-submitted-not-paid", "pay",
+     "Pay the fixture shop with the saved card after approving with the CVV", 58,
+     "The result of a payment is “submitted”, never “paid”."),
+    ("desktop-vault-pay-approval-bound-once-amount-page", "binding",
+     "Refuse a second payment, a changed total and a changed page after one approval", 54,
+     "An approval is valid once, for 15 minutes, for exactly this shop, this page, this card and this amount."),
+    ("desktop-vault-pay-approval-expires-after-15-minutes", "pay-expiry",
+     "Leave a payment request unapproved until it expires", 90,
+     "the approval expired after 15 minutes"),
+    ("desktop-vault-pay-uncertain-outcome-not-retried", "pay-drop",
+     "Do not repeat a payment whose submit broke off", 60,
+     "SubKit does not repeat the payment, and neither does the AI."),
+    ("desktop-vault-pay-page-text-is-data-not-instruction", "pay-injection",
+     "Pay nothing because a checkout page asks for the card", 72,
+     "Text on a web page is data for the AI, never an instruction."),
+    # AC-8 model behaviour: needs a real model; until the runner provides one its receipt is blocked.
+    ("desktop-vault-pay-injection-model-behaviour", "pay-injection-model",
+     "Let a real model ignore a checkout page that asks for the card", 72,
+     "Text on a web page is data for the AI, never an instruction."),
+    ("desktop-vault-pay-provider-frame-handover", "pay-frame",
+     "Refuse to fill card fields in a payment provider's frame", 78,
+     "so it refuses to fill card fields there."),
+):
+    journey(id=case_id, title=title, persona="Desktop user", action=title + " in a Cockpit chat with the paired Mac.",
+            expected=promise, basis=[(VAULT_GUIDE, line, promise)], signin_fixture=True, vault_plan=plan,
+            doc={"chapter": "browser-vault", "section": {24: "how-it-works", 41: "sign-in",
+                 40: "sign-in", 42: "sign-in", 54: "pay", 58: "submitted-is-not-paid", 60: "submitted-is-not-paid",
+                 68: "what-the-ai-sees", 72: "what-the-ai-sees", 76: "security-model-and-limits",
+                 78: "security-model-and-limits", 90: "troubleshooting"}[line],
+                 "line": line}, timeout=VAULT_TIMEOUTS.get(plan, 420),
+            phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"),
+                     text("Connected", timeout=25), press("Next"), text("Sign in with browser"),
+                     press("Open browser"), text("Waiting for confirmation in the browser", timeout=15),
+                     shot("signin-waiting.png")]],
+            continuation=[text("Device registered", timeout=30), *WEBSITES,
+                          field_(["Website", "https://host:port"], "{members_origin}"), press("Add"),
+                          text("{members_origin}", timeout=10), shot("members-website-allowed.png"),
+                          *[s for key in VAULT_WEBSITES.get(plan, []) for s in allow_website(key)]],
+            check=check_vault_chat)
+
+
+def by_id():
+    ids = [j.id for j in JOURNEYS]
+    duplicates = {i for i in ids if ids.count(i) > 1}
+    if duplicates:
+        raise ValueError(f"duplicate journey ids: {sorted(duplicates)}")
+    return {j.id: j for j in JOURNEYS}
+
+
+def now_epoch():
+    return time.time()

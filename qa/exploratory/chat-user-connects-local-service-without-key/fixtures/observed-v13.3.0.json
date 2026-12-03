@@ -1,0 +1,98 @@
+{
+  "release": "v13.3.0",
+  "qa_commit": "c69b258468b92aa13642da807e5230c645c4e1aa",
+  "source": "Signed Linux Engine, isolated local workspace, MCP conversation and separate administrator readback",
+  "observed": {
+    "turn": {
+      "status": "completed",
+      "events": [
+        {
+          "type": "message"
+        },
+        {
+          "type": "tool_result"
+        },
+        {
+          "type": "message"
+        },
+        {
+          "type": "tool_result"
+        },
+        {
+          "type": "message"
+        },
+        {
+          "type": "message"
+        },
+        {
+          "type": "completed"
+        },
+        {
+          "type": "next_suggestion"
+        }
+      ],
+      "credentialForm": false
+    },
+    "address": "http://localhost:33267/mcp/none",
+    "saved": [
+      {
+        "driver": "mcp",
+        "base_url": "http://localhost:33267/mcp/none",
+        "auth_type": "none"
+      }
+    ],
+    "tools": [
+      "qa_local_echo"
+    ],
+    "received": [
+      {
+        "ts": "2026-11-27T16:30:42.455Z",
+        "kind": "mcp",
+        "local_address": "127.0.0.1",
+        "host": "localhost:33267",
+        "method": "POST",
+        "path": "/mcp/none",
+        "mode": "none",
+        "presented": "none",
+        "rpc": "initialize",
+        "status": 200
+      },
+      {
+        "ts": "2026-11-27T16:30:42.458Z",
+        "kind": "mcp",
+        "local_address": "127.0.0.1",
+        "host": "localhost:33267",
+        "method": "POST",
+        "path": "/mcp/none",
+        "mode": "none",
+        "presented": "none",
+        "rpc": "notifications/initialized",
+        "status": 202
+      },
+      {
+        "ts": "2026-11-27T16:30:42.460Z",
+        "kind": "mcp",
+        "local_address": "127.0.0.1",
+        "host": "localhost:33267",
+        "method": "POST",
+        "path": "/mcp/none",
+        "mode": "none",
+        "presented": "none",
+        "rpc": "tools/list",
+        "status": 200
+      },
+      {
+        "ts": "2026-11-27T16:30:42.461Z",
+        "kind": "mcp",
+        "local_address": "127.0.0.1",
+        "host": "localhost:33267",
+        "method": "GET",
+        "path": "/mcp/none",
+        "mode": "none",
+        "presented": "none",
+        "rpc": null,
+        "status": 405
+      }
+    ]
+  }
+}

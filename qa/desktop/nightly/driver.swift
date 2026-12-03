@@ -1,0 +1,827 @@
+// Generic native Accessibility driver for the nightly Desktop journeys.
+//
+// Usage: driver <pid> <script.json> <transcript.json> <evidence-dir>
+//        driver --self-test
+//
+// The script is a JSON array of steps. Each step is executed in order. The
+// first failing step stops the script. A step marked "assert": true is a
+// product assertion: its failure is a product observation, not a driver error.
+// Every other failing step is a navigation or mechanism failure. The
+// transcript records every step, its result, named captures and timings.
+// Helpers follow qa/desktop/connect-journeys.swift (AX tree walk, label
+// normalization, guarded window clicks, Vision OCR fallback).
+import AppKit
+import ApplicationServices
+import Foundation
+import Vision
+
+func normalized(_ text: String) -> String {
+  text.precomposedStringWithCanonicalMapping.lowercased().filter { $0.isLetter || $0.isNumber }
+}
+
+func matches(_ observed: String, _ wanted: [String], contains: Bool) -> Bool {
+  let value = normalized(observed)
+  guard !value.isEmpty else { return false }
+  return wanted.contains { label in
+    let needle = normalized(label)
+    return !needle.isEmpty && (contains ? value.contains(needle) : value == needle)
+  }
+}
+
+// The modal alert an older Desktop build shows once it has downloaded a newer release
+// (apps/desktop/src/shared/i18n.ts updates.ready.title / updates.later, English and German).
+let updateAlertTitles = ["Update ready", "Update bereit"]
+let updateAlertLater = ["Later", "Später"]
+
+func isUpdateReadyAlert(_ texts: [String]) -> Bool {
+  texts.contains { matches($0, updateAlertTitles, contains: false) }
+    && texts.contains { matches($0, updateAlertLater, contains: false) }
+}
+
+if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test" {
+  // Pure checks that run before any product launch.
+  precondition(matches("Server not reachable", ["server not reachable"], contains: false))
+  precondition(matches("Version 12.0.0 isn’t supported", ["isn’t supported"], contains: true))
+  precondition(!matches("Connected", ["Not connected"], contains: false))
+  precondition(!matches("", ["x"], contains: true))
+  precondition(matches("„QA“ entfernen?", ["qa entfernen"], contains: true))
+  precondition(isUpdateReadyAlert(["SubKit alert", "Update ready", "Later", "Restart now"]))
+  precondition(isUpdateReadyAlert(["Update bereit", "Jetzt neu starten", "Später"]))
+  precondition(!isUpdateReadyAlert(["Check for updates", "Later"]))
+  precondition(!isUpdateReadyAlert(["Update ready", "Restart now"]))
+  print("{\"status\":\"passed\",\"checks\":9}")
+  exit(0)
+}
+
+guard CommandLine.arguments.count == 5, let rawPID = Int32(CommandLine.arguments[1]), rawPID > 0 else {
+  FileHandle.standardError.write("usage: driver <pid> <script.json> <transcript.json> <evidence-dir>\n".data(using: .utf8)!)
+  exit(2)
+}
+let pid = pid_t(rawPID)
+let scriptURL = URL(fileURLWithPath: CommandLine.arguments[2])
+let transcriptURL = URL(fileURLWithPath: CommandLine.arguments[3])
+let evidence = URL(fileURLWithPath: CommandLine.arguments[4])
+let app = AXUIElementCreateApplication(pid)
+let started = Date()
+// Set by run.py for every journey except the update journeys: an older build than the newest
+// release shows a modal "Update ready" alert that would block every step. The driver presses
+// "Later" and records it as a harness action in the transcript (never as a product step).
+let dismissUpdateAlerts = ProcessInfo.processInfo.environment["QA_DISMISS_UPDATE_ALERT"] == "1"
+var harnessActions: [[String: Any]] = []
+var lastUpdateAlertCheck = Date.distantPast
+
+// MARK: AX primitives
+
+func attr(_ element: AXUIElement, _ name: String) -> AnyObject? {
+  var result: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success else { return nil }
+  return result
+}
+
+func role(_ element: AXUIElement) -> String { attr(element, kAXRoleAttribute as String) as? String ?? "" }
+
+func children(_ element: AXUIElement) -> [AXUIElement] {
+  attr(element, kAXChildrenAttribute as String) as? [AXUIElement] ?? []
+}
+
+func walk(_ root: AXUIElement, limit: Int = 2500, depth maxDepth: Int = 40) -> [AXUIElement] {
+  var queue: [(AXUIElement, Int)] = [(root, 0)]
+  var result: [AXUIElement] = []
+  var index = 0
+  while index < queue.count && result.count < limit {
+    let (element, depth) = queue[index]
+    index += 1
+    result.append(element)
+    if depth < maxDepth {
+      for child in children(element) { queue.append((child, depth + 1)) }
+    }
+  }
+  return result
+}
+
+func stringValue(_ element: AXUIElement) -> String? {
+  if let text = attr(element, kAXValueAttribute as String) as? String { return text }
+  return nil
+}
+
+func labels(_ element: AXUIElement) -> [String] {
+  var result = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, "AXPlaceholderValue"]
+    .compactMap { attr(element, $0 as String) as? String }
+  if let raw = attr(element, kAXTitleUIElementAttribute as String), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+    let linked = raw as! AXUIElement
+    result += [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute].compactMap { attr(linked, $0 as String) as? String }
+  }
+  return result.filter { !$0.isEmpty }
+}
+
+func visibleStrings(_ element: AXUIElement) -> [String] {
+  var result = labels(element)
+  if ["AXStaticText", "AXHeading", "AXTextField", "AXTextArea", "AXLink", "AXCell"].contains(role(element)),
+     let value = stringValue(element) { result.append(value) }
+  return result.filter { !$0.isEmpty }
+}
+
+func appWindows() -> [AXUIElement] { attr(app, kAXWindowsAttribute as String) as? [AXUIElement] ?? [] }
+
+func allElements() -> [AXUIElement] {
+  var result: [AXUIElement] = []
+  for window in appWindows() { result += walk(window) }
+  return result
+}
+
+func allTexts() -> [String] {
+  var seen = Set<String>()
+  var ordered: [String] = []
+  for element in allElements() {
+    for text in visibleStrings(element) where seen.insert(text).inserted { ordered.append(text) }
+  }
+  return ordered
+}
+
+func frame(_ element: AXUIElement) -> CGRect? {
+  guard let position = attr(element, kAXPositionAttribute as String), let size = attr(element, kAXSizeAttribute as String),
+        CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+  var point = CGPoint.zero
+  var extent = CGSize.zero
+  guard AXValueGetValue(position as! AXValue, .cgPoint, &point), AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
+  return CGRect(origin: point, size: extent)
+}
+
+func isEnabled(_ element: AXUIElement) -> Bool { attr(element, kAXEnabledAttribute as String) as? Bool ?? true }
+
+let pressRoles: Set<String> = ["AXButton", "AXRadioButton", "AXCheckBox", "AXMenuItem", "AXLink", "AXPopUpButton", "AXMenuButton", "AXTab", "AXSwitch", "AXToggle", "AXDisclosureTriangle"]
+let fieldRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
+let toggleRoles: Set<String> = ["AXCheckBox", "AXSwitch", "AXToggle", "AXButton", "AXRadioButton"]
+
+func find(_ wanted: [String], roles: Set<String>, contains: Bool = false, within: [AXUIElement]? = nil) -> [AXUIElement] {
+  // roles ["*"] matches any role by its labels or its own text (for example a listbox option).
+  (within ?? allElements()).filter { element in
+    if roles.contains("*") { return visibleStrings(element).contains { matches($0, wanted, contains: contains) } }
+    return roles.contains(role(element)) && labels(element).contains { matches($0, wanted, contains: contains) }
+  }
+}
+
+// MARK: windows, screenshots, OCR, events
+
+struct WindowInfo { let id: Int; let frame: CGRect }
+
+func pidWindows() -> [WindowInfo] {
+  let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+  return entries.compactMap { item in
+    guard item[kCGWindowOwnerPID as String] as? Int == Int(pid), item[kCGWindowLayer as String] as? Int == 0,
+          let bounds = item[kCGWindowBounds as String] as? NSDictionary,
+          let rect = CGRect(dictionaryRepresentation: bounds), rect.width > 150, rect.height > 100,
+          let id = item[kCGWindowNumber as String] as? Int else { return nil }
+    return WindowInfo(id: id, frame: rect)
+  }
+}
+
+func capture(_ name: String, screen: Bool = false) -> URL? {
+  let output = evidence.appendingPathComponent(name)
+  let process = Process()
+  process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+  if screen {
+    process.arguments = ["-x", output.path]
+  } else {
+    guard let window = pidWindows().first else { return nil }
+    process.arguments = ["-x", "-o", "-l", String(window.id), output.path]
+  }
+  do { try process.run() } catch { return nil }
+  process.waitUntilExit()
+  return process.terminationStatus == 0 ? output : nil
+}
+
+struct OCRHit { let text: String; let point: CGPoint }
+
+func ocr(screen: Bool = false) -> [OCRHit] {
+  if screen { return ocrRegion(nil) }
+  // A process can own several windows (for example a dialog next to the main window).
+  return pidWindows().flatMap { ocrRegion($0) }
+}
+
+func ocrRegion(_ window: WindowInfo?) -> [OCRHit] {
+  let name = ".ocr-\(UUID().uuidString).png"
+  let region = window?.frame ?? (NSScreen.screens.first.map { CGRect(origin: .zero, size: $0.frame.size) } ?? .zero)
+  let output = evidence.appendingPathComponent(name)
+  let process = Process()
+  process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+  process.arguments = window.map { ["-x", "-o", "-l", String($0.id), output.path] } ?? ["-x", output.path]
+  do { try process.run() } catch { return [] }
+  process.waitUntilExit()
+  guard process.terminationStatus == 0 else { return [] }
+  let url = output
+  defer { try? FileManager.default.removeItem(at: url) }
+  let request = VNRecognizeTextRequest()
+  request.recognitionLevel = .accurate
+  request.recognitionLanguages = ["en-US", "de-DE"]
+  do { try VNImageRequestHandler(url: url).perform([request]) } catch { return [] }
+  return (request.results ?? []).compactMap { hit in
+    guard let candidate = hit.topCandidates(1).first else { return nil }
+    let point = CGPoint(x: region.minX + region.width * hit.boundingBox.midX,
+                        y: region.minY + region.height * (1 - hit.boundingBox.midY))
+    return OCRHit(text: candidate.string, point: point)
+  }
+}
+
+func activate() -> Bool {
+  guard let running = NSRunningApplication(processIdentifier: pid) else { return false }
+  _ = running.activate(options: [])
+  for _ in 0..<20 {
+    if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { return true }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+  }
+  return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+}
+
+func clickAt(_ point: CGPoint) -> Bool {
+  guard CGPreflightPostEventAccess() else { return false }
+  for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+    guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left) else { return false }
+    event.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.05)
+  }
+  return true
+}
+
+let keyCodes: [String: CGKeyCode] = [
+  "a": 0, "c": 8, "v": 9, "w": 13, "q": 12, "h": 4, "comma": 43, "tab": 48, "space": 49, "return": 36,
+  "escape": 53, "delete": 51, "up": 126, "down": 125, "left": 123, "right": 124, "g": 5,
+]
+
+func key(_ name: String, modifiers: [String]) -> Bool {
+  guard let code = keyCodes[name] else { return false }
+  var flags: CGEventFlags = []
+  for modifier in modifiers {
+    switch modifier {
+    case "cmd": flags.insert(.maskCommand)
+    case "shift": flags.insert(.maskShift)
+    case "alt": flags.insert(.maskAlternate)
+    case "ctrl": flags.insert(.maskControl)
+    default: return false
+    }
+  }
+  let frontmost = activate()
+  for down in [true, false] {
+    guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else { return false }
+    event.flags = flags
+    if frontmost { event.post(tap: .cghidEventTap) } else { event.postToPid(pid) }
+    Thread.sleep(forTimeInterval: 0.04)
+  }
+  return true
+}
+
+func typeText(_ text: String) {
+  let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+  for scalarChunk in Array(text.utf16).chunked(16) {
+    var characters = scalarChunk
+    for down in [true, false] {
+      let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+      event?.keyboardSetUnicodeString(stringLength: characters.count, unicodeString: &characters)
+      if frontmost { event?.post(tap: .cghidEventTap) } else { event?.postToPid(pid) }
+    }
+    Thread.sleep(forTimeInterval: 0.03)
+  }
+}
+
+extension Array {
+  func chunked(_ size: Int) -> [[Element]] {
+    stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
+  }
+}
+
+func enableAccessibility() {
+  _ = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+  _ = AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+}
+
+func dismissUpdateAlertIfShown(force: Bool = false) {
+  guard dismissUpdateAlerts, force || Date().timeIntervalSince(lastUpdateAlertCheck) >= 1 else { return }
+  lastUpdateAlertCheck = Date()  // set first: press() may wait, and must not re-enter this check
+  for window in appWindows() {
+    let elements = walk(window, limit: 300, depth: 12)
+    guard isUpdateReadyAlert(elements.flatMap { visibleStrings($0) }) else { continue }
+    let method = find(updateAlertLater, roles: ["AXButton"], within: elements).first.flatMap { press($0) }
+    harnessActions.append(["action": "dismiss_update_ready_alert", "button": "Later", "method": method ?? "failed",
+                           "at": ISO8601DateFormatter().string(from: Date())])
+  }
+}
+
+func waitFor(_ seconds: Double, _ condition: () -> Bool) -> Bool {
+  let deadline = Date().addingTimeInterval(seconds)
+  repeat {
+    dismissUpdateAlertIfShown()
+    if condition() { return true }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+  } while Date() < deadline
+  return condition()
+}
+
+func press(_ element: AXUIElement) -> String? {
+  if AXUIElementPerformAction(element, kAXPressAction as CFString) == .success { return "ax" }
+  if let rect = frame(element), activate(), clickAt(CGPoint(x: rect.midX, y: rect.midY)) { return "click" }
+  return nil
+}
+
+// MARK: menu bar status item (tray)
+
+func extrasItems() -> [AXUIElement] {
+  guard let bar = attr(app, "AXExtrasMenuBar"), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+  return children(bar as! AXUIElement)
+}
+
+func openMenus() -> [AXUIElement] {
+  var menus: [AXUIElement] = []
+  for item in extrasItems() { menus += children(item).filter { role($0) == "AXMenu" } }
+  return menus
+}
+
+func menuItems() -> [AXUIElement] {
+  openMenus().flatMap { children($0) }.filter { role($0) == "AXMenuItem" }
+}
+
+func describeMenuItem(_ item: AXUIElement) -> [String: Any] {
+  let title = attr(item, kAXTitleAttribute as String) as? String ?? ""
+  let mark = attr(item, "AXMenuItemMarkChar") as? String ?? ""
+  return ["title": title, "enabled": isEnabled(item), "checked": !mark.isEmpty]
+}
+
+func openTray() -> Bool {
+  // Closed NSMenus can keep stale AX children, so always open through the status item.
+  closeTray()
+  guard let item = extrasItems().first else { return false }
+  _ = AXUIElementPerformAction(item, kAXPressAction as CFString)
+  return waitFor(4) { !menuItems().isEmpty }
+}
+
+func closeTray() {
+  for menu in openMenus() { _ = AXUIElementPerformAction(menu, kAXCancelAction as CFString) }
+  RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+}
+
+// MARK: step execution
+
+var captures: [String: Any] = [:]
+var steps: [[String: Any]] = []
+
+func list(_ step: [String: Any], _ key: String) -> [String] {
+  if let values = step[key] as? [String] { return values }
+  if let value = step[key] as? String { return [value] }
+  return []
+}
+
+func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
+  let op = step["op"] as? String ?? ""
+  let timeout = step["timeout"] as? Double ?? 8
+  let contains = step["contains"] as? Bool ?? true
+  let wanted = list(step, "any")
+  switch op {
+  case "attach":
+    var registered = NSRunningApplication(processIdentifier: pid)
+    _ = waitFor(timeout) {
+      registered = NSRunningApplication(processIdentifier: pid)
+      return registered != nil
+    }
+    guard registered != nil else { return (false, ["reason": "pid-not-registered"]) }
+    _ = AXUIElementSetMessagingTimeout(app, 1.0)
+    enableAccessibility()
+    let windowed = step["window"] as? Bool ?? true
+    let ready = !windowed || waitFor(timeout) { !appWindows().isEmpty && !pidWindows().isEmpty }
+    return (ready, ["trusted": AXIsProcessTrusted(), "frontmost": activate(), "windows": appWindows().count])
+  case "sleep":
+    RunLoop.current.run(until: Date().addingTimeInterval(step["seconds"] as? Double ?? 1))
+    return (true, [:])
+  case "activate":
+    return (activate(), [:])
+  case "wait_text", "assert_text":
+    let all = list(step, "all")
+    var source = "ax"
+    var found: [String] = []
+    var polls = 0
+    let ok = waitFor(timeout) {
+      // A window that opened after attach (for example after a dialog) may need web
+      // accessibility enabled again before its content shows up in the AX tree.
+      polls += 1
+      if polls % 10 == 0 { enableAccessibility() }
+      let texts = allTexts()
+      if !all.isEmpty {
+        let missing = all.filter { label in !texts.contains { matches($0, [label], contains: contains) } }
+        found = all.filter { !missing.contains($0) }
+        return missing.isEmpty
+      }
+      if let hit = texts.first(where: { matches($0, wanted, contains: contains) }) { found = [hit]; return true }
+      return false
+    } || ((step["ocr"] as? Bool ?? true) && {
+      let hits = ocr().map { $0.text }
+      source = "ocr"
+      if !all.isEmpty {
+        found = all.filter { label in hits.contains { matches($0, [label], contains: true) } }
+        return found.count == all.count
+      }
+      if let hit = hits.first(where: { matches($0, wanted, contains: true) }) { found = [hit]; return true }
+      return false
+    }())
+    var detail: [String: Any] = ["source": source, "found": found]
+    if !ok { detail["visible"] = Array(allTexts().prefix(80)) }
+    return (ok, detail)
+  case "absent_text":
+    RunLoop.current.run(until: Date().addingTimeInterval(step["settle"] as? Double ?? 1.5))
+    let texts = allTexts()
+    let present = texts.filter { matches($0, wanted, contains: contains) }
+    return (present.isEmpty, ["present": present])
+  case "press":
+    let roles = Set(list(step, "roles")).isEmpty ? pressRoles : Set(list(step, "roles"))
+    var targets: [AXUIElement] = []
+    var revealWith = step["reveal_with"] as? String
+    _ = waitFor(timeout) {
+      let elements = allElements()
+      targets = find(wanted, roles: roles, contains: step["contains"] as? Bool ?? false, within: elements)
+      if targets.isEmpty, let label = revealWith,
+         let button = find([label], roles: ["AXButton"], within: elements).first, isEnabled(button) {
+        revealWith = nil  // Toggle once, then wait for the destination to appear.
+        let method = press(button)
+        harnessActions.append(["action": "reveal_press_target", "button": label, "method": method ?? "failed",
+                               "at": ISO8601DateFormatter().string(from: Date())])
+      }
+      return !targets.isEmpty
+    }
+    let index = step["index"] as? Int ?? 0
+    if targets.count > index {
+      let target = targets[index]
+      // Controls can be briefly disabled while the app applies the previous step.
+      if !waitFor(timeout, { isEnabled(target) }) { return (false, ["reason": "disabled", "candidates": targets.count]) }
+      if step["click"] as? Bool == true, let rect = frame(target), activate(), clickAt(CGPoint(x: rect.midX, y: rect.midY)) {
+        // A real pointer click carries user activation (needed for clipboard writes).
+        return (true, ["method": "pointer-click", "candidates": targets.count])
+      }
+      if let method = press(target) { return (true, ["method": method, "candidates": targets.count]) }
+      return (false, ["reason": "press-failed"])
+    }
+    if step["ocr"] as? Bool ?? true, activate() {
+      let hits = ocr().filter { matches($0.text, wanted, contains: false) }
+      if hits.count == 1, clickAt(hits[0].point) { return (true, ["method": "ocr-click"]) }
+      return (false, ["reason": "not-found", "ocrHits": hits.count, "visible": Array(allTexts().prefix(80))])
+    }
+    return (false, ["reason": "not-found", "visible": Array(allTexts().prefix(80))])
+  case "set_field", "clear_field":
+    let text = op == "clear_field" ? "" : (step["text"] as? String ?? "")
+    var fields: [AXUIElement] = []
+    _ = waitFor(timeout) {
+      fields = find(wanted, roles: fieldRoles, contains: step["contains"] as? Bool ?? false)
+      if fields.isEmpty && step["only_field"] as? Bool == true {
+        fields = allElements().filter { fieldRoles.contains(role($0)) }
+        if fields.count != 1 { fields = [] }
+      }
+      return !fields.isEmpty
+    }
+    guard let input = fields.first else { return (false, ["reason": "field-not-found", "visible": Array(allTexts().prefix(60))]) }
+    _ = waitFor(timeout) { isEnabled(input) }
+    _ = activate()
+    if AXUIElementSetAttributeValue(input, kAXFocusedAttribute as CFString, kCFBooleanTrue) != .success,
+       let rect = frame(input) { _ = clickAt(CGPoint(x: rect.midX, y: rect.midY)) }
+    _ = waitFor(2) { attr(input, kAXFocusedAttribute as String) as? Bool == true }
+    let existing = stringValue(input) ?? ""
+    if !existing.isEmpty {
+      var range = CFRange(location: 0, length: (existing as NSString).length)
+      if let selection = AXValueCreate(.cfRange, &range) {
+        _ = AXUIElementSetAttributeValue(input, kAXSelectedTextRangeAttribute as CFString, selection)
+      }
+      _ = key("delete", modifiers: [])
+    }
+    if !text.isEmpty { typeText(text) }
+    var method = "typed"
+    var ok = waitFor(4) { (stringValue(input) ?? "") == text }
+    if !ok && !text.isEmpty {
+      // Typing did not land (for example a field that was enabled late): set the value through AX,
+      // which Chromium delivers as an input event.
+      method = "ax-value"
+      _ = AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, text as CFString)
+      ok = waitFor(3) { (stringValue(input) ?? "") == text }
+    }
+    return (ok, ["value": stringValue(input) ?? NSNull(), "previous": existing, "method": method,
+                 "enabled": isEnabled(input)])
+  case "read_field":
+    let fields = find(wanted, roles: fieldRoles, contains: step["contains"] as? Bool ?? false)
+    guard let input = fields.first else { return (false, ["reason": "field-not-found"]) }
+    let value = stringValue(input) ?? ""
+    if let name = step["as"] as? String { captures[name] = value }
+    return (true, ["value": value])
+  case "toggle", "read_toggle":
+    let roles = Set(list(step, "roles")).isEmpty ? toggleRoles : Set(list(step, "roles"))
+    var targets: [AXUIElement] = []
+    _ = waitFor(timeout) {
+      targets = find(wanted, roles: roles, contains: step["contains"] as? Bool ?? true).filter { attr($0, kAXValueAttribute as String) is NSNumber }
+      return !targets.isEmpty
+    }
+    guard let target = targets.first else { return (false, ["reason": "toggle-not-found", "visible": Array(allTexts().prefix(60))]) }
+    let before = (attr(target, kAXValueAttribute as String) as? NSNumber)?.intValue ?? -1
+    if let name = step["as"] as? String { captures[name] = before == 1 }
+    if op == "read_toggle" { return (true, ["value": before == 1]) }
+    let desired = step["state"] as? Bool ?? (before != 1)
+    if (before == 1) == desired { return (true, ["value": desired, "changed": false]) }
+    guard press(target) != nil else { return (false, ["reason": "press-failed"]) }
+    let ok = waitFor(4) { ((attr(target, kAXValueAttribute as String) as? NSNumber)?.intValue ?? -1) == (desired ? 1 : 0) }
+    return (ok, ["before": before == 1, "after": (attr(target, kAXValueAttribute as String) as? NSNumber)?.intValue ?? -1])
+  case "key":
+    return (key(step["key"] as? String ?? "", modifiers: list(step, "modifiers")), [:])
+  case "type":
+    _ = activate()
+    typeText(step["text"] as? String ?? "")
+    return (true, [:])
+  case "screenshot":
+    let name = step["name"] as? String ?? "capture.png"
+    let output = capture(name, screen: step["screen"] as? Bool ?? false)
+    return (output != nil || step["optional"] as? Bool == true, ["file": output?.lastPathComponent ?? NSNull()])
+  case "texts":
+    let texts = allTexts()
+    if let name = step["as"] as? String { captures[name] = texts }
+    return (true, ["count": texts.count])
+  case "ocr_texts":
+    let texts = ocr(screen: step["screen"] as? Bool ?? false).map { $0.text }
+    if let name = step["as"] as? String { captures[name] = texts }
+    return (true, ["count": texts.count])
+  case "tray_open":
+    let ok = openTray()
+    let items = menuItems().map(describeMenuItem)
+    if let name = step["as"] as? String { captures[name] = items }
+    return (ok, ["extras": extrasItems().count, "items": items])
+  case "tray_press":
+    guard openTray() else { return (false, ["reason": "tray-unavailable", "extras": extrasItems().count]) }
+    let item = menuItems().first { item in matches(attr(item, kAXTitleAttribute as String) as? String ?? "", wanted, contains: contains) }
+    guard let item else { closeTray(); return (false, ["reason": "item-not-found", "items": menuItems().map(describeMenuItem)]) }
+    let state = describeMenuItem(item)
+    guard state["enabled"] as? Bool == true else { closeTray(); return (false, ["reason": "disabled", "item": state]) }
+    let ok = AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+    return (ok, ["item": state])
+  case "tray_close":
+    closeTray()
+    return (true, [:])
+  case "payment_notices":
+    guard AXIsProcessTrusted(),
+          let center = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first else {
+      return (false, ["reason": "notification-center-unavailable"])
+    }
+    let centerApp = AXUIElementCreateApplication(center.processIdentifier)
+    // Keep only individual SubKit payment alerts. An unreadable center cannot establish a baseline.
+    func paymentNotices() -> [String]? {
+      guard let windows = attr(centerApp, kAXWindowsAttribute as String) as? [AXUIElement] else { return nil }
+      func alerts(_ node: AXUIElement, _ depth: Int) -> [String] {
+        guard depth < 15 else { return [] }
+        let nested = children(node).flatMap { alerts($0, depth + 1) }
+        if !nested.isEmpty { return nested }
+        let description = attr(node, kAXRoleDescriptionAttribute as String) as? String ?? ""
+        guard description.localizedCaseInsensitiveContains("notification"),
+              !description.localizedCaseInsensitiveContains("center") else { return [] }
+        let words = walk(node, limit: 60).flatMap(visibleStrings)
+        guard words.contains(where: { ["subkit", "subkitdesktop"].contains(normalized($0)) }),
+              words.contains(where: { normalized($0) == "approvepayment" }) else { return [] }
+        return [words.joined(separator: " ")]
+      }
+      return windows.flatMap { alerts($0, 0) }
+    }
+    var notices = paymentNotices()
+    if timeout > 0 && notices?.isEmpty == true {
+      _ = waitFor(timeout) { notices = paymentNotices(); return notices?.isEmpty == false }
+    }
+    guard let observed = notices else { return (false, ["reason": "unreadable-notifications"]) }
+    captures["notices"] = observed
+    return (true, ["count": observed.count])
+  case "copy_live_png":
+    // Copy the displayed image through its own context menu. A window screenshot has different bytes.
+    guard let image = find(wanted, roles: ["AXImage"], contains: false).first,
+          AXUIElementPerformAction(image, kAXShowMenuAction as CFString) == .success else {
+      return (false, ["reason": "image-menu-unavailable"])
+    }
+    let pasteboard = NSPasteboard.general
+    let before = pasteboard.changeCount
+    var copy: AXUIElement?
+    guard waitFor(timeout, {
+      copy = walk(app).first { role($0) == "AXMenuItem" && labels($0).contains("Copy Image") }
+      return copy != nil
+    }), let item = copy, AXUIElementPerformAction(item, kAXPressAction as CFString) == .success,
+       waitFor(timeout, { pasteboard.changeCount != before }) else {
+      return (false, ["reason": "copy-image-unavailable"])
+    }
+    let change = pasteboard.changeCount
+    defer { if pasteboard.changeCount == change { pasteboard.clearContents() } }
+    guard let bytes = pasteboard.data(forType: .png), bytes.count <= 16 * 1024 * 1024 else {
+      return (false, ["reason": "original-png-unavailable"])
+    }
+    do {
+      try bytes.write(to: evidence.appendingPathComponent("live.png"), options: .withoutOverwriting)
+      return (true, ["source": "live-view-image"])
+    } catch {
+      return (false, ["reason": "private-capture-unavailable"])
+    }
+  case "clipboard_clear":
+    NSPasteboard.general.clearContents()
+    return (true, ["changeCount": NSPasteboard.general.changeCount])
+  case "clipboard_read":
+    var text = ""
+    _ = waitFor(timeout) {
+      text = NSPasteboard.general.string(forType: .string) ?? ""
+      return !text.isEmpty
+    }
+    if let name = step["as"] as? String { captures[name] = text }
+    return (!text.isEmpty || step["allow_empty"] as? Bool == true, ["length": text.count])
+  case "window_count":
+    let count = pidWindows().count
+    if let name = step["as"] as? String { captures[name] = count }
+    if let expected = step["equals"] as? Int { return (count == expected, ["count": count]) }
+    return (true, ["count": count])
+  case "wait_windows":
+    let expected = step["equals"] as? Int ?? 1
+    let ok = waitFor(timeout) { pidWindows().count == expected }
+    return (ok, ["count": pidWindows().count])
+  case "close_window":
+    let buttons = appWindows().compactMap { attr($0, kAXCloseButtonAttribute as String) }
+      .filter { CFGetTypeID($0) == AXUIElementGetTypeID() }.map { $0 as! AXUIElement }
+    guard let button = buttons.first else { return (key("w", modifiers: ["cmd"]), ["method": "cmd-w"]) }
+    return (AXUIElementPerformAction(button, kAXPressAction as CFString) == .success, ["method": "ax-close"])
+  case "choose_path":
+    // Drive the native open panel without guessing: open "Go to folder", set the
+    // full path through AX and confirm only after verifying what the panel holds:
+    // mode "folder" (default) -> the panel shows that folder as its current folder;
+    // mode "file" -> the named item is the panel's selection.
+    let confirmLabels = list(step, "confirm")
+    let target = URL(fileURLWithPath: step["path"] as? String ?? "")
+    let parent = target.deletingLastPathComponent().path
+    let name = target.lastPathComponent
+    var info: [String: Any] = ["parent": parent, "name": name]
+    guard waitFor(timeout, { !find(confirmLabels, roles: ["AXButton"]).isEmpty }) else {
+      return (false, ["reason": "panel-not-found", "visible": Array(allTexts().prefix(60))])
+    }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+    var goField: AXUIElement? = nil
+    let systemWide = AXUIElementCreateSystemWide()
+    func focusedField() -> AXUIElement? {
+      for source in [systemWide, app] {
+        if let raw = attr(source, kAXFocusedUIElementAttribute as String), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+          let element = raw as! AXUIElement
+          if fieldRoles.contains(role(element)) { return element }
+        }
+      }
+      return nil
+    }
+    // The panel's own file list or search field may hold focus first; remember it to detect the Go to field.
+    let before = focusedField()
+    for trigger in [("g", ["cmd", "shift"]), ("g", ["cmd", "shift"])] where goField == nil {
+      _ = activate()
+      _ = key(trigger.0, modifiers: trigger.1)
+      _ = waitFor(3) {
+        if let field = focusedField(), before == nil || !CFEqual(field, before!) { goField = field }
+        return goField != nil
+      }
+    }
+    if goField == nil {
+      // "/" opens the same Go to field in macOS open panels.
+      typeText("/")
+      _ = waitFor(3) {
+        if let field = focusedField() { goField = field }
+        return goField != nil
+      }
+      if goField != nil { info["trigger"] = "slash" }
+    }
+    if goField == nil {
+      info["panel"] = allElements().filter { !["AXWebArea", "AXGroup", "AXStaticText"].contains(role($0)) }
+        .prefix(60).map { "\(role($0)) \(labels($0).first ?? "") \((attr($0, kAXIdentifierAttribute as String) as? String) ?? "")" }
+    }
+    guard let goField else { return (false, info.merging(["reason": "go-to-sheet-not-found"]) { $1 }) }
+    let fullPath = target.path
+    let mode = step["mode"] as? String ?? "folder"
+    _ = AXUIElementSetAttributeValue(goField, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    if AXUIElementSetAttributeValue(goField, kAXValueAttribute as CFString, fullPath as CFString) != .success
+        || stringValue(goField) != fullPath {
+      _ = key("a", modifiers: ["cmd"])
+      typeText(fullPath)
+    }
+    info["goValue"] = stringValue(goField) ?? NSNull()
+    _ = key("return", modifiers: [])
+    RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+    let short = name.replacingOccurrences(of: ".app", with: "")
+    func panelRoots() -> [AXUIElement] {
+      var roots: [AXUIElement] = []
+      for window in appWindows() {
+        roots += children(window).filter { role($0) == "AXSheet" }
+        if (attr(window, kAXSubroleAttribute as String) as? String) == "AXDialog" { roots.append(window) }
+      }
+      return roots
+    }
+    func panelElements() -> [AXUIElement] { panelRoots().flatMap { walk($0, limit: 5000, depth: 40) } }
+    func currentFolderShown() -> Bool {
+      panelElements().contains { element in
+        role(element) == "AXPopUpButton" && ([stringValue(element)] + labels(element).map { Optional($0) })
+          .compactMap { $0 }.contains(name)
+      }
+    }
+    func selectedNames() -> [String] {
+      panelElements().filter { (attr($0, kAXSelectedAttribute as String) as? Bool) == true }
+        .flatMap { walk($0, limit: 20, depth: 4).flatMap(visibleStrings) }
+    }
+    var verified = false
+    if mode == "folder" {
+      verified = waitFor(5) { currentFolderShown() }
+      info["verification"] = verified ? "current-folder-popup" : "none"
+    } else {
+      verified = waitFor(5) { selectedNames().contains { $0 == name || $0 == short } }
+      info["verification"] = verified ? "selected-item" : "none"
+    }
+    info["selected"] = Array(selectedNames().prefix(8))
+    info["popups"] = panelElements().filter { role($0) == "AXPopUpButton" }.prefix(4).map { stringValue($0) ?? labels($0).first ?? "" }
+    guard verified else {
+      // Never confirm an unverified panel state: it would return a different folder or file.
+      _ = capture("picker-unverified.png")
+      return (false, info.merging(["reason": "selection-not-verified"]) { $1 })
+    }
+    _ = capture("picker-before-confirm.png")
+    guard let confirm = find(confirmLabels, roles: ["AXButton"]).first(where: isEnabled) else {
+      return (false, info.merging(["reason": "confirm-disabled"]) { $1 })
+    }
+    info["confirmed"] = press(confirm) ?? NSNull()
+    return (true, info)
+  case "matching_processes":
+    guard let command = step["command"] as? String, let name = step["as"] as? String else {
+      return (false, ["reason": "missing process command or capture name"])
+    }
+    let ps = Process()
+    ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+    ps.arguments = ["-axww", "-o", "pid=", "-o", "command="]
+    let pipe = Pipe()
+    ps.standardOutput = pipe
+    do { try ps.run() } catch { return (false, ["reason": "could not read process list"]) }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    ps.waitUntilExit()
+    guard ps.terminationStatus == 0, let output = String(data: data, encoding: .utf8) else {
+      return (false, ["reason": "process list unavailable"])
+    }
+    let pids: [Int] = output.split(separator: "\n").compactMap { row in
+      let fields = row.trimmingCharacters(in: .whitespaces).split(maxSplits: 1, whereSeparator: { $0.isWhitespace })
+      guard fields.count == 2, fields[1] == command else { return nil }
+      return Int(fields[0])
+    }
+    captures[name] = pids
+    return (true, ["pids": pids])
+  case "mark":
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    let stamp = formatter.string(from: Date())
+    if let name = step["as"] as? String { captures[name] = stamp }
+    return (true, ["at": stamp])
+  case "probe_alive":
+    let alive = !(NSRunningApplication(processIdentifier: pid)?.isTerminated ?? true) && kill(pid, 0) == 0
+    captures["alive"] = alive
+    return (alive, ["alive": alive])
+  case "probe_text":
+    let found = waitFor(timeout) { allTexts().contains { matches($0, wanted, contains: contains) } }
+    if let name = step["as"] as? String { captures[name] = found }
+    return (true, ["found": found])
+  case "wait_exit":
+    let ok = waitFor(timeout) { NSRunningApplication(processIdentifier: pid)?.isTerminated ?? true }
+    return (ok, ["terminated": ok])
+  default:
+    return (false, ["reason": "unknown-op", "op": op])
+  }
+}
+
+func writeTranscript(_ status: String, failed: [String: Any]?) {
+  var payload: [String: Any] = [
+    "schema_version": 1, "pid": Int(pid), "status": status, "steps": steps, "captures": captures,
+    "started": ISO8601DateFormatter().string(from: started), "finished": ISO8601DateFormatter().string(from: Date()),
+    "accessibility_trusted": AXIsProcessTrusted(),
+  ]
+  if let failed { payload["failed_step"] = failed }
+  if !harnessActions.isEmpty { payload["harness_actions"] = harnessActions }
+  let data = try! JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
+  try! data.write(to: transcriptURL)
+}
+
+guard AXIsProcessTrusted() else {
+  writeTranscript("blocked", failed: ["reason": "accessibility-untrusted"])
+  exit(0)
+}
+guard let data = try? Data(contentsOf: scriptURL),
+      let script = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+  writeTranscript("harness_error", failed: ["reason": "invalid-script"])
+  exit(3)
+}
+var outcome = "completed"
+var failedStep: [String: Any]? = nil
+for (index, step) in script.enumerated() {
+  if index > 0 { dismissUpdateAlertIfShown(force: true) }  // step 0 attaches to the process
+  let begin = Date()
+  let (ok, detail) = execute(step)
+  var row: [String: Any] = ["index": index, "op": step["op"] as? String ?? "", "ok": ok, "detail": detail,
+                            "assert": step["assert"] as? Bool ?? false,
+                            "seconds": (Date().timeIntervalSince(begin) * 100).rounded() / 100]
+  if let label = step["label"] as? String { row["label"] = label }
+  steps.append(row)
+  writeTranscript("running", failed: nil)
+  if !ok && !(step["optional"] as? Bool ?? false) {
+    outcome = (step["assert"] as? Bool ?? false) ? "assertion_failed" : "step_failed"
+    failedStep = row
+    // Accessibility dump of what the driver saw at the failing step (harness-vs-product diagnosis).
+    failedStep?["ax_texts"] = Array(allTexts().prefix(200))
+    _ = capture("failure-\(index).png")
+    break
+  }
+}
+writeTranscript(outcome, failed: failedStep)

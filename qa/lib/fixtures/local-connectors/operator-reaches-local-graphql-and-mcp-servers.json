@@ -1,0 +1,231 @@
+{
+  "at": "2026-11-27T15:32:57.122Z",
+  "graphql": {
+    "marker": "3fec7b11-356",
+    "connector_id": "46066102-6143-4632-9498-9f62a039ea83",
+    "auth_type": "none",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 13,
+        "status": 200
+      }
+    },
+    "call": {
+      "status": 200,
+      "body": {
+        "status": 200,
+        "headers": {
+          "connection": "close",
+          "content-type": "application/json",
+          "date": "Fri, 27 Nov 2026 15:32:57 GMT",
+          "transfer-encoding": "chunked"
+        },
+        "body": {
+          "data": {
+            "__typename": "Query",
+            "qa": {
+              "service": "::1",
+              "query": "query QaLocal { qa { service } } # 3fec7b11-356"
+            }
+          }
+        },
+        "latency_ms": 4,
+        "truncated": false,
+        "body_byte_count": 112,
+        "health": "ok",
+        "metadata": {
+          "connector_id": "46066102-6143-4632-9498-9f62a039ea83",
+          "connector_slug": "qa-local-gql-3fec7b11-356",
+          "driver": "graphql",
+          "environment": "dev",
+          "method": "POST",
+          "path": "/qa/3fec7b11-356/graphql",
+          "url_host": "[::1]"
+        }
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:32:57.195Z",
+        "listen": "::1",
+        "method": "POST",
+        "path": "/qa/3fec7b11-356/graphql",
+        "host_header": "[::1]:33655",
+        "authorization": "absent",
+        "body": {
+          "query": "{ __typename }",
+          "variables": {}
+        }
+      },
+      {
+        "at": "2026-11-27T15:32:57.221Z",
+        "listen": "::1",
+        "method": "POST",
+        "path": "/qa/3fec7b11-356/graphql",
+        "host_header": "[::1]:33655",
+        "authorization": "absent",
+        "body": {
+          "query": "query QaLocal { qa { service } } # 3fec7b11-356",
+          "variables": {}
+        }
+      }
+    ]
+  },
+  "mcp": {
+    "marker": "972f18f8-2d4",
+    "connector_id": "7395bc19-596b-4abe-ab33-3a27a721db92",
+    "auth_type": "none",
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 54,
+        "detail": "handshake ok — 1 tool(s)"
+      }
+    },
+    "inspect": {
+      "status": 200,
+      "body": {
+        "tools": [
+          {
+            "name": "qa_local_echo",
+            "description": "Echoes a text back (QA fixture).",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            },
+            "boundary_descriptor": {
+              "input_schema_digest": "e3dce8d1afb8d03604af3bc6729219a5cd7df05558807b6e44e391d56fdf75d9",
+              "annotations": {}
+            }
+          }
+        ],
+        "server_version": {
+          "name": "qa-local-mcp",
+          "version": "1.0.0"
+        }
+      }
+    },
+    "hits": [
+      {
+        "at": "2026-11-27T15:32:57.288Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": {
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "subkit-mcp-client",
+              "version": "1"
+            }
+          },
+          "jsonrpc": "2.0",
+          "id": 0
+        }
+      },
+      {
+        "at": "2026-11-27T15:32:57.297Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": {
+          "method": "notifications/initialized",
+          "jsonrpc": "2.0"
+        }
+      },
+      {
+        "at": "2026-11-27T15:32:57.302Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": {
+          "method": "tools/list",
+          "jsonrpc": "2.0",
+          "id": 1
+        }
+      },
+      {
+        "at": "2026-11-27T15:32:57.303Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": null
+      },
+      {
+        "at": "2026-11-27T15:32:57.335Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": {
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "subkit-mcp-client",
+              "version": "1"
+            }
+          },
+          "jsonrpc": "2.0",
+          "id": 0
+        }
+      },
+      {
+        "at": "2026-11-27T15:32:57.337Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": {
+          "method": "notifications/initialized",
+          "jsonrpc": "2.0"
+        }
+      },
+      {
+        "at": "2026-11-27T15:32:57.339Z",
+        "listen": "127.0.0.1",
+        "method": "GET",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": null
+      },
+      {
+        "at": "2026-11-27T15:32:57.340Z",
+        "listen": "127.0.0.1",
+        "method": "POST",
+        "path": "/qa/972f18f8-2d4/mcp",
+        "host_header": "localhost:32947",
+        "authorization": "absent",
+        "body": {
+          "method": "tools/list",
+          "jsonrpc": "2.0",
+          "id": 1
+        }
+      }
+    ]
+  }
+}

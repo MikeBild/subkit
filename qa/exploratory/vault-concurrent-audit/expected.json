@@ -1,0 +1,6 @@
+{
+  "document": "apps/engine/src/http/reference/reference-vault.en.md:76,82",
+  "release_commit": "f42b9ea4e25ea0922a51940aac8b40a023ce3231",
+  "expected": "Each successful replacement raises the version. With two successful replacements of a fresh version-1 item, the reopened item is version 3 and the two recorded rotations reflect versions 2 and 3. Each rotation remains attributable to the administrator who performed it.",
+  "execution_id": "not applicable because these are synchronous Vault and audit operations"
+}

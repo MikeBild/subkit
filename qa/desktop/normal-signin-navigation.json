@@ -1,0 +1,15 @@
+{
+  "welcome": ["Get started", "Loslegen"],
+  "connectFieldIDs": ["server-url", "connect-address"],
+  "connectField": ["Server address", "Serveradresse"],
+  "check": ["Check connection", "Verbindung prüfen"],
+  "next": ["Next", "Weiter"],
+  "signInPanel": ["Sign in with browser", "Anmelden im Browser"],
+  "openBrowser": ["Open browser", "Browser öffnen"],
+  "browserWaiting": ["Waiting for confirmation in the browser…", "Warte auf Bestätigung im Browser …"],
+  "oidcChooser": ["Sign in with QA identity provider", "Mit QA identity provider anmelden", "Sign in with work account", "Mit Firmenkonto anmelden"],
+  "oidcIssuer": ["Continue as fixture user"],
+  "oidcConfirmation": ["Sign in", "Anmelden"],
+  "oidcConfirmationHeading": ["Sign in to SubKit Desktop", "Bei SubKit Desktop anmelden"],
+  "back": ["Back", "Zurück"]
+}

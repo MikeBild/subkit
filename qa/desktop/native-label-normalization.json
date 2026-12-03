@@ -1,0 +1,12 @@
+[
+  {"observed":"• Only on this Mac","expected":"Only on this Mac","matches":true},
+  {"observed":"Welcome to SubKit Desktop","expected":"Welcome to SubKit Desktop","matches":true},
+  {"observed":"Get started","expected":"Get started","matches":true},
+  {"observed":"USE AN INVITATION LINK","expected":"Use an invitation link","matches":true},
+  {"observed":" Use an invitation\nlink ","expected":"Use an invitation link","matches":true},
+  {"observed":"Verbindung prüfen","expected":"Verbindung prüfen","matches":true},
+  {"observed":"Use an invitation link","expected":"Open invitation","matches":false},
+  {"observed":"Get started","expected":"Get started now","matches":false},
+  {"observed":"Create a new workspace","expected":"Get started","matches":false},
+  {"observed":"Check connection","expected":"Server address","matches":false}
+]

@@ -1,0 +1,30 @@
+services:
+  postgres:
+    ports: !reset []
+    environment: &offline
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+  object-store:
+    environment: *offline
+  object-store-init:
+    environment: *offline
+  engine:
+    ports: !reset []
+    environment: *offline
+    dns: [127.0.0.1]
+  browser-gateway:
+    image: sha256:4677ee3259e00d74a85f44a4a28df09f4d2b912812a97f8183cc33b746c817e6
+    command: ["bun", "/fixture/gateway.mjs"]
+    volumes:
+      - ${QA_GATEWAY_SCRIPT:?}:/fixture/gateway.mjs:ro
+    ports:
+      - "127.0.0.1:${SUBKIT_HOST_PORT:?}:9080"
+    networks: [default, browser]
+networks:
+  default:
+    internal: true
+  browser: {}

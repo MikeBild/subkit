@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "status": "planned_not_counted",
+  "release": {
+    "tag": "v12.1.6",
+    "commit": "f42b9ea4e25ea0922a51940aac8b40a023ce3231"
+  },
+  "purpose": "Native macOS acceptance candidates. Execute only through the consolidated signed-DMG native batch; no entry is a coverage credit before a real native receipt.",
+  "dedup_boundary": "Excludes existing AX preferences persistence and connect/onboarding validation cases; does not assert unsupported UI controls.",
+  "specs": [
+    {
+      "id": "desktop-menu-bar-opens-foreground-window",
+      "persona": "Returning macOS operator",
+      "native_prerequisites": [
+        "signed v12.1.6 macOS DMG verified",
+        "fresh macOS user-data directory",
+        "Accessibility permission explicitly observed",
+        "no debug switch or remote-debug flag"
+      ],
+      "setup_login": "Fresh signed app launch with a visible menu-bar/tray status item",
+      "supported_action": "Activate the supported menu-bar/tray entry and foreground the main window",
+      "counterexample": "Click the same entry while window is already foreground",
+      "expected_persisted_result": "Exactly one application window is focused; repeated activation does not create another profile/window",
+      "evidence_requirements": [
+        "AX tree before/after",
+        "native screenshot",
+        "PID/window-count diagnostic"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/desktop/src/main/index.ts",
+        "section": "Packaged Electron desktop lifecycle"
+      }
+    },
+    {
+      "id": "desktop-menu-bar-recover-after-main-window-close",
+      "persona": "Returning macOS operator",
+      "native_prerequisites": [
+        "signed v12.1.6 macOS DMG verified",
+        "fresh macOS user-data directory",
+        "Accessibility permission explicitly observed",
+        "no debug switch or remote-debug flag"
+      ],
+      "setup_login": "Signed app started, initial window observed",
+      "supported_action": "Close only the main window via normal macOS close control, then invoke supported menu-bar/tray entry",
+      "counterexample": "Quit application fully then invoke stale control",
+      "expected_persisted_result": "While process remains running a foreground window reopens with same profile; after full quit no false success is reported",
+      "evidence_requirements": [
+        "AX window sequence",
+        "process/PID diagnostic",
+        "screenshots of closed/reopened states"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/desktop/src/main/index.ts",
+        "section": "Packaged Electron desktop lifecycle"
+      }
+    },
+    {
+      "id": "desktop-keyboard-navigation-retains-focused-setting",
+      "persona": "Keyboard-only macOS operator",
+      "native_prerequisites": [
+        "signed v12.1.6 macOS DMG verified",
+        "fresh macOS user-data directory",
+        "Accessibility permission explicitly observed",
+        "no debug switch or remote-debug flag"
+      ],
+      "setup_login": "Fresh profile after documented first-run completion; supported settings screen visible",
+      "supported_action": "Use Tab/Shift-Tab and Space/Return to change one documented preference and save",
+      "counterexample": "Attempt submit while focus is on a non-action control",
+      "expected_persisted_result": "Saved setting is reflected after focus traversal and reopening; no unrelated control changes",
+      "evidence_requirements": [
+        "AX focused-element trace",
+        "pre/post preference evidence",
+        "reopen screenshot"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/desktop/src/main/index.ts",
+        "section": "Packaged Electron desktop lifecycle"
+      }
+    },
+    {
+      "id": "desktop-native-language-change-keeps-menu-accessibility",
+      "persona": "Localized macOS operator",
+      "native_prerequisites": [
+        "signed v12.1.6 macOS DMG verified",
+        "fresh macOS user-data directory",
+        "Accessibility permission explicitly observed",
+        "no debug switch or remote-debug flag"
+      ],
+      "setup_login": "Fresh signed app and supported language preference",
+      "supported_action": "Change language through documented visible setting, reopen app and navigate menu/tray using localized accessible labels",
+      "counterexample": "Use stale prior-language label as control",
+      "expected_persisted_result": "New locale persists and current localized label is discoverable; prior label is not reported as a successful interaction",
+      "evidence_requirements": [
+        "localized AX snapshot",
+        "before/after screenshots",
+        "settings persistence artifact"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/desktop/src/main/index.ts",
+        "section": "Packaged Electron desktop lifecycle"
+      }
+    },
+    {
+      "id": "desktop-relaunch-restores-safe-window-state",
+      "persona": "Returning macOS operator",
+      "native_prerequisites": [
+        "signed v12.1.6 macOS DMG verified",
+        "fresh macOS user-data directory",
+        "Accessibility permission explicitly observed",
+        "no debug switch or remote-debug flag"
+      ],
+      "setup_login": "Signed app launched with ordinary non-secret window state",
+      "supported_action": "Quit normally and relaunch through Finder/open command",
+      "counterexample": "Force-kill control run",
+      "expected_persisted_result": "Normal relaunch restores supported safe state without duplicate windows; forced-kill outcome is recorded separately, not conflated",
+      "evidence_requirements": [
+        "launch/quit timestamps",
+        "PID and AX window count",
+        "two state screenshots"
+      ],
+      "release_contract": {
+        "url": "https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/desktop/src/main/index.ts",
+        "section": "Packaged Electron desktop lifecycle"
+      }
+    }
+  ],
+  "harness_controls": [
+    {
+      "id": "desktop-accessibility-denied-is-inconclusive-not-pass",
+      "counts_as_journey": false,
+      "precondition": "The QA driver runs without macOS Accessibility permission.",
+      "expected": "Record the unavailable permission and mark dependent UI observations blocked or inconclusive.",
+      "evidence_requirements": [
+        "permission-state diagnostic",
+        "structured JSON case result",
+        "no fabricated screenshot claim"
+      ]
+    }
+  ]
+}

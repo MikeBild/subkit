@@ -1,0 +1,16 @@
+# mcp-find-connector-combines-environment-and-category
+
+MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
+
+**Goal:** Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category.  
+**Who:** Integration operator  
+**Given:** Synthetic local workspace with two independent member identities.  
+**When:** Use MCP and independently reopen the integration through Engine HTTP.  
+**Read back through:** MCP  
+**Status:** spec only, waiting for a harness
+
+**Then (acceptance criteria):**
+
+1. Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category.
+
+Harness: [`qa/exploratory/mcp-connector-ranking/journey.mjs`](../../../qa/exploratory/mcp-connector-ranking/journey.mjs)

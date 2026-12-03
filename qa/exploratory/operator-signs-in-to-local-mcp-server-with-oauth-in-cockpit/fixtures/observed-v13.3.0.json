@@ -1,0 +1,89 @@
+{
+  "source": "real run on the pinned release v13.3.0 (signed engine_linux_x64), factory job QA-11, 2026-11-27T16:05:06.597Z, qa commit e4f1cf66",
+  "observed": {
+    "port": 42685,
+    "cells": [
+      {
+        "cell": {
+          "host": "localhost",
+          "signIn": "oauth"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "signed_in": {
+          "start": 502,
+          "back_in_cockpit": false,
+          "authorize": 0,
+          "code_exchanged": 0
+        },
+        "test": null,
+        "readback": null,
+        "tools": null,
+        "received": null,
+        "renewed": null,
+        "sign_in_refusal": {
+          "code": "mcp_authorization_failed",
+          "message": "could not begin authorization — the external MCP server's authorization-server discovery or dynamic client registration failed",
+          "shown": [
+            "The MCP server refused the sign-in.\n\nNothing was changed.\n\nTry again\nClose\nTechnical detail",
+            "The server's tools could not be read.Nothing was changed."
+          ]
+        }
+      },
+      {
+        "cell": {
+          "host": "127.0.0.2",
+          "signIn": "oauth"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "signed_in": {
+          "start": 502,
+          "back_in_cockpit": false,
+          "authorize": 0,
+          "code_exchanged": 0
+        },
+        "test": null,
+        "readback": null,
+        "tools": null,
+        "received": null,
+        "renewed": null,
+        "sign_in_refusal": {
+          "code": "mcp_authorization_failed",
+          "message": "could not begin authorization — the external MCP server's authorization-server discovery or dynamic client registration failed",
+          "shown": [
+            "The MCP server refused the sign-in.\n\nNothing was changed.\n\nTry again\nClose\nTechnical detail",
+            "The server's tools could not be read.Nothing was changed."
+          ]
+        }
+      },
+      {
+        "cell": {
+          "host": "[::1]",
+          "signIn": "oauth"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "signed_in": {
+          "start": 502,
+          "back_in_cockpit": false,
+          "authorize": 0,
+          "code_exchanged": 0
+        },
+        "test": null,
+        "readback": null,
+        "tools": null,
+        "received": null,
+        "renewed": null,
+        "sign_in_refusal": {
+          "code": "mcp_authorization_failed",
+          "message": "could not begin authorization — the external MCP server's authorization-server discovery or dynamic client registration failed",
+          "shown": [
+            "The MCP server refused the sign-in.\n\nNothing was changed.\n\nTry again\nClose\nTechnical detail",
+            "The server's tools could not be read.Nothing was changed."
+          ]
+        }
+      }
+    ]
+  }
+}

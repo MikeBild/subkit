@@ -1,0 +1,52 @@
+# Business data journeys
+
+The QA-owned end-user goals exercise the released JavaScript transform sandbox with synthetic, disposable data. Each creates a draft, approves its exact version in a signed-in Cockpit session, runs the saved workflow, then reads the persisted execution and step output by ID. No network, filesystem, external credential, or production data is used.
+
+The original six regression goals map to the v12.1.6 [Sandbox data tools reference](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/engine/src/http/reference/sandbox-data-tools.en.md):
+
+- invoice payment reconciliation — `sk.money`
+- quoted multiline partner roster — `sk.csv`
+- Berlin DST booking cutoff — `sk.date`
+- inventory reconciliation by SKU — `sk.diff.records`
+- supplier XML mixed content — `sk.xml`
+- localized weekly report — `sk.template`
+
+## Additional business goals
+
+The new cases use the same release, approval path and artifact schema. A short-lived read-only member independently opens the persisted results. The regional handoff uses a second read-only member and a second execution ID for its other recipient. The two regional views are one goal and share one source instant.
+
+| Goal | Independent acceptance |
+| --- | --- |
+| Line-item VAT posting | Read the synthetic register entry at its saved execution and step IDs. Its three line amounts, declared half-up rounding, net, VAT and gross totals must match the expected decimal strings. The register is the stored workflow output; this suite does not contact an accounting system. |
+| Supplier order rejection and recovery | A required quantity missing from the order produces a public failed step with schema error and no published result. A corrected resubmission to the same approved workflow version receives a new execution ID and a recorded acceptance. |
+| Spreadsheet report consumer | Read the actual generated CSV as a separate member. Python's independent strict CSV parser verifies caller-selected column order, two rows, embedded quotes and newline, comma and Unicode preservation, and formula neutralization for both cells. No Excel application is run. |
+| Duplicate inventory rejection | A duplicate SKU produces a public failed step and no partial result. A corrected distinct-key snapshot publishes the expected reconciliation in a separate execution. The original success-only inventory case remains a regression check. |
+| Supplier tracking handoff | Independently parse the persisted URL and compare ordered repeated keys and decoded Unicode values. The reserved fixture destination is not requested. |
+| Contract renewal | Reopen the persisted date-only result and verify February 29 and the explicit date type without treating it as a timestamp. |
+| HTML notification preview | Read the persisted HTML as a separate member and render it in a fresh Chromium context. Text remains literal and no element from the customer value appears. No message is delivered. |
+| Regional handoff | Open two distinct persisted execution outputs through separate read-only members, verify their different local dates and offsets, and independently convert both values back to the identical UTC instant. This differs from the original Berlin DST ambiguity case. |
+
+Run on managed Cloud Linux with Docker Compose, Node, QA Playwright and Chromium:
+
+```sh
+bash qa/business-data/run.sh /tmp/subkit-business-data-evidence
+```
+
+The runner checks shell, JavaScript and embedded fixture syntax before provisioning. It verifies the release signatures and exact Linux engine digest, then starts an isolated loopback stack with an offline mock provider. Outputs are recorded in `result.json` and `spec-results.json`. `release.json` records immutable release hashes and `teardown.json` records cleanup. Cases run independently and retain the failure stage and any persisted output already available.
+
+## Statement and appointment decisions
+
+Set `QA_BUSINESS_DECISIONS=1` to select only the three decision journeys. This mode requires release metadata in `QA_RELEASE` as supplied by the Cloud runner or obtained using `qa/release.py resolve-tag`. It uses exact Cockpit grants and independent Python Decimal and zoneinfo oracles. It leaves the default suite and its case count intact.
+
+```sh
+QA_BUSINESS_DECISIONS=1 bash qa/business-data/run.sh /tmp/subkit-business-decisions
+```
+
+## Independent sandbox-data dispatch
+
+Run `bash qa/business-data/run.sh delivery /tmp/subkit-business-delivery` against resolved
+release metadata in `QA_RELEASE`. The workflow owner activates each exact version using
+the visible Cockpit approval sheet. A public HTTP invocation uses that grant. The harness
+reopens the execution in Cockpit, reads the stored result independently, and checks the
+exact loopback receiver payloads. A duplicate inventory key must fail before the dispatch
+step. The payroll policy selections are two inputs for one workflow-owner goal.

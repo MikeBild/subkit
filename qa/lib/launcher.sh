@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# Shared launcher helper (QA-5 AC-0), the body of qa/lib/launcher-template.sh as functions, so a
+# journey is only its journey.mjs plus a thin local.sh (source it, never execute it):
+#
+#   source qa/release-pin.sh; source qa/lib/launcher.sh
+#   reservation=${2:-$1/reservation.json}
+#   qa_launcher_begin <journey dir> "$1" "$reservation"   evidence dir, runtime dir, cleanup trap
+#   python3 qa/release.py resolve-tag "$QA_PIN_TAG"
+#   qa_launcher_assert_release "$QA_PIN_COMMIT"              release.json and reservation match the pin
+#   qa_launcher_start_engine                                 signed binary, database, Engine on loopback
+#   node "$QA_JOURNEY_DIR/journey.mjs"
+#   python3 qa/lib/verify-log.py "$QA_RUNTIME/engine.raw" "$QA_RESULTS"
+#
+# QA_DEPLOYMENT_MODE=server starts a multi-user engine (default local_workspace) on S3-compatible object
+# storage (qa/lib/object-store.sh) and exports QA_BOOTSTRAP_KEY for POST /v1/bootstrap/complete.
+# QA_KEEP_ENGINE_LOG=1 keeps engine.raw in the evidence folder (debugging only).
+# QA_RUNTIME_PARENT (default: the parent of the checkout) holds the runtime folder with the Engine binary.
+# Database: the release's Compose Postgres, or QA_EXTERNAL_DATABASE_URL (sofakit factory jobs).
+source "$(dirname "${BASH_SOURCE[0]}")/database.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/object-store.sh"
+
+qa_launcher_begin() {
+  local dir="${1:?journey directory is required}"
+  umask 077
+  cd "$(git rev-parse --show-toplevel)"
+  export QA_JOURNEY_DIR QA_RUNTIME QA_RESULTS="${2:?Supply a reserved evidence directory}"
+  QA_JOURNEY_DIR=$(cd "$dir" && pwd)
+  QA_LAUNCHER_RESERVATION="${3:?reservation is required}"
+  [[ -f "$QA_LAUNCHER_RESERVATION" && ! -e "$QA_RESULTS/result.json" ]]
+  QA_RUNTIME=$(mktemp -d "${QA_RUNTIME_PARENT:-$PWD/..}/journey-runtime.XXXXXX")
+  mkdir -p "$QA_RESULTS" "$QA_RUNTIME/assets"
+  export GITHUB_OUTPUT="$QA_RUNTIME/release-output" QA_RELEASE_CACHE="$QA_RUNTIME/assets"
+  local shared=(qa/lib/launcher.sh qa/lib/verify-log.py qa/lib/oidc-issuer.mjs qa/lib/product-journey.mjs qa/lib/doc-journey.mjs
+    qa/lib/local-connectors.mjs qa/lib/local-data-services.mjs
+    qa/lib/stdio-journey.mjs qa/lib/stdio-cockpit.mjs qa/lib/fixtures/env-dump-mcp.mjs
+    qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/lib/database.sh qa/lib/reset-database.mjs
+    qa/lib/object-store.sh qa/lib/reset-bucket.mjs
+    qa/provider-suites/compose-teardown.sh)
+  git diff --exit-code HEAD -- "$QA_JOURNEY_DIR" "${shared[@]}"
+  git rev-parse HEAD > "$QA_RESULTS/qa-commit.txt"
+  sha256sum "$QA_JOURNEY_DIR"/{local.sh,journey.mjs} "${shared[@]}" > "$QA_RESULTS/harness.sha256"
+  export SUBKIT_BOOTSTRAP_KEY SUBKIT_DB_PASSWORD MASTER_KEY
+  SUBKIT_BOOTSTRAP_KEY=$(openssl rand -hex 32)
+  SUBKIT_DB_PASSWORD=$(openssl rand -hex 24)
+  MASTER_KEY=$(openssl rand -hex 32)
+  export SUBKIT_HOST_PORT=0 SUBKIT_DB_PORT=0 BIND_ADDRESS=127.0.0.1
+  QA_LAUNCHER_PROJECT="qa-$(basename "$QA_JOURNEY_DIR" | cut -c1-40)-$(openssl rand -hex 6)"
+  QA_LAUNCHER_COMPOSE=(docker compose -p "$QA_LAUNCHER_PROJECT" -f "$QA_RUNTIME/evidence/docker-compose.yml")
+  QA_ENGINE_PID=
+  date -u +%s > "$QA_RUNTIME/started"
+  trap qa_launcher_cleanup EXIT
+}
+
+qa_launcher_cleanup() {
+  local remaining=0
+  if [[ -n "$QA_ENGINE_PID" ]]; then
+    kill "$QA_ENGINE_PID" 2>/dev/null || true
+    wait "$QA_ENGINE_PID" 2>/dev/null || true
+    if kill -0 "$QA_ENGINE_PID" 2>/dev/null; then remaining=1; fi
+  fi
+  printf '{"remaining_processes":%d}\n' "$remaining" > "$QA_RESULTS/process-teardown.json"
+  printf '{"runtime_seconds":%d}\n' "$(( $(date -u +%s) - $(cat "$QA_RUNTIME/started") ))" > "$QA_RESULTS/runtime-seconds.json"
+  [[ $remaining == 0 ]]
+  qa_object_store_down "$QA_RESULTS/object-store-teardown.json"
+  if [[ -n "${QA_DATABASE_MODE:-}" ]]; then
+    qa_database_down "$QA_LAUNCHER_PROJECT" "$QA_RESULTS/teardown.json" "${QA_LAUNCHER_COMPOSE[@]}"
+    [[ $QA_PROVIDER_CLEANUP_VERIFIED == true && $QA_PROVIDER_REMAINING_RESOURCES == 0 ]]
+  else
+    printf '%s\n' '{"database_started":false}' > "$QA_RESULTS/teardown.json"
+  fi
+  [[ -z "${QA_KEEP_ENGINE_LOG:-}" ]] || cp "$QA_RUNTIME/engine.raw" "$QA_RESULTS/engine.raw" 2>/dev/null || true
+  rm -r -- "$QA_RUNTIME"
+  test ! -e "$QA_RUNTIME"
+}
+
+qa_launcher_assert_release() {
+  local commit="${1:?pinned commit is required}"
+  cp "$QA_RUNTIME/evidence/release.json" "$QA_RESULTS/release.json"
+  [[ $(jq -er .product_commit "$QA_RESULTS/release.json") == "$commit" ]]
+  [[ $(jq -er .release.commit "$QA_LAUNCHER_RESERVATION") == "$commit" ]]
+}
+
+qa_launcher_start_engine() {
+  export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE"
+  local expected binary="$QA_RUNTIME/engine_linux_x64" port
+  expected=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' "$QA_RESULTS/release.json")
+  curl -fsSL --retry 2 "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
+  printf '%s  %s\n' "$expected" "$binary" | sha256sum -c -
+  chmod 700 "$binary"
+  printf '%s\n' "$expected" > "$QA_RESULTS/engine-binary.sha256"
+  qa_database_up "$QA_LAUNCHER_PROJECT" "$QA_RESULTS" "${QA_LAUNCHER_COMPOSE[@]}"
+  local mode="${QA_DEPLOYMENT_MODE:-local_workspace}" storage=filesystem
+  # In small factory jobs the signed Engine can fall back to text search without loading WASM embeddings.
+  local -a wasm=()
+  if [[ ${QA_ENGINE_DISABLE_WASM_SIMD:-0} == 1 ]]; then
+    wasm=(BUN_JSC_useWasmSIMD=0)
+  fi
+  local -a objects=(OBJECT_STORAGE_BACKEND=filesystem OBJECT_STORAGE_ROOT="$QA_RUNTIME/objects")
+  [[ $mode == local_workspace || $mode == server ]]
+  if [[ $mode == server ]]; then
+    export QA_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY"
+    qa_object_store_up "$QA_RESULTS"
+    objects=("${QA_OBJECT_STORAGE_ENV[@]}")
+    storage=$([[ $QA_OBJECT_STORAGE_MODE == external ]] && echo "external S3-compatible bucket, emptied before and after" || echo "isolated release Compose MinIO")
+  fi
+  jq -n --argjson wasm_simd_disabled "${#wasm[@]}" --arg db "$QA_DATABASE_MODE" --arg mode "$mode" --arg storage "$storage" '{wasm_simd_disabled:($wasm_simd_disabled == 1),engine:"signed standalone Linux binary",storage:$storage,deployment:$mode,database:(if $db == "external" then "external session-pooled Postgres, emptied before and after" else "isolated release Compose Postgres" end)}' > "$QA_RESULTS/runtime.json"
+  port=$(python3 -c "import socket; s=socket.socket(); s.bind(('127.0.0.1', 0)); print(s.getsockname()[1])")
+  mkdir -p "$QA_RUNTIME"/{home,state,config}
+  export QA_BASE="http://127.0.0.1:$port" QA_LOCAL_LAUNCH="$QA_RUNTIME/launch-secret"
+  openssl rand -hex 32 > "$QA_LOCAL_LAUNCH"
+  mkfifo -m 600 "$QA_RUNTIME/launcher.stdin"
+  exec 9<>"$QA_RUNTIME/launcher.stdin"
+  (
+    cd "$QA_RUNTIME"
+    exec env -i PATH="$PATH" HOME="$QA_RUNTIME/home" CONFIGURATION_DIRECTORY="$QA_RUNTIME/config" STATE_DIRECTORY="$QA_RUNTIME/state" \
+      NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" SUBKIT_DEPLOYMENT_MODE="$mode" SUBKIT_LOCAL_PORT="$port" \
+      ${BUN_JSC_forceRAMSize:+BUN_JSC_forceRAMSize="$BUN_JSC_forceRAMSize"} \
+      DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" \
+      SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "$binary"
+  ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &
+  QA_ENGINE_PID=$!
+  printf '{"launch_secret":"%s"}\n' "$(cat "$QA_LOCAL_LAUNCH")" >&9
+  for _ in {1..60}; do
+    if curl -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
+    kill -0 "$QA_ENGINE_PID"
+    sleep 1
+  done
+  curl -fsS "$QA_BASE/ready" >/dev/null
+}
+
+# Engine in Docker the way the release ships it (QA-9 J10): the release's own Compose stack (Postgres,
+# object store, engine with `extra_hosts: host.docker.internal:host-gateway`), image pinned to
+# QA_PIN_ENGINE_IMAGE, published on 127.0.0.1 only. Needs Docker (hosted Linux runner); it never uses
+# QA_EXTERNAL_DATABASE_URL. Sets QA_BASE and QA_DOCKER_HOST_GATEWAY, the host's address on the default
+# Docker bridge (where host-gateway points). Teardown: qa_launcher_cleanup removes the Compose project.
+qa_launcher_start_docker_engine() {
+  export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE" QA_DOCKER_HOST_GATEWAY QA_BASE
+  QA_DATABASE_MODE=compose
+  jq -n --arg image "$SUBKIT_IMAGE" '{engine:"pinned Engine image in the release Compose stack",image:$image,storage:"release Compose object store",deployment:"server (Docker)",database:"isolated release Compose Postgres"}' > "$QA_RESULTS/runtime.json"
+  "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
+  QA_BASE="http://$("${QA_LAUNCHER_COMPOSE[@]}" port engine 3000)"
+  QA_DOCKER_HOST_GATEWAY=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+  [[ $QA_BASE == http://127.0.0.1:* && $QA_DOCKER_HOST_GATEWAY =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  curl -fsS "$QA_BASE/ready" >/dev/null
+}
+
+# The Docker engine's own output as engine.raw for qa/lib/verify-log.py (call before the check).
+qa_launcher_docker_engine_log() {
+  "${QA_LAUNCHER_COMPOSE[@]}" logs --no-color --no-log-prefix engine > "$QA_RUNTIME/engine.raw" 2>&1
+}

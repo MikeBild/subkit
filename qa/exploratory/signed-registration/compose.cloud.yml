@@ -1,0 +1,18 @@
+x-loopback: &loopback
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  all_proxy: ""
+  NO_PROXY: localhost,127.0.0.1,postgres,object-store
+  no_proxy: localhost,127.0.0.1,postgres,object-store
+services:
+  object-store:
+    environment: *loopback
+  object-store-init:
+    environment: *loopback
+  engine:
+    environment:
+      NO_PROXY: localhost,127.0.0.1,postgres,object-store
+      no_proxy: localhost,127.0.0.1,postgres,object-store

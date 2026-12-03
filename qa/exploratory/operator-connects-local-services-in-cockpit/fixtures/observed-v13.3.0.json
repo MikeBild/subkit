@@ -1,0 +1,146 @@
+{
+  "source": "real run on the pinned release v13.3.0 (signed engine_linux_x64), factory job QA-11, 2026-11-27T15:08:35.300Z",
+  "observed": {
+    "port": 18732,
+    "cells": [
+      {
+        "cell": {
+          "host": "localhost",
+          "signIn": "none"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "http",
+          "base_url": "http://localhost:18732/none",
+          "auth_type": "none"
+        },
+        "received": {
+          "received": true,
+          "presented": "none",
+          "status": 200
+        }
+      },
+      {
+        "cell": {
+          "host": "localhost",
+          "signIn": "key"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "http",
+          "base_url": "http://localhost:18732/bearer",
+          "auth_type": "bearer"
+        },
+        "received": {
+          "received": true,
+          "presented": "bearer",
+          "status": 200
+        }
+      },
+      {
+        "cell": {
+          "host": "127.0.0.2",
+          "signIn": "none"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "http",
+          "base_url": "http://127.0.0.2:18732/none",
+          "auth_type": "none"
+        },
+        "received": {
+          "received": true,
+          "presented": "none",
+          "status": 200
+        }
+      },
+      {
+        "cell": {
+          "host": "127.0.0.2",
+          "signIn": "key"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "http",
+          "base_url": "http://127.0.0.2:18732/bearer",
+          "auth_type": "bearer"
+        },
+        "received": {
+          "received": true,
+          "presented": "bearer",
+          "status": 200
+        }
+      },
+      {
+        "cell": {
+          "host": "[::1]",
+          "signIn": "none"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "http",
+          "base_url": "http://[::1]:18732/none",
+          "auth_type": "none"
+        },
+        "received": {
+          "received": true,
+          "presented": "none",
+          "status": 200
+        }
+      },
+      {
+        "cell": {
+          "host": "[::1]",
+          "signIn": "key"
+        },
+        "preselected": "none",
+        "saved": 201,
+        "test": {
+          "status": 200,
+          "ok": true
+        },
+        "readback": {
+          "status": 200,
+          "driver": "http",
+          "base_url": "http://[::1]:18732/bearer",
+          "auth_type": "bearer"
+        },
+        "received": {
+          "received": true,
+          "presented": "bearer",
+          "status": 200
+        }
+      }
+    ]
+  }
+}

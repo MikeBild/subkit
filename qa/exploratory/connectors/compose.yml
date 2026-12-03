@@ -1,0 +1,44 @@
+x-proxy: &proxy
+  http_proxy: ""
+  https_proxy: ""
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  all_proxy: ""
+
+x-receiver: &receiver
+  image: node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+  command: ["node", "/qa/receiver.mjs"]
+  user: node
+  read_only: true
+  volumes:
+    - ${QA_CONNECTORS_DIR}/receiver.mjs:/qa/receiver.mjs:ro
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/count').then(r=>{if(!r.ok)process.exit(1)})"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  object-store:
+    environment: *proxy
+  object-store-init:
+    environment: *proxy
+  engine:
+    environment: *proxy
+  receiver-a:
+    <<: *receiver
+    environment:
+      RECEIVER: A
+    networks:
+      default:
+        aliases: [receiver-a.qa.test]
+    ports: ["127.0.0.1::8081"]
+  receiver-b:
+    <<: *receiver
+    environment:
+      RECEIVER: B
+    networks:
+      default:
+        aliases: [receiver-b.qa.test]
+    ports: ["127.0.0.1::8081"]

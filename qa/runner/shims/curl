@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shim_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+real_path=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$shim_dir" | paste -sd: -)
+real=$(PATH=$real_path command -v curl)
+[[ -n ${QA_SUBJECT:-} && -f $QA_SUBJECT ]] || exec "$real" "$@"
+tag=$(jq -er .tag "$QA_SUBJECT")
+assets=$(jq -er .assets_dir "$QA_SUBJECT")
+prefix="https://github.com/MikeBild/subkit/releases/download/$tag/"
+url= output=
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case ${args[i]} in
+    -o | --output) output=${args[i + 1]:-}; i=$((i + 1)) ;;
+    -o?*) output=${args[i]#-o} ;;
+    --output=*) output=${args[i]#--output=} ;;
+    "$prefix"*) url=${args[i]} ;;
+  esac
+done
+[[ -n $url ]] || exec "$real" "$@"
+name=${url#"$prefix"}
+source_file="$assets/$name"
+if [[ $name == */* || ! -f $source_file ]]; then
+  printf 'curl: (22) The requested URL returned error: 404 (%s is not part of the main subject)\n' "$name" >&2
+  exit 22
+fi
+if [[ -n $output && $output != - ]]; then
+  cp "$source_file" "$output"
+else
+  cat "$source_file"
+fi

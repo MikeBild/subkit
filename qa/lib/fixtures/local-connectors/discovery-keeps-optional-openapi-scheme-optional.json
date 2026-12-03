@@ -1,0 +1,43 @@
+{
+  "at": "2026-11-27T15:39:43.017Z",
+  "default_optional": {
+    "marker": "69626c38-7b1",
+    "base_url": "http://localhost:44369/qa/69626c38-7b1",
+    "status": 503,
+    "source": null,
+    "code": "discovery_unavailable",
+    "message": "discovery failed for http://localhost:44369/qa/69626c38-7b1 — strategy_skipped: postgres-introspect declined http://localhost:44369/qa/69626c38-7b1; openapi-direct:fetch_failed: private_ip_blocked: localhost; strategy_skipped: graphql-introspect declined http://localhost:44369/qa/69626c38-7b1; swagger-ui-scrape:scrape_failed: private_ip_blocked: localhost; llms-txt:spec_not_found: no llms.txt found at the standard paths under http://localhost:44369/; html-scrape:spec_not_found: no spec located via HTML scrape from http://localhost:44369/qa/69626c38-7b1 (tried 17 candidates); playwright-crawl:strategy_failed: Browser discovery requires an operator-reviewed network boundary; use a public API specification or HTTP discovery instead",
+    "result": null,
+    "asks_for_key": null,
+    "hits": 0,
+    "paths": []
+  },
+  "egress": {
+    "status": 200,
+    "effective": "permissive"
+  },
+  "optional": {
+    "marker": "365f1fe3-0a1",
+    "base_url": "http://localhost:38281/qa/365f1fe3-0a1",
+    "status": 503,
+    "source": null,
+    "code": "discovery_unavailable",
+    "message": "discovery failed for http://localhost:38281/qa/365f1fe3-0a1 — strategy_skipped: postgres-introspect declined http://localhost:38281/qa/365f1fe3-0a1; openapi-direct:fetch_failed: private_ip_blocked: localhost; strategy_skipped: graphql-introspect declined http://localhost:38281/qa/365f1fe3-0a1; swagger-ui-scrape:scrape_failed: private_ip_blocked: localhost; llms-txt:spec_not_found: no llms.txt found at the standard paths under http://localhost:38281/; html-scrape:spec_not_found: no spec located via HTML scrape from http://localhost:38281/qa/365f1fe3-0a1 (tried 17 candidates); playwright-crawl:playwright_failed: _wrapApiCall: Executable doesn't exist at /var/tmp/journey-runtime.ERwbBV/home/.cache/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell\n╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝",
+    "result": null,
+    "asks_for_key": null,
+    "hits": 0,
+    "paths": []
+  },
+  "required": {
+    "marker": "9854a346-927",
+    "base_url": "http://localhost:45625/qa/9854a346-927",
+    "status": 503,
+    "source": null,
+    "code": "discovery_unavailable",
+    "message": "discovery failed for http://localhost:45625/qa/9854a346-927 — strategy_skipped: postgres-introspect declined http://localhost:45625/qa/9854a346-927; openapi-direct:fetch_failed: private_ip_blocked: localhost; strategy_skipped: graphql-introspect declined http://localhost:45625/qa/9854a346-927; swagger-ui-scrape:scrape_failed: private_ip_blocked: localhost; llms-txt:spec_not_found: no llms.txt found at the standard paths under http://localhost:45625/; html-scrape:spec_not_found: no spec located via HTML scrape from http://localhost:45625/qa/9854a346-927 (tried 17 candidates); playwright-crawl:playwright_failed: _wrapApiCall: Executable doesn't exist at /var/tmp/journey-runtime.ERwbBV/home/.cache/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell\n╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝",
+    "result": null,
+    "asks_for_key": null,
+    "hits": 0,
+    "paths": []
+  }
+}

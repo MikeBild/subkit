@@ -1,0 +1,176 @@
+{
+  "recorded_from": "v13.4.0 factory job run, attempt.json observed",
+  "observed": {
+    "sunset_ms": 1801013373000,
+    "retiring": {
+      "connector_id": "065ccc9b-f865-45a1-9b4e-62e519d52eca",
+      "attention": {
+        "id": "connector:065ccc9b-f865-45a1-9b4e-62e519d52eca",
+        "class": "decide",
+        "severity": "notice",
+        "kind": "connector",
+        "subject": {
+          "kind": "connector",
+          "id": "065ccc9b-f865-45a1-9b4e-62e519d52eca",
+          "name": "QA-12 retiring vendor",
+          "environment": "dev"
+        },
+        "reason": "needs_update",
+        "trigger": null,
+        "cause_class": null,
+        "counts": {},
+        "since": "2026-11-28T01:29:35.547Z",
+        "deadline": "2027-01-27T01:29:33.000Z",
+        "detail": "vendor announced deprecation of an endpoint this connector uses (sunset: Wed, 27 Jan 2027 01:29:33 GMT)",
+        "actions": [
+          {
+            "verb": "open",
+            "href": "/cockpit/connectors/065ccc9b-f865-45a1-9b4e-62e519d52eca",
+            "primary": true,
+            "permission": "connector:read"
+          }
+        ]
+      },
+      "readback": {
+        "status": 200,
+        "health_error_code": "endpoint_deprecated"
+      },
+      "log": {
+        "connector_id": "065ccc9b-f865-45a1-9b4e-62e519d52eca",
+        "sunset": "Wed, 27 Jan 2027 01:29:33 GMT"
+      }
+    },
+    "gone": {
+      "connector_id": "065ccc9b-f865-45a1-9b4e-62e519d52eca",
+      "attention": {
+        "id": "connector:065ccc9b-f865-45a1-9b4e-62e519d52eca",
+        "class": "failing",
+        "severity": "urgent",
+        "kind": "connector",
+        "subject": {
+          "kind": "connector",
+          "id": "065ccc9b-f865-45a1-9b4e-62e519d52eca",
+          "name": "QA-12 retiring vendor",
+          "environment": "dev"
+        },
+        "reason": "needs_update",
+        "trigger": null,
+        "cause_class": null,
+        "counts": {},
+        "since": "2026-11-28T01:29:42.785Z",
+        "deadline": null,
+        "detail": "Connector 'qa12-retiring' returned 410 Gone — the vendor has removed this endpoint/path. Check the connector's current API docs for the replacement path.",
+        "actions": [
+          {
+            "verb": "open",
+            "href": "/cockpit/connectors/065ccc9b-f865-45a1-9b4e-62e519d52eca",
+            "primary": true,
+            "permission": "connector:read"
+          }
+        ]
+      },
+      "readback": {
+        "status": 200,
+        "health_error_code": "endpoint_removed"
+      }
+    },
+    "missing": {
+      "connector_id": "850bd284-ec59-43dd-89d7-829d4ebc239f",
+      "attention": null,
+      "readback": {
+        "status": 200,
+        "health_error_code": null
+      }
+    },
+    "cockpit": {
+      "retiring": {
+        "en": {
+          "testid": "attention-item-0",
+          "name": "QA-12 retiring vendor",
+          "hint": "Endpoint retires on Jan 27, 2027 · since just now",
+          "text": "Retirement announced\nQA-12 retiring vendor\nTest\nEndpoint retires on Jan 27, 2027 · since just now\nOpen connector",
+          "sections": [
+            "attention-list",
+            "attention-section",
+            "attention-page",
+            "page-content",
+            "responsive-workspace",
+            "cockpit-content",
+            "cockpit-shell"
+          ],
+          "attributes": {
+            "class": "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-5",
+            "data-testid": "attention-item-0",
+            "data-need-tone": "warning"
+          }
+        },
+        "de": {
+          "testid": "attention-item-0",
+          "name": "QA-12 retiring vendor",
+          "hint": "Endpunkt wird am 27.01.2027 abgeschaltet · seit gerade eben",
+          "text": "Abschaltung angekündigt\nQA-12 retiring vendor\nTest\nEndpunkt wird am 27.01.2027 abgeschaltet · seit gerade eben\nZum Connector",
+          "sections": [
+            "attention-list",
+            "attention-section",
+            "attention-page",
+            "page-content",
+            "responsive-workspace",
+            "cockpit-content",
+            "cockpit-shell"
+          ],
+          "attributes": {
+            "class": "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-5",
+            "data-testid": "attention-item-0",
+            "data-need-tone": "warning"
+          }
+        }
+      },
+      "gone": {
+        "en": {
+          "testid": "attention-item-0",
+          "name": "QA-12 retiring vendor",
+          "hint": "The endpoint no longer exists · since just now",
+          "text": "Endpoint gone\nQA-12 retiring vendor\nTest\nThe endpoint no longer exists · since just now\nOpen connector",
+          "sections": [
+            "attention-list",
+            "attention-section",
+            "attention-page",
+            "page-content",
+            "responsive-workspace",
+            "cockpit-content",
+            "cockpit-shell"
+          ],
+          "attributes": {
+            "class": "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-5",
+            "data-testid": "attention-item-0",
+            "data-need-tone": "warning"
+          }
+        },
+        "de": {
+          "testid": "attention-item-0",
+          "name": "QA-12 retiring vendor",
+          "hint": "Den Endpunkt gibt es nicht mehr · seit gerade eben",
+          "text": "Endpunkt gibt es nicht mehr\nQA-12 retiring vendor\nTest\nDen Endpunkt gibt es nicht mehr · seit gerade eben\nZum Connector",
+          "sections": [
+            "attention-list",
+            "attention-section",
+            "attention-page",
+            "page-content",
+            "responsive-workspace",
+            "cockpit-content",
+            "cockpit-shell"
+          ],
+          "attributes": {
+            "class": "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-5",
+            "data-testid": "attention-item-0",
+            "data-need-tone": "warning"
+          }
+        }
+      },
+      "missing": {
+        "en": null,
+        "de": null
+      }
+    }
+  }
+}

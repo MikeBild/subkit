@@ -1,0 +1,8 @@
+# Rules for factory work in SubKit
+
+- Fix the defect the issue describes. Keep every other behaviour as it is.
+- Never remove an existing guard (cap, retry, validation, idempotency, authorization) unless the issue asks for it.
+- A fix must keep or add a product test under `apps/`, `packages/` or `tests/`. A journey under `qa/` reproduces the defect, it is not the fix's test.
+- Never edit a journey, its criteria or its harness to make a product failure pass. Product code changes go to `apps/`, `packages/` and `scripts/`.
+- Issues labelled `found-by-qa` name their journey and acceptance criteria. Read the journey in `qa/journeys/<surface>/<journey>.md` before you change code; `bun qa/runner/cli.ts run --target main --only <journey>` reproduces it.
+- Work that automates journeys changes `qa/` only. Register each journey in `qa/journeys/catalog.json`, regenerate the specs with `bun qa/runner/cli.ts specs` and keep `bun test qa/runner` green. A journey that exposes a product defect stays as `known-failing` with the defect in `reason`.

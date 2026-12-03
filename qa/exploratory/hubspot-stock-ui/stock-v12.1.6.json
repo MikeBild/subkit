@@ -1,0 +1,188 @@
+[
+  {
+    "slug": "get-contact",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "hubspot-get-contact",
+      "description": "Fetch one contact.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "contact_id"
+        ],
+        "properties": {
+          "contact_id": {
+            "type": "string"
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "request",
+          "id": "get",
+          "method": "GET",
+          "url": "${connector.hubspot.base_url}/crm/v3/objects/contacts/${input.contact_id}"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "create-contact",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "hubspot-create-contact",
+      "description": "Create a HubSpot contact.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "firstname": {
+            "type": "string"
+          },
+          "lastname": {
+            "type": "string"
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "request",
+          "id": "create",
+          "method": "POST",
+          "url": "${connector.hubspot.base_url}/crm/v3/objects/contacts",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "properties": {
+              "email": "${input.email}",
+              "firstname": "${input.firstname}",
+              "lastname": "${input.lastname}"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "list-deals",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "hubspot-list-deals",
+      "description": "List CRM deals.",
+      "steps": [
+        {
+          "kind": "request",
+          "id": "list",
+          "method": "GET",
+          "url": "${connector.hubspot.base_url}/crm/v3/objects/deals",
+          "query": {
+            "limit": 100,
+            "properties": "dealname,amount,dealstage,closedate"
+          },
+          "pagination": {
+            "strategy": "cursor",
+            "cursor_request_param": "after",
+            "cursor_response_path": "paging.next.after",
+            "page_size": 100
+          }
+        },
+        {
+          "kind": "transform",
+          "id": "out",
+          "expression": "$.list.body.results.{ \"id\": id, \"name\": properties.dealname, \"amount\": properties.amount, \"stage\": properties.dealstage }"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "search-contacts-by-email",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "hubspot-search-contacts",
+      "description": "Search CRM contacts by email.",
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "request",
+          "id": "search",
+          "method": "POST",
+          "url": "${connector.hubspot.base_url}/crm/v3/objects/contacts/search",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "filterGroups": [
+              {
+                "filters": [
+                  {
+                    "propertyName": "email",
+                    "operator": "EQ",
+                    "value": "${input.email}"
+                  }
+                ]
+              }
+            ],
+            "limit": 10
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "list-pipelines",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "hubspot-list-pipelines",
+      "description": "List deal pipelines.",
+      "steps": [
+        {
+          "kind": "request",
+          "id": "list",
+          "method": "GET",
+          "url": "${connector.hubspot.base_url}/crm/v3/pipelines/deals"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "list-owners",
+    "version": "1.0.0",
+    "workflow": {
+      "name": "hubspot-list-owners",
+      "description": "List CRM owners.",
+      "steps": [
+        {
+          "kind": "request",
+          "id": "list",
+          "method": "GET",
+          "url": "${connector.hubspot.base_url}/crm/v3/owners",
+          "query": {
+            "limit": 100
+          },
+          "pagination": {
+            "strategy": "cursor",
+            "cursor_request_param": "after",
+            "cursor_response_path": "paging.next.after",
+            "page_size": 100
+          }
+        }
+      ]
+    }
+  }
+]

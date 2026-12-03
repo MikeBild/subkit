@@ -1,0 +1,56 @@
+# Overlay for this runner only. Both fixture processes share the isolated Engine loopback.
+x-fixture: &fixture
+  image: node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+  network_mode: service:engine
+  read_only: true
+  init: true
+
+configs:
+  qa_cloud_settings:
+    file: ${QA_JOURNEY_DIR}/engine-config.json
+
+services:
+  engine:
+    configs:
+      - source: qa_cloud_settings
+        target: /tmp/qa-cloud-config.json
+    environment:
+      NODE_ENV: development
+      SUBKIT_CONFIG: /tmp/qa-cloud-config.json
+    extra_hosts: !override
+      - "qa.localhost:127.0.0.1"
+      - "host.docker.internal:127.0.0.1"
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "0"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/ready"]
+
+  qa-issuer:
+    <<: *fixture
+    user: node
+    command: ["node", "/oidc-provider.mjs"]
+    volumes:
+      - "${QA_CODE}/desktop/oidc-server-fixture/oidc-provider.mjs:/oidc-provider.mjs:ro"
+    environment:
+      QA_OIDC_PORT: "18931"
+      QA_OIDC_ALLOWED_REDIRECT_ORIGIN: http://127.0.0.1:3000
+      QA_OIDC_CLIENT_ID: qa-cloud
+      QA_OIDC_EMAIL: cloud-member@example.test
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18931/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  qa-driver:
+    <<: *fixture
+    user: "${QA_DRIVER_USER}"
+    command: ["node", "/qa/exploratory/cloud-member-is-refused-local-connectors/journey.mjs"]
+    volumes:
+      - "${QA_CODE}:/qa:ro"
+      - "${QA_RESULTS}:/results"
+    environment:
+      QA_BASE: http://127.0.0.1:3000
+      QA_RESULTS: /results
+      QA_FLIP_EXPECTATION: ${QA_FLIP_EXPECTATION:-0}
+      SUBKIT_BOOTSTRAP_KEY:

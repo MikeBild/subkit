@@ -1,0 +1,72 @@
+{
+  "first-cockpit": {
+    "role": "First-time workspace administrator",
+    "goal": "Orient in Cockpit in English on desktop and German on mobile",
+    "permissions": "Bootstrap-issued user browser session",
+    "starting_state": "Synthetic workspace and fresh browser contexts",
+    "steps": ["Open Cockpit", "Select language and sign in", "Skip optional setup and open Overview"],
+    "positive": "Overview has the expected translated navigation and heading",
+    "negative": "Overview has no horizontal document overflow",
+    "evidence": "Language and viewport facts, pre-login and authenticated screenshots"
+  },
+  "draft-author": {
+    "role": "Workspace member",
+    "goal": "Create, edit and reload a workflow draft",
+    "permissions": "Member workflow read and write",
+    "starting_state": "A new member and a synthetic manual summary definition",
+    "steps": ["Save version 1", "Edit the transform", "Read the draft back"],
+    "positive": "The updated definition and version survive reload",
+    "negative": "The draft remains inactive",
+    "evidence": "Workflow ID, saved version ID and active state"
+  },
+  "returning-operator": {
+    "role": "Returning workspace operator",
+    "goal": "Find existing work after starting a fresh browser session",
+    "permissions": "Workspace administration and workflow read",
+    "starting_state": "An already saved synthetic draft",
+    "steps": ["Sign in in a new browser context", "Read saved draft", "Find it in the workflow list"],
+    "positive": "Cockpit shows the workflow persisted by the engine",
+    "negative": "The engine does not substitute a different saved version",
+    "evidence": "Workflow and version IDs, screenshot of visible work"
+  },
+  "human-reviewer": {
+    "role": "Second human approver",
+    "goal": "Decline one proposal and separately approve the same synthetic write for one run",
+    "permissions": "Two named browser-session users with workflow write",
+    "starting_state": "Inactive draft, dev-only HTTP notice fixture and zero deliveries",
+    "steps": ["Review the execution boundary", "Decline first request", "Approve renewed request", "Run, retry and read audit"],
+    "positive": "One actual fixture delivery and audit actions tied to the decisions and run",
+    "negative": "Zero deliveries after decline and no additional deliveries after the run limit",
+    "evidence": "Decision, execution and authority IDs, effect counts, audit actions and repeat refusal code"
+  },
+  "cli-mcp-reader": {
+    "role": "Terminal and MCP client user",
+    "goal": "Follow the same successful run from both clients",
+    "permissions": "Workspace user with execution read and MCP catalog access",
+    "starting_state": "Completed synthetic run",
+    "steps": ["Read using released CLI", "Discover MCP tool and read", "Compare run identity and status"],
+    "positive": "Both surfaces identify the same successful execution",
+    "negative": "Neither client returns a different execution or workflow",
+    "evidence": "Execution and workflow IDs, status and surfaces"
+  },
+  "observer": {
+    "role": "Workspace viewer",
+    "goal": "Read the outcome of a completed workflow in Cockpit",
+    "permissions": "Viewer browser session",
+    "starting_state": "Completed synthetic run and a separate viewer account",
+    "steps": ["Sign in as viewer", "Open run detail", "Read the result and compare workflow identity"],
+    "positive": "Successful outcome appears in UI and API",
+    "negative": "The result is not associated with another workflow",
+    "evidence": "Read-only account role, execution ID, status and result screenshot"
+  },
+  "schedule-planner": {
+    "role": "Workflow schedule planner",
+    "goal": "Pause and resume an existing dev schedule",
+    "permissions": "Workspace user with schedule write",
+    "starting_state": "Synthetic transform workflow and a schedule several days away",
+    "steps": ["Create schedule", "Pause and reread", "Resume and reread"],
+    "positive": "Paused and resumed states are each persisted",
+    "negative": "Pause and resume neither duplicate the schedule nor change the cron",
+    "evidence": "Schedule ID, cron, timezone and persisted state for each transition"
+  }
+}

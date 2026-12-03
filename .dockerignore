@@ -51,3 +51,5 @@ subkit.config.json
 .superdesign/
 .docker-*-home/
 apps/engine/.devtools/
+
+qa/

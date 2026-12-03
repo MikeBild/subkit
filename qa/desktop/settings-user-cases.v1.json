@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "release": "v12.1.6",
+  "status": "prepared_not_executed",
+  "surface": "signed macOS Desktop Settings",
+  "source": "apps/desktop/src/connect/features/settings/Settings.tsx",
+  "cases": [
+    {
+      "id": "desktop-settings-quiet-hours-persist",
+      "persona": "desktop user",
+      "goal": "save a quiet-hours interval that crosses midnight and retain it after relaunch",
+      "visible_actions": [
+        "open Settings",
+        "enable Quiet hours",
+        "set From to 23:17 and To to 00:43",
+        "quit",
+        "reopen same disposable profile",
+        "restore original values"
+      ],
+      "expected_readback": "quiet toggle remains on and both exact time inputs retain the visible 23:17–00:43 cross-midnight schedule in a new process",
+      "restore": "restore original enabled/start/end values before final quit",
+      "evidence": [
+        "quiet-hours-mutate.json",
+        "quiet-hours-verify.json",
+        "quiet-hours-restore.json",
+        "quiet-hours-mutated.png",
+        "quiet-hours-relaunch.png",
+        "quiet-hours-restored.png",
+        "AX labels and values"
+      ],
+      "blocked_when": "Settings controls unavailable, accessibility denied, or native time inputs expose no AX value"
+    },
+    {
+      "id": "desktop-settings-launch-at-login-restore",
+      "persona": "desktop user",
+      "goal": "change launch-at-login preference and return device setting to original state",
+      "visible_actions": [
+        "open Settings",
+        "toggle Launch at login",
+        "read AX selected value",
+        "restore original"
+      ],
+      "expected_readback": "visible switch reports changed then restored state",
+      "restore": "mandatory; no relaunch persistence claim because OS launch-service state is external",
+      "evidence": [
+        "before.png",
+        "changed.png",
+        "restored.png",
+        "AX value"
+      ],
+      "blocked_when": "hosted macOS denies LaunchServices mutation or switch is inaccessible"
+    },
+    {
+      "id": "desktop-settings-local-capabilities-open-return",
+      "persona": "desktop user",
+      "goal": "open local capabilities from Settings and safely return",
+      "visible_actions": [
+        "open Settings",
+        "choose Manage local capabilities",
+        "verify visible capability screen",
+        "return"
+      ],
+      "expected_readback": "capability page title/state is visible and Settings remains reachable after return",
+      "restore": "no permission or folder grant is made",
+      "evidence": [
+        "settings.png",
+        "capabilities.png",
+        "returned.png",
+        "AX titles"
+      ],
+      "blocked_when": "button unavailable because current profile has no local workspace"
+    }
+  ],
+  "rules": [
+    "No case is passed from a screenshot alone.",
+    "Any unavailable AX control is blocked/inconclusive, never passed.",
+    "No OS permission, folder, keychain, update, or external account mutation in this batch."
+  ]
+}

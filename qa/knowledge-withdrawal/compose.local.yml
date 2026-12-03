@@ -1,0 +1,17 @@
+# This disposable suite only uses project-local services and synthetic data.
+x-project-local: &project-local
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  all_proxy: ""
+  NO_PROXY: localhost,127.0.0.1,postgres,object-store
+  no_proxy: localhost,127.0.0.1,postgres,object-store
+services:
+  object-store:
+    environment: *project-local
+  object-store-init:
+    environment: *project-local
+  engine:
+    environment: *project-local

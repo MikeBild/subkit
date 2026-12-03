@@ -1,0 +1,15 @@
+x-proxy: &proxy
+  http_proxy: ""
+  https_proxy: ""
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  all_proxy: ""
+
+services:
+  object-store:
+    environment: *proxy
+  object-store-init:
+    environment: *proxy
+  engine:
+    environment: *proxy
