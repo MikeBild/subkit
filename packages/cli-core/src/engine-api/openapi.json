@@ -3564,7 +3564,7 @@
           },
           "source": {
             "type": "string",
-            "description": "catalog, catalog_normalized, override or connection"
+            "description": "catalog, catalog_normalized, override, connection, or catalog_estimate for a gateway that resells a catalog model"
           }
         },
         "required": [

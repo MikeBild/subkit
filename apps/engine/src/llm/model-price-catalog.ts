@@ -15,7 +15,7 @@ export interface CatalogModelPrice extends ModelPrice {
 
 const ANTHROPIC_PRICING = "https://platform.claude.com/docs/en/about-claude/pricing";
 const OPENAI_PRICING = "https://developers.openai.com/api/docs/pricing";
-const GEMINI_PRICING = "https://ai.google.dev/gemini-api/docs/pricing";
+const GEMINI_PRICING = "https://aistudio.google.com/docs/pricing";
 
 export const ANTHROPIC_ONE_HOUR_CACHE_WRITE_MULTIPLIER = 2;
 
@@ -167,6 +167,22 @@ export const MODEL_PRICE_CATALOG: readonly CatalogModelPrice[] = Object.freeze([
     },
   },
   gemini("gemini-2.5-flash", 0.3, 2.5, 0.03),
+  gemini("gemini-4-carbon", 4, 20, 0.2),
+  gemini("gemini-4-neon", 3, 15, 0.15),
+  gemini("gemini-4-hydrogen", 1.5, 7.5, 0.075),
+  gemini("gemini-3.5-flash-lite", 0.3, 2.5, 0.03),
+  {
+    ...gemini("gemini-3.1-pro-preview", 2, 12, 0.2),
+    long_context: {
+      threshold_prompt_tokens: 200_000,
+      input_per_mtok: 4,
+      output_per_mtok: 18,
+      cache_read_per_mtok: 0.4,
+      cache_write_per_mtok: 4,
+    },
+  },
+  gemini("gemini-3.1-flash-lite", 0.25, 1.5, 0.025),
+  gemini("gemini-3-flash-preview", 0.5, 3, 0.05),
 ]);
 
 export function effectiveModelPrices(tokens: {

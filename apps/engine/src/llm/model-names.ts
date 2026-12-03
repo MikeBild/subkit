@@ -45,6 +45,13 @@ const MODEL_NAMES: Readonly<Record<string, string>> = Object.freeze({
   "whisper-1": "Whisper",
   "gemini-2.5-pro": "Gemini 2.5 Pro",
   "gemini-2.5-flash": "Gemini 2.5 Flash",
+  "gemini-4-carbon": "Gemini 4 Carbon",
+  "gemini-4-neon": "Gemini 4 Neon",
+  "gemini-4-hydrogen": "Gemini 4 Hydrogen",
+  "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+  "gemini-3.1-pro-preview": "Gemini 3.1 Pro Preview",
+  "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite",
+  "gemini-3-flash-preview": "Gemini 3 Flash Preview",
 });
 
 export function modelDisplayName(modelId: string): string | null {

@@ -168,7 +168,7 @@ describe("long-context tiers", () => {
     });
     const result = priceCalls([row("gemini-2.5-pro", { prompt_tokens: 250_000 })], rates, "USD");
     expect(result.amount).toBeCloseTo(0.25, 6);
-    expect(longContextThresholds(rates)).toEqual([100_000, 272_000]);
+    expect(longContextThresholds(rates)).toEqual([100_000, 200_000, 272_000]);
   });
 });
 

@@ -34,6 +34,9 @@ export const aiSetupEn = {
   "aiSetup.model.capable": "Capable",
   "aiSetup.model.overrides": "Some kinds of work use their own model under “Advanced”.",
   "aiSetup.model.reload": "Reload list",
+  "aiSetup.model.useCustom": "Use “{model}” with {provider}",
+  "aiSetup.model.customHint":
+    "{provider} does not list its models. Type the model or deployment ID into the search field.",
   "aiSetup.model.saved": "Saved.",
   "aiSetup.model.saveFailed": "Could not save. Try again.",
   "aiSetup.tokens.what": "What are tokens?",
@@ -95,6 +98,9 @@ export const aiSetupDe: Record<keyof typeof aiSetupEn, string> = {
   "aiSetup.model.capable": "Stark",
   "aiSetup.model.overrides": "Einzelne Arbeiten nutzen ein eigenes Modell unter „Erweitert“.",
   "aiSetup.model.reload": "Liste neu laden",
+  "aiSetup.model.useCustom": "„{model}“ bei {provider} verwenden",
+  "aiSetup.model.customHint":
+    "{provider} liefert keine Modellliste. Tippe die Modell- oder Deployment-ID ins Suchfeld.",
   "aiSetup.model.saved": "Gespeichert.",
   "aiSetup.model.saveFailed": "Speichern hat nicht geklappt. Versuch es noch einmal.",
   "aiSetup.tokens.what": "Was sind Tokens?",

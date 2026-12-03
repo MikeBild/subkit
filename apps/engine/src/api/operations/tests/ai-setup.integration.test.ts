@@ -143,4 +143,30 @@ describe("AI setup", () => {
     expect(priced?.typical_reply_cost).toBeGreaterThan(0);
     expect(view.models.some((model) => model.model === "whisper-1")).toBe(false);
   });
+
+  test("estimates gateway prices from the catalog and names vendor models", async () => {
+    const created = await context.request("POST", "", {
+      name: "OpenRouter",
+      kind: "openai_compatible",
+      base_url: "https://openrouter.ai/api/v1",
+      api_key: "sk-or-setup",
+    });
+    expect(created.status).toBe(201);
+    const id = ((await created.json()) as { id: string }).id;
+    clearAiSetupCache(context.tenantId);
+    const fake = Object.assign(
+      async () =>
+        Response.json({
+          data: [{ id: "anthropic/claude-sonnet-5-5" }, { id: "vendor/unknown-1" }],
+        }),
+      { preconnect: () => {} },
+    ) as unknown as typeof fetch;
+    const view = await readAiSetup(context.db, context.tenantId, { fetchImpl: fake });
+    const gateway = view.models.filter((model) => model.connection_id === id);
+    expect(gateway.find((model) => model.model === "anthropic/claude-sonnet-5-5")).toMatchObject({
+      name: "Claude Sonnet 5.5",
+      price: { input_per_mtok: 2, output_per_mtok: 10, source: "catalog_estimate" },
+    });
+    expect(gateway.find((model) => model.model === "vendor/unknown-1")?.price).toBeNull();
+  });
 });

@@ -33200,7 +33200,7 @@ export interface components {
             input_per_mtok: number;
             output_per_mtok: number;
             currency: string;
-            /** @description catalog, catalog_normalized, override or connection */
+            /** @description catalog, catalog_normalized, override, connection, or catalog_estimate for a gateway that resells a catalog model */
             source: string;
         };
         SpendLimit: {

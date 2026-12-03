@@ -190,7 +190,7 @@ describe("error envelope wire — a model that timed out or is not set up", () =
     const body = (await res.json()) as ErrorBody;
     expect(body.code).toBe("ai_access_missing");
     expect(body.message).toContain("no AI access yet");
-    expect(body.hint).toContain("Settings → AI assistant");
+    expect(body.hint).toContain("Settings → AI & models");
   });
 
   test("a raw SDK timeout is classified the same way", async () => {

@@ -18,7 +18,11 @@ const Price = z
     input_per_mtok: z.number().nonnegative(),
     output_per_mtok: z.number().nonnegative(),
     currency: z.string(),
-    source: z.string().describe("catalog, catalog_normalized, override or connection"),
+    source: z
+      .string()
+      .describe(
+        "catalog, catalog_normalized, override, connection, or catalog_estimate for a gateway that resells a catalog model",
+      ),
   })
   .openapi("AiSetupPrice");
 

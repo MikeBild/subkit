@@ -29,7 +29,7 @@ describe("the operator's AI access", () => {
     );
     expect(refusal).toBeInstanceOf(LlmAccessMissing);
     expect(refusal).toMatchObject({ code: "ai_access_missing" });
-    expect((refusal as Error).message).toContain("Settings → AI assistant");
+    expect((refusal as Error).message).toContain("Settings → AI & models");
   });
 
   test("stays available to a self-hosted workspace", async () => {

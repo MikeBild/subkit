@@ -259,6 +259,13 @@ function ModelSection({
         />
       )}
       {million ? <p className="text-xs text-muted-foreground">{million}</p> : null}
+      {(setup?.connections ?? [])
+        .filter((connection) => connection.status === "unsupported")
+        .map((connection) => (
+          <p key={connection.id} className="text-xs text-muted-foreground">
+            {t("aiSetup.model.customHint", { provider: connection.label })}
+          </p>
+        ))}
       {chosen && !chosen.price && priceAction ? priceAction : null}
       {setup?.selection.role_overrides.length ? (
         <p className="text-xs text-muted-foreground" data-testid="ai-setup-overrides">
