@@ -1,4 +1,5 @@
 export const TOP_LEVEL_DIRECTORIES: Readonly<Record<string, string>> = {
+  ".factory": "SoFaKit factory setup and fixer rules",
   ".githooks": "git hooks",
   ".github": "CI workflows",
   apps: "the products",
@@ -6,6 +7,7 @@ export const TOP_LEVEL_DIRECTORIES: Readonly<Record<string, string>> = {
     "container entrypoint scripts, the image source offer and the test and demo compose files",
   packages: "code shared between apps",
   patches: "bun patches of dependencies",
+  qa: "end-user journeys, their harnesses and the journey runner",
   scripts: "the bun run command dispatcher",
   tests: "cross-app contract, docker and e2e tests",
   vendor: "pinned third-party inputs and license notices",

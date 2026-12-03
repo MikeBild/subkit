@@ -6,3 +6,4 @@
 - Never edit a journey, its criteria or its harness to make a product failure pass. Product code changes go to `apps/`, `packages/` and `scripts/`.
 - Issues labelled `found-by-qa` name their journey and acceptance criteria. Read the journey in `qa/journeys/<surface>/<journey>.md` before you change code; `bun qa/runner/cli.ts run --target main --only <journey>` reproduces it.
 - Work that automates journeys changes `qa/` only. Register each journey in `qa/journeys/catalog.json`, regenerate the specs with `bun qa/runner/cli.ts specs` and keep `bun test qa/runner` green. A journey that exposes a product defect stays as `known-failing` with the defect in `reason`.
+- Write journeys, specs and acceptance criteria in English. When you touch a German journey, translate it and lower its budget in `apps/engine/scripts/audit/allowlists/german-text.txt`.

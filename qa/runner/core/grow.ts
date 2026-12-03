@@ -97,6 +97,7 @@ export function renderSpec(batch: GrowBatch): string {
     "- Expected behaviour comes from the criteria above and the SubKit documentation, never from the current implementation.",
     "- When SubKit violates a criterion, keep the journey, set `status` to `known-failing` and describe the defect in `reason`. Never weaken a criterion to make a journey pass.",
     "- Regenerate `qa/journeys/**/*.md` with `bun qa/runner/cli.ts specs` and keep `bun test qa/runner` green.",
+    "- Write every new or changed journey text in English.",
     "- Do not change product code under `apps/`, `packages/` or `scripts/`.",
     "",
     "## Acceptance criteria",
