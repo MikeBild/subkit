@@ -16,4 +16,4 @@ def assertion_proof(source, prefix, output):
     line, excerpt = matches[0]
     path = source.relative_to(ROOT).as_posix()
     return {"path": path, "line": line, "excerpt": excerpt,
-            "url": f"https://github.com/MikeBild/subkit-qa/blob/{commit}/{path}#L{line}"}
+            "url": f"https://github.com/MikeBild/subkit/blob/{commit}/{path}#L{line}"}

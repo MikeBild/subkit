@@ -4,7 +4,14 @@ import { selectEvidence } from "./evidence.ts";
 import { nextSpecNumber, pickJourneys, renderSpec, requestSummary, specPath } from "./grow.ts";
 import { assessSuite, observedText } from "./outcome.ts";
 import { profileFor, selectSuites, shard } from "./plan.ts";
-import { containsSecret, issueBody, labelsFor, markerOf, publicProblem } from "./publication.ts";
+import {
+  containsSecret,
+  diagnosticTail,
+  issueBody,
+  labelsFor,
+  markerOf,
+  publicProblem,
+} from "./publication.ts";
 import { renderSpecs } from "./specs.ts";
 import { mainTag, occurrenceOf, pinFile, type Subject, validateSubject } from "./subject.ts";
 
@@ -341,5 +348,23 @@ describe("redaction", () => {
       "POST local engine/api failed at ‹runtime path› with ‹redacted› ‹b› see example.com/doc",
     );
     expect(problem(text)).toBeNull();
+  });
+});
+
+describe("diagnostics", () => {
+  test("keeps the redacted tail of a suite log and drops secret lines", () => {
+    const log = [
+      ...Array.from({ length: 50 }, (_, index) => `line ${index}`),
+      "token ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      "open /Users/mike/Projects/subkit/qa/run.sh failed",
+      "",
+    ].join("\n");
+    expect(diagnosticTail(log, 5).split("\n")).toEqual([
+      "line 46",
+      "line 47",
+      "line 48",
+      "line 49",
+      "open ‹runtime path› failed",
+    ]);
   });
 });

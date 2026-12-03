@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 SUITE = Path(__file__).resolve().parent / "suite.mjs"
-QA_BLOB = "https://github.com/MikeBild/subkit-qa/blob"
+QA_BLOB = "https://github.com/MikeBild/subkit/blob"
 
 
 def load(path, default):

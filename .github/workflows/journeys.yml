@@ -20,6 +20,8 @@ on:
         default: ""
   issues:
     types: [closed]
+  pull_request:
+    paths: [qa/runner/**, .github/workflows/journeys.yml]
 
 permissions:
   contents: read
@@ -36,6 +38,7 @@ env:
 jobs:
   prepare:
     if: >-
+      github.event_name == 'pull_request' ||
       (github.event_name == 'workflow_dispatch' && inputs.mode == 'run') ||
       (github.event_name == 'issues' && github.event.issue.state_reason == 'completed' &&
        contains(github.event.issue.labels.*.name, 'found-by-qa'))
@@ -60,6 +63,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Ensure issue labels
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun qa/runner/cli.ts labels
@@ -69,8 +73,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
           TARGET: ${{ inputs.target || 'main' }}
-          TRIGGER: ${{ inputs.trigger || 'manual' }}
-          ONLY: ${{ inputs.only }}
+          TRIGGER: ${{ github.event_name == 'pull_request' && 'nightly' || inputs.trigger || 'manual' }}
+          ONLY: ${{ github.event_name == 'pull_request' && 'launcher-api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit approval-expiry-notice clipper-nightly desktop-nightly' || inputs.only }}
         run: |
           set -euo pipefail
           if [[ -n "$ISSUE" ]]; then
@@ -173,10 +177,10 @@ jobs:
       - name: Run shard ${{ matrix.shard }}
         env:
           GH_TOKEN: ${{ github.token }}
-          QA_PUBLISH: "1"
-          SOFAKIT_URL: ${{ secrets.SOFAKIT_URL }}
-          SOFAKIT_TOKEN: ${{ secrets.SOFAKIT_TOKEN }}
-          SOFAKIT_WORKSPACE: ${{ secrets.SOFAKIT_WORKSPACE }}
+          QA_PUBLISH: ${{ github.event_name != 'pull_request' && '1' || '' }}
+          SOFAKIT_URL: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_URL || '' }}
+          SOFAKIT_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_TOKEN || '' }}
+          SOFAKIT_WORKSPACE: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_WORKSPACE || '' }}
           SUITES: ${{ matrix.suites }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
           OCCURRENCE: ${{ needs.prepare.outputs.occurrence }}
@@ -237,10 +241,10 @@ jobs:
       - name: Run Desktop journeys
         env:
           GH_TOKEN: ${{ github.token }}
-          QA_PUBLISH: "1"
-          SOFAKIT_URL: ${{ secrets.SOFAKIT_URL }}
-          SOFAKIT_TOKEN: ${{ secrets.SOFAKIT_TOKEN }}
-          SOFAKIT_WORKSPACE: ${{ secrets.SOFAKIT_WORKSPACE }}
+          QA_PUBLISH: ${{ github.event_name != 'pull_request' && '1' || '' }}
+          SOFAKIT_URL: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_URL || '' }}
+          SOFAKIT_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_TOKEN || '' }}
+          SOFAKIT_WORKSPACE: ${{ github.event_name != 'pull_request' && secrets.SOFAKIT_WORKSPACE || '' }}
           SUITES: ${{ fromJSON(needs.prepare.outputs.desktop).include[0].suites }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
           OCCURRENCE: ${{ needs.prepare.outputs.occurrence }}

@@ -40,7 +40,7 @@ export function operatorEvidence(id, expectedSource, results = process.env.QA_RE
     persona: 'Workspace administrator',
     expected_source: expectedSource,
     source_proof: { path, line, excerpt: lines[line - 1].trim(),
-      url: `https://github.com/MikeBild/subkit-qa/blob/${commit}/${path}#L${line}` },
+      url: `https://github.com/MikeBild/subkit/blob/${commit}/${path}#L${line}` },
   };
 }
 

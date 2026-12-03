@@ -27,7 +27,7 @@ async function main() {
     expected: 'The chat and the Cockpit may enter a command, but they do not start it.',
     expected_source: sourceProof(90, 'The chat and the Cockpit may enter a command, but they do not start it.'),
     source_proof: assertionSource(import.meta.url, 'if (!o.exactConfig)'),
-    runner: 'bulk-retest-linux, signed local workspace Engine and Chromium',
+    runner: 'journeys.yml, signed local workspace Engine and Chromium',
     second_channel: 'A separate admin lists both the API control and the wizard connector. Engine log matches the browser save.' };
   await runJourney(row, async () => {
     const { key, reader } = await journey.owner();

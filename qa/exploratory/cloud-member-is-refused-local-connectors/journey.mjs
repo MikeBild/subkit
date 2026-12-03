@@ -85,7 +85,7 @@ async function main() {
     action: 'Complete hosted registration, confirm the owned tenant, then probe each local address through the member’s connector under the default and explicit allow setting.',
     expected: '"SubKit Cloud | No" for local services in local-servers.en.md:23. Lines 31–34 list the local address forms. Each probe must report private_ip_blocked for its host and the receiver must see no request.',
     expected_source: sourceUrl(23), contract: 'features/QA-9-1330-local-connectors-api/spec.md AC-3',
-    source_proof: { path, line, excerpt: lines[line - 1].trim(), url: 'https://github.com/MikeBild/subkit-qa/blob/' + commit + '/' + path + '#L' + line },
+    source_proof: { path, line, excerpt: lines[line - 1].trim(), url: 'https://github.com/MikeBild/subkit/blob/' + commit + '/' + path + '#L' + line },
     observed };
   try {
     const operator = await journey.ok('/v1/bootstrap/complete', { method: 'POST', body: {

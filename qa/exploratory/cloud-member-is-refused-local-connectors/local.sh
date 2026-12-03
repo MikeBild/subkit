@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Runner-only J9. No Engine or database starts outside the hosted Linux bulk workflow.
+# Runner-only J9. No Engine or database starts outside the hosted Linux journeys workflow.
 set -euo pipefail
-if [[ ${GITHUB_WORKFLOW_REF:-} != MikeBild/subkit-qa/.github/workflows/bulk-retest-linux.yml@refs/heads/main ]]; then
-  echo 'J9 requires the hosted Linux bulk runner (bulk-retest-linux.yml).' >&2
+if [[ ${GITHUB_WORKFLOW_REF:-} != MikeBild/subkit/.github/workflows/journeys.yml@* ]]; then
+  echo 'J9 requires the hosted Linux journeys runner (journeys.yml).' >&2
   exit 1
 fi
 

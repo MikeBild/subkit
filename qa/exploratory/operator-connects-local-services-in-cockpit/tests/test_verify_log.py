@@ -67,7 +67,7 @@ class VerifyLogTest(unittest.TestCase):
                 lines = (EXPLORATORY / journey / 'decide.mjs').read_text().splitlines()
                 self.assertEqual(proof['excerpt'], lines[proof['line'] - 1].strip())
                 self.assertIn(assertion, proof['excerpt'])
-                self.assertEqual(proof['url'], f"https://github.com/MikeBild/subkit-qa/blob/{'c' * 40}/{path}#L{proof['line']}")
+                self.assertEqual(proof['url'], f"https://github.com/MikeBild/subkit/blob/{'c' * 40}/{path}#L{proof['line']}")
 
     def test_a_claimed_call_missing_from_the_log_is_inconclusive(self):
         for journey in JOURNEYS:

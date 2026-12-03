@@ -43,7 +43,7 @@ first deviating row; it is never loosened.
 ## Bulk retest and admission
 
 A new journey is in no catalog file yet, and the factory never adds it there (AC-6). The nightly
-bulk retest (`.github/workflows/bulk-retest-linux.yml`) takes it up as follows:
+bulk retest (`.github/workflows/journeys.yml`) takes it up as follows:
 
 1. `launcher_units()` gives each launcher folder the unit `launcher-<folder>` with the reviewed ids
    its sources name plus the id its `journey.mjs` declares as `export const ID = '<id>'`.

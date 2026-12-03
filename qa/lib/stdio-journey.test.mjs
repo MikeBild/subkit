@@ -11,7 +11,7 @@ test('an assertion in the shared harness uses its repository path at the recorde
     writeFileSync(join(results, 'qa-commit.txt'), 'a'.repeat(40));
     const proof = assertionSource(new URL('./stdio-journey.mjs', import.meta.url), 'return gated && shown', results);
     assert.equal(proof.path, 'qa/lib/stdio-journey.mjs');
-    assert.equal(proof.url, 'https://github.com/MikeBild/subkit-qa/blob/' + 'a'.repeat(40) + '/' + proof.path + '#L' + proof.line);
+    assert.equal(proof.url, 'https://github.com/MikeBild/subkit/blob/' + 'a'.repeat(40) + '/' + proof.path + '#L' + proof.line);
   } finally { rmSync(results, { recursive: true }); }
 });
 

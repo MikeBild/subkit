@@ -232,5 +232,5 @@ export function assertionSource(moduleUrl, excerpt, results = process.env.QA_RES
   const line = readFileSync(absolute, 'utf8').split('\n').findIndex(s => s.trimStart().startsWith(excerpt)) + 1;
   const commit = readFileSync(results + '/qa-commit.txt', 'utf8').trim();
   if (!line || !/^[0-9a-f]{40}$/.test(commit)) throw new Error('Missing committed assertion source');
-  return { path, line, excerpt, url: 'https://github.com/MikeBild/subkit-qa/blob/' + commit + '/' + path + '#L' + line };
+  return { path, line, excerpt, url: 'https://github.com/MikeBild/subkit/blob/' + commit + '/' + path + '#L' + line };
 }

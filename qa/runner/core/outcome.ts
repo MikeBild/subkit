@@ -176,7 +176,7 @@ export function assessSuite(suite: Suite, run: SuiteRun): SuiteResult {
   };
 }
 
-export function observedText(result: SuiteResult): string {
+export function observedText(result: SuiteResult, diagnostic = ""): string {
   const counts = new Map<CaseStatus, number>();
   for (const row of result.cases) counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
   const summary = [...counts].map(([status, count]) => `${status} ${count}`).join(", ");
@@ -185,5 +185,7 @@ export function observedText(result: SuiteResult): string {
     const line = `${row.status}: ${row.id}${row.actual ? ` — ${row.actual.replace(/\s+/g, " ")}` : ""}`;
     lines.push(line.slice(0, 300));
   }
-  return lines.join("\n").slice(0, 4096);
+  const head = lines.join("\n").slice(0, 2048);
+  if (!diagnostic) return head;
+  return `${head}\nLast suite output:\n${diagnostic.slice(-(4000 - head.length))}`;
 }

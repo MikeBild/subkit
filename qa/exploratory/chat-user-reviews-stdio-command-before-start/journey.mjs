@@ -98,7 +98,7 @@ async function main() {
     source_proof: assertionSource(import.meta.url, 'if (started) return'),
     expected_source: sourceProof(90, 'SubKit starts a command only after a person has confirmed it.'),
     second_channel: 'Process list and the fixture start journal, reopened conversation, separate admin connector readback and Engine request log',
-    runner: 'Signed Linux local_workspace Engine, bulk-retest-linux', model_requests: [] };
+    runner: 'Signed Linux local_workspace Engine, journeys.yml', model_requests: [] };
   await runJourney(row, async () => {
     const { key, reader, ownerId, whoami } = await journey.owner();
     const stdio = stdioSteps(journey, process.env.QA_RUNTIME + '/stdio-chat-starts.jsonl');

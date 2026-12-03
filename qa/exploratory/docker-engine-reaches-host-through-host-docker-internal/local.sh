@@ -3,7 +3,7 @@
 # qa/lib/launcher.sh: the pinned Engine image in the release's own Compose stack (engine with
 # extra_hosts host.docker.internal:host-gateway), journey.mjs with its fixture services on the Docker host,
 # Engine-log check qa/lib/verify-log.py. Needs Docker: runs on the hosted Linux bulk runner
-# (bulk-retest-linux.yml) only; a sofakit factory job has no Docker and cannot run it.
+# (journeys.yml) only; a sofakit factory job has no Docker and cannot run it.
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher.sh"

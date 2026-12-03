@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AC-4 runs on the Docker host of bulk-retest-linux.
+# AC-4 runs on the Docker host of journeys.yml.
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher.sh"

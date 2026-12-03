@@ -21,7 +21,7 @@ const row = { id: ID, status: 'inconclusive', persona: 'MCP operator',
   action: 'Start an MCP authoring conversation with the local address and poll its turn events.',
   contract: `https://github.com/MikeBild/subkit/blob/${pin}/apps/engine/src/http/reference/local-servers.en.md#L50-L59`,
   expected: '“You can also ask in the chat: ‘Connect my MCP server on localhost:8931.’ SubKit creates the same connector.” No credential form, sign-in None, working tool list.',
-  source_proof: { path, line, excerpt, url: `https://github.com/MikeBild/subkit-qa/blob/${qaCommit}/${path}#L${line}` } };
+  source_proof: { path, line, excerpt, url: `https://github.com/MikeBild/subkit/blob/${qaCommit}/${path}#L${line}` } };
 report.surface = 'MCP conversation over streamable HTTP, Engine HTTP readback';
 report.mcp = [];
 report.model = [];

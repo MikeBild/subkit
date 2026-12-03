@@ -27,7 +27,7 @@ async function main() {
     expected_source: sourceProof(86, 'An engine in a Docker container refuses stdio.'),
     refusal_source: sourceProof(127, 'mcp_stdio_unavailable_in_container'),
     source_proof: assertionSource(import.meta.url, 'if (o.after !== o.before)'),
-    runner: 'bulk-retest-linux with Docker Compose',
+    runner: 'journeys.yml with Docker Compose',
     second_channel: 'Fixture start journal, tested inside the Engine container as the release user, and Engine request log' };
   await runJourney(row, async () => {
     const nonce = process.env.QA_STDIO_NONCE;

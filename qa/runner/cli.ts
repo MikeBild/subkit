@@ -108,6 +108,17 @@ function summarize(reports: readonly SuiteReport[], subject: Subject | null): st
       `| \`${report.suite}\` | ${report.outcome} | ${passed}/${report.cases.length} | ${issues} |`,
     );
   }
+  for (const report of reports.filter((entry) => entry.diagnostic))
+    lines.push(
+      "",
+      `<details><summary>${report.suite}: ${report.reason}</summary>`,
+      "",
+      "~~~text",
+      report.diagnostic?.replace(/~~~/g, "~ ~ ~") ?? "",
+      "~~~",
+      "",
+      "</details>",
+    );
   return `${lines.join("\n")}\n`;
 }
 

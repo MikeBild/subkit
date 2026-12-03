@@ -7,7 +7,7 @@ import { sha256File } from "../adapters/system.ts";
 import type { Catalog, Platform } from "../core/catalog.ts";
 import { assessSuite, observedText, type SuiteResult } from "../core/outcome.ts";
 import { profileFor, type TriggerKind } from "../core/plan.ts";
-import { type PublishedEvidence, severityOf } from "../core/publication.ts";
+import { diagnosticTail, type PublishedEvidence, severityOf } from "../core/publication.ts";
 import { type Subject, subjectLabel } from "../core/subject.ts";
 import { IssueLedger, publishFinding } from "./publish.ts";
 
@@ -49,6 +49,7 @@ export interface SuiteReport {
     readonly issue?: number | undefined;
   }[];
   readonly verification?: { readonly id: string; readonly state: string };
+  readonly diagnostic?: string;
   readonly error?: string;
 }
 
@@ -118,8 +119,16 @@ async function runOne(
   };
   ports.log(`▶ ${name} on ${subjectLabel(request.subject)}`);
   const execution = await (ports.execute ?? executeSuite)(name, suite, context);
-  const result = assessSuite(suite, execution.run);
+  const result = assessSuite(
+    context.only?.length ? { ...suite, cases: context.only } : suite,
+    execution.run,
+  );
   ports.log(`  ${result.outcome}: ${result.reason}`);
+  const diagnostic =
+    result.outcome === "blocked" || result.outcome === "inconclusive"
+      ? diagnosticTail(await readFile(execution.logPath, "utf8").catch(() => ""))
+      : "";
+  if (diagnostic) ports.log(diagnostic.replace(/^/gm, "    "));
   const journeys = new Map(request.catalog.journeys.map((journey) => [journey.id, journey]));
   const issues = new Map<string, number>();
   const evidence: PublishedEvidence[] = [];
@@ -179,7 +188,7 @@ async function runOne(
       journey: name,
       ...releaseSubject(request),
       outcome,
-      observed: observedText(result),
+      observed: observedText(result, diagnostic),
       evidence: [...evidence.map(({ url, sha256 }) => ({ url, sha256 })), ...proof].slice(0, 32),
     });
     verification = { id: ticket.id, state };
@@ -209,6 +218,7 @@ async function runOne(
       ...(issues.has(row.id) ? { issue: issues.get(row.id) } : {}),
     })),
     ...(verification ? { verification } : {}),
+    ...(diagnostic ? { diagnostic } : {}),
   };
 }
 

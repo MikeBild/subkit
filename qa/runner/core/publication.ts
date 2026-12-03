@@ -256,3 +256,13 @@ export function verifiedComment(journeyId: string, subject: Subject, runUrl: str
 export function severityOf(journey: Journey): Severity {
   return journey.severity ?? "major";
 }
+
+export function diagnosticTail(log: string, maxLines = 40): string {
+  return log
+    .replace(/\r/g, "")
+    .split("\n")
+    .filter((line) => line.trim() && !containsSecret(line))
+    .slice(-maxLines)
+    .map((line) => (redact(line) ?? "").slice(0, 240))
+    .join("\n");
+}

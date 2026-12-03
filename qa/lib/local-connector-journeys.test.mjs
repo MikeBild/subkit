@@ -729,7 +729,7 @@ test('operator receipts cite the product contract and the verdict at the execute
     assert.equal(source_proof.excerpt, lines[source_proof.line - 1].trim());
     assert.ok(journey.decide.toString().includes(source_proof.excerpt), 'proof points inside the verdict');
     assert.match(source_proof.excerpt, /(?:&&|\.every\(|\bif \(|\?).+/);
-    assert.equal(source_proof.url, 'https://github.com/MikeBild/subkit-qa/blob/' + commit + '/' + path + '#L' + source_proof.line);
+    assert.equal(source_proof.url, 'https://github.com/MikeBild/subkit/blob/' + commit + '/' + path + '#L' + source_proof.line);
   }
 });
 

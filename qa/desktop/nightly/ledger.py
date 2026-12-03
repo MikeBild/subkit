@@ -273,7 +273,7 @@ def release_retests(results: list[dict], release: dict) -> dict:
                      "issue_url": issue, "release": release.get("tag"), "result": now_status, "outcome": outcome})
     return {"release": release.get("tag"), "catalog_release": (reviews.get("product") or {}).get("tag"),
             "counts_toward_target": False, "retests": rows}
-QA_BLOB = "https://github.com/MikeBild/subkit-qa/blob"
+QA_BLOB = "https://github.com/MikeBild/subkit/blob"
 
 
 def engine_trace_ok(path, plan, result) -> bool:

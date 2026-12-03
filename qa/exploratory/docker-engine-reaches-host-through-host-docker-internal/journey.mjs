@@ -8,7 +8,7 @@
 // Leg "loopback-only": a second service listens only on 127.0.0.1, so the host is not reachable from
 // the container; the check fails with the documented symptom ("Connection refused") and that service
 // receives nothing.
-// Runner: hosted Linux bulk runner with Docker only (bulk-retest-linux.yml); a factory job cannot run it.
+// Runner: hosted Linux bulk runner with Docker only (journeys.yml); a factory job cannot run it.
 // Row J10 in features/QA-9-1330-local-connectors-api/design.md; expected values fixed before the run.
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';

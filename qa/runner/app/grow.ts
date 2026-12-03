@@ -82,12 +82,21 @@ export async function grow(
       description: requestSummary(batch),
     })) as { number?: number };
     if (!draft?.number) throw new Error(`write_spec returned no task for ${batch.id}`);
-    await ports.sofakit.callTool("approve_spec", { repo, number: draft.number });
     await ports.github.addLabels(draft.number, [GROWTH_LABEL]);
-    ports.log(
-      `${batch.id}: task #${draft.number} for ${batch.journeys.length} ${batch.surface} journeys (${specPath(batch)})`,
-    );
     created.push(draft.number);
+    const approved = await ports.sofakit
+      .callTool("approve_spec", { repo, number: draft.number })
+      .then(() => true)
+      .catch((error: unknown) => {
+        ports.log(
+          `${batch.id}: task #${draft.number} waits in spec review: ${error instanceof Error ? error.message : error}`,
+        );
+        return false;
+      });
+    if (approved)
+      ports.log(
+        `${batch.id}: task #${draft.number} for ${batch.journeys.length} ${batch.surface} journeys (${specPath(batch)})`,
+      );
   }
   return { planned, created };
 }
