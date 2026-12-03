@@ -1,8 +1,13 @@
-import { openSync, closeSync, fstatSync, readSync, existsSync } from "node:fs";
+import { openSync, closeSync, fstatSync, readSync } from "node:fs";
 // Read a bounded tail. Keep event identifiers and numeric outcomes only.
 export function inspectRuntime(file, since, until) {
-  if (!existsSync(file)) return { available: false };
-  const fd = openSync(file, "r");
+  let fd;
+  try {
+    fd = openSync(file, "r");
+  } catch (error) {
+    if (error?.code === "ENOENT") return { available: false };
+    throw error;
+  }
   let text = "",
     truncated = false;
   try {

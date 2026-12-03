@@ -34,7 +34,8 @@ export interface GithubClient {
   ): Promise<PublishedEvidence>;
 }
 
-const IMAGE_URL = /https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]+/g;
+const IMAGE_URL = /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]+$/;
+const URL_TOKEN = /[\s"'<>()[\]]+/;
 const MAX_BYTES = 20 * 1024 * 1024;
 const IMAGE_SIGNATURES: readonly (readonly number[])[] = [
   [0x89, 0x50, 0x4e, 0x47],
@@ -169,7 +170,14 @@ export function githubClient(repo: string, cwd: string): GithubClient {
             throw new Error(`Uploaded ${name} differs from the local bytes`);
           return { kind, url, sha256: sha256(downloaded) };
         }
-        const images = [...new Set(new TextDecoder().decode(downloaded).match(IMAGE_URL) ?? [])];
+        const images = [
+          ...new Set(
+            new TextDecoder()
+              .decode(downloaded)
+              .split(URL_TOKEN)
+              .filter((token) => IMAGE_URL.test(token)),
+          ),
+        ];
         if (images.length !== 1) throw new Error(`Expected one uploaded image for ${name}`);
         const fetched = new Uint8Array(await (await fetch(images[0]!)).arrayBuffer());
         if (fetched.length && sha256(fetched) !== digest)

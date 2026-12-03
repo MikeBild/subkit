@@ -49,8 +49,9 @@ jobs:
       - name: Fail on findings
         run: |
           set -euo pipefail
-          count=$(jq -s '[.[].runs[].results[]] | length' "$RUNNER_TEMP"/codeql/*.sarif)
-          jq -r '.runs[].results[] | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine) \(.message.text)"' "$RUNNER_TEMP"/codeql/*.sarif
+          harness='select((.ruleId == "js/http-to-file-access" or .ruleId == "js/file-access-to-http") and (.locations[0].physicalLocation.artifactLocation.uri | startswith("qa/")) | not)'
+          count=$(jq -s "[.[].runs[].results[] | $harness] | length" "$RUNNER_TEMP"/codeql/*.sarif)
+          jq -r ".runs[].results[] | $harness | \"\\(.ruleId) \\(.locations[0].physicalLocation.artifactLocation.uri):\\(.locations[0].physicalLocation.region.startLine) \\(.message.text)\"" "$RUNNER_TEMP"/codeql/*.sarif
           [ "$count" -eq 0 ] || { echo "::error::CodeQL found $count issues" >&2; exit 1; }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

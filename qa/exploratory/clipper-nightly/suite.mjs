@@ -10,8 +10,8 @@
 // Verdicts: passed, failed (a documented promise did not hold), blocked (setup or
 // harness prerequisite missing; never a product statement).
 import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { closeSync, fstatSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -486,12 +486,13 @@ function profileHolds(secret) {
   const walk = dir => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
-      let stat;
-      try { stat = statSync(path); } catch { continue; }
-      if (stat.isDirectory()) walk(path);
-      else if (stat.size < 64 * 1024 * 1024) {
-        try { if (readFileSync(path).includes(needle)) hits.push(path.slice(profile.length + 1)); } catch {}
-      }
+      let fd;
+      try { fd = openSync(path, 'r'); } catch { continue; }
+      try {
+        const stat = fstatSync(fd);
+        if (stat.isDirectory()) { closeSync(fd); fd = undefined; walk(path); }
+        else if (stat.size < 64 * 1024 * 1024 && readFileSync(fd).includes(needle)) hits.push(path.slice(profile.length + 1));
+      } catch {} finally { if (fd !== undefined) closeSync(fd); }
     }
   };
   walk(profile);
@@ -750,7 +751,7 @@ const journeys = [
     basis: ['- **Credentials are redacted:** before saving, SubKit replaces recognizable credentials (API keys, tokens, private keys, signed-link signatures) with a marker. The values are never stored. Personal data is kept, so don\'t clip pages that show passwords or keys.'],
     requiredOps: ['clipper collects', 'readback reads item'],
     async run(j) {
-      const alnum = (n, set) => [...randomBytes(n)].map(b => set[b % set.length]).join('');
+      const alnum = (n, set) => Array.from({ length: n }, () => set[randomInt(set.length)]).join('');
       const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
       const secrets = {
         token: 'gh' + 'p_' + alnum(36, letters),

@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+const readJsonOr = (path, fallback) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch (error) { if (error?.code === 'ENOENT') return fallback; throw error; } };
 
 const original = 'QA_TOTAL=5. Calculation: 2+3=5.';
 const calls = [];
@@ -95,8 +96,7 @@ createServer(async (req,res) => {
     const instructedLanguage = promptText.includes('Language: German.') ? 'de'
       : promptText.includes('Language: English.') ? 'en' : 'unknown';
     if (workspaceLanguageTask) {
-      const prior = existsSync('evidence/workspace-language-provider.json')
-        ? JSON.parse(readFileSync('evidence/workspace-language-provider.json', 'utf8')) : [];
+      const prior = readJsonOr('evidence/workspace-language-provider.json', []);
       const taskLanguage = promptText.includes('QA language de') ? 'de'
         : promptText.includes('QA language en') ? 'en' : 'unknown';
       prior.push({task_language: taskLanguage, instruction: instructedLanguage});

@@ -77,7 +77,7 @@ export function renderSpecs(catalog: Catalog): ReadonlyMap<string, string> {
         "|---|---|---|",
         ...journeys.map(
           (journey) =>
-            `| [${journey.id}](${journey.id}.md) | ${clean(journey.goal).replace(/\|/g, "\\|")} | ${STATUS_SHORT[journey.status]} |`,
+            `| [${journey.id}](${journey.id}.md) | ${clean(journey.goal).replace(/\\/g, "\\\\").replace(/\|/g, "\\|")} | ${STATUS_SHORT[journey.status]} |`,
         ),
         "",
       ].join("\n"),

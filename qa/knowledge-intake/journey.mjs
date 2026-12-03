@@ -469,7 +469,7 @@ try {
       assert.deepEqual(reopened.documents.find(doc => doc.path === original.path), original);
     }
     assert.ok(observed.beforeDocuments.some(doc => doc.includes(firstRule)));
-    assert.ok(observed.afterDocuments.some(doc => doc.includes(secondRule) && doc.includes('https://example.test/temperature')));
+    assert.ok(observed.afterDocuments.some(doc => doc.includes(secondRule) && /https:\/\/example\.test\/temperature(?![\w/-])/.test(doc)));
   });
 
   await test('knowledge-reader-uses-current-answer-after-source-withdrawal', async observed => {

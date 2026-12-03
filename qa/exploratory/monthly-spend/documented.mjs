@@ -38,7 +38,7 @@ const fixture = createServer(async (req, res) => {
   const name = req.url?.slice(1);
   if (!(req.method==='POST'&&name==='prepare')&&!(req.method==='GET'&&['finished','control'].includes(name)))
     return send(404,{code:'unsupported_fixture_route'});
-  counts[name]++;
+  counts[name === 'prepare' ? 'prepare' : name === 'finished' ? 'finished' : 'control']++;
   if(name==='prepare'){
     let raw='';
     for await(const chunk of req)raw+=chunk;

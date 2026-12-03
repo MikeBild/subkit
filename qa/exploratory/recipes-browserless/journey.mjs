@@ -156,7 +156,7 @@ const provider=createServer(async(req,res)=>{
       articleVisits.push({path:url.pathname,available,at:new Date().toISOString()});
       res.writeHead(200,{'content-type':'text/html; charset=utf-8'});
       return res.end(`<!doctype html><main id="shifts"></main><aside class="shift">99:99 Outside feed</aside><script>
-        if (${available}) setTimeout(()=>{${JSON.stringify(raw)}.forEach(text=>{
+        if (${available}) setTimeout(()=>{${JSON.stringify(raw).replace(/[<>/\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}.forEach(text=>{
           const el=document.createElement('div');el.className='shift';el.textContent=text;
           document.querySelector('#shifts').append(el);
         });},1100);

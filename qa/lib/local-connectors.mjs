@@ -110,7 +110,10 @@ export function mcpDiscoveryRequests(hits, path) {
 }
 
 /** The access key id of an AWS SigV4 `Authorization` header (`… Credential=<id>/<date>/…`), else null. */
-export const sigv4AccessKey = header => /^AWS4-HMAC-SHA256 .*Credential=([^/,\s]+)\//.exec(String(header ?? ''))?.[1] ?? null;
+export const sigv4AccessKey = header => {
+  const value = String(header ?? '');
+  return value.startsWith('AWS4-HMAC-SHA256 ') ? /(?:^|[\s,])Credential=([^/,\s]+)\//.exec(value.slice(17))?.[1] ?? null : null;
+};
 
 /** A synthetic local service on `listen` (an IP literal). Every request is logged (with its parsed
  * JSON body) before the answer; the log is what the service itself saw. `handler(request, body)` may

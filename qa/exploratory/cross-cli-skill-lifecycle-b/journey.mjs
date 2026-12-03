@@ -68,7 +68,8 @@ try {
       outgoing.writeHead(404).end();return;
     }
     const traceId=randomBytes(16).toString('hex');
-    const sent=request(target,{method:incoming.method,headers:{...incoming.headers,host:target.host,'x-trace-id':traceId}},reply=>{
+    const origin=new URL(base);
+    const sent=request({protocol:origin.protocol,hostname:origin.hostname,port:origin.port,path:target.pathname+target.search,method:incoming.method,headers:{...incoming.headers,host:origin.host,'x-trace-id':traceId}},reply=>{
       report.http.push({at:now(),path:target.pathname,method:incoming.method,status:reply.statusCode,traceId:reply.headers['x-trace-id']??traceId,surface:'CLI'});
       outgoing.writeHead(reply.statusCode,reply.headers);reply.pipe(outgoing);
     });

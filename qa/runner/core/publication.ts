@@ -59,9 +59,9 @@ const ALLOWED_URL = [
 const unescapeMarkdown = (value: string): string =>
   value
     .replace(/\\([[\]()< >:/])/g, "$1")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 
 export const containsSecret = (value: string): boolean => {
   const normalized = decodeURIComponentSafe(unescapeMarkdown(value));
