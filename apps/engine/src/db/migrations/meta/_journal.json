@@ -344,6 +344,13 @@
       "when": 1796230349405,
       "tag": "0048_llm_role_pilot",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796291698550,
+      "tag": "0049_mcp_changes_without_grant",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "tenants" ADD COLUMN "mcp_changes_without_grant" boolean DEFAULT false NOT NULL;

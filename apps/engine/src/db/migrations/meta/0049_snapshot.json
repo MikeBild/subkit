@@ -1,6 +1,6 @@
 {
-  "id": "59ed862c-0b0c-4f2f-8eb1-db95070e3285",
-  "prevId": "1f428f71-ceea-4efb-8b94-b516d78dcef2",
+  "id": "6d3c9fd7-d90f-4684-a331-09e41de454bd",
+  "prevId": "59ed862c-0b0c-4f2f-8eb1-db95070e3285",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12656,6 +12656,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "mcp_changes_without_grant": {
+          "name": "mcp_changes_without_grant",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "spend_limit_usd": {
           "name": "spend_limit_usd",

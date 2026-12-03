@@ -7,7 +7,7 @@ export const shellEn = {
   "workspace.approvals.allow": "Allow without asking",
   "workspace.approvals.title": "Request and device approvals",
   "workspace.approvals.help":
-    "These rules cover requests to external systems and device actions. They apply to resources created after you save them; apply them to existing connectors, workflows and tasks below. People who turned on “Always ask first” are still asked before writes. Changes to SubKit itself are not covered, and deleting, revoking and accepting proposals always ask.",
+    "These rules cover requests to external systems and device actions. They apply to resources created after you save them; apply them to existing connectors, workflows and tasks below. People who turned on “Always ask first” are still asked before writes. Changes to SubKit itself have their own setting below, and deleting, revoking and accepting proposals always ask.",
   "workspace.approvals.search": "Search actions",
   "workspace.approvals.searchPlaceholder": "Search connectors or actions",
   "workspace.approvals.workspace": "Workspace default",
@@ -28,6 +28,17 @@ export const shellEn = {
   "workspace.approvals.reload": "Reload",
   "workspace.approvals.computer": "Desktop · computer",
   "workspace.approvals.task": "Task",
+  "workspace.mcpChanges.label": "Allow changes to SubKit from AI clients without asking",
+  "workspace.mcpChanges.covers":
+    "Covers reversible create and update actions that an AI client such as Claude or ChatGPT calls directly over MCP, for example saving a task, changing or restoring a workflow, or editing a skill or knowledge source. The audit trail records every approval that was skipped.",
+  "workspace.mcpChanges.alwaysAsks":
+    "Still asks: deleting, revoking, accepting or publishing proposals, inputs with credentials, a connector’s full response, changes to connectors, access rights and settings, and anyone who turned on “Always ask first”.",
+  "workspace.mcpChanges.on": "On: these changes run without an approval link.",
+  "workspace.mcpChanges.off":
+    "Off: every change asks for an approval link first. This is the default.",
+  "workspace.mcpChanges.loadFailed": "Could not load the setting for changes from AI clients.",
+  "workspace.mcpChanges.failed": "Setting not saved",
+  "workspace.mcpChanges.failedBody": "Your change was not saved. Try again.",
   "common.filters": "Filters",
   "common.datePlaceholder": "MM/DD/YYYY",
   "common.dateTimePlaceholder": "MM/DD/YYYY, hh:mm",
@@ -269,7 +280,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.allow": "Ohne Rückfrage",
   "workspace.approvals.title": "Freigaben für Anfragen und Geräteaktionen",
   "workspace.approvals.help":
-    "Diese Regeln gelten für Anfragen an externe Systeme und für Geräteaktionen. Sie gelten für Ressourcen, die nach dem Speichern angelegt werden; auf bestehende Connectors, Workflows und Aufgaben wendest du sie unten an. Wer „Immer vorher fragen“ eingeschaltet hat, wird vor dem Schreiben weiter gefragt. Änderungen an SubKit selbst sind nicht erfasst, und Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer.",
+    "Diese Regeln gelten für Anfragen an externe Systeme und für Geräteaktionen. Sie gelten für Ressourcen, die nach dem Speichern angelegt werden; auf bestehende Connectors, Workflows und Aufgaben wendest du sie unten an. Wer „Immer vorher fragen“ eingeschaltet hat, wird vor dem Schreiben weiter gefragt. Für Änderungen an SubKit selbst gibt es unten eine eigene Einstellung, und Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer.",
   "workspace.approvals.search": "Aktionen suchen",
   "workspace.approvals.searchPlaceholder": "Connector oder Aktion suchen",
   "workspace.approvals.workspace": "Standard für diesen Arbeitsbereich",
@@ -290,6 +301,19 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.reload": "Neu laden",
   "workspace.approvals.computer": "Desktop · Computer",
   "workspace.approvals.task": "Aufgabe",
+  "workspace.mcpChanges.label": "Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben",
+  "workspace.mcpChanges.covers":
+    "Gilt für umkehrbare Anlage- und Änderungsaktionen, die ein KI-Client wie Claude oder ChatGPT direkt über MCP aufruft, etwa eine Aufgabe speichern, einen Workflow ändern oder wiederherstellen oder einen Skill oder eine Wissensquelle bearbeiten. Jede übersprungene Freigabe steht im Audit.",
+  "workspace.mcpChanges.alwaysAsks":
+    "Fragt weiterhin: Löschen, Widerrufen, das Übernehmen oder Veröffentlichen von Vorschlägen, Eingaben mit Zugangsdaten, die vollständige Antwort eines Connectors, Änderungen an Connectors, Rechten und Einstellungen sowie bei allen, die „Immer vorher fragen“ eingeschaltet haben.",
+  "workspace.mcpChanges.on": "An: Diese Änderungen laufen ohne Freigabe-Link.",
+  "workspace.mcpChanges.off":
+    "Aus: Jede Änderung fragt vorher über einen Freigabe-Link. Das ist der Standard.",
+  "workspace.mcpChanges.loadFailed":
+    "Die Einstellung für Änderungen über KI-Clients konnte nicht geladen werden.",
+  "workspace.mcpChanges.failed": "Einstellung nicht gespeichert",
+  "workspace.mcpChanges.failedBody":
+    "Deine Änderung wurde nicht gespeichert. Versuch es noch einmal.",
   "common.filters": "Filter",
   "common.datePlaceholder": "TT.MM.JJJJ",
   "common.dateTimePlaceholder": "TT.MM.JJJJ, hh:mm",

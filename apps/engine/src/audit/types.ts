@@ -32,6 +32,7 @@ export const AuditAction = {
   WORKSPACE_EXTERNAL_APPROVALS_CHANGED: "workspace.external_approvals_changed",
   WORKSPACE_EXTERNAL_APPROVAL_USED: "workspace.external_approval_used",
   WORKSPACE_APPROVAL_POLICY_CHANGED: "workspace.approval_policy_changed",
+  WORKSPACE_MCP_CHANGE_APPROVALS_CHANGED: "workspace.mcp_change_approvals_changed",
   WORKSPACE_SPEND_LIMIT_CHANGED: "workspace.spend_limit_changed",
   WORKSPACE_SPEND_CONTINUED: "workspace.spend_continued",
   EXECUTION_BUDGET_PARKED: "execution.budget_parked",
@@ -303,6 +304,7 @@ export const AuditAction = {
   APPROVAL_REJECTED: "approval.rejected",
   APPROVAL_EXPIRED_PRUNED: "approval.expired_pruned",
   APPROVAL_GRANT_ABANDONED: "approval.grant_abandoned",
+  APPROVAL_SKIPPED_BY_POLICY: "approval.skipped_by_policy",
   ELICITATION_DEMOTED_TO_PORTAL: "elicitation.demoted_to_portal",
   ELICITATION_EXPIRED: "elicitation.expired",
 

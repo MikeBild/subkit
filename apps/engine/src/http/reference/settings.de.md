@@ -64,4 +64,15 @@ Im Chat und über MCP zeigt dir `ai_connection_status` das Standardmodell für d
 
 Der Nutzungsbericht und das Monatsbudget verwenden bei benannten Verbindungen die für den jeweiligen Aufruf ermittelten Kosten. Ein lokal installiertes Ollama-Modell hat keine Modellgebühr. Meldet ein Gateway einen Tarif, zählen seine Tokenpreise und seine Gebühr pro Anfrage. Bei unbekanntem Preis weist der Bericht die Aufrufe gesondert aus. Eine spätere Änderung der Verbindung behält die Beträge früherer Aufrufe bei.
 
+## Freigaben im Arbeitsbereich
+
+Zwei Einstellungen des Arbeitsbereichs legen fest, wann eine Person eine Aktion freigibt. Beide stehen unter **Einstellungen → Arbeitsbereich**, nur Administratoren ändern sie, und keine gehört zur Engine-Konfiguration unten:
+
+| Einstellung | Gilt für | Standard |
+| --- | --- | --- |
+| **Freigaben für Anfragen und Geräteaktionen** | Anfragen an externe Systeme und Desktop-Aktionen. | Fragt vor schreibenden Aktionen. |
+| **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** | Umkehrbare Anlage- und Änderungs-Tools, die ein KI-Client direkt über MCP aufruft. Löschen, Widerrufen, das Übernehmen von Vorschlägen, Zugangsdaten und „Immer vorher fragen“ fragen weiter. | Aus. |
+
+„Wann SubKit fragt“ beschreibt beide Einstellungen und ordnet jedes Tool einer Klasse zu.
+
 Die Referenz unten wird aus der Konfiguration erzeugt und ist deshalb auf Englisch.

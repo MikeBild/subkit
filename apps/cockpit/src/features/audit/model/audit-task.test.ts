@@ -166,7 +166,10 @@ describe("a start without a question", () => {
     expect(auditTaskFacts(skipped, de, dateTime)).toEqual([
       { tech: true, label: "Deckende Freigabe", value: TASK },
     ]);
-    expect(auditSearchActions("ohne rückfrage", de)).toEqual(["tool_policy.confirmation_skipped"]);
+    expect(auditSearchActions("ohne rückfrage", de)).toEqual([
+      "approval.skipped_by_policy",
+      "tool_policy.confirmation_skipped",
+    ]);
   });
 });
 

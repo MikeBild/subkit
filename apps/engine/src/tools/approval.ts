@@ -146,6 +146,7 @@ interface RequestApprovalInput {
   readonly args: Record<string, unknown>;
   readonly preview?: { readonly would_write?: unknown } | undefined;
   readonly always_asks?: boolean;
+  readonly mcp_change_setting?: boolean;
 }
 
 interface RequestedApproval {
@@ -179,6 +180,7 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     args,
     reason,
     always_asks: input.always_asks === true,
+    mcp_change_setting: input.mcp_change_setting === true,
   });
   const preview: ApprovalPreview = {
     would_write: visiblePreview?.would_write ?? (direct ? [direct.review] : []),
@@ -298,6 +300,47 @@ function decisionMetadata(p: {
     decided_via: p.via,
     decided_by_user_id: p.decided_by_user_id,
   };
+}
+
+export async function recordApprovalSkippedByPolicy(p: {
+  readonly db: Executor;
+  readonly principal: ResolvedPrincipal;
+  readonly tool: string;
+  readonly via: ApprovalVia;
+  readonly args: Record<string, unknown>;
+  readonly policy: string;
+  readonly reason: string;
+}): Promise<void> {
+  const action = await captureApprovalAction({
+    db: p.db,
+    tenant_id: p.principal.tenant_id,
+    tool: p.tool,
+    args: p.args,
+    reason: "workspace_change_rule",
+    always_asks: false,
+  });
+  await auditAwait(
+    {
+      tenant_id: p.principal.tenant_id,
+      actor_id: p.principal.id,
+      actor_type: p.principal.kind,
+      action: AuditAction.APPROVAL_SKIPPED_BY_POLICY,
+      resource_type: action.target?.kind ?? "tool",
+      resource_id: action.target?.id ?? p.principal.tenant_id,
+      result: "success",
+      metadata: {
+        tool: p.tool,
+        via: p.via,
+        reason: p.reason,
+        policy: p.policy,
+        target_kind: action.target?.kind ?? null,
+        target_id: action.target?.id ?? null,
+        target_slug: action.target?.slug ?? null,
+        target_name: action.target?.name ?? null,
+      },
+    },
+    p.db,
+  );
 }
 
 export async function grantApproval(input: ApprovalDecisionInput): Promise<ApprovalDecisionResult> {

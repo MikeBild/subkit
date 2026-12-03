@@ -323,6 +323,8 @@ export const ACTION_KEYS: Record<string, TranslationKey> = {
   "approval.rejected": "audit.action.approvalRejected",
   "approval.declined": "audit.action.approvalDeclined",
   "approval.grant_abandoned": "audit.action.approvalAbandoned",
+  "approval.skipped_by_policy": "audit.action.approvalSkippedByPolicy",
+  "workspace.mcp_change_approvals_changed": "audit.action.mcpChangeApprovalsChanged",
   "approval.dispatch_denied": "audit.action.approvalDispatchDenied",
   "workflow.authority_granted": "audit.action.authorityGranted",
   "workflow.authority_revoked": "audit.action.authorityRevoked",

@@ -82,6 +82,16 @@ const DETAIL_FIELDS: Record<string, readonly string[]> = {
   "approval.granted": ["tool", "decided_via"],
   "approval.declined": ["tool", "decided_via"],
   "approval.approved": ["tool"],
+  "approval.skipped_by_policy": [
+    "tool",
+    "via",
+    "reason",
+    "policy",
+    "target_kind",
+    "target_id",
+    "target_slug",
+  ],
+  "workspace.mcp_change_approvals_changed": ["policy"],
 };
 const APPROVAL_POLICY_SOURCES = new Set(["policy", "setup", "approver_joined"]);
 const approvalPolicySource = (entry: AuditEntry): string | null =>

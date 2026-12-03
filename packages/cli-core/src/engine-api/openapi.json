@@ -5654,6 +5654,14 @@
             "type": "boolean",
             "description": "The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Inherits the workspace default until chosen."
           },
+          "ask_before_writing_chosen": {
+            "type": "boolean",
+            "description": "True when the person set ask_before_writing themselves; false when it inherits the workspace default."
+          },
+          "workspace_mcp_changes_without_grant": {
+            "type": "boolean",
+            "description": "Whether the workspace lets reversible changes to SubKit from AI clients run without an approval link. It overrides an inherited ask_before_writing, never a chosen one."
+          },
           "default_environment": {
             "type": "string",
             "enum": [
@@ -5782,6 +5790,8 @@
         },
         "required": [
           "ask_before_writing",
+          "ask_before_writing_chosen",
+          "workspace_mcp_changes_without_grant",
           "default_environment",
           "approver",
           "notifications",
@@ -52421,6 +52431,37 @@
           "legacy"
         ]
       },
+      "WorkspaceMcpChangeApprovals": {
+        "type": "object",
+        "properties": {
+          "without_grant": {
+            "type": "boolean",
+            "description": "True when reversible changes to SubKit that an AI client makes over MCP run without an approval link."
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "approvals.mcp_changes_without_grant"
+            ]
+          }
+        },
+        "required": [
+          "without_grant",
+          "policy"
+        ]
+      },
+      "UpdateWorkspaceMcpChangeApprovalsBody": {
+        "type": "object",
+        "properties": {
+          "without_grant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "without_grant"
+        ],
+        "additionalProperties": false
+      },
       "ToolApprovalRuleListResponse": {
         "type": "object",
         "properties": {
@@ -92380,6 +92421,84 @@
           },
           "422": {
             "description": "Unknown target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspace/mcp-change-approvals": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Read whether AI clients may change SubKit without an approval link",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceMcpChangeApprovals"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Allow or stop reversible SubKit changes from AI clients without an approval link",
+        "description": "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspaceMcpChangeApprovalsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceMcpChangeApprovals"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator required",
             "content": {
               "application/json": {
                 "schema": {

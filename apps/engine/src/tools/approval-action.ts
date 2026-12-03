@@ -15,6 +15,7 @@ const ACTION_INPUT_LIMIT = 8;
 export const APPROVAL_REASONS = [
   "inline_credential",
   "workspace_external_rule",
+  "workspace_change_rule",
   "connector_trust",
   "authority_covered",
   "user_instruction",
@@ -48,6 +49,7 @@ export const ApprovalActionSchema = z
   .object({
     reason: z.enum(APPROVAL_REASONS),
     always_asks: z.boolean(),
+    mcp_change_setting: z.boolean().optional(),
     environment_bound: z.boolean(),
     target: ActionTargetSchema.nullable(),
     inputs: z
@@ -160,11 +162,13 @@ export async function captureApprovalAction(input: {
   readonly args: Record<string, unknown>;
   readonly reason: ConfirmReason;
   readonly always_asks: boolean;
+  readonly mcp_change_setting?: boolean;
 }): Promise<ApprovalAction> {
   const { db, tenant_id, tool, args, reason } = input;
   return {
     reason,
     always_asks: input.always_asks,
+    ...(input.mcp_change_setting ? { mcp_change_setting: true } : {}),
     environment_bound: isEnvironmentBoundTool(tool),
     target: await captureTarget(db, tenant_id, tool, args),
     ...approvalInputs(args),

@@ -5,6 +5,7 @@ import {
   ASK_FIRST_HREF,
   approvalReason,
   buildApprovalDecisionHtml,
+  MCP_CHANGES_HREF,
   WORKSPACE_APPROVALS_HREF,
 } from "./tool-approval-ui.ts";
 
@@ -81,6 +82,7 @@ for (const locale of ["de", "en"] as const) {
       view("save_task", {
         reason: "write_gate",
         always_asks: false,
+        mcp_change_setting: true,
         environment_bound: false,
         target: null,
         inputs: [{ key: "name", value: "Morning digest" }],
@@ -92,7 +94,8 @@ for (const locale of ["de", "en"] as const) {
     expect(text).toContain(copy.workspaceWide);
     expect(text).toContain("Morning digest");
     expect(html).toContain(copy.inputsOmitted.replace("{count}", "2"));
-    expect(html).toContain(`href="${WORKSPACE_APPROVALS_HREF}"`);
+    expect(html).toContain(`href="${MCP_CHANGES_HREF}"`);
+    expect(html).toContain(copy.reasonChangeOptOut);
     expect(html).toContain(copy.titleForTool.replace("{tool}", "save_task"));
   });
 }
@@ -124,6 +127,28 @@ test("each recorded reason explains itself and links only the setting that contr
     text: copy.reasonAlwaysAsks,
     link: null,
   });
+});
+
+test("a change the AI client setting would cover links that setting, nothing else does", () => {
+  const copy = approvalCopy("en");
+  const gate: ApprovalAction = { ...deleteConnector, always_asks: false, reason: "write_gate" };
+  const covered = { ...gate, mcp_change_setting: true };
+  expect(approvalReason("save_task", covered, copy)).toEqual({
+    text: copy.reasonChangeOptOut,
+    link: { href: MCP_CHANGES_HREF, label: copy.openChangeOptOut },
+  });
+  expect(
+    approvalReason("save_task", { ...covered, reason: "ask_before_writing" }, copy).link,
+  ).toEqual({
+    href: MCP_CHANGES_HREF,
+    label: copy.openChangeOptOut,
+  });
+  expect(approvalReason("save_task", gate, copy).text).toBe(copy.reasonWriteGate);
+  expect(approvalReason("update_connector", { ...covered, always_asks: true }, copy)).toEqual({
+    text: copy.reasonAlwaysAsks,
+    link: null,
+  });
+  expect(MCP_CHANGES_HREF.endsWith("#mcp-change-approvals")).toBe(true);
 });
 
 test("an external MCP tool explains the missing allow rule, never the fixed rail", () => {

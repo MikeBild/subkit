@@ -36,6 +36,8 @@ const t = (key: TranslationKey, values?: Record<string, string | number>) =>
 
 const untouched: Setup = {
   ask_before_writing: false,
+  ask_before_writing_chosen: false,
+  workspace_mcp_changes_without_grant: false,
   default_environment: "dev",
   approver: { kind: "self" },
   notifications: { mode: "immediately" },

@@ -60,4 +60,15 @@ In chat or MCP, `ai_connection_status` shows the default chat model, its fallbac
 
 For named connections, usage reports and the monthly budget use the estimated cost recorded for each call. Locally installed Ollama models have no model fee. When a gateway supplies a rate, the estimate includes its token prices and per-request fee. Reports count calls with unknown cost separately. Changing or removing a connection preserves the costs already recorded.
 
+## Workspace approval settings
+
+Two workspace settings decide when a person approves an action. Both live under **Settings → Workspace**, only administrators change them, and neither is part of the engine configuration below:
+
+| Setting | Covers | Default |
+| --- | --- | --- |
+| **Request and device approvals** | Requests to external systems and desktop actions. | Asks before writes. |
+| **Allow changes to SubKit from AI clients without asking** | Reversible create and update tools an AI client calls directly over MCP. Deleting, revoking, accepting proposals, credentials, and “Always ask first” still ask. | Off. |
+
+“When SubKit asks” describes both settings and lists every tool by class.
+
 The reference below is generated from the engine configuration schema.

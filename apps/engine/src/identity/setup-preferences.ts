@@ -52,6 +52,7 @@ export type SetupApprover =
 export interface SetupPreferences {
   recommendedAskBeforeWriting: boolean;
   ask_before_writing: boolean;
+  ask_before_writing_chosen: boolean;
   default_environment: SetupEnvironment;
   approver: SetupApprover;
   notifications: NotificationSchedulePreference;
@@ -117,6 +118,7 @@ function setupFromRow(
   return {
     recommendedAskBeforeWriting: askDefault,
     ask_before_writing: row?.ask_before_writing ?? askDefault,
+    ask_before_writing_chosen: typeof row?.ask_before_writing === "boolean",
     default_environment: row?.default_environment ?? RECOMMENDED_SETUP.default_environment,
     approver: approver ?? RECOMMENDED_SETUP.approver,
     notifications: row?.notification_schedule ?? recommendedNotifications,
@@ -170,6 +172,23 @@ async function tenantAskDefault(db: Executor, tenant: string): Promise<boolean> 
       "allow"
     );
   });
+}
+
+export async function chosenAskBeforeWriting(
+  db: Executor,
+  owner: SetupOwner,
+): Promise<boolean | null> {
+  const [row] = await db
+    .select({ ask: userSetupPreferences.ask_before_writing })
+    .from(userSetupPreferences)
+    .where(
+      and(
+        eq(userSetupPreferences.tenant_id, owner.tenant_id),
+        eq(userSetupPreferences.user_id, owner.user_id),
+      ),
+    )
+    .limit(1);
+  return row?.ask ?? null;
 }
 
 export async function storedAskBeforeWriting(

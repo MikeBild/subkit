@@ -45,6 +45,7 @@ export {
 export { ExternalApprovals } from "./external-approvals";
 export { useModelCatalog } from "./hooks/use-model-catalog";
 export { useTelegramChannelStatus } from "./hooks/use-telegram-channel";
+export { McpChangeApprovals, McpChangeApprovalsPanel } from "./mcp-change-approvals";
 export {
   AI_ACCESS_REFUSAL_KEY,
   aiAccessRefusal,

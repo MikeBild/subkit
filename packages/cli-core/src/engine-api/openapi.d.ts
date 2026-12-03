@@ -29607,6 +29607,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspace/mcp-change-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether AI clients may change SubKit without an approval link */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceMcpChangeApprovals"];
+                    };
+                };
+                /** @description Administrator required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Allow or stop reversible SubKit changes from AI clients without an approval link
+         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateWorkspaceMcpChangeApprovalsBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceMcpChangeApprovals"];
+                    };
+                };
+                /** @description Administrator required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/approval-rules": {
         parameters: {
             query?: never;
@@ -33683,6 +33764,10 @@ export interface components {
         Setup: {
             /** @description The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Inherits the workspace default until chosen. */
             ask_before_writing: boolean;
+            /** @description True when the person set ask_before_writing themselves; false when it inherits the workspace default. */
+            ask_before_writing_chosen: boolean;
+            /** @description Whether the workspace lets reversible changes to SubKit from AI clients run without an approval link. It overrides an inherited ask_before_writing, never a chosen one. */
+            workspace_mcp_changes_without_grant: boolean;
             /**
              * @description The environment new workflows, tasks and approval dialogs start with.
              * @enum {string}
@@ -45327,6 +45412,15 @@ export interface components {
                 name: string;
                 kind: string;
             }[];
+        };
+        WorkspaceMcpChangeApprovals: {
+            /** @description True when reversible changes to SubKit that an AI client makes over MCP run without an approval link. */
+            without_grant: boolean;
+            /** @enum {string} */
+            policy: "approvals.mcp_changes_without_grant";
+        };
+        UpdateWorkspaceMcpChangeApprovalsBody: {
+            without_grant: boolean;
         };
         ToolApprovalRuleListResponse: {
             items: components["schemas"]["ToolApprovalRule"][];

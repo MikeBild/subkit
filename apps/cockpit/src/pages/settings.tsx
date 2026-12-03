@@ -46,6 +46,7 @@ import {
   isPersonalArea,
   LaunchAtLoginRow,
   LocalDevicesQuestion,
+  McpChangeApprovals,
   NO_SETTING_DRAFTS,
   NotificationSettings,
   Notifications,
@@ -580,7 +581,10 @@ export function SettingsPage() {
                 onBrandingDraft={setBranding}
               />
               {session.principal.role_name === "admin" && permissions.includes("rbac:write") && (
-                <ExternalApprovals key={tenantId} tenant={tenantId} />
+                <>
+                  <ExternalApprovals key={tenantId} tenant={tenantId} />
+                  <McpChangeApprovals key={`mcp-${tenantId}`} tenant={tenantId} />
+                </>
               )}
             </>,
           )

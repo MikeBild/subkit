@@ -56,6 +56,8 @@ describe("setup choices of the signed-in person", () => {
     expect(status).toBe(200);
     expect(body).toEqual({
       ask_before_writing: true,
+      ask_before_writing_chosen: false,
+      workspace_mcp_changes_without_grant: false,
       default_environment: "dev",
       approver: { kind: "self" },
       notifications: {
