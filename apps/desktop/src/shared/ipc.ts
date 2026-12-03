@@ -271,7 +271,7 @@ export interface ConnectBridge {
   checkServer(address: string): Promise<CheckResult>;
   login(address: string): Promise<CheckResult>;
   cancelLogin(): Promise<void>;
-  openProfile(id: string): Promise<void>;
+  openProfile(id: string, href?: string): Promise<void>;
   removeProfile(id: string): Promise<void>;
   updateSettings(patch: SettingsPatch): Promise<void>;
   showView(view: ConnectView): Promise<void>;

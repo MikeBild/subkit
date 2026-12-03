@@ -47,7 +47,7 @@ export class ProfileFlow {
     return href;
   }
 
-  activate(id: string): void {
+  activate(id: string, href?: string): void {
     const { core } = this;
     if (!findProfile(core.store.data, id)) return;
     const switched = core.store.data.activeProfileId !== id;
@@ -55,7 +55,7 @@ export class ProfileFlow {
     core.state = model.profileActivated(core.state, id, switched);
     if (switched) core.feed.start();
     core.render();
-    core.open();
+    core.open(href);
   }
 
   async signIn(address: unknown): Promise<CheckResult> {

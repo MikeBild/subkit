@@ -721,6 +721,11 @@ const MESSAGES = {
   "profiles.open": { de: "Öffnen", en: "Open" },
   "profiles.signIn": { de: "Anmelden", en: "Sign in" },
   "profiles.remove": { de: "Entfernen", en: "Remove" },
+  "profiles.ai": { de: "KI & Modelle", en: "AI & models" },
+  "profiles.ai.label": {
+    de: "KI & Modelle für {name} öffnen",
+    en: "Open AI & models for {name}",
+  },
   "profiles.remove.label": { de: "{name} entfernen", en: "Remove {name}" },
   "profiles.remove.confirm": { de: "„{name}“ entfernen?", en: "Remove “{name}”?" },
   "profiles.remove.detail": {

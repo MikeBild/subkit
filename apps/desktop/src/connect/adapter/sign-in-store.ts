@@ -59,7 +59,7 @@ export function createSignInStore(bridge: ConnectBridge, options: StoreOptions =
         void bridge.cancelLogin();
         return;
       case "openProfile":
-        void bridge.openProfile(effect.profileId);
+        void bridge.openProfile(effect.profileId, effect.href);
         return;
       case "removeProfile":
         void bridge.removeProfile(effect.profileId);

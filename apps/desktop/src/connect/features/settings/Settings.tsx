@@ -45,6 +45,19 @@ export function Settings() {
                 >
                   {t(server.primary.label)}
                 </Button>
+                {server.primary.command === "open" ? (
+                  <Button
+                    data-testid={`server-${server.profileId}-ai`}
+                    size="sm"
+                    variant="ghost"
+                    aria-label={t("profiles.ai.label", { name: server.host })}
+                    onClick={() =>
+                      onCommand({ type: "OpenAiSettings", profileId: server.profileId })
+                    }
+                  >
+                    {t("profiles.ai")}
+                  </Button>
+                ) : null}
                 <Button
                   data-testid={`server-${server.profileId}-remove`}
                   size="sm"

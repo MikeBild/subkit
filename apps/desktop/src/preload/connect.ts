@@ -7,7 +7,12 @@ const bridge: ConnectBridge = {
   checkServer: (address) => ipcRenderer.invoke(CONNECT_CHANNELS.checkServer, String(address)),
   login: (origin) => ipcRenderer.invoke(CONNECT_CHANNELS.login, String(origin)),
   cancelLogin: () => ipcRenderer.invoke(CONNECT_CHANNELS.cancelLogin),
-  openProfile: (id) => ipcRenderer.invoke(CONNECT_CHANNELS.openProfile, String(id)),
+  openProfile: (id, href) =>
+    ipcRenderer.invoke(
+      CONNECT_CHANNELS.openProfile,
+      String(id),
+      typeof href === "string" ? href : undefined,
+    ),
   removeProfile: (id) => ipcRenderer.invoke(CONNECT_CHANNELS.removeProfile, String(id)),
   updateSettings: (patch) => ipcRenderer.invoke(CONNECT_CHANNELS.updateSettings, patch),
   showView: (view) => ipcRenderer.invoke(CONNECT_CHANNELS.showView, view),
