@@ -27,6 +27,7 @@ const SOURCES: AttentionV1["sources"] = {
   knowledge: "answered",
   budget: "answered",
   ai_access: "answered",
+  offers: "answered",
   risk: "answered",
   tasks: "answered",
 };

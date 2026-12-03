@@ -74,6 +74,7 @@ const SOURCE_GATES: Record<AttentionSource, SourceGate> = {
   knowledge: { permission: "knowledge:read", resource_type: "knowledge" },
   budget: { permission: "stats:read" },
   ai_access: { permission: "identity:write" },
+  offers: { permission: "conversation:write" },
   risk: { permission: "stats:read" },
   tasks: { permission: "task:read" },
 };

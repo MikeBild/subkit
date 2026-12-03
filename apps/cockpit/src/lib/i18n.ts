@@ -18,6 +18,7 @@ import { feedbackDe, feedbackEn } from "./i18n/feedback";
 import { intakeDe, intakeEn } from "./i18n/intake";
 import { knDe, knEn } from "./i18n/kn";
 import { knowledgeDe, knowledgeEn } from "./i18n/knowledge";
+import { modelFailureDe, modelFailureEn } from "./i18n/model-failure";
 import { notesDe, notesEn } from "./i18n/notes";
 import { notificationsDe, notificationsEn } from "./i18n/notifications";
 import { onboardingDe, onboardingEn } from "./i18n/onboarding";
@@ -75,6 +76,7 @@ const EN = {
   ...intakeEn,
   ...knEn,
   ...knowledgeEn,
+  ...modelFailureEn,
   ...notesEn,
   ...voiceEn,
   ...notificationsEn,
@@ -130,6 +132,7 @@ const DE: Record<TranslationKey, string> = {
   ...intakeDe,
   ...knDe,
   ...knowledgeDe,
+  ...modelFailureDe,
   ...notesDe,
   ...voiceDe,
   ...notificationsDe,

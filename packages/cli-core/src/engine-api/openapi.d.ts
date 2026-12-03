@@ -27937,7 +27937,7 @@ export interface paths {
         put?: never;
         /**
          * Hide one attention item for the signed-in person until a chosen time
-         * @description Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns by itself at `until`, or earlier when its class or reason changes. Snoozing again replaces the end.
+         * @description Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns by itself at `until`, or earlier when its class or reason changes. Snoozing again replaces the end. A one-time offer such as `morning-brief-offer` is dismissed for good instead: the engine ignores `until`, keeps it hidden for this person and lists it under neither `items` nor `snoozed`.
          */
         post: {
             parameters: {
@@ -32752,7 +32752,7 @@ export interface components {
                     cache_read_per_mtok: number;
                     cache_write_per_mtok: number;
                     /** @enum {string} */
-                    price_source: "catalog" | "catalog_normalized" | "override" | "connection";
+                    price_source: "catalog" | "catalog_normalized" | "override" | "connection" | "catalog_estimate";
                     currency: string;
                 };
                 conversation?: {
@@ -32828,7 +32828,7 @@ export interface components {
             price_sources: {
                 model: string;
                 /** @enum {string} */
-                price_source: "catalog" | "catalog_normalized" | "override" | "connection";
+                price_source: "catalog" | "catalog_normalized" | "override" | "connection" | "catalog_estimate";
             }[];
             /** @enum {string} */
             rates_basis: "current" | "recorded" | "mixed";
@@ -39791,7 +39791,7 @@ export interface components {
             price_sources: {
                 model: string;
                 /** @enum {string} */
-                price_source: "catalog" | "catalog_normalized" | "override" | "connection";
+                price_source: "catalog" | "catalog_normalized" | "override" | "connection" | "catalog_estimate";
             }[];
             /** @enum {string} */
             rates_basis: "current" | "recorded" | "mixed";
@@ -44757,6 +44757,8 @@ export interface components {
                 /** @enum {string} */
                 ai_access: "answered" | "failed" | "not_permitted";
                 /** @enum {string} */
+                offers: "answered" | "failed" | "not_permitted";
+                /** @enum {string} */
                 risk: "answered" | "failed" | "not_permitted";
                 /** @enum {string} */
                 tasks: "answered" | "failed" | "not_permitted";
@@ -44790,7 +44792,7 @@ export interface components {
                 environment?: "dev" | "prod";
             } | null;
             /** @enum {string} */
-            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "ai_test_responses" | "model_tools_missing" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed";
+            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "ai_test_responses" | "model_tools_missing" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed" | "morning_brief_offer";
             /** @description What starts the workflow. Null unless it is held or the item is about its approval. */
             trigger: {
                 /** @enum {string} */

@@ -19,6 +19,7 @@ export const ATTENTION_SOURCES = [
   "knowledge",
   "budget",
   "ai_access",
+  "offers",
   "risk",
   "tasks",
 ] as const;
@@ -83,6 +84,7 @@ export const ATTENTION_REASONS = [
   "folder_changed",
   "payment_approval_needed",
   "sign_in_confirmation_needed",
+  "morning_brief_offer",
 ] as const;
 export type AttentionReason = (typeof ATTENTION_REASONS)[number];
 
@@ -211,6 +213,13 @@ export interface AttentionV1 {
 }
 
 export const SNOOZE_MAX_MS = 30 * 24 * 60 * 60 * 1000;
+export const DISMISS_FOREVER_MS = 100 * 365 * 24 * 60 * 60 * 1000;
+export const MORNING_BRIEF_OFFER_ID = "morning-brief-offer";
+const ONE_TIME_OFFER_IDS: ReadonlySet<string> = new Set([MORNING_BRIEF_OFFER_ID]);
+
+export function isOneTimeOffer(attention_key: string): boolean {
+  return ONE_TIME_OFFER_IDS.has(attention_key.split("|")[0] ?? "");
+}
 export const ATTENTION_KEY_MAX = 300;
 
 export interface AttentionSnooze {
@@ -226,7 +235,9 @@ export type SnoozePlan =
   | { readonly ok: true; readonly until: Date }
   | { readonly ok: false; readonly reason: "snooze_in_past" | "snooze_too_long" };
 
-export function planSnooze(until: Date, at: Date): SnoozePlan {
+export function planSnooze(until: Date, at: Date, attention_key?: string): SnoozePlan {
+  if (attention_key !== undefined && isOneTimeOffer(attention_key))
+    return { ok: true, until: new Date(at.getTime() + DISMISS_FOREVER_MS) };
   if (!(until.getTime() > at.getTime())) return { ok: false, reason: "snooze_in_past" };
   if (until.getTime() - at.getTime() > SNOOZE_MAX_MS)
     return { ok: false, reason: "snooze_too_long" };
@@ -247,8 +258,9 @@ export function splitSnoozed(
   for (const item of items) {
     const attention_key = attentionSnoozeKey(item);
     const until = active.get(attention_key);
-    if (until) snoozed.push({ ...item, attention_key, snoozed_until: until.toISOString() });
-    else kept.push(item);
+    if (!until) kept.push(item);
+    else if (!isOneTimeOffer(attention_key))
+      snoozed.push({ ...item, attention_key, snoozed_until: until.toISOString() });
   }
   return { items: kept, snoozed };
 }

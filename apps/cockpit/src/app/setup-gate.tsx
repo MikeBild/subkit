@@ -7,19 +7,21 @@ import { AppToaster } from "./toaster";
 
 export function SetupGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const requested = new URLSearchParams(window.location.search).get("setup") === "1";
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get("setup") === "1";
   const offered = setupOffered(useSession().permissions);
   const setup = useSetup(requested && offered);
   if (!requested || !offered || setup.isError) return children;
   function close() {
     const target = new URL(window.location.href);
     target.searchParams.delete("setup");
+    target.searchParams.delete("job");
     window.location.replace(target.href);
   }
   if (setup.data)
     return (
       <>
-        <About setup={setup.data} onDone={close} onLater={close} />
+        <About setup={setup.data} job={params.get("job")} onDone={close} onLater={close} />
         <AppToaster />
       </>
     );

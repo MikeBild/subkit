@@ -1404,7 +1404,8 @@
                         "catalog",
                         "catalog_normalized",
                         "override",
-                        "connection"
+                        "connection",
+                        "catalog_estimate"
                       ]
                     },
                     "currency": {
@@ -1697,7 +1698,8 @@
                     "catalog",
                     "catalog_normalized",
                     "override",
-                    "connection"
+                    "connection",
+                    "catalog_estimate"
                   ]
                 }
               },
@@ -28927,7 +28929,8 @@
                     "catalog",
                     "catalog_normalized",
                     "override",
-                    "connection"
+                    "connection",
+                    "catalog_estimate"
                   ]
                 }
               },
@@ -49456,6 +49459,14 @@
                   "not_permitted"
                 ]
               },
+              "offers": {
+                "type": "string",
+                "enum": [
+                  "answered",
+                  "failed",
+                  "not_permitted"
+                ]
+              },
               "risk": {
                 "type": "string",
                 "enum": [
@@ -49487,6 +49498,7 @@
               "knowledge",
               "budget",
               "ai_access",
+              "offers",
               "risk",
               "tasks"
             ]
@@ -49659,7 +49671,8 @@
               "knowledge_review_due",
               "folder_changed",
               "payment_approval_needed",
-              "sign_in_confirmation_needed"
+              "sign_in_confirmation_needed",
+              "morning_brief_offer"
             ]
           },
           "trigger": {
@@ -90665,7 +90678,7 @@
           "operator"
         ],
         "summary": "Hide one attention item for the signed-in person until a chosen time",
-        "description": "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns by itself at `until`, or earlier when its class or reason changes. Snoozing again replaces the end.",
+        "description": "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns by itself at `until`, or earlier when its class or reason changes. Snoozing again replaces the end. A one-time offer such as `morning-brief-offer` is dismissed for good instead: the engine ignores `until`, keeps it hidden for this person and lists it under neither `items` nor `snoozed`.",
         "security": [
           {
             "bearerAuth": []

@@ -1,4 +1,11 @@
 export const chatEn = {
+  "chat.cardFailed.body":
+    "This {kind} couldn’t be shown. Reload the page to try again. The rest of the conversation is unaffected.",
+  "chat.cardFailed.kind.activity": "activity",
+  "chat.cardFailed.kind.decision": "decision",
+  "chat.cardFailed.kind.approval": "approval",
+  "chat.cardFailed.kind.question": "question",
+  "chat.cardFailed.kind.result": "result",
   "chat.automation.ready": "Automatic operation enabled",
   "chat.automation.readyHint":
     "This schedule has a valid approval. Its blocked decision is resolved.",
@@ -218,21 +225,15 @@ export const chatEn = {
   "chat.cause.provider_quota_exhausted": "The AI provider's usage limit has been reached.",
   "chat.cause.provider_quota_exhaustedUntil":
     "The AI provider's usage limit has been reached until {time}.",
-  "chat.cause.provider_rate_limited":
-    "The AI provider is limiting requests right now. Try again in a moment.",
+  "chat.cause.provider_rate_limited": "The AI provider is limiting requests right now.",
   "chat.cause.provider_overloaded": "The AI provider is overloaded right now.",
-  "chat.cause.tool_schema_invalid":
-    "A tool input schema is incompatible with the AI provider. Its definition needs a fix.",
+  "chat.cause.tool_schema_invalid": "A tool input schema is incompatible with the AI provider.",
   "chat.cause.provider_unreachable": "The AI provider could not be reached.",
-  "chat.cause.provider_context_too_large":
-    "The conversation is too long for the model. Continue in a new conversation or choose a larger model.",
-  "chat.cause.spend_limit_reached":
-    "This month's AI budget is reached. An admin can raise it under Settings › Usage or continue without a limit this month.",
+  "chat.cause.provider_context_too_large": "The conversation is too long for the model.",
+  "chat.cause.spend_limit_reached": "This month’s AI budget is reached.",
   "chat.spendNotice": "This run cost {amount}, more than {threshold}.",
-  "chat.cause.ai_access_missing":
-    "This workspace has no AI access yet. Connect a provider under Settings → AI & models.",
-  "chat.cause.key_rejected":
-    "The AI provider rejected your API key. Replace the key under Settings → AI & models.",
+  "chat.cause.ai_access_missing": "This workspace has no AI access yet.",
+  "chat.cause.key_rejected": "The AI provider rejected your API key.",
   "chat.cause.provider_timeout": "Timed out after {seconds} s",
   "chat.cause.provider_timeoutUnknown": "The AI provider did not answer in time.",
   "chat.empty.title": "Describe what SubKit should do.",
@@ -489,6 +490,13 @@ export const chatEn = {
 } as const;
 
 export const chatDe: Record<keyof typeof chatEn, string> = {
+  "chat.cardFailed.body":
+    "Diese Anzeige ({kind}) konnte nicht dargestellt werden. Lade die Seite neu, um es noch einmal zu versuchen. Der übrige Verlauf ist davon nicht betroffen.",
+  "chat.cardFailed.kind.activity": "Aktivität",
+  "chat.cardFailed.kind.decision": "Entscheidung",
+  "chat.cardFailed.kind.approval": "Freigabe",
+  "chat.cardFailed.kind.question": "Rückfrage",
+  "chat.cardFailed.kind.result": "Ergebnis",
   "chat.automation.ready": "Automatischer Betrieb freigegeben",
   "chat.automation.readyHint":
     "Dieser Zeitplan hat eine gültige Freigabe. Seine offene Entscheidung ist erledigt.",
@@ -720,21 +728,16 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.cause.provider_quota_exhausted": "Das Nutzungslimit beim KI-Anbieter ist erreicht.",
   "chat.cause.provider_quota_exhaustedUntil":
     "Das Nutzungslimit beim KI-Anbieter ist bis {time} erreicht.",
-  "chat.cause.provider_rate_limited":
-    "Der KI-Anbieter drosselt gerade Anfragen. Versuch es gleich noch einmal.",
+  "chat.cause.provider_rate_limited": "Der KI-Anbieter drosselt gerade Anfragen.",
   "chat.cause.provider_overloaded": "Der KI-Anbieter ist gerade überlastet.",
   "chat.cause.tool_schema_invalid":
-    "Ein Tool-Eingabeschema ist mit dem KI-Anbieter nicht kompatibel. Die Tool-Definition muss korrigiert werden.",
+    "Ein Tool-Eingabeschema ist mit dem KI-Anbieter nicht kompatibel.",
   "chat.cause.provider_unreachable": "Der KI-Anbieter war nicht erreichbar.",
-  "chat.cause.provider_context_too_large":
-    "Die Unterhaltung ist zu lang für das Modell. Mach in einer neuen Unterhaltung weiter oder wähl ein größeres Modell.",
-  "chat.cause.spend_limit_reached":
-    "Das KI-Budget dieses Monats ist erreicht. Ein Administrator kann es unter Einstellungen › Nutzung erhöhen oder diesen Monat ohne Grenze weitermachen.",
+  "chat.cause.provider_context_too_large": "Die Unterhaltung ist zu lang für das Modell.",
+  "chat.cause.spend_limit_reached": "Das KI-Budget dieses Monats ist erreicht.",
   "chat.spendNotice": "Dieser Run hat {amount} gekostet, mehr als {threshold}.",
-  "chat.cause.ai_access_missing":
-    "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet. Verbinde unter Einstellungen → KI & Modelle einen Anbieter.",
-  "chat.cause.key_rejected":
-    "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt. Ersetze den Schlüssel unter Einstellungen → KI & Modelle.",
+  "chat.cause.ai_access_missing": "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet.",
+  "chat.cause.key_rejected": "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt.",
   "chat.cause.provider_timeout": "Zeitüberschreitung nach {seconds} s",
   "chat.cause.provider_timeoutUnknown": "Der KI-Anbieter hat nicht rechtzeitig geantwortet.",
   "chat.empty.title": "Beschreibe, was SubKit tun soll.",

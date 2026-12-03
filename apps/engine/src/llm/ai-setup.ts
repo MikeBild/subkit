@@ -20,14 +20,13 @@ import {
 } from "./model-catalog-view.ts";
 import { isChatModelId, withoutDatedDuplicates } from "./model-kind.ts";
 import { modelDisplayName } from "./model-names.ts";
-import { effectiveModelPrices, MODEL_PRICE_CATALOG_CURRENCY } from "./model-price-catalog.ts";
 import {
   type ConnectionActor,
   listAiConnections,
   readAiConnectionForRuntime,
 } from "./persistence/connections.ts";
 import { readAiRoleRoutes, replaceAiRoleRoute } from "./persistence/role-routes.ts";
-import { findModelPrice, vendorModelId } from "./pricing.ts";
+import { vendorModelId } from "./pricing.ts";
 import { fetchConnectionModelCatalog } from "./runtime/connection-model-catalog.ts";
 import { connectionQuote } from "./runtime/connection-pricing.ts";
 
@@ -153,37 +152,20 @@ function priceFor(
   const quote = connectionQuote(
     tenantId,
     model,
-    { kind: connection.kind, baseUrl: connection.base_url, key: null },
+    {
+      kind: connection.kind,
+      baseUrl: connection.base_url,
+      presetId: connection.preset_id ?? null,
+      key: null,
+    },
     null,
   );
-  if (!quote) return gatewayEstimate(tenantId, model, connection);
-  if (quote.requestFee > 0) return null;
+  if (!quote || quote.requestFee > 0) return null;
   return {
     input_per_mtok: quote.rate.input_per_mtok,
     output_per_mtok: quote.rate.output_per_mtok,
     currency: quote.currency,
-    source: quote.rate.price_source ?? "catalog",
-  };
-}
-
-function gatewayEstimate(
-  tenantId: string,
-  model: string,
-  connection: { kind: AiConnectionKind; base_url: string | null; preset_id?: string | null },
-): AiSetupPrice | null {
-  const gateway =
-    connection.kind === "ai_gateway" ||
-    aiConnectionPreset(connection.kind, connection.base_url, connection.preset_id ?? null)
-      ?.group === "gateway";
-  if (!gateway) return null;
-  const tokens = getConfig(tenantId).tokens;
-  const found = findModelPrice(vendorModelId(model), effectiveModelPrices(tokens));
-  if (!found) return null;
-  return {
-    input_per_mtok: found.rate.input_per_mtok,
-    output_per_mtok: found.rate.output_per_mtok,
-    currency: tokens.currency || MODEL_PRICE_CATALOG_CURRENCY,
-    source: "catalog_estimate",
+    source: quote.rate.price_source,
   };
 }
 

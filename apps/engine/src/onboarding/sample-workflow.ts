@@ -1,5 +1,5 @@
 import { SETUP_JOB_TITLES, SETUP_SAMPLE_COPY } from "@shared/i18n/setup-jobs.ts";
-import type { SetupJob } from "@shared/setup-jobs.ts";
+import { type SetupJob, setupJobSlug } from "@shared/setup-jobs.ts";
 import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 
 interface Sample {
@@ -63,7 +63,7 @@ const samples: Record<SetupJob, Sample> = {
 export function sampleWorkflow(job: SetupJob, language: WorkspaceLanguage) {
   const sample = samples[job];
   return {
-    slug: `sample-${job.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+    slug: setupJobSlug(job),
     name: `${SETUP_SAMPLE_COPY[language].prefix} · ${SETUP_JOB_TITLES[job][language]}`,
     description: SETUP_SAMPLE_COPY[language].description,
     steps: [

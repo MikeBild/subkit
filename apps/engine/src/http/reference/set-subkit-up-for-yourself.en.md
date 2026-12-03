@@ -21,6 +21,8 @@ Choose **Not now** to skip this step. SubKit applies its defaults for any outsta
 
 On the overview, **First steps** shows workspace progress. Depending on your permissions, you can connect a service, start the first workflow and connect a second channel. The run gets a checkmark when a saved workflow is running or has succeeded. A draft preview does not count.
 
+One day after you connect Gmail or Google Calendar, the overview suggests a **Morning brief** once. **Set up** opens this setup with the morning brief already chosen, so you can try it with sample data, review the workflow and schedule it. The suggestion disappears as soon as the workflow exists. **Don’t show again** hides it for you for good.
+
 ### Your personal settings
 
 | Question | Choices | Sets |

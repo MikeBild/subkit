@@ -74,6 +74,7 @@ import {
   entryActions,
   needsYouList,
   opensReviewSheet,
+  opensSetup,
   overviewView,
   type ReviewAccess,
   reviewForward,
@@ -258,7 +259,11 @@ function CompletingVerb({
   return (
     <ActionButton
       size="sm"
-      onClick={() => void navigate(routerTarget(attentionTarget(primary, item)))}
+      onClick={() => {
+        const target = attentionTarget(primary, item);
+        if (opensSetup(target)) window.location.assign(absolute(target));
+        else void navigate(routerTarget(target));
+      }}
       testId={testId}
       data={data}
     >

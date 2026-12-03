@@ -3,6 +3,7 @@ import { BookOpen, PanelRight } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { absolute } from "@/app/links";
 import { ActionMenu, Button, StatusBadge, StatusStrip } from "@/components/cockpit/patterns";
+import { ModelErrorNotice } from "@/components/cockpit/patterns/model-error-notice";
 import { useI18n } from "@/lib/i18n-context";
 import type { ChatTurn } from "../hooks/turn";
 import { chatContextControlsTarget } from "../hooks/workspace";
@@ -98,7 +99,8 @@ export function TurnErrors({
     send,
     sendError,
     turnFailure,
-    failureCauseText,
+    failureCause,
+    failureCode,
     failureRemedy,
     turnFailureMessage,
     retryTurn,
@@ -107,52 +109,53 @@ export function TurnErrors({
   const secret = sendError instanceof ApiError && sendError.code === "pending_elicitation_secret";
   const blocked =
     secret || (sendError instanceof ApiError && sendError.code === "pending_elicitation_blocked");
+  const action = blocked ? undefined : failureRemedy ? (
+    <Button asChild variant="outline">
+      <a href={absolute(failureRemedy.href)} data-testid="chat-error-remedy">
+        {t(failureRemedy.labelKey)}
+      </a>
+    </Button>
+  ) : (
+    <Button
+      variant="outline"
+      disabled={busy}
+      onClick={() => void retryTurn()}
+      data-testid="chat-error-retry"
+    >
+      {t("chat.retryCheck")}
+    </Button>
+  );
   return (
     <>
       {(send.error || turnFailure) && (
         <ReadingColumn className="pb-3">
-          <StatusStrip
-            tone="error"
-            testId="chat-error"
-            line={
-              blocked ? (
-                t(secret ? "chat.form.secretOnly" : "chat.text.blocked")
-              ) : (
-                <span data-testid={failureCauseText ? "chat-error-cause" : undefined}>
-                  {failureCauseText ?? t("chat.failed")}
-                </span>
-              )
-            }
-            help={
-              blocked
-                ? undefined
-                : [
-                    t(failureCauseText ? "chat.failedKept" : "chat.failedDescription"),
-                    failureCauseText ? null : t("chat.retryManual"),
-                    turnFailureMessage,
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
-            }
-            action={
-              blocked ? undefined : failureRemedy ? (
-                <Button asChild variant="outline">
-                  <a href={absolute(failureRemedy.href)} data-testid="chat-error-remedy">
-                    {t(failureRemedy.labelKey)}
-                  </a>
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void retryTurn()}
-                  data-testid="chat-error-retry"
-                >
-                  {t("chat.retryCheck")}
-                </Button>
-              )
-            }
-          />
+          {failureCause && !blocked ? (
+            <ModelErrorNotice
+              cause={failureCause}
+              code={failureCode ?? failureCause.kind}
+              detail={[t("chat.failedKept"), turnFailureMessage].filter(Boolean).join(" ")}
+              actions={action}
+              testId="chat-error"
+            />
+          ) : (
+            <StatusStrip
+              tone="error"
+              testId="chat-error"
+              line={
+                blocked
+                  ? t(secret ? "chat.form.secretOnly" : "chat.text.blocked")
+                  : t("chat.failed")
+              }
+              help={
+                blocked
+                  ? undefined
+                  : [t("chat.failedDescription"), t("chat.retryManual"), turnFailureMessage]
+                      .filter(Boolean)
+                      .join(" ")
+              }
+              action={action}
+            />
+          )}
         </ReadingColumn>
       )}
 

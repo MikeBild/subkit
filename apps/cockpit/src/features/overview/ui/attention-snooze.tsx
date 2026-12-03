@@ -7,6 +7,7 @@ import type { AttentionItem, SnoozedAttentionItem } from "../api/attention-contr
 import { snoozeAttention, unsnoozeAttention } from "../api/attention-snooze";
 import {
   attentionSnoozeKey,
+  isOneTimeOffer,
   SNOOZE_CHOICE_KEYS,
   SNOOZE_CHOICES,
   type SnoozeChoice,
@@ -28,6 +29,18 @@ export function SnoozeMenu({ item, index }: { item: AttentionItem; index: number
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ATTENTION_QUERY_KEY }),
     onError: (failure) => reportFailure(t("overview.snooze.failed"), failure),
   });
+  if (isOneTimeOffer(item))
+    return (
+      <ActionButton
+        size="sm"
+        variant="ghost"
+        pending={snooze.isPending}
+        onClick={() => snooze.mutate("next_week")}
+        testId={`attention-item-${index}-dismiss`}
+      >
+        {t("overview.snooze.dismiss")}
+      </ActionButton>
+    );
   return (
     <ActionMenu
       alwaysMenu
