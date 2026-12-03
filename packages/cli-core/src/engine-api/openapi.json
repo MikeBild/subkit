@@ -3332,6 +3332,395 @@
           "suggested_roles"
         ]
       },
+      "AiSetup": {
+        "type": "object",
+        "properties": {
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "anthropic",
+                    "openai",
+                    "gemini",
+                    "azure",
+                    "bedrock",
+                    "vertex",
+                    "ai_gateway",
+                    "openai_compatible",
+                    "anthropic_compatible",
+                    "ollama"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Provider name to show people."
+                },
+                "has_key": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "key_rejected",
+                    "unreachable",
+                    "unsupported",
+                    "policy_refused"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "label",
+                "has_key",
+                "status"
+              ]
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connection_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "recommended": {
+                  "type": "boolean"
+                },
+                "economical": {
+                  "type": "boolean"
+                },
+                "capable": {
+                  "type": "boolean"
+                },
+                "price": {
+                  "$ref": "#/components/schemas/AiSetupPrice"
+                },
+                "typical_reply_cost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "description": "Estimated cost of one typical chat reply (3,000 tokens in, 600 out)."
+                }
+              },
+              "required": [
+                "connection_id",
+                "model",
+                "name",
+                "recommended",
+                "economical",
+                "capable",
+                "price",
+                "typical_reply_cost"
+              ]
+            },
+            "description": "Chat models the saved keys can reach, live from each provider, with names and prices."
+          },
+          "selection": {
+            "type": "object",
+            "properties": {
+              "primary": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "connection_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u"
+                  }
+                },
+                "required": [
+                  "connection_id",
+                  "model"
+                ],
+                "additionalProperties": false
+              },
+              "fallback": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "connection_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u"
+                  }
+                },
+                "required": [
+                  "connection_id",
+                  "model"
+                ],
+                "additionalProperties": false
+              },
+              "role_overrides": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "authoring",
+                    "judge",
+                    "background",
+                    "summarize",
+                    "embeddings",
+                    "transcription",
+                    "pilot"
+                  ]
+                },
+                "description": "Roles with their own assignment; all other text work follows the primary model."
+              }
+            },
+            "required": [
+              "primary",
+              "fallback",
+              "role_overrides"
+            ]
+          },
+          "budget": {
+            "$ref": "#/components/schemas/SpendLimit"
+          },
+          "next_step": {
+            "type": "string",
+            "enum": [
+              "connect",
+              "choose_model",
+              "ready"
+            ]
+          }
+        },
+        "required": [
+          "connections",
+          "models",
+          "selection",
+          "budget",
+          "next_step"
+        ]
+      },
+      "AiSetupPrice": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "input_per_mtok": {
+            "type": "number",
+            "minimum": 0
+          },
+          "output_per_mtok": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "catalog, catalog_normalized, override or connection"
+          }
+        },
+        "required": [
+          "input_per_mtok",
+          "output_per_mtok",
+          "currency",
+          "source"
+        ],
+        "description": "null when no price is known; such calls are not counted toward the budget."
+      },
+      "SpendLimit": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "tokens.currency of the workspace. The budget only applies when it is USD."
+          },
+          "month": {
+            "type": "string",
+            "description": "The current month in the workspace time zone, YYYY-MM."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The workspace time zone the month is read in."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start of the month, inclusive."
+          },
+          "to": {
+            "type": "string",
+            "description": "Start of the next month, exclusive."
+          },
+          "limit_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The monthly limit in US dollars; null means no limit."
+          },
+          "spent_usd": {
+            "type": "number",
+            "description": "Cost of priced model calls this month. Unpriced calls do not count."
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "share": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "spent_usd / limit_usd; null without a limit."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unlimited",
+              "ok",
+              "warning",
+              "reached",
+              "continued"
+            ],
+            "description": "warning from 80 %. reached: chat, tasks and model steps in workflows pause. continued: an admin chose to go on without a limit this month."
+          },
+          "countable": {
+            "type": "boolean",
+            "description": "false when tokens.currency is not USD; then no dollar amount is known and nothing is limited."
+          },
+          "warning_share": {
+            "type": "number"
+          },
+          "run_notice_usd": {
+            "type": "number",
+            "description": "A single chat turn or task run above this cost shows one notice."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The limits setup offers; 0 means no limit."
+          },
+          "limit_chosen": {
+            "type": "boolean",
+            "description": "false for a workspace that existed before the AI budget and has not chosen a limit yet; it starts without a limit."
+          },
+          "can_change": {
+            "type": "boolean",
+            "description": "Whether the caller may raise the limit or continue this month."
+          }
+        },
+        "required": [
+          "currency",
+          "month",
+          "timezone",
+          "from",
+          "to",
+          "limit_usd",
+          "spent_usd",
+          "unpriced_calls",
+          "share",
+          "state",
+          "countable",
+          "warning_share",
+          "run_notice_usd",
+          "choices",
+          "limit_chosen",
+          "can_change"
+        ],
+        "description": "null without stats:read."
+      },
+      "AiSelectionBody": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "object",
+            "properties": {
+              "connection_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u"
+              }
+            },
+            "required": [
+              "connection_id",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          "fallback": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "connection_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u"
+              }
+            },
+            "default": null,
+            "required": [
+              "connection_id",
+              "model"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "primary"
+        ],
+        "additionalProperties": false
+      },
       "AiRoleRoutes": {
         "type": "object",
         "properties": {
@@ -6013,108 +6402,6 @@
           "llm_provider"
         ],
         "additionalProperties": false
-      },
-      "SpendLimit": {
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string",
-            "description": "tokens.currency of the workspace. The budget only applies when it is USD."
-          },
-          "month": {
-            "type": "string",
-            "description": "The current month in the workspace time zone, YYYY-MM."
-          },
-          "timezone": {
-            "type": "string",
-            "description": "The workspace time zone the month is read in."
-          },
-          "from": {
-            "type": "string",
-            "description": "Start of the month, inclusive."
-          },
-          "to": {
-            "type": "string",
-            "description": "Start of the next month, exclusive."
-          },
-          "limit_usd": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "The monthly limit in US dollars; null means no limit."
-          },
-          "spent_usd": {
-            "type": "number",
-            "description": "Cost of priced model calls this month. Unpriced calls do not count."
-          },
-          "unpriced_calls": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "share": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "spent_usd / limit_usd; null without a limit."
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "unlimited",
-              "ok",
-              "warning",
-              "reached",
-              "continued"
-            ],
-            "description": "warning from 80 %. reached: chat, tasks and model steps in workflows pause. continued: an admin chose to go on without a limit this month."
-          },
-          "countable": {
-            "type": "boolean",
-            "description": "false when tokens.currency is not USD; then no dollar amount is known and nothing is limited."
-          },
-          "warning_share": {
-            "type": "number"
-          },
-          "run_notice_usd": {
-            "type": "number",
-            "description": "A single chat turn or task run above this cost shows one notice."
-          },
-          "choices": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "description": "The limits setup offers; 0 means no limit."
-          },
-          "limit_chosen": {
-            "type": "boolean",
-            "description": "false for a workspace that existed before the AI budget and has not chosen a limit yet; it starts without a limit."
-          },
-          "can_change": {
-            "type": "boolean",
-            "description": "Whether the caller may raise the limit or continue this month."
-          }
-        },
-        "required": [
-          "currency",
-          "month",
-          "timezone",
-          "from",
-          "to",
-          "limit_usd",
-          "spent_usd",
-          "unpriced_calls",
-          "share",
-          "state",
-          "countable",
-          "warning_share",
-          "run_notice_usd",
-          "choices",
-          "limit_chosen",
-          "can_change"
-        ]
       },
       "PutSpendLimitBody": {
         "type": "object",
@@ -58020,6 +58307,153 @@
           },
           "422": {
             "description": "Unusable endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings/ai/setup": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Read the AI setup: providers, priced models, selection and budget",
+        "description": "One call for every surface that sets up AI: the saved provider connections and their state, the chat models their keys reach with names and prices, the chosen model and fallback, the monthly budget and the next step.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Read the provider model lists again instead of the 10-minute cache."
+            },
+            "required": false,
+            "description": "Read the provider model lists again instead of the 10-minute cache.",
+            "name": "refresh",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AI setup of the current workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSetup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings/ai/selection": {
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Choose the model that answers and its fallback",
+        "description": "Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSelectionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated AI setup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Connection not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Connection refused by workspace policy",
             "content": {
               "application/json": {
                 "schema": {

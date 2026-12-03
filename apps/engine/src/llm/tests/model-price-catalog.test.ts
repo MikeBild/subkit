@@ -332,10 +332,13 @@ describe("the catalog never reaches the stored configuration", () => {
 });
 
 describe("Anthropic long context", () => {
-  test("no Anthropic entry carries a long-context tier", () => {
+  test("only Claude Haiku 5.5 prices by prompt length, above 100K tokens", () => {
     const claude = MODEL_PRICE_CATALOG.filter((p) => p.model.startsWith("claude-"));
     expect(claude.length).toBeGreaterThan(0);
-    for (const price of claude) expect(price.long_context, price.model).toBeUndefined();
+    for (const price of claude)
+      if (price.model === "claude-haiku-5-5")
+        expect(price.long_context?.threshold_prompt_tokens).toBe(100_000);
+      else expect(price.long_context, price.model).toBeUndefined();
   });
 
   test("a 900k-token prompt on a 1M-window model is billed at the base rate", () => {

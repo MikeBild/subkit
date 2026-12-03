@@ -2382,6 +2382,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/settings/ai/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the AI setup: providers, priced models, selection and budget
+         * @description One call for every surface that sets up AI: the saved provider connections and their state, the chat models their keys reach with names and prices, the chosen model and fallback, the monthly budget and the next step.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Read the provider model lists again instead of the 10-minute cache. */
+                    refresh?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description AI setup of the current workspace */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSetup"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the model that answers and its fallback
+         * @description Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AiSelectionBody"];
+                };
+            };
+            responses: {
+                /** @description Updated AI setup */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSetup"];
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Connection refused by workspace policy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/settings/ai/roles": {
         parameters: {
             query?: never;
@@ -33002,6 +33150,107 @@ export interface components {
             } | null;
             suggested_roles: string[];
         };
+        AiSetup: {
+            connections: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                kind: "anthropic" | "openai" | "gemini" | "azure" | "bedrock" | "vertex" | "ai_gateway" | "openai_compatible" | "anthropic_compatible" | "ollama";
+                /** @description Provider name to show people. */
+                label: string;
+                has_key: boolean;
+                /** @enum {string} */
+                status: "ok" | "key_rejected" | "unreachable" | "unsupported" | "policy_refused";
+            }[];
+            /** @description Chat models the saved keys can reach, live from each provider, with names and prices. */
+            models: {
+                /** Format: uuid */
+                connection_id: string;
+                model: string;
+                name: string;
+                recommended: boolean;
+                economical: boolean;
+                capable: boolean;
+                price: components["schemas"]["AiSetupPrice"];
+                /** @description Estimated cost of one typical chat reply (3,000 tokens in, 600 out). */
+                typical_reply_cost: number | null;
+            }[];
+            selection: {
+                primary: {
+                    /** Format: uuid */
+                    connection_id: string;
+                    model: string;
+                } | null;
+                fallback: {
+                    /** Format: uuid */
+                    connection_id: string;
+                    model: string;
+                } | null;
+                /** @description Roles with their own assignment; all other text work follows the primary model. */
+                role_overrides: ("chat" | "authoring" | "judge" | "background" | "summarize" | "embeddings" | "transcription" | "pilot")[];
+            };
+            budget: components["schemas"]["SpendLimit"];
+            /** @enum {string} */
+            next_step: "connect" | "choose_model" | "ready";
+        };
+        /** @description null when no price is known; such calls are not counted toward the budget. */
+        AiSetupPrice: {
+            input_per_mtok: number;
+            output_per_mtok: number;
+            currency: string;
+            /** @description catalog, catalog_normalized, override or connection */
+            source: string;
+        } | null;
+        /** @description null without stats:read. */
+        SpendLimit: {
+            /** @description tokens.currency of the workspace. The budget only applies when it is USD. */
+            currency: string;
+            /** @description The current month in the workspace time zone, YYYY-MM. */
+            month: string;
+            /** @description The workspace time zone the month is read in. */
+            timezone: string;
+            /** @description Start of the month, inclusive. */
+            from: string;
+            /** @description Start of the next month, exclusive. */
+            to: string;
+            /** @description The monthly limit in US dollars; null means no limit. */
+            limit_usd: number | null;
+            /** @description Cost of priced model calls this month. Unpriced calls do not count. */
+            spent_usd: number;
+            unpriced_calls: number;
+            /** @description spent_usd / limit_usd; null without a limit. */
+            share: number | null;
+            /**
+             * @description warning from 80 %. reached: chat, tasks and model steps in workflows pause. continued: an admin chose to go on without a limit this month.
+             * @enum {string}
+             */
+            state: "unlimited" | "ok" | "warning" | "reached" | "continued";
+            /** @description false when tokens.currency is not USD; then no dollar amount is known and nothing is limited. */
+            countable: boolean;
+            warning_share: number;
+            /** @description A single chat turn or task run above this cost shows one notice. */
+            run_notice_usd: number;
+            /** @description The limits setup offers; 0 means no limit. */
+            choices: number[];
+            /** @description false for a workspace that existed before the AI budget and has not chosen a limit yet; it starts without a limit. */
+            limit_chosen: boolean;
+            /** @description Whether the caller may raise the limit or continue this month. */
+            can_change: boolean;
+        } | null;
+        AiSelectionBody: {
+            primary: {
+                /** Format: uuid */
+                connection_id: string;
+                model: string;
+            };
+            /** @default null */
+            fallback?: {
+                /** Format: uuid */
+                connection_id: string;
+                model: string;
+            } | null;
+        };
         AiRoleRoutes: {
             items: {
                 /** Format: uuid */
@@ -33652,41 +33901,6 @@ export interface components {
             llm_api_key?: string;
             /** @description Model identifier; null or missing uses the provider's default */
             llm_model?: string | null;
-        };
-        SpendLimit: {
-            /** @description tokens.currency of the workspace. The budget only applies when it is USD. */
-            currency: string;
-            /** @description The current month in the workspace time zone, YYYY-MM. */
-            month: string;
-            /** @description The workspace time zone the month is read in. */
-            timezone: string;
-            /** @description Start of the month, inclusive. */
-            from: string;
-            /** @description Start of the next month, exclusive. */
-            to: string;
-            /** @description The monthly limit in US dollars; null means no limit. */
-            limit_usd: number | null;
-            /** @description Cost of priced model calls this month. Unpriced calls do not count. */
-            spent_usd: number;
-            unpriced_calls: number;
-            /** @description spent_usd / limit_usd; null without a limit. */
-            share: number | null;
-            /**
-             * @description warning from 80 %. reached: chat, tasks and model steps in workflows pause. continued: an admin chose to go on without a limit this month.
-             * @enum {string}
-             */
-            state: "unlimited" | "ok" | "warning" | "reached" | "continued";
-            /** @description false when tokens.currency is not USD; then no dollar amount is known and nothing is limited. */
-            countable: boolean;
-            warning_share: number;
-            /** @description A single chat turn or task run above this cost shows one notice. */
-            run_notice_usd: number;
-            /** @description The limits setup offers; 0 means no limit. */
-            choices: number[];
-            /** @description false for a workspace that existed before the AI budget and has not chosen a limit yet; it starts without a limit. */
-            limit_chosen: boolean;
-            /** @description Whether the caller may raise the limit or continue this month. */
-            can_change: boolean;
         };
         PutSpendLimitBody: {
             /** @description New monthly limit in US dollars. 0 means no limit. */

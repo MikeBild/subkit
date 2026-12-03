@@ -96,7 +96,7 @@ describe("cache writes are priced at the TTL SubKit writes", () => {
 
 describe("long-context tiers", () => {
   test("the catalog lists the tiers with their thresholds", () => {
-    expect(longContextThresholds(catalog())).toEqual([200_000, 272_000]);
+    expect(longContextThresholds(catalog())).toEqual([100_000, 200_000, 272_000]);
   });
 
   test("a single call past the threshold is priced at the long-context rate in full", () => {
@@ -168,7 +168,7 @@ describe("long-context tiers", () => {
     });
     const result = priceCalls([row("gemini-2.5-pro", { prompt_tokens: 250_000 })], rates, "USD");
     expect(result.amount).toBeCloseTo(0.25, 6);
-    expect(longContextThresholds(rates)).toEqual([272_000]);
+    expect(longContextThresholds(rates)).toEqual([100_000, 272_000]);
   });
 });
 
