@@ -9,6 +9,7 @@ import {
   attentionSentence,
   attentionTarget,
   expiryDays,
+  opensSetup,
   SUBJECT_NAME_MAX,
   sentenceText,
   signsInFromRow,
@@ -584,5 +585,13 @@ describe("the primary action of an expiry or a paused schedule", () => {
     const paused = item({ reason: "schedule_auto_paused", detail: "authority_mismatch" });
     expect(de(actionLabelKey(act(open), paused))).toBe("Freigabe erneuern");
     expect(attentionTarget(act(open), paused)).toBe(`/workflows/${W}#workflow-automation`);
+  });
+});
+
+describe("setup offers", () => {
+  test("a setup link loads the page so the setup opens, other targets stay in the router", () => {
+    expect(opensSetup("/cockpit?setup=1&job=morningBrief")).toBe(true);
+    expect(opensSetup("/cockpit/workflows/w1?tab=schedule")).toBe(false);
+    expect(opensSetup("/cockpit/settings#setup=1")).toBe(false);
   });
 });

@@ -220,6 +220,7 @@ const REASON_KEYS = {
   device_handover_waiting: "notify.reason.device_handover_waiting",
   knowledge_review_due: "notify.reason.knowledge_review_due",
   folder_changed: "notify.reason.folder_changed",
+  morning_brief_offer: "notify.reason.morning_brief_offer",
 } as const;
 
 export const NOTIFICATION_REASONS: readonly string[] = Object.keys(REASON_KEYS);

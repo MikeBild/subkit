@@ -168,7 +168,6 @@ export {
   type SpendNotice,
   shouldRestoreComposer,
   spendNoticeOf,
-  turnFailureCause,
   userMessageCount,
 } from "./session";
 export {

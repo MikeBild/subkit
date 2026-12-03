@@ -16,19 +16,24 @@ import { useSetupFlow } from "./use-setup";
 
 export function About({
   setup: stored,
+  job,
   onDone,
   onLater,
 }: {
   setup: Setup;
+  job?: string | null;
   onDone(): void;
   onLater(): void;
 }) {
   const { t } = useI18n();
   const { permissions } = useSession();
   const a = useSetupFlow(stored, { onDone, onLater });
-  const [setup, setSetup] = useState<SetupAnswers>(a.setup);
+  const offered = isSetupJob(job) ? job : null;
+  const [setup, setSetup] = useState<SetupAnswers>(
+    offered ? { ...a.setup, job: offered } : a.setup,
+  );
   const keys: readonly SetupKey[] = ["job"];
-  const [answered, setAnswered] = useState(0);
+  const [answered, setAnswered] = useState(offered ? keys.length : 0);
   const [editing, setEditing] = useState<SetupKey | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const done = answered >= keys.length && !editing;

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { snoozeAttention } from "../attention-snoozes/index.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import {
   connectors,
@@ -105,8 +106,8 @@ describe("permission cost", () => {
     expect(forTen).toBe(forOne);
     expect(
       forTen,
-      "43 permission queries, one read of the person's own snoozes, seven for knowledge sources due for review and one for the person's waiting vault payments and sign-ins",
-    ).toBeLessThanOrEqual(52);
+      "47 permission queries (four of them for the offers gate), one read of the person's own snoozes, seven for knowledge sources due for review and one for the person's waiting vault payments and sign-ins",
+    ).toBeLessThanOrEqual(56);
   });
 });
 
@@ -357,5 +358,75 @@ describe("a connector whose vendor retires an endpoint", () => {
     expect(attention.items.find((i) => i.id === `connector:${retiring!.id}`)?.deadline).toBe(
       new Date(now + 400 * 24 * HOUR).toISOString(),
     );
+  });
+});
+
+describe("the morning brief offer", () => {
+  test("appears a day after Gmail is connected, once, until the workflow exists or it is dismissed", async () => {
+    const [created] = await testDb.db
+      .insert(tenants)
+      .values({ slug: "t-attention-morning-brief", display_name: "Morning brief" })
+      .returning();
+    const briefTenant = created!.id;
+    const person = async (email: string) => {
+      const [row] = await testDb.db
+        .insert(users)
+        .values({
+          tenant_id: briefTenant,
+          email,
+          role_id: await emptyRoleId(testDb.db, briefTenant),
+        })
+        .returning({ id: users.id });
+      return adminPrincipal(briefTenant, row!.id);
+    };
+    const first = await person("first@brief");
+    const second = await person("second@brief");
+    const now = getTestNow();
+    await testDb.db.insert(connectors).values({
+      tenant_id: briefTenant,
+      slug: "gmail",
+      display_name: "Gmail",
+      driver: "http",
+      environment: "prod",
+      auth_type: "none",
+      base_url: "https://gmail.googleapis.com",
+      config: {},
+      template_slug: "google-gmail",
+      created_at: new Date(now - 2 * HOUR),
+    });
+    const offerFor = async (reader: ResolvedPrincipal, at: number) => {
+      invalidateAttention(briefTenant);
+      const attention = await buildAttention(testDb.db, reader, { now: new Date(at) });
+      return {
+        item: attention.items.find((item) => item.id === "morning-brief-offer"),
+        snoozed: attention.snoozed.some((item) => item.id === "morning-brief-offer"),
+      };
+    };
+
+    expect((await offerFor(first, now)).item).toBeUndefined();
+    const nextDay = now + 25 * HOUR;
+    const { item } = await offerFor(first, nextDay);
+    expect(item).toMatchObject({
+      class: "decide",
+      severity: "notice",
+      reason: "morning_brief_offer",
+    });
+    expect(item?.actions[0]?.href).toContain("job=morningBrief");
+
+    await snoozeAttention(
+      testDb.db,
+      { tenant_id: briefTenant, user_id: first.id },
+      {
+        attention_key: "morning-brief-offer|decide|morning_brief_offer",
+        until: new Date(nextDay + HOUR),
+      },
+      new Date(nextDay),
+    );
+    for (const later of [nextDay + 2 * HOUR, nextDay + 90 * 24 * HOUR])
+      expect(await offerFor(first, later)).toEqual({ item: undefined, snoozed: false });
+    expect((await offerFor(second, nextDay)).item).toBeDefined();
+
+    await seedPatchableWorkflow(testDb.db, briefTenant, "sample-morning-brief");
+    expect((await offerFor(second, nextDay)).item).toBeUndefined();
   });
 });

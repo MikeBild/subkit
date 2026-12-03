@@ -18,6 +18,7 @@ export interface AiRuntimeConnection {
   region?: string | null;
   kind: AiConnectionKind;
   baseUrl: string | null;
+  presetId?: string | null;
   key: string | null;
   transport?: {
     proxy_url?: string;

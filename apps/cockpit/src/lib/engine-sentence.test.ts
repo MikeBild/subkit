@@ -137,7 +137,7 @@ describe("where the Cockpit shows these sentences", () => {
     ).toBe(en("engine.class.auth_failed"));
     expect(errorSentence({ status: 500, code: "internal" }, en)).toBeNull();
     expect(errorSentence({ status: 413, code: "llm_context_too_large" }, en)).toBe(
-      en("chat.cause.provider_context_too_large"),
+      `${en("chat.cause.provider_context_too_large")} ${en("modelFailure.next.newConversation")}`,
     );
     expect(errorReportable({ status: 413, code: "llm_context_too_large" })).toBe(false);
     expect(errorReportable({ status: 500, code: "internal" })).toBe(true);

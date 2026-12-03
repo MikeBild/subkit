@@ -20,14 +20,14 @@ export interface ErrorDetail {
 }
 
 export function useErrorDetail(error: unknown): ErrorDetail {
-  const { t } = useI18n();
+  const { t, dateTime } = useI18n();
   const { now } = useUi();
   const [at] = useState(() => new Date(now()));
   const known = error !== undefined && error !== null;
   return {
     kind: known ? technicalKind(error) : "unknown",
     rows: known ? labelledTechnicalRows(error, at, t) : undefined,
-    body: errorSentence(error, t) ?? t("error.unchanged"),
+    body: errorSentence(error, t, (iso) => dateTime(iso)) ?? t("error.unchanged"),
     technical: known,
     report: !known || errorReportable(error),
   };

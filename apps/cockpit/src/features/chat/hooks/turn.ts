@@ -17,8 +17,8 @@ import {
 import { invalidationBatcher } from "@/app/invalidation-batcher";
 import { chatSeedFromUrl, chatTargetFromUrl } from "@/app/links";
 import { usdFormatter } from "@/features/usage";
-import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { modelFailureCause } from "@/lib/model-failure";
 import { expectedFailureRemedy } from "@/lib/remedy";
 import {
   addAttachments,
@@ -46,7 +46,6 @@ import {
   ownsChatOperation,
   recoverFailedSend,
   spendNoticeOf,
-  turnFailureCause,
   userMessageCount,
 } from "../model/session";
 import { type ClaimedFile, claimedAsPending } from "../model/tray-model";
@@ -295,30 +294,18 @@ export function useChatTurn({
     (sendError instanceof ApiError ? sendError.message : null) ?? turnFailure?.message ?? null;
   const failureCause = sendError
     ? sendError instanceof ApiError
-      ? turnFailureCause({
-          code: sendError.code,
-          kind: sendError.details?.kind,
-          retry_at: sendError.details?.retry_at,
+      ? modelFailureCause(sendError.code, sendError.details?.kind, sendError.details?.retry_at, {
           timeout_ms: sendError.details?.timeout_ms,
         })
       : null
-    : turnFailureCause(
-        turnFailure ? { ...turnFailure, timeout_ms: turnFailure.timeout?.timeout_ms } : null,
-      );
-  const failureCauseText = failureCause
-    ? failureCause.kind === "provider_timeout"
-      ? failureCause.timeoutMs !== null
-        ? t("chat.cause.provider_timeout", { seconds: Math.ceil(failureCause.timeoutMs / 1000) })
-        : t("chat.cause.provider_timeoutUnknown")
-      : failureCause.kind === "provider_quota_exhausted" && failureCause.retryAt
-        ? t("chat.cause.provider_quota_exhaustedUntil", {
-            time: formatDateTime(locale, failureCause.retryAt),
-          })
-        : t(`chat.cause.${failureCause.kind}`)
-    : null;
-  const failureRemedy = expectedFailureRemedy(
-    sendError instanceof ApiError ? sendError.code : sendError ? null : turnFailure?.code,
-  );
+    : turnFailure
+      ? modelFailureCause(turnFailure.code, turnFailure.kind, turnFailure.retry_at, {
+          timeout_ms: turnFailure.timeout?.timeout_ms,
+        })
+      : null;
+  const failureCode =
+    sendError instanceof ApiError ? sendError.code : sendError ? null : (turnFailure?.code ?? null);
+  const failureRemedy = expectedFailureRemedy(failureCode);
   const submitTurn = async (
     message: string,
     references: ConversationReference[] = [],
@@ -556,7 +543,8 @@ export function useChatTurn({
     sendError,
     turnFailure,
     turnFailureMessage,
-    failureCauseText,
+    failureCause,
+    failureCode,
     failureRemedy,
     submitTurn,
     retryTurn,

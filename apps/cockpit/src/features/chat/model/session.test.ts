@@ -14,7 +14,6 @@ import {
   recoverFailedSend,
   shouldRestoreComposer,
   spendNoticeOf,
-  turnFailureCause,
 } from "./session";
 
 const user = { role: "user" };
@@ -172,32 +171,8 @@ describe("a failed first send", () => {
   });
 });
 
-describe("failure cause", () => {
-  test("names a provider quota and when it resets", () => {
-    expect(
-      turnFailureCause({
-        code: "llm_provider_quota_exhausted",
-        retry_at: "2026-10-01T00:00:00.000Z",
-      }),
-    ).toEqual({ kind: "provider_quota_exhausted", retryAt: "2026-10-01T00:00:00.000Z" });
-    expect(turnFailureCause({ code: "llm_provider_limited", kind: "rate_limit" })?.kind).toBe(
-      "provider_rate_limited",
-    );
-  });
-
-  test("a provider that cannot be reached is said so", () => {
-    expect(turnFailureCause({ code: "llm_provider_unavailable", kind: "other" })).toEqual({
-      kind: "provider_unreachable",
-      retryAt: null,
-    });
-    expect(turnFailureCause({ code: "llm_provider_unavailable", kind: "overloaded" })?.kind).toBe(
-      "provider_overloaded",
-    );
-    expect(turnFailureCause({ code: "llm_quota_exhausted" })).toBeNull();
-  });
-
-  test("a reached dollar budget says so, and a costly run brings one notice", () => {
-    expect(turnFailureCause({ code: "llm_spend_limit_reached" })?.kind).toBe("spend_limit_reached");
+describe("spend notice", () => {
+  test("a costly run brings one notice", () => {
     expect(
       spendNoticeOf({
         type: "completed",
@@ -206,29 +181,6 @@ describe("failure cause", () => {
     ).toEqual({ amount: 6.2, threshold: 5 });
     expect(spendNoticeOf({ type: "completed", usage: {} })).toBeNull();
     expect(spendNoticeOf({ type: "text_delta", text: "x" })).toBeNull();
-  });
-
-  test("a workspace without AI access is pointed to its AI settings", () => {
-    expect(turnFailureCause({ code: "ai_access_missing" })).toEqual({
-      kind: "ai_access_missing",
-      retryAt: null,
-    });
-  });
-
-  test("an untyped failure has no named cause", () => {
-    expect(turnFailureCause({ code: "internal" })).toBeNull();
-    expect(turnFailureCause(null)).toBeNull();
-  });
-
-  test("a timed-out turn names the budget it ran out of", () => {
-    expect(turnFailureCause({ code: "llm_timeout", timeout_ms: 120_000 })).toEqual({
-      kind: "provider_timeout",
-      timeoutMs: 120_000,
-    });
-    expect(turnFailureCause({ code: "llm_timeout" })).toEqual({
-      kind: "provider_timeout",
-      timeoutMs: null,
-    });
   });
 });
 

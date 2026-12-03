@@ -36,6 +36,7 @@ const ANSWERED: Attention["sources"] = {
   intake: "answered",
   budget: "answered",
   ai_access: "answered",
+  offers: "answered",
   risk: "answered",
   tasks: "answered",
 };

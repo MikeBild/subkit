@@ -12,6 +12,7 @@ import {
   attentionAllClear,
   attentionSnoozeKey,
   compareAttentionItems,
+  DISMISS_FOREVER_MS,
   heldAttentionReason,
   needsApproval,
   planSnooze,
@@ -54,6 +55,7 @@ test("attention schema publishes its stable sources, reasons, and subject kinds"
     "knowledge",
     "budget",
     "ai_access",
+    "offers",
     "risk",
     "tasks",
   ]);
@@ -104,6 +106,7 @@ test("attention schema publishes its stable sources, reasons, and subject kinds"
     "folder_changed",
     "payment_approval_needed",
     "sign_in_confirmation_needed",
+    "morning_brief_offer",
   ]);
   expect(ATTENTION_SUBJECT_KINDS).toEqual([
     "workflow",
@@ -313,6 +316,21 @@ test("a snooze has to end in the future and within thirty days", () => {
     ok: false,
     reason: "snooze_too_long",
   });
+});
+
+test("dismissing a one-time offer hides it for good and lists it nowhere", () => {
+  const key = "morning-brief-offer|decide|morning_brief_offer";
+  const plan = planSnooze(later(60_000), at, key);
+  expect(plan.ok && plan.until.getTime() - at.getTime()).toBe(DISMISS_FOREVER_MS);
+  expect(planSnooze(later(60_000), at, "workflow:1|decide|approval_expiring")).toEqual({
+    ok: true,
+    until: later(60_000),
+  });
+  const offer = { ...item("morning-brief-offer"), reason: "morning_brief_offer" as const };
+  const until = later(DISMISS_FOREVER_MS);
+  expect(
+    splitSnoozed([offer, item("a")], [{ attention_key: key, snoozed_until: until }], at),
+  ).toEqual({ items: [item("a")], snoozed: [] });
 });
 
 test("the snooze key names id, class and reason", () => {

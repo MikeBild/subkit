@@ -42,6 +42,7 @@ import {
   failingScheduledGroups,
 } from "./health-digest.ts";
 import { knowledgeReviewCandidates } from "./knowledge-review-attention.ts";
+import { readMorningBriefOffer } from "./morning-brief-attention.ts";
 import { cockpitRunsHref } from "./operating-figures.ts";
 import { getOperationalOverview, type HealthState } from "./operational-overview.ts";
 import type { PendingPairRequest } from "./pair-approval-attention.ts";
@@ -885,6 +886,7 @@ const TENANT_READERS: Required<AttentionReaderOverrides> = {
   knowledge: readKnowledgeReviews,
   budget: readBudget,
   ai_access: readAiAccess,
+  offers: readMorningBriefOffer,
   risk: readRisk,
 };
 

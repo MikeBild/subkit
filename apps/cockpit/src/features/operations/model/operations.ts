@@ -133,6 +133,7 @@ const NEED_VISUAL: Record<AttentionReason, { tone: Tone; icon: NeedIcon }> = {
   device_handover_waiting: { tone: "warning", icon: "paused" },
   knowledge_review_due: { tone: "warning", icon: "paused" },
   folder_changed: { tone: "warning", icon: "failed" },
+  morning_brief_offer: { tone: "info", icon: "proposal" },
 };
 
 const PAIR_WAITING = { tone: "neutral", icon: "approval" } as const;

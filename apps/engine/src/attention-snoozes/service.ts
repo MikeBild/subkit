@@ -17,7 +17,7 @@ export async function snoozeAttention(
   input: { attention_key: string; until: Date },
   at: Date,
 ): Promise<SnoozePlan> {
-  const plan = planSnooze(input.until, at);
+  const plan = planSnooze(input.until, at, input.attention_key);
   if (!plan.ok) return plan;
   await writeSnooze(
     db,

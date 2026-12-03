@@ -1,8 +1,3 @@
-import {
-  PROVIDER_LIMITED,
-  PROVIDER_QUOTA_EXHAUSTED,
-  SPEND_LIMIT_REACHED,
-} from "@shared/error-taxonomy.ts";
 import type { ConversationReference, UiMessage } from "@/api/client";
 
 export type ChatNavigation = "startNew" | "select" | "popstate" | "firstSendSaved";
@@ -54,71 +49,6 @@ export function conversationOpenedByFailedSend(input: {
   listed: readonly { id: string; created_at: string }[];
 }): string | null {
   return input.startedId;
-}
-
-type TurnFailureCause =
-  | {
-      kind:
-        | "provider_quota_exhausted"
-        | "provider_rate_limited"
-        | "provider_overloaded"
-        | "provider_unreachable"
-        | "tool_schema_invalid"
-        | "provider_context_too_large"
-        | "spend_limit_reached"
-        | "ai_access_missing"
-        | "key_rejected";
-      retryAt: string | null;
-    }
-  | { kind: "provider_timeout"; timeoutMs: number | null };
-
-function causeKind(
-  code: string,
-  kind: unknown,
-): Exclude<TurnFailureCause, { kind: "provider_timeout" }>["kind"] | null {
-  switch (code) {
-    case PROVIDER_QUOTA_EXHAUSTED:
-      return "provider_quota_exhausted";
-    case PROVIDER_LIMITED:
-      return "provider_rate_limited";
-    case SPEND_LIMIT_REACHED:
-      return "spend_limit_reached";
-    case "llm_tool_schema_invalid":
-      return "tool_schema_invalid";
-    case "llm_provider_unavailable":
-      return kind === "overloaded" ? "provider_overloaded" : "provider_unreachable";
-    case "llm_context_too_large":
-      return "provider_context_too_large";
-    case "ai_access_missing":
-      return "ai_access_missing";
-    case "llm_key_rejected":
-      return "key_rejected";
-    default:
-      return null;
-  }
-}
-
-export function turnFailureCause(
-  failure:
-    | {
-        code?: string | null;
-        kind?: unknown;
-        retry_at?: unknown;
-        timeout_ms?: unknown;
-      }
-    | null
-    | undefined,
-): TurnFailureCause | null {
-  if (failure?.code === "llm_timeout") {
-    return {
-      kind: "provider_timeout",
-      timeoutMs: typeof failure.timeout_ms === "number" ? failure.timeout_ms : null,
-    };
-  }
-  const kind = failure?.code ? causeKind(failure.code, failure.kind) : null;
-  if (!kind) return null;
-  const retryAt = typeof failure?.retry_at === "string" ? failure.retry_at : null;
-  return { kind, retryAt };
 }
 
 export function recoverFailedSend(input: {

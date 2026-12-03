@@ -1,4 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _resetConfigForTests, loadConfig } from "../../../config/loader.ts";
 import { loadedOllamaContext, parseConnectionModelCatalog } from "../connection-model-response.ts";
 import { connectionQuote, costOfConnectionCalls } from "../connection-pricing.ts";
 import { aiConnectionEndpoint } from "../connection-transport.ts";
@@ -84,7 +88,6 @@ describe("provider-reported model metadata", () => {
     });
     expect(costOfConnectionCalls(quoted, [{ ...step, cache_creation_tokens: 100 }])).toBeNull();
     expect(costOfConnectionCalls(quoted, [{ ...step, prompt_tokens: undefined }])).toBeNull();
-    expect(connectionQuote("workspace", "claude-haiku-4-5", source, null)).toBeNull();
   });
 
   test("only installed Ollama models on local servers have a known zero price", () => {
@@ -158,6 +161,57 @@ describe("provider-reported model metadata", () => {
     });
     expect(parseConnectionModelCatalog("gemini", data, "absent", endpoint)).toEqual({
       status: "model_missing",
+    });
+  });
+});
+
+describe("catalog estimates for gateways without reported prices", () => {
+  const dir = mkdtempSync(join(tmpdir(), "subkit-gateway-estimate-"));
+  beforeAll(async () => {
+    _resetConfigForTests();
+    const path = join(dir, "subkit.config.json");
+    const url = "postgres://x:y@127.0.0.1:5432/z";
+    writeFileSync(path, JSON.stringify({ database: { url } }));
+    await loadConfig({ env: { DATABASE_URL: url, NODE_ENV: "test" }, configPathOverride: path });
+  });
+  afterAll(() => {
+    _resetConfigForTests();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("a known gateway preset gets a catalog estimate, a custom address never does", () => {
+    const step = {
+      prompt_tokens: 1_000_000,
+      completion_tokens: 0,
+      cache_read_tokens: 0,
+      cache_creation_tokens: 0,
+    };
+    const litellm = {
+      kind: "openai_compatible" as const,
+      baseUrl: "https://llm.internal.example/v1",
+      presetId: "litellm",
+      key: null,
+    };
+    const estimate = costOfConnectionCalls(
+      connectionQuote("workspace", "anthropic/claude-haiku-4-5", litellm, null),
+      [step],
+    );
+    expect(estimate?.price_source).toBe("catalog_estimate");
+    expect(estimate?.amount).toBeGreaterThan(0);
+    const custom = { ...litellm, presetId: null };
+    expect(connectionQuote("workspace", "anthropic/claude-haiku-4-5", custom, null)).toBeNull();
+    expect(connectionQuote("workspace", "vendor/unknown-1", litellm, null)).toBeNull();
+  });
+
+  test("an OpenRouter address without a reported price falls back to the estimate", () => {
+    const source = {
+      kind: "openai_compatible" as const,
+      baseUrl: "https://openrouter.ai/api/v1",
+      key: null,
+    };
+    expect(connectionQuote("workspace", "anthropic/claude-haiku-4-5", source, null)).toMatchObject({
+      rate: { price_source: "catalog_estimate" },
+      requestFee: 0,
     });
   });
 });

@@ -29,6 +29,7 @@ export {
   attentionTarget,
   entryActions,
   opensReviewSheet,
+  opensSetup,
   pairWaitingFor,
   reviewForward,
   reviewNavigation,

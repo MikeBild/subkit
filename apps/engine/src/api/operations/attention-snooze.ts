@@ -97,7 +97,7 @@ export const snoozeAttentionOperation = defineOperation<SnoozeInput, SnoozeResul
     path: ATTENTION_SNOOZE_PATH,
     tags: TAGS,
     description:
-      "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns by itself at `until`, or earlier when its class or reason changes. Snoozing again replaces the end.",
+      "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns by itself at `until`, or earlier when its class or reason changes. Snoozing again replaces the end. A one-time offer such as `morning-brief-offer` is dismissed for good instead: the engine ignores `until`, keeps it hidden for this person and lists it under neither `items` nor `snoozed`.",
     body: SnoozeAttentionBody,
     response: AttentionSnoozeSchema,
     errors: {

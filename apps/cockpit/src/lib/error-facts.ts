@@ -3,7 +3,8 @@ import { causeClassKey } from "@/lib/cause-class";
 import { engineSentenceKey } from "@/lib/engine-sentence";
 import { failureFacts } from "@/lib/failure-remedy";
 import type { Translate, TranslationKey } from "@/lib/i18n";
-import { modelLimitExhausted, reportsFault } from "@/lib/remedy";
+import { modelFailureCause, modelFailureText } from "@/lib/model-failure";
+import { reportsFault } from "@/lib/remedy";
 
 export interface ErrorTechnicalRow {
   key: "code" | "http" | "request" | "time";
@@ -49,10 +50,29 @@ export function technicalKind(error: unknown): string {
   return errorTechnicalRows(error, new Date(0))[0]?.value ?? MISSING;
 }
 
-export function errorSentence(error: unknown, t: Translate): string | null {
+function errorDetails(error: unknown): Record<string, unknown> {
+  const details =
+    typeof error === "object" && error !== null && "details" in error ? error.details : null;
+  return typeof details === "object" && details !== null
+    ? (details as Record<string, unknown>)
+    : {};
+}
+
+export function errorSentence(
+  error: unknown,
+  t: Translate,
+  formatTime: (iso: string) => string = (iso) => iso,
+): string | null {
   if (error === undefined || error === null) return null;
   const facts = failureFacts(error);
-  if (modelLimitExhausted(facts.code)) return t("chat.cause.provider_context_too_large");
+  const details = errorDetails(error);
+  const model = modelFailureCause(facts.code, details.kind, details.retry_at, {
+    timeout_ms: details.timeout_ms,
+  });
+  if (model) {
+    const text = modelFailureText(model, t, formatTime);
+    return `${text.sentence} ${text.next}`;
+  }
   const key = engineSentenceKey({ code: facts.code, cause_class: facts.causeClass });
   return key ? t(key) : null;
 }

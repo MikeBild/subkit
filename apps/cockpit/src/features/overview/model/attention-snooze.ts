@@ -13,6 +13,12 @@ export const SNOOZE_CHOICE_KEYS: Record<SnoozeChoice, TranslationKey> = {
 const HOUR_MS = 3_600_000;
 const MORNING_HOUR = 8;
 
+const ONE_TIME_OFFER_REASONS: ReadonlySet<string> = new Set(["morning_brief_offer"]);
+
+export function isOneTimeOffer(item: Pick<AttentionItem, "reason">): boolean {
+  return ONE_TIME_OFFER_REASONS.has(item.reason);
+}
+
 export function attentionSnoozeKey(item: Pick<AttentionItem, "id" | "class" | "reason">): string {
   return `${item.id}|${item.class}|${item.reason}`;
 }

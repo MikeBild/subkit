@@ -8,3 +8,7 @@ export const SETUP_JOBS = [
   "morningBrief",
 ] as const;
 export type SetupJob = (typeof SETUP_JOBS)[number];
+
+export function setupJobSlug(job: SetupJob): string {
+  return `sample-${job.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}

@@ -74,6 +74,7 @@ const REASON_KEYS = {
   device_handover_waiting: "overview.reason.device_handover_waiting",
   knowledge_review_due: "overview.reason.knowledge_review_due",
   folder_changed: "overview.reason.folder_changed",
+  morning_brief_offer: "overview.reason.morning_brief_offer",
 } as const satisfies Record<AttentionItem["reason"], TranslationKey>;
 
 const HELD_HOOK_KEYS = {
@@ -269,6 +270,7 @@ export function attentionSentence(
     case "ai_access_missing":
     case "ai_test_responses":
     case "model_tools_missing":
+    case "morning_brief_offer":
       return { lead: t(reasonKey), machine: null, since };
     case "pair_approval_requested":
       if (!isPairWaiting(item)) return { lead: t(reasonKey, { subject }), machine: null, since };
@@ -428,6 +430,11 @@ export function signsInFromRow(action: AttentionAction, item: AttentionItem): bo
   return action.verb === "reauth" || action.verb === "renew";
 }
 
+export function opensSetup(href: string): boolean {
+  const query = href.split("#")[0]?.split("?")[1];
+  return query !== undefined && new URLSearchParams(query).get("setup") === "1";
+}
+
 export function attentionTarget(action: AttentionAction, item: AttentionItem): string {
   if (item.reason !== "schedule_auto_paused" || item.subject?.kind !== "workflow")
     return action.href;
@@ -469,6 +476,7 @@ export function actionLabelKey(action: AttentionAction, item: AttentionItem): Tr
       if (item.reason === "spend_limit_reached") return "overview.action.openUsage";
       if (item.reason === "spend_limit_unset") return "overview.action.setUp";
       if (item.reason === "ai_access_missing") return "overview.action.setUp";
+      if (item.reason === "morning_brief_offer") return "overview.action.setUp";
       if (item.reason === "ai_test_responses") return "overview.action.switchAiProvider";
       if (item.reason === "model_tools_missing") return "overview.action.openSettings";
       if (item.kind.startsWith("llm_provider_")) return "overview.action.openSettings";
@@ -508,6 +516,7 @@ const SOURCE_KEYS = {
   intake: "overview.source.intake",
   budget: "overview.source.budget",
   ai_access: "overview.source.ai_access",
+  offers: "overview.source.offers",
   risk: "overview.source.risk",
   tasks: "overview.source.tasks",
 } as const satisfies Record<AttentionSource, TranslationKey>;
@@ -617,6 +626,7 @@ const SHORT_REASON_KEYS = {
   device_handover_waiting: "overview.short.device_handover_waiting",
   knowledge_review_due: "overview.short.knowledge_review_due",
   folder_changed: "overview.short.folder_changed",
+  morning_brief_offer: "overview.short.morning_brief_offer",
 } as const satisfies Partial<Record<AttentionItem["reason"], TranslationKey>>;
 
 const COUNTED_SHORT_REASON_KEYS = {
@@ -674,6 +684,7 @@ const STATE_OF_REASON: Record<AttentionItem["reason"], { state: string; label: T
   device_handover_waiting: { state: "pending", label: "overview.state.decide" },
   knowledge_review_due: { state: "pending", label: "overview.state.decide" },
   folder_changed: { state: "needs_attention", label: "automation.state.repair" },
+  morning_brief_offer: { state: "pending", label: "overview.state.decide" },
 };
 
 const PAIR_WAITING_BADGE = { state: "pending", label: "overview.state.pairWaiting" } as const;
@@ -739,7 +750,9 @@ export function attentionRow(
     item.reason === "ai_test_responses" ||
     item.reason === "model_tools_missing"
       ? t("overview.object.aiAccess")
-      : subjectName(item)) ||
+      : item.reason === "morning_brief_offer"
+        ? t("overview.object.morningBrief")
+        : subjectName(item)) ||
     (item.reason === "skills_proposed"
       ? t("overview.object.skills")
       : item.reason === "intake_collected"

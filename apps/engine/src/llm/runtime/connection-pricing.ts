@@ -1,3 +1,4 @@
+import { aiConnectionPreset } from "@shared/llm-providers.ts";
 import { getConfig } from "../../config/index.ts";
 import type { Executor } from "../../db/index.ts";
 import { effectiveModelPrices, MODEL_PRICE_CATALOG_CURRENCY } from "../model-price-catalog.ts";
@@ -7,6 +8,7 @@ import {
   type PricedTokens,
   type RecordedConnectionCost,
   type SourcedModelPrice,
+  vendorModelId,
 } from "../pricing.ts";
 import { fetchConnectionModelCatalog } from "./connection-model-catalog.ts";
 import { type ModelDetails, openRouterModelsUrl } from "./connection-model-response.ts";
@@ -41,13 +43,41 @@ export function connectionQuote(
       cacheReadKnown: pricing.cache_read_per_mtok !== undefined,
       cacheWriteKnown: pricing.cache_write_per_mtok !== undefined,
     };
-  if (connection.baseUrl !== null) return null;
+  if (connection.baseUrl !== null) return gatewayEstimateQuote(tenantId, model, connection);
   const tokens = getConfig(tenantId).tokens;
   const found = findModelPrice(model, effectiveModelPrices(tokens));
-  if (!found) return null;
+  if (!found) return gatewayEstimateQuote(tenantId, model, connection);
   return {
     currency: tokens.currency || MODEL_PRICE_CATALOG_CURRENCY,
     rate: { ...found.rate, price_source: found.source },
+    cacheReadKnown: true,
+    cacheWriteKnown: true,
+    requestFee: 0,
+  };
+}
+
+export function isGatewayConnection(
+  connection: Pick<AiRuntimeConnection, "kind" | "baseUrl" | "presetId">,
+): boolean {
+  return (
+    connection.kind === "ai_gateway" ||
+    aiConnectionPreset(connection.kind, connection.baseUrl, connection.presetId ?? null)?.group ===
+      "gateway"
+  );
+}
+
+export function gatewayEstimateQuote(
+  tenantId: string,
+  model: string,
+  connection: Pick<AiRuntimeConnection, "kind" | "baseUrl" | "presetId">,
+): ConnectionQuote | null {
+  if (!isGatewayConnection(connection)) return null;
+  const tokens = getConfig(tenantId).tokens;
+  const found = findModelPrice(vendorModelId(model), effectiveModelPrices(tokens));
+  if (!found) return null;
+  return {
+    currency: tokens.currency || MODEL_PRICE_CATALOG_CURRENCY,
+    rate: { ...found.rate, price_source: "catalog_estimate" },
     cacheReadKnown: true,
     cacheWriteKnown: true,
     requestFee: 0,

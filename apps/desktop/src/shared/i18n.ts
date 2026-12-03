@@ -412,6 +412,10 @@ const MESSAGES = {
     en: "A browser step wants to sign you in on {site} with a vault entry. Confirm it in the Cockpit.",
   },
   "notify.vault.aSite": { de: "einer Website", en: "a website" },
+  "notify.reason.morning_brief_offer": {
+    de: "Ein Morgen-Briefing mit deinen Terminen und ungelesenen Mails ist bereit zum Einrichten.",
+    en: "A morning brief with your meetings and unread mail is ready to set up.",
+  },
   "notify.reason.knowledge_review_due": {
     de: "Mindestens eine Wissensquelle ist zur Prüfung fällig.",
     en: "At least one knowledge source is due for a review.",

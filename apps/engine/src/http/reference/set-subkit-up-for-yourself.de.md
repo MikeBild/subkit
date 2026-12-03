@@ -21,6 +21,8 @@ Mit **Jetzt nicht** überspringst du den Schritt. Für offene Fragen zu Umgebung
 
 Auf der Übersicht zeigt **Erste Schritte** den Fortschritt deines Arbeitsbereichs. Du siehst die Schritte, für die du berechtigt bist: einen Dienst verbinden, den ersten Workflow starten und einen zweiten Kanal verbinden. Der Lauf bekommt sein Häkchen, sobald ein gespeicherter Workflow läuft oder erfolgreich abgeschlossen wurde. Eine Entwurfsprobe zählt dabei nicht.
 
+Einen Tag, nachdem du Gmail oder Google Calendar verbunden hast, schlägt dir die Übersicht einmal ein **Morgen-Briefing** vor. **Einrichten** öffnet diese Einrichtung mit dem Morgen-Briefing als Auswahl. Dort probierst du es mit Beispieldaten aus, prüfst den Workflow und planst ihn ein. Der Vorschlag verschwindet, sobald der Workflow existiert. Mit **Nicht mehr anzeigen** blendest du ihn für dich dauerhaft aus.
+
 ### Deine persönlichen Einstellungen
 
 | Frage | Auswahl | Stellt ein |

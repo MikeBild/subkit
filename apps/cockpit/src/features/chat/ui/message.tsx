@@ -61,6 +61,7 @@ import type { ChatText } from "../model/text";
 import { patchCandidateId, toolNameOf, toolPartVerdict } from "../model/tool-parts";
 import { dedupeBackground, groupMessageParts } from "../model/transcript";
 import { ChatApprovalCard } from "./approval-card";
+import { ChatCardBoundary, type ChatCardKind } from "./card-boundary";
 import { ChatChoiceCard } from "./choice-card";
 import { ChatFormCard } from "./form-card";
 import { ChatJudgeFindingsCard } from "./judge-findings-card";
@@ -206,9 +207,17 @@ export function ChatMessage({
           </span>
         ) : null}
         {groups.map((group) => {
-          const node = renderGroup(group);
           const isText = group.kind === "part" && !recordedDecisionKey(group.part);
-          return isText ? node : aside(`${message.id}-aside-${group.index}`, node);
+          if (isText) return renderGroup(group);
+          return aside(
+            `${message.id}-aside-${group.index}`,
+            <ChatCardBoundary
+              kind={cardKind(group)}
+              resetKey={cardResetKey(group)}
+              testId={`chat-message-${messageIndex}-card-${group.index}`}
+              render={() => renderGroup(group)}
+            />,
+          );
         })}
         {sources.shown.length > 0
           ? aside(
@@ -219,6 +228,23 @@ export function ChatMessage({
       </MessageContent>
     </Message>
   );
+
+  function cardKind(group: (typeof groups)[number]): ChatCardKind {
+    if (group.kind === "background") return "activity";
+    if (group.kind === "part") return "decision";
+    const id = group.tool.toolCallId;
+    if (approval?.toolCallId === id) return "approval";
+    if (choice?.toolCallId === id || form?.toolCallId === id || text?.toolCallId === id)
+      return "question";
+    return "result";
+  }
+
+  function cardResetKey(group: (typeof groups)[number]): string {
+    if (group.kind === "background")
+      return group.tools.map((tool) => `${tool.toolCallId}:${tool.state}`).join("|");
+    if (group.kind === "part") return `part:${group.index}`;
+    return `${group.tool.toolCallId}:${group.tool.state}`;
+  }
 
   function renderGroup(group: (typeof groups)[number]): ReactNode {
     if (group.kind === "background") {

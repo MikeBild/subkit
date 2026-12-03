@@ -90,7 +90,13 @@ export interface ModelPrice {
   long_context?: LongContextPrice;
 }
 
-export const PRICE_SOURCES = ["catalog", "catalog_normalized", "override", "connection"] as const;
+export const PRICE_SOURCES = [
+  "catalog",
+  "catalog_normalized",
+  "override",
+  "connection",
+  "catalog_estimate",
+] as const;
 export type PriceSource = (typeof PRICE_SOURCES)[number];
 
 export interface SourcedModelPrice extends ModelPrice {
