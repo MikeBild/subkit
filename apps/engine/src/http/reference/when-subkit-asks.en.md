@@ -22,7 +22,34 @@ These rules only cover requests to external systems (connector calls, external M
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
 - **“Always ask first”.** If this personal rule is on, every write asks, even when the workspace allows it without asking.
-- **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
+- **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. The next section shows how an administrator lets reversible changes run without asking. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
+
+### Changes to SubKit from AI clients
+
+By default, every change an AI client such as Claude or ChatGPT makes to SubKit itself over MCP asks for an approval link. As an administrator you can let reversible changes run without that link:
+
+1. Open **Settings → Workspace**.
+2. Below **Request and device approvals**, turn on **Allow changes to SubKit from AI clients without asking**.
+
+The setting is off in every new workspace. Only administrators in a browser session see and change it, and the audit trail records each change as `workspace.mcp_change_approvals_changed`.
+
+The setting only covers tools an AI client calls directly over MCP, outside a conversation. Each tool belongs to exactly one class:
+
+| Class | Tools | With the setting on |
+| --- | --- | --- |
+| Reversible | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap` | Runs without an approval link. |
+| Always asks | Every `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Still asks. These tools delete, revoke, accept or publish proposals, or change credentials, access rights, settings, event targets, or production. |
+| Not a change | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unchanged. Runs and exports follow their own rules. |
+
+A reversible change still asks when:
+
+- its inputs contain credentials, for example a key, a token, or a password,
+- the person behind the client turned on **Always ask first** themselves,
+- the AI client runs inside a conversation or a task run.
+
+Every change that runs without a link is recorded as `approval.skipped_by_policy` with the tool, the target, the reason `reversible_change`, and the policy `approvals.mcp_changes_without_grant`. When a change still asks, the **Why a decision is needed** section of the approval page links to this setting if it would cover the change.
+
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/mcp-change-approvals` and change it with `PUT /v1/workspace/mcp-change-approvals` and the body `{"without_grant": true}`. Both routes need an administrator browser session.
 
 ### The approval link from an AI client
 
@@ -34,7 +61,7 @@ When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a d
 | **Connector** or **Workflow** | The target, with its name and slug. |
 | **Environment** | `dev` or `prod` of the target, or “Whole workspace” when the action is not tied to an environment. |
 | **Inputs** | Up to eight identifying inputs: IDs, slugs, name, environment, version, and method. Everything else, such as paths, SQL, message text, and credentials, is only counted. |
-| **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this action always asks. |
+| **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this action always asks. For a reversible change from an AI client, the link opens **Allow changes to SubKit from AI clients without asking**. |
 
 **Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason, and whether the action always asks.
 
@@ -132,6 +159,8 @@ If you want to confirm every step that writes yourself, turn on the rule **Alway
 2. Turn on **Always ask first**.
 
 From then on SubKit asks before every step that saves, sends, creates or changes something, even when your request covers it. Reading still runs without a question. Your saved rules keep applying, and so does an approval for live runs. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
+
+Until you choose yourself, the switch follows the workspace. If an administrator turned on **Allow changes to SubKit from AI clients without asking**, **Rules** shows “Follows the workspace – changes from AI clients without asking” with a link to that setting, and the switch is off. Other writes still ask. Switch it on if changes from AI clients should ask you first too; your own choice always wins.
 
 ### View and revoke rules
 

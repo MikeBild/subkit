@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import { tenants } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EMBEDDED_MIGRATIONS } from "./embedded.ts";
 
@@ -15,11 +14,12 @@ beforeAll(async () => {
     EMBEDDED_MIGRATIONS.filter((migration) => migration.idx < 9),
   );
 
-  const [t] = await ctx.db
-    .insert(tenants)
-    .values({ slug: "e12-backfill-tenant", display_name: "E12 Backfill Tenant" })
-    .returning();
-  tenantId = t!.id;
+  const inserted = (await ctx.db.execute(sql`
+    INSERT INTO tenants (slug, display_name)
+    VALUES ('e12-backfill-tenant', 'E12 Backfill Tenant')
+    RETURNING id
+  `)) as unknown as { rows: Array<{ id: string }> };
+  tenantId = inserted.rows[0]!.id;
 }, 60_000);
 
 afterAll(async () => {

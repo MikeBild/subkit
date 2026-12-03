@@ -65,6 +65,7 @@ export const TOOL_POLICY_RULES = allowlist<ConfirmReason>({
   inline_credential: true,
   connector_trust: true,
   workspace_external_rule: true,
+  workspace_change_rule: true,
   authority_covered: true,
   user_instruction: true,
   standing_rule: true,

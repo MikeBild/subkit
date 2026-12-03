@@ -30,7 +30,7 @@ const en = {
   workspaceWide: "Whole workspace (not tied to dev or prod)",
   connectorTarget: "Connector",
   reasonAlwaysAsks:
-    "Deleting, revoking and accepting proposals always asks. You cannot switch this off, not even with “Allow without asking” under request approvals.",
+    "Deleting, revoking, accepting or publishing proposals, and changes to credentials, access rights, settings or production always ask. You cannot switch this off, not with “Allow without asking” under request approvals and not for changes from AI clients.",
   reasonWriteGate:
     "This action changes data in SubKit itself. “Request and device approvals” only covers requests to external systems and device actions, not changes to SubKit.",
   reasonExternalDefault:
@@ -46,6 +46,9 @@ const en = {
     "The prepared run held back its writes. They are only sent after your decision.",
   openWorkspaceApprovals: "Open request approvals",
   openAskFirst: "Open “Always ask first”",
+  reasonChangeOptOut:
+    "This action changes SubKit itself and can be undone. Admins can allow such changes from AI clients without asking under “Allow changes to SubKit from AI clients without asking”.",
+  openChangeOptOut: "Open the setting for AI client changes",
   contextNote:
     "This tool call is waiting for a human decision. Preparation may already have run; allowing it is not evidence of execution or success.",
   summary: "Binding",
@@ -162,7 +165,7 @@ const de: typeof en = {
   workspaceWide: "Ganzer Arbeitsbereich (nicht an dev oder prod gebunden)",
   connectorTarget: "Connector",
   reasonAlwaysAsks:
-    "Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer. Das lässt sich nicht abschalten, auch nicht mit „Ohne Rückfrage“ unter den Freigaben für Anfragen.",
+    "Löschen, Widerrufen, das Übernehmen oder Veröffentlichen von Vorschlägen und Änderungen an Zugangsdaten, Rechten, Einstellungen oder an der Produktion fragen immer. Das lässt sich nicht abschalten, weder mit „Ohne Rückfrage“ unter den Freigaben für Anfragen noch für Änderungen über KI-Clients.",
   reasonWriteGate:
     "Diese Aktion ändert Daten in SubKit selbst. „Freigaben für Anfragen und Geräteaktionen“ gilt nur für Anfragen an externe Systeme und für Geräteaktionen, nicht für Änderungen an SubKit.",
   reasonExternalDefault:
@@ -179,6 +182,9 @@ const de: typeof en = {
     "Der vorbereitete Lauf hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
   openWorkspaceApprovals: "Freigaben für Anfragen öffnen",
   openAskFirst: "„Immer vorher fragen“ öffnen",
+  reasonChangeOptOut:
+    "Diese Aktion ändert SubKit selbst und lässt sich rückgängig machen. Admins können solche Änderungen über KI-Clients unter „Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben“ ohne Rückfrage zulassen.",
+  openChangeOptOut: "Einstellung für KI-Clients öffnen",
   contextNote:
     "Dieser Werkzeug-Aufruf wartet auf eine menschliche Entscheidung. Vorbereitende Schritte können bereits gelaufen sein; die Erlaubnis bestätigt weder den Lauf noch seinen Erfolg.",
   summary: "Bindung",

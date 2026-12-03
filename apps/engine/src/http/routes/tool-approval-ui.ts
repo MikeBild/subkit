@@ -34,6 +34,7 @@ type ApprovalCopy = ReturnType<typeof approvalCopy>;
 
 export const WORKSPACE_APPROVALS_HREF = "/cockpit/settings?area=workspace";
 export const ASK_FIRST_HREF = "/cockpit/settings?area=rules";
+export const MCP_CHANGES_HREF = "/cockpit/settings?area=workspace#mcp-change-approvals";
 
 export function approvalReason(
   tool: string,
@@ -42,6 +43,11 @@ export function approvalReason(
 ): { text: string; link: { href: string; label: string } | null } {
   const workspace = { href: WORKSPACE_APPROVALS_HREF, label: copy.openWorkspaceApprovals };
   if (action.always_asks) return { text: copy.reasonAlwaysAsks, link: null };
+  if (action.mcp_change_setting)
+    return {
+      text: copy.reasonChangeOptOut,
+      link: { href: MCP_CHANGES_HREF, label: copy.openChangeOptOut },
+    };
   switch (action.reason) {
     case "ask_before_writing":
       return {

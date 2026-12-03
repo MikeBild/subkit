@@ -176,6 +176,9 @@ export const setupEn = {
   "rules.askFirst.hint":
     "SubKit asks before every step that saves, sends, creates or changes something, even when your request covers it. Reading still runs without a question.",
   "rules.askFirst.failed": "Your choice could not be saved",
+  "rules.askFirst.followsWorkspace":
+    "Follows the workspace – changes from AI clients without asking. Other writes still ask. Switch it on if changes from AI clients should ask you first too.",
+  "rules.askFirst.openWorkspace": "Open workspace setting",
   "rules.active": "Active",
   "rules.expired": "Expired",
   "rules.renew": "Renew",
@@ -474,6 +477,9 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
   "rules.askFirst.hint":
     "SubKit fragt vor jedem Schritt, der etwas speichert, sendet, anlegt oder ändert, auch wenn dein Auftrag ihn deckt. Lesen läuft weiter ohne Frage.",
   "rules.askFirst.failed": "Deine Auswahl konnte nicht gespeichert werden",
+  "rules.askFirst.followsWorkspace":
+    "Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage. Andere Schreibzugriffe fragen weiter. Schalte es ein, wenn auch Änderungen über KI-Clients vorher fragen sollen.",
+  "rules.askFirst.openWorkspace": "Einstellung im Arbeitsbereich öffnen",
   "rules.active": "Aktiv",
   "rules.expired": "Abgelaufen",
   "rules.renew": "Verlängern",

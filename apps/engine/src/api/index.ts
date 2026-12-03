@@ -331,6 +331,7 @@ export {
   listMcpResourcesOperation,
   listMcpToolsOperation,
 } from "./operations/mcp-catalog.ts";
+export { getMcpChangeApprovals, putMcpChangeApprovals } from "./operations/mcp-change-approvals.ts";
 export {
   createNotificationChannelOperation,
   deleteNotificationChannelOperation,

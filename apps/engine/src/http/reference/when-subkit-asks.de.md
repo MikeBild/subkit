@@ -22,7 +22,34 @@ Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Too
 
 - **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.
 - **„Immer vorher fragen“.** Ist diese persönliche Regel eingeschaltet, fragt jeder Schreibzugriff, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt.
-- **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern oder eine Version wiederherstellen ist aus einem KI-Client über MCP keine Anfrage an ein externes System und fragt deshalb. Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer und lassen sich nicht abschalten.
+- **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern oder eine Version wiederherstellen ist aus einem KI-Client über MCP keine Anfrage an ein externes System und fragt deshalb. Wie du als Administrator umkehrbare Änderungen ohne Rückfrage zulässt, steht im nächsten Abschnitt. Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer und lassen sich nicht abschalten.
+
+### Änderungen an SubKit über KI-Clients
+
+Standardmäßig fragt jede Änderung, die ein KI-Client wie Claude oder ChatGPT über MCP an SubKit selbst vornimmt, über einen Freigabe-Link nach. Als Administrator kannst du umkehrbare Änderungen ohne diesen Link zulassen:
+
+1. Öffne **Einstellungen → Arbeitsbereich**.
+2. Schalte unter **Freigaben für Anfragen und Geräteaktionen** die Einstellung **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** ein.
+
+Die Einstellung ist in jedem neuen Arbeitsbereich aus. Nur Administratoren sehen und ändern sie, und zwar in einer Browser-Sitzung. Der Audit-Trail hält jede Änderung als `workspace.mcp_change_approvals_changed` fest.
+
+Die Einstellung gilt nur für Tools, die ein KI-Client direkt über MCP aufruft, außerhalb einer Unterhaltung. Jedes Tool gehört zu genau einer Klasse:
+
+| Klasse | Tools | Mit eingeschalteter Einstellung |
+| --- | --- | --- |
+| Umkehrbar | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap` | Läuft ohne Freigabe-Link. |
+| Fragt immer | Jedes `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Fragt weiter. Diese Tools löschen, widerrufen, übernehmen oder veröffentlichen Vorschläge oder ändern Zugangsdaten, Rechte, Einstellungen, Ziele für Ereignisse oder die Produktion. |
+| Keine Änderung | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unverändert. Läufe und Exporte folgen ihren eigenen Regeln. |
+
+Eine umkehrbare Änderung fragt trotzdem, wenn:
+
+- ihre Eingaben Zugangsdaten enthalten, etwa einen Schlüssel, ein Token oder ein Passwort,
+- die Person hinter dem Client **Immer vorher fragen** selbst eingeschaltet hat,
+- der KI-Client in einer Unterhaltung oder einem Aufgabenlauf arbeitet.
+
+Jede Änderung, die ohne Link läuft, steht als `approval.skipped_by_policy` im Audit-Trail, mit Tool, Ziel, dem Grund `reversible_change` und der Richtlinie `approvals.mcp_changes_without_grant`. Fragt eine Änderung weiter, verlinkt der Abschnitt **Warum eine Entscheidung nötig ist** auf der Freigabeseite diese Einstellung, wenn sie die Änderung abdecken würde.
+
+Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/mcp-change-approvals` und ändern sie mit `PUT /v1/workspace/mcp-change-approvals` und dem Body `{"without_grant": true}`. Beide Routen brauchen eine Browser-Sitzung als Administrator.
 
 ### Der Freigabe-Link aus einem KI-Client
 
@@ -34,7 +61,7 @@ Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Ents
 | **Connector** oder **Workflow** | Das Ziel mit Name und Slug. |
 | **Umgebung** | `dev` oder `prod` des Ziels, oder „Ganzer Arbeitsbereich“, wenn die Aktion an keine Umgebung gebunden ist. |
 | **Eingaben** | Bis zu acht kennzeichnende Eingaben: IDs, Slugs, Name, Umgebung, Version und Methode. Alles andere, etwa Pfade, SQL, Nachrichtentext und Zugangsdaten, wird nur gezählt. |
-| **Warum eine Entscheidung nötig ist** | Der Grund, mit einem Link auf die Einstellung, die ihn steuert, oder dem Hinweis, dass diese Aktion immer fragt. |
+| **Warum eine Entscheidung nötig ist** | Der Grund, mit einem Link auf die Einstellung, die ihn steuert, oder dem Hinweis, dass diese Aktion immer fragt. Bei einer umkehrbaren Änderung aus einem KI-Client öffnet der Link **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben**. |
 
 **Einmal erlauben** erlaubt genau diesen einen Aufruf. Danach ruft der Client `confirm_tool_call` auf, um ihn auszuführen. Der Audit-Trail hält `approval.requested` mit Tool, Grund und der Angabe fest, ob die Aktion immer fragt.
 
@@ -132,6 +159,8 @@ Möchtest du jeden schreibenden Schritt selbst bestätigen, schalte die Regel **
 2. Schalte **Immer vorher fragen** ein.
 
 Ab dann fragt SubKit vor jedem Schritt, der etwas speichert, sendet, anlegt oder ändert, auch wenn dein Auftrag ihn deckt. Lesen läuft weiter ohne Frage. Deine gespeicherten Regeln gelten weiter, ebenso eine Freigabe für Live-Runs. Die Einstellung gilt nur für dich: in jeder Unterhaltung, für Tools, die ein KI-Client über MCP in deinem Namen aufruft, und für direkte Tool-Aufrufe, auch mit deinem eigenen API-Schlüssel. Für ein Systemkonto und seine Schlüssel gilt sie nicht, weil dahinter keine Person steht. Aufgaben-Runs, die ihr Zeitplan startet, richten sich nach ihrem Auftrag und ihrer Dauererlaubnis.
+
+Solange du nicht selbst wählst, folgt der Schalter dem Arbeitsbereich. Hat ein Administrator **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** eingeschaltet, zeigt **Regeln** „Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage“ mit einem Link auf diese Einstellung, und der Schalter ist aus. Andere Schreibzugriffe fragen weiter. Schalte ihn ein, wenn auch Änderungen über KI-Clients vorher fragen sollen; deine eigene Wahl gilt immer.
 
 ### Regeln ansehen und widerrufen
 

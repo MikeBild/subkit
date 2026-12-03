@@ -18,6 +18,7 @@ export * from "./owned-tenant.ts";
 export * from "./persistence/external-approval-policy.ts";
 export * from "./persistence/hosted-activation.ts";
 export * from "./persistence/hosted-trial.ts";
+export * from "./persistence/mcp-change-approvals.ts";
 export * from "./portability/index.ts";
 export * from "./principal-profile.ts";
 export * from "./provider-identities.ts";
@@ -26,7 +27,11 @@ export * from "./recovery.ts";
 export * from "./registration.ts";
 export * from "./self-service.ts";
 export * from "./service.ts";
-export { activeApprover, storedAskBeforeWriting } from "./setup-preferences.ts";
+export {
+  activeApprover,
+  chosenAskBeforeWriting,
+  storedAskBeforeWriting,
+} from "./setup-preferences.ts";
 export * from "./tenant-branding.ts";
 export * from "./tenant-branding-access.ts";
 export * from "./tenant-branding-contract.ts";

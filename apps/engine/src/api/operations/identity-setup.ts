@@ -11,6 +11,7 @@ import {
   eligiblePairApprovers,
   readApprovalPolicy,
 } from "../../identity/approval-policy.ts";
+import { mcpChangesWithoutGrant } from "../../identity/index.ts";
 import { createInvitedUser, DuplicateUserError } from "../../identity/provisioning.ts";
 import {
   APPROVER_PERMISSIONS,
@@ -177,6 +178,16 @@ const SetupSchema = z
       .describe(
         "The person's rule: every step that writes asks first, even when the job or a saved rule covers it. Inherits the workspace default until chosen.",
       ),
+    ask_before_writing_chosen: z
+      .boolean()
+      .describe(
+        "True when the person set ask_before_writing themselves; false when it inherits the workspace default.",
+      ),
+    workspace_mcp_changes_without_grant: z
+      .boolean()
+      .describe(
+        "Whether the workspace lets reversible changes to SubKit from AI clients run without an approval link. It overrides an inherited ask_before_writing, never a chosen one.",
+      ),
     default_environment: z
       .enum(["dev", "prod"])
       .describe("The environment new workflows, tasks and approval dialogs start with."),
@@ -245,6 +256,7 @@ interface SetupResult {
   readonly pair?: PairReadiness;
   readonly invitation?: { invite_id: string; plaintext_token: string; expires_at: Date };
   readonly spend: { limit_usd: number | null; can_change: boolean };
+  readonly mcp_changes_without_grant: boolean;
 }
 
 function person(scope: OperationScope): ResolvedPrincipal | Rejection {
@@ -333,6 +345,7 @@ function body({
   invitation,
   pair,
   spend,
+  mcp_changes_without_grant,
 }: SetupResult) {
   const approver =
     setup.approver.kind === "self"
@@ -354,6 +367,8 @@ function body({
         };
   return {
     ask_before_writing: setup.ask_before_writing,
+    ask_before_writing_chosen: setup.ask_before_writing_chosen,
+    workspace_mcp_changes_without_grant: mcp_changes_without_grant,
     default_environment: setup.default_environment,
     approver,
     notifications: setup.notifications,
@@ -399,6 +414,7 @@ export const getSetupOperation = defineOperation<null, SetupResult>({
       ...(await teammateFacts(scope, setup)),
       ...(await pairReadiness(scope, principal, setup, false)),
       spend: await spendFacts(scope),
+      mcp_changes_without_grant: await mcpChangesWithoutGrant(scope.db, scope.tenant_id),
     };
   },
   http: {
@@ -541,6 +557,7 @@ export const putSetupOperation = defineOperation<SetupInput, SetupResult>({
       ...(await pairReadiness(scope, principal, setup, input.approver?.kind === "pair")),
       ...(prepared?.invitation ? { invitation: prepared.invitation } : {}),
       spend: await spendFacts(scope),
+      mcp_changes_without_grant: await mcpChangesWithoutGrant(scope.db, scope.tenant_id),
     };
   },
   http: {

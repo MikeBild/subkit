@@ -66,6 +66,7 @@ import sql0045ExternalMcpTaskWait from "./0045_external_mcp_task_wait.sql" with 
 import sql0046HostedTrial from "./0046_hosted_trial.sql" with { type: "text" };
 import sql0047HostedTrialEntitlementMinimization from "./0047_hosted_trial_entitlement_minimization.sql" with { type: "text" };
 import sql0048LlmRolePilot from "./0048_llm_role_pilot.sql" with { type: "text" };
+import sql0049McpChangesWithoutGrant from "./0049_mcp_changes_without_grant.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -139,6 +140,7 @@ const SQL_BY_TAG: Record<string, string> = {
   "0046_hosted_trial": sql0046HostedTrial,
   "0047_hosted_trial_entitlement_minimization": sql0047HostedTrialEntitlementMinimization,
   "0048_llm_role_pilot": sql0048LlmRolePilot,
+  "0049_mcp_changes_without_grant": sql0049McpChangesWithoutGrant,
 };
 
 const journal = journalMeta as unknown as Journal;
