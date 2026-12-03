@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import type { UpdateState } from "../shared/updates.ts";
 
-type Listener = (value: { version?: string; percent?: number }) => void;
+type Listener = (value: { version?: string; percent?: number } | Error) => void;
 
 class FakeUpdater {
   private readonly listeners = new Map<string, Listener>();
@@ -14,7 +14,8 @@ class FakeUpdater {
     this.listeners.set(name, listener);
     return this;
   }
-  emit(name: string, value: { version?: string; percent?: number } = {}) {
+  installError: Error | null = null;
+  emit(name: string, value: { version?: string; percent?: number } | Error = {}) {
     this.listeners.get(name)?.(value);
     if (name === "update-downloaded") this.trail.push("native-check");
   }
@@ -24,6 +25,7 @@ class FakeUpdater {
   }
   quitAndInstall() {
     this.installs += 1;
+    if (this.installError) throw this.installError;
   }
 }
 
@@ -248,5 +250,90 @@ describe("the update controller records diagnostics around the install", () => {
       "update.diagnostics_failed",
       "update.diagnostics_failed",
     ]);
+  });
+});
+
+describe("an install that does not quit gives the app back", () => {
+  async function installingController(
+    armWatchdog: (fire: () => void) => () => void = () => () => {},
+  ) {
+    const states: UpdateState[] = [];
+    const errors: string[] = [];
+    const controller = new UpdateController(
+      { onState: (state) => states.push(state), onError: (scope) => errors.push(scope) },
+      { previousAttempt: () => {}, downloaded: () => {}, beforeInstall: () => {} },
+      armWatchdog,
+    );
+    await controller.start();
+    updater.emit("update-downloaded", { version: "0.7.0" });
+    return { controller, states, errors };
+  }
+
+  test("a throwing quitAndInstall returns to ready and can be restarted again", async () => {
+    const { controller, errors } = await installingController();
+    updater.installError = new Error("The request timed out.");
+    try {
+      expect(controller.restart()).toBe(true);
+    } finally {
+      updater.installError = null;
+    }
+    expect(controller.current).toEqual({ phase: "ready", version: "0.7.0" });
+    expect(errors).toEqual(["updates"]);
+    const installs = updater.installs;
+    expect(controller.restart()).toBe(true);
+    expect(updater.installs).toBe(installs + 1);
+    expect(controller.current).toEqual({ phase: "installing", version: "0.7.0" });
+  });
+
+  test("an updater error during the install returns to ready even when it repeats", async () => {
+    const { controller } = await installingController();
+    const cached = new Error("The request timed out.");
+    updater.emit("error", cached);
+    expect(controller.current).toEqual({ phase: "ready", version: "0.7.0" });
+    expect(controller.restart()).toBe(true);
+    expect(controller.current.phase).toBe("installing");
+    updater.emit("error", cached);
+    expect(controller.current).toEqual({ phase: "ready", version: "0.7.0" });
+  });
+
+  test("the watchdog returns to ready when the app is still running", async () => {
+    let fire: () => void = () => {};
+    let cancelled = 0;
+    const { controller } = await installingController((run) => {
+      fire = run;
+      return () => {
+        cancelled += 1;
+      };
+    });
+    expect(controller.restart()).toBe(true);
+    expect(controller.current.phase).toBe("installing");
+    fire();
+    expect(controller.current).toEqual({ phase: "ready", version: "0.7.0" });
+    expect(cancelled).toBe(0);
+  });
+
+  test("the flow resumes the app once when the install fails after it prepared the quit", async () => {
+    const calls: string[] = [];
+    const flow = new UpdateFlow({
+      locale: () => "de",
+      announce: () => {},
+      render: () => {},
+      showSettings: () => {},
+      confirmRestart: async () => true,
+      beforeQuit: () => calls.push("beforeQuit"),
+      cancelQuit: () => calls.push("cancelQuit"),
+      onError: () => {},
+    });
+    await flow.start();
+    updater.emit("update-downloaded", { version: "0.8.0" });
+    updater.installError = new Error("install failed");
+    try {
+      await flow.runAction();
+      await Promise.resolve();
+      await Promise.resolve();
+    } finally {
+      updater.installError = null;
+    }
+    expect(calls).toEqual(["beforeQuit", "cancelQuit"]);
   });
 });

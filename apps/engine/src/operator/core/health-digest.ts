@@ -1,3 +1,4 @@
+import { needsYouEntries } from "@shared/attention-entries.ts";
 import {
   classifyPersistedFailure,
   classifyRunFailure,
@@ -179,16 +180,17 @@ export function attentionHeadline(attention: AttentionV1): string {
     .filter(([, state]) => state === "failed")
     .map(([source]) => source);
   const unread = failed.length > 0 ? ` Could not read: ${failed.join(", ")}.` : "";
-  if (attention.items.length === 0) {
+  const entries = needsYouEntries(attention.items);
+  if (entries.length === 0) {
     return failed.length > 0
       ? `Nothing needs your attention in what could be read.${unread}`
       : "All clear — nothing needs your attention.";
   }
   const byClass = (["stopped", "failing", "decide"] as const)
-    .map((klass) => [klass, attention.items.filter((item) => item.class === klass).length] as const)
+    .map((klass) => [klass, entries.filter((item) => item.class === klass).length] as const)
     .filter(([, n]) => n > 0)
     .map(([klass, n]) => `${n} ${CLASS_WORD[klass]}`);
-  const n = attention.items.length;
+  const n = entries.length;
   return `Needs attention: ${n} item${n === 1 ? "" : "s"} (${byClass.join(", ")}).${unread}`;
 }
 

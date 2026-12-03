@@ -352,6 +352,17 @@ describe("a pending install", () => {
     }
   });
 
+  test("a failed install returns to ready so the restart can be offered again", () => {
+    expect(reduceUpdate(installing, { type: "install-failed" })).toEqual(ready);
+    expect(restartRequest(reduceUpdate(installing, { type: "install-failed" }), true)).toBe(
+      "install",
+    );
+    expect(reduceUpdate(ready, { type: "install-failed" })).toBe(ready);
+    expect(reduceUpdate({ phase: "current" }, { type: "install-failed" })).toEqual({
+      phase: "current",
+    });
+  });
+
   test("a download is not cut short by a new check", () => {
     const downloading: UpdateState = { phase: "downloading", version: "0.2.0", percent: 40 };
     expect(reduceUpdate(downloading, { type: "checking" })).toBe(downloading);

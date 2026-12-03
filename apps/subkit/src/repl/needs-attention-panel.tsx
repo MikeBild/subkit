@@ -1,3 +1,4 @@
+import { needsYouCount } from "@shared/attention-entries.ts";
 import { Box, Text } from "ink";
 import type React from "react";
 import { memo } from "react";
@@ -23,6 +24,7 @@ const NeedsAttentionPanelImpl: React.FC<NeedsAttentionPanelProps> = ({ digest })
   const failCount = totalFailureCount(digest);
   const open = digest.patch_candidates.open;
   const items = digest.attention.items;
+  const count = needsYouCount(items);
   const unread = unreadAttentionSources(digest);
 
   return (
@@ -31,7 +33,7 @@ const NeedsAttentionPanelImpl: React.FC<NeedsAttentionPanelProps> = ({ digest })
         <Text>needs attention</Text>
         <Text dimColor>
           {" "}
-          · {items.length} item{items.length === 1 ? "" : "s"} · {failCount} failure
+          · {count} item{count === 1 ? "" : "s"} · {failCount} failure
           {failCount === 1 ? "" : "s"} (last {digest.window_hours}h)
         </Text>
       </Box>

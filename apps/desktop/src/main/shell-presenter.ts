@@ -110,6 +110,7 @@ export class ShellPresenter {
 
   stop(): void {
     globalShortcut.unregisterAll();
+    this.shortcut = null;
   }
 
   private syncShortcut(wanted: string | null): void {

@@ -103,9 +103,7 @@ export class Shell implements ShellCore {
     showSettings: () => this.showConnect("settings"),
     confirmRestart: () => this.localWorkspace.confirmRestart(),
     beforeQuit: () => this.beforeQuit(),
-    cancelQuit: () => {
-      this.quitting = false;
-    },
+    cancelQuit: () => this.cancelQuit(),
     onError: this.onError,
     dialogParent: () => this.windows.all().find((window) => window.isVisible()) ?? null,
   });
@@ -254,11 +252,19 @@ export class Shell implements ShellCore {
 
   beforeQuit(): void {
     this.quitting = true;
+    this.state = model.feedHalted(this.state);
+    this.render();
     this.presenter.stop();
     this.shellUi.closeAll();
     this.feed.stop();
     this.device.stop();
     this.store.flush();
+  }
+
+  cancelQuit(): void {
+    if (!this.quitting) return;
+    this.quitting = false;
+    this.feed.start();
   }
 
   quit(): void {

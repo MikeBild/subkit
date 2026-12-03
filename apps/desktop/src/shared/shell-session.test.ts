@@ -8,6 +8,7 @@ import {
   connectionChanged,
   connectShown,
   deviceIdFor,
+  feedHalted,
   feedStarted,
   feedStopped,
   INITIAL_SESSION,
@@ -135,6 +136,14 @@ describe("shell session", () => {
     expect(feedStopped(expired).connection).toBe("expired");
     const offline = session({ notice: { kind: "offline", profileId: "a" } });
     expect(feedStopped(offline).connection).toBe("signed-out");
+  });
+
+  test("a halted feed shows no count instead of the last one it saw", () => {
+    const approval = { kind: "payment", href: "/x", count: 1 } as never;
+    const halted = feedHalted(session({ connection: "online", count: 6, approval }));
+    expect(halted.count).toBe(0);
+    expect(halted.approval).toBeNull();
+    expect(halted.connection).toBe("online");
   });
 
   test("a started feed connects and forgets the too-old ask", () => {

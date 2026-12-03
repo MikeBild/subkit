@@ -26,6 +26,14 @@ import { verifyDownloadedUpdate } from "./update-verify.ts";
 declare const SUBKIT_DESKTOP_UPDATES: boolean;
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60_000;
+export const INSTALL_WATCHDOG_MS = 3 * 60_000;
+
+export type InstallWatchdog = (fire: () => void) => () => void;
+
+export const installWatchdog: InstallWatchdog = (fire) => {
+  const timer = setTimeout(fire, INSTALL_WATCHDOG_MS);
+  return () => clearTimeout(timer);
+};
 
 export interface UpdateHooks {
   onState(state: UpdateState): void;
@@ -90,10 +98,12 @@ export class UpdateController {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastError: unknown = null;
   private reported = false;
+  private cancelWatchdog: (() => void) | null = null;
 
   constructor(
     private readonly hooks: UpdateHooks,
     private readonly diagnostics: UpdateDiagnostics = updateDiagnostics(),
+    private readonly armWatchdog: InstallWatchdog = installWatchdog,
   ) {}
 
   get current(): UpdateState {
@@ -142,7 +152,12 @@ export class UpdateController {
       autoUpdater.autoInstallOnAppQuit = true;
       this.install = () => {
         beforeInstall();
-        autoUpdater.quitAndInstall();
+        this.watchInstall();
+        try {
+          autoUpdater.quitAndInstall();
+        } catch (error) {
+          this.installFailed(error);
+        }
       };
       this.dispatch({ type: "downloaded", version });
     };
@@ -170,7 +185,9 @@ export class UpdateController {
         }
       })();
     });
-    autoUpdater.on("error", (error) => this.fail(error));
+    autoUpdater.on("error", (error) =>
+      this.state.phase === "installing" ? this.installFailed(error) : this.fail(error),
+    );
     this.timer = setInterval(() => void this.check(), CHECK_INTERVAL_MS);
     this.timer.unref();
     await this.check();
@@ -193,10 +210,27 @@ export class UpdateController {
     const request = restartRequest(this.state, this.install !== null);
     if (request !== "install") return request === "pending";
     const install = this.install;
-    this.install = null;
     this.dispatch({ type: "install" });
     install?.();
     return true;
+  }
+
+  private watchInstall(): void {
+    this.cancelWatchdog?.();
+    this.cancelWatchdog = this.armWatchdog(() => {
+      this.cancelWatchdog = null;
+      this.installFailed(new Error("the app did not quit to install the update"));
+    });
+  }
+
+  private installFailed(error: unknown): void {
+    this.cancelWatchdog?.();
+    this.cancelWatchdog = null;
+    if (this.state.phase !== "installing") return;
+    this.lastError = error;
+    appLog.warn("update.install_failed", { version: this.state.version, error: messageOf(error) });
+    this.hooks.onError("updates", error);
+    this.dispatch({ type: "install-failed" });
   }
 
   private fail(error: unknown): void {

@@ -14,6 +14,7 @@ export {
   failedSources,
   type HiddenEntries,
   NO_HIDDEN,
+  needsYouList,
   overviewView,
   settleHidden,
 } from "./model/attention-projection";

@@ -17,6 +17,7 @@ export {
   type HiddenEntries,
   isHidden,
   NO_HIDDEN,
+  needsYouList,
   type OverviewSection,
   type OverviewView,
   overviewSections,
