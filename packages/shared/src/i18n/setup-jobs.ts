@@ -7,6 +7,7 @@ export const SETUP_JOB_TITLES = {
   tickets: { de: "Offene Tickets auflisten", en: "List open tickets" },
   prices: { de: "Preisseite beobachten", en: "Watch the pricing page" },
   payment: { de: "Nach Zahlung Zugang freischalten", en: "Unlock access after payment" },
+  morningBrief: { de: "Morgen-Briefing", en: "Morning brief" },
 } as const satisfies Record<SetupJob, Record<"de" | "en", string>>;
 
 export const SETUP_SAMPLE_COPY = {

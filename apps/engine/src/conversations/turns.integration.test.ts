@@ -1,9 +1,18 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { auditLog, conversations, conversationTurns, tenants } from "../db/schema/index.ts";
+import {
+  auditLog,
+  conversationMessages,
+  conversations,
+  conversationToolCalls,
+  conversationTurns,
+  tenants,
+} from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { waitFor } from "../test-helpers/determinism/wait.ts";
 import { cancelConversationAbort } from "./abort.ts";
+import { appendMessage, insertToolCall, updateToolCallOutput } from "./persistence/index.ts";
+import { ConversationTurnSupersededError } from "./persistence/turn-fence.ts";
 import {
   acquireConversationTurn,
   assertConversationTurn,
@@ -17,6 +26,7 @@ import {
   reserveConversationTurn,
   stopConversationTaskTurn,
   withReservedConversationTurn,
+  withTurnFence,
 } from "./turns.ts";
 
 let ctx: TestDb;
@@ -197,4 +207,65 @@ test("dead-lettered reservations release only their matching attempt and fence a
   await releaseConversationTurn(tenant, id, ctrl);
   const released = await reserveConversationTurn(ctx.db, tenant, id);
   await finishConversationTurn(ctx.db, tenant, id, released);
+});
+
+test("a superseded attempt writes no message and no tool result", async () => {
+  const id = await conversation();
+  const ctrl = await acquireConversationTurn(tenant, id, ctx.db);
+  const turnId = conversationTurnId(ctrl);
+  if (!turnId) throw new Error("missing turn");
+  try {
+    await withTurnFence(ctrl, async () => {
+      await appendMessage(ctx.db, tenant, id, "assistant", { text: "first" });
+      const call = await insertToolCall(ctx.db, {
+        tenant_id: tenant,
+        conversation_id: id,
+        tool: "find_my_notes",
+        input: {},
+        approval_required: false,
+      });
+      await ctx.db
+        .update(conversationTurns)
+        .set({ attempt_id: otherAttempt })
+        .where(eq(conversationTurns.id, turnId));
+      await expect(
+        appendMessage(ctx.db, tenant, id, "assistant", { text: "late" }),
+      ).rejects.toBeInstanceOf(ConversationTurnSupersededError);
+      await expect(
+        insertToolCall(ctx.db, {
+          tenant_id: tenant,
+          conversation_id: id,
+          tool: "find_my_notes",
+          input: {},
+          approval_required: false,
+        }),
+      ).rejects.toBeInstanceOf(ConversationTurnSupersededError);
+      await expect(updateToolCallOutput(ctx.db, call, { ok: true }, "ok")).rejects.toBeInstanceOf(
+        ConversationTurnSupersededError,
+      );
+    });
+    const messages = await ctx.db
+      .select({ content: conversationMessages.content })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.conversation_id, id));
+    expect(messages.map((row) => row.content)).toEqual([{ text: "first" }]);
+    const calls = await ctx.db
+      .select({ output: conversationToolCalls.output })
+      .from(conversationToolCalls)
+      .where(eq(conversationToolCalls.conversation_id, id));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.output ?? null).toBeNull();
+  } finally {
+    await releaseConversationTurn(tenant, id, ctrl);
+  }
+});
+
+test("writes outside a fenced turn are not checked", async () => {
+  const id = await conversation();
+  await appendMessage(ctx.db, tenant, id, "user", { text: "hello" });
+  const rows = await ctx.db
+    .select({ id: conversationMessages.id })
+    .from(conversationMessages)
+    .where(eq(conversationMessages.conversation_id, id));
+  expect(rows).toHaveLength(1);
 });

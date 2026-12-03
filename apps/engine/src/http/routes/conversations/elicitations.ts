@@ -116,6 +116,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
         output: body.output,
         turn_abort_ctrl: turnAbortCtrl,
         ...(body.reason ? { reason: body.reason } : {}),
+        ...(body.status === "cancelled" ? { resolution_status: "cancelled" as const } : {}),
       } as const;
 
       if (wantsSSE(c.req.header("accept"))) {
@@ -235,6 +236,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
         output: body.output,
         turn_abort_ctrl: turnAbortCtrl,
         ...(body.reason ? { reason: body.reason } : {}),
+        ...(body.status === "cancelled" ? { resolution_status: "cancelled" as const } : {}),
       } as const;
 
       if (wantsSSE(c.req.header("accept"))) {

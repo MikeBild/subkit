@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiCall } from "@/api/call";
 import { occurrenceSentenceKey } from "@/features/workflows/model";
+import { causeClassLabel } from "@/lib/cause-class";
 import { useI18n } from "@/lib/i18n-context";
 import {
   type Occurrence,
@@ -14,6 +15,7 @@ const OCCURRENCE_PAGE = 30;
 
 export interface OccurrenceView extends Occurrence {
   reason: string | null;
+  failureText: string | null;
   coversText: string | null;
 }
 
@@ -41,6 +43,16 @@ export function useScheduleOccurrences(subject: { kind: "workflow" | "task"; id:
     return {
       ...occurrence,
       reason: source && occurrence.reasonCode ? t(occurrenceSentenceKey(source)) : null,
+      failureText: occurrence.failure
+        ? occurrence.failure.stepId
+          ? t("ops.sched.failureAtStep", {
+              cause: causeClassLabel(occurrence.failure.causeClass, t).text,
+              step: occurrence.failure.stepId,
+            })
+          : t("ops.sched.failure", {
+              cause: causeClassLabel(occurrence.failure.causeClass, t).text,
+            })
+        : null,
       coversText: occurrence.covers > 0 ? tn("scheduleHistory.covers", occurrence.covers) : null,
     };
   });

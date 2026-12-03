@@ -6,6 +6,8 @@ import { notesDe, notesEn } from "@/lib/i18n/notes";
 import {
   channelKey,
   editProblem,
+  expiryDay,
+  expiryKey,
   exportLabels,
   groupByStatus,
   isGone,
@@ -34,6 +36,7 @@ function note(extra: Partial<PersonalNote>): PersonalNote {
     version: 1,
     archived_at: null,
     archive_reason: null,
+    expires_at: null,
     source_count: 1,
     created_at: "2026-11-01T10:00:00.000Z",
     updated_at: "2026-11-01T10:00:00.000Z",
@@ -96,7 +99,7 @@ describe("labels", () => {
   test("the archive reason is told in plain words", () => {
     expect(reasonKey("superseded")).toBe("notes.reason.superseded");
     expect(reasonKey("manual")).toBe("notes.reason.manual");
-    expect(reasonKey("stale")).toBe("notes.reason.other");
+    expect(reasonKey("contradicted")).toBe("notes.reason.other");
     expect(reasonKey(null)).toBe("notes.reason.other");
   });
 });
@@ -215,5 +218,38 @@ describe("notes catalog", () => {
       notesDe["notes.sources.one"].replace("{count}", "1"),
     );
     expect(notesText("de", "notes.title")).not.toBe("");
+  });
+});
+
+describe("expiry and cleanup reasons", () => {
+  const now = new Date("2026-12-03T09:00:00.000Z");
+
+  test("an active note says until when it holds, or that it has ended", () => {
+    expect(expiryKey(note({ expires_at: "2026-12-14T23:59:59.999Z" }), now)).toBe(
+      "notes.sheet.expires",
+    );
+    expect(expiryKey(note({ expires_at: "2026-12-01T23:59:59.999Z" }), now)).toBe(
+      "notes.sheet.expired",
+    );
+    expect(expiryKey(note({}), now)).toBeNull();
+    expect(
+      expiryKey(
+        note({ expires_at: "2026-12-01T23:59:59.999Z", archived_at: "2026-12-02T00:00:00.000Z" }),
+        now,
+      ),
+    ).toBeNull();
+  });
+
+  test("the end day is the day the person named, in every time zone", () => {
+    expect(expiryDay("de", "2026-12-14T23:59:59.999Z")).toBe("14.12.2026");
+    expect(expiryDay("en", "2026-12-14T23:59:59.999Z")).toBe("Dec 14, 2026");
+  });
+
+  test("each cleanup reason has its own label", () => {
+    expect(["expired", "stale", "merged"].map((reason) => reasonKey(reason))).toEqual([
+      "notes.reason.expired",
+      "notes.reason.stale",
+      "notes.reason.merged",
+    ]);
   });
 });

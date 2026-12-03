@@ -351,6 +351,13 @@
       "when": 1796291698550,
       "tag": "0049_mcp_changes_without_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796306226243,
+      "tag": "0050_llm_connection_preset",
+      "breakpoints": true
     }
   ]
 }

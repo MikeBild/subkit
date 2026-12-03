@@ -1,4 +1,6 @@
-import type { ConversationDetail } from "@/api/client";
+import type { ChoiceAnswer, ConversationDetail } from "@/api/client";
+
+export type { ChoiceAnswer };
 
 export interface ChatChoice {
   id: string;
@@ -6,15 +8,27 @@ export interface ChatChoice {
   question: string;
   options: { value: string; label: string; description?: string }[];
   expiresAt: string;
+  multiple: boolean;
+  min: number;
+  max: number;
+}
+
+const CHOICE_TOOLS = new Set(["ask_user_choice", "ask_user_multi"]);
+
+export function canSendMany(choice: Pick<ChatChoice, "min" | "max">, picked: number): boolean {
+  return picked >= Math.max(1, choice.min) && picked <= choice.max;
 }
 
 export function chatChoice(detail: ConversationDetail | undefined): ChatChoice | null {
   const pending = detail?.resume_summary?.pending_approval;
-  if (pending?.tool_name !== "ask_user_choice" || !pending.tool_call_id) return null;
+  const tool = pending?.tool_name;
+  if (!pending || !tool || !CHOICE_TOOLS.has(tool) || !pending.tool_call_id) return null;
   const call = detail?.tool_calls.find(
-    (item) => item.id === pending.tool_call_id && item.tool === "ask_user_choice",
+    (item) => item.id === pending.tool_call_id && item.tool === tool,
   );
-  const input = call?.input as Partial<ChatChoice> | undefined;
+  const input = call?.input as
+    | (Partial<Omit<ChatChoice, "min" | "max">> & { min?: unknown; max?: unknown })
+    | undefined;
   if (!input || typeof input.question !== "string" || !input.question.trim()) return null;
   if (!Array.isArray(input.options) || input.options.length < 2) return null;
   if (
@@ -37,5 +51,8 @@ export function chatChoice(detail: ConversationDetail | undefined): ChatChoice |
     question: input.question,
     options: input.options,
     expiresAt: pending.expires_at,
+    multiple: tool === "ask_user_multi",
+    min: typeof input.min === "number" ? input.min : 0,
+    max: typeof input.max === "number" ? input.max : input.options.length,
   };
 }

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { occurrenceRunOutcome, occurrenceRunOutcomes } from "./occurrence-outcome.ts";
+import {
+  occurrenceRunFailure,
+  occurrenceRunOutcome,
+  occurrenceRunOutcomes,
+} from "./occurrence-outcome.ts";
 
 const states = {
   executions: new Map([
@@ -59,5 +63,32 @@ describe("occurrenceRunOutcome", () => {
     );
     expect(map.get("o1")).toBe("failed");
     expect(map.get("o2")).toBeNull();
+  });
+});
+
+describe("occurrenceRunFailure", () => {
+  test("names the cause and the step of a failed run", () => {
+    expect(
+      occurrenceRunFailure("failed", {
+        step_id: "fetch",
+        error_code: "upstream_401",
+        error_message: "401 Unauthorized",
+        error_class: "auth_failed",
+      }),
+    ).toEqual({ cause_class: "auth_failed", step_id: "fetch", timed_out: false });
+  });
+
+  test("a run that ran out of time is a timeout", () => {
+    expect(occurrenceRunFailure("timed_out", null)).toEqual({
+      cause_class: "timeout",
+      step_id: null,
+      timed_out: true,
+    });
+  });
+
+  test("a run that did not fail has no failure", () => {
+    expect(occurrenceRunFailure("succeeded", null)).toBeNull();
+    expect(occurrenceRunFailure("aborted", null)).toBeNull();
+    expect(occurrenceRunFailure(undefined, null)).toBeNull();
   });
 });

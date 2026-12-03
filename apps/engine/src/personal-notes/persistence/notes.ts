@@ -226,10 +226,17 @@ export async function restoreNoteRow(
   owner: NoteOwnerScope,
   id: string,
   at: Date,
+  options: { clear_expiry?: boolean } = {},
 ): Promise<boolean> {
   const updated = await db
     .update(personalNotes)
-    .set({ archived_at: null, archive_reason: null, replaced_by: null, updated_at: at })
+    .set({
+      archived_at: null,
+      archive_reason: null,
+      replaced_by: null,
+      updated_at: at,
+      ...(options.clear_expiry ? { expires_at: null } : {}),
+    })
     .where(and(owned(owner), eq(personalNotes.id, id), isNotNull(personalNotes.archived_at)))
     .returning({ id: personalNotes.id });
   return updated.length > 0;

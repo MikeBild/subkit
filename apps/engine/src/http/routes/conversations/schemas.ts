@@ -42,6 +42,7 @@ export const RespondElicitationBody = z
   .object({
     output: z.unknown(),
     reason: z.string().optional(),
+    status: z.enum(["cancelled"]).optional().describe("Dismisses the question; never approves."),
   })
   .openapi("RespondElicitationBody");
 

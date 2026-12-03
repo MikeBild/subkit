@@ -30,6 +30,7 @@ import {
   conversationAccessRowOf,
   conversationViewerOf,
 } from "../core/access.ts";
+import { cancelPendingElicitations } from "../elicitations.ts";
 import { stringifyConversationExcerpt, truncateExcerpt } from "../excerpt.ts";
 import type { ConversationOutcome } from "../lifecycle-view.ts";
 import { deriveConversationOutcome } from "../lifecycle-view.ts";
@@ -96,6 +97,11 @@ export async function cancelConversation(
     exec,
   );
   await cancelConversationTurns(exec, tenant_id, conversation_id);
+  await cancelPendingElicitations(exec, {
+    tenant_id,
+    conversation_id,
+    decided_by: principal ? { kind: principal.kind, id: principal.id } : null,
+  });
   cancelConversationAbort(tenant_id, conversation_id);
   return rowToRecord(row);
 }
@@ -165,6 +171,11 @@ export async function interruptTaskRunTurn(
     });
   }
   await cancelConversationTurns(exec, tenant_id, conversation_id);
+  await cancelPendingElicitations(exec, {
+    tenant_id,
+    conversation_id,
+    decided_by: principal ? { kind: principal.kind, id: principal.id } : null,
+  });
   cancelConversationAbort(tenant_id, conversation_id);
   logger.info({
     module: "conversation",

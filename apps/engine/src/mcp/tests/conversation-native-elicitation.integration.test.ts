@@ -65,15 +65,16 @@ describe("MCP conversation native elicitation — real Streamable HTTP", () => {
     expect(resolved.status).toBe("resolved");
     const approvals = await waitFor(
       async () => {
-        const rows = await listAuditRows(elicitationId, "approval.approved");
+        const rows = await listAuditRows(elicitationId, "elicitation.answered");
         return rows.length > 0 ? rows : null;
       },
       { tries: 500, sleepMs: 10, label: "native accept audit commit" },
     );
     expect(approvals).toHaveLength(1);
+    expect(await listAuditRows(elicitationId, "approval.approved")).toHaveLength(0);
   }, 15_000);
 
-  test("a native decline is persisted and audited as a rejection", async () => {
+  test("a native decline is persisted and audited as a withdrawn question", async () => {
     const declineClient = await suite.connectElicitation(async (request) => {
       expect(request.params.mode).toBe("form");
       return { action: "decline" };
@@ -108,7 +109,7 @@ describe("MCP conversation native elicitation — real Streamable HTTP", () => {
     expect(stored.decision_reason).toBe("user_declined");
     const audit = await waitFor(
       async () => {
-        const rows = await listAuditRows(elicitationId, "approval.rejected");
+        const rows = await listAuditRows(elicitationId, "elicitation.cancelled");
         return rows[0] ?? null;
       },
       { tries: 500, sleepMs: 10, label: "native decline audit commit" },
@@ -155,6 +156,7 @@ describe("MCP conversation native elicitation — real Streamable HTTP", () => {
     expect(stored.delivery_lease_expires_at).toBeNull();
     expect(await readConversationStatus(conversationId)).toBe("awaiting_input");
     expect(await listAuditRows(elicitationId, "approval.rejected")).toHaveLength(0);
+    expect(await listAuditRows(elicitationId, "elicitation.cancelled")).toHaveLength(0);
   }, 15_000);
 
   test("an instant cancel is a client auto-cancel, not a human decision — row stays pending", async () => {
@@ -194,6 +196,7 @@ describe("MCP conversation native elicitation — real Streamable HTTP", () => {
     expect(stored.delivery_lease_id).toBeNull();
     expect(await readConversationStatus(conversationId)).toBe("awaiting_input");
     expect(await listAuditRows(elicitationId, "approval.rejected")).toHaveLength(0);
+    expect(await listAuditRows(elicitationId, "elicitation.cancelled")).toHaveLength(0);
   }, 15_000);
 
   test("a client that never answers still gets input_required within the delivery grace", async () => {

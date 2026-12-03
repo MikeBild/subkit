@@ -361,3 +361,20 @@ export function lintSuppressionHits(sf: ts.SourceFile): RuleHit[] {
   walk(sf);
   return [...seen.values()].sort((a, b) => a.line - b.line);
 }
+
+const ENGINE_ALIAS = "@engine/";
+const ENGINE_ALIAS_ALLOWED = "@engine/http/llms/";
+
+export function crossAppEngineImportHits(
+  rel: string,
+  imports: readonly ResolvedImport[],
+): RuleHit[] {
+  if (rel.startsWith("apps/engine/")) return [];
+  return imports
+    .filter(
+      (imp) =>
+        imp.resolved.startsWith(ENGINE_SRC_PREFIX) ||
+        (imp.specifier.startsWith(ENGINE_ALIAS) && !imp.specifier.startsWith(ENGINE_ALIAS_ALLOWED)),
+    )
+    .map((imp) => ({ line: imp.line, what: imp.specifier }));
+}

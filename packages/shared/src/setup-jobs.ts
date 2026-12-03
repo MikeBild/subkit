@@ -5,5 +5,6 @@ export const SETUP_JOBS = [
   "tickets",
   "prices",
   "payment",
+  "morningBrief",
 ] as const;
 export type SetupJob = (typeof SETUP_JOBS)[number];

@@ -14,6 +14,7 @@ import {
 } from "@/components/ai-elements/tool";
 import { Bubble, BubbleContent, Message, MessageContent } from "@/components/cockpit/patterns";
 import { AutomationToolCard } from "@/features/grants";
+import { NoteResultCard, noteResultOf } from "@/features/notes";
 import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { nameIdentifiers, type ResolvedIdentifier } from "@/lib/identifiers";
@@ -35,7 +36,7 @@ import {
   withWorkflowName,
 } from "../model/approval";
 import { bubbleSide } from "../model/bubble-model";
-import type { ChatChoice } from "../model/choice";
+import type { ChatChoice, ChoiceAnswer } from "../model/choice";
 import { answerSources } from "../model/citations";
 import type { ChatForm } from "../model/form";
 import {
@@ -112,7 +113,7 @@ export function ChatMessage({
   form: ChatForm | null;
   text?: ChatText | null;
   onForm: (id: string, output: Record<string, unknown>) => void;
-  onChoice: (id: string, value: string) => void;
+  onChoice: (id: string, answer: ChoiceAnswer) => void;
   answersQuestion?: boolean;
   approvalBusy: boolean;
   approvalError: boolean;
@@ -364,6 +365,15 @@ export function ChatMessage({
           pending={Boolean(approval || choice || form)}
           busy={approvalBusy}
           onRenew={onReauth}
+        />
+      );
+    const noteResult = noteResultOf(toolNameOf(tool), tool.state, tool.output);
+    if (noteResult)
+      return (
+        <NoteResultCard
+          key={`${message.id}-note-result-${partIndex}`}
+          result={noteResult}
+          testId={`chat-message-${messageIndex}-note-result-${partIndex}`}
         />
       );
     const sensitiveTestRun = chatSensitiveTestRun(tool);

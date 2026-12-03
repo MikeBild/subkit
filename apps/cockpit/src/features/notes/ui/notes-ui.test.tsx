@@ -22,6 +22,7 @@ function note(extra: Partial<PersonalNote>): PersonalNote {
     version: 1,
     archived_at: null,
     archive_reason: null,
+    expires_at: null,
     source_count: 1,
     created_at: "2026-11-01T10:00:00.000Z",
     updated_at: "2026-11-01T10:00:00.000Z",

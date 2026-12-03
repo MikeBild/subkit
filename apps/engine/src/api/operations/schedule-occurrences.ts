@@ -1,11 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import { SCHEDULE_OCCURRENCE_STATES, type ScheduleOccurrenceRow } from "../../db/schema/index.ts";
-import {
-  OCCURRENCE_RUN_OUTCOMES,
-  type OccurrenceRunOutcome,
-} from "../../scheduler/occurrence-outcome.ts";
+import { PREVIEW_CLASSIFICATIONS } from "../../execution/index.ts";
+import { OCCURRENCE_RUN_OUTCOMES } from "../../scheduler/occurrence-outcome.ts";
 import {
   listScheduleOccurrences,
+  type OccurrenceRun,
   readOccurrenceRunOutcomes,
   SCHEDULE_OCCURRENCE_PAGE_MAX,
 } from "../../scheduler/schedule-occurrences.ts";
@@ -59,6 +58,16 @@ export const ScheduleOccurrenceSchema = z
       .describe(
         "What became of the run this occurrence started: running, succeeded, failed (failed or timed out) or aborted. Null when it started no run or the run is gone.",
       ),
+    run_failure: z
+      .object({
+        cause_class: z
+          .enum(PREVIEW_CLASSIFICATIONS)
+          .describe("Why the run failed, in the same classes the run page uses."),
+        step_id: z.string().nullable().describe("The step that failed; null when unknown."),
+        timed_out: z.boolean().describe("True when the run stopped because it ran out of time."),
+      })
+      .nullable()
+      .describe("Why the started run failed. Null unless run_outcome is failed."),
     created_at: z.string().datetime(),
     updated_at: z.string().datetime(),
   })
@@ -110,7 +119,7 @@ interface OccurrenceListInput {
 export function scheduleOccurrencePage(
   rows: readonly ScheduleOccurrenceRow[],
   limit: number,
-  outcomes: ReadonlyMap<string, OccurrenceRunOutcome | null> = new Map(),
+  runs: ReadonlyMap<string, OccurrenceRun> = new Map(),
 ): OccurrencePage {
   const items = rows.slice(0, limit).map((row) => ({
     id: row.id,
@@ -125,7 +134,8 @@ export function scheduleOccurrencePage(
     skipped_count: row.skipped_count,
     execution_id: row.execution_id,
     task_run_id: row.task_run_id,
-    run_outcome: outcomes.get(row.id) ?? null,
+    run_outcome: runs.get(row.id)?.outcome ?? null,
+    run_failure: runs.get(row.id)?.failure ?? null,
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
   }));

@@ -69,6 +69,7 @@ export async function consumeAttemptStream(
   try {
     await forwardTextStream(env, result);
     const finishReason = await result.finishReason;
+    if (finishReason === "length") env.signals.outputCut = true;
     if (finishReason === "error" && answeredDespiteToolChoice(attempt.capturedError)) {
       logger.warn({
         module: "llm",

@@ -1,3 +1,4 @@
+import { retryAfterHeaderMs } from "@shared/backoff.ts";
 import { LlmGenerationAborted, LlmProviderError } from "./errors.ts";
 import type { SubkitProviderErrorKind } from "./runtime/base-types.ts";
 
@@ -50,6 +51,17 @@ interface ErrorShape {
   status?: unknown;
   message?: string;
   lastError?: unknown;
+  responseHeaders?: unknown;
+}
+
+function responseHeaderOf(err: unknown, header: string): string | null {
+  for (const candidate of [err, (err as ErrorShape | undefined)?.lastError]) {
+    const headers = (candidate as ErrorShape | undefined)?.responseHeaders;
+    if (!headers || typeof headers !== "object") continue;
+    for (const [name, value] of Object.entries(headers as Record<string, unknown>))
+      if (name.toLowerCase() === header && typeof value === "string") return value;
+  }
+  return null;
 }
 
 function ownStatus(err: ErrorShape | undefined): number | null {
@@ -138,14 +150,19 @@ function parseRetryAt(message: string): string | null {
   return null;
 }
 
-export function buildProviderErrorDetails(err: unknown): Record<string, unknown> | undefined {
+export function buildProviderErrorDetails(
+  err: unknown,
+  nowMs: number = Date.now(),
+): Record<string, unknown> | undefined {
   const anyErr = err as ErrorShape | undefined;
   const statusCode = statusOf(err);
   const message = anyErr?.message ?? (err instanceof Error ? err.message : String(err));
   const retryAt = parseRetryAt(message);
+  const headerMs = retryAfterHeaderMs(responseHeaderOf(err, "retry-after"), nowMs);
   const details: Record<string, unknown> = {};
   if (statusCode !== null) details.upstream_status = statusCode;
   if (retryAt) details.retry_at = retryAt;
+  if (headerMs !== null) details.retry_after_seconds = Math.ceil(headerMs / 1000);
   return Object.keys(details).length > 0 ? details : undefined;
 }
 

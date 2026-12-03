@@ -48,6 +48,16 @@ const samples: Record<SetupJob, Sample> = {
     ],
     expression: "return input.scope.sample.data.filter(row => row.paid).map(row => row.order);",
   },
+  morningBrief: {
+    rows: [
+      { kind: "meeting", time: "09:30", title: "DEMO Weekly" },
+      { kind: "meeting", time: "14:00", title: "DEMO Review" },
+      { kind: "mail", from: "example.org", subject: "DEMO Offer", unread: true },
+      { kind: "mail", from: "example.com", subject: "DEMO Invoice", unread: false },
+    ],
+    expression:
+      "const rows = input.scope.sample.data; const meetings = rows.filter(row => row.kind === 'meeting').sort((a, b) => a.time.localeCompare(b.time)); return { meetings: meetings.map(row => row.time + ' ' + row.title), unread: rows.filter(row => row.kind === 'mail' && row.unread).length, first_meeting: meetings.length > 0 ? meetings[0].time : null };",
+  },
 };
 
 export function sampleWorkflow(job: SetupJob, language: WorkspaceLanguage) {

@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { PendingElicitationBlockedError } from "../../conversations/service/shared.ts";
 import { LlmTimeoutError } from "../../conversations/turn-failure.ts";
 import { CatalogVocabularyBusyError } from "../../db/catalog-vocabulary.ts";
-import { LlmAccessMissing } from "../../llm/errors.ts";
+import { LlmAccessMissing, LlmProviderError } from "../../llm/errors.ts";
 import { BadRequestError, ConflictError, HttpError, UnprocessableEntityError } from "../errors.ts";
 import { errorMiddleware, mapKnownErrorResponse } from "../middleware/error.ts";
 import { traceMiddleware } from "../middleware/trace.ts";
@@ -164,6 +164,9 @@ describe("error envelope wire — a model that timed out or is not set up", () =
     app.get("/__test__/throw-ai-access-missing", () => {
       throw new LlmAccessMissing();
     });
+    app.get("/__test__/throw-key-rejected", () => {
+      throw new LlmProviderError("key_rejected", "invalid x-api-key");
+    });
     server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
     const addr = (server as unknown as { address: () => { port: number } | null }).address();
     if (!addr || typeof addr !== "object") throw new Error("test server address resolution failed");
@@ -190,6 +193,14 @@ describe("error envelope wire — a model that timed out or is not set up", () =
     const body = (await res.json()) as ErrorBody;
     expect(body.code).toBe("ai_access_missing");
     expect(body.message).toContain("no AI access yet");
+    expect(body.hint).toContain("Settings → AI & models");
+  });
+
+  test("a rejected AI key is a 502 llm_key_rejected that says where to replace it", async () => {
+    const res = await fetch(`${baseUrl}/__test__/throw-key-rejected`);
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as ErrorBody;
+    expect(body.code).toBe("llm_key_rejected");
     expect(body.hint).toContain("Settings → AI & models");
   });
 

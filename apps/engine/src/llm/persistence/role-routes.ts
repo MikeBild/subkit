@@ -24,6 +24,7 @@ export function readAiRoleRoutes(db: Executor, tenantId: string, role?: AiModelR
         kind: llmConnections.kind,
         region: llmConnections.region,
         base_url: llmConnections.base_url,
+        preset_id: llmConnections.preset_id,
         has_key: isNotNull(llmConnections.secret_version).mapWith(Boolean),
         workspace_credential: eq(
           llmConnections.secret_name,

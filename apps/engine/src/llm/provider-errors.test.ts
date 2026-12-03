@@ -71,6 +71,28 @@ describe("provider-errors", () => {
     });
   });
 
+  it("keeps the provider's Retry-After header as the wait in seconds", () => {
+    const now = Date.parse("2026-12-03T10:00:00.000Z");
+    expect(
+      buildProviderErrorDetails(
+        { statusCode: 429, message: "rate limited", responseHeaders: { "Retry-After": "12" } },
+        now,
+      ),
+    ).toEqual({ upstream_status: 429, retry_after_seconds: 12 });
+    expect(
+      buildProviderErrorDetails(
+        {
+          message: "retries exhausted",
+          lastError: {
+            statusCode: 429,
+            responseHeaders: { "retry-after": "Thu, 03 Dec 2026 10:01:00 GMT" },
+          },
+        },
+        now,
+      ),
+    ).toEqual({ upstream_status: 429, retry_after_seconds: 60 });
+  });
+
   it("moves a usage limit to the fallback only across providers", () => {
     const quota = { statusCode: 400, message: "You have reached your specified API usage limits." };
     expect(shouldFallBack(quota, "anthropic", "openai")).toBe(true);

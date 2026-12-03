@@ -3,11 +3,12 @@ import { useI18n as useUiI18n } from "@ui/lib/ui-context";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { Timeline } from "@ui/organisms/timeline";
 import { CalendarClock, CalendarX2, Clock3, PauseCircle, Play } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/cockpit/patterns";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { LiveScheduleRun } from "./LiveScheduleRun";
-import { isLiveOccurrence, occurrenceLabel, occurrenceTone } from "./schedule-model";
+import { isLiveOccurrence, occurrenceLabel, occurrenceTone, offersRunNow } from "./schedule-model";
 import { useScheduleOccurrences } from "./use-operations";
 
 const icon = { ran: Play, late: Clock3, skipped: CalendarX2, held: PauseCircle } as const;
@@ -16,10 +17,12 @@ export function ScheduleHistory({
   subject,
   scheduled,
   onOpenRun,
+  runNow,
 }: {
   subject: { kind: "workflow" | "task"; id: string };
   scheduled: boolean;
   onOpenRun?: (runId: string) => void;
+  runNow?: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const { lang } = useUiI18n();
@@ -49,6 +52,7 @@ export function ScheduleHistory({
     );
   const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
   const hm = (iso: string) => clock.format(new Date(iso));
+  const latestFailed = runNow && offersRunNow(items) ? items[0]?.id : undefined;
   return (
     <div data-testid="schedule-history-timeline">
       <Timeline
@@ -100,6 +104,14 @@ export function ScheduleHistory({
                 />
               ) : null}
               {o.reason ? <p className="text-sm">{o.reason}</p> : null}
+              {o.failureText ? (
+                <p className="text-sm" data-testid={`schedule-occurrence-failure-${o.id}`}>
+                  {o.failureText}
+                </p>
+              ) : null}
+              {o.id === latestFailed ? (
+                <div data-testid="schedule-occurrence-run-now">{runNow}</div>
+              ) : null}
             </div>
           ),
         }))}

@@ -1,6 +1,6 @@
 {
-  "id": "6d3c9fd7-d90f-4684-a331-09e41de454bd",
-  "prevId": "59ed862c-0b0c-4f2f-8eb1-db95070e3285",
+  "id": "d7468da8-5be7-47ce-bca5-f8fd6d7e409e",
+  "prevId": "6d3c9fd7-d90f-4684-a331-09e41de454bd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14926,6 +14926,12 @@
         },
         "base_url": {
           "name": "base_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "preset_id": {
+          "name": "preset_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false

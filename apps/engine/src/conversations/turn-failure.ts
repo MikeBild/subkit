@@ -72,8 +72,16 @@ export function timeoutBudgetOf(error: unknown): number | null {
   return match?.[1] ? Number(match[1]) : null;
 }
 
+function retryAtOf(details: Record<string, unknown> | undefined, at: string): unknown {
+  if (details?.retry_at !== undefined) return details.retry_at;
+  const seconds = details?.retry_after_seconds;
+  return typeof seconds === "number" && Number.isFinite(seconds)
+    ? new Date(Date.parse(at) + seconds * 1000).toISOString()
+    : undefined;
+}
+
 function providerFailure(error: LlmProviderError, at: string): TurnFailure {
-  const retryAt = error.details?.retry_at;
+  const retryAt = retryAtOf(error.details, at);
   const code: TurnFailureCode =
     error.kind === "context_length_exceeded"
       ? "llm_context_too_large"

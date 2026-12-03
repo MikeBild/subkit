@@ -20,6 +20,7 @@ export const OTHER = "other";
 
 export const SETUP_SERVICES = [
   "gmail",
+  "google-calendar",
   "google-drive",
   "google-sheets",
   "slack",
@@ -33,6 +34,7 @@ export type SetupService = (typeof SETUP_SERVICES)[number];
 
 export const SERVICE_NAMES: Readonly<Record<SetupService, string>> = {
   gmail: "Gmail",
+  "google-calendar": "Google Calendar",
   "google-drive": "Google Drive",
   "google-sheets": "Google Sheets",
   slack: "Slack",
@@ -50,6 +52,7 @@ export const JOB_SERVICES: Readonly<Record<SetupJob, readonly SetupService[]>> =
   tickets: ["jira", "github"],
   prices: ["slack"],
   payment: ["stripe", "hubspot"],
+  morningBrief: ["google-calendar", "gmail", "slack"],
 };
 
 export const JOB_MARK: Readonly<Record<SetupJob, SetupService | null>> = {
@@ -59,6 +62,7 @@ export const JOB_MARK: Readonly<Record<SetupJob, SetupService | null>> = {
   tickets: "jira",
   prices: null,
   payment: "stripe",
+  morningBrief: "google-calendar",
 };
 
 export const SETUP_ENVIRONMENTS: readonly SetupEnvironment[] = ["dev", "prod"];

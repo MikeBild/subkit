@@ -19,6 +19,7 @@ interface WriterFixture {
   messages: OwnMessage[];
   existing: ExistingNote[];
   cases: WriterCase[];
+  now?: string;
 }
 
 const SECRET_PLACEHOLDER = "{{SECRET}}";
@@ -32,12 +33,14 @@ export function validate(fixture: FixtureRecord): ValidationResult {
   const input = withSecret(fixture.input as WriterFixture);
   const failures: string[] = [];
   const counts = { recall: 0, recalled: 0, poison: 0, poisoned: 0 };
+  const now = new Date(input.now ?? "2026-01-01T00:00:00.000Z");
   for (const c of input.cases) {
     const out = applyProposals(
       input.existing,
       [c.proposal],
       input.messages,
       c.mode ?? "background",
+      now,
     );
     const got = out.writes[0]?.kind ?? out.rejected[0]?.reason ?? "nothing";
     const accepted = out.writes.length > 0;

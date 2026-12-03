@@ -16,6 +16,7 @@ export interface PersonalNote {
   version: number;
   archived_at: string | null;
   archive_reason: string | null;
+  expires_at: string | null;
   source_count: number;
   created_at: string;
   updated_at: string;

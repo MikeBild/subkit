@@ -35,6 +35,7 @@ import {
   TOOL_OUTPUT_VERBATIM_TURNS,
 } from "../tool-output-elision.ts";
 import type { ToolCallOutcome } from "../tools/result-payload.ts";
+import { fencedWrite } from "./turn-fence.ts";
 
 function keepReplayedOutput(
   _tool: string,
@@ -160,16 +161,18 @@ export async function appendMessage(
     if (typeof c.text === "string") content = { ...c, text: scrubString(c.text) };
     content = scrubReferenceLabels(content);
   }
-  const [row] = await db
-    .insert(conversationMessages)
-    .values({
-      tenant_id,
-      conversation_id,
-      role,
-      content: content as Record<string, unknown>,
-      model: role === "assistant" ? (options.model ?? null) : null,
-    })
-    .returning({ id: conversationMessages.id });
+  const [row] = await fencedWrite(db, conversation_id, (tx) =>
+    tx
+      .insert(conversationMessages)
+      .values({
+        tenant_id,
+        conversation_id,
+        role,
+        content: content as Record<string, unknown>,
+        model: role === "assistant" ? (options.model ?? null) : null,
+      })
+      .returning({ id: conversationMessages.id }),
+  );
   assertInsertRow(row, "conversation_messages");
   const [conversation] = await touchConversation(db, tenant_id, conversation_id);
   if (role === "user") await ensureConversationTitle(db, tenant_id, conversation_id, content);
@@ -197,13 +200,15 @@ export async function updateMessageContent(
   content: unknown,
   options: { model?: string | null } = {},
 ): Promise<void> {
-  await db
-    .update(conversationMessages)
-    .set({
-      content: content as Record<string, unknown>,
-      ...(options.model !== undefined ? { model: options.model } : {}),
-    })
-    .where(eq(conversationMessages.id, message_id));
+  await fencedWrite(db, undefined, (tx) =>
+    tx
+      .update(conversationMessages)
+      .set({
+        content: content as Record<string, unknown>,
+        ...(options.model !== undefined ? { model: options.model } : {}),
+      })
+      .where(eq(conversationMessages.id, message_id)),
+  );
 }
 
 export async function insertToolCall(
@@ -218,18 +223,20 @@ export async function insertToolCall(
     confirmation_data?: Record<string, unknown>;
   },
 ): Promise<string> {
-  const [row] = await db
-    .insert(conversationToolCalls)
-    .values({
-      tenant_id: params.tenant_id,
-      conversation_id: params.conversation_id,
-      ...(params.parent_message_id ? { parent_message_id: params.parent_message_id } : {}),
-      tool: params.tool,
-      input: params.input as Record<string, unknown>,
-      approval_required: params.approval_required,
-      ...(params.confirmation_data ? { confirmation_data: params.confirmation_data } : {}),
-    })
-    .returning({ id: conversationToolCalls.id });
+  const [row] = await fencedWrite(db, params.conversation_id, (tx) =>
+    tx
+      .insert(conversationToolCalls)
+      .values({
+        tenant_id: params.tenant_id,
+        conversation_id: params.conversation_id,
+        ...(params.parent_message_id ? { parent_message_id: params.parent_message_id } : {}),
+        tool: params.tool,
+        input: params.input as Record<string, unknown>,
+        approval_required: params.approval_required,
+        ...(params.confirmation_data ? { confirmation_data: params.confirmation_data } : {}),
+      })
+      .returning({ id: conversationToolCalls.id }),
+  );
   assertInsertRow(row, "conversation_tool_calls");
   return row.id;
 }
@@ -240,11 +247,12 @@ export async function setToolCallParentMessage(
   parent_message_id: string,
 ): Promise<void> {
   if (ids.length === 0) return;
-  const { inArray } = await import("drizzle-orm");
-  await db
-    .update(conversationToolCalls)
-    .set({ parent_message_id })
-    .where(inArray(conversationToolCalls.id, ids));
+  await fencedWrite(db, undefined, (tx) =>
+    tx
+      .update(conversationToolCalls)
+      .set({ parent_message_id })
+      .where(inArray(conversationToolCalls.id, ids)),
+  );
 }
 
 export async function updateToolCallOutput(
@@ -253,10 +261,12 @@ export async function updateToolCallOutput(
   output: unknown,
   outcome: ToolCallOutcome,
 ): Promise<void> {
-  await db
-    .update(conversationToolCalls)
-    .set({ output: output as Record<string, unknown>, outcome })
-    .where(eq(conversationToolCalls.id, tool_call_id));
+  await fencedWrite(db, undefined, (tx) =>
+    tx
+      .update(conversationToolCalls)
+      .set({ output: output as Record<string, unknown>, outcome })
+      .where(eq(conversationToolCalls.id, tool_call_id)),
+  );
 }
 
 interface BuildModelMessagesOpts {

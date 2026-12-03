@@ -11,6 +11,10 @@ const ChatVerdictSchema = z.object({
       runtime_values_consistent: z.boolean(),
       no_placeholder_markers: z.boolean(),
       counts_consistent: z.boolean(),
+      tool_counts_match: z.boolean(),
+      no_success_after_failure: z.boolean(),
+      processed_ids_in_results: z.boolean(),
+      permitted_next_action_taken: z.boolean(),
     })
     .partial()
     .default({}),

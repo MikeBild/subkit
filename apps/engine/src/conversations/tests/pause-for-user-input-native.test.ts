@@ -174,7 +174,7 @@ describe("pauseForUserInput — MCP-native form elicitation (capable client)", (
     expect(rows[0]!.status).toBe("resolved");
     expect(rows[0]!.output).toEqual({ value: "my-answer" });
 
-    const audit = await readResolveAudit(rows[0]!.id, "approval.approved");
+    const audit = await readResolveAudit(rows[0]!.id, "elicitation.answered");
     expect(audit).toBeDefined();
     const meta = audit!.metadata as Record<string, unknown>;
     expect(meta.surface).toBe("mcp_elicitation");

@@ -3,6 +3,7 @@ import type { Db, Executor } from "../db/index.ts";
 import { findSecretSpans } from "../logging/index.ts";
 import {
   type ExistingNote,
+  expiryOf,
   MAX_ACTIVE_NOTES,
   MAX_NOTE_ABSTRACT_CHARS,
   MAX_NOTE_TEXT_CHARS,
@@ -14,6 +15,7 @@ import {
 } from "./core/apply-proposals.ts";
 import { type ExportLabels, exportMarkdown } from "./core/export-markdown.ts";
 import { earlierVersions, forgetChain } from "./core/forget-chain.ts";
+import { planRepair, REPAIR_KINDS, type RepairKind } from "./core/repair.ts";
 import { type NoteHit, rankNotes } from "./core/search.ts";
 import { distinctSourceCount, type NoteStatus, noteStatus } from "./core/status.ts";
 import {
@@ -58,6 +60,7 @@ export interface NoteView {
   readonly version: number;
   readonly archived_at: Date | null;
   readonly archive_reason: string | null;
+  readonly expires_at: Date | null;
   readonly source_count: number;
   readonly created_at: Date;
   readonly updated_at: Date;
@@ -79,13 +82,18 @@ export type NoteFailure =
   | "secret_in_text"
   | "invalid_text"
   | "not_archived"
-  | "already_archived";
+  | "already_archived"
+  | "invalid_expiry";
 
 export type NoteOutcome<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly reason: NoteFailure };
 
 export type NoteActor = "person" | "learning";
+
+export function isExpired(note: { expires_at: Date | null }, now: Date): boolean {
+  return note.expires_at !== null && note.expires_at.getTime() <= now.getTime();
+}
 
 function fail(reason: NoteFailure): { ok: false; reason: NoteFailure } {
   return { ok: false, reason };
@@ -137,6 +145,7 @@ function openNote(
     version: row.version,
     archived_at: row.archived_at,
     archive_reason: row.archive_reason,
+    expires_at: row.expires_at,
     source_count,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -175,7 +184,7 @@ async function auditNote(
   action: AuditActionValue,
   actor: NoteActor,
   note: { id: string | null; area: string | null; origin: string | null },
-  facts: { source_count: number; bytes: number },
+  facts: { source_count: number; bytes: number; reason?: string },
 ): Promise<void> {
   await auditAwait(
     {
@@ -191,6 +200,7 @@ async function auditNote(
         origin: note.origin,
         source_count: facts.source_count,
         bytes: facts.bytes,
+        ...(facts.reason ? { reason: facts.reason } : {}),
       },
     },
     db,
@@ -245,6 +255,7 @@ interface NewNote {
   readonly abstract: string;
   readonly confirmed: boolean;
   readonly version: number;
+  readonly expires_at: Date | null;
 }
 
 async function insertNote(
@@ -272,6 +283,7 @@ async function insertNote(
     abstract_auth_tag: abstract.auth_tag,
     confirmed_at: note.confirmed ? at : null,
     version: note.version,
+    expires_at: note.expires_at,
     created_at: at,
     updated_at: at,
   });
@@ -297,30 +309,35 @@ async function insertSource(
   });
 }
 
+interface AppliedWrite {
+  readonly note_id: string;
+  readonly kind: "created" | "updated" | "confirmed";
+}
+
 async function applyWrite(
   tx: Executor,
   owner: NoteOwnerScope,
   write: NoteWrite,
   actor: NoteActor,
   at: Date,
-): Promise<boolean> {
+): Promise<AppliedWrite | null> {
   await lockOwner(tx, owner);
   if (write.kind === "create") {
-    if (await findActiveByAddress(tx, owner, write.area, write.slug)) return false;
-    if ((await countActiveNotes(tx, owner)) >= MAX_ACTIVE_NOTES) return false;
+    if (await findActiveByAddress(tx, owner, write.area, write.slug)) return null;
+    if ((await countActiveNotes(tx, owner)) >= MAX_ACTIVE_NOTES) return null;
     const row = await insertNote(tx, owner, { ...write, version: 1 }, at);
     await insertSource(tx, owner, row.id, write.source, at);
     await auditNote(tx, owner, AuditAction.PERSONAL_NOTE_CREATED, actor, row, {
       source_count: 1,
       bytes: bytesOf(write.text),
     });
-    return true;
+    return { note_id: row.id, kind: "created" };
   }
   if (write.kind === "add_source") {
     const cas = { id: write.note_id, expected_version: write.expected_version, at };
     const row = await findNoteRow(tx, owner, write.note_id);
-    if (!row || !(await touchActiveNote(tx, owner, cas))) return false;
-    if (!(await insertSource(tx, owner, write.note_id, write.source, at))) return false;
+    if (!row || !(await touchActiveNote(tx, owner, cas))) return null;
+    if (!(await insertSource(tx, owner, write.note_id, write.source, at))) return null;
     const confirming = write.confirm && !row.confirmed_at;
     if (confirming) await confirmNoteRow(tx, owner, cas);
     const sources = await listSourceRows(tx, owner, [row.id]);
@@ -332,7 +349,7 @@ async function applyWrite(
       row,
       { source_count: distinctSourceCount(sources), bytes: 0 },
     );
-    return true;
+    return { note_id: row.id, kind: confirming ? "confirmed" : "updated" };
   }
   const archived = await archiveNoteRow(tx, owner, {
     id: write.note_id,
@@ -340,7 +357,7 @@ async function applyWrite(
     reason: "superseded",
     at,
   });
-  if (!archived) return false;
+  if (!archived) return null;
   const row = await insertNote(tx, owner, { ...write, version: write.expected_version + 1 }, at);
   await linkReplacement(tx, owner, write.note_id, row.id);
   await insertSource(tx, owner, row.id, write.source, at);
@@ -348,22 +365,82 @@ async function applyWrite(
     source_count: 1,
     bytes: bytesOf(write.text),
   });
-  return true;
+  return { note_id: row.id, kind: "updated" };
+}
+
+export interface KeptNote {
+  readonly id: string;
+  readonly area: NoteArea;
+  readonly slug: string;
+  readonly abstract: string;
+  readonly kind: AppliedWrite["kind"];
 }
 
 export async function applyNoteWrites(
-  db: Db,
+  db: Executor,
   owner: NoteOwnerScope,
   writes: readonly NoteWrite[],
   actor: NoteActor,
   at: Date,
-): Promise<{ applied: number; skipped: number }> {
-  let applied = 0;
+): Promise<{ applied: number; skipped: number; kept: KeptNote[] }> {
+  const done: AppliedWrite[] = [];
   for (const write of writes) {
-    const done = await db.transaction((tx) => applyWrite(tx, owner, write, actor, at));
-    if (done) applied += 1;
+    const result = await db.transaction((tx) => applyWrite(tx, owner, write, actor, at));
+    if (result) done.push(result);
   }
-  return { applied, skipped: writes.length - applied };
+  const views = done.length > 0 ? await listNotes(db, owner) : [];
+  const byId = new Map(views.map((view) => [view.id, view]));
+  const kept = done.flatMap((entry): KeptNote[] => {
+    const view = byId.get(entry.note_id);
+    if (!view) return [];
+    return [
+      {
+        id: view.id,
+        area: view.area,
+        slug: view.slug,
+        abstract: view.abstract ?? clipAbstract(view.text),
+        kind: entry.kind,
+      },
+    ];
+  });
+  return { applied: done.length, skipped: writes.length - done.length, kept };
+}
+
+export async function repairPersonalNotes(
+  db: Executor,
+  owner: NoteOwnerScope,
+  now: Date,
+  kinds: readonly RepairKind[] = REPAIR_KINDS,
+): Promise<Partial<Record<RepairKind, number>>> {
+  const notes = await listNotes(db, owner);
+  const actions = planRepair(notes, now, kinds);
+  if (actions.length === 0) return {};
+  const byId = new Map(notes.map((note) => [note.id, note]));
+  const archived: Partial<Record<RepairKind, number>> = {};
+  await db.transaction(async (tx) => {
+    await lockOwner(tx, owner);
+    for (const action of actions) {
+      const done = await archiveNoteRow(tx, owner, {
+        id: action.id,
+        expected_version: action.expected_version,
+        reason: action.reason,
+        at: now,
+      });
+      if (!done) continue;
+      if (action.replaced_by) await linkReplacement(tx, owner, action.id, action.replaced_by);
+      const note = byId.get(action.id);
+      await auditNote(
+        tx,
+        owner,
+        AuditAction.PERSONAL_NOTE_ARCHIVED,
+        "learning",
+        { id: action.id, area: note?.area ?? null, origin: note?.origin ?? null },
+        { source_count: note?.source_count ?? 0, bytes: 0, reason: action.reason },
+      );
+      archived[action.reason] = (archived[action.reason] ?? 0) + 1;
+    }
+  });
+  return archived;
 }
 
 export async function existingNotesOf(
@@ -405,7 +482,7 @@ export async function updateNote(
   db: Db,
   owner: NoteOwnerScope,
   id: string,
-  input: { text: string; expected_version: number },
+  input: { text: string; expected_version: number; expires_on?: string | null | undefined },
   at: Date,
 ): Promise<NoteOutcome<NoteView>> {
   const text = input.text.trim();
@@ -416,6 +493,11 @@ export async function updateNote(
     const before = await findNoteRow(tx, owner, id, true);
     if (!before) return fail("not_found");
     if (before.archived_at) return fail("already_archived");
+    const expires_at =
+      input.expires_on === undefined
+        ? before.expires_at
+        : expiryOf(input.expires_on, before.fact_kind, at);
+    if (expires_at === "invalid") return fail("invalid_expiry");
     const archived = await archiveNoteRow(tx, owner, {
       id,
       expected_version: input.expected_version,
@@ -435,6 +517,7 @@ export async function updateNote(
         abstract: clipAbstract(text),
         confirmed: true,
         version: before.version + 1,
+        expires_at,
       },
       at,
     );
@@ -517,7 +600,9 @@ export async function restoreNote(
     if (!row.archived_at) return fail("not_archived");
     if (await findActiveByAddress(tx, owner, row.area, row.slug)) return fail("address_taken");
     if ((await countActiveNotes(tx, owner)) >= MAX_ACTIVE_NOTES) return fail("note_limit");
-    await restoreNoteRow(tx, owner, id, at);
+    await restoreNoteRow(tx, owner, id, at, {
+      clear_expiry: row.expires_at !== null && row.expires_at.getTime() <= at.getTime(),
+    });
     return changed(tx, owner, id, AuditAction.PERSONAL_NOTE_RESTORED);
   });
 }
@@ -610,8 +695,9 @@ export async function searchNotes(
   owner: NoteOwnerScope,
   query: string,
   limit: number,
+  now: Date = new Date(),
 ): Promise<{ hits: FoundNote[]; rest: FoundNote[] }> {
-  const notes = await listNotes(db, owner);
+  const notes = (await listNotes(db, owner)).filter((note) => !isExpired(note, now));
   const ranked: NoteHit<NoteView & { confirmed: boolean }>[] = rankNotes(
     notes.map((note) => ({ ...note, confirmed: note.confirmed_at !== null })),
     query,

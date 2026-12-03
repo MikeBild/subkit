@@ -25,7 +25,7 @@ On the overview, **First steps** shows workspace progress. Depending on your per
 
 | Question | Choices | Sets |
 | --- | --- | --- |
-| “What should SubKit do for you first?” | **File invoices**, **Daily numbers by email**, **Summarize the week**, **List open tickets**, **Watch the pricing page**, **Unlock access after payment** or **Something else** with your own text | The first suggestion in chat and the suggestion for your first workflow run on the overview. |
+| “What should SubKit do for you first?” | **File invoices**, **Daily numbers by email**, **Summarize the week**, **List open tickets**, **Watch the pricing page**, **Unlock access after payment**, **Morning brief** (today’s Google Calendar events and unread mail, on weekday mornings) or **Something else** with your own text | The first suggestion in chat and the suggestion for your first workflow run on the overview. |
 | “Which services do you use for it?” | Gmail, Google Drive, Google Sheets, Slack, Jira, GitHub, Notion, HubSpot, Stripe or **Other service** | Which connectors “First steps” offers first. |
 | “Who approves what SubKit may do?” | **Me** (recommended), **Someone else on the team** or **Two of us: one builds, one approves**, each with an email address | Who gets approval notifications, whether an invitation is prepared and, for two of us, whether every workflow approval needs two people. |
 | “Where should new things run first?” | **Test first** (recommended) or **Straight to production** | The default environment for new workflows and tasks. |
@@ -88,6 +88,27 @@ Each note belongs to an area: **About you**, **How you like things**, **People**
 | **Learned** | You said these in several conversations. |
 | **Mentioned once** | You said these once. Confirm what is right. |
 
+### Ask SubKit to remember something
+
+Write in the chat, for example: “Remember that I am on vacation from December 10 to 14.” SubKit reads your message right away and shows the result as a card:
+
+- **Noted** shows what it kept. **Open note** takes you to the note.
+- **Nothing noted** says why: the text was not in your own words (pasted or quoted text does not count), it looked like a password or key, your notes are full, it is already noted, or the end date was unclear.
+
+A plan or an event with a date keeps that date as its end. The note shows **Holds until** with the day. After that day, SubKit no longer uses it in chat and archives it the next time it tidies up.
+
+### What SubKit tidies up on its own
+
+SubKit archives a note on its own in three cases. It never deletes one.
+
+| Reason shown | When |
+| --- | --- |
+| **Its end date passed** | The day under **Holds until** is over. |
+| **Inferred once, never confirmed** | SubKit inferred it from one message, you never confirmed it, and it has not changed in 60 days. |
+| **Kept in another note with the same text** | Two notes in one area said the same thing. The stronger one stays. |
+
+You find these notes under **Archived** and can restore them. A restored note whose end date has passed no longer has an end date.
+
 ### Keep your notes up to date
 
 Open a note to change it.
@@ -117,6 +138,7 @@ Good to know:
 - Only you, signed in to the Cockpit, can change your notes.
 - Notes never keep passwords, keys or tokens. SubKit refuses a text that looks like one.
 - Up to 300 notes can be in use, each with up to 600 characters.
+- An end date can be at most two years ahead.
 - The audit log records that a note was forgotten or exported, never its text.
 - When the whole workspace is deleted, all notes in it are deleted as well.
 

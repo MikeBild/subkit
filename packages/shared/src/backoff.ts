@@ -57,10 +57,16 @@ function nonNegativeSeconds(raw: unknown): number | undefined {
   return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined;
 }
 
-export function retryAfterSecondsFromDetails(details: unknown): number | undefined {
+export function retryAfterSecondsFromDetails(
+  details: unknown,
+  nowMs: number = Date.now(),
+): number | undefined {
   if (!details || typeof details !== "object") return undefined;
   const fields = details as Record<string, unknown>;
-  return nonNegativeSeconds(fields.retry_after ?? fields.retryAfter ?? fields.retry_after_seconds);
+  return (
+    nonNegativeSeconds(fields.retry_after ?? fields.retryAfter ?? fields.retry_after_seconds) ??
+    retryAfterSecondsUntil(fields.retry_at, nowMs)
+  );
 }
 
 export function retryAfterSecondsUntil(resetsAt: unknown, nowMs: number): number | undefined {

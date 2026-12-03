@@ -18,6 +18,12 @@ export interface Occurrence {
   runId: string | null;
   executionId: string | null;
   outcome: RunOutcome | null;
+  failure: OccurrenceFailure | null;
+}
+
+export interface OccurrenceFailure {
+  causeClass: string;
+  stepId: string | null;
 }
 
 export interface LiveRunStep {
@@ -74,7 +80,11 @@ export function toOccurrence(
     | "reason_code"
     | "skipped_count"
     | "execution_id"
-  > & { run_outcome?: RunOutcome | null; task_run_id?: string | null },
+  > & {
+    run_outcome?: RunOutcome | null;
+    run_failure?: ApiOccurrence["run_failure"] | undefined;
+    task_run_id?: string | null;
+  },
 ): Occurrence {
   return {
     id: occurrence.id,
@@ -87,6 +97,10 @@ export function toOccurrence(
     runId: occurrence.execution_id ?? occurrence.task_run_id ?? null,
     executionId: occurrence.execution_id ?? null,
     outcome: occurrence.run_outcome ?? null,
+    failure:
+      occurrence.run_outcome === "failed" && occurrence.run_failure
+        ? { causeClass: occurrence.run_failure.cause_class, stepId: occurrence.run_failure.step_id }
+        : null,
   };
 }
 
@@ -135,4 +149,8 @@ export function occurrenceLabel(occurrence: Pick<Occurrence, "state" | "outcome"
   )
     return occurrence.outcome;
   return occurrence.state;
+}
+
+export function offersRunNow(items: readonly Pick<Occurrence, "outcome">[]): boolean {
+  return items[0]?.outcome === "failed";
 }

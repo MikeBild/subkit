@@ -1,9 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Executor } from "../db/index.ts";
+import { classifyProviderError } from "../llm/index.ts";
 import { mayLearn, noteOwner } from "./core/access.ts";
 import { WRITER_MAX_HINT_CHARS } from "./core/writer-prompt.ts";
-import { enqueuePersonalNotesLearn } from "./learn.ts";
+import { enqueuePersonalNotesLearn, learnPersonalNotes, notKeptReasons } from "./learn.ts";
 import { readNotesLearning } from "./persistence/learning-state.ts";
 import type { NoteOwnerScope } from "./sealing.ts";
 import { getNote, searchNotes } from "./service.ts";
@@ -14,6 +15,7 @@ export interface NotesToolContext {
   readonly conversation_id: string;
   readonly principal?: ResolvedPrincipal | null;
   readonly task_run?: unknown;
+  readonly abortSignal?: AbortSignal;
 }
 
 export type NotesToolResult =
@@ -45,6 +47,15 @@ const NO_OWNER = notAvailable(
   "Personal notes belong to a signed-in person. This session runs without one (a schedule, a webhook, an API key or a system account), so there are no notes to read or keep here.",
 );
 
+const REMEMBER_TIMEOUT_MS = 20_000;
+
+const SWITCHED_OFF: NotesToolResult = {
+  ok: false,
+  error_code: "notes_switched_off",
+  message:
+    "The person has switched off saving new notes. Tell them they can switch it on again in their settings; nothing was kept.",
+};
+
 function ownerOf(ctx: NotesToolContext): NoteOwnerScope | null {
   const owner = noteOwner(ctx.principal);
   if (!owner || ctx.principal?.tenant_id !== ctx.tenant_id) return null;
@@ -68,7 +79,7 @@ export const rememberForMeTool: NotesTool = {
   name: "remember_for_me",
   chat_only: true,
   description:
-    "Keep something the person just asked you to remember about themselves (a preference, a routine, a person they work with) as a personal note that only they can read. Call it only when the person's latest message asks for it. You do not write the note: a separate step reads the person's latest message and keeps their own words. Not for team knowledge or rules of the business: use save_learning for those.",
+    "Keep something the person just asked you to remember about themselves (a preference, a routine, a person they work with) as a personal note that only they can read. Call it only when the person's latest message asks for it. You do not write the note: a separate step reads the person's latest message and keeps their own words, then returns what was kept or why nothing was. Not for team knowledge or rules of the business: use save_learning for those.",
   inputSchema: rememberInput,
   category: "tenant_write" as const,
   visible_when_readonly: true,
@@ -76,7 +87,7 @@ export const rememberForMeTool: NotesTool = {
     "The person says 'remember that I …', 'note for next time: …' or asks you to keep a personal preference.",
   important_notes: [
     "Personal notes are private to the person; nobody else in the workspace can read them.",
-    "The note appears a moment later under Notes; do not claim what its text is.",
+    "The result says what was kept (abstracts only) or why nothing was kept; report exactly that.",
     "Answers not_available in task runs and for sessions without a signed-in person.",
   ],
   example_input: { message_hint: "working days" },
@@ -88,23 +99,64 @@ export const rememberForMeTool: NotesTool = {
       return notAvailable(
         "A task run reads its person's notes and never keeps new ones. The person can ask for it in a chat.",
       );
-    if (!(await readNotesLearning(ctx.db, owner)).save_new_notes)
-      return {
-        ok: false,
-        error_code: "notes_switched_off",
-        message:
-          "The person has switched off saving new notes. Tell them they can switch it on again in their settings; nothing was kept.",
-      };
-    const { getBoss } = await import("../queue/index.ts");
-    await enqueuePersonalNotesLearn(getBoss(), {
+    if (!(await readNotesLearning(ctx.db, owner)).save_new_notes) return SWITCHED_OFF;
+    const job = {
       ...owner,
       explicit: { conversation_id: ctx.conversation_id, message_hint: args.message_hint },
-    });
+    };
+    const deadline = AbortSignal.timeout(REMEMBER_TIMEOUT_MS);
+    const signal = ctx.abortSignal ? AbortSignal.any([ctx.abortSignal, deadline]) : deadline;
+    let result: Awaited<ReturnType<typeof learnPersonalNotes>>;
+    try {
+      result = await learnPersonalNotes(ctx.db, job, { now: new Date(), signal });
+    } catch (err) {
+      if (deadline.aborted && !ctx.abortSignal?.aborted) {
+        const { getBoss } = await import("../queue/index.ts");
+        await enqueuePersonalNotesLearn(getBoss(), job);
+        return {
+          ok: true,
+          data: {
+            outcome: "queued",
+            note: "Reading the message takes longer than usual; it continues in the background and the note appears under Notes if something is kept. Say so briefly and do not claim what was kept.",
+          },
+        };
+      }
+      const cause = classifyProviderError(err);
+      return {
+        ok: false,
+        error_code: "notes_writer_failed",
+        message: `Reading the person's message for a note failed (${cause}); nothing was kept. Tell them it did not work this time and that they can ask again.`,
+      };
+    }
+    if (result.outcome === "switched_off") return SWITCHED_OFF;
+    if (result.outcome === "nothing_new")
+      return {
+        ok: false,
+        error_code: "notes_writer_failed",
+        message:
+          "The person's latest message in this conversation could not be read; nothing was kept. Tell them it did not work this time and that they can ask again.",
+      };
+    if (result.kept.length > 0)
+      return {
+        ok: true,
+        data: {
+          outcome: "kept",
+          notes: result.kept.map((note) => ({
+            id: note.id,
+            area: note.area,
+            slug: note.slug,
+            abstract: note.abstract,
+            kind: note.kind,
+          })),
+          note: "Tell the person in one short sentence what was kept, using only the abstracts above. Do not invent or quote any other note text.",
+        },
+      };
     return {
       ok: true,
       data: {
-        outcome: "queued",
-        note: "The person's latest message is being read for a personal note. It appears under Notes shortly, with their own words as the source. If their message did not say it in their own words, nothing is kept.",
+        outcome: "nothing_kept",
+        reasons: notKeptReasons(result.rejected),
+        note: "Nothing was kept. Tell the person briefly, naming only the reasons above: not_own_words means it was not said in their own words (pasted or quoted text does not count); secret means it looked like a password, key or number that is never kept; limit means their notes are full; already_known means it is already noted; invalid_expiry means the end date was unclear; nothing_found means there was nothing lasting to keep.",
       },
     };
   },

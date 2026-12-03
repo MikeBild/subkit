@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   AI_PROVIDER_PRESETS,
   AiProviderPresetSchema,
+  aiConnectionPreset,
   LOCAL_AI_MODEL_PORTS,
   WORKSPACE_AI_PRESETS,
   WORKSPACE_AI_PROVIDERS,
@@ -30,5 +31,24 @@ describe("AI provider presets", () => {
     }
     expect(AI_PROVIDER_PRESETS.filter((item) => item.group === "local")).toHaveLength(6);
     expect(LOCAL_AI_MODEL_PORTS).toEqual([11434, 1234, 8000, 8080, 1337]);
+  });
+});
+
+describe("aiConnectionPreset", () => {
+  test("a gateway chosen by preset is recognized on any address", () => {
+    expect(
+      aiConnectionPreset("openai_compatible", "http://10.0.0.5:4000/v1", "litellm")?.group,
+    ).toBe("gateway");
+    expect(aiConnectionPreset("openai_compatible", "http://gw.internal/v1", "bifrost")?.label).toBe(
+      "Bifrost",
+    );
+  });
+
+  test("without a preset only a known address matches, and a preset of another kind is ignored", () => {
+    expect(aiConnectionPreset("openai_compatible", "http://10.0.0.5:4000/v1")).toBeUndefined();
+    expect(aiConnectionPreset("anthropic", null, "litellm")?.id).toBe("anthropic");
+    expect(aiConnectionPreset("openai_compatible", "https://openrouter.ai/api/v1")?.id).toBe(
+      "openrouter",
+    );
   });
 });

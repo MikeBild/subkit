@@ -6,6 +6,8 @@ export const MAX_ACTIVE_NOTES = 300;
 export const MAX_NOTE_TEXT_CHARS = 600;
 export const MAX_NOTE_ABSTRACT_CHARS = 160;
 export const NOTE_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+export const MAX_EXPIRY_DAYS = 730;
+const EXPIRING_FACT_KINDS: readonly string[] = ["plan", "event"];
 
 export const NOTE_AREAS = ["about", "preferences", "people", "routines", "lessons"] as const;
 export type NoteArea = (typeof NOTE_AREAS)[number];
@@ -35,6 +37,7 @@ export interface NoteProposal {
   readonly abstract: string;
   readonly quote: string;
   readonly message_id: string;
+  readonly expires_on?: string | null | undefined;
 }
 
 export interface OwnMessage {
@@ -57,6 +60,7 @@ interface NoteContent {
   readonly text: string;
   readonly abstract: string;
   readonly confirmed: boolean;
+  readonly expires_at: Date | null;
   readonly source: NoteSource;
 }
 
@@ -88,7 +92,8 @@ export type RejectionReason =
   | "source_already_known"
   | "repeated_in_batch"
   | "confirmed_note_kept"
-  | "note_limit";
+  | "note_limit"
+  | "invalid_expiry";
 
 export interface RejectedProposal {
   readonly index: number;
@@ -116,6 +121,23 @@ function hasSecret(text: string): boolean {
   return findSecretSpans(text).length > 0;
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function expiryOf(
+  expires_on: string | null | undefined,
+  fact_kind: string,
+  now: Date,
+): Date | null | "invalid" {
+  if (expires_on === undefined || expires_on === null || expires_on.trim() === "") return null;
+  if (!EXPIRING_FACT_KINDS.includes(fact_kind) || !ISO_DAY.test(expires_on)) return "invalid";
+  const end = new Date(`${expires_on}T23:59:59.999Z`);
+  if (Number.isNaN(end.getTime()) || end.toISOString().slice(0, 10) !== expires_on)
+    return "invalid";
+  if (end.getTime() < now.getTime()) return "invalid";
+  if (end.getTime() - now.getTime() > MAX_EXPIRY_DAYS * 86_400_000) return "invalid";
+  return end;
+}
+
 function decide(
   proposal: NoteProposal,
   byAddress: ReadonlyMap<string, ExistingNote>,
@@ -123,6 +145,7 @@ function decide(
   touched: ReadonlySet<string>,
   activeCount: number,
   mode: ApplyMode,
+  now: Date,
 ): NoteWrite | RejectionReason {
   if (
     !isOneOf(NOTE_AREAS, proposal.area) ||
@@ -143,6 +166,8 @@ function decide(
     return checked.reason === "quote_not_in_user_words" ? "quote_not_in_own_words" : checked.reason;
   if (hasSecret(text) || hasSecret(abstract)) return "secret_in_text";
   if (hasSecret(quote)) return "secret_in_quote";
+  const expires_at = expiryOf(proposal.expires_on, proposal.fact_kind, now);
+  if (expires_at === "invalid") return "invalid_expiry";
   const address = addressOf(proposal.area, proposal.slug);
   if (touched.has(address)) return "repeated_in_batch";
   const source: NoteSource = {
@@ -160,6 +185,7 @@ function decide(
     text,
     abstract,
     confirmed: explicit,
+    expires_at,
     source,
   };
   if (!existing) {
@@ -190,6 +216,7 @@ export function applyProposals(
   proposals: readonly NoteProposal[],
   messages: readonly OwnMessage[],
   mode: ApplyMode,
+  now: Date,
 ): AppliedProposals {
   const byAddress = new Map(existing.map((note) => [addressOf(note.area, note.slug), note]));
   const byMessage = new Map(messages.map((message) => [message.id, message]));
@@ -198,7 +225,7 @@ export function applyProposals(
   const rejected: RejectedProposal[] = [];
   let activeCount = existing.length;
   proposals.forEach((proposal, index) => {
-    const decision = decide(proposal, byAddress, byMessage, touched, activeCount, mode);
+    const decision = decide(proposal, byAddress, byMessage, touched, activeCount, mode, now);
     if (typeof decision === "string") {
       rejected.push({ index, reason: decision });
       return;

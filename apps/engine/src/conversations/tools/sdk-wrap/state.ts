@@ -36,6 +36,7 @@ export interface TurnSignals {
   consecutiveFailures: number;
   lastAssistantText: string;
   lastExecutionSuccess: { tool: string; args_hash: string; output: unknown } | null;
+  outputCut?: boolean;
 }
 
 export interface WrappedToolOutput {

@@ -30,8 +30,10 @@ import {
 } from "../api/attachments";
 import { reduceActivity, startActivity, type TurnActivity } from "../model/activity";
 import type { ChatApprovalOptions } from "../model/approval";
+import type { ChoiceAnswer } from "../model/choice";
 import { asStreamedDiff, type RestoreComposer, type StreamedDiff } from "../model/labels";
 import { applyLiveCall, type LiveCall, reduceLiveCall } from "../model/live-calls";
+import { nextSuggestionOf } from "../model/next-suggestion";
 import { openQuestionOf } from "../model/open-question";
 import { LIVE_POLICY_KEY, livePolicy } from "../model/policy";
 import { type ConversationSelection, pinSelectionForSend } from "../model/selection";
@@ -84,6 +86,7 @@ export function useChatTurn({
   const [liveCalls, setLiveCalls] = useState<LiveCall[]>([]);
   const [activity, setActivity] = useState<TurnActivity>(() => startActivity(Date.now()));
   const [liveTick, setLiveTick] = useState(0);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
   const anyLive = liveCalls.some((call) => !call.done);
   useEffect(() => {
     if (!anyLive) return;
@@ -117,6 +120,7 @@ export function useChatTurn({
       sessionRef.current = nextSessionKey(sessionRef.current, "popstate");
       setSessionKey(sessionRef.current);
       clearStream();
+      setSuggestion(null);
       setStartedHere(next.kind === "new");
       setOptimistic(null);
     };
@@ -146,6 +150,10 @@ export function useChatTurn({
           )
       : Promise.resolve(false);
   const onTurnEvent = (event: { type: string; [key: string]: unknown }) => {
+    if (event.type === "next_suggestion") {
+      setSuggestion(nextSuggestionOf(event));
+      return;
+    }
     setActivity((current) => reduceActivity(current, event, Date.now()));
     if (event.type === "tool_result" && event.tool === "update_playbook" && activeId) {
       void queryClient.invalidateQueries({ queryKey: ["conversation", activeId], exact: true });
@@ -316,6 +324,7 @@ export function useChatTurn({
     references: ConversationReference[] = [],
     trayIds: readonly string[] = [],
   ): Promise<boolean> => {
+    setSuggestion(null);
     const operation = beginOperation();
     const pinned = pinSelectionForSend(selection, firstListedId);
     if (selection.kind === "automatic") setSelection(pinned);
@@ -422,10 +431,11 @@ export function useChatTurn({
       approved?: boolean;
       approvalOutput?: ChatApprovalOptions["output"];
       followUp?: string;
-      choiceValue?: string;
+      choiceValue?: ChoiceAnswer;
       formOutput?: Record<string, unknown>;
     }) => {
       clearStream();
+      setSuggestion(null);
       let resolutionRefreshed = false;
       const onEvent = (event: Parameters<typeof onTurnEvent>[0]) => {
         if (!ownsOperation(operation)) return;
@@ -494,7 +504,7 @@ export function useChatTurn({
       operation,
     });
   };
-  const submitChoice = (elicitationId: string, choiceValue: string) => {
+  const submitChoice = (elicitationId: string, choiceValue: ChoiceAnswer) => {
     if (
       (decisionLock.current && ownsOperation(decisionLock.current)) ||
       sendPending ||
@@ -534,6 +544,7 @@ export function useChatTurn({
     streamedDiffs,
     liveCalls,
     liveTick,
+    suggestion,
     anyLive,
     sessionKey,
     startedHere,

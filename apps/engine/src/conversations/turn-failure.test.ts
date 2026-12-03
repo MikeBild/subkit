@@ -33,6 +33,14 @@ describe("describeTurnFailure", () => {
     });
   });
 
+  test("a rate limit with a Retry-After delay says when to try again", () => {
+    const failure = describeTurnFailure(
+      new LlmProviderError("rate_limit", "429", { retry_after_seconds: 90 }),
+      now,
+    );
+    expect(failure.retry_at).toBe("2026-09-29T15:01:30.000Z");
+  });
+
   test("uses the error envelope's codes for the other provider failures", () => {
     const code = (error: LlmProviderError) => describeTurnFailure(error, now).code;
     expect(code(new LlmProviderError("rate_limit", "429"))).toBe("llm_provider_limited");

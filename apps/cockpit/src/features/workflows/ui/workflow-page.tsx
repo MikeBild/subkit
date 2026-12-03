@@ -887,6 +887,14 @@ export function WorkflowPage({
               <ScheduleHistory
                 subject={{ kind: "workflow", id }}
                 scheduled={effectiveTrigger === "schedule"}
+                runNow={
+                  <RunWorkflowDialog
+                    {...runProps}
+                    quiet
+                    triggerLabel={t("workflowRuns.runNow")}
+                    triggerTestId="schedule-history-run-now"
+                  />
+                }
               />
             ),
           },

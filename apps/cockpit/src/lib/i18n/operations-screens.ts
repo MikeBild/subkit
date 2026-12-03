@@ -31,6 +31,8 @@ export const operationsScreensEn = {
   "ops.sched.none": "No schedule",
   "ops.sched.noneText": "This workflow doesn’t start on a schedule, only manually or by webhook.",
   "ops.sched.empty": "No occurrences yet.",
+  "ops.sched.failure": "Why: {cause}.",
+  "ops.sched.failureAtStep": "Why: {cause}, at step “{step}”.",
   "ops.run.approvedAt": "Approved on",
   "ops.run.result": "Result",
   "ops.run.resultPending": "The result appears once the run has finished.",
@@ -128,6 +130,8 @@ export const operationsScreensDe: Record<keyof typeof operationsScreensEn, strin
   "ops.sched.noneText":
     "Dieser Workflow startet nicht nach Zeitplan, sondern manuell oder per Webhook.",
   "ops.sched.empty": "Noch keine fälligen Termine.",
+  "ops.sched.failure": "Grund: {cause}.",
+  "ops.sched.failureAtStep": "Grund: {cause}, bei Schritt „{step}“.",
   "ops.run.approvedAt": "Freigegeben am",
   "ops.run.result": "Ergebnis",
   "ops.run.resultPending": "Das Ergebnis erscheint, sobald der Run fertig ist.",

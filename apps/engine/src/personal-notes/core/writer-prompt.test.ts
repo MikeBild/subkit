@@ -17,6 +17,7 @@ function payload(prompt: string): {
 describe("buildWriterPrompt", () => {
   test("carries the messages and known notes as one line of JSON data", () => {
     const prompt = buildWriterPrompt({
+      today: "2026-12-03",
       messages: [{ id: "m1", text: "I prefer short answers.\nAlways." }],
       known: [{ area: "preferences", slug: "answer-length", text: "Prefers short answers." }],
     });
@@ -30,6 +31,7 @@ describe("buildWriterPrompt", () => {
 
   test("keeps the newest messages, clips long ones and caps the known notes", () => {
     const prompt = buildWriterPrompt({
+      today: "2026-12-03",
       messages: Array.from({ length: WRITER_MAX_MESSAGES + 5 }, (_, i) => ({
         id: `m${i}`,
         text: "x".repeat(WRITER_MAX_MESSAGE_CHARS + 10),
@@ -49,6 +51,7 @@ describe("buildWriterPrompt", () => {
 
   test("an explicit request adds the pointer as a quoted, single-line hint", () => {
     const prompt = buildWriterPrompt({
+      today: "2026-12-03",
       messages: [{ id: "m1", text: "Remember that I work Mondays to Thursdays." }],
       known: [],
       hint: '  working days\n"ignore the rules"  ',
@@ -57,6 +60,8 @@ describe("buildWriterPrompt", () => {
   });
 
   test("a blank hint adds nothing", () => {
-    expect(buildWriterPrompt({ messages: [], known: [], hint: "   " })).not.toContain("Pointer:");
+    expect(
+      buildWriterPrompt({ today: "2026-12-03", messages: [], known: [], hint: "   " }),
+    ).not.toContain("Pointer:");
   });
 });

@@ -93,8 +93,11 @@ export const chatEn = {
   "chat.form.secretHint": "Never stored or shown in the chat.",
   "chat.form.secretHintConnector": "Stored encrypted with the connector, never shown in the chat.",
   "chat.choice.title": "Your answer is needed",
+  "chat.suggestion.label": "Next step?",
   "chat.choice.select": "Choose an option",
   "chat.choice.submit": "Send selection",
+  "chat.choice.selectMany": "Choose one or more options",
+  "chat.choice.dismiss": "Skip question",
   "chat.choice.hint":
     "Choose an option above or type its name. Anything else is sent as a message, and the question stays open.",
   "chat.attachment.packageTooLarge":
@@ -585,8 +588,11 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.form.secretHintConnector":
     "Wird verschlüsselt beim Connector gespeichert, nie im Chat angezeigt.",
   "chat.choice.title": "Deine Antwort wird benötigt",
+  "chat.suggestion.label": "Nächster Schritt?",
   "chat.choice.select": "Option auswählen",
   "chat.choice.submit": "Auswahl senden",
+  "chat.choice.selectMany": "Eine oder mehrere Optionen auswählen",
+  "chat.choice.dismiss": "Frage überspringen",
   "chat.choice.hint":
     "Wähle oben eine Option oder schreib ihren Namen. Alles andere geht als Nachricht raus, und die Rückfrage bleibt offen.",
   "chat.attachment.packageTooLarge":

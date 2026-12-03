@@ -1,8 +1,9 @@
+import { OUTPUT_CUT_NOTICE } from "@shared/i18n/output-cut.ts";
 import { engineClientActorType } from "../../llm/accounting/index.ts";
 import { log, logger } from "../../logging/index.ts";
 import { recordToolHallucinatedAbsence } from "../../observability/instrumentation.ts";
 import { handoffSummary, inferReplyLocale, turnHandoff } from "../handoff-summary.ts";
-import { updateMessageContent } from "../persistence/index.ts";
+import { appendMessage, updateMessageContent } from "../persistence/index.ts";
 import { settlePlaybookAtTurnEnd } from "../playbook.ts";
 import { classifyFallbackSynthesis, completionEvidenceGuard } from "../turn-helpers.ts";
 import { appendSyntheticAssistant } from "./shared.ts";
@@ -145,4 +146,25 @@ export async function closeTurnReply(env: TurnEnv, state: TurnState): Promise<vo
   await synthesizeHandoff(env, state);
   await settlePlaybook(env);
   flagHallucinatedAbsence(env);
+  await noteOutputCut(env);
+}
+
+async function noteOutputCut(env: TurnEnv): Promise<void> {
+  const { p, signals, events } = env;
+  if (!signals.outputCut || !signals.lastAssistantText) return;
+  if (signals.pendingElicitation || env.abort.signal.aborted) return;
+  const text = OUTPUT_CUT_NOTICE[p.locale ?? inferReplyLocale(env.ingestedUserMessage)];
+  const id = await appendMessage(p.db, p.tenant_id, p.conversation_id, "assistant", {
+    text,
+    _synthetic: true,
+    _reason: "output_limit",
+  });
+  events.push({ type: "message", role: "assistant", content: { text }, id, parent_message_id: id });
+  log.warn({
+    module: "conversation",
+    action: "loop.output_cut",
+    msg: "the model stopped at its output limit; the person was told the answer is cut off",
+    tenant_id: p.tenant_id,
+    conversation_id: p.conversation_id,
+  });
 }

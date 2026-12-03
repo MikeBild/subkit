@@ -5,7 +5,7 @@ import { auditLog, conversations, tenants } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { openedElicitation } from "../../test-helpers/elicitations.ts";
-import { createElicitation } from "../elicitations.ts";
+import { createElicitation, getElicitation, resolveElicitation } from "../elicitations.ts";
 import { dispatchRollbackSkipped } from "../persistence/auto-persist/dispatch.ts";
 import type { CommitIntent } from "../tools/ask-user/commit-intent.ts";
 import type { ToolContext } from "../tools/index.ts";
@@ -99,6 +99,51 @@ describe("conversation actor attribution", () => {
       actor_type: "system_account",
       actor_id: SYSTEM_ACCOUNT_ID,
     });
+  });
+
+  test("stopping a conversation withdraws its open question so a late answer approves nothing", async () => {
+    const conversation_id = await createConversation();
+    const elicitation = openedElicitation(
+      await createElicitation(
+        {
+          tenant_id,
+          conversation_id,
+          tool_call_id: null,
+          tool_name: "ask_user_choice",
+          summary: "Pick a rollout",
+          input: {
+            question: "Which rollout?",
+            options: [
+              { value: "canary", label: "Canary" },
+              { value: "cancel", label: "Cancel" },
+            ],
+          },
+          actor_id: SYSTEM_ACCOUNT_ID,
+          actor_type: "system_account",
+        },
+        testDb.db,
+      ),
+    );
+
+    await cancelConversation(tenant_id, conversation_id, null, testDb.db, "system");
+
+    expect((await getElicitation(tenant_id, elicitation.id, testDb.db))?.status).toBe("cancelled");
+    expect(await auditFor(AuditAction.ELICITATION_CANCELLED, elicitation.id)).toEqual({
+      actor_type: "system",
+      actor_id: null,
+    });
+    const late = await resolveElicitation(
+      {
+        tenant_id,
+        id: elicitation.id,
+        output: { value: "canary" },
+        decided_by: { kind: "system_account", id: SYSTEM_ACCOUNT_ID },
+      },
+      testDb.db,
+    );
+    expect(late.kind).not.toBe("resolved");
+    expect(await auditFor(AuditAction.APPROVAL_APPROVED, elicitation.id)).toBeUndefined();
+    expect(await auditFor(AuditAction.ELICITATION_ANSWERED, elicitation.id)).toBeUndefined();
   });
 
   test("patch treats an untyped actor id as unknown and clears it", async () => {
