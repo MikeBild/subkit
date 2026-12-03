@@ -1,4 +1,5 @@
 import { accessDe, accessEn } from "./i18n/access";
+import { aiSetupDe, aiSetupEn } from "./i18n/ai-setup";
 import { appsDe, appsEn } from "./i18n/apps";
 import { auditDe, auditEn } from "./i18n/audit";
 import { authorityDe, authorityEn } from "./i18n/authority";
@@ -86,6 +87,7 @@ const EN = {
   ...runsEn,
   ...settingsEn,
   ...settingsAiEn,
+  ...aiSetupEn,
   ...settingsHelpEn,
   ...settingsLeafEn,
   ...settingsPackagesEn,
@@ -140,6 +142,7 @@ const DE: Record<TranslationKey, string> = {
   ...runsDe,
   ...settingsDe,
   ...settingsAiDe,
+  ...aiSetupDe,
   ...settingsHelpDe,
   ...settingsLeafDe,
   ...settingsPackagesDe,

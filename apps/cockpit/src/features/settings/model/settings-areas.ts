@@ -33,6 +33,7 @@ export type EngineAreaId = (typeof ENGINE_AREA_IDS)[number];
 
 export const SETTING_AREA_IDS = [
   "profile",
+  "ai",
   "setup",
   "people",
   "notifications",
@@ -43,7 +44,6 @@ export const SETTING_AREA_IDS = [
   "vault",
   "usage",
   "workspace",
-  "ai",
   "access",
   "connections",
   "operations",

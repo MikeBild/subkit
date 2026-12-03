@@ -322,8 +322,8 @@ export function assertMockProviderAllowed(): void {
 
 function missingAccessMessage(ambiguous = false): string {
   return ambiguous
-    ? "Several AI providers are configured. Choose one in AI access or with `subkit settings configure`."
-    : "Set up an AI provider in AI access or with `subkit settings configure`.";
+    ? "Several AI providers are configured. Choose one under Settings → AI & models or with `subkit ai setup`."
+    : "Set up an AI provider under Settings → AI & models or with `subkit ai setup`.";
 }
 
 export function validateProviderSetup(tenantId?: string): ProviderSetupReport {
@@ -366,7 +366,7 @@ export function validateProviderSetup(tenantId?: string): ProviderSetupReport {
     ok: missing.length === 0,
     message:
       missing.length > 0
-        ? `${detected} needs ${missing.join(", ")}. Complete AI access or use \`subkit settings configure\`.`
+        ? `${detected} needs ${missing.join(", ")}. Complete it under Settings → AI & models or with \`subkit ai setup\`.`
         : `provider=${detected} ready`,
     missing,
   };

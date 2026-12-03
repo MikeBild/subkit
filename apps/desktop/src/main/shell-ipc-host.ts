@@ -19,9 +19,9 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
     checkServer: async (address) => (await checkAddress(address)).result,
     signIn: (address) => profiles.signIn(address),
     cancelLogin: () => core.login.cancel(),
-    openProfile: (id) => {
+    openProfile: (id, href) => {
       core.state = connectShown(core.state, core.state.view);
-      profiles.activate(id);
+      profiles.activate(id, href);
     },
     removeServer: (id) => profiles.removeServer(id),
     checkPermissions: async () => {

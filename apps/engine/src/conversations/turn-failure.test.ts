@@ -187,9 +187,9 @@ describe("providerFailureNotice", () => {
   test("a missing model gives a short reply that points to the AI settings", () => {
     const de = providerFailureNotice(missingModel, "de");
     const en = providerFailureNotice(missingModel, "en");
-    expect(de).toContain("Einstellungen → KI & Kosten");
+    expect(de).toContain("Einstellungen → KI & Modelle");
     expect(de).toContain("Modell");
-    expect(en).toContain("Settings → AI & cost");
+    expect(en).toContain("Settings → AI & models");
     expect(en).not.toContain("gpt-unknown");
   });
 
@@ -215,8 +215,8 @@ describe("providerFailureNotice", () => {
       message: missing.message,
       at: "2026-09-29T15:00:00.000Z",
     });
-    expect(providerFailureNotice(missing, "de")).toContain("Einstellungen → KI-Assistent");
-    expect(providerFailureNotice(missing, "en")).toContain("Settings → AI assistant");
+    expect(providerFailureNotice(missing, "de")).toContain("Einstellungen → KI & Modelle");
+    expect(providerFailureNotice(missing, "en")).toContain("Settings → AI & models");
   });
 
   test("quota, rate limits, timeouts and internal failures stay silent", () => {
@@ -243,11 +243,18 @@ describe("a rejected AI key during a run", () => {
     });
   });
 
-  test("asks to reconnect the key in the AI settings, in German and English", () => {
+  test("asks to replace the key in the AI settings, in German and English", () => {
     expect(providerFailureNotice(rejected, "de")).toContain("API-Schlüssel");
-    expect(providerFailureNotice(rejected, "de")).toContain("Einstellungen → KI-Assistent");
-    expect(providerFailureNotice(rejected, "en")).toContain("Reconnect the key");
-    expect(providerFailureNotice(rejected, "en")).toContain("Settings → AI assistant");
+    expect(providerFailureNotice(rejected, "de")).toContain("Einstellungen → KI & Modelle");
+    expect(providerFailureNotice(rejected, "en")).toContain("Replace the key");
+    expect(providerFailureNotice(rejected, "en")).toContain("Settings → AI & models");
     expect(providerFailureNotice(rejected, "en")).not.toContain("x-api-key");
+  });
+
+  test("links the AI settings when the public address is known", () => {
+    expect(providerFailureNotice(rejected, "de", "https://subkit.example.test")).toMatch(
+      /neu\.?\s|erneut\. https:\/\/subkit\.example\.test\/cockpit\/settings\?area=ai$/,
+    );
+    expect(providerFailureNotice(rejected, "en", null)).not.toContain("http");
   });
 });

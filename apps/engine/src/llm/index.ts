@@ -1,4 +1,11 @@
 export * from "./accounting/index.ts";
+export {
+  AI_SETUP_CACHE_MS,
+  type AiSetupView,
+  clearAiSetupCache,
+  readAiSetup,
+  writeAiSelection,
+} from "./ai-setup.ts";
 export { cacheReadReported } from "./core/cache-reporting.ts";
 export { runNoticeDue } from "./core/spend-budget.ts";
 export {
@@ -28,6 +35,7 @@ export {
   modelCatalogView,
   RECOMMENDED_MODELS,
 } from "./model-catalog-view.ts";
+export { isChatModelId, withoutDatedDuplicates } from "./model-kind.ts";
 export { modelDisplayName } from "./model-names.ts";
 export {
   type CatalogModelPrice,

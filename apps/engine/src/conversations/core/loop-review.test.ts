@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ANSWER_REVIEW_COPY } from "@shared/i18n/answer-review.ts";
 import type { DraftDocument } from "../types.ts";
 import {
   abstentionRequest,
@@ -241,67 +242,47 @@ describe("critic verdicts", () => {
     expect(commitAbstains({ verdict: "fail", confidence: 0.1 }, false)).toBe(false);
   });
 
-  test("faithfulness abstention explains the source drift", () => {
+  test("faithfulness abstention asks in the reply language and keeps codes out of the question", () => {
     const critic = { reason: "r", hint: "h", confidence: 0.4 };
-    expect(
-      abstentionRequest({
-        faithfulness: {
-          reason: "quote missing",
-          detail: "id 3",
-          confidence: 0.8,
-          checks: { ids_resolve: true, quotes_grounded: false },
-        },
-        critic,
-        criticFailedChecks: ["x"],
-      }),
-    ).toStrictEqual({
+    const faithfulness = {
+      reason: "judge: quote missing",
+      detail: "id 3",
+      confidence: 0.8,
+      checks: { ids_resolve: true, quotes_grounded: false },
+    };
+    const de = abstentionRequest({ faithfulness, critic, criticFailedChecks: ["x"], locale: "de" });
+    expect(de).toStrictEqual({
       source: "source_faithful.abstention",
-      summary: "source drift: quote missing",
-      question:
-        "The answer may not be faithful to the sources it cited. Reason: quote missing. Detail: id 3. Confirm the answer is correct, or describe what should change.",
+      summary: "source drift: judge: quote missing",
+      question: ANSWER_REVIEW_COPY.sources.de,
+      placeholder: ANSWER_REVIEW_COPY.placeholder.de,
+      reason: "judge: quote missing",
+      detail: "id 3",
       confidence: 0.8,
       checks: ["quotes_grounded"],
     });
-    expect(
-      abstentionRequest({
-        faithfulness: { reason: "q", confidence: 0.5 },
-        critic,
-        criticFailedChecks: [],
-      }),
-    ).toStrictEqual({
-      source: "source_faithful.abstention",
-      summary: "source drift: q",
-      question:
-        "The answer may not be faithful to the sources it cited. Reason: q. Confirm the answer is correct, or describe what should change.",
-      confidence: 0.5,
-      checks: [],
-    });
+    const en = abstentionRequest({ faithfulness, critic, criticFailedChecks: [] });
+    expect(en.question).toBe(
+      "I am not sure my answer is backed by the sources I cited. Is it correct, or what should I fix?",
+    );
+    expect(en.question).not.toContain("judge");
   });
 
-  test("critic abstention explains the low-confidence commit", () => {
-    expect(
-      abstentionRequest({
-        faithfulness: null,
-        critic: { reason: "no probe", hint: "probe first", confidence: 0.3 },
-        criticFailedChecks: ["probe"],
-      }),
-    ).toStrictEqual({
+  test("critic abstention asks plainly and keeps the hint as detail", () => {
+    const request = abstentionRequest({
+      faithfulness: null,
+      critic: { reason: "no probe", hint: "probe first", confidence: 0.3 },
+      criticFailedChecks: ["probe"],
+      locale: "de",
+    });
+    expect(request).toMatchObject({
       source: "critic.abstention",
       summary: "low-confidence commit: no probe",
-      question:
-        "The critic flagged this commit with low confidence. Reason: no probe. Suggested fix: probe first. Confirm the commit, or describe what should change.",
-      confidence: 0.3,
+      question: ANSWER_REVIEW_COPY.result.de,
+      reason: "no probe",
+      detail: "probe first",
       checks: ["probe"],
     });
-    expect(
-      abstentionRequest({
-        faithfulness: null,
-        critic: { reason: "r", hint: null, confidence: 0.3 },
-        criticFailedChecks: [],
-      }).question,
-    ).toBe(
-      "The critic flagged this commit with low confidence. Reason: r. Confirm the commit, or describe what should change.",
-    );
   });
 
   test("elicitation actor type falls back to system or unknown", () => {

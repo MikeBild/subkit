@@ -1,3 +1,4 @@
+import { AI_SETUP_COCKPIT_PATH } from "@shared/ai-setup.ts";
 import {
   HostedResourceCountError,
   HostedStorageQuotaError,
@@ -8,6 +9,7 @@ import { isToolSchemaError, toLlmProviderError } from "../llm/provider-errors.ts
 import { isProviderCallError } from "../llm/runtime/sdk-errors.ts";
 import { isDatabaseQueryError } from "../logging/index.ts";
 import { now } from "../utils/clock.ts";
+import { resolvePublicBaseUrl } from "./tools/usage-guidance.ts";
 import { ConversationTurnInProgressError } from "./turns.ts";
 
 export type TurnFailureCode =
@@ -155,24 +157,34 @@ const MODEL_UNAVAILABLE_RE =
 
 const PROVIDER_FAILURE_NOTICES = {
   model: {
-    de: "Das eingestellte KI-Modell ist beim Anbieter nicht verfügbar, deshalb kam keine Antwort. Prüfe das Modell unter Einstellungen → KI & Kosten und sende deine Nachricht dann erneut.",
-    en: "The configured AI model is not available at the provider, so no answer was produced. Check the model under Settings → AI & cost, then send your message again.",
+    de: "Das eingestellte KI-Modell ist beim Anbieter nicht verfügbar, deshalb kam keine Antwort. Wähle unter Einstellungen → KI & Modelle ein verfügbares Modell und sende deine Nachricht dann erneut.",
+    en: "The configured AI model is not available at the provider, so no answer was produced. Choose an available model under Settings → AI & models, then send your message again.",
   },
   key: {
-    de: "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt, deshalb kam keine Antwort. Verbinde den Schlüssel unter Einstellungen → KI-Assistent neu und sende deine Nachricht dann erneut.",
-    en: "The AI provider rejected your API key, so no answer was produced. Reconnect the key under Settings → AI assistant, then send your message again.",
+    de: "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt, deshalb kam keine Antwort. Ersetze den Schlüssel unter Einstellungen → KI & Modelle und sende deine Nachricht dann erneut.",
+    en: "The AI provider rejected your API key, so no answer was produced. Replace the key under Settings → AI & models, then send your message again.",
   },
   access: {
-    de: "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet, deshalb kam keine Antwort. Trag unter Einstellungen → KI-Assistent deinen Anbieter und deinen API-Schlüssel ein und sende deine Nachricht dann erneut.",
-    en: "This workspace has no AI access yet, so no answer was produced. Enter your provider and API key under Settings → AI assistant, then send your message again.",
+    de: "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet, deshalb kam keine Antwort. Verbinde unter Einstellungen → KI & Modelle einen Anbieter und sende deine Nachricht dann erneut.",
+    en: "This workspace has no AI access yet, so no answer was produced. Connect a provider under Settings → AI & models, then send your message again.",
   },
   provider: {
-    de: "Der KI-Anbieter hat nicht geantwortet, deshalb kam keine Antwort. Prüfe Anbieter und Modell unter Einstellungen → KI & Kosten und sende deine Nachricht dann erneut.",
-    en: "The AI provider did not answer, so no answer was produced. Check the provider and model under Settings → AI & cost, then send your message again.",
+    de: "Der KI-Anbieter hat nicht geantwortet, deshalb kam keine Antwort. Prüfe Anbieter und Modell unter Einstellungen → KI & Modelle und sende deine Nachricht dann erneut.",
+    en: "The AI provider did not answer, so no answer was produced. Check the provider and model under Settings → AI & models, then send your message again.",
   },
 } as const;
 
-export function providerFailureNotice(error: unknown, locale: "de" | "en"): string | null {
+export function providerFailureNotice(
+  error: unknown,
+  locale: "de" | "en",
+  baseUrl: string | null = resolvePublicBaseUrl(),
+): string | null {
+  const notice = providerFailureText(error, locale);
+  if (!notice || !baseUrl) return notice;
+  return `${notice} ${baseUrl}${AI_SETUP_COCKPIT_PATH}`;
+}
+
+function providerFailureText(error: unknown, locale: "de" | "en"): string | null {
   const failure = describeTurnFailure(error);
   if (failure.code === "ai_access_missing") return PROVIDER_FAILURE_NOTICES.access[locale];
   if (failure.code === "llm_key_rejected") return PROVIDER_FAILURE_NOTICES.key[locale];

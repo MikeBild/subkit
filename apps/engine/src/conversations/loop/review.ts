@@ -12,6 +12,7 @@ import {
   type ReviewArtifact,
   reviewArtifact,
 } from "../core/loop.ts";
+import { inferReplyLocale } from "../handoff-summary.ts";
 import { checkSourceFaithful, keepResolvableCitations } from "../source-faithful.ts";
 import { getTool } from "../tools/index.ts";
 import { abstentionDecision } from "./abstention-gate.ts";
@@ -99,15 +100,18 @@ async function raiseAbstention(
     faithfulness: faithfulnessAbstains && faithfulVerdict ? faithfulVerdict : null,
     critic: criticVerdict,
     criticFailedChecks,
+    locale: p.locale ?? inferReplyLocale(env.ingestedUserMessage),
   });
   try {
     const opening = await askUserText(p, {
       summary: abstain.summary,
       input: {
         question: abstain.question,
-        placeholder: "confirm | describe a fix",
+        placeholder: abstain.placeholder,
         metadata: {
           source: abstain.source,
+          reason: abstain.reason,
+          detail: abstain.detail,
           critic_kind: artifact.kind,
           confidence: abstain.confidence,
           failed_checks: abstain.checks,

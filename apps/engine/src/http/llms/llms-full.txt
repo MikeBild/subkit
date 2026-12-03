@@ -117,7 +117,7 @@ People you invite never enter a key. They work with the key of the workspace.
 
 To change the provider, the model or the key later:
 
-1. In the Cockpit, open **Settings** > **AI assistant**.
+1. In the Cockpit, open **Settings** > **AI & models**.
 2. Choose the provider and model, or enter a new key.
 3. Select **Save**. SubKit checks the new key first. If the provider refuses it, the stored key stays active.
 
@@ -204,7 +204,7 @@ For SubKit Cloud, the engine address is `https://subkit-cloud.mikebild.dev`.
 SubKit Cloud runs the same engine as a self-hosted installation.
 Some settings are managed by the operator instead of by you.
 
-- **First three messages.** When the Cloud trial is available, your first workspace can use up to three answered chat messages in its first seven days. The chat shows the remaining allowance. Afterwards connect your own AI provider under **Settings** > **AI assistant**.
+- **First three messages.** When the Cloud trial is available, your first workspace can use up to three answered chat messages in its first seven days. The chat shows the remaining allowance. Afterwards connect your own AI provider under **Settings** > **AI & models**.
 - **Your own AI access.** Your own provider applies to your workspace and all later chat messages and AI steps. The operator sets the other limits.
 - **Built-in web search runs on your key.** With an Anthropic model, the assistant can use the model's built-in web search.
   Anthropic bills each search to your account. The operator can turn this off for all workspaces.
@@ -229,7 +229,7 @@ When you reach one, SubKit shows a message. Most of these messages appear in Eng
 | “The monthly request allowance is exhausted.” | The month's request allowance is used up. Wait for the next month or contact the operator. |
 | “The workspace storage allowance for files and saved content is exhausted. Retained content remains charged until physical cleanup succeeds.” | Storage is full. Delete files and saved content you no longer need, or contact the operator. |
 | “The workspace resource limit is exhausted. Ask the engine operator to review retained resources.” | Too many resources. Delete workflows or connectors you no longer need, or contact the operator. |
-| “This workspace has no AI access yet. Enter your provider and API key under Settings → AI assistant.” (in the chat) | The first three messages are used or the trial period has ended. Enter your provider and key under **Settings** > **AI assistant**. |
+| “This workspace has no AI access yet. Connect a provider under Settings → AI & models.” (in the chat) | The first three messages are used or the trial period has ended. Enter your provider and key under **Settings** > **AI & models**. |
 
 ### If something does not work
 
@@ -489,7 +489,7 @@ Keep the PostgreSQL 18 volume and the protected dumps until the upgraded install
 
 Run `docker compose logs engine` and open the setup link printed after `Open` on first start. Anyone with this link can create the first workspace. It is valid for 15 minutes. Open it on the machine running SubKit or use the HTTPS address of your instance.
 
-Enter the workspace name, your admin email and a password of at least twelve characters. Run the example with sample data in your workspace. To ask your own AI question, connect a provider under **Settings → AI assistant**.
+Enter the workspace name, your admin email and a password of at least twelve characters. Run the example with sample data in your workspace. To ask your own AI question, connect a provider under **Settings → AI & models**.
 
 Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task.
 
@@ -2648,7 +2648,7 @@ You open **Failed AI calls** from the **AI calls** tile.
 Failed calls can still cost money. The sheet names the amount.
 Under **Where they happen** you see the workflow or conversation and the reason:
 **Provider error**, **Input too large**, **API key rejected** or **AI budget reached**.
-When the provider rejects the API key during a run, **Needs you** asks you to reconnect the key under **Settings** › **AI assistant**.
+When the provider rejects the API key during a run, **Needs you** asks you to reconnect the key under **Settings** › **AI & models**.
 
 ### The AI budget
 
@@ -4083,7 +4083,7 @@ With **Only on this Mac**, SubKit runs the database and the engine on your Mac, 
 3. **You**: enter **Your name**.
 4. **Setting up**: SubKit starts the database, the engine and the workspace. Then the Cockpit opens. No provider or API key is required.
 
-Add a provider key or local model server later under **Settings** › **AI assistant**. The key is stored encrypted in the local workspace; workflows without AI run anyway.
+Add a provider key or local model server later under **Settings** › **AI & models**. The key is stored encrypted in the local workspace; workflows without AI run anyway.
 
 The local workspace runs while the app is open and the Mac is awake.
 
@@ -4095,7 +4095,7 @@ Under **Settings…** › **Local workspace** you find:
 - **Move to a server**: exports the workspace as a bundle and imports it into your server workspace (see below).
 - **Remove all local data**: stops the engine, moves the data to the Trash and forgets the keys. Workflows, runs and backups on this Mac are gone afterwards.
 
-A model without tool support can answer chat messages and summarize text in the Cockpit. For actions in chat and workflow design, choose a model with tool support under **Settings** › **AI assistant**.
+A model without tool support can answer chat messages and summarize text in the Cockpit. For actions in chat and workflow design, choose a model with tool support under **Settings** › **AI & models**.
 
 #### Move to a server
 
@@ -4187,7 +4187,7 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “An allowed folder was replaced. Allow it again.” | The folder was deleted and created again. Remove it under **Local capabilities**, choose it again and renew the approvals that name it. |
 | “This device is missing a system permission.” | Open **Check permissions** under **Local capabilities** and grant the missing permission. |
 | A step is **Refused** | The folder, website or app is not allowed, or it is off limits. Allow it under **Local capabilities**, or ask SubKit for something else. |
-| “Model can’t call tools” | Choose a model that calls tools or a provider key under **Settings** › **AI assistant**. |
+| “Model can’t call tools” | Choose a model that calls tools or a provider key under **Settings** › **AI & models**. |
 | “Port is busy” | Select **Use another port**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
@@ -6588,7 +6588,7 @@ The `requires` column names the permission that shows a command in
 | command | requires | description | subcommands |
 | ------- | -------- | ----------- | ----------- |
 | `subkit agent` | `skill:read` | Coding-agent integration: session briefings and hook setup | `briefing`, `capture`, `init`, `migrate-hooks` |
-| `subkit ai` | `settings:read` | Manage AI access | `connections`, `policy`, `providers`, `roles` |
+| `subkit ai` | `settings:read` | Set up AI: providers, models, fallback and budget | `budget`, `connections`, `models`, `policy`, `providers`, `roles`, `setup`, `use` |
 | `subkit apikeys` | `api_key:read` | Manage API keys | `create`, `list`, `revoke`, `rotate` |
 | `subkit apps` | `settings:read` | The apps that sign their users in and call SubKit (products settings, sign-in providers, workflows, users, budget); erase-user removes one app user's SubKit data | `erase-user`, `list`, `show` |
 | `subkit attach` | `file:write` | Upload a file and link it to a conversation (shortcut) | — |
@@ -6696,13 +6696,29 @@ _No arguments._
 
 ### `subkit ai`
 
-Manage AI access
+Set up AI: providers, models, fallback and budget
+
+#### `subkit ai budget`
+
+Show or set the monthly AI budget
+
+_No arguments._
 
 #### `subkit ai connections`
 
 Manage named AI connections
 
 _No arguments._
+
+#### `subkit ai models`
+
+List the models your AI providers offer, with prices
+
+- `--engine-url` (string) — Engine base URL
+- `--api-key` (string) — SubKit API key
+- `--profile` (string) — Profile name
+- `--json` — JSON output
+- `--refresh` — Read the provider lists again instead of the cache
 
 #### `subkit ai policy`
 
@@ -6721,6 +6737,28 @@ List AI provider presets available for named connections
 Manage workspace model role assignments
 
 _No arguments._
+
+#### `subkit ai setup`
+
+Set up AI step by step: provider, model, fallback, budget
+
+- `--engine-url` (string) — Engine base URL
+- `--api-key` (string) — SubKit API key
+- `--profile` (string) — Profile name
+- `--json` — JSON output
+
+#### `subkit ai use`
+
+Choose the model that answers, and optionally a fallback
+
+- `--engine-url` (string) — Engine base URL
+- `--api-key` (string) — SubKit API key
+- `--profile` (string) — Profile name
+- `--json` — JSON output
+- `<model>` (positional, required) — Model ID from subkit ai models
+- `--provider` (string) — Provider name when several offer the model
+- `--fallback` (string) — Fallback model ID, or none
+- `--fallback-provider` (string) — Provider of the fallback model
 
 
 ### `subkit apikeys`
@@ -9128,6 +9166,17 @@ Both are bootstrap-only: they come from the environment on every start, a stored
 - **Keys:** every key segment is encoded to lowercase ASCII (`a-z`, `0-9`, `.`, `_`, `-`, other bytes as `%xx`), so keys that differ only in case or Unicode form stay apart on case-insensitive disks, and Windows reserved names are safe. `..`, empty segments and absolute keys are refused, and a link that leads outside the folder is never followed.
 - **Backup:** the folder is the whole object store; copy it together with the database dump.
 - **Not supported:** network drives, cloud-synced folders and disks without hard links, such as exFAT.
+
+## Set up AI in four steps
+
+Every surface sets up AI the same way: connect a provider, choose the model, set a fallback, set the monthly budget.
+
+- **Cockpit:** **Settings** › **AI & models**. The page lists your providers, one searchable list of all models their keys reach with a price per typical reply, the fallback and the monthly budget. Role assignments, price overrides and defaults for all workspaces sit under **Advanced**.
+- **CLI:** `subkit ai setup` walks through the four steps. `subkit ai models` lists every reachable model with its price per reply, `subkit ai use <model> --fallback <model>` saves the choice, `subkit ai budget set <amount|none>` sets the limit in US dollars.
+- **SubKit Desktop:** **Settings** › your server › **AI & models** opens the same Cockpit page.
+- **API:** `GET /v1/settings/ai/setup` returns providers, priced models, the selection, the budget and the next step; `PUT /v1/settings/ai/selection` saves the model and fallback.
+
+The model list comes live from each provider’s key and is cached for ten minutes. Gateways such as OpenRouter, Vercel or LiteLLM show an estimate from the price list for models SubKit knows. Providers without a model list, such as Azure deployments, accept a typed model or deployment ID. A model without a known price is not counted toward the budget; add its price under **Advanced** or on the **Usage** page. The chosen model answers chat and also drafts, background steps, reviews and summaries unless a role has its own assignment. Anthropic and OpenAI don’t let other apps such as SubKit use a Claude or ChatGPT subscription without their approval, so SubKit uses an API key billed by usage.
 
 ## Manage named AI connections
 

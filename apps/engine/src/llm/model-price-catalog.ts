@@ -15,7 +15,7 @@ export interface CatalogModelPrice extends ModelPrice {
 
 const ANTHROPIC_PRICING = "https://platform.claude.com/docs/en/about-claude/pricing";
 const OPENAI_PRICING = "https://developers.openai.com/api/docs/pricing";
-const GEMINI_PRICING = "https://ai.google.dev/gemini-api/docs/pricing";
+const GEMINI_PRICING = "https://aistudio.google.com/docs/pricing";
 
 export const ANTHROPIC_ONE_HOUR_CACHE_WRITE_MULTIPLIER = 2;
 
@@ -45,6 +45,23 @@ const openai = (
   cache_read_per_mtok: cacheRead,
   cache_write_per_mtok: input,
   source: OPENAI_PRICING,
+});
+
+const openaiLong = (
+  model: string,
+  input: number,
+  output: number,
+  cacheRead: number,
+  long: readonly [number, number, number],
+): CatalogModelPrice => ({
+  ...openai(model, input, output, cacheRead),
+  long_context: {
+    threshold_prompt_tokens: 272_000,
+    input_per_mtok: long[0],
+    output_per_mtok: long[2],
+    cache_read_per_mtok: long[1],
+    cache_write_per_mtok: long[0],
+  },
 });
 
 const openaiAudio = (model: string, perMinute: number): CatalogModelPrice => ({
@@ -84,6 +101,18 @@ export const MODEL_PRICE_CATALOG: readonly CatalogModelPrice[] = Object.freeze([
   anthropic("claude-opus-5-5", 4, 20, 0.2),
   anthropic("claude-fable-5", 10, 50, 1),
   anthropic("claude-fable-5-1", 10, 50, 0.25),
+  anthropic("claude-fable-5-2", 8, 40, 0.2),
+  anthropic("claude-sonnet-5-5", 2, 10, 0.1),
+  {
+    ...anthropic("claude-haiku-5-5", 0.1, 0.5, 0.01),
+    long_context: {
+      threshold_prompt_tokens: 100_000,
+      input_per_mtok: 0.5,
+      output_per_mtok: 2.5,
+      cache_read_per_mtok: 0.05,
+      cache_write_per_mtok: 1,
+    },
+  },
   {
     model: "gpt-5.6-sol",
     input_per_mtok: 4,
@@ -99,6 +128,25 @@ export const MODEL_PRICE_CATALOG: readonly CatalogModelPrice[] = Object.freeze([
     },
     source: "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
   },
+  openaiLong("gpt-6.2-astra", 8, 40, 0.4, [16, 0.8, 60]),
+  openaiLong("gpt-6.2-sol", 2, 10, 0.1, [4, 0.2, 15]),
+  openaiLong("gpt-6-astra", 10, 50, 1, [20, 2, 75]),
+  openaiLong("gpt-6.1-sol", 2, 10, 0.1, [4, 0.2, 15]),
+  openaiLong("gpt-6.1-terra", 1, 5, 0.05, [2, 0.1, 7.5]),
+  openaiLong("gpt-6-luna", 0.1, 0.5, 0.01, [0.2, 0.02, 0.75]),
+  openaiLong("gpt-6-sol", 2, 10, 0.2, [4, 0.4, 15]),
+  openaiLong("gpt-5.6-terra", 2, 12, 0.2, [4, 0.4, 18]),
+  openaiLong("gpt-5.6-luna", 0.2, 1.2, 0.02, [0.4, 0.04, 1.8]),
+  openaiLong("gpt-5.5", 5, 30, 0.5, [10, 1, 45]),
+  openaiLong("gpt-5.4", 2.5, 15, 0.25, [5, 0.5, 22.5]),
+  openai("gpt-5.4-mini", 0.75, 4.5, 0.075),
+  openai("gpt-5.4-nano", 0.2, 1.25, 0.02),
+  openai("gpt-5.2", 1.75, 14, 0.175),
+  openai("gpt-5.1", 1.25, 10, 0.125),
+  openai("gpt-5", 1.25, 10, 0.125),
+  openai("gpt-5-mini", 0.25, 2, 0.025),
+  openai("gpt-5-nano", 0.05, 0.4, 0.005),
+  openai("o3", 2, 8, 0.5),
   openai("gpt-4o", 2.5, 10, 1.25),
   openai("gpt-4o-2024-05-13", 5, 15, 5),
   openai("gpt-4o-mini", 0.15, 0.6, 0.075),
@@ -119,6 +167,22 @@ export const MODEL_PRICE_CATALOG: readonly CatalogModelPrice[] = Object.freeze([
     },
   },
   gemini("gemini-2.5-flash", 0.3, 2.5, 0.03),
+  gemini("gemini-4-carbon", 4, 20, 0.2),
+  gemini("gemini-4-neon", 3, 15, 0.15),
+  gemini("gemini-4-hydrogen", 1.5, 7.5, 0.075),
+  gemini("gemini-3.5-flash-lite", 0.3, 2.5, 0.03),
+  {
+    ...gemini("gemini-3.1-pro-preview", 2, 12, 0.2),
+    long_context: {
+      threshold_prompt_tokens: 200_000,
+      input_per_mtok: 4,
+      output_per_mtok: 18,
+      cache_read_per_mtok: 0.4,
+      cache_write_per_mtok: 4,
+    },
+  },
+  gemini("gemini-3.1-flash-lite", 0.25, 1.5, 0.025),
+  gemini("gemini-3-flash-preview", 0.5, 3, 0.05),
 ]);
 
 export function effectiveModelPrices(tokens: {

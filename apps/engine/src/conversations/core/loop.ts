@@ -1,3 +1,4 @@
+import { ANSWER_REVIEW_COPY, type AnswerReviewLocale } from "@shared/i18n/answer-review.ts";
 import type { AuthoringSummary, DraftDocument } from "../types.ts";
 
 const CONTINUATION_RE =
@@ -432,6 +433,9 @@ export interface AbstentionRequest {
   source: "source_faithful.abstention" | "critic.abstention";
   summary: string;
   question: string;
+  placeholder: string;
+  reason: string;
+  detail: string | null;
   confidence: number;
   checks: string[];
 }
@@ -445,17 +449,19 @@ export function abstentionRequest(input: {
   } | null;
   critic: { reason: string; hint?: string | null; confidence: number };
   criticFailedChecks: string[];
+  locale?: AnswerReviewLocale;
 }): AbstentionRequest {
+  const locale = input.locale ?? "en";
+  const placeholder = ANSWER_REVIEW_COPY.placeholder[locale];
   const f = input.faithfulness;
   if (f) {
     return {
       source: "source_faithful.abstention",
       summary: `source drift: ${f.reason}`,
-      question:
-        "The answer may not be faithful to the sources it cited. " +
-        `Reason: ${f.reason}. ` +
-        `${f.detail ? `Detail: ${f.detail}. ` : ""}` +
-        "Confirm the answer is correct, or describe what should change.",
+      question: ANSWER_REVIEW_COPY.sources[locale],
+      placeholder,
+      reason: f.reason,
+      detail: f.detail ?? null,
       confidence: f.confidence,
       checks: failedChecks(f.checks),
     };
@@ -464,11 +470,10 @@ export function abstentionRequest(input: {
   return {
     source: "critic.abstention",
     summary: `low-confidence commit: ${c.reason}`,
-    question:
-      "The critic flagged this commit with low confidence. " +
-      `Reason: ${c.reason}. ` +
-      `${c.hint ? `Suggested fix: ${c.hint}. ` : ""}` +
-      "Confirm the commit, or describe what should change.",
+    question: ANSWER_REVIEW_COPY.result[locale],
+    placeholder,
+    reason: c.reason,
+    detail: c.hint ?? null,
     confidence: c.confidence,
     checks: input.criticFailedChecks,
   };

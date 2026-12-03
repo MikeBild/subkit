@@ -212,7 +212,8 @@ export {
 export { PauseRow } from "./pause-row";
 export { SetupSection, SetupSectionPanel } from "./setup-section";
 export { StartLayoutRows } from "./start-layout-rows";
-export { AiConnectionSetup } from "./ui/ai-connection-setup";
+export { AiConnectionForm } from "./ui/ai-connection-setup";
+export { AiPage } from "./ui/ai-page";
 export { AiRoleRoutes } from "./ui/ai-role-routes";
 export type { BrandingDraftHandle } from "./ui/branding";
 export { BrandingAppearance, BrandingAttribution, BrandingWordmark } from "./ui/branding-mark";

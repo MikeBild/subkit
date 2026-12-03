@@ -9,6 +9,7 @@ import {
 import { defineCommand } from "citty";
 import { resolveProfile } from "../config.ts";
 import type { CreateAiConnectionBody, UpdateAiConnectionBody } from "../engine-client/settings.ts";
+import { aiSetupCommands } from "./ai-setup.ts";
 import { engineCommandArgs, makeClientFromArgs, withCommandErrors } from "./command-runtime.ts";
 import { readSecretValue } from "./vault.ts";
 
@@ -469,8 +470,9 @@ const policySet = defineCommand({
 });
 
 export const aiCommand = defineCommand({
-  meta: { name: "ai", description: "Manage AI access" },
+  meta: { name: "ai", description: "Set up AI: providers, models, fallback and budget" },
   subCommands: {
+    ...aiSetupCommands,
     providers,
     policy: defineCommand({
       meta: {

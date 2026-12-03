@@ -214,6 +214,10 @@ export async function resolveModelRoute(
   if (tenant && role) {
     const assigned = await namedModelRoute(db, tenant_id, role);
     if (assigned) return assigned;
+    if (role !== "chat") {
+      const inherited = await namedModelRoute(db, tenant_id, "chat");
+      if (inherited) return inherited;
+    }
   }
 
   let cfgModel: string | undefined;

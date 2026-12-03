@@ -85,7 +85,7 @@ People you invite never enter a key. They work with the key of the workspace.
 
 To change the provider, the model or the key later:
 
-1. In the Cockpit, open **Settings** > **AI assistant**.
+1. In the Cockpit, open **Settings** > **AI & models**.
 2. Choose the provider and model, or enter a new key.
 3. Select **Save**. SubKit checks the new key first. If the provider refuses it, the stored key stays active.
 
@@ -172,7 +172,7 @@ For SubKit Cloud, the engine address is `https://subkit-cloud.mikebild.dev`.
 SubKit Cloud runs the same engine as a self-hosted installation.
 Some settings are managed by the operator instead of by you.
 
-- **First three messages.** When the Cloud trial is available, your first workspace can use up to three answered chat messages in its first seven days. The chat shows the remaining allowance. Afterwards connect your own AI provider under **Settings** > **AI assistant**.
+- **First three messages.** When the Cloud trial is available, your first workspace can use up to three answered chat messages in its first seven days. The chat shows the remaining allowance. Afterwards connect your own AI provider under **Settings** > **AI & models**.
 - **Your own AI access.** Your own provider applies to your workspace and all later chat messages and AI steps. The operator sets the other limits.
 - **Built-in web search runs on your key.** With an Anthropic model, the assistant can use the model's built-in web search.
   Anthropic bills each search to your account. The operator can turn this off for all workspaces.
@@ -197,7 +197,7 @@ When you reach one, SubKit shows a message. Most of these messages appear in Eng
 | “The monthly request allowance is exhausted.” | The month's request allowance is used up. Wait for the next month or contact the operator. |
 | “The workspace storage allowance for files and saved content is exhausted. Retained content remains charged until physical cleanup succeeds.” | Storage is full. Delete files and saved content you no longer need, or contact the operator. |
 | “The workspace resource limit is exhausted. Ask the engine operator to review retained resources.” | Too many resources. Delete workflows or connectors you no longer need, or contact the operator. |
-| “This workspace has no AI access yet. Enter your provider and API key under Settings → AI assistant.” (in the chat) | The first three messages are used or the trial period has ended. Enter your provider and key under **Settings** > **AI assistant**. |
+| “This workspace has no AI access yet. Connect a provider under Settings → AI & models.” (in the chat) | The first three messages are used or the trial period has ended. Enter your provider and key under **Settings** > **AI & models**. |
 
 ### If something does not work
 

@@ -199,7 +199,7 @@ describe("conversations/hardening", () => {
 
     const notices = await providerFailureNotices();
     expect(notices).toHaveLength(before + 1);
-    expect(notices.some((text) => text.includes("Settings → AI & cost"))).toBe(true);
+    expect(notices.some((text) => text.includes("Settings → AI & models"))).toBe(true);
   });
 
   test("quota-exhausted on the same provider does not waste a fallback attempt", async () => {

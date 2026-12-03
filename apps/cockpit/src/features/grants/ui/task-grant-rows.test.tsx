@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { loginHref } from "@/app/login-href";
+import { useOptionalSession } from "@/app/session-context";
 import { render } from "@/components/cockpit/patterns/test-utils";
 import {
   AUTHORITY_REPORT,
@@ -18,7 +19,7 @@ import { blockedRows, taskGrantRows } from "../model/task-grant-model";
 
 mock.module("@/app/session", () => ({
   loginHref,
-  useSession: () => ({ permissions: [] }),
+  useSession: () => useOptionalSession() ?? { permissions: [] },
   useSessionUpdate: () => () => {},
 }));
 

@@ -106,12 +106,10 @@ test("an existing registration client can configure a public gateway and reopen 
     });
 
     await page.goto(`${ctx.baseUrl}/cockpit/settings?area=ai`);
-    const current = page.getByTestId("settings-workspace-ai-current");
+    const current = page.getByTestId("ai-setup-primary");
     await current.waitFor();
-    expect(await current.textContent()).toContain(
-      "Other (Anthropic-compatible) · fixture-gateway-model",
-    );
-    await page.getByTestId("settings-workspace-ai-edit").click();
+    expect(await current.textContent()).toContain("Fixture Gateway Model");
+    await page.getByTestId("ai-setup-advanced-toggle").click();
     await page.getByTestId("settings-ai-role-routes").waitFor();
   } finally {
     provider.restore();

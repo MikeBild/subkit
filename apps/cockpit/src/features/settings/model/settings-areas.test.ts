@@ -159,9 +159,10 @@ describe("who sees which area", () => {
     return visibleSettingAreas({ permissions, origin, isOwner });
   };
 
-  test("the fixed list follows the click-dummy and ends with help", () => {
+  test("the fixed list puts AI right after the profile and ends with help", () => {
     expect(SETTING_AREA_IDS).toEqual([
       "profile",
+      "ai",
       "setup",
       "people",
       "notifications",
@@ -172,7 +173,6 @@ describe("who sees which area", () => {
       "vault",
       "usage",
       "workspace",
-      "ai",
       "access",
       "connections",
       "operations",

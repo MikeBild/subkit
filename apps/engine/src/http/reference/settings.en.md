@@ -23,6 +23,17 @@ Both are bootstrap-only: they come from the environment on every start, a stored
 - **Backup:** the folder is the whole object store; copy it together with the database dump.
 - **Not supported:** network drives, cloud-synced folders and disks without hard links, such as exFAT.
 
+## Set up AI in four steps
+
+Every surface sets up AI the same way: connect a provider, choose the model, set a fallback, set the monthly budget.
+
+- **Cockpit:** **Settings** › **AI & models**. The page lists your providers, one searchable list of all models their keys reach with a price per typical reply, the fallback and the monthly budget. Role assignments, price overrides and defaults for all workspaces sit under **Advanced**.
+- **CLI:** `subkit ai setup` walks through the four steps. `subkit ai models` lists every reachable model with its price per reply, `subkit ai use <model> --fallback <model>` saves the choice, `subkit ai budget set <amount|none>` sets the limit in US dollars.
+- **SubKit Desktop:** **Settings** › your server › **AI & models** opens the same Cockpit page.
+- **API:** `GET /v1/settings/ai/setup` returns providers, priced models, the selection, the budget and the next step; `PUT /v1/settings/ai/selection` saves the model and fallback.
+
+The model list comes live from each provider’s key and is cached for ten minutes. Gateways such as OpenRouter, Vercel or LiteLLM show an estimate from the price list for models SubKit knows. Providers without a model list, such as Azure deployments, accept a typed model or deployment ID. A model without a known price is not counted toward the budget; add its price under **Advanced** or on the **Usage** page. The chosen model answers chat and also drafts, background steps, reviews and summaries unless a role has its own assignment. Anthropic and OpenAI don’t let other apps such as SubKit use a Claude or ChatGPT subscription without their approval, so SubKit uses an API key billed by usage.
+
 ## Manage named AI connections
 
 `subkit ai providers` lists the available presets with their IDs, groups and server addresses. Run `subkit ai connections add --preset ollama` to save a local Ollama connection. For providers such as `--preset groq`, SubKit reads the API key from a hidden prompt or standard input. For your own server, use a preset such as `--preset other-openai --base-url https://gateway.example.test/v1 --with-key`. For local servers, `localhost` refers to the computer or container running the engine.

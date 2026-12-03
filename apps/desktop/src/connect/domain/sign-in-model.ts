@@ -1,3 +1,4 @@
+import { AI_SETUP_COCKPIT_PATH } from "@shared/ai-setup.ts";
 import type { InviteCheck } from "../../shared/invite-link.ts";
 import type {
   CheckResult,
@@ -51,6 +52,7 @@ export type Command =
   | { type: "ConnectAnotherServer" }
   | { type: "OpenSubKit" }
   | { type: "OpenServer"; profileId: string }
+  | { type: "OpenAiSettings"; profileId: string }
   | { type: "SignInToServer"; profileId: string }
   | { type: "RemoveServer"; profileId: string }
   | { type: "ActOnNotice"; action: NoticeAction }
@@ -129,7 +131,7 @@ export type Effect =
   | { kind: "checkServer"; address: string; requestId: number }
   | { kind: "login"; origin: string }
   | { kind: "cancelLogin" }
-  | { kind: "openProfile"; profileId: string }
+  | { kind: "openProfile"; profileId: string; href?: string }
   | { kind: "removeProfile"; profileId: string }
   | { kind: "showView"; view: ConnectView }
   | { kind: "updateSettings"; patch: SettingsPatch }
@@ -293,6 +295,12 @@ export function decide(state: SignInState, command: Command, context: DecideCont
         : NOTHING;
     case "OpenServer":
       return only({ kind: "openProfile", profileId: command.profileId });
+    case "OpenAiSettings":
+      return only({
+        kind: "openProfile",
+        profileId: command.profileId,
+        href: AI_SETUP_COCKPIT_PATH,
+      });
     case "SignInToServer": {
       const profile = state.main?.profiles.find((item) => item.id === command.profileId);
       if (!profile) return NOTHING;

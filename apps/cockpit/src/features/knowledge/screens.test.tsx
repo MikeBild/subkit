@@ -3,12 +3,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FilterBarLayoutContext } from "@ui/organisms/filter-bar";
 import type { ReactElement } from "react";
 import { loginHref } from "@/app/login-href";
+import { useOptionalSession } from "@/app/session-context";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
 
 let permissions: string[] = [];
 mock.module("@/app/session", () => ({
   loginHref,
-  useSession: () => ({ permissions }),
+  useSession: () => useOptionalSession() ?? { permissions },
   useSessionUpdate: () => () => {},
 }));
 

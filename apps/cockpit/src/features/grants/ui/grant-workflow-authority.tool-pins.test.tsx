@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 import { act } from "react";
 import type { Root } from "react-dom/client";
+import { useOptionalSession } from "@/app/session-context";
 import { I18nContext } from "@/lib/i18n-context";
 
 const CHILD_FLAG = "SUBKIT_GRANT_DIALOG_DOM_CHILD";
@@ -152,9 +153,10 @@ async function openedDialog(props: Record<string, unknown>): Promise<string> {
   const session = await import("@/app/session");
   mock.module("@/app/session", () => ({
     ...session,
-    useSession: () => ({
-      permissions: ["workflow:read", "workflow:run", "workflow:write", "execution:read"],
-    }),
+    useSession: () =>
+      useOptionalSession() ?? {
+        permissions: ["workflow:read", "workflow:run", "workflow:write", "execution:read"],
+      },
   }));
   const { createRoot } = await import("react-dom/client");
   const { TooltipProvider } = await import("@ui/molecules/tooltip");

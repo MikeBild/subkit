@@ -85,7 +85,7 @@ Personen, die du einlädst, geben nie einen Schlüssel ein. Sie arbeiten mit dem
 
 So änderst du später Anbieter, Modell oder Schlüssel:
 
-1. Öffne im Cockpit **Einstellungen** > **KI-Assistent**.
+1. Öffne im Cockpit **Einstellungen** > **KI & Modelle**.
 2. Wähle Anbieter und Modell oder gib einen neuen Schlüssel ein.
 3. Wähle **Speichern**. SubKit prüft den neuen Schlüssel zuerst. Lehnt der Anbieter ihn ab, bleibt der hinterlegte Schlüssel aktiv.
 
@@ -172,7 +172,7 @@ In SubKit Cloud ist die Engine-Adresse `https://subkit-cloud.mikebild.dev`.
 SubKit Cloud nutzt dieselbe Engine wie eine selbst betriebene Installation.
 Einige Einstellungen verwaltet aber der Betreiber, nicht du.
 
-- **Erste drei Nachrichten.** Wenn der Cloud-Testzugang verfügbar ist, erhält dein erster eigener Arbeitsbereich innerhalb von sieben Tagen bis zu drei beantwortete Chatnachrichten. Im Chat siehst du, wie viele noch übrig sind. Danach verbindest du deinen eigenen KI-Anbieter unter **Einstellungen** > **KI-Assistent**.
+- **Erste drei Nachrichten.** Wenn der Cloud-Testzugang verfügbar ist, erhält dein erster eigener Arbeitsbereich innerhalb von sieben Tagen bis zu drei beantwortete Chatnachrichten. Im Chat siehst du, wie viele noch übrig sind. Danach verbindest du deinen eigenen KI-Anbieter unter **Einstellungen** > **KI & Modelle**.
 - **Eigener KI-Zugang.** Dein eigener Anbieter gilt für deinen Arbeitsbereich und alle weiteren Chatnachrichten sowie KI-Schritte. Der Betreiber legt die weiteren Limits fest.
 - **Die eingebaute Websuche läuft über deinen Schlüssel.** Mit einem Anthropic-Modell kann der Assistent die eingebaute Websuche des Modells nutzen.
   Anthropic rechnet jede Suche mit dir ab. Der Betreiber kann das für alle Arbeitsbereiche abschalten.
@@ -197,7 +197,7 @@ Erreichst du eines, zeigt SubKit eine Meldung. Die meisten dieser Meldungen ersc
 | "The monthly request allowance is exhausted." | Das Anfragekontingent des Monats ist aufgebraucht. Warte auf den nächsten Monat oder wende dich an den Betreiber. |
 | "The workspace storage allowance for files and saved content is exhausted. Retained content remains charged until physical cleanup succeeds." | Der Speicher ist voll. Lösche Dateien und gespeicherte Inhalte, die du nicht mehr brauchst, oder wende dich an den Betreiber. |
 | "The workspace resource limit is exhausted. Ask the engine operator to review retained resources." | Zu viele Ressourcen. Lösche Workflows oder Connectors, die du nicht mehr brauchst, oder wende dich an den Betreiber. |
-| "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet. Trag unter Einstellungen → KI-Assistent deinen Anbieter und deinen API-Schlüssel ein." (im Chat) | Die drei ersten Nachrichten sind verbraucht oder der Testzeitraum ist vorbei. Hinterlege Anbieter und Schlüssel unter **Einstellungen** > **KI-Assistent**. |
+| "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet. Verbinde unter Einstellungen → KI & Modelle einen Anbieter." (im Chat) | Die drei ersten Nachrichten sind verbraucht oder der Testzeitraum ist vorbei. Hinterlege Anbieter und Schlüssel unter **Einstellungen** > **KI & Modelle**. |
 
 ### Wenn etwas nicht klappt
 

@@ -28,7 +28,7 @@ export interface ShellIpcHost {
   checkServer(address: unknown): Promise<CheckResult>;
   signIn(address: unknown): Promise<CheckResult>;
   cancelLogin(): unknown;
-  openProfile(id: string): void;
+  openProfile(id: string, href?: string): void;
   removeServer(id: string): Promise<void>;
   showView(view: ConnectView): void;
   checkPermissions(): Promise<void>;
@@ -98,8 +98,9 @@ export function registerShellIpc(host: ShellIpcHost): void {
   handle(CONNECT_CHANNELS.checkServer, (address) => host.checkServer(address));
   handle(CONNECT_CHANNELS.login, (address) => host.signIn(address));
   handle(CONNECT_CHANNELS.cancelLogin, () => host.cancelLogin());
-  handle(CONNECT_CHANNELS.openProfile, (id) => {
-    if (typeof id === "string") host.openProfile(id);
+  handle(CONNECT_CHANNELS.openProfile, (id, href) => {
+    if (typeof id !== "string") return;
+    host.openProfile(id, typeof href === "string" && /^\/[^/\\]/.test(href) ? href : undefined);
   });
   handle(CONNECT_CHANNELS.removeProfile, async (id) => {
     if (typeof id === "string") await host.removeServer(id);
