@@ -369,27 +369,27 @@ export const TOOL_POLICIES: Readonly<Record<string, ToolPolicyDefinition>> = {
   },
   delete_workflow: {
     defaultMode: "confirm_before_execution",
-    buildPendingOutput: (input) => pickFields(input, ["workflow_id", "slug"]),
+    buildPendingOutput: (input) => pickFields(input, ["id", "slug"]),
   },
   delete_connector: {
     defaultMode: "confirm_before_execution",
-    buildPendingOutput: (input) => pickFields(input, ["connector_id", "slug"]),
+    buildPendingOutput: (input) => pickFields(input, ["id"]),
   },
   delete_knowledge_source: {
     defaultMode: "confirm_before_execution",
-    buildPendingOutput: (input) => pickFields(input, ["knowledge_source_id"]),
+    buildPendingOutput: (input) => pickFields(input, ["id"]),
   },
   delete_subscription: {
     defaultMode: "confirm_before_execution",
-    buildPendingOutput: (input) => pickFields(input, ["subscription_id"]),
+    buildPendingOutput: (input) => pickFields(input, ["id"]),
   },
   revoke_api_key: {
     defaultMode: "confirm_before_execution",
-    buildPendingOutput: (input) => pickFields(input, ["api_key_id", "prefix"]),
+    buildPendingOutput: (input) => pickFields(input, ["id"]),
   },
   revoke_portal_token: {
     defaultMode: "confirm_before_execution",
-    buildPendingOutput: (input) => pickFields(input, ["portal_token_id", "prefix"]),
+    buildPendingOutput: (input) => pickFields(input, ["id"]),
   },
   update_tenant_branding: {
     defaultMode: "confirm_before_execution",

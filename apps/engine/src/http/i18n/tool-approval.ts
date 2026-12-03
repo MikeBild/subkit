@@ -22,6 +22,30 @@ const en = {
   proposedLifecycle: "New status",
   cleared: "Cleared",
   unknownEffect: "What this action reaches is not shown in advance.",
+  titleForTool: "Allow {tool} once?",
+  titleForToolTarget: "Allow {tool} on {target} once?",
+  action: "Action",
+  inputs: "Inputs",
+  inputsOmitted: "Not shown: {count} more inputs, such as paths, message text or credentials.",
+  workspaceWide: "Whole workspace (not tied to dev or prod)",
+  connectorTarget: "Connector",
+  reasonAlwaysAsks:
+    "Deleting, revoking and accepting proposals always asks. You cannot switch this off, not even with “Allow without asking” under request approvals.",
+  reasonWriteGate:
+    "This action changes data in SubKit itself. “Request and device approvals” only covers requests to external systems and device actions, not changes to SubKit.",
+  reasonExternalDefault:
+    "No “Allow without asking” rule covers this request. Rules only apply to connectors created after the rules were saved, or to existing connectors you applied them to.",
+  reasonAskFirst:
+    "“Always ask first” is on for you. It applies to every write, even when the workspace allows requests without asking.",
+  reasonWorkspaceRule: "A rule under “Request and device approvals” asks before this request.",
+  reasonInput:
+    "The inputs need a decision, for example a write, a connector’s full response or passing run data on.",
+  reasonCredential: "The inputs contain credentials. This always asks.",
+  reasonOverride: "This conversation is set to ask before this tool runs.",
+  reasonHeldWrites:
+    "The prepared run held back its writes. They are only sent after your decision.",
+  openWorkspaceApprovals: "Open request approvals",
+  openAskFirst: "Open “Always ask first”",
   contextNote:
     "This tool call is waiting for a human decision. Preparation may already have run; allowing it is not evidence of execution or success.",
   summary: "Binding",
@@ -129,6 +153,32 @@ const de: typeof en = {
   proposedLifecycle: "Neuer Status",
   cleared: "Geleert",
   unknownEffect: "Was diese Aktion erreicht, ist vorab nicht sichtbar.",
+  titleForTool: "„{tool}“ einmal erlauben?",
+  titleForToolTarget: "„{tool}“ für {target} einmal erlauben?",
+  action: "Aktion",
+  inputs: "Eingaben",
+  inputsOmitted:
+    "Nicht angezeigt: {count} weitere Eingaben, etwa Pfade, Nachrichtentext oder Zugangsdaten.",
+  workspaceWide: "Ganzer Arbeitsbereich (nicht an dev oder prod gebunden)",
+  connectorTarget: "Connector",
+  reasonAlwaysAsks:
+    "Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer. Das lässt sich nicht abschalten, auch nicht mit „Ohne Rückfrage“ unter den Freigaben für Anfragen.",
+  reasonWriteGate:
+    "Diese Aktion ändert Daten in SubKit selbst. „Freigaben für Anfragen und Geräteaktionen“ gilt nur für Anfragen an externe Systeme und für Geräteaktionen, nicht für Änderungen an SubKit.",
+  reasonExternalDefault:
+    "Für diese Anfrage gilt keine Regel „Ohne Rückfrage“. Regeln gelten nur für Connectors, die nach dem Speichern der Regeln angelegt wurden, oder für bestehende Connectors, auf die du sie angewendet hast.",
+  reasonAskFirst:
+    "Bei dir ist „Immer vorher fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
+  reasonWorkspaceRule:
+    "Eine Regel unter „Freigaben für Anfragen und Geräteaktionen“ verlangt für diese Anfrage eine Rückfrage.",
+  reasonInput:
+    "Die Eingaben verlangen eine Entscheidung, etwa ein Schreibzugriff, die vollständige Antwort eines Connectors oder die Weitergabe von Lauf-Daten.",
+  reasonCredential: "Die Eingaben enthalten Zugangsdaten. Das fragt immer.",
+  reasonOverride: "In dieser Unterhaltung ist festgelegt, dass dieses Tool vorher fragt.",
+  reasonHeldWrites:
+    "Der vorbereitete Lauf hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
+  openWorkspaceApprovals: "Freigaben für Anfragen öffnen",
+  openAskFirst: "„Immer vorher fragen“ öffnen",
   contextNote:
     "Dieser Werkzeug-Aufruf wartet auf eine menschliche Entscheidung. Vorbereitende Schritte können bereits gelaufen sein; die Erlaubnis bestätigt weder den Lauf noch seinen Erfolg.",
   summary: "Bindung",

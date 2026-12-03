@@ -11,6 +11,7 @@ import { authorizationContextFromPrincipal } from "../execution/authorization-co
 import { callerFromPrincipal } from "../execution/caller-context.ts";
 import { logger } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
+import { captureApprovalAction } from "./approval-action.ts";
 import { approvalOwnerFilter } from "./approval-owner.ts";
 import {
   type ApprovalPreview,
@@ -144,6 +145,7 @@ interface RequestApprovalInput {
   readonly execution_mode: ApprovalExecutionMode | null;
   readonly args: Record<string, unknown>;
   readonly preview?: { readonly would_write?: unknown } | undefined;
+  readonly always_asks?: boolean;
 }
 
 interface RequestedApproval {
@@ -170,18 +172,22 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     ? await captureDirectConnectorBinding({ db, tenant_id: principal.tenant_id, tool, args })
     : null;
   const subject = await captureApprovalSubject({ db, tenant_id: principal.tenant_id, tool, args });
-  const preview: ApprovalPreview | null =
-    prepared || direct || subject
-      ? {
-          would_write: visiblePreview?.would_write ?? (direct ? [direct.review] : []),
-          ...(prepared ? { prepared_workflow: prepared } : {}),
-          ...(direct ? { direct_connector: direct } : {}),
-          ...(subject ? { subject } : {}),
-        }
-      : visiblePreview;
-  const encPreview = preview
-    ? encryptApprovalPreview(principal.tenant_id, approval_id, preview)
-    : null;
+  const action = await captureApprovalAction({
+    db,
+    tenant_id: principal.tenant_id,
+    tool,
+    args,
+    reason,
+    always_asks: input.always_asks === true,
+  });
+  const preview: ApprovalPreview = {
+    would_write: visiblePreview?.would_write ?? (direct ? [direct.review] : []),
+    ...(prepared ? { prepared_workflow: prepared } : {}),
+    ...(direct ? { direct_connector: direct } : {}),
+    ...(subject ? { subject } : {}),
+    action,
+  };
+  const encPreview = encryptApprovalPreview(principal.tenant_id, approval_id, preview);
 
   return await withTenantScope(db, principal.tenant_id, async (tx) => {
     await tx.insert(toolApprovals).values({
@@ -197,7 +203,7 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
       args_iv: enc.iv,
       args_auth_tag: enc.auth_tag,
       args_hash,
-      ...(encPreview ?? {}),
+      ...encPreview,
       expires_at: sql`now() + make_interval(secs => ${APPROVAL_TTL_MS / 1000})`,
     });
 
@@ -234,7 +240,8 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
           resolver_reason: reason,
           args_hash,
           portal_link_issued: minted.ok,
-          preview_write_count: preview?.would_write.length ?? 0,
+          preview_write_count: preview.would_write.length,
+          always_asks: action.always_asks,
           ...(prepared
             ? {
                 prepared_execution_id: prepared.execution_id,

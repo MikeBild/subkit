@@ -26,6 +26,7 @@ import {
 } from "../tools/approval.ts";
 import { type PolicyDecideInput, type PolicyDecision, policyDecide } from "../tools/policy.ts";
 import type { ConfirmReason, ToolCategory, ToolModeRule, ToolPolicyMode } from "../tools/types.ts";
+import { DANGEROUS_TOOLS_SET } from "./dangerous-tools.ts";
 import type { ConversationSurface } from "./lifecycle-view.ts";
 import { namedConnectionChecked, writesModelChecked } from "./model-trust.ts";
 import type { ToolEffect, ToolPrecheck, ToolResult } from "./tools/index.ts";
@@ -555,6 +556,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       reason: decision.rule,
       execution_mode: input.execution_mode,
       args: input.args,
+      always_asks: DANGEROUS_TOOLS_SET.has(input.approval_tool),
     });
     return emitted({
       kind: "needs_confirm",

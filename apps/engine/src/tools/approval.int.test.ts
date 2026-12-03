@@ -332,6 +332,23 @@ describe("approval.ts — declineApproval is terminal", () => {
         current_slug: "invoice-sync",
         changes: [{ field: "name", to: "Invoice sync (legacy)" }],
       },
+      action: {
+        reason: "held_writes",
+        always_asks: false,
+        environment_bound: false,
+        target: {
+          kind: "workflow",
+          id: workflow.id,
+          name: "Invoice sync",
+          slug: "invoice-sync",
+          environment: null,
+        },
+        inputs: [
+          { key: "id", value: workflow.id },
+          { key: "name", value: "Invoice sync (legacy)" },
+        ],
+        omitted_inputs: 0,
+      },
     });
   });
 

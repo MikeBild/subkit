@@ -161,3 +161,45 @@ test("approval policy change exposes its recorded source", () => {
   const other = projectAuditEntry({ ...entry, metadata: { source: "policy" } });
   expect((other.metadata as Record<string, unknown>).source).toBeUndefined();
 });
+
+test("approval requests and decisions show which tool asked and why, never the arguments", () => {
+  const approvalEntry = (
+    action: AuditEntry["action"],
+    metadata: Record<string, unknown>,
+  ): AuditEntry => ({
+    ...entry,
+    action,
+    resource_type: "mcp_tool_call",
+    before: null,
+    after: null,
+    reason: null,
+    metadata,
+  });
+  const requested = projectAuditEntry(
+    approvalEntry("approval.requested", {
+      request_source: "mcp",
+      tool: "delete_connector",
+      resolver_reason: "write_gate",
+      policy_mode: "confirm_before_execution",
+      portal_link_issued: true,
+      preview_write_count: 0,
+      always_asks: true,
+      args_hash: "a".repeat(64),
+    }),
+  );
+  expect(requested.details).toEqual({
+    tool: "delete_connector",
+    resolver_reason: "write_gate",
+    portal_link_issued: true,
+    preview_write_count: 0,
+    always_asks: true,
+  });
+  const granted = projectAuditEntry(
+    approvalEntry("approval.granted", {
+      tool: "delete_connector",
+      decided_via: "portal",
+      decided_by_user_id: "x",
+    }),
+  );
+  expect(granted.details).toEqual({ tool: "delete_connector", decided_via: "portal" });
+});

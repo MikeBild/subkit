@@ -146,6 +146,28 @@ describe("runConfirmGate — one decision, one side-effect sequence", () => {
     expect(result.record.surface).toBe("mcp");
   });
 
+  test("an MCP-direct delete records that it always asks, an ordinary write does not", async () => {
+    for (const [tool, always] of [
+      ["delete_connector", true],
+      ["imaginary_tenant_write_tool", false],
+    ] as const) {
+      const { db, capture } = makeStubDb();
+      await runConfirmGate(
+        gateInput(db, {
+          tool,
+          approval_tool: tool,
+          surface: "mcp",
+          via: "mcp",
+          record_surface: "mcp",
+          conversation_id: null,
+        }),
+      );
+      expect(
+        capture.inserts.find((row) => row.action === AuditAction.APPROVAL_REQUESTED)?.metadata,
+      ).toMatchObject({ tool, always_asks: always });
+    }
+  });
+
   test("without a principal the pause is recorded but no approval can be minted", async () => {
     const { db, capture } = makeStubDb();
     const result = await runConfirmGate(gateInput(db, { principal: null }));

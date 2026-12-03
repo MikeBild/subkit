@@ -18,6 +18,26 @@ Du weißt dann auch genau, unter welchen Bedingungen etwas ohne Frage läuft und
 
 Speichere die Änderung. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst. Wer persönlich ausdrücklich **Vor dem Schreiben fragen** aktiviert, erhält weiterhin eine Rückfrage.
 
+Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Tools externer MCP-Server, Schritte in Workflows und Aufgaben) und für Desktop-Aktionen. Drei Dinge bleiben außen vor:
+
+- **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.
+- **„Immer vorher fragen“.** Ist diese persönliche Regel eingeschaltet, fragt jeder Schreibzugriff, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt.
+- **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern oder eine Version wiederherstellen ist aus einem KI-Client über MCP keine Anfrage an ein externes System und fragt deshalb. Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer und lassen sich nicht abschalten.
+
+### Der Freigabe-Link aus einem KI-Client
+
+Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Entscheidung braucht, gibt SubKit einen Link auf `/v1/tool-approvals/decide` zurück. Die Seite nennt das Tool im Titel, zum Beispiel `„delete_connector“ für GitHub QA (github-qa) einmal erlauben?`, und zeigt:
+
+| Feld | Bedeutung |
+| --- | --- |
+| **Aktion** | Das Tool, das der Client aufrufen möchte. |
+| **Connector** oder **Workflow** | Das Ziel mit Name und Slug. |
+| **Umgebung** | `dev` oder `prod` des Ziels, oder „Ganzer Arbeitsbereich“, wenn die Aktion an keine Umgebung gebunden ist. |
+| **Eingaben** | Bis zu acht kennzeichnende Eingaben: IDs, Slugs, Name, Umgebung, Version und Methode. Alles andere, etwa Pfade, SQL, Nachrichtentext und Zugangsdaten, wird nur gezählt. |
+| **Warum eine Entscheidung nötig ist** | Der Grund, mit einem Link auf die Einstellung, die ihn steuert, oder dem Hinweis, dass diese Aktion immer fragt. |
+
+**Einmal erlauben** erlaubt genau diesen einen Aufruf. Danach ruft der Client `confirm_tool_call` auf, um ihn auszuführen. Der Audit-Trail hält `approval.requested` mit Tool, Grund und der Angabe fest, ob die Aktion immer fragt.
+
 ### So entscheidet SubKit
 
 Für den Chat gelten außerdem dein Auftrag und deine persönlichen Regeln.

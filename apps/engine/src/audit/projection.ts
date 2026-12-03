@@ -71,6 +71,17 @@ const DETAIL_FIELDS: Record<string, readonly string[]> = {
     "hold_writes",
   ],
   "workspace.approval_policy_changed": ["source", "eligible_approvers"],
+  "approval.requested": [
+    "tool",
+    "resolver_reason",
+    "execution_mode",
+    "portal_link_issued",
+    "preview_write_count",
+    "always_asks",
+  ],
+  "approval.granted": ["tool", "decided_via"],
+  "approval.declined": ["tool", "decided_via"],
+  "approval.approved": ["tool"],
 };
 const APPROVAL_POLICY_SOURCES = new Set(["policy", "setup", "approver_joined"]);
 const approvalPolicySource = (entry: AuditEntry): string | null =>
