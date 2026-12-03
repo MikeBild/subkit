@@ -27,7 +27,7 @@ describe("GET /docker-compose.yml", () => {
 
   test("pins the engine image rather than floating on latest", () => {
     expect(COMPOSE_YAML).toMatch(
-      /image:\s*\$\{SUBKIT_IMAGE:-mikebild\/subkit:\$\{SUBKIT_IMAGE_TAG:-\d+\.\d+\.\d+\}\}/,
+      /image:\s*\$\{SUBKIT_IMAGE:-ghcr\.io\/mikebild\/subkit:\$\{SUBKIT_IMAGE_TAG:-\d+\.\d+\.\d+\}\}/,
     );
   });
 

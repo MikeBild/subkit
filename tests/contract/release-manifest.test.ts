@@ -22,7 +22,7 @@ function stepIndex(name: string): number {
 }
 
 describe("release manifest workflow", () => {
-  test("a tag publishes the image to Docker Hub and nothing else deploys it", () => {
+  test("a tag publishes the image to GHCR only and nothing else deploys it", () => {
     expect(WORKFLOW).not.toContain("subkit-deploy");
     expect(WORKFLOW).not.toContain("SUBKIT_DEPLOY_DISPATCH_TOKEN");
     expect(WORKFLOW.match(/\/dispatches/g)).toHaveLength(1);
@@ -31,15 +31,13 @@ describe("release manifest workflow", () => {
     const latest = stepIndex("Push latest image aliases after release verification");
     const immutableRun = steps[immutable]?.run ?? "";
     const latestRun = steps[latest]?.run ?? "";
-    for (const registry of ["docker.io/mikebild/subkit", "ghcr.io/mikebild/subkit"]) {
-      expect(immutableRun).toContain(registry);
-      expect(latestRun).toContain(registry);
-    }
-    expect(immutableRun).toContain('docker tag subkit:release "$image:$VERSION"');
-    expect(immutableRun).toContain('docker push "$image:$VERSION"');
-    expect(immutableRun).not.toContain('"$image:latest"');
-    expect(latestRun).toContain('docker tag subkit:release "$image:latest"');
-    expect(latestRun).toContain('docker push "$image:latest"');
+    expect(WORKFLOW).not.toContain("docker.io/mikebild/subkit");
+    expect(WORKFLOW).not.toContain("DOCKERHUB_");
+    expect(immutableRun).toContain('docker tag subkit:release "ghcr.io/mikebild/subkit:$VERSION"');
+    expect(immutableRun).toContain('docker push "ghcr.io/mikebild/subkit:$VERSION"');
+    expect(immutableRun).not.toContain('"ghcr.io/mikebild/subkit:latest"');
+    expect(latestRun).toContain('docker tag subkit:release "ghcr.io/mikebild/subkit:latest"');
+    expect(latestRun).toContain('docker push "ghcr.io/mikebild/subkit:latest"');
   });
 
   test("asks the website to rebuild its docs only once SubKit Cloud serves the release", () => {
@@ -130,7 +128,7 @@ describe("release manifest workflow", () => {
     expect(steps[publish]?.run ?? "").toContain(
       'gh release edit "$TAG" --draft=false --latest=false',
     );
-    expect(steps[latest]?.run ?? "").toContain('"$image:latest"');
+    expect(steps[latest]?.run ?? "").toContain('"ghcr.io/mikebild/subkit:latest"');
   });
 });
 

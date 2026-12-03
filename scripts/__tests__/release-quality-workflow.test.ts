@@ -69,8 +69,8 @@ test("release makes version images immutable first and exposes latest only after
   expect(draft).toBeLessThan(downloadAndVerify);
   expect(downloadAndVerify).toBeLessThan(publish);
   expect(publish).toBeLessThan(latest);
-  expect(workflow.slice(immutablePush, draft)).toContain('"$image:$VERSION"');
-  expect(workflow.slice(immutablePush, draft)).not.toContain('"$image:latest"');
+  expect(workflow.slice(immutablePush, draft)).toContain('"ghcr.io/mikebild/subkit:$VERSION"');
+  expect(workflow.slice(immutablePush, draft)).not.toContain('"ghcr.io/mikebild/subkit:latest"');
   expect(workflow.slice(draft, downloadAndVerify)).toContain("--draft --title");
   expect(workflow.slice(downloadAndVerify, publish)).toContain(
     "sha256sum --strict --check SHA256SUMS",
@@ -79,12 +79,12 @@ test("release makes version images immutable first and exposes latest only after
     "release-quality-evidence.ts verify",
   );
   expect(workflow.slice(publish, latest)).toContain("--draft=false");
-  expect(workflow.slice(latest)).toContain('"$image:latest"');
+  expect(workflow.slice(latest)).toContain('"ghcr.io/mikebild/subkit:latest"');
 });
 
-test("release recovery reuses only a verified immutable Docker Hub image", () => {
+test("release recovery reuses only a verified immutable GHCR image", () => {
   expect(workflow).toContain("recovery_image_digest:");
-  const restore = position("- name: Restore verified Docker Hub image");
+  const restore = position("- name: Restore verified GHCR image");
   const build = position("- name: Build image");
   const immutable = position("- name: Push immutable version images");
   expect(restore).toBeLessThan(build);
@@ -96,10 +96,9 @@ test("release recovery reuses only a verified immutable Docker Hub image", () =>
   expect(recovery).toContain("org.opencontainers.image.source");
   expect(recovery).toContain("org.opencontainers.image.version");
   const push = workflow.slice(immutable, position("- name: Create GitHub release draft"));
-  expect(push).toContain("Docker Hub version tag changed during recovery");
-  expect(push).toContain("existing GHCR version tag differs from recovery digest");
-  expect(push).toContain("GHCR version tag is absent; recovery never writes version tags");
-  expect(push).not.toContain('docker push "ghcr.io/mikebild/subkit:$VERSION"');
+  expect(push).toContain("GHCR version tag changed during recovery");
+  const recoveryBranch = push.slice(0, push.indexOf("else"));
+  expect(recoveryBranch).not.toContain("docker push");
   expect(workflow).toMatch(
     /git show "\$\{RELEASE_COMMIT\}:docker\/docker-compose\.hostinger\.yml"/,
   );
@@ -115,5 +114,5 @@ test("the shell failure boundary leaves public release publication and latest al
   expect(verificationStep).toContain("set -euo pipefail");
   expect(publish).toBeGreaterThan(verify);
   expect(latest).toBeGreaterThan(publish);
-  expect(workflow.slice(verify, latest)).not.toContain('"$image:latest"');
+  expect(workflow.slice(verify, latest)).not.toContain('"ghcr.io/mikebild/subkit:latest"');
 });
