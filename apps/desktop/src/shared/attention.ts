@@ -2,7 +2,7 @@ import type { components } from "@cli-core/engine-api/openapi";
 import { attentionEntries } from "@shared/attention-entries.ts";
 import { type Locale, t } from "./i18n.ts";
 
-export { attentionEntries } from "@shared/attention-entries.ts";
+export { attentionEntries, needsYouCount } from "@shared/attention-entries.ts";
 
 type ApiAttentionItem = components["schemas"]["AttentionItem"];
 type ApiAttentionAction = components["schemas"]["AttentionAction"];

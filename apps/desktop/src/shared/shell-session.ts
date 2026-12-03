@@ -76,6 +76,10 @@ export function feedStopped(session: ShellSession): ShellSession {
   };
 }
 
+export function feedHalted(session: ShellSession): ShellSession {
+  return { ...session, count: 0, approval: null };
+}
+
 export function feedStarted(session: ShellSession): ShellSession {
   return { ...session, tooOld: null, connection: "connecting" };
 }

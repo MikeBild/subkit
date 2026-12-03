@@ -68,7 +68,9 @@ export class UpdateFlow {
 
   private onState(state: UpdateState): void {
     const version = updateNotice(this.last, state);
+    const installAborted = this.last.phase === "installing" && state.phase !== "installing";
     this.last = state;
+    if (installAborted) this.host.cancelQuit();
     if (version) this.host.announce(updateNotification(version, this.host.locale()));
     this.host.render();
     if (state.phase !== "ready" || this.offered === state.version) return;

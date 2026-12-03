@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { needVisual } from "@/features/operations/model/operations";
 import { type TranslationKey, translate } from "@/lib/i18n";
-import { type Attention, type AttentionItem, attentionBadge } from "./attention-projection";
+import {
+  type Attention,
+  type AttentionItem,
+  attentionBadge,
+  needsYouList,
+  overviewView,
+} from "./attention-projection";
 import {
   attentionReason,
   attentionRow,
@@ -86,6 +92,23 @@ describe("the requester's own waiting item", () => {
   test("does not count as something that needs you", () => {
     expect(attentionBadge(attention([waiting()]))).toBeNull();
     expect(attentionBadge(attention([pair()]))?.count).toBe(1);
+  });
+
+  test("the overview summary counts exactly what the sidebar badge counts", () => {
+    const other = pair({ id: "pair:other", subject: { kind: "workflow", id: "other", name: "B" } });
+    const data = {
+      ...attention([
+        waiting(),
+        other,
+        item({ id: "connector:c", subject: { kind: "connector", id: "c", name: "SoFaKit" } }),
+      ]),
+      sources: { conversations: "answered" },
+    } as unknown as Attention;
+    const view = overviewView(data);
+    const listed = view.kind === "items" ? view.items : [];
+    expect(listed).toHaveLength(3);
+    expect(needsYouList(listed).length).toBe(attentionBadge(data)?.count ?? 0);
+    expect(attentionBadge(data)?.count).toBe(2);
   });
 
   test("the chat finds it for its workflow and names who it waits for", () => {

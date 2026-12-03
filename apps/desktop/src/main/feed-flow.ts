@@ -1,5 +1,10 @@
 import { app } from "electron";
-import { type AttentionItem, toNotifications, vaultApproval } from "../shared/attention.ts";
+import {
+  type AttentionItem,
+  needsYouCount,
+  toNotifications,
+  vaultApproval,
+} from "../shared/attention.ts";
 import { signInFinished } from "../shared/browser-sheet-model.ts";
 import { loginCallback } from "../shared/channel.ts";
 import {
@@ -136,7 +141,7 @@ export class FeedFlow {
   ): void {
     const { core } = this;
     if (core.store.data.activeProfileId !== profileId) return;
-    core.state = model.needsYou(core.state, items.length, vaultApproval(items));
+    core.state = model.needsYou(core.state, needsYouCount(items), vaultApproval(items));
     const notifications = notificationsOn(core.store.data.settings)
       ? toNotifications(notify, core.locale(), summary)
       : [];

@@ -72,6 +72,7 @@ import {
   attentionSentence,
   attentionTarget,
   entryActions,
+  needsYouList,
   opensReviewSheet,
   overviewView,
   type ReviewAccess,
@@ -549,11 +550,13 @@ export function OverviewPage() {
   const reviewed = review ? (data?.items.find((item) => item.id === review) ?? null) : null;
   const canHistory = session.permissions.includes("audit:read");
   const canRuns = session.permissions.includes("execution:read");
-  const count = items.length;
+  const count = needsYouList(items).length;
   const summary =
     attention.query.isPending || attention.query.isError || unread.length > 0
       ? null
-      : t(count === 1 ? "overview.count.one" : "overview.count.other", { count });
+      : count === 0 && items.length > 0
+        ? t("overview.count.none")
+        : t(count === 1 ? "overview.count.one" : "overview.count.other", { count });
 
   return (
     <Page

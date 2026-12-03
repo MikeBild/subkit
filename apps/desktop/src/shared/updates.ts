@@ -20,6 +20,7 @@ export type UpdateEvent =
   | { type: "progress"; percent: number }
   | { type: "downloaded"; version: string }
   | { type: "install" }
+  | { type: "install-failed" }
   | { type: "error"; message: string };
 
 export function initialUpdateState(enabled: boolean): UpdateState {
@@ -96,7 +97,9 @@ function downloading(state: UpdateState): boolean {
 }
 
 export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateState {
-  if (state.phase === "disabled" || state.phase === "installing") return state;
+  if (state.phase === "installing")
+    return event.type === "install-failed" ? { phase: "ready", version: state.version } : state;
+  if (state.phase === "disabled") return state;
   if (state.phase === "ready")
     return event.type === "install"
       ? { phase: "installing", version: state.version }
@@ -117,6 +120,7 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
     case "downloaded":
       return { phase: "ready", version: event.version };
     case "install":
+    case "install-failed":
       return state;
     case "error":
       return { phase: "failed", reason: updateFailure(state, event.message) };

@@ -340,6 +340,23 @@ test("pure projection is deterministic and never mutates frozen patch facts", ()
   );
 });
 
+test("headline counts the same needs-you entries as the cockpit badge and the desktop tray", () => {
+  const items = [
+    item(),
+    item({ id: "item#repair" }),
+    item({
+      id: "pair:1",
+      class: "decide",
+      kind: "pair_approval_waiting",
+      subject: { kind: "workflow", id: "other", name: "Other" },
+    }),
+  ];
+  expect(attentionHeadline(attention(items))).toBe("Needs attention: 1 item (1 failing).");
+  expect(attentionHeadline(attention([items[2] as AttentionItem]))).toBe(
+    "All clear — nothing needs your attention.",
+  );
+});
+
 test("single failing item headline and count variants remain readable without unread sources", () => {
   expect(attentionHeadline(attention([item()]))).toBe("Needs attention: 1 item (1 failing).");
   expect(

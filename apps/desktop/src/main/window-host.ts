@@ -25,7 +25,8 @@ export class WindowHost {
   constructor(private readonly options: WindowHostOptions) {}
 
   connect(): BrowserWindow | null {
-    return this.connectWindow;
+    const window = this.connectWindow;
+    return window && !window.isDestroyed() ? window : null;
   }
 
   cockpitWindow(): BrowserWindow | null {
@@ -77,7 +78,7 @@ export class WindowHost {
     if (this.cockpit) {
       if (href) void this.cockpit.window.loadURL(target).catch(() => {});
       reveal(this.cockpit.window);
-      this.connectWindow?.hide();
+      this.hideConnect();
       return false;
     }
     const window = createCockpitWindow(profile, (url) => {
@@ -89,7 +90,7 @@ export class WindowHost {
     this.cockpit = { window, profileId: profile.id };
     this.watchCockpit(window, profile.id);
     void window.loadURL(target).catch(() => {});
-    this.connectWindow?.hide();
+    this.hideConnect();
     return true;
   }
 
@@ -122,6 +123,11 @@ export class WindowHost {
     if (pending) return pending;
     const window = this.cockpit?.window;
     return window ? captureWindow(window) : null;
+  }
+
+  private hideConnect(): void {
+    const window = this.connectWindow;
+    if (window && !window.isDestroyed()) window.hide();
   }
 
   private keepAlive(window: BrowserWindow): void {

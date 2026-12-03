@@ -1,5 +1,8 @@
 import type { components } from "@cli-core/engine-api/openapi";
-import { attentionEntries as projectAttentionEntries } from "@shared/attention-entries.ts";
+import {
+  needsYouEntries,
+  attentionEntries as projectAttentionEntries,
+} from "@shared/attention-entries.ts";
 
 import type { Attention, AttentionItem } from "../api/attention-contract";
 
@@ -51,6 +54,12 @@ export function attentionEntries(
 ): AttentionItem[] {
   return projectAttentionEntries(items.filter((item) => !isHidden(item, hidden)));
 }
+export function needsYouList(
+  items: readonly AttentionItem[],
+  hidden: HiddenEntries = NO_HIDDEN,
+): AttentionItem[] {
+  return needsYouEntries(items.filter((item) => !isHidden(item, hidden)));
+}
 export function failedSources(attention: Attention): AttentionSource[] {
   return (Object.keys(attention.sources) as AttentionSource[]).filter(
     (source) => attention.sources[source] === "failed",
@@ -86,9 +95,7 @@ export function attentionBadge(
   hidden: HiddenEntries = NO_HIDDEN,
 ): { count: number; stopped: boolean } | null {
   if (!attention) return null;
-  const items = attentionEntries(attention.items, hidden).filter(
-    (item) => item.kind !== "pair_approval_waiting",
-  );
+  const items = needsYouList(attention.items, hidden);
   return items.length
     ? { count: items.length, stopped: items.some((item) => item.class === "stopped") }
     : null;
