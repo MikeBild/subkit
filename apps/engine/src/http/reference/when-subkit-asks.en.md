@@ -18,6 +18,26 @@ As an administrator, open **Settings → Workspace → Request and device approv
 
 Save the change. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings. People who explicitly choose to be asked before writing still receive a prompt.
 
+These rules only cover requests to external systems (connector calls, external MCP tools, workflow and task steps) and desktop actions. Three things stay outside them:
+
+- **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
+- **“Always ask first”.** If this personal rule is on, every write asks, even when the workspace allows it without asking.
+- **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
+
+### The approval link from an AI client
+
+When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a decision, SubKit returns a link to `/v1/tool-approvals/decide`. The page names the tool in its title, for example `Allow delete_connector on GitHub QA (github-qa) once?`, and shows:
+
+| Field | Meaning |
+| --- | --- |
+| **Action** | The tool the client wants to call. |
+| **Connector** or **Workflow** | The target, with its name and slug. |
+| **Environment** | `dev` or `prod` of the target, or “Whole workspace” when the action is not tied to an environment. |
+| **Inputs** | Up to eight identifying inputs: IDs, slugs, name, environment, version, and method. Everything else, such as paths, SQL, message text, and credentials, is only counted. |
+| **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this action always asks. |
+
+**Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason, and whether the action always asks.
+
 ### How SubKit decides
 
 In chat, your request and personal rules also apply.

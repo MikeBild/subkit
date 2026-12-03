@@ -7,7 +7,7 @@ export const shellEn = {
   "workspace.approvals.allow": "Allow without asking",
   "workspace.approvals.title": "Request and device approvals",
   "workspace.approvals.help":
-    "These rules apply to new resources in this workspace. People who choose to be asked before writes still receive a prompt.",
+    "These rules cover requests to external systems and device actions. They apply to resources created after you save them; apply them to existing connectors, workflows and tasks below. People who turned on “Always ask first” are still asked before writes. Changes to SubKit itself are not covered, and deleting, revoking and accepting proposals always ask.",
   "workspace.approvals.search": "Search actions",
   "workspace.approvals.searchPlaceholder": "Search connectors or actions",
   "workspace.approvals.workspace": "Workspace default",
@@ -269,7 +269,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.allow": "Ohne Rückfrage",
   "workspace.approvals.title": "Freigaben für Anfragen und Geräteaktionen",
   "workspace.approvals.help":
-    "Diese Regeln gelten für neue Ressourcen in diesem Arbeitsbereich. Wer vor dem Schreiben gefragt werden möchte, erhält weiter eine Rückfrage.",
+    "Diese Regeln gelten für Anfragen an externe Systeme und für Geräteaktionen. Sie gelten für Ressourcen, die nach dem Speichern angelegt werden; auf bestehende Connectors, Workflows und Aufgaben wendest du sie unten an. Wer „Immer vorher fragen“ eingeschaltet hat, wird vor dem Schreiben weiter gefragt. Änderungen an SubKit selbst sind nicht erfasst, und Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer.",
   "workspace.approvals.search": "Aktionen suchen",
   "workspace.approvals.searchPlaceholder": "Connector oder Aktion suchen",
   "workspace.approvals.workspace": "Standard für diesen Arbeitsbereich",

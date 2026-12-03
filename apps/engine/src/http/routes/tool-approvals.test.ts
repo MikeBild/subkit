@@ -14,6 +14,7 @@ import {
   server,
   setupToolApprovals,
 } from "../tests/tool-approvals-fixtures.ts";
+import { approvalCopy } from "./tool-approval-copy.ts";
 
 setupToolApprovals();
 
@@ -105,7 +106,9 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
 
     expect(html).not.toContain(SECRET_ARG_VALUE);
     expectPortalActors(html, "en");
-    expect(html).toContain('<h1 data-sk-slot="auth-heading">Allow this action once?</h1>');
+    expect(html).toContain(
+      '<h1 data-sk-slot="auth-heading">Allow wf_post_ledger_entries once?</h1>',
+    );
     expect(html).not.toContain("Allow POST to");
     const german = await fetch(approval_url, {
       headers: { cookie: browserCookie, "accept-language": "de" },
@@ -114,7 +117,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
     expect(german.status).toBe(200);
     expectPortalActors(germanHtml, "de");
     expect(germanHtml).toContain(
-      '<h1 data-sk-slot="auth-heading">Diese Aktion einmal erlauben?</h1>',
+      `<h1 data-sk-slot="auth-heading">${approvalCopy("de").titleForTool.replace("{tool}", "wf_post_ledger_entries")}</h1>`,
     );
     expect(germanHtml).not.toContain("POST an ledger.example.test");
 

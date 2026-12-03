@@ -51,6 +51,7 @@ interface StubDbCapture {
     resource_type: string | undefined;
     resource_id: string | undefined;
     tenant_id: string | undefined;
+    metadata: unknown;
   }>;
 }
 
@@ -67,12 +68,19 @@ export function makeStubDb(): { db: Db; capture: StubDbCapture } {
     select: (...args: Parameters<Db["select"]>) => policyFixture.db.select(...args),
     update: () => emptyUpdate,
     insert: () => ({
-      values: (row: Partial<Record<keyof StubDbCapture["inserts"][number], string>>) => {
+      values: (
+        row: Partial<
+          Record<Exclude<keyof StubDbCapture["inserts"][number], "metadata">, string>
+        > & {
+          metadata?: unknown;
+        },
+      ) => {
         capture.inserts.push({
           action: row?.action,
           resource_type: row?.resource_type,
           resource_id: row?.resource_id,
           tenant_id: row?.tenant_id,
+          metadata: row?.metadata,
         });
         return { onConflictDoNothing: async () => undefined };
       },

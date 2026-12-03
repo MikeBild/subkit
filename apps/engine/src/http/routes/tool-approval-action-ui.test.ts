@@ -1,0 +1,181 @@
+import { expect, test } from "bun:test";
+import type { ApprovalAction, ApprovalPortalView } from "../../tools/index.ts";
+import { approvalCopy } from "./tool-approval-copy.ts";
+import {
+  ASK_FIRST_HREF,
+  approvalReason,
+  buildApprovalDecisionHtml,
+  WORKSPACE_APPROVALS_HREF,
+} from "./tool-approval-ui.ts";
+
+const CONNECTOR_ID = "00000000-0000-4000-8000-000000000011";
+
+const deleteConnector: ApprovalAction = {
+  reason: "write_gate",
+  always_asks: true,
+  environment_bound: false,
+  target: {
+    kind: "connector",
+    id: CONNECTOR_ID,
+    name: "GitHub QA Dispatch",
+    slug: "github-qa-dispatch",
+    environment: "prod",
+  },
+  inputs: [{ key: "id", value: CONNECTOR_ID }],
+  omitted_inputs: 0,
+};
+
+const view = (tool: string, action: ApprovalAction): ApprovalPortalView => ({
+  approval_id: "never-render-the-handle",
+  tenant_id: "tenant",
+  tool,
+  workflow_slug: null,
+  surface: "mcp",
+  execution_mode: null,
+  expires_at: new Date("2026-12-04T09:02:02Z"),
+  state: "pending",
+  requester: { kind: "user", id: "user-1", label: "owner@example.test" },
+  preview: { would_write: [], action },
+});
+
+const render = (target: ApprovalPortalView, locale: "de" | "en") =>
+  buildApprovalDecisionHtml(
+    target,
+    "grant",
+    { email: "owner@example.test", user_id: "user-1" },
+    "csrf",
+    {
+      locale,
+      scheme: null,
+    },
+  );
+
+const visible = (html: string) =>
+  html
+    .replace(/<details[\s\S]*?<\/details>/g, " ")
+    .replace(/<head[\s\S]*?<\/head>/g, " ")
+    .replace(/<(script|style)[\s\S]*?<\/\1>/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+for (const locale of ["de", "en"] as const) {
+  test(`${locale} a gated delete names the tool, the connector, its environment and the fixed rail`, () => {
+    const copy = approvalCopy(locale);
+    const html = render(view("delete_connector", deleteConnector), locale);
+    const text = visible(html);
+    expect(text).toContain("delete_connector");
+    expect(text).toContain("GitHub QA Dispatch (github-qa-dispatch)");
+    expect(text).toContain(copy.prod);
+    expect(html).toContain(copy.reasonAlwaysAsks);
+    expect(text).not.toContain(copy.unknownEffect);
+    expect(text).not.toContain(copy.unspecified);
+    expect(html).not.toContain(WORKSPACE_APPROVALS_HREF);
+    expect(text.split(" ").length).toBeLessThanOrEqual(120);
+  });
+
+  test(`${locale} a workspace change without environment reads as workspace-wide and links the setting`, () => {
+    const copy = approvalCopy(locale);
+    const html = render(
+      view("save_task", {
+        reason: "write_gate",
+        always_asks: false,
+        environment_bound: false,
+        target: null,
+        inputs: [{ key: "name", value: "Morning digest" }],
+        omitted_inputs: 2,
+      }),
+      locale,
+    );
+    const text = visible(html);
+    expect(text).toContain(copy.workspaceWide);
+    expect(text).toContain("Morning digest");
+    expect(html).toContain(copy.inputsOmitted.replace("{count}", "2"));
+    expect(html).toContain(`href="${WORKSPACE_APPROVALS_HREF}"`);
+    expect(html).toContain(copy.titleForTool.replace("{tool}", "save_task"));
+  });
+}
+
+test("each recorded reason explains itself and links only the setting that controls it", () => {
+  const copy = approvalCopy("en");
+  const base: ApprovalAction = { ...deleteConnector, always_asks: false, target: null };
+  expect(approvalReason("call_connector", { ...base, reason: "ask_before_writing" }, copy)).toEqual(
+    {
+      text: copy.reasonAskFirst,
+      link: { href: ASK_FIRST_HREF, label: copy.openAskFirst },
+    },
+  );
+  expect(approvalReason("call_connector", { ...base, reason: "write_gate" }, copy).text).toBe(
+    copy.reasonExternalDefault,
+  );
+  expect(approvalReason("save_task", { ...base, reason: "write_gate" }, copy).text).toBe(
+    copy.reasonWriteGate,
+  );
+  expect(
+    approvalReason("call_connector", { ...base, reason: "workspace_external_rule" }, copy).link
+      ?.href,
+  ).toBe(WORKSPACE_APPROVALS_HREF);
+  expect(approvalReason("call_connector", { ...base, reason: "inline_credential" }, copy)).toEqual({
+    text: copy.reasonCredential,
+    link: null,
+  });
+  expect(approvalReason("delete_workflow", { ...base, always_asks: true }, copy)).toEqual({
+    text: copy.reasonAlwaysAsks,
+    link: null,
+  });
+});
+
+test("an external MCP tool explains the missing allow rule, never the fixed rail", () => {
+  for (const locale of ["de", "en"] as const) {
+    const copy = approvalCopy(locale);
+    const html = render(
+      view("mcp_finanz-mail__send_mail", {
+        reason: "write_gate",
+        always_asks: false,
+        environment_bound: true,
+        target: {
+          kind: "connector",
+          id: CONNECTOR_ID,
+          name: "Finanz Mail",
+          slug: "finanz-mail",
+          environment: "prod",
+        },
+        inputs: [],
+        omitted_inputs: 3,
+      }),
+      locale,
+    );
+    expect(html).toContain(copy.reasonExternalDefault);
+    expect(html).not.toContain(copy.reasonAlwaysAsks);
+    expect(html).not.toContain(copy.workspaceWide);
+    expect(visible(html)).toContain(copy.prod);
+    expect(html).toContain(`href="${WORKSPACE_APPROVALS_HREF}"`);
+  }
+});
+
+test("approvals recorded before the action summary keep the cautious unknown-effect note", () => {
+  const copy = approvalCopy("de");
+  const html = buildApprovalDecisionHtml(
+    { ...view("delete_connector", deleteConnector), preview: { would_write: [] } },
+    "grant",
+    { email: "owner@example.test" },
+    "csrf",
+    { locale: "de", scheme: null },
+  );
+  expect(visible(html)).toContain(copy.unknownEffect);
+  expect(visible(html)).toContain(copy.title);
+});
+
+test("input values are escaped and never executed", () => {
+  const html = render(
+    view("update_connector", {
+      ...deleteConnector,
+      always_asks: false,
+      inputs: [{ key: "name", value: "<script>alert(1)</script>" }],
+    }),
+    "en",
+  );
+  expect(html).not.toContain("<script>alert(1)</script>");
+  expect(html).toContain("&lt;script&gt;");
+});

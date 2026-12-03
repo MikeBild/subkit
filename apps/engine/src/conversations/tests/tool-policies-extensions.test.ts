@@ -64,10 +64,10 @@ describe("buildPendingOutputForTool", () => {
   test("delete_workflow preview carries id+slug for the confirm card", () => {
     expect(
       buildPendingOutputForTool("delete_workflow", {
-        workflow_id: "wf-abc",
+        id: "wf-abc",
         slug: "github-private",
       }),
-    ).toEqual({ workflow_id: "wf-abc", slug: "github-private" });
+    ).toEqual({ id: "wf-abc", slug: "github-private" });
   });
 
   test("run_workflow preview carries env + input_keys (not values)", () => {

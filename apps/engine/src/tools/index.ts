@@ -1,4 +1,9 @@
 export * from "./approval.ts";
+export {
+  type ApprovalAction,
+  type ApprovalActionTarget,
+  isExternalRequestTool,
+} from "./approval-action.ts";
 export * from "./approval-portal.ts";
 export type { ApprovalSubject } from "./approval-subject.ts";
 export * from "./dispatcher.ts";

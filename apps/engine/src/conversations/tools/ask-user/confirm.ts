@@ -3,6 +3,7 @@ import { scrubStringsDeep } from "../../../logging/scrub-secrets.ts";
 import { requestApproval } from "../../../tools/approval.ts";
 import { getWorkflowDraft } from "../../authoring-state/index.ts";
 import { getTaskRunMarker } from "../../core/draft.ts";
+import { DANGEROUS_TOOLS_SET } from "../../dangerous-tools.ts";
 import {
   authoringIntentFingerprint,
   type ConfirmIntent,
@@ -72,6 +73,7 @@ async function approvalBackedMcpIntent(
       reason: "write_gate",
       execution_mode: null,
       args: { commit_intent: intent },
+      always_asks: DANGEROUS_TOOLS_SET.has(tool),
     });
     return {
       ok: true,
