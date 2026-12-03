@@ -1,25 +1,19 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IconTile } from "@ui/atoms/icon-tile";
 import { Bot, Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import {
-  type AiSetup,
-  type AiSetupConnection,
-  type AiSetupTarget,
-  aiSetupKey,
-  readAiSetup,
-  sameTarget,
-  writeAiSelection,
-} from "@/api/ai-setup";
-import { apiCall } from "@/api/call";
+import { type AiSetup, type AiSetupConnection, sameTarget } from "@/api/ai-setup";
 import { ApiError } from "@/api/client";
 import { absolute, settingsHref } from "@/app/links";
-import { useSession } from "@/app/session";
 import { Button, CollapsibleSection, ConfirmDialog, Switch } from "@/components/cockpit/patterns";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useAiConnections } from "../hooks/use-ai-connections";
-import { useAiSetup } from "../hooks/use-ai-setup";
+import {
+  useAiSelection,
+  useAiSetup,
+  useReloadAiSetup,
+  useRemoveAiConnection,
+} from "../hooks/use-ai-setup";
 import { AiConnectionForm, type ConnectionForForm } from "./ai-connection-setup";
 import { ModelCombobox, modelMillionLine } from "./model-combobox";
 import { Question } from "./settings-guided";
@@ -44,19 +38,10 @@ function ProviderCard({
   onReplace(): void;
 }) {
   const { t } = useI18n();
-  const client = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const remove = useMutation({
-    mutationFn: () =>
-      apiCall("delete", "/v1/settings/ai/connections/{id}", { path: { id: connection.id } }),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: ["ai-setup"] }),
-        client.invalidateQueries({ queryKey: ["admin", "settings"] }),
-      ]),
-    onError: (caught) =>
-      setError(caught instanceof ApiError ? caught.message : t("aiSetup.model.saveFailed")),
-  });
+  const remove = useRemoveAiConnection(connection.id, (caught) =>
+    setError(caught instanceof ApiError ? caught.message : t("aiSetup.model.saveFailed")),
+  );
   return (
     <li
       className="flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5"
@@ -100,7 +85,12 @@ function ProviderCard({
               }}
               testId={`ai-setup-remove-${connection.id}`}
               trigger={
-                <Button type="button" variant="ghost" size="sm">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid={`ai-setup-remove-open-${connection.id}`}
+                >
                   {t("aiSetup.providers.remove")}
                 </Button>
               }
@@ -167,6 +157,7 @@ function ProvidersSection({ setup, canWrite }: { setup: AiSetup | undefined; can
               size="sm"
               className="justify-self-start"
               onClick={() => setForm(null)}
+              data-testid="ai-setup-cancel-provider"
             >
               {t("aiSetup.providers.cancel")}
             </Button>
@@ -180,19 +171,6 @@ function ProvidersSection({ setup, canWrite }: { setup: AiSetup | undefined; can
   );
 }
 
-function useSelection() {
-  const { tenant } = useSession();
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (next: { primary: AiSetupTarget; fallback: AiSetupTarget | null }) =>
-      writeAiSelection(next.primary, next.fallback),
-    onSuccess: (data) => {
-      client.setQueryData(aiSetupKey(tenant.id), data);
-      return client.invalidateQueries({ queryKey: ["admin", "settings"] });
-    },
-  });
-}
-
 function ModelSection({
   setup,
   canWrite,
@@ -203,9 +181,8 @@ function ModelSection({
   priceAction?: ReactNode;
 }) {
   const { t, locale } = useI18n();
-  const { tenant } = useSession();
-  const client = useQueryClient();
-  const save = useSelection();
+  const reloadSetup = useReloadAiSetup();
+  const save = useAiSelection();
   const [reloading, setReloading] = useState(false);
   const primary = setup?.selection.primary ?? null;
   const fallback = setup?.selection.fallback ?? null;
@@ -216,7 +193,7 @@ function ModelSection({
   async function reload() {
     setReloading(true);
     try {
-      client.setQueryData(aiSetupKey(tenant.id), await readAiSetup(true));
+      await reloadSetup();
     } finally {
       setReloading(false);
     }
@@ -290,7 +267,7 @@ function ModelSection({
 
 function FallbackSection({ setup, canWrite }: { setup: AiSetup | undefined; canWrite: boolean }) {
   const { t } = useI18n();
-  const save = useSelection();
+  const save = useAiSelection();
   const primary = setup?.selection.primary ?? null;
   const fallback = setup?.selection.fallback ?? null;
   const [wanted, setWanted] = useState<boolean | null>(null);
