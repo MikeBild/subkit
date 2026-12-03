@@ -4,7 +4,7 @@ import type { Db } from "../db/client.ts";
 import { McpDbOAuthClientProvider } from "../mcp/client/oauth-provider.ts";
 import { runWithTestEnv } from "../test-helpers/determinism/env.ts";
 import { executePlannedHttpRequest } from "./drivers/http.ts";
-import { _withEgressTenantOriginForTests } from "./egress-guard.ts";
+import { _withEgressLookupForTests, _withEgressTenantOriginForTests } from "./egress-guard.ts";
 
 const db = {} as Db;
 const remoteHost = Object.values(networkInterfaces())
@@ -53,7 +53,7 @@ for (const kind of ["redirect", "OAuth token"] as const) {
                     environment: "dev",
                     redirect_uri: "http://localhost/callback",
                     state: "state",
-                    auth: { type: "oauth2" },
+                    auth: { kind: "oauth2" },
                     interactive: true,
                     request_source: "api",
                   }).fetch(local.url, { method: "POST", body: "grant_type=authorization_code" });
@@ -69,3 +69,135 @@ for (const kind of ["redirect", "OAuth token"] as const) {
     }
   });
 }
+
+test("bug #1025: own local connector and non-local private redirect remain reachable", async () => {
+  const local = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("local") });
+  const remote = Bun.serve({
+    hostname: remoteHost,
+    port: 0,
+    fetch(request) {
+      return new URL(request.url).pathname === "/"
+        ? new Response(null, { status: 302, headers: { location: "/done" } })
+        : new Response("remote");
+    },
+  });
+  try {
+    await runWithTestEnv({ NODE_ENV: "development" }, () =>
+      _withEgressTenantOriginForTests(
+        async () => "self_hosted",
+        async () => {
+          for (const [url, local_scope, expected] of [
+            [local.url, { origin: local.url.href }, "local"],
+            [remote.url, undefined, "remote"],
+          ] as const) {
+            const result = await executePlannedHttpRequest({
+              exec: db,
+              tenant_id: "fixture",
+              method: "GET",
+              url,
+              local_scope,
+              headers: {},
+              signal: new AbortController().signal,
+            });
+            expect(result.status).toBe(200);
+            expect(result.body).toBe(expected);
+          }
+        },
+      ),
+    );
+  } finally {
+    local.stop(true);
+    remote.stop(true);
+  }
+});
+
+test("bug #1025: remote OAuth accepts Request inputs without bypassing local-target checks", async () => {
+  const remote = Bun.serve({
+    hostname: remoteHost,
+    port: 0,
+    async fetch(request) {
+      return new Response(await request.text());
+    },
+  });
+  const provider = new McpDbOAuthClientProvider({
+    db,
+    tenant_id: "fixture",
+    connector_id: "remote",
+    environment: "dev",
+    redirect_uri: "http://localhost/callback",
+    state: "state",
+    auth: { kind: "oauth2" },
+    interactive: true,
+    request_source: "api",
+  });
+  try {
+    await runWithTestEnv({ NODE_ENV: "development" }, () =>
+      _withEgressTenantOriginForTests(
+        async () => "self_hosted",
+        async () => {
+          const response = await provider.fetch(
+            new Request(remote.url, { method: "POST", body: "payload" }),
+          );
+          expect(await response.text()).toBe("payload");
+          await expect(provider.fetch(new Request("http://127.0.0.1/token"))).rejects.toThrow(
+            "local_target_from_remote_origin",
+          );
+        },
+      ),
+    );
+  } finally {
+    remote.stop(true);
+  }
+});
+
+test("bug #1025: remote OAuth hostname resolving to loopback is refused", async () => {
+  const provider = new McpDbOAuthClientProvider({
+    db,
+    tenant_id: "fixture",
+    connector_id: "remote",
+    environment: "dev",
+    redirect_uri: "http://localhost/callback",
+    state: "state",
+    auth: { kind: "oauth2" },
+    interactive: true,
+    request_source: "api",
+  });
+  await runWithTestEnv({ NODE_ENV: "development" }, () =>
+    _withEgressTenantOriginForTests(
+      async () => "self_hosted",
+      () =>
+        _withEgressLookupForTests(
+          async () => [{ address: "127.0.0.1", family: 4 }],
+          async () => {
+            await expect(provider.fetch("http://remote.example.test/token")).rejects.toThrow(
+              "local_target_from_remote_origin: remote.example.test",
+            );
+          },
+        ),
+    ),
+  );
+});
+
+test("bug #1025: IPv4-mapped IPv6 cannot disguise a loopback OAuth target", async () => {
+  const provider = new McpDbOAuthClientProvider({
+    db,
+    tenant_id: "fixture",
+    connector_id: "remote",
+    environment: "dev",
+    redirect_uri: "http://localhost/callback",
+    state: "state",
+    auth: { kind: "oauth2" },
+    interactive: true,
+    request_source: "api",
+  });
+  await runWithTestEnv({ NODE_ENV: "development" }, () =>
+    _withEgressTenantOriginForTests(
+      async () => "self_hosted",
+      async () => {
+        await expect(provider.fetch("http://[::ffff:127.0.0.1]:1/token")).rejects.toThrow(
+          "local_target_from_remote_origin",
+        );
+      },
+    ),
+  );
+});

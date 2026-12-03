@@ -73,7 +73,7 @@ function httpEgressContext(params: {
   return {
     tenant_id: params.tenant_id,
     exec: params.exec,
-    ...(params.local_scope ? { local_mcp: params.local_scope } : {}),
+    ...(params.local_scope ? { local_mcp: params.local_scope } : { remote_origin: true }),
   };
 }
 

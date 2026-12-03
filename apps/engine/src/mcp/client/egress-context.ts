@@ -18,5 +18,5 @@ export function mcpEgressContext(
   row: Pick<McpConnectorRow, "url" | "tls">,
 ): EgressGuardContext {
   const local_mcp = mcpLocalScope(row);
-  return { tenant_id, exec, ...(local_mcp ? { local_mcp } : {}) };
+  return { tenant_id, exec, ...(local_mcp ? { local_mcp } : { remote_origin: true }) };
 }
