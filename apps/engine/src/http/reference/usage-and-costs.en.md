@@ -120,7 +120,7 @@ You open **Failed AI calls** from the **AI calls** tile.
 Failed calls can still cost money. The sheet names the amount.
 Under **Where they happen** you see the workflow or conversation and the reason:
 **Provider error**, **Input too large**, **API key rejected** or **AI budget reached**.
-When the provider rejects the API key during a run, **Needs you** asks you to reconnect the key under **Settings** › **AI assistant**.
+When the provider rejects the API key during a run, **Needs you** asks you to reconnect the key under **Settings** › **AI & models**.
 
 ### The AI budget
 

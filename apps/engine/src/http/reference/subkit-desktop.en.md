@@ -232,7 +232,7 @@ With **Only on this Mac**, SubKit runs the database and the engine on your Mac, 
 3. **You**: enter **Your name**.
 4. **Setting up**: SubKit starts the database, the engine and the workspace. Then the Cockpit opens. No provider or API key is required.
 
-Add a provider key or local model server later under **Settings** › **AI assistant**. The key is stored encrypted in the local workspace; workflows without AI run anyway.
+Add a provider key or local model server later under **Settings** › **AI & models**. The key is stored encrypted in the local workspace; workflows without AI run anyway.
 
 The local workspace runs while the app is open and the Mac is awake.
 
@@ -244,7 +244,7 @@ Under **Settings…** › **Local workspace** you find:
 - **Move to a server**: exports the workspace as a bundle and imports it into your server workspace (see below).
 - **Remove all local data**: stops the engine, moves the data to the Trash and forgets the keys. Workflows, runs and backups on this Mac are gone afterwards.
 
-A model without tool support can answer chat messages and summarize text in the Cockpit. For actions in chat and workflow design, choose a model with tool support under **Settings** › **AI assistant**.
+A model without tool support can answer chat messages and summarize text in the Cockpit. For actions in chat and workflow design, choose a model with tool support under **Settings** › **AI & models**.
 
 #### Move to a server
 
@@ -336,7 +336,7 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “An allowed folder was replaced. Allow it again.” | The folder was deleted and created again. Remove it under **Local capabilities**, choose it again and renew the approvals that name it. |
 | “This device is missing a system permission.” | Open **Check permissions** under **Local capabilities** and grant the missing permission. |
 | A step is **Refused** | The folder, website or app is not allowed, or it is off limits. Allow it under **Local capabilities**, or ask SubKit for something else. |
-| “Model can’t call tools” | Choose a model that calls tools or a provider key under **Settings** › **AI assistant**. |
+| “Model can’t call tools” | Choose a model that calls tools or a provider key under **Settings** › **AI & models**. |
 | “Port is busy” | Select **Use another port**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |

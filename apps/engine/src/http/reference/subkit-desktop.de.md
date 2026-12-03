@@ -232,7 +232,7 @@ Mit **Nur auf diesem Mac** betreibt SubKit Datenbank und Engine auf deinem Mac, 
 3. **Du**: Gib **Dein Name** ein.
 4. **Einrichten**: SubKit startet Datenbank, Engine und Arbeitsbereich. Dann öffnet sich das Cockpit. Einen Anbieter oder API-Schlüssel brauchst du nicht.
 
-Einen Anbieter-Schlüssel oder lokalen Modell-Server richtest du später unter **Einstellungen** › **KI-Assistent** ein. Der Schlüssel liegt verschlüsselt im lokalen Arbeitsbereich; Workflows ohne KI laufen trotzdem.
+Einen Anbieter-Schlüssel oder lokalen Modell-Server richtest du später unter **Einstellungen** › **KI & Modelle** ein. Der Schlüssel liegt verschlüsselt im lokalen Arbeitsbereich; Workflows ohne KI laufen trotzdem.
 
 Der lokale Arbeitsbereich läuft, solange die App offen und der Mac wach ist.
 
@@ -244,7 +244,7 @@ Unter **Einstellungen …** › **Lokaler Arbeitsbereich** findest du:
 - **Auf einen Server umziehen**: Exportiert den Arbeitsbereich als Bundle und importiert ihn in deinen Server-Arbeitsbereich (siehe unten).
 - **Alle lokalen Daten entfernen**: Stoppt die Engine, legt die Daten in den Papierkorb und vergisst die Schlüssel. Workflows, Runs und Sicherungen auf diesem Mac sind danach weg.
 
-Mit einem Modell ohne Werkzeugaufrufe kannst du im Cockpit chatten und Texte zusammenfassen. Für Aktionen im Chat und für Workflow-Entwürfe wähle unter **Einstellungen** › **KI-Assistent** ein Modell mit Werkzeugaufrufen.
+Mit einem Modell ohne Werkzeugaufrufe kannst du im Cockpit chatten und Texte zusammenfassen. Für Aktionen im Chat und für Workflow-Entwürfe wähle unter **Einstellungen** › **KI & Modelle** ein Modell mit Werkzeugaufrufen.
 
 #### Auf einen Server umziehen
 
@@ -336,7 +336,7 @@ Verlangt der Server eine neuere App, liest du das beim Verbinden. Aktualisiere d
 | „Ein freigegebener Ordner wurde ersetzt. Gib ihn neu frei.“ | Der Ordner wurde gelöscht und neu angelegt. Entferne ihn unter **Lokale Fähigkeiten**, wähle ihn neu und erneuere die Freigaben, die ihn nennen. |
 | „Diesem Gerät fehlt eine Systemberechtigung.“ | Öffne **Berechtigungen prüfen** unter **Lokale Fähigkeiten** und erteile die fehlende Berechtigung. |
 | Ein Schritt ist **Abgelehnt** | Ordner, Website oder App sind nicht erlaubt oder tabu. Erlaube sie unter **Lokale Fähigkeiten** oder bitte SubKit um etwas anderes. |
-| „Modell kann keine Werkzeuge aufrufen“ | Wähle unter **Einstellungen** › **KI-Assistent** ein Modell mit Werkzeugaufrufen oder einen Anbieter-Schlüssel. |
+| „Modell kann keine Werkzeuge aufrufen“ | Wähle unter **Einstellungen** › **KI & Modelle** ein Modell mit Werkzeugaufrufen oder einen Anbieter-Schlüssel. |
 | „Port ist belegt“ | Wähle **Anderen Port verwenden**. |
 | „Hier kann die Datenbank nicht laufen.“ | Wähle einen Ordner auf diesem Mac, der nicht synchronisiert wird. |
 | „Lokaler Arbeitsbereich startet nicht“ | Wähle **Erneut versuchen**. Bleibt es dabei, melde den Fehler mit Diagnosedaten. |

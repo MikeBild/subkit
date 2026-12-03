@@ -27,6 +27,17 @@ Beide Werte gelten nur beim Start. Eine gespeicherte Revision ändert sie nicht,
 
 Name, Zeitzone und Sprache eines Arbeitsbereichs sind keine Laufzeiteinstellungen. Du änderst sie in den Einstellungen unter Arbeitsbereich oder mit `PATCH /v1/identity/workspace`. Die Sprache gilt für Texte, für die keine Person ihre eigene Sprache mitbringt, etwa Gerätenamen und geplante Aufgaben; Standard ist Englisch.
 
+## KI in vier Schritten einrichten
+
+Jede Oberfläche richtet die KI gleich ein: Anbieter verbinden, Modell wählen, Ersatz festlegen, Monatsbudget setzen.
+
+- **Cockpit:** **Einstellungen** › **KI & Modelle**. Die Seite zeigt deine Anbieter, eine durchsuchbare Liste aller Modelle, die deine Schlüssel erreichen, mit dem Preis pro typischer Antwort, den Ersatz und das Monatsbudget. Rollen, eigene Preise und Vorgaben für alle Arbeitsbereiche liegen unter **Erweitert**.
+- **CLI:** `subkit ai setup` führt durch die vier Schritte. `subkit ai models` listet alle erreichbaren Modelle mit Preis pro Antwort, `subkit ai use <model> --fallback <model>` speichert die Wahl, `subkit ai budget set <amount|none>` setzt die Grenze in US-Dollar.
+- **SubKit Desktop:** **Einstellungen** › dein Server › **KI & Modelle** öffnet dieselbe Cockpit-Seite.
+- **API:** `GET /v1/settings/ai/setup` liefert Anbieter, Modelle mit Preisen, die Auswahl, das Budget und den nächsten Schritt; `PUT /v1/settings/ai/selection` speichert Modell und Ersatz.
+
+Die Modellliste kommt live über den Schlüssel des Anbieters und wird zehn Minuten zwischengespeichert. Gateways wie OpenRouter, Vercel oder LiteLLM zeigen für bekannte Modelle eine Schätzung aus der Preisliste. Anbieter ohne Modellliste, etwa Azure-Deployments, nehmen eine eingetippte Modell- oder Deployment-ID an. Ein Modell ohne bekannten Preis zählt nicht ins Budget; trag seinen Preis unter **Erweitert** oder auf der Seite **Nutzung** ein. Das gewählte Modell antwortet im Chat und übernimmt auch Entwürfe, Hintergrundschritte, Prüfungen und Zusammenfassungen, solange eine Rolle keine eigene Zuordnung hat. Abos wie Claude Pro oder ChatGPT Plus gelten nur in den Apps der Anbieter; SubKit nutzt einen API-Schlüssel, der nach Verbrauch abgerechnet wird.
+
 ## Benannte KI-Verbindungen verwalten
 
 `subkit ai providers` zeigt die verfügbaren Voreinstellungen mit ID, Kategorie und Serveradresse. Mit `subkit ai connections add --preset ollama` speicherst du eine lokale Ollama-Verbindung. Für einen Anbieter wie `--preset groq` fragt SubKit den API-Schlüssel verdeckt ab oder liest ihn von der Standardeingabe. Für einen eigenen Server kannst du etwa `--preset other-openai --base-url https://gateway.example.test/v1 --with-key` angeben. Bei lokalen Servern bezieht sich `localhost` auf den Rechner oder Container, in dem die Engine läuft.

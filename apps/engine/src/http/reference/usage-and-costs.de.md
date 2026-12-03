@@ -120,7 +120,7 @@ Lange Unterhaltungen werden teurer, weil jede Antwort den bisherigen Verlauf mit
 Fehlgeschlagene Aufrufe können trotzdem kosten. Das Sheet nennt den Betrag.
 Unter **Wo sie auftreten** siehst du Workflow oder Unterhaltung und den Grund:
 **Fehler beim Anbieter**, **Eingabe zu groß**, **API-Schlüssel abgelehnt** oder **KI-Budget erreicht**.
-Lehnt der Anbieter den API-Schlüssel während eines Runs ab, bittet dich **Braucht dich**, den Schlüssel unter **Einstellungen** › **KI-Assistent** neu zu verbinden.
+Lehnt der Anbieter den API-Schlüssel während eines Runs ab, bittet dich **Braucht dich**, den Schlüssel unter **Einstellungen** › **KI & Modelle** neu zu verbinden.
 
 ### Das KI-Budget
 
