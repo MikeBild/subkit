@@ -55,7 +55,7 @@ describe("POST /v1/conversations provider-limit handling", () => {
         expect(response.status).toBe(409);
         const body = await response.json();
         expect(body).toMatchObject({ code: "ai_access_missing" });
-        expect(body.message).toContain(status === "ambiguous" ? "Several" : "AI access");
+        expect(body.message).toContain(status === "ambiguous" ? "Several" : "AI & models");
         expect(body.message).not.toContain("AI_GATEWAY");
       }
     } finally {

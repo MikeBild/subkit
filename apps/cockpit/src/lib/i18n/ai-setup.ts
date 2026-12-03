@@ -18,7 +18,7 @@ export const aiSetupEn = {
   "aiSetup.status.policy_refused": "Blocked by the workspace policy",
   "aiSetup.subscription.title": "Claude or ChatGPT subscription?",
   "aiSetup.subscription.text":
-    "Subscriptions such as Claude Pro or ChatGPT Plus only work in the provider’s own apps. SubKit uses an API key billed by usage – your monthly budget below caps the cost.",
+    "Anthropic and OpenAI don’t let other apps such as SubKit use a Claude or ChatGPT subscription without their approval. SubKit therefore uses an API key billed by usage – your monthly budget below caps the cost.",
   "aiSetup.model.title": "Which model answers?",
   "aiSetup.model.help": "Applies to chat, workflows and tasks in this workspace.",
   "aiSetup.model.placeholder": "Choose a model",
@@ -82,7 +82,7 @@ export const aiSetupDe: Record<keyof typeof aiSetupEn, string> = {
   "aiSetup.status.policy_refused": "Durch die Richtlinie des Arbeitsbereichs gesperrt",
   "aiSetup.subscription.title": "Claude- oder ChatGPT-Abo?",
   "aiSetup.subscription.text":
-    "Abos wie Claude Pro oder ChatGPT Plus gelten nur in den Apps des Anbieters. SubKit nutzt einen API-Schlüssel, der nach Verbrauch abgerechnet wird – dein Monatsbudget unten begrenzt die Kosten.",
+    "Anthropic und OpenAI erlauben Apps anderer Anbieter wie SubKit nicht, ohne ihre Freigabe ein Claude- oder ChatGPT-Abo zu nutzen. SubKit nutzt deshalb einen API-Schlüssel, der nach Verbrauch abgerechnet wird – dein Monatsbudget unten begrenzt die Kosten.",
   "aiSetup.model.title": "Welches Modell antwortet?",
   "aiSetup.model.help": "Gilt für Chat, Workflows und Aufgaben in diesem Arbeitsbereich.",
   "aiSetup.model.placeholder": "Modell wählen",

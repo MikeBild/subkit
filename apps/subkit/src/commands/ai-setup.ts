@@ -276,7 +276,7 @@ const setupCommand = defineCommand({
       let setup = await client.getAiSetup();
       if (!setup.connections.length || setup.next_step === "connect") {
         prompts.log.info(
-          "Subscriptions such as Claude Pro or ChatGPT Plus only work in the providers' own apps. SubKit uses an API key billed by usage; the monthly budget caps the cost.",
+          "Anthropic and OpenAI don't let other apps such as SubKit use a Claude or ChatGPT subscription without their approval. SubKit uses an API key billed by usage; the monthly budget caps the cost.",
         );
         if (!(await connectProvider(client))) return prompts.outro("Nothing changed.");
         setup = await client.getAiSetup(true);
