@@ -95,7 +95,7 @@ test("bug #1025: own local connector and non-local private redirect remain reach
               tenant_id: "fixture",
               method: "GET",
               url,
-              local_scope,
+              ...(local_scope ? { local_scope } : {}),
               headers: {},
               signal: new AbortController().signal,
             });
