@@ -224,31 +224,6 @@ export function ModelCombobox({
           />
         </div>
         <div id={listId} role="listbox" aria-label={label} className="max-h-80 overflow-y-auto p-1">
-          {custom.map((model) => {
-            const index = flat.indexOf(model);
-            return (
-              <div
-                key={`custom-${keyOf(model)}`}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={false}
-                tabIndex={-1}
-                onMouseEnter={() => setActive(index)}
-                onClick={() => choose(model)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") choose(model);
-                }}
-                data-testid={`${testId}-custom-${model.connection_id}`}
-                className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-sm",
-                  index === active && "bg-muted",
-                )}
-              >
-                <Check aria-hidden="true" className="invisible size-4 shrink-0" />
-                {model.name}
-              </div>
-            );
-          })}
           {flat.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
               {t("aiSetup.model.none")}
@@ -303,6 +278,31 @@ export function ModelCombobox({
               </div>
             ))
           )}
+          {custom.map((model) => {
+            const index = flat.indexOf(model);
+            return (
+              <div
+                key={`custom-${keyOf(model)}`}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={false}
+                tabIndex={-1}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(model)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") choose(model);
+                }}
+                data-testid={`${testId}-custom-${model.connection_id}`}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-sm",
+                  index === active && "bg-muted",
+                )}
+              >
+                <Check aria-hidden="true" className="invisible size-4 shrink-0" />
+                {model.name}
+              </div>
+            );
+          })}
         </div>
       </PopoverContent>
     </Popover>

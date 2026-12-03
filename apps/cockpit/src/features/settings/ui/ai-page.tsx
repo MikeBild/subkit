@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IconTile } from "@ui/atoms/icon-tile";
-import { Plus, RefreshCw, Sparkles } from "lucide-react";
+import { Bot, Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
   type AiSetup,
@@ -21,7 +21,7 @@ import { useI18n } from "@/lib/i18n-context";
 import { useAiConnections } from "../hooks/use-ai-connections";
 import { useAiSetup } from "../hooks/use-ai-setup";
 import { AiConnectionForm, type ConnectionForForm } from "./ai-connection-setup";
-import { ModelCombobox, modelMillionLine, replyCostText } from "./model-combobox";
+import { ModelCombobox, modelMillionLine } from "./model-combobox";
 import { Question } from "./settings-guided";
 
 const STATUS_TONE: Readonly<Record<AiSetupConnection["status"], string>> = {
@@ -374,6 +374,18 @@ export function AiPage({
   );
 }
 
+function wholeMoney(amount: number, currency: string, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale === "de" ? "de-DE" : "en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    }).format(amount);
+  } catch {
+    return `${amount} ${currency}`;
+  }
+}
+
 export function AiSetupRow() {
   const { t, locale } = useI18n();
   const setup = useAiSetup();
@@ -390,14 +402,14 @@ export function AiSetupRow() {
       : t("aiSetup.row.none"),
     limit !== null && data?.budget
       ? t("aiSetup.row.budget", {
-          amount: replyCostText(limit, data.budget.currency, locale),
+          amount: wholeMoney(limit, data.budget.currency, locale),
         })
       : null,
   ].filter((part): part is string => part !== null);
   return (
     <div className="py-3" data-testid="settings-question-setup-ai">
       <div className="flex items-center gap-3">
-        <IconTile icon={Sparkles} size="md" />
+        <IconTile icon={Bot} size="md" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{t("aiSetup.row.question")}</p>
           <p className="truncate text-sm" data-testid="settings-setup-value-ai">

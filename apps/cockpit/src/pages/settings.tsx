@@ -584,6 +584,21 @@ export function SettingsPage() {
               )}
             </>,
           )
+        ) : workspaceAi &&
+          level.kind === "area" &&
+          level.area === "ai" &&
+          permissions.includes("settings:read") ? (
+          frame(
+            "ai",
+            <AiPage
+              canWrite={
+                permissions.includes("settings:write") && permissions.includes("identity:write")
+              }
+              budget={permissions.includes("stats:read") ? <SpendSettings /> : undefined}
+              priceAction={permissions.includes("stats:read") ? <UsageNote /> : undefined}
+              advanced={<WorkspaceRoles />}
+            />,
+          )
         ) : workspaceAi && level.kind === "area" && level.area === "ai" ? (
           frame(
             "ai",
