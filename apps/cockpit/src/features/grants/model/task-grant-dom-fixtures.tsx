@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 import { act, type ReactElement } from "react";
 import type { Root } from "react-dom/client";
+import { useOptionalSession } from "@/app/session-context";
 import type { Locale } from "@/lib/i18n";
 import { I18nContext } from "@/lib/i18n-context";
 import { CONNECTOR_NAMES, TASK_ID } from "./task-grant-fixtures";
@@ -150,14 +151,15 @@ export async function staged(
   mock.module("@/app/session", () => ({
     loginHref,
     useSessionUpdate: () => () => {},
-    useSession: () => ({
-      permissions: scene.permissions ?? [
-        "task:read",
-        "task:grant",
-        "workflow:read",
-        "connector:read",
-      ],
-    }),
+    useSession: () =>
+      useOptionalSession() ?? {
+        permissions: scene.permissions ?? [
+          "task:read",
+          "task:grant",
+          "workflow:read",
+          "connector:read",
+        ],
+      },
   }));
   mock.module("sonner", () => ({
     Toaster: () => null,

@@ -1,16 +1,12 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { AiSetup } from "@/api/ai-setup";
+import { SessionContext } from "@/app/session-context";
 import { de, render } from "../model/settings-fixtures";
 
-const session = await import("@/app/session");
-mock.module("@/app/session", () => ({
-  ...session,
-  useSession: () => ({ tenant: { id: "tenant-1" }, permissions: [] }),
-}));
-const { AiPage, AiSetupRow } = await import("./ai-page");
-const { ModelCombobox, modelPriceLine, replyCostText } = await import("./model-combobox");
+import { AiPage, AiSetupRow } from "./ai-page";
+import { ModelCombobox, modelPriceLine, replyCostText } from "./model-combobox";
 
 const OPENAI = "11111111-1111-4111-8111-111111111111";
 const ANTHROPIC = "22222222-2222-4222-8222-222222222222";
@@ -72,8 +68,11 @@ function withData(data: AiSetup, node: ReactNode, locale: "de" | "en" = "de") {
   const client = new QueryClient();
   client.setQueryData(["ai-setup", "tenant-1"], data);
   client.setQueryData(["admin", "settings", "ai-connections", "tenant-1"], { items: [] });
+  const session = { tenant: { id: "tenant-1" }, permissions: [] } as never;
   return render(
-    <QueryClientProvider client={client}>{node}</QueryClientProvider>,
+    <SessionContext.Provider value={session}>
+      <QueryClientProvider client={client}>{node}</QueryClientProvider>
+    </SessionContext.Provider>,
     locale,
   ).replaceAll("\u00a0", " ");
 }

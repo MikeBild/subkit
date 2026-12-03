@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { executionResultApp } from "./mcp-app-build";
+import { executionResultApp } from "./mcp-app-build.ts";
 
 const API_ORIGIN = process.env.SUBKIT_DEV_ORIGIN ?? "http://127.0.0.1:3000";
 const root = fileURLToPath(new URL(".", import.meta.url));

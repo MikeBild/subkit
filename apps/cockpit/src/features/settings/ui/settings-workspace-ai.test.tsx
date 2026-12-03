@@ -1,8 +1,9 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import type { Root } from "react-dom/client";
 import type { Bootstrap } from "@/api/client";
+import { SessionContext } from "@/app/session-context";
 import { AiProviderSetup } from "@/features/ai-access/ai-provider-setup";
 import { render } from "../model/settings-fixtures";
 import type { PersonalDrafts } from "../model/settings-personal";
@@ -14,10 +15,16 @@ let access: Bootstrap["ai_access"] = {
   own_key: true,
 };
 
-mock.module("@/app/session", () => ({ useSession: () => ({ ai_access: access }) }));
-const { WorkspaceAiArea } = await import("./settings-workspace-ai");
-
 const DOM_CHILD = "SUBKIT_WORKSPACE_AI_DOM_CHILD";
+const { WorkspaceAiArea: Area } = await import("./settings-workspace-ai");
+
+function WorkspaceAiArea(props: ComponentProps<typeof Area>) {
+  return (
+    <SessionContext.Provider value={{ ai_access: access } as unknown as Bootstrap}>
+      <Area {...props} />
+    </SessionContext.Provider>
+  );
+}
 
 function isolated(name: string, body: () => Promise<void>) {
   test(name, async () => {
