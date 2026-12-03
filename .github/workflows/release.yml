@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       recovery_image_digest:
-        description: "Verified Docker Hub sha256 manifest digest to reuse after a registry-only failure"
+        description: "Verified GHCR sha256 manifest digest to reuse after a registry-only failure"
         required: false
         default: ""
 
@@ -143,22 +143,22 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
 
-      - name: Restore verified Docker Hub image
+      - name: Restore verified GHCR image
         if: ${{ inputs.recovery_image_digest != '' }}
         env:
           RECOVERY_IMAGE_DIGEST: ${{ inputs.recovery_image_digest }}
         run: |
           set -euo pipefail
           [[ "$RECOVERY_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "invalid recovery image digest" >&2; exit 1; }
-          hub="docker.io/mikebild/subkit:$VERSION"
-          actual=$(docker buildx imagetools inspect "$hub" --format '{{.Manifest.Digest}}')
-          [ "$actual" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "Docker Hub version tag does not match recovery digest" >&2; exit 1; }
-          docker pull --platform linux/amd64 "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST"
-          revision=$(docker image inspect "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
-          source=$(docker image inspect "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')
-          version=$(docker image inspect "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
+          image="ghcr.io/mikebild/subkit:$VERSION"
+          actual=$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')
+          [ "$actual" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "GHCR version tag does not match recovery digest" >&2; exit 1; }
+          docker pull --platform linux/amd64 "ghcr.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST"
+          revision=$(docker image inspect "ghcr.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
+          source=$(docker image inspect "ghcr.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')
+          version=$(docker image inspect "ghcr.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
           [ "$revision" = "$RELEASE_COMMIT" ] && [ "$source" = "https://github.com/MikeBild/subkit" ] && [ "$version" = "$VERSION" ] || { echo "recovery image labels do not match this release" >&2; exit 1; }
-          docker tag "docker.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" subkit:release
+          docker tag "ghcr.io/mikebild/subkit@$RECOVERY_IMAGE_DIGEST" subkit:release
 
       - name: Build image
         if: ${{ inputs.recovery_image_digest == '' }}
@@ -285,11 +285,6 @@ jobs:
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
@@ -300,20 +295,24 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "$RECOVERY_IMAGE_DIGEST" ]; then
-            hub=$(docker buildx imagetools inspect "docker.io/mikebild/subkit:$VERSION" --format '{{.Manifest.Digest}}')
-            [ "$hub" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "Docker Hub version tag changed during recovery" >&2; exit 1; }
-            if ghcr=$(docker buildx imagetools inspect "ghcr.io/mikebild/subkit:$VERSION" --format '{{.Manifest.Digest}}' 2>/dev/null); then
-              [ "$ghcr" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "existing GHCR version tag differs from recovery digest" >&2; exit 1; }
-            else
-              echo "GHCR version tag is absent; recovery never writes version tags" >&2
-              exit 1
-            fi
+            ghcr=$(docker buildx imagetools inspect "ghcr.io/mikebild/subkit:$VERSION" --format '{{.Manifest.Digest}}')
+            [ "$ghcr" = "$RECOVERY_IMAGE_DIGEST" ] || { echo "GHCR version tag changed during recovery" >&2; exit 1; }
           else
-            for image in docker.io/mikebild/subkit ghcr.io/mikebild/subkit; do
-              docker tag subkit:release "$image:$VERSION"
-              docker push "$image:$VERSION"
-            done
+            docker tag subkit:release "ghcr.io/mikebild/subkit:$VERSION"
+            docker push "ghcr.io/mikebild/subkit:$VERSION"
           fi
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Mirror version image to Docker Hub for SubKit Cloud until Upraft follows GHCR
+        if: ${{ inputs.recovery_image_digest == '' }}
+        run: |
+          set -euo pipefail
+          docker tag subkit:release "docker.io/mikebild/subkit:$VERSION"
+          docker push "docker.io/mikebild/subkit:$VERSION"
 
       - name: Create GitHub release draft
         env:
@@ -362,10 +361,14 @@ jobs:
       - name: Push latest image aliases after release verification
         run: |
           set -euo pipefail
-          for image in docker.io/mikebild/subkit ghcr.io/mikebild/subkit; do
-            docker tag subkit:release "$image:latest"
-            docker push "$image:latest"
-          done
+          docker tag subkit:release "ghcr.io/mikebild/subkit:latest"
+          docker push "ghcr.io/mikebild/subkit:latest"
+
+      - name: Mirror latest image to Docker Hub for SubKit Cloud until Upraft follows GHCR
+        run: |
+          set -euo pipefail
+          docker tag subkit:release "docker.io/mikebild/subkit:latest"
+          docker push "docker.io/mikebild/subkit:latest"
 
       - name: Submit the Web Clipper to the Chrome Web Store
         env:
