@@ -8,6 +8,7 @@
   "merge": "auto",
   "hunt": false,
   "previewKind": "none",
+  "resources": { "jobMemoryMb": 14336 },
   "services": { "db": "postgres" },
   "generated": [{ "paths": ["qa/journeys/**/*.md"], "regenerate": "bun qa/runner/cli.ts specs" }],
   "migrations": [
