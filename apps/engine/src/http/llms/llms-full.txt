@@ -2768,7 +2768,7 @@ A task costs AI calls for every round of work. A workflow only costs them in its
 ### Create a task
 
 1. In the navigation, open **Tasks**.
-2. Select **New task**.
+2. Select **Create task**.
 3. Fill in the three fields:
    - **What should get done?** The goal in one or two sentences.
    - **How do you know it is done?** The condition that ends the task, for example “all invoices from October are paid”.

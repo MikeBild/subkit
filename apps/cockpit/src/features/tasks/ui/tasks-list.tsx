@@ -14,14 +14,13 @@ import {
   RowName,
   SegmentedControl,
   StatusBadge,
-  SummaryLine,
-  SummaryParts,
   TemplateCard,
   TemplateGrid,
   TopPageHeader,
 } from "@/components/cockpit/patterns";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { ForbiddenState } from "@/components/failure-state";
+import { CatalogCategoryChips, CatalogSummary } from "@/features/catalog";
 import { cronWords } from "@/features/workflows/model";
 import { LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -31,6 +30,7 @@ import { useTasks } from "../api/tasks-queries";
 import {
   badgeState,
   displayState,
+  inTaskCategory,
   isTaskFilter,
   listNextStart,
   listStates,
@@ -44,6 +44,7 @@ import {
   type TaskFilter,
   type TaskRow,
   type TaskTemplate,
+  taskCategoryUsage,
   taskCounts,
   taskRows,
 } from "../model/tasks-model";
@@ -87,6 +88,7 @@ export function TasksPage({ permissions }: { permissions: readonly string[] }) {
   const canWrite = permissions.includes("task:write");
   const [search, setSearch] = useSearchParamState("q", "");
   const [filter, setFilter] = useSearchParamState<TaskFilter>("filter", "all", isTaskFilter);
+  const [category, setCategory] = useSearchParamState("category", "all");
   const q = useDebouncedValue(search).trim();
   const [creating, setCreating] = useState<{ seed?: Partial<TaskDraft>; round: number } | null>(
     null,
@@ -95,7 +97,8 @@ export function TasksPage({ permissions }: { permissions: readonly string[] }) {
   const list = useTasks(q, canRead);
   const tasks = list.data?.items ?? [];
   const all = taskRows(tasks);
-  const rows = all.filter((row) => matchesFilter(row, filter));
+  const categories = taskCategoryUsage(all);
+  const rows = all.filter((row) => matchesFilter(row, filter) && inTaskCategory(row, category));
   const title = t("nav.tasks");
 
   const columns = useMemo<CockpitColumn<TaskRow>[]>(() => {
@@ -174,11 +177,12 @@ export function TasksPage({ permissions }: { permissions: readonly string[] }) {
 
   const pending = list.isPending && !list.failureReason;
   const failed = Boolean(list.error || list.failureReason);
-  const filtered = Boolean(q) || filter !== "all";
+  const filtered = Boolean(q) || filter !== "all" || category !== "all";
   const empty = !pending && !failed && tasks.length === 0 && !filtered;
   const reset = () => {
     setSearch("");
     setFilter("all");
+    setCategory("all");
   };
   const open = (seed?: Partial<TaskDraft>) =>
     setCreating((current) => ({ seed, round: (current?.round ?? 0) + 1 }));
@@ -201,18 +205,15 @@ export function TasksPage({ permissions }: { permissions: readonly string[] }) {
           title={title}
           summary={
             empty ? undefined : (
-              <SummaryLine
+              <CatalogSummary
                 loading={pending}
-                text={
-                  <SummaryParts
-                    parts={summaryParts(taskCounts(all)).map((part) => tn(part.key, part.count))}
-                  />
-                }
+                kind="task"
+                text={summaryParts(taskCounts(all)).map((part) => tn(part.key, part.count))}
                 testId="tasks-summary"
               />
             )
           }
-          help={empty ? undefined : t("tasks.help")}
+          help={t("tasks.help")}
           action={
             canWrite ? (
               <Button onClick={() => open()} data-testid="tasks-new">
@@ -242,6 +243,15 @@ export function TasksPage({ permissions }: { permissions: readonly string[] }) {
           <DataTable
             columns={columns}
             data={rows}
+            groupingTabs={
+              <CatalogCategoryChips
+                usage={categories}
+                value={category}
+                onChange={setCategory}
+                loading={pending}
+                testId="tasks-category-chips"
+              />
+            }
             toolbar={
               <FilterBar
                 search={{

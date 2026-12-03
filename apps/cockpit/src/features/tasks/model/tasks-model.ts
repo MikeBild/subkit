@@ -3,6 +3,7 @@ import { chatNewHref, conversationHref } from "@/app/links";
 import { auditActionLabel } from "@/features/audit/model";
 import { UNCATEGORIZED } from "@/features/workflows/model";
 import type { TranslationKey } from "@/lib/i18n";
+import { categoryCounts } from "@/lib/list-state";
 import {
   limitEndedLine,
   type WaitingAction,
@@ -318,6 +319,16 @@ export interface TaskCounts {
   scheduled: number;
 }
 
+export function taskCategoryUsage(rows: readonly TaskRow[]): { category: string; count: number }[] {
+  return categoryCounts(rows.map((row) => ({ category: row.task.category }))).map(
+    ([category, count]) => ({ category, count }),
+  );
+}
+
+export function inTaskCategory(row: TaskRow, category: string): boolean {
+  return category === "all" || row.task.category === category;
+}
+
 export function taskCounts(rows: readonly TaskRow[]): TaskCounts {
   return {
     total: rows.length,
@@ -350,7 +361,7 @@ export function summaryParts(counts: TaskCounts): SummaryPart[] {
     { key: "tasks.summary.ai" as const, count: counts.ai },
     { key: "tasks.summary.scheduled" as const, count: counts.scheduled },
   ].filter((part) => part.count > 0);
-  return parts.length > 0 ? parts : [{ key: "tasks.summary.total", count: counts.total }];
+  return [{ key: "tasks.summary.total", count: counts.total }, ...parts];
 }
 
 export const SCHEDULE_OPTIONS = [

@@ -350,7 +350,6 @@ export const knEn = {
 
   "cn.title": "Connectors",
   "cn.help": "Connections to the services your workflows use.",
-  "cn.empty": "No connectors yet",
   "cn.health.healthy": "Healthy",
   "cn.health.degraded": "Limited",
   "cn.health.reauth": "Sign in again",
@@ -765,7 +764,6 @@ export const knDe: Record<keyof typeof knEn, string> = {
 
   "cn.title": "Connectors",
   "cn.help": "Verbindungen zu den Diensten, die deine Workflows nutzen.",
-  "cn.empty": "Noch keine Connectors",
   "cn.health.healthy": "Gesund",
   "cn.health.degraded": "Eingeschränkt",
   "cn.health.reauth": "Neu anmelden",

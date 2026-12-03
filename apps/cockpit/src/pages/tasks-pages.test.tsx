@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import type { Bootstrap } from "@/api/client";
+import { SessionContext } from "@/app/session-context";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
 import {
   CONVERSATION_ID,
@@ -55,6 +57,14 @@ function show(element: ReactElement, client: QueryClient, locale: "de" | "en" = 
   );
 }
 
+const SESSION = { principal: { id: "viewer" }, permissions: ALL } as unknown as Bootstrap;
+const showList = (element: ReactElement, client: QueryClient, locale: "de" | "en" = "de") =>
+  show(
+    <SessionContext.Provider value={SESSION}>{element}</SessionContext.Provider>,
+    client,
+    locale,
+  );
+
 const count = (markup: string, needle: string) => markup.split(needle).length - 1;
 const has = (markup: string, testId: string) => markup.includes(`data-testid="${testId}"`);
 
@@ -82,7 +92,7 @@ describe("task list", () => {
   ];
 
   test("shows one summary sentence, one primary action and one row per task that links its page", async () => {
-    const markup = await show(<TasksPage permissions={ALL} />, listed(rows));
+    const markup = await showList(<TasksPage permissions={ALL} />, listed(rows));
     expect(count(markup, "<h1")).toBe(1);
     expect(markup).toContain("2 laufen");
     expect(markup).toContain("2 warten auf dich");
@@ -106,7 +116,7 @@ describe("task list", () => {
   });
 
   test("offers the four filters once and applies the chosen one", async () => {
-    const markup = await show(<TasksPage permissions={ALL} />, listed(rows));
+    const markup = await showList(<TasksPage permissions={ALL} />, listed(rows));
     for (const filter of ["all", "waiting", "scheduled", "paused"])
       expect(has(markup, `tasks-filter-${filter}`)).toBe(true);
     for (const label of ["Alle", "Wartet auf mich", "Geplant", "Pausiert"])
@@ -114,27 +124,28 @@ describe("task list", () => {
   });
 
   test("speaks English with the same structure", async () => {
-    const markup = await show(<TasksPage permissions={ALL} />, listed(rows), "en");
-    for (const words of ["Tasks", "New task", "2 running", "2 waiting for you", "result ready"])
+    const markup = await showList(<TasksPage permissions={ALL} />, listed(rows), "en");
+    for (const words of ["Create task", "4 tasks", "2 running", "Search tasks", "result ready"])
       expect(markup).toContain(words);
     expect(markup).not.toContain("Aufgabe");
   });
 
   test("an empty workspace gets three examples and still exactly one way to start blank", async () => {
-    const markup = await show(<TasksPage permissions={ALL} />, listed([]));
+    const markup = await showList(<TasksPage permissions={ALL} />, listed([]));
     expect(has(markup, "tasks-onboarding")).toBe(true);
+    expect(has(markup, "page-help")).toBe(true);
     for (const template of ["invoices", "numbers", "prices"])
       expect(has(markup, `tasks-template-${template}`)).toBe(true);
     expect(count(markup, 'data-testid="tasks-new"')).toBe(1);
     expect(has(markup, "tasks-filter")).toBe(false);
-    const reader = await show(<TasksPage permissions={["task:read"]} />, listed([]));
+    const reader = await showList(<TasksPage permissions={["task:read"]} />, listed([]));
     expect(has(reader, "tasks-onboarding")).toBe(true);
     expect(has(reader, "tasks-template-invoices")).toBe(false);
     expect(has(reader, "tasks-new")).toBe(false);
   });
 
   test("shows a skeleton while loading and a retry when loading failed", async () => {
-    const loading = await show(<TasksPage permissions={ALL} />, cache());
+    const loading = await showList(<TasksPage permissions={ALL} />, cache());
     expect(has(loading, "tasks-skeleton-row-0")).toBe(true);
     expect(has(loading, "tasks-onboarding")).toBe(false);
     const client = new QueryClient({
@@ -144,7 +155,7 @@ describe("task list", () => {
       queryKey: ["tasks", "list", ""],
       queryFn: () => Promise.reject(new Error("offline")),
     });
-    const failed = await show(<TasksPage permissions={ALL} />, client);
+    const failed = await showList(<TasksPage permissions={ALL} />, client);
     expect(has(failed, "tasks-error")).toBe(true);
     expect(has(failed, "tasks-retry")).toBe(true);
     expect(failed).toContain(translate("de", "session.retry"));
@@ -152,7 +163,7 @@ describe("task list", () => {
   });
 
   test("a start that is due but held shows one phrase in the row instead of a date", async () => {
-    const markup = await show(
+    const markup = await showList(
       <TasksPage permissions={ALL} />,
       listed([
         {
@@ -166,10 +177,10 @@ describe("task list", () => {
   });
 
   test("has no cap notice and never loads without the read permission", async () => {
-    const all = await show(<TasksPage permissions={ALL} />, listed(rows, 140));
+    const all = await showList(<TasksPage permissions={ALL} />, listed(rows, 140));
     expect(all).not.toContain("zuletzt geänderten");
     const client = cache();
-    const denied = await show(<TasksPage permissions={[]} />, client);
+    const denied = await showList(<TasksPage permissions={[]} />, client);
     expect(has(denied, "resource-permission-alert")).toBe(true);
     expect(
       client
