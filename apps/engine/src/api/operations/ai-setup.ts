@@ -8,7 +8,7 @@ import {
   readAiSetup,
   writeAiSelection,
 } from "../../llm/index.ts";
-import { principalHolds } from "../../rbac/evaluator.ts";
+import { principalHolds } from "../../rbac/index.ts";
 import { defineOperation, type OperationScope, reject } from "./index.ts";
 import { SpendLimitSchema, spendBody, spendView } from "./spend-limit.ts";
 

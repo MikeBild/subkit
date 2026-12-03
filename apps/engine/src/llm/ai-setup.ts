@@ -12,7 +12,7 @@ import {
 } from "@shared/llm-providers.ts";
 import { getConfig } from "../config/index.ts";
 import type { Executor } from "../db/index.ts";
-import { now } from "../utils/clock.ts";
+import { now } from "../utils/index.ts";
 import {
   catalogModelProvider,
   MODEL_BADGE_OUTPUT_PRICE,

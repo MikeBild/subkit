@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { AiSetup } from "@/api/ai-setup";
-import { render } from "../model/settings-fixtures";
+import { de, render } from "../model/settings-fixtures";
 
 const session = await import("@/app/session");
 mock.module("@/app/session", () => ({
@@ -85,7 +85,7 @@ describe("AI page", () => {
       <AiPage canWrite budget={<p data-testid="budget-slot">budget</p>} advanced={<p>legacy</p>} />,
     );
     expect(html).toContain('data-testid="ai-setup-providers"');
-    expect(html).toContain("Schlüssel abgelehnt – bitte ersetzen");
+    expect(html).toContain(de("aiSetup.status.key_rejected"));
     expect(html).toContain("Claude Sonnet 5.5");
     expect(html).toContain("ca. 0,01 $ pro Antwort");
     expect(html).toContain("2,00 $ lesen · 10,00 $ schreiben je 1 Mio. Tokens");
@@ -106,7 +106,7 @@ describe("AI page", () => {
       }),
       <AiPage canWrite />,
     );
-    expect(html).toContain("Noch kein Anbieter verbunden.");
+    expect(html).toContain(de("aiSetup.providers.empty"));
     expect(html).toContain("Verbinde zuerst einen Anbieter.");
     expect(html).toContain('data-testid="settings-ai-connection-setup"');
     expect(html).not.toContain('data-testid="ai-setup-primary"');
@@ -130,13 +130,15 @@ describe("AI page", () => {
   });
 
   test("summarizes the choice for the setup overview", () => {
-    expect(withData(setup(), <AiSetupRow />)).toContain("Claude Sonnet 5.5 über Anthropic");
+    expect(withData(setup(), <AiSetupRow />)).toContain(
+      de("aiSetup.row.value", { model: "Claude Sonnet 5.5", provider: "Anthropic" }),
+    );
     expect(
       withData(
         setup({ selection: { primary: null, fallback: null, role_overrides: [] } }),
         <AiSetupRow />,
       ),
-    ).toContain("Noch nicht verbunden");
+    ).toContain(de("aiSetup.row.none"));
   });
 });
 
