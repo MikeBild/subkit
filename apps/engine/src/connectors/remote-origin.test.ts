@@ -207,19 +207,47 @@ for (const origin of ["self_service", "self_hosted"] as const) {
     const { _withDriverFetchForTests } = await import("./drivers/fetch-seam.ts");
     const { probeHttpConnector } = await import("./drivers/http.ts");
     const seen: string[] = [];
-    const transport = Object.assign(async (input: Parameters<typeof fetch>[0]) => {
-      seen.push(String(input));
-      return new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } });
-    }, { preconnect() {} }) as typeof fetch;
+    const transport = Object.assign(
+      async (input: Parameters<typeof fetch>[0]) => {
+        seen.push(String(input));
+        return new Response(null, {
+          status: 302,
+          headers: { location: "http://127.0.0.1/secret" },
+        });
+      },
+      { preconnect() {} },
+    ) as typeof fetch;
     await runWithTestEnv({ NODE_ENV: "development" }, () =>
-      _withEgressTenantOriginForTests(async () => origin, () =>
-        _withDriverFetchForTests(transport, async () => {
-          const connector = ({ id: "remote", tenant_id: "fixture", slug: "remote", driver: "http", environment: "dev", base_url: "http://93.184.216.34", auth_type: "none", config: {}, template_slug: null, template_snapshot: null } as unknown as import("./types.ts").ConnectorView);
-          const probe = await probeHttpConnector({ db, tenant_id: "fixture", connector });
-          expect(probe.ok).toBe(false);
-          expect(probe.detail).toContain("local_target_from_remote_origin");
-          await expect(executePlannedHttpRequest({ exec: db, tenant_id: "fixture", method: "GET", url: new URL("http://93.184.216.34"), headers: {}, signal: new AbortController().signal })).rejects.toThrow("local_target_from_remote_origin");
-        }),
+      _withEgressTenantOriginForTests(
+        async () => origin,
+        () =>
+          _withDriverFetchForTests(transport, async () => {
+            const connector = {
+              id: "remote",
+              tenant_id: "fixture",
+              slug: "remote",
+              driver: "http",
+              environment: "dev",
+              base_url: "http://93.184.216.34",
+              auth_type: "none",
+              config: {},
+              template_slug: null,
+              template_snapshot: null,
+            } as unknown as import("./types.ts").ConnectorView;
+            const probe = await probeHttpConnector({ db, tenant_id: "fixture", connector });
+            expect(probe.ok).toBe(false);
+            expect(probe.detail).toContain("local_target_from_remote_origin");
+            await expect(
+              executePlannedHttpRequest({
+                exec: db,
+                tenant_id: "fixture",
+                method: "GET",
+                url: new URL("http://93.184.216.34"),
+                headers: {},
+                signal: new AbortController().signal,
+              }),
+            ).rejects.toThrow("local_target_from_remote_origin");
+          }),
       ),
     );
     expect(seen).toEqual(["http://93.184.216.34/", "http://93.184.216.34/"]);

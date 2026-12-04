@@ -15,6 +15,7 @@ import {
   ExchangeContractSchema,
   SchemaContractSchema,
 } from "./core/contract.ts";
+import { _withEgressLookupForTests } from "./egress-guard.ts";
 import { loadBuiltinTemplates } from "./templates.ts";
 
 const CONTRACTS = join(import.meta.dir, "contracts");
@@ -52,7 +53,10 @@ describe("connector template contracts", () => {
       const parsed = ExchangeContractSchema.safeParse(fixture);
       if (contractKind(template.driver) === "exchange" && parsed.success) {
         const exchange = parsed.data;
-        const observed = await observeContractExchange(template, exchange);
+        const observed = await _withEgressLookupForTests(
+          async () => [{ address: "93.184.216.34", family: 4 }],
+          () => observeContractExchange(template, exchange),
+        );
         const home = new URL(contractBaseUrl(template, exchange) ?? "").host;
         expect(observed.requests.map((request) => new URL(request.url).host)).toEqual([home]);
         issues.push(
