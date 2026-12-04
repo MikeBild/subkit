@@ -5,8 +5,8 @@ import {
   localTargetMatchesScope,
 } from "../../connectors/index.ts";
 
-// Only the issuer selected by the SDK from this resource's metadata extends OAuth egress.
-// This scope never changes the connector's ordinary requests or carries its TLS exceptions.
+import { logger } from "../../logging/index.ts";
+
 export class LocalOAuthScope {
   private issuer: LocalMcpScope | undefined;
 
@@ -53,7 +53,14 @@ export class LocalOAuthScope {
     const metadata: unknown = await response
       .clone()
       .json()
-      .catch(() => null);
+      .catch(() => {
+        logger.debug({
+          module: "mcp_oauth",
+          action: "discovery.invalid_json",
+          msg: "Protected resource metadata is not valid JSON",
+        });
+        return null;
+      });
     this.observe(metadata);
   }
 }

@@ -15,7 +15,7 @@ const metadata = {
   registration_endpoint: `${issuer}/register`,
   response_types_supported: ["code"],
 };
-let previousMode: "strict" | "permissive";
+let previousMode: "strict" | "permissive" | null;
 beforeAll(async () => {
   await ensureTestConfig();
   previousMode = getConfig().egress.mode;
@@ -62,6 +62,7 @@ for (const host of ["localhost", "127.0.0.2", "[::1]"]) {
           const discovery = await discoverOAuthServerInfo(resource, { fetchFn: provider.fetch });
           expect(discovery.authorizationServerMetadata?.token_endpoint).toBe(`${issuer}/token`);
           await provider.saveDiscoveryState(discovery);
+          if (!discovery.authorizationServerMetadata) throw new Error("missing issuer metadata");
           const refreshed = await refreshAuthorization(issuer, {
             metadata: discovery.authorizationServerMetadata,
             clientInformation: { client_id: "synthetic-client", issuer },
