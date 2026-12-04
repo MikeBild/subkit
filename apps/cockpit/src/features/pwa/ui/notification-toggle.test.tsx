@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
 import { act } from "react";
-import { InstallationProvider } from "@/app/installation-provider";
+import { InstallationProvider, useInstallation } from "@/app/installation-provider";
 import { clearFailure, failureSnapshot } from "@/lib/action-failure";
 import { translate } from "@/lib/i18n";
 import { I18nContext, type I18nValue } from "@/lib/i18n-context";
@@ -97,7 +97,9 @@ test("bug #1044: desktop hides Web Push and browser failures stay local with rec
     );
   }) as typeof fetch;
   let controls: ReturnType<typeof useDeviceNotifications>;
+  let installation: ReturnType<typeof useInstallation>;
   function Probe() {
+    installation = useInstallation();
     controls = useDeviceNotifications(true);
     return (
       <DeviceNotificationSwitch
@@ -129,6 +131,26 @@ test("bug #1044: desktop hides Web Push and browser failures stay local with rec
     expect(document.body.textContent).toContain("The installed app already notifies");
     expect(subscriptions).toBe(0);
     delete (window as unknown as { subkitDesktop?: unknown }).subkitDesktop;
+    const installedPath = "/cockpit/i/11111111-1111-4111-8111-111111111111/";
+    stage = "worker";
+    for (const [query, expected] of [
+      ["", null],
+      ["?incoming=invalid", null],
+      ["?incoming=sign-in", "sign-in"],
+      ["?incoming=retry", "retry"],
+      ["?incoming=22222222-2222-4222-8222-222222222222", "unavailable"],
+    ] as const) {
+      window.history.replaceState(null, "", installedPath + query);
+      await render(`startup-${query}`);
+      expect(installation!.incomingError).toBe(expected);
+      expect(installation!.incoming).toBeNull();
+      await act(async () => controls.toggle(true));
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+        "worker is unavailable",
+      );
+      expect(failureSnapshot().failure).toBeNull();
+      expect(saves).toBe(0);
+    }
     for (const pathname of ["/cockpit/", "/cockpit/i/11111111-1111-4111-8111-111111111111/"]) {
       window.history.replaceState(null, "", pathname);
       stage = "initial";
