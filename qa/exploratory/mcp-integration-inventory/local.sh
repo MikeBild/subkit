@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
@@ -90,6 +91,7 @@ services:
 YAML
 "${compose[@]}" up -d --wait --wait-timeout 150 postgres object-store
 "${compose[@]}" run --rm --no-deps object-store-init
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 db_address=$("${compose[@]}" port postgres 5432)
 mkdir -p "$QA_RUNTIME"/{home,state,config}
 export QA_BASE="http://127.0.0.1:$port"
@@ -100,7 +102,7 @@ export QA_BASE="http://127.0.0.1:$port"
     DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@$db_address/subkit" MASTER_KEY="$MASTER_KEY" \
     SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" LLM_PROVIDER=mock OBJECT_STORAGE_BACKEND=s3 \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true "$binary"
+    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true "$binary"
 ) > "$QA_RUNTIME/engine.raw" 2>&1 &
 engine_pid=$!
 for attempt in {1..60}; do

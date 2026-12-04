@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
 cd "$(git rev-parse --show-toplevel)"
@@ -74,6 +75,7 @@ for attempt in {1..10}; do
   sleep 2
 done
 "${compose[@]}" exec -T object-store wget -q -O /dev/null http://object-store:8888/buckets/subkit/
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 s3_address=$("${compose[@]}" port object-store 9000)
 db_address=$("${compose[@]}" port postgres 5432)
 read -r port fixture_port < <(python3 - <<'PORTS'
@@ -96,7 +98,7 @@ fixture_pid=$!
     DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@$db_address/subkit" MASTER_KEY="$MASTER_KEY" \
     SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" OBJECT_STORAGE_BACKEND=s3 \
     OBJECT_STORAGE_ENDPOINT="http://$s3_address" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-    OBJECT_STORAGE_PATH_STYLE=true OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only "$binary"
+    OBJECT_STORAGE_PATH_STYLE=true OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" "$binary"
 ) < /dev/null > "$QA_RUNTIME/engine.raw" 2>&1 &
 engine_pid=$!
 for attempt in {1..60}; do

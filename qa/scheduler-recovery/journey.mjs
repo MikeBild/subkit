@@ -91,7 +91,7 @@ async function startEngine() {
       SUBKIT_BOOTSTRAP_KEY: readFileSync('bootstrap-token', 'utf8'), LLM_PROVIDER: 'mock',
       OBJECT_STORAGE_ENDPOINT: process.env.QA_OBJECT_STORAGE_ENDPOINT, OBJECT_STORAGE_REGION: 'us-east-1',
       OBJECT_STORAGE_BUCKET: 'subkit', OBJECT_STORAGE_ACCESS_KEY_ID: 'subkit',
-      OBJECT_STORAGE_SECRET_ACCESS_KEY: 'subkit-object-local-only', OBJECT_STORAGE_PATH_STYLE: 'true',
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: process.env.QA_OBJECT_STORAGE_SECRET_ACCESS_KEY, OBJECT_STORAGE_PATH_STYLE: 'true',
     },
   });
   closeSync(log);
