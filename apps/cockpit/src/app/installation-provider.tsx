@@ -237,7 +237,7 @@ export function InstallationProvider({
       try {
         registration = await registerInstallationWorker();
       } catch {
-        if (current()) setIncomingError("unavailable");
+        if (current() && incomingId() && !requested) setIncomingError("unavailable");
         return;
       }
       if (!current()) return;

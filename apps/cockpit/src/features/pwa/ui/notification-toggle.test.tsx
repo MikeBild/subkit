@@ -44,8 +44,12 @@ test("bug #1044: desktop hides Web Push and browser failures stay local with rec
       return true;
     },
   };
+  let controller: { scriptURL: string; postMessage(value: unknown): void } | null = null;
   Object.defineProperty(navigator, "serviceWorker", {
     value: {
+      get controller() {
+        return controller;
+      },
       addEventListener() {},
       removeEventListener() {},
       getRegistration: async () => undefined,
@@ -151,6 +155,22 @@ test("bug #1044: desktop hides Web Push and browser failures stay local with rec
       expect(failureSnapshot().failure).toBeNull();
       expect(saves).toBe(0);
     }
+    const requests: unknown[] = [];
+    controller = {
+      scriptURL: `${window.location.origin}${installedPath}sw.js`,
+      postMessage: (value) => requests.push(value),
+    };
+    await render("existing-controller");
+    expect(requests).toContainEqual({
+      type: "take-incoming",
+      id: "22222222-2222-4222-8222-222222222222",
+    });
+    expect(installation!.incomingError).toBeNull();
+    await act(async () => {
+      installation.stageIncoming({ title: "Notes", text: "Retained draft", url: "", files: [] });
+    });
+    expect(installation!.incoming?.text).toBe("Retained draft");
+    controller = null;
     for (const pathname of ["/cockpit/", "/cockpit/i/11111111-1111-4111-8111-111111111111/"]) {
       window.history.replaceState(null, "", pathname);
       stage = "initial";
