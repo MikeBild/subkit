@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "b185e7101eeac6d622ec1f68d34d944d9ce20cba",
+  "source": "42755ad47b4938c10f0dc26f1b4122bbdc2c8cac",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2624,12 +2624,27 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "A day after you connect Gmail or Google Calendar, the overview offers once to set up a “Morning brief”; dismiss it and it stays gone.",
         "The morning brief setup opens straight from that offer with the job already selected."
       ]
+    },
+    {
+      "version": "v14.9.0",
+      "notes": [
+        "calmer Cockpit and desktop: one font, fewer words, technical details folded away, one status (#1049)"
+      ],
+      "highlights": [
+        "The Cockpit and SubKit Desktop now ship their own font, so text looks the same on every computer, with clear sizes for titles, sections and body text.",
+        "Pages say less: settings use short labels with help behind “?”, and each state appears once instead of as badge, sentence and dot.",
+        "Technical details such as IDs, raw errors and request data now sit in one collapsed “Technical details” section on every page.",
+        "The chat reads like a conversation: quiet steps fold into one line, answered questions become short receipts, and the next step is easy to spot.",
+        "When a run waits for your go-ahead, the chat shows a card that takes you straight to the approval.",
+        "Suggestions and conversation titles follow your language and never show internal IDs.",
+        "SubKit Desktop explains startup problems in plain words and copies the details only when you ask for them."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "calmer Cockpit and desktop: one font, fewer words, technical details folded away, one status (#1049)"
+      "rows under Needs you say their state once (#1052)"
     ],
     "highlights": null
   },
@@ -2873,6 +2888,11 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "When a run waits for your go-ahead, the chat shows a card that takes you straight to the approval.",
       "Suggestions and conversation titles follow your language and never show internal IDs.",
       "SubKit Desktop explains startup problems in plain words and copies the details only when you ask for them."
+    ],
+    "14.9.1": [
+      "Items that need you on the Overview show their state once: the badge says what state it is, and the line below says why or what to do next.",
+      "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
+      "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
     ]
   }
 };
