@@ -46,3 +46,49 @@ test("AC-1/AC-2: native readback rejects incorrect product observations", () => 
   ]);
   expect(result.exitCode).toBe(0);
 });
+
+test("AC-3: uploaded desktop receipt retains actual artifact identity and native verdicts", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { executeSuite } = await import("./adapters/suite.ts");
+  const workDir = await mkdtemp(join(tmpdir(), "desktop-receipt-"));
+  const identity = { tag: "v14.8.0", dmg_sha256: "b".repeat(64), product_commit: "a".repeat(40) };
+  const verdict = {
+    id: ids[0],
+    status: "failed",
+    assertions: [{ observed: "validation message", channel: "ax" }],
+  };
+  try {
+    const execution = await executeSuite(
+      "desktop-nightly",
+      {
+        kind: "desktop",
+        platform: "macos-arm64",
+        budgetMinutes: 1,
+        subjects: ["release"],
+        cases: ids,
+        command: [
+          "python3",
+          "-c",
+          `
+import json, os
+from pathlib import Path
+root = Path(os.environ['QA_EVIDENCE'])
+case = root / 'nightly' / '${ids[0]}'
+case.mkdir(parents=True)
+(case / 'result.json').write_text(${JSON.stringify(JSON.stringify(verdict))})
+(root / 'desktop-subject.json').write_text(${JSON.stringify(JSON.stringify(identity))})
+`,
+        ],
+      },
+      { root: process.cwd(), workDir, subject, subjectEnv: {}, ports: [18001, 18002, 18003] },
+    );
+    const receipt = await Bun.file(join(execution.evidenceDir, "receipts.json")).json();
+    expect(receipt.subject).toEqual(identity);
+    expect(receipt.cases).toEqual([verdict]);
+    expect(execution.run.receipt).toEqual(receipt);
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});

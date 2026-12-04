@@ -931,8 +931,10 @@ journey(
 # QA-1: native input correction and language persistence.
 def check_malformed_invitation(ctx):
     replacement = captured(ctx, "invitation_replacement")
-    return [ok("Accessibility reads the replacement invitation text", replacement == "replacement text", replacement),
-            no_profile(ctx)]
+    readback = ok("Accessibility reads the replacement invitation text", replacement == "replacement text", replacement)
+    if replacement is None and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
+        readback.update(passed=None, status="not_run")
+    return [readback, no_profile(ctx)]
 
 
 journey(
@@ -955,12 +957,19 @@ def check_language_persistence(ctx):
     restored = captured(ctx, "restored_language")
     pids = [t.get("pid") for t in ctx.transcripts]
     saved = [(ctx.store_after_phase(i) or {}).get("settings", {}).get("locale") for i in range(2)]
-    return [ok("the observed language was changed", original in ("system", "de", "en") and
+    assertions = [ok("the observed language was changed", original in ("system", "de", "en") and
                target in ("de", "en") and target != original, {"original": original, "target": target}),
             ok("a different process reopened the profile", len(pids) == 2 and all(pids) and pids[0] != pids[1], pids),
             ok("Accessibility reads the chosen language after restart", reopened == target and target is not None, reopened),
             ok("Accessibility reads the restored original selection", restored == original and original is not None, restored),
             ok("profile snapshots persist the change and restoration", saved == [target, original] and all(saved), saved)]
+    if any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
+        reached = [target is not None, len(pids) == 2, reopened is not None,
+                   restored is not None, restored is not None]
+        for assertion, executed in zip(assertions, reached):
+            if not executed:
+                assertion.update(passed=None, status="not_run")
+    return assertions
 
 
 journey(

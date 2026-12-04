@@ -55,3 +55,13 @@ locally copied bundle (a verified bundle supplied by the hosted workflow is reta
 observations. The language case uses a second process on the same profile and
 restores the original observed selection. Unsupported hosts return 77; a missing
 native capability is not a product failure.
+
+Desktop receipts retain driver assertions with separate expected values, observed
+values and observation channels. Steps that were not reached are marked `not_run`.
+The uploaded `receipts.json` includes the native case verdicts and the actual
+`desktop-subject.json` identity (release tag, DMG SHA-256 and product commit).
+Local runs refuse to launch while Desktop is already running. Cleanup signals only
+processes launched by the runner; an updater relaunch outside that ownership must
+be closed before another phase can start. Browsers opened through LaunchServices
+remain part of the user's session; browsers explicitly spawned by the harness are
+tracked and stopped on completion or failure.

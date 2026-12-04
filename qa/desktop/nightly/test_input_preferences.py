@@ -137,5 +137,134 @@ class LocalReleaseTest(unittest.TestCase):
             self.assertFalse((runtime / "evidence/desktop-subject.json").exists())
 
 
+
+class AcceptanceRegressionTest(unittest.TestCase):
+    def execute(self, transcript, existing=(), crash=False, late_process=False,
+                journey_id='desktop-correct-malformed-invitation-input'):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch, Mock
+        from contextlib import ExitStack
+        journey = journeys.by_id()[journey_id]
+        process = Mock(pid=202)
+        process.poll.return_value = None
+        def command(args, **kwargs):
+            if args[0] == 'driver':
+                if crash:
+                    raise RuntimeError('driver unavailable')
+                Path(args[3]).write_text(json.dumps(transcript))
+            return SimpleNamespace(returncode=0, stdout=b'', stderr=b'')
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            stack.enter_context(patch.object(run, 'running', side_effect=[[], [], [101]] if late_process else None, return_value=list(existing)))
+            stack.enter_context(patch.object(run, 'downscale'))
+            stack.enter_context(patch.object(run, 'LogWindow'))
+            stack.enter_context(patch.object(run.LogWindow.return_value, 'collect', return_value=[]))
+            stack.enter_context(patch.object(run.subprocess, 'run', side_effect=command))
+            launch = stack.enter_context(patch.object(run.subprocess, 'Popen', return_value=process))
+            stop = stack.enter_context(patch.object(run, 'stop', return_value=False))
+            kill = stack.enter_context(patch.object(run.os, 'kill'))
+            args = (journey, Path('app'), 'SubKit', Path('driver'), Path(folder), '14.8.0', 'localhost')
+            if crash:
+                with self.assertRaises(RuntimeError):
+                    run.run_journey(*args)
+                result = None
+            else:
+                result = run.run_journey(*args)
+                self.assertEqual(json.loads((Path(folder) / journey.id / 'result.json').read_text()), result)
+            kill.assert_not_called()
+            if existing:
+                launch.assert_not_called()
+                stop.assert_not_called()
+            else:
+                self.assertIn(unittest.mock.call(process), stop.call_args_list)
+            return result
+
+    def transcript(self, success):
+        phase = journeys.by_id()['desktop-correct-malformed-invitation-input'].phases[0]
+        index = next(i for i, step in enumerate(phase) if step.get('assert') and step.get('op') == 'wait_text')
+        rows = [{'index': i, 'op': step['op'], 'ok': True, 'detail': {}, 'assert': step.get('assert', False)}
+                for i, step in enumerate(phase[:index + 1] if not success else phase)]
+        rows[index].update(ok=success, detail={'source': 'ax', 'found': ['observed incomplete invitation'] if success else [],
+                                              'visible': [] if success else ['Unexpected validation message']})
+        return {'pid': 202, 'status': 'completed' if success else 'assertion_failed', 'steps': rows,
+                'failed_step': None if success else rows[index],
+                'captures': {'invitation_replacement': 'replacement text'} if success else {}}
+
+    def test_ac1_observed_explanation_is_retained_in_verdict(self):
+        result = self.execute(self.transcript(True))
+        self.assertEqual(result['status'], 'passed')
+        observation = next(a for a in result['assertions'] if a.get('channel') == 'ax')
+        self.assertEqual(observation['observed']['found'], ['observed incomplete invitation'])
+        self.assertNotEqual(observation['expected'], observation['observed'])
+
+    def test_ac1_failed_explanation_retains_actual_text_and_unexecuted_steps(self):
+        result = self.execute(self.transcript(False))
+        self.assertEqual(result['status'], 'failed')
+        observation = next(a for a in result['assertions'] if a.get('channel') == 'ax')
+        self.assertEqual(observation['observed']['visible'], ['Unexpected validation message'])
+        replacement = next(a for a in result['assertions'] if a['name'] == 'Accessibility reads the replacement invitation text')
+        self.assertEqual(replacement['status'], 'not_run')
+        self.assertIsNone(replacement['passed'])
+        import json
+        from unittest.mock import patch
+        with patch.object(run.subprocess, 'run') as command:
+            run.spec_result(result)
+        args = command.call_args.args[0]
+        actual = json.loads(args[args.index('--actual') + 1])
+        self.assertIn(observation, actual['assertions'])
+        self.assertIn(replacement, actual['assertions'])
+
+    def test_ac3_existing_process_is_never_terminated(self):
+        for journey_id in ('desktop-correct-malformed-invitation-input', 'desktop-language-persists'):
+            for success in (True, False):
+                result = self.execute(self.transcript(success), existing=[101], journey_id=journey_id)
+                self.assertEqual(result['status'], 'blocked')
+
+    def test_ac3_owned_process_is_cleaned_up_after_driver_crash(self):
+        self.execute({}, crash=True)
+
+class BrowserOwnershipTest(unittest.TestCase):
+    def test_prelaunched_browser_is_tracked_even_when_probe_fails(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch, Mock
+        owned = []
+        process = Mock(pid=303)
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.dict(os.environ, RUNNER_TEMP=folder), \
+             patch.object(Path, 'is_file', return_value=True), \
+             patch.object(run.subprocess, 'Popen', return_value=process), \
+             patch.object(run.subprocess, 'run', side_effect=OSError('probe failed')), \
+             patch.object(run.time, 'sleep'):
+            result = run.browser_readiness_probe(Path(folder), 'http://localhost:9000', 'com.google.Chrome', owned)
+        self.assertEqual(owned, [process])
+        self.assertEqual(result['status'], 'inconclusive')
+
+class PartialLanguageTest(unittest.TestCase):
+    def test_unreached_language_readbacks_are_not_product_failures(self):
+        ctx = InputPreferencesTest().context(original_language="en")
+        ctx.transcripts = [{"pid": 202, "status": "assertion_failed"}]
+        assertions = journeys.check_language_persistence(ctx)
+        self.assertTrue(all(a.get("status") == "not_run" and a["passed"] is None for a in assertions))
+
+    def test_foreign_process_appearing_during_run_is_left_alone(self):
+        harness = AcceptanceRegressionTest()
+        result = harness.execute(harness.transcript(True), late_process=True)
+        self.assertEqual(result["teardown"]["remaining_pids"], [101])
+
+    def test_update_readback_does_not_signal_relaunched_or_foreign_process(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.object(run, "bundle_version", return_value="14.8.0"), \
+             patch.object(run, "running", return_value=[101]), \
+             patch.object(run.os, "kill") as kill, \
+             patch.object(run.time, "sleep"), \
+             patch.object(run.subprocess, "run", return_value=SimpleNamespace(returncode=0, stderr="")):
+            self.assertTrue(run.wait_for_update(Path("app"), "14.8.0", "SubKit")["codesign_ok"])
+            kill.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

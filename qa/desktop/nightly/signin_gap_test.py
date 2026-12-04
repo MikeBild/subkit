@@ -95,7 +95,7 @@ class PrepareSigninBrowserTest(unittest.TestCase):
                 unittest.mock.patch.dict(run.os.environ, {}, clear=False), \
                 unittest.mock.patch.object(run, "installed_browsers", return_value={"com.apple.Safari"}):
             run.os.environ.pop("QA_SIGNIN_DRIVER", None)
-            record = run.prepare_signin_browser(Path(tmp), "http://localhost:1234")
+            record = run.prepare_signin_browser(Path(tmp), "http://localhost:1234", [])
             written = json.loads(Path(tmp, "signin-browser.json").read_text())
         self.assertEqual(record, written)
         self.assertEqual(record["status"], "inconclusive")

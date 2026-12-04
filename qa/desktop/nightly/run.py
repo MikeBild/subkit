@@ -121,6 +121,31 @@ def classify(transcripts: list[dict], assertions: list[dict], blocked_reason: st
     return "passed", "all steps and readbacks passed"
 
 
+def driver_assertions(transcripts: list[dict], phases: list[list[dict]]) -> list[dict]:
+    """Keep the driver's observations separate from the requested assertion text."""
+    assertions = []
+    for phase_index, phase in enumerate(phases):
+        transcript = transcripts[phase_index] if phase_index < len(transcripts) else {}
+        rows = {row.get("index"): row for row in transcript.get("steps", [])}
+        failed = transcript.get("failed_step")
+        if failed:
+            rows[failed.get("index")] = failed
+        for index, step in enumerate(phase):
+            if not step.get("assert"):
+                continue
+            row = rows.get(index)
+            detail = row.get("detail", {}) if row else {}
+            assertions.append({
+                "name": f"driver phase {phase_index} step {index} ({step['op']})",
+                "passed": row.get("ok") if row else None,
+                "status": ("passed" if row.get("ok") else "failed") if row else "not_run",
+                "expected": step,
+                "channel": detail.get("source", "native-driver"),
+                "observed": detail if row else None,
+            })
+    return assertions
+
+
 def parse_log_lines(text: str, start_iso: str, end_iso: str) -> list[dict]:
     rows = []
     for line in text.splitlines():
@@ -290,10 +315,8 @@ def wait_for_update(app: Path, version: str, executable: str, seconds: float = 1
     deadline = time.time() + seconds
     while time.time() < deadline and bundle_version(app) != version:
         time.sleep(2)
-    # The updater may relaunch the app without our disposable profile: stop that process.
+    # An updater relaunch is not a Popen owned by this runner. Never signal it by name.
     time.sleep(3)
-    for pid in running(executable):
-        os.kill(pid, signal.SIGKILL)
     try:
         check = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True,
                                text=True, timeout=180)
@@ -425,10 +448,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     result = {"id": journey.id, "title": journey.title, "started": utc(started, timespec=precision), "phases": []}
     leftovers = running(executable)
     if leftovers:
-        for pid in leftovers:
-            os.kill(pid, signal.SIGKILL)
-        result["killed_leftover_pids"] = leftovers
-        time.sleep(1)
+        result.update(status="blocked", reason="Desktop is already running; close it before retrying",
+                      assertions=[], expected=journey.expected, action=journey.action, persona=journey.persona,
+                      existing_pids=leftovers)
+        shutil.rmtree(work / "profile")
+        (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        return result
 
     fixtures = ExitStack()
     connector_mapping = {}
@@ -438,6 +463,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     blocked = harness_error = None
     folder_root = None
     update_root = None
+    owned_processes = []
+    console = None
     try:
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
@@ -495,7 +522,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.signin_fixture and not blocked:
             # Desktop hands the sign-in to the default browser; make that a browser that keeps the
             # fixture's Secure session cookie on http://localhost before the app starts (issue #13).
-            signin_browser = prepare_signin_browser(work, ctx.signin_origin)
+            signin_browser = prepare_signin_browser(work, ctx.signin_origin, owned_processes)
             result["signin_browser"] = signin_browser
             if signin_browser.get("status") != "ready":
                 harness_error = f"browser sign-in: {signin_browser.get('reason', 'default browser not set')}"
@@ -506,6 +533,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if remaining < 10:
                 harness_error = f"journey timeout before phase {index}"
                 break
+            if running(executable):
+                blocked = "Desktop process outside this phase is running; close it before retrying"
+                break
             phase_dir = work / f"phase-{index}"
             phase_dir.mkdir()
             script = phase_dir / "script.json"
@@ -515,6 +545,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             process = subprocess.Popen([str(app / "Contents/MacOS" / executable), f"--user-data-dir={ctx.profile}"],
                                        cwd=work if journey.local_stdio else None,
                                        stdout=console, stderr=subprocess.STDOUT, start_new_session=True)
+            owned_processes.append(process)
             transcript_path = phase_dir / "transcript.json"
             try:
                 subprocess.run([str(driver), str(process.pid), str(script), str(transcript_path), str(phase_dir)],
@@ -654,23 +685,17 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.local_stdio and not assertions and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
             harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
         status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
+        assertions = driver_assertions(ctx.transcripts, journey.phases) + assertions
     finally:
         fixtures.close()
         if journey.local_stdio and hasattr(ctx, "stdio_args"):
             (work / "qa-node").unlink(missing_ok=True)
             (work / ctx.stdio_args[0]).unlink(missing_ok=True)
-        for pid in running(executable):
-            os.kill(pid, signal.SIGKILL)
-        if journey.needs_browser:
-            try:
-                subprocess.run(["pkill", "-x", "Safari"], capture_output=True, timeout=10)
-            except subprocess.TimeoutExpired:
-                pass
-        if journey.signin_fixture and (result.get("signin_browser") or {}).get("process"):
-            try:
-                subprocess.run(["pkill", "-x", result["signin_browser"]["process"]], capture_output=True, timeout=10)
-            except subprocess.TimeoutExpired:
-                pass
+        for process in owned_processes:
+            stop(process)
+        if console:
+            console.close()
+        # Browsers opened through LaunchServices belong to the login session, not this run.
         if server:
             server.shutdown()
             server.server_close()
@@ -797,7 +822,7 @@ def installed_browsers() -> set[str]:
             if bundle == SAFARI[0] or any((folder / f"{name}.app").is_dir() for folder in folders)}
 
 
-def browser_readiness_probe(work: Path, origin: str, bundle: str) -> dict:
+def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processes: list) -> dict:
     """Verify LaunchServices reaches a harmless, unique fixture URL before Desktop starts.
 
     The probe intentionally uses no login route, credentials, or callback. Its only
@@ -817,10 +842,11 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str) -> dict:
             if chrome is None:
                 raise OSError("Google Chrome executable is unavailable")
             profile = Path(tempfile.mkdtemp(prefix="desktop-chrome-", dir=os.environ["RUNNER_TEMP"]))
-            subprocess.Popen([str(chrome), f"--user-data-dir={profile}", "--remote-debugging-port=9222",
+            browser = subprocess.Popen([str(chrome), f"--user-data-dir={profile}", "--remote-debugging-port=9222",
                               "--no-first-run", "--no-default-browser-check", "about:blank"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
+            owned_processes.append(browser)
             record["browserPrelaunched"] = True
             record["cdpEndpoint"] = "http://127.0.0.1:9222"
             time.sleep(2)
@@ -866,7 +892,7 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str) -> dict:
     return record
 
 
-def prepare_signin_browser(work: Path, origin: str) -> dict:
+def prepare_signin_browser(work: Path, origin: str, owned_processes: list) -> dict:
     """Make the chosen browser the default http(s) handler and record the choice in
     signin-browser.json. Chrome is required when installed; Safari only as the recorded fallback."""
     choice = choose_signin_browser(installed_browsers())
@@ -889,7 +915,7 @@ def prepare_signin_browser(work: Path, origin: str) -> dict:
         record["reason"] = f"could not make {choice['bundle']} the default browser"
     record = {**choice, **record}
     if record.get("status") == "ready":
-        probe = browser_readiness_probe(work, origin, str(choice["bundle"]))
+        probe = browser_readiness_probe(work, origin, str(choice["bundle"]), owned_processes)
         record["preflight"] = probe
         if probe.get("status") != "ready":
             record["status"] = "inconclusive"
@@ -1050,8 +1076,6 @@ def main():
             result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
                       "reason": reason, "action": journey.action,
                       "expected": journey.expected, "assertions": []}
-            for pid in running(executable):
-                os.kill(pid, signal.SIGKILL)
         print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
         print("::endgroup::", flush=True)
         results.append(result)

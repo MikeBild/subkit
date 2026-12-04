@@ -52,7 +52,10 @@ async function desktopReceipt(evidenceDir: string): Promise<unknown> {
     > | null;
     if (result) cases.push({ ...result, id: result.id ?? id });
   }
-  return { cases };
+  const receipt = { subject: await readJson(join(evidenceDir, "desktop-subject.json")), cases };
+  // The hosted artifact allowlist already exports receipts.json.
+  await writeFile(join(evidenceDir, "receipts.json"), `${JSON.stringify(receipt, null, 2)}\n`);
+  return receipt;
 }
 
 export async function executeSuite(
