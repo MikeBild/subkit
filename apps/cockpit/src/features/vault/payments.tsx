@@ -393,9 +393,7 @@ export function PaymentsSection({
       aria-labelledby="vault-payments-title"
       data-testid="vault-payments"
     >
-      <SectionHeading id="vault-payments-title" className="text-sm font-semibold">
-        {t("vault.payments.title")}
-      </SectionHeading>
+      <SectionHeading id="vault-payments-title">{t("vault.payments.title")}</SectionHeading>
       <p className="text-sm text-muted-foreground">{t("vault.payments.intro")}</p>
       {payments.isPending ? (
         <DataState state="loading" testId="vault-payments-loading" />

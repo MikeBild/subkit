@@ -157,7 +157,11 @@ function Channel() {
                         </SelectTrigger>
                         <SelectContent>
                           {bots.map((item) => (
-                            <SelectItem key={item.bot_id} value={item.bot_id}>
+                            <SelectItem
+                              key={item.bot_id}
+                              value={item.bot_id}
+                              data-testid={`telegram-bot-${item.bot_id}`}
+                            >
                               @{item.username}
                             </SelectItem>
                           ))}

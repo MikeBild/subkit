@@ -206,7 +206,7 @@ describe("presentRequestBoundary", () => {
 
   test("the copy is honest about what the approval does not cover", () => {
     for (const locale of ["de", "en"] as const) {
-      const notice = translate(locale, "authority.boundary.contentNotice");
+      const notice = translate(locale, "authority.review.runtimeValues");
       const calls = translate(locale, "authority.boundary.calls.other", { count: 3 });
       expect(notice.length).toBeGreaterThan(40);
       expect(calls).toContain("3");
@@ -217,6 +217,7 @@ describe("presentRequestBoundary", () => {
     expect(translate("en", "authority.boundary.calls.other", { count: 3 })).toContain(
       "not yet counted",
     );
-    expect(translate("en", "authority.boundary.contentNotice")).toContain("not what it contains");
+    expect(translate("en", "authority.review.runtimeValues")).toContain("not the content");
+    expect(translate("de", "authority.review.runtimeValues")).toContain("nicht den Inhalt");
   });
 });

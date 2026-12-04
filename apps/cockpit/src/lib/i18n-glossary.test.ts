@@ -322,6 +322,124 @@ describe("redesign glossary", () => {
   });
 });
 
+/** Calm UI rule R8: terms of art stay English or disappear, never as a German calque. */
+const RETIRED_CALQUES_GERMAN = [/Textbaustein/];
+const RETIRED_CALQUES_ENGLISH = [/text pieces?\b/i];
+
+/** Terms hidden in layers 1–2; they belong in "Technische Angaben" only. */
+const HIDDEN_TERMS_GERMAN =
+  /\b(?:Engine|Tokens?|JSON|Schema|HTTP|MCP|OAuth|Origin|Port|Payload|Slug|ID|Header)\b/;
+const HIDDEN_TERMS_ENGLISH =
+  /\b(?:engine|tokens?|JSON|schema|HTTP|MCP|OAuth|origin|port|payload|slug|ID|header)\b/i;
+
+/** Labels, intros and visible hints of the Calm UI copy pass (settings, approval, vault, notes, inbox). */
+const LAYER_ONE_KEYS = [
+  "settings.profile.name",
+  "settings.profile.email",
+  "settings.profile.role",
+  "settings.profile.roleHelp",
+  "settings.profile.passkey",
+  "settings.profile.passkeyHelp",
+  "settings.profile.language",
+  "settings.profile.theme",
+  "settings.profile.app",
+  "settings.profile.steps",
+  "settings.workspace.name",
+  "settings.workspace.timezone",
+  "settings.workspace.timezoneHelp",
+  "settings.workspace.language",
+  "settings.workspace.look",
+  "settings.scope.question",
+  "settings.question.access.signIn",
+  "settings.question.access.products",
+  "settings.question.access.assistants",
+  "settings.question.access.egress",
+  "settings.question.connections.connectors",
+  "settings.question.connections.chat",
+  "settings.question.connections.chatLine",
+  "settings.question.connections.storage",
+  "settings.question.notifications.push",
+  "settings.question.notifications.threshold",
+  "settings.question.notifications.quiet",
+  "settings.question.notifications.quietHelp",
+  "settings.question.notifications.retention",
+  "settings.question.notifications.rules",
+  "settings.question.operations.deployment",
+  "settings.question.operations.deploymentLine",
+  "settings.notifications.on",
+  "settings.notifications.quiet",
+  "settings.startLayout.title",
+  "settings.startLayout.left",
+  "settings.startLayout.right",
+  "settings.ai.provider.question",
+  "settings.ai.model.question",
+  "settings.ai.model.priceDetail",
+  "settings.ai.fallback.question",
+  "settings.ai.summarize.question",
+  "settings.ai.suggestion.question",
+  "settings.ai.key.question",
+  "aiSetup.providers.title",
+  "aiSetup.providers.empty",
+  "aiSetup.providers.removeConfirm",
+  "aiSetup.providers.removeConsequence",
+  "aiSetup.model.title",
+  "aiSetup.model.waiting",
+  "aiSetup.fallback.title",
+  "aiSetup.budget.title",
+  "aiSetup.budget.help",
+  "aiSetup.row.question",
+  "workspace.approvals.title",
+  "workspace.approvals.help",
+  "workspace.mcpChanges.label",
+  "workspace.mcpChanges.on",
+  "workspace.mcpChanges.off",
+  "authority.review.lead",
+  "authority.review.runtimeValues",
+  "authority.review.model.only",
+  "authority.review.model.also",
+  "vault.intro",
+  "vault.empty.body",
+  "vault.payments.intro",
+  "notes.intro",
+  "notes.empty.body",
+  "notes.save.label",
+  "notes.save.help",
+  "kn.inbox.onboardTitle",
+  "kn.inbox.onboardText",
+  "common.storedEncrypted",
+] as const;
+
+describe("calm UI terms (R8)", () => {
+  test("no German calque stands in for a term of art", () => {
+    expect(offenders(ALL_GERMAN, RETIRED_CALQUES_GERMAN)).toEqual([]);
+    expect(offenders(ALL_ENGLISH, RETIRED_CALQUES_ENGLISH)).toEqual([]);
+  });
+
+  test("labels, intros and visible hints keep technical terms out", () => {
+    const hits = LAYER_ONE_KEYS.flatMap((key) => {
+      expect(Object.hasOwn(CATALOGS.de, key), key).toBe(true);
+      return [
+        ...(HIDDEN_TERMS_GERMAN.test(CATALOGS.de[key]) ? [`de:${key}`] : []),
+        ...(HIDDEN_TERMS_ENGLISH.test(CATALOGS.en[key]) ? [`en:${key}`] : []),
+      ];
+    });
+    expect(hits).toEqual([]);
+  });
+
+  test("the term check catches a hidden term and lets product nouns through", () => {
+    expect(HIDDEN_TERMS_GERMAN.test("Preise je 1 Mio. Tokens")).toBe(true);
+    expect(HIDDEN_TERMS_ENGLISH.test("Sent over HTTP")).toBe(true);
+    expect(HIDDEN_TERMS_GERMAN.test("Connector, Run, Workflow, Skill und Webhook")).toBe(false);
+    expect(HIDDEN_TERMS_ENGLISH.test("Your report is idle and supported")).toBe(false);
+  });
+
+  test("tokens are explained once, behind help, as tokens", () => {
+    expect(CATALOGS.de["aiSetup.tokens.explain"]).toContain("Tokens");
+    expect(Object.hasOwn(CATALOGS.de, "settings.ai.tokens.explain")).toBe(false);
+    expect(Object.hasOwn(CATALOGS.de, "settings.ai.tokens.what")).toBe(false);
+  });
+});
+
 describe("one word per stop", () => {
   const PERSON_PAUSED = [
     "automation.state.paused",

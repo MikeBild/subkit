@@ -58,7 +58,6 @@ export function LaunchAtLoginRow({ control }: { control: DesktopSettingsControl 
       id={id}
       icon={Power}
       label={t("settings.desktop.launch")}
-      hint={t("settings.desktop.launchHint")}
       testId="settings-desktop-launch"
     >
       <Switch

@@ -110,7 +110,7 @@ Each app has its own sign-in. Your sign-in in the regular Cockpit stays untouche
 4. Check the preview and select **Save changes**.
 
 Without both permissions you can only view the branding.
-The app name and the wordmark come from the workspace name. To change them, rename the workspace under **Settings** → **Workspace** → **What’s your workspace called?**.
+The app name and the wordmark come from the workspace name. To change them, rename the workspace under **Settings** → **Workspace** → **Name**.
 **Reset branding** restores the SubKit look for all members.
 
 ### Remove an installed app

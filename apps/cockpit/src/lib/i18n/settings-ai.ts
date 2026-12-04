@@ -1,9 +1,8 @@
 export const settingsAiEn = {
   "settings.ai.connections.existing": "Saved connections",
-  "settings.ai.provider.question": "Which AI provider do you use?",
+  "settings.ai.provider.question": "AI provider",
   "settings.ai.provider.help":
     "The provider supplies the AI. It bills you for the use, not SubKit.",
-  "settings.ai.provider.later": "You can switch at any time later.",
   "settings.ai.provider.selected": "Selected",
   "settings.ai.provider.switch": "Switch",
   "settings.ai.testResponsesEnabled": "AI test mode is active. SubKit replies with sample text.",
@@ -42,17 +41,15 @@ export const settingsAiEn = {
   "settings.ai.vertex.project": "Project",
   "settings.ai.vertex.location": "Location",
   "settings.ai.vertex.help": "Both are shown in the Google Cloud console.",
-  "settings.ai.model.question": "Which model should {provider} use?",
+  "settings.ai.model.question": "Model for {provider}",
   "settings.ai.model.help":
     "A model is a version of the AI. Larger models are smarter, but slower and more expensive.",
   "settings.ai.model.label": "Model",
   "settings.ai.badge.recommended": "Recommended",
   "settings.ai.badge.economical": "Economical",
   "settings.ai.badge.capable": "Capable",
-  "settings.ai.model.price": "about {amount} per 1M text pieces",
   "settings.ai.model.priceShort": "about {amount}",
-  "settings.ai.model.priceDetail":
-    "Reading: about {inPrice} · Writing: about {outPrice} per 1M text pieces. What the AI writes costs more than what it reads.",
+  "settings.ai.model.priceDetail": "Input: about {inPrice} · Output: about {outPrice}",
   "settings.ai.model.priceUnknown": "No price stored",
   "settings.ai.model.priceSource": "Prices from the price list",
   "settings.ai.model.default": "Default model of {provider}",
@@ -60,10 +57,7 @@ export const settingsAiEn = {
     "{provider} chooses. If the provider changes its default model, it changes here too.",
   "settings.ai.model.custom": "Enter another model by name",
   "settings.ai.model.customPlaceholder": "e.g. gpt-4.1-mini",
-  "settings.ai.tokens.what": "What are text pieces?",
-  "settings.ai.tokens.explain":
-    "AI providers do not bill by words but by text pieces (technical term: tokens). A piece is roughly three quarters of a word. 1 million pieces are about 750,000 words, around ten thick books. A normal chat answer needs only a few hundred.",
-  "settings.ai.fallback.question": "What happens if {provider} fails?",
+  "settings.ai.fallback.question": "Fallback if {provider} fails",
   "settings.ai.fallback.toggle": "Use a replacement provider",
   "settings.ai.fallback.off": "If {provider} fails, the step stops with an error message.",
   "settings.ai.fallback.on":
@@ -73,23 +67,21 @@ export const settingsAiEn = {
   "settings.ai.fallback.same":
     "Choose a provider other than {provider}. Otherwise the replacement fails at the same time.",
   "settings.ai.model.defaultNamed": "Default – {model}",
-  "settings.ai.summarize.question": "Which AI summarises long conversations?",
+  "settings.ai.summarize.question": "Summaries",
   "settings.ai.summarize.help":
-    "Summaries run in the background whenever a conversation gets long. A small, cheap model is usually enough.",
+    "Summarizes long conversations in the background. A small, cheap model is usually enough.",
   "settings.ai.summarize.provider": "Provider for summaries",
   "settings.ai.summarize.primary": "Same as the main model ({provider})",
-  "settings.ai.suggestion.question": "Which model suggests the next questions?",
-  "settings.ai.suggestion.help":
-    "After each reply, {provider} proposes follow-up questions. This runs often, so a cheap model keeps costs down.",
-  "settings.ai.key.question": "Is the access key for {provider} stored?",
+  "settings.ai.suggestion.question": "Follow-up questions",
+  "settings.ai.suggestion.help": "Runs after every reply. A cheap model keeps costs down.",
+  "settings.ai.key.question": "Access key for {provider}",
   "settings.ai.key.help":
     "SubKit signs in to {provider} with the key. You get it in your account at {provider}.",
   "settings.ai.key.where": "Where do I find the key?",
   "settings.ai.key.store": "Store key",
   "settings.ai.key.replace": "Replace key",
   "settings.ai.key.covered": "Not needed · the key for {provider} is already stored",
-  "settings.ai.key.security":
-    "SubKit stores the key encrypted and never shows it again. Do not type it into the chat and do not share it by e-mail.",
+  "settings.ai.key.safety": "Don’t type it into the chat or share it by email.",
   "settings.ai.key.replaceNote":
     "After saving, only the new key applies. Best delete the old one at {provider} too.",
   "settings.ai.key.readOnly": "Stored (only administrators can replace it)",
@@ -100,10 +92,9 @@ export const settingsAiEn = {
 
 export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
   "settings.ai.connections.existing": "Gespeicherte Verbindungen",
-  "settings.ai.provider.question": "Welchen KI-Anbieter nutzt du?",
+  "settings.ai.provider.question": "KI-Anbieter",
   "settings.ai.provider.help":
     "Der Anbieter liefert die KI. Er stellt dir die Nutzung in Rechnung, nicht SubKit.",
-  "settings.ai.provider.later": "Du kannst später jederzeit wechseln.",
   "settings.ai.provider.selected": "Ausgewählt",
   "settings.ai.provider.switch": "Umstellen",
   "settings.ai.testResponsesEnabled":
@@ -144,17 +135,15 @@ export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
   "settings.ai.vertex.project": "Projekt",
   "settings.ai.vertex.location": "Standort",
   "settings.ai.vertex.help": "Beides steht in der Google-Cloud-Konsole.",
-  "settings.ai.model.question": "Welches Modell soll {provider} verwenden?",
+  "settings.ai.model.question": "Modell für {provider}",
   "settings.ai.model.help":
     "Ein Modell ist eine Version der KI. Größere Modelle sind klüger, aber langsamer und teurer.",
   "settings.ai.model.label": "Modell",
   "settings.ai.badge.recommended": "Empfohlen",
   "settings.ai.badge.economical": "Günstig",
   "settings.ai.badge.capable": "Leistungsstark",
-  "settings.ai.model.price": "ca. {amount} pro 1 Mio. Textbausteine",
   "settings.ai.model.priceShort": "ca. {amount}",
-  "settings.ai.model.priceDetail":
-    "Lesen: ca. {inPrice} · Schreiben: ca. {outPrice} je 1 Mio. Textbausteine. Was die KI schreibt, kostet mehr als das, was sie liest.",
+  "settings.ai.model.priceDetail": "Lesen: ca. {inPrice} · Schreiben: ca. {outPrice}",
   "settings.ai.model.priceUnknown": "Preis nicht hinterlegt",
   "settings.ai.model.priceSource": "Preise aus der Preisliste",
   "settings.ai.model.default": "Standardmodell von {provider}",
@@ -162,10 +151,7 @@ export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
     "{provider} wählt selbst. Wechselt der Anbieter sein Standardmodell, wechselt es hier mit.",
   "settings.ai.model.custom": "Anderes Modell per Namen eingeben",
   "settings.ai.model.customPlaceholder": "z. B. gpt-4.1-mini",
-  "settings.ai.tokens.what": "Was sind Textbausteine?",
-  "settings.ai.tokens.explain":
-    "KI-Anbieter rechnen nicht nach Wörtern ab, sondern nach Textbausteinen (Fachwort: Tokens). Ein Baustein ist ungefähr ein Dreiviertel-Wort. 1 Million Bausteine sind etwa 750.000 Wörter, also rund zehn dicke Bücher. Eine normale Chat-Antwort braucht nur wenige hundert.",
-  "settings.ai.fallback.question": "Was passiert, falls {provider} ausfällt?",
+  "settings.ai.fallback.question": "Ersatz, falls {provider} ausfällt",
   "settings.ai.fallback.toggle": "Ersatzanbieter verwenden",
   "settings.ai.fallback.off":
     "Fällt {provider} aus, bricht der Schritt mit einer Fehlermeldung ab.",
@@ -177,23 +163,22 @@ export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
   "settings.ai.fallback.same":
     "Wähl einen anderen Anbieter als {provider}. Sonst fällt der Ersatz gleichzeitig mit aus.",
   "settings.ai.model.defaultNamed": "Standard – {model}",
-  "settings.ai.summarize.question": "Welche KI fasst lange Gespräche zusammen?",
+  "settings.ai.summarize.question": "Zusammenfassungen",
   "settings.ai.summarize.help":
-    "Zusammenfassungen laufen im Hintergrund, sobald ein Gespräch lang wird. Meist genügt ein kleines, günstiges Modell.",
+    "Fasst lange Gespräche im Hintergrund zusammen. Meist genügt ein kleines, günstiges Modell.",
   "settings.ai.summarize.provider": "Anbieter für Zusammenfassungen",
   "settings.ai.summarize.primary": "Wie Hauptmodell ({provider})",
-  "settings.ai.suggestion.question": "Welches Modell schlägt die nächsten Fragen vor?",
+  "settings.ai.suggestion.question": "Anschlussfragen",
   "settings.ai.suggestion.help":
-    "Nach jeder Antwort schlägt {provider} passende Anschlussfragen vor. Das läuft oft; ein günstiges Modell hält die Kosten niedrig.",
-  "settings.ai.key.question": "Ist der Zugangsschlüssel für {provider} hinterlegt?",
+    "Läuft nach jeder Antwort. Ein günstiges Modell hält die Kosten niedrig.",
+  "settings.ai.key.question": "Zugangsschlüssel für {provider}",
   "settings.ai.key.help":
     "Mit dem Schlüssel meldet sich SubKit bei {provider} an. Du bekommst ihn in deinem Konto bei {provider}.",
   "settings.ai.key.where": "Wo finde ich den Schlüssel?",
   "settings.ai.key.store": "Schlüssel hinterlegen",
   "settings.ai.key.replace": "Schlüssel ersetzen",
   "settings.ai.key.covered": "Nicht nötig · Schlüssel bei {provider} ist schon hinterlegt",
-  "settings.ai.key.security":
-    "SubKit speichert den Schlüssel verschlüsselt und zeigt ihn nie wieder an. Gib ihn nicht in den Chat ein und teil ihn nicht per E-Mail.",
+  "settings.ai.key.safety": "Gib ihn nicht in den Chat ein und teil ihn nicht per E-Mail.",
   "settings.ai.key.replaceNote":
     "Nach dem Speichern gilt nur noch der neue Schlüssel. Den alten löschst du am besten auch bei {provider}.",
   "settings.ai.key.readOnly": "Hinterlegt (nur Administratoren können ihn ersetzen)",

@@ -79,15 +79,15 @@ describe("the fixed area list for a hosted owner", () => {
 });
 
 describe("Dein Profil", () => {
-  test("asks six questions as row labels, appearance first as in the click-dummy", () => {
+  test("labels the six rows with short statements, appearance first as in the click-dummy", () => {
     const html = profile();
     const questions = [
-      "Hell oder dunkel?",
-      "In welcher Sprache möchtest du SubKit nutzen?",
-      "Wie heißt du?",
-      "Mit welcher Adresse bist du angemeldet?",
-      "Welche Rolle hast du hier?",
-      "Sollen die ersten Schritte auf der Übersicht stehen?",
+      "Darstellung",
+      "Sprache",
+      "Name",
+      "E-Mail-Adresse",
+      "Rolle",
+      "Erste Schritte auf der Übersicht",
     ];
     let at = -1;
     for (const question of questions) {
@@ -96,9 +96,7 @@ describe("Dein Profil", () => {
       at = next;
     }
     expect(count(html, /<h1[\s>]/g)).toBe(0);
-    expect(html).toContain(
-      "Die Adresse kommt von deiner Anmeldung und lässt sich hier nicht ändern.",
-    );
+    expect(html).not.toContain("Die Adresse kommt von deiner Anmeldung");
     expect(html).toContain(">Automatisch<");
     expect(html).toContain(">Deutsch<");
     expect(html).toContain(">English<");
@@ -138,7 +136,7 @@ describe("Dein Profil", () => {
   test("asks for device notifications under Notifications, not here", () => {
     const html = profile();
     expect(html).not.toContain("Auf diesem Gerät benachrichtigen");
-    expect(html).toContain("Sollen die ersten Schritte auf der Übersicht stehen?");
+    expect(html).toContain("Erste Schritte auf der Übersicht");
   });
 
   test("an emptied name says what to enter", () => {
@@ -163,17 +161,17 @@ describe("Arbeitsbereich", () => {
   );
 
   test("asks for the one name and the time zone", () => {
-    expect(html).toContain(">Wie heißt dein Arbeitsbereich?</h2>");
-    expect(html).toContain("Dieser Name steht im Umschalter und in Einladungen.");
-    expect(html).toContain(">In welcher Zeitzone arbeitet ihr?</h2>");
-    expect(html).toContain("Geplante Abläufe und Ruhezeiten richten sich danach.");
+    expect(html).toContain(">Name</h2>");
+    expect(html).toContain('data-testid="settings-question-workspace-name-help"');
+    expect(html).toContain(">Zeitzone</h2>");
+    expect(html).toContain(">Zeitpläne und Ruhezeiten richten sich danach.</p>");
     expect(html).toContain("Europe/Berlin");
     expect(filled(html)).toBe(0);
   });
 
   test("asks for the workspace language as one choice", () => {
-    expect(html).toContain(">Welche Sprache nutzt euer Arbeitsbereich?</h2>");
-    expect(html).toContain("Für Texte ohne eigene Sprache einer Person");
+    expect(html).toContain(">Sprache</h2>");
+    expect(html).toContain("Für Texte, die keiner Person gehören");
     expect(html).toContain('data-testid="settings-workspace-language"');
   });
 

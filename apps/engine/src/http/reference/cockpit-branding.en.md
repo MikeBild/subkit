@@ -21,7 +21,7 @@ The preview stays in your browser until you save. Reset restores the SubKit look
 
 ### One workspace, one name
 
-A workspace has exactly one name. With branding, the Cockpit wordmark and the browser title show the workspace name, as does the installed app; branding does not set a second name. To change it, rename the workspace: under Settings → Workspace, answer “What’s your workspace called?” and save. Through HTTP, send `PATCH /v1/identity/workspace` with `{"display_name": "<new name>"}`. Renaming needs the workspace owner or `identity:write`.
+A workspace has exactly one name. With branding, the Cockpit wordmark and the browser title show the workspace name, as does the installed app; branding does not set a second name. To change it, rename the workspace: under Settings → Workspace, change the “Name” and save. Through HTTP, send `PATCH /v1/identity/workspace` with `{"display_name": "<new name>"}`. Renaming needs the workspace owner or `identity:write`.
 
 The branding field `display_name` is deprecated. HTTP, CLI and MCP still accept it for compatibility and return it, but the Cockpit does not show it.
 

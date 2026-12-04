@@ -20,7 +20,6 @@ export const authorityEn = {
   "authority.review.model.also":
     "Also sends step data to the workspace AI model. Each call counts against the AI budget.",
   "authority.review.model.group": "AI model",
-  "authority.review.model.budget": "Counts against the AI budget",
   "authority.review.model.tokens": "At most {count} output tokens per call",
   "authority.review.model.tokensPerItem": "At most {count} output tokens per call, once per item",
   "authority.review.model.data": "Sends: {paths}",
@@ -45,7 +44,7 @@ export const authorityEn = {
   "authority.review.unbound": "Any {names}: the approval does not limit which one.",
   "authority.review.paging": "Pages through {params}.",
   "authority.review.runtimeValues":
-    "Values such as a date or a commit are produced at run time. Approved are target, shape and ceiling.",
+    "What exactly is sent is decided during the run. The approval limits target, shape and amount, not the content.",
   "authority.review.problem": "This version cannot be approved yet.",
   "authority.review.replaces": "Replaces {version}",
   "authority.review.startRun": "Start a run afterwards",
@@ -54,7 +53,7 @@ export const authorityEn = {
     "Otherwise nothing runs until a schedule, a webhook or a person starts it.",
   "authority.review.approve": "Approve",
   "authority.review.approveWrites": "Approve with write access",
-  "authority.review.lead": "You decide what this workflow may do. The approval stays with you.",
+  "authority.review.lead": "You decide what this workflow may do.",
   "authority.review.activateOnly": "Apply only",
   "authority.review.adopt": "Apply",
   "authority.adopted": "Applied. The existing approval stays valid.",
@@ -253,8 +252,6 @@ export const authorityEn = {
     "Reviewed ceiling: 1 request per run. This number is reviewed, but not yet counted by the system.",
   "authority.boundary.calls.other":
     "Reviewed ceiling: {count} requests per run. This number is reviewed, but not yet counted by the system.",
-  "authority.boundary.contentNotice":
-    "The content is decided at run time. This approval limits where the request goes and how large it is — not what it contains, for example which records it changes or removes.",
   "authority.call.title": "Step {step} starts the workflow „{name}“ (version {version})",
   "authority.call.scope":
     "Everything below is what that workflow does on every start. This approval covers exactly this version; a new version needs a new approval.",
@@ -353,7 +350,7 @@ export const authorityEn = {
     "This step is a report e-mail or a content publication. Those have their own, stricter review of the recipient or the published items — a general limit does not belong here.",
   "authority.trial.title": "Trial run in progress",
   "authority.trial.what":
-    "This trial run reads from your connected systems for real and holds back every write, so nothing is changed there.",
+    "A trial run reads from your connected systems for real and holds back every write.",
   "authority.trial.elapsed": "Running for {seconds} seconds.",
   "authority.trial.alreadyRunning":
     "A trial run for this workflow is already in progress — most likely in another tab. This one is waiting for it rather than starting a second.",
@@ -469,11 +466,10 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.review.readOnly": "Liest nur aus {scope} bei {service}. Ändert nichts.",
   "authority.review.writes": "Schreibt an {service}.",
   "authority.review.model.only":
-    "Schickt Daten aus Schritten an das KI-Modell deines Workspaces. Jeder Aufruf zählt gegen dein KI-Budget.",
+    "Schickt Daten aus Schritten an das KI-Modell dieses Arbeitsbereichs. Jeder Aufruf zählt gegen das KI-Budget.",
   "authority.review.model.also":
-    "Schickt außerdem Daten aus Schritten an das KI-Modell deines Workspaces. Jeder Aufruf zählt gegen dein KI-Budget.",
+    "Schickt außerdem Daten aus Schritten an das KI-Modell dieses Arbeitsbereichs. Jeder Aufruf zählt gegen das KI-Budget.",
   "authority.review.model.group": "KI-Modell",
-  "authority.review.model.budget": "Zählt gegen dein KI-Budget",
   "authority.review.model.tokens": "Höchstens {count} Ausgabe-Tokens pro Aufruf",
   "authority.review.model.tokensPerItem":
     "Höchstens {count} Ausgabe-Tokens pro Aufruf, einmal pro Eintrag",
@@ -500,7 +496,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.review.unbound": "Beliebige {names}: welche, begrenzt die Freigabe nicht.",
   "authority.review.paging": "Blättert über {params}.",
   "authority.review.runtimeValues":
-    "Werte wie Datum oder Commit entstehen zur Laufzeit. Freigegeben sind Ziel, Form und Obergrenze.",
+    "Was genau gesendet wird, entsteht erst beim Run. Die Freigabe begrenzt Ziel, Form und Menge, nicht den Inhalt.",
   "authority.review.problem": "Diese Version lässt sich noch nicht freigeben.",
   "authority.review.replaces": "Ersetzt {version}",
   "authority.review.startRun": "Danach einen Run starten",
@@ -509,7 +505,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Sonst läuft nichts, bis ein Zeitplan, ein Webhook oder eine Person ihn startet.",
   "authority.review.approve": "Freigeben",
   "authority.review.approveWrites": "Mit Schreibzugriff freigeben",
-  "authority.review.lead": "Du legst fest, was dieser Workflow darf. Die Freigabe bleibt bei dir.",
+  "authority.review.lead": "Du legst fest, was dieser Workflow darf.",
   "authority.review.activateOnly": "Nur übernehmen",
   "authority.review.adopt": "Übernehmen",
   "authority.adopted": "Übernommen. Die bestehende Freigabe gilt weiter.",
@@ -712,8 +708,6 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Geprüfte Obergrenze: 1 Anfrage pro Run. Diese Zahl ist geprüft, wird vom System aber noch nicht mitgezählt.",
   "authority.boundary.calls.other":
     "Geprüfte Obergrenze: {count} Anfragen pro Run. Diese Zahl ist geprüft, wird vom System aber noch nicht mitgezählt.",
-  "authority.boundary.contentNotice":
-    "Der Inhalt entsteht erst zur Laufzeit. Diese Freigabe begrenzt, wohin die Anfrage geht und wie groß sie ist — nicht, was sie enthält, zum Beispiel welche Einträge sie ändert oder entfernt.",
   "authority.call.title": "Schritt {step} startet den Workflow „{name}“ (Version {version})",
   "authority.call.scope":
     "Alles Folgende führt dieser Workflow bei jedem Start aus. Die Freigabe gilt genau für diese Version; eine neue Version braucht eine neue Freigabe.",
@@ -814,7 +808,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Dieser Schritt ist eine Bericht-E-Mail oder eine Veröffentlichung. Dafür gibt es eine eigene, strengere Prüfung des Empfängers bzw. der veröffentlichten Einträge; eine allgemeine Grenze gehört hier nicht hin.",
   "authority.trial.title": "Probe-Run läuft",
   "authority.trial.what":
-    "Dieser Probe-Run liest wirklich aus deinen verbundenen Systemen und hält jeden Schreibzugriff zurück, sodass dort nichts geändert wird.",
+    "Ein Probe-Run liest wirklich aus deinen verbundenen Systemen und hält jeden Schreibzugriff zurück.",
   "authority.trial.elapsed": "Läuft seit {seconds} Sekunden.",
   "authority.trial.alreadyRunning":
     "Für diesen Workflow läuft bereits ein Probe-Run — vermutlich in einem anderen Tab. Dieser wartet darauf, statt einen zweiten zu starten.",

@@ -1098,7 +1098,7 @@ export function GrantWorkflowAuthority({
               {" · "}
               {t("authority.trial.elapsed", { seconds: elapsed })}
               <ContextHelp label={t("authority.trial.title")} testId="authority-trial-help">
-                {t(trial.asked ? "authorityProposals.trial.what" : "authority.trial.what")}
+                {t("authority.trial.what")}
               </ContextHelp>
             </p>
           ))}

@@ -409,9 +409,7 @@ export function VaultDetail({
         </div>
       ) : null}
       <section className="grid gap-2" aria-labelledby="vault-activity-title">
-        <SectionHeading id="vault-activity-title" className="text-sm font-semibold">
-          {t("vault.activity.title")}
-        </SectionHeading>
+        <SectionHeading id="vault-activity-title">{t("vault.activity.title")}</SectionHeading>
         {activity}
       </section>
     </div>
@@ -484,7 +482,7 @@ function AddDialog({
         if (!next) close();
       }}
       title={t("vault.add.title")}
-      description={t("vault.add.description")}
+      description={t("common.storedEncrypted")}
       submit={{ label: t("vault.add.submit"), pending: create.isPending }}
       onSubmit={submit}
       error={failure ? dialogFailure(t(vaultErrorKey(failure)), failure) : null}

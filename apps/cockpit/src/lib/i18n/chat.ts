@@ -61,7 +61,7 @@ export const chatEn = {
     "The running version is approved. No further approval is needed now.",
   "chat.automationCard.upstream.title": "Report verification is incomplete",
   "chat.automationCard.upstream.hint":
-    "Required data requests were not executed during the check. The report could not be verified, so recurring delivery cannot yet be approved. There is no decision for you to make yet.",
+    "Data was missing during the check, so recurring delivery can’t be approved yet. There’s nothing for you to decide yet.",
   "chat.automationCard.repair.title": "Preparation needs correction",
   "chat.automationCard.repair.hint":
     "SubKit cannot yet verify the actions of this workflow. Saving the change has not resolved the open decision.",
@@ -98,7 +98,6 @@ export const chatEn = {
   "chat.form.cancel": "Cancel question",
   "chat.form.submit": "Use these details",
   "chat.form.secretHint": "Never stored or shown in the chat.",
-  "chat.form.secretHintConnector": "Stored encrypted with the connector, never shown in the chat.",
   "chat.choice.title": "Your answer is needed",
   "chat.suggestion.label": "Next step?",
   "chat.choice.select": "Choose an option",
@@ -263,7 +262,7 @@ export const chatEn = {
   "chat.tray.removeFailed": "Couldn’t remove the file",
   "chat.composer.label": "Message",
   "chat.submit": "Send message",
-  "chat.oauth.startHelp": "Prepare sign-in for this connection. Then sign in with your provider.",
+  "chat.oauth.startHelp": "Then you sign in with your provider.",
   "chat.oauth.completeHelp":
     "Sign in with your provider in the new tab. Then return here to check the connection.",
   "chat.oauth.start": "Prepare sign-in",
@@ -555,7 +554,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
     "Die laufende Version ist freigegeben. Du musst jetzt nichts weiter freigeben.",
   "chat.automationCard.upstream.title": "Bericht noch nicht vollständig geprüft",
   "chat.automationCard.upstream.hint":
-    "Benötigte Daten wurden bei der Prüfung nicht abgerufen. Deshalb konnte der Bericht noch nicht geprüft werden und der regelmäßige Versand ist noch nicht freigabefähig. Du musst dazu noch nichts entscheiden.",
+    "Bei der Prüfung fehlten Daten, deshalb ist der regelmäßige Versand noch nicht freigabefähig. Du musst noch nichts entscheiden.",
   "chat.automationCard.repair.title": "Vorbereitung muss korrigiert werden",
   "chat.automationCard.repair.hint":
     "SubKit kann die Aktionen dieses Ablaufs noch nicht vollständig prüfen. Das Speichern der Änderung hat die offene Entscheidung noch nicht erledigt.",
@@ -593,8 +592,6 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.form.cancel": "Rückfrage abbrechen",
   "chat.form.submit": "Angaben übernehmen",
   "chat.form.secretHint": "Wird nie im Chat gespeichert oder angezeigt.",
-  "chat.form.secretHintConnector":
-    "Wird verschlüsselt beim Connector gespeichert, nie im Chat angezeigt.",
   "chat.choice.title": "Deine Antwort wird benötigt",
   "chat.suggestion.label": "Nächster Schritt?",
   "chat.choice.select": "Option auswählen",
@@ -767,8 +764,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.tray.removeFailed": "Datei konnte nicht entfernt werden",
   "chat.composer.label": "Nachricht",
   "chat.submit": "Nachricht senden",
-  "chat.oauth.startHelp":
-    "Bereite die Anmeldung für diese Verbindung vor. Melde dich danach beim Anbieter an.",
+  "chat.oauth.startHelp": "Danach meldest du dich beim Anbieter an.",
   "chat.oauth.completeHelp":
     "Melde dich beim Anbieter im neuen Tab an. Kehre danach zurück und prüfe die Verbindung.",
   "chat.oauth.start": "Anmeldung vorbereiten",

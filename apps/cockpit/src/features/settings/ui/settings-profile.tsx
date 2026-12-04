@@ -304,7 +304,6 @@ export function ProfileQuestions({
         <SettingsRow
           icon={UserRound}
           label={t("settings.profile.name")}
-          hint={t("settings.profile.nameHelp")}
           testId="settings-question-profile-name"
           below={
             <div className="grid w-full gap-1 sm:w-96">
@@ -331,7 +330,6 @@ export function ProfileQuestions({
         <SettingsRow
           icon={Mail}
           label={t("settings.profile.email")}
-          hint={t("settings.profile.emailHelp")}
           testId="settings-question-profile-email"
         >
           <span className="text-sm [overflow-wrap:anywhere]" data-testid="settings-profile-email">
@@ -398,7 +396,7 @@ export function ProfileQuestions({
             checked={stepsShown}
             disabled={stepsPending}
             onCheckedChange={onSteps}
-            aria-label={t("settings.profile.stepsSwitch")}
+            aria-label={t("settings.profile.steps")}
             data-testid="settings-profile-steps"
           />
         </SettingsRow>

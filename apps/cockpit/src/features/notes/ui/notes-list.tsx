@@ -29,10 +29,7 @@ export function NotesList({
           data-testid={`notes-group-${group.status}`}
         >
           <div className="grid gap-0.5">
-            <SectionHeading
-              id={`notes-group-${group.status}`}
-              className="text-sm font-semibold text-foreground"
-            >
+            <SectionHeading id={`notes-group-${group.status}`}>
               {nt(NOTE_STATUS_LABEL[group.status])}
             </SectionHeading>
             <p className="text-sm text-muted-foreground">{nt(NOTE_STATUS_HINT[group.status])}</p>

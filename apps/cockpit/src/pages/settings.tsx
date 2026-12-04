@@ -509,7 +509,7 @@ export function SettingsPage() {
     <PageHeader
       title={t("settings.all.title")}
       back={{ to: settingsHref(), label: t("settings.level.simple") }}
-      purpose={`${t("settings.all.purpose")} ${t("settings.all.hint")}`}
+      purpose={t("settings.all.purpose")}
     />
   ) : (
     <TopPageHeader title={t("nav.settings")} />

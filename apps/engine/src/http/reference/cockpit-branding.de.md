@@ -21,7 +21,7 @@ Die Vorschau bleibt in deinem Browser, bis du speicherst. Zurücksetzen stellt d
 
 ### Ein Arbeitsbereich, ein Name
 
-Ein Arbeitsbereich hat genau einen Namen. Mit Branding zeigen Wortmarke und Browsertitel den Namen des Arbeitsbereichs, ebenso die installierte App; das Branding legt keinen zweiten Namen fest. Um ihn zu ändern, benennst du den Arbeitsbereich um: In den Einstellungen unter „Arbeitsbereich“ beantwortest du „Wie heißt dein Arbeitsbereich?“ und speicherst. Über HTTP sendest du `PATCH /v1/identity/workspace` mit `{"display_name": "<neuer Name>"}`. Umbenennen darf der Eigentümer des Arbeitsbereichs oder wer `identity:write` hat.
+Ein Arbeitsbereich hat genau einen Namen. Mit Branding zeigen Wortmarke und Browsertitel den Namen des Arbeitsbereichs, ebenso die installierte App; das Branding legt keinen zweiten Namen fest. Um ihn zu ändern, benennst du den Arbeitsbereich um: In den Einstellungen unter „Arbeitsbereich“ änderst du den „Namen“ und speicherst. Über HTTP sendest du `PATCH /v1/identity/workspace` mit `{"display_name": "<neuer Name>"}`. Umbenennen darf der Eigentümer des Arbeitsbereichs oder wer `identity:write` hat.
 
 Das Branding-Feld `display_name` ist veraltet. HTTP, CLI und MCP nehmen es aus Kompatibilitätsgründen weiter an und liefern es zurück, das Cockpit zeigt es aber nicht an.
 

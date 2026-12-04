@@ -247,6 +247,14 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
       <TopPageHeader
         title={t("nav.skills")}
         help={t("kn.skills.help")}
+        summary={
+          <ListSummary
+            testId="kn-skills-summary"
+            kind="skill"
+            loaded={query.data}
+            parts={[plural(t, "kn.skills.count", items.length)]}
+          />
+        }
         action={
           <div className="flex items-center gap-2">
             <ChatMenu items={menu.items} prompts={PROMPTS.map((k) => t(k))} />
@@ -306,12 +314,6 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
               categories={categoryCounts(views)}
               createdBy
               columns={columns}
-            />
-            <ListSummary
-              testId="kn-skills-summary"
-              kind="skill"
-              loaded={query.data}
-              parts={[plural(t, "kn.skills.count", items.length)]}
             />
             {items.length ? (
               <GroupedTable

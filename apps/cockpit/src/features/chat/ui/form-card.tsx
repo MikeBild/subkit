@@ -70,9 +70,7 @@ export function ChatFormCard({
   const set = (name: string, value: string | boolean | string[]) =>
     setValues((current) => ({ ...current, [name]: value }));
   const secretHint = t(
-    form.intentKind === "save_connector_draft"
-      ? "chat.form.secretHintConnector"
-      : "chat.form.secretHint",
+    form.intentKind === "save_connector_draft" ? "common.storedEncrypted" : "chat.form.secretHint",
   );
   return (
     <ChatCard
