@@ -112,6 +112,10 @@
       "hash": "1b92c78baae5a79430ec6db13a80dd4c774e855292dbca619ec62f7a0b2244fd",
       "proven_at": "2026-11-22"
     },
+    "chat-source-faithful-claims": {
+      "hash": "6a312327dd8be50e52244f307cdb17f6c7feffba3bd8f6f9cdcfd20eb074ce9b",
+      "proven_at": "2026-12-04"
+    },
     "convo-auto-save-follow-up-uses-state-tool": {
       "hash": "51590d71f6963c136801a0dfc816c983979a610956e33b6c014d1fbea26d3681",
       "proven_at": "2026-11-22"

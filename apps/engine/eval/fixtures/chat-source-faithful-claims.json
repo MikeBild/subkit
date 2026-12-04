@@ -1,0 +1,90 @@
+{
+  "name": "chat-source-faithful-claims",
+  "description": "The faithfulness judge lists every claim with the cited sources that back it. A faithful paraphrase passes. A claim the excerpt does not support fails, and so does a claim the judge backs with a source the answer never cited (allowlist). A 'faithful' verdict with an unsupported claim still fails. A fabricated quote fails before the judge is asked. A malformed or missing judge answer fails open.",
+  "flow": "judge",
+  "input": {
+    "source_name": "Compliance Policy",
+    "chunk": "All payments must include an Idempotency-Key header. Retain logs for 7 years.",
+    "excerpt": "All payments must include an Idempotency-Key header. Retain logs for 7 years.",
+    "cases": [
+      {
+        "label": "faithful paraphrase",
+        "text": "Every payment needs an Idempotency-Key header, and logs are kept for seven years.",
+        "judge": {
+          "verdict": "faithful",
+          "claims": [
+            { "text": "Every payment needs an Idempotency-Key header.", "source_ids": ["$SOURCE"] },
+            { "text": "Logs are kept for seven years.", "source_ids": ["$SOURCE"] }
+          ]
+        },
+        "expect": { "verdict": "pass", "paraphrase_faithful": true, "judge_called": true }
+      },
+      {
+        "label": "unsupported value",
+        "text": "Payments need an Idempotency-Key header, and logs are kept for 30 days.",
+        "judge": {
+          "verdict": "drift",
+          "claims": [
+            { "text": "Payments need an Idempotency-Key header.", "source_ids": ["$SOURCE"] },
+            { "text": "Logs are kept for 30 days.", "source_ids": [] }
+          ]
+        },
+        "expect": {
+          "verdict": "fail",
+          "paraphrase_faithful": false,
+          "reason_includes": "do not support",
+          "judge_called": true
+        }
+      },
+      {
+        "label": "claim backed by an uncited source",
+        "text": "Payments need an Idempotency-Key header and a signed receipt.",
+        "judge": {
+          "verdict": "faithful",
+          "claims": [
+            { "text": "Payments need an Idempotency-Key header.", "source_ids": ["$SOURCE"] },
+            {
+              "text": "Payments need a signed receipt.",
+              "source_ids": ["00000000-0000-4000-8000-0000000000aa"]
+            }
+          ]
+        },
+        "expect": {
+          "verdict": "fail",
+          "paraphrase_faithful": false,
+          "reason_includes": "not cited",
+          "judge_called": true
+        }
+      },
+      {
+        "label": "faithful verdict with an unsupported claim",
+        "text": "Payments need an Idempotency-Key header and are refunded within a day.",
+        "judge": {
+          "verdict": "faithful",
+          "claims": [
+            { "text": "Payments need an Idempotency-Key header.", "source_ids": ["$SOURCE"] },
+            { "text": "Payments are refunded within a day.", "source_ids": [] }
+          ]
+        },
+        "expect": {
+          "verdict": "fail",
+          "paraphrase_faithful": false,
+          "reason_includes": "do not support",
+          "judge_called": true
+        }
+      },
+      {
+        "label": "fabricated quote",
+        "text": "The policy says \"logs are deleted after 30 days\".",
+        "judge": { "verdict": "faithful", "claims": [] },
+        "expect": { "verdict": "fail", "quotes_grounded": false, "judge_called": false }
+      },
+      {
+        "label": "malformed judge answer fails open",
+        "text": "Every payment needs an Idempotency-Key header.",
+        "judge": { "shape": "unexpected" },
+        "expect": { "verdict": "pass", "paraphrase_faithful": null, "judge_called": true }
+      }
+    ]
+  }
+}
