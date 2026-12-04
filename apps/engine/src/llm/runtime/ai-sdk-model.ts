@@ -174,6 +174,8 @@ function stepCostUsage(step: {
   };
 }
 
+const fallbackInitNotices = new Set<string>();
+
 export class AiSdkModel implements SubkitLlm {
   public contextLength: number;
   public modelId: string;
@@ -207,11 +209,12 @@ export class AiSdkModel implements SubkitLlm {
             const fb = await initializeModel(option);
             this.fallbacks.push({ ...fb, model: await maybeWrapForDevtools(fb.model) });
           } catch (err) {
-            logger.warn({
-              module: "llm",
-              action: "fallback.init_failed",
-              error: err instanceof Error ? err.message : String(err),
-            });
+            const error = err instanceof Error ? err.message : String(err);
+            const notice = `${option.tenantId ?? ""}:${option.providerOverride ?? ""}:${error}`;
+            const level = fallbackInitNotices.has(notice) ? "debug" : "warn";
+            if (fallbackInitNotices.size >= 512) fallbackInitNotices.clear();
+            fallbackInitNotices.add(notice);
+            logger[level]({ module: "llm", action: "fallback.init_failed", error });
           }
         }
       })();
