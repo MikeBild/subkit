@@ -182,6 +182,50 @@ describe("conversation actor attribution", () => {
       actor_type: "system_account",
       actor_id: SYSTEM_ACCOUNT_ID,
     });
+    expect(await auditFor(AuditAction.ELICITATION_REQUESTED, elicitation.id)).toBeUndefined();
+  });
+
+  test("asking a question is audited as a question, not as an approval", async () => {
+    const conversation_id = await createConversation();
+    for (const tool_name of ["ask_user_text", "ask_user_choice", "ask_user_multi"] as const) {
+      const elicitation = openedElicitation(
+        await createElicitation(
+          {
+            tenant_id,
+            conversation_id,
+            tool_call_id: null,
+            tool_name,
+            summary: "Pick channels",
+            input: {
+              question: "Which channels?",
+              options: [
+                { value: "mail", label: "Mail" },
+                { value: "chat", label: "Chat" },
+              ],
+            },
+            actor_id: SYSTEM_ACCOUNT_ID,
+            actor_type: "system_account",
+          },
+          testDb.db,
+        ),
+      );
+
+      expect(await auditFor(AuditAction.ELICITATION_REQUESTED, elicitation.id)).toEqual({
+        actor_type: "system_account",
+        actor_id: SYSTEM_ACCOUNT_ID,
+      });
+      expect(await auditFor(AuditAction.APPROVAL_REQUESTED, elicitation.id)).toBeUndefined();
+      await resolveElicitation(
+        {
+          tenant_id,
+          id: elicitation.id,
+          output: null,
+          decided_by: { kind: "system_account", id: SYSTEM_ACCOUNT_ID },
+          status: "cancelled",
+        },
+        testDb.db,
+      );
+    }
   });
 
   test("skipped rollback audit retains the typed system-account actor", async () => {

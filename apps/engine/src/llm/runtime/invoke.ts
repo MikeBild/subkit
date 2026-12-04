@@ -52,7 +52,7 @@ import {
   validateProviderSetup,
   withToolInputExamples,
 } from "./model-init.ts";
-import { namedModelRoute, routeForTargets } from "./role-route.ts";
+import { namedModelRoute, routeForTargets, withSettingsFallbackAccess } from "./role-route.ts";
 import { safeParseJson } from "./safe-json.ts";
 
 export async function resolveLanguageModel(
@@ -239,14 +239,14 @@ export async function resolveModelRoute(
       tenant_id,
     ) ?? (fallback_provider === provider ? primary : "");
 
-  return {
+  return withSettingsFallbackAccess(db, {
     tenant_id,
     primary,
     fallback,
     provider,
     fallback_provider,
     context_cap: contextCapFor(primary),
-  };
+  });
 }
 
 function flowEnvKey(flow: LlmFlow): string {
@@ -258,13 +258,16 @@ const ELEVATED_FLOWS: ReadonlySet<LlmFlow> = new Set(["judge", "generate"]);
 export function applyFlowModelElevation(route: ModelRoute, flow: LlmFlow): ModelRoute {
   if (route.targets || !ELEVATED_FLOWS.has(flow)) return route;
   if (!route.fallback || route.fallback === route.primary) return route;
+  const { connection_id, fallback_connection_id, ...rest } = route;
   return {
-    ...route,
+    ...rest,
     primary: route.fallback,
     provider: route.fallback_provider,
     fallback: route.primary,
     fallback_provider: route.provider,
     context_cap: contextCapFor(route.fallback),
+    ...(fallback_connection_id ? { connection_id: fallback_connection_id } : {}),
+    ...(connection_id ? { fallback_connection_id: connection_id } : {}),
   };
 }
 
@@ -284,11 +287,13 @@ export function applyFlowEnvOverrides(route: ModelRoute, flow: LlmFlow): ModelRo
     provider === route.provider
       ? (modelOverride ?? route.primary)
       : (modelForProvider(provider, modelOverride, "primary", route.tenant_id) ?? route.primary);
+  const { connection_id, ...rest } = route;
   return {
-    ...route,
+    ...rest,
     primary: nextPrimary,
     provider,
     context_cap: contextCapFor(nextPrimary),
+    ...(connection_id && provider === route.provider ? { connection_id } : {}),
   };
 }
 
@@ -610,8 +615,22 @@ export function sdkModelForRoute(
     ...(target.connection_id ? { connectionId: target.connection_id } : {}),
   });
   const [first, ...rest] = route.targets ?? [
-    { model: primary, provider: route.provider },
-    { model: route.fallback, provider: route.fallback_provider },
+    {
+      model: primary,
+      provider: route.provider,
+      ...(route.connection_id ? { connection_id: route.connection_id } : {}),
+    },
+    ...(route.fallback
+      ? [
+          {
+            model: route.fallback,
+            provider: route.fallback_provider,
+            ...(route.fallback_connection_id
+              ? { connection_id: route.fallback_connection_id }
+              : {}),
+          },
+        ]
+      : []),
   ];
   if (!first) throw new LlmAccessMissing();
   return new AiSdkModel({ ...select(first), fallback: rest.map(select), onAttemptFailure });
@@ -740,7 +759,7 @@ async function dispatchReal<T>(
     if (!terminalFailureRecorded)
       await recordFailure(
         answeredBy.model_used,
-        answeredBy.connection_id ?? route.targets?.[0]?.connection_id,
+        answeredBy.connection_id ?? route.targets?.[0]?.connection_id ?? route.connection_id,
         err,
         Date.now() - start,
         { usage, connection_cost: answeredBy.connection_cost },

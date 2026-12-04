@@ -186,6 +186,87 @@ describe("persisted playbook evidence and lifecycle", () => {
   });
 });
 
+describe("an answered multi-select question", () => {
+  const question = "Which channels should be notified?";
+  const options = [
+    { value: "mail", label: "E-Mail" },
+    { value: "chat", label: "Chat" },
+    { value: "sms", label: "SMS" },
+  ];
+  async function multi(context: PlaybookScope) {
+    const toolCallId = await call(
+      context,
+      "ask_user_multi",
+      { status: "awaiting_input" },
+      "pending",
+    );
+    return createElicitation(
+      {
+        tenant_id: tenantId,
+        conversation_id: context.conversation_id,
+        tool_call_id: toolCallId,
+        tool_name: "ask_user_multi",
+        summary: question,
+        input: { question, options, min: 0 },
+        actor_id: actorId,
+        expires_at: timestamp(60_000),
+      },
+      fixture.db,
+    ).then(openedElicitation);
+  }
+  async function settle(id: string, output: unknown, status?: "cancelled" | "timeout") {
+    return resolveElicitation(
+      {
+        tenant_id: tenantId,
+        id,
+        output,
+        decided_by: { id: actorId, kind: "user" },
+        ...(status ? { status } : {}),
+      },
+      fixture.db,
+    );
+  }
+  async function history(context: PlaybookScope, toolCallId: string | null) {
+    const detail = await getConversation(tenantId, context.conversation_id, fixture.db, principal);
+    return {
+      call: detail?.tool_calls.find((item) => item.id === toolCallId),
+      messages: detail?.messages ?? [],
+    };
+  }
+
+  test("reads as answered and shows the chosen labels as the user's reply", async () => {
+    const context = await scope();
+    const decision = await multi(context);
+    expect((await settle(decision.id, { values: ["mail", "sms"] })).kind).toBe("resolved");
+    const { call: answered, messages } = await history(context, decision.tool_call_id);
+    expect(answered?.outcome).toBe("ok");
+    expect(answered?.output).toEqual({ status: "resolved", elicitation_id: decision.id });
+    const reply = messages.find((message) => message.id === decision.id);
+    expect(reply?.role).toBe("user");
+    expect(reply?.content).toEqual({ text: "E-Mail, SMS" });
+  });
+
+  test("an empty selection still reads as answered, without an empty reply", async () => {
+    const context = await scope();
+    const decision = await multi(context);
+    expect((await settle(decision.id, { values: [] })).kind).toBe("resolved");
+    const { call: answered, messages } = await history(context, decision.tool_call_id);
+    expect(answered?.outcome).toBe("ok");
+    expect(answered?.output).toEqual({ status: "resolved", elicitation_id: decision.id });
+    expect(messages.some((message) => message.id === decision.id)).toBe(false);
+  });
+
+  test("a withdrawn multi-select reads as cancelled, not as waiting", async () => {
+    const context = await scope();
+    const decision = await multi(context);
+    await settle(decision.id, null, "cancelled");
+    const { call: closed, messages } = await history(context, decision.tool_call_id);
+    expect(closed?.outcome).toBe("denied");
+    expect(closed?.output).toEqual({ status: "cancelled", elicitation_id: decision.id });
+    expect(messages.some((message) => message.id === decision.id)).toBe(false);
+  });
+});
+
 describe("a turn that ends", () => {
   test("leaves no step spinning: work in progress now waits for the user, audited once", async () => {
     const context = await scope();

@@ -457,9 +457,7 @@ async function insertElicitation(
         actor_id: p.actor_id,
         actor_type: p.actor_type ?? (p.actor_id === null ? "system" : "unknown"),
       }),
-      action: isWorkflowInputForm(p.tool_name, p.input)
-        ? AuditAction.CONVERSATION_UPDATED
-        : AuditAction.APPROVAL_REQUESTED,
+      action: requestAuditAction(p.tool_name, p.input),
       ...(isWorkflowInputForm(p.tool_name, p.input) ? { reason: "workflow_input_requested" } : {}),
       resource_type: "conversation_elicitation",
       resource_id: inserted.id,
@@ -693,6 +691,13 @@ function selectedChoiceLabel(input: unknown, output: unknown): string | null {
   return option?.label ?? null;
 }
 
+function requestAuditAction(tool_name: string, input: unknown): AuditActionValue {
+  if (isWorkflowInputForm(tool_name, input)) return AuditAction.CONVERSATION_UPDATED;
+  return tool_name === "ask_user_confirm"
+    ? AuditAction.APPROVAL_REQUESTED
+    : AuditAction.ELICITATION_REQUESTED;
+}
+
 function resolveAuditAction(
   status: ElicitationStatus,
   tool_name: string,
@@ -802,10 +807,14 @@ async function resolveElicitationWithin(
     if (!existing) return { kind: "not_found" };
     return { kind: "already_resolved", existing: rowToRecord(existing) };
   }
-  if (row.tool_name === "ask_user_confirm" || row.tool_name === "ask_user_choice") {
+  if (
+    row.tool_name === "ask_user_confirm" ||
+    row.tool_name === "ask_user_choice" ||
+    row.tool_name === "ask_user_multi"
+  ) {
     const accepted =
       status === "resolved" &&
-      (row.tool_name === "ask_user_choice" || interpretConfirmDecision(p.output) === "confirmed");
+      (row.tool_name !== "ask_user_confirm" || interpretConfirmDecision(p.output) === "confirmed");
     await exec
       .update(conversationToolCalls)
       .set({ outcome: accepted ? "ok" : "denied" })

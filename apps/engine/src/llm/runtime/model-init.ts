@@ -296,6 +296,10 @@ function missingProviderCredentials(provider: DirectProviderKind, tenantId?: str
   return missing;
 }
 
+export function missingProviderSettings(provider: string, tenantId?: string): string[] {
+  return isDirectProviderKind(provider) ? missingProviderCredentials(provider, tenantId) : [];
+}
+
 function directCandidates(tenantId?: string): DirectProviderKind[] {
   const configured = readConfigByPath(["llm", "model"], tenantId);
   const model = typeof configured === "string" ? configured : undefined;

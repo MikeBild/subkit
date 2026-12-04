@@ -45,6 +45,8 @@ export interface ModelRoute {
   provider: LlmProviderKind;
   fallback_provider: LlmProviderKind;
   context_cap: number;
+  connection_id?: string;
+  fallback_connection_id?: string;
   targets?: ModelRouteTarget[];
   funded_trial?: boolean;
 }

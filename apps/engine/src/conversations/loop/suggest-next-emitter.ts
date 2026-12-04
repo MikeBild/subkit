@@ -19,6 +19,7 @@ import {
   type SuggestNextUsageRecorder,
   suggestNextMessage,
 } from "../suggest-next.ts";
+import { suggestsStoringSecret } from "../suggest-next-filter.ts";
 import type { LoadedSkillHint } from "../suggest-next-offer-parse.ts";
 import type { TurnEvent } from "../types.ts";
 
@@ -75,7 +76,8 @@ export async function buildNextSuggestionFrame(
   try {
     if (!params.client_suppress) {
       const gap = capabilityGapSuggestion(params.events);
-      if (gap) return nextSuggestion({ suggestion: gap, reason: "capability-gap", kind: "text" });
+      if (gap && !suggestsStoringSecret(gap))
+        return nextSuggestion({ suggestion: gap, reason: "capability-gap", kind: "text" });
     }
     const { recent, lastAssistantText } = params.db
       ? await loadPersistedHistory(

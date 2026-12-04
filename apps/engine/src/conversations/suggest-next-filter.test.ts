@@ -112,4 +112,40 @@ describe("filterSuggestion", () => {
     expect(filterSuggestion("show me the diff")).toBeNull();
     expect(filterSuggestion("list of changes")).toBeNull();
   });
+
+  test("drops suggestions to store or note a secret, in German and English", () => {
+    for (const s of [
+      "Notiere alternative Zugangsdaten",
+      "Speichere das Passwort",
+      "Merk dir das Kennwort",
+      "Schreib die Zugangsdaten auf",
+      "Halte den API-Key fest",
+      "Save the API key",
+      "Store my password in notes",
+      "Write down the credentials",
+      "Remember the access token",
+      "Keep the client secret",
+    ]) {
+      expect(filterSuggestion(s)).toBe("secret_storage");
+    }
+  });
+
+  test("drops a suggestion that carries a literal secret", () => {
+    expect(filterSuggestion("use ghp_abcdefghijklmnopqrstuvwxyz0123456789 now")).toBe(
+      "secret_storage",
+    );
+  });
+
+  test("keeps legitimate suggestions that only mention credentials", () => {
+    for (const s of [
+      "Passwort \u00e4ndern",
+      "Set up the Gmail connector",
+      "list my credentials",
+      "rotate the API key",
+      "save the workflow",
+      "Notiere die Schritte f\u00fcr morgen",
+    ]) {
+      expect(filterSuggestion(s)).toBeNull();
+    }
+  });
 });

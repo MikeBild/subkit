@@ -1,3 +1,5 @@
+import { findSecretSpans } from "@shared/redaction.ts";
+
 type FilterReason =
   | "empty"
   | "done"
@@ -12,7 +14,19 @@ type FilterReason =
   | "has_formatting"
   | "evaluative"
   | "claude_voice"
-  | "unknown_catalog";
+  | "unknown_catalog"
+  | "secret_storage";
+
+const SECRET_TERM_RE =
+  /passw(?:ort|ord)|kennw(?:ort|\u00f6rter)|passphrase|passcode|zugangsdaten|anmeldedaten|login[\s-]?daten|credential|api[\s_-]?(?:key|schl\u00fcssel)|access[\s_-]?key|private[\s_-]?key|secret|geheimnis|\btoken\b|(?:access|api|bearer|refresh|auth|personal)[\s_-]?tokens?/i;
+
+const STORE_VERB_RE =
+  /\b(?:notier\w*|speicher\w*|abspeicher\w*|merk\w*|vermerk\w*|hinterleg\w*|aufschreib\w*|aufbewahr\w*|festhalt\w*|notiz\w*|store\w*|save\w*|note\w*|noting|jot\w*|write\s+(?:down|it\s+down)|remember\w*|memori[sz]e\w*|keep\w*|record\w*|stash\w*|persist\w*)\b|\bschreib\w*\b.*\bauf\b|\bhalte?\b.*\bfest\b|\bleg\w*\b.*\bab\b/i;
+
+export function suggestsStoringSecret(suggestion: string): boolean {
+  if (findSecretSpans(suggestion).length > 0) return true;
+  return SECRET_TERM_RE.test(suggestion) && STORE_VERB_RE.test(suggestion);
+}
 
 const CATALOG_NOUN_RE =
   /\b(workflows?|connectors?|executions?|runs?|schedules?|skills?|knowledge|knowledges?|wissensquellen|credentials?|patch[\s-]?candidates?|api[\s-]?keys?|roles?|users?|tenants?|knowledge[\s-]?sources?)\b/i;
@@ -50,6 +64,8 @@ export function filterSuggestion(suggestion: string | null | undefined): FilterR
   const wordCount = trimmed.split(/\s+/).length;
 
   if (lower === "done") return "done";
+
+  if (suggestsStoringSecret(trimmed)) return "secret_storage";
 
   if (
     lower === "nothing found" ||

@@ -63,4 +63,17 @@ describe("capability-gap next-suggestion", () => {
     })) as Extract<TurnEvent, { type: "next_suggestion" }>;
     expect(frame.reason).not.toBe("capability-gap");
   });
+
+  test("never offers storing a secret as the alternative", async () => {
+    const frame = (await buildNextSuggestionFrame({
+      tenant_id: "t",
+      conversation_id: "c",
+      events: cannotHelpEvents({
+        abstained: true,
+        suggest_alternative: "Notiere alternative Zugangsdaten",
+      }),
+    })) as Extract<TurnEvent, { type: "next_suggestion" }>;
+    expect(frame.reason).not.toBe("capability-gap");
+    expect(frame.suggestion).not.toBe("Notiere alternative Zugangsdaten");
+  });
 });

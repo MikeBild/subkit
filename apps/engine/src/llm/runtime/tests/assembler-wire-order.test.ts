@@ -103,7 +103,7 @@ describe("converse prompt on the wire", () => {
       expect(occurrences(wire, "=== TENANT SNAPSHOT")).toBe(1);
       expect(volatile!.content).toContain("=== TENANT SNAPSHOT");
       expect(stable!.content).not.toContain("=== TENANT SNAPSHOT");
-      expect(stable!.providerOptions?.anthropic.cacheControl.ttl).toBe("1h");
+      expect(stable!.providerOptions?.anthropic?.cacheControl.ttl).toBe("1h");
 
       expect(occurrences(wire, AUTOMATION_CONTEXT)).toBe(1);
       expect(volatile!.content).toContain(AUTOMATION_CONTEXT);
