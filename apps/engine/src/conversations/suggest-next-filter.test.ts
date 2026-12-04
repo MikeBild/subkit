@@ -138,12 +138,12 @@ describe("filterSuggestion", () => {
 
   test("keeps legitimate suggestions that only mention credentials", () => {
     for (const s of [
-      "Passwort ändern",
+      "Passwort \u00e4ndern",
       "Set up the Gmail connector",
       "list my credentials",
       "rotate the API key",
       "save the workflow",
-      "Notiere die Schritte für morgen",
+      "Notiere die Schritte f\u00fcr morgen",
     ]) {
       expect(filterSuggestion(s)).toBeNull();
     }

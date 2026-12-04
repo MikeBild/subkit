@@ -18,7 +18,7 @@ type FilterReason =
   | "secret_storage";
 
 const SECRET_TERM_RE =
-  /passw(?:ort|ord)|kennw(?:ort|örter)|passphrase|passcode|zugangsdaten|anmeldedaten|login[\s-]?daten|credential|api[\s_-]?(?:key|schlüssel)|access[\s_-]?key|private[\s_-]?key|secret|geheimnis|\btoken\b|(?:access|api|bearer|refresh|auth|personal)[\s_-]?tokens?/i;
+  /passw(?:ort|ord)|kennw(?:ort|\u00f6rter)|passphrase|passcode|zugangsdaten|anmeldedaten|login[\s-]?daten|credential|api[\s_-]?(?:key|schl\u00fcssel)|access[\s_-]?key|private[\s_-]?key|secret|geheimnis|\btoken\b|(?:access|api|bearer|refresh|auth|personal)[\s_-]?tokens?/i;
 
 const STORE_VERB_RE =
   /\b(?:notier\w*|speicher\w*|abspeicher\w*|merk\w*|vermerk\w*|hinterleg\w*|aufschreib\w*|aufbewahr\w*|festhalt\w*|notiz\w*|store\w*|save\w*|note\w*|noting|jot\w*|write\s+(?:down|it\s+down)|remember\w*|memori[sz]e\w*|keep\w*|record\w*|stash\w*|persist\w*)\b|\bschreib\w*\b.*\bauf\b|\bhalte?\b.*\bfest\b|\bleg\w*\b.*\bab\b/i;

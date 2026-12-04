@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, type ModelMessage, streamText, tool } from "ai";
 import { z } from "zod";
 import { usageOf } from "../ai-sdk-model.ts";
@@ -9,6 +8,7 @@ import {
   openaiPromptCacheBreakpointSupported,
   toSystemMessages,
 } from "../cache-blocks.ts";
+import { createStubbedOpenAI as createOpenAI } from "./openai-provider-fixtures.ts";
 
 const blocks = (volatile: string): CacheBlocks => ({
   stable: "STABLE HEAD",

@@ -187,7 +187,7 @@ describe("persisted playbook evidence and lifecycle", () => {
 });
 
 describe("an answered multi-select question", () => {
-  const question = "Welche Kanäle sollen benachrichtigt werden?";
+  const question = "Which channels should be notified?";
   const options = [
     { value: "mail", label: "E-Mail" },
     { value: "chat", label: "Chat" },
