@@ -277,3 +277,95 @@ test("the email and password page stays reachable by its direct address without 
     "/cockpit",
   );
 });
+
+function hostedWithAccount(): OpenAPIHono<AppEnv> {
+  const real = loader.getConfig();
+  spyOn(loader, "getConfig").mockReturnValue({
+    ...real,
+    auth: {
+      ...real.auth,
+      hosted: { ...real.auth.hosted, enabled: true },
+      providers: [
+        {
+          protocol: "oidc",
+          id: "hosted-account",
+          label: "Hosted account",
+          issuer_url: "https://identity.example.test",
+          client_id: "fixture-client",
+          scopes: "openid email profile",
+          tenant_slug: "hosted",
+        },
+      ],
+    },
+  });
+  const app = new OpenAPIHono<AppEnv>();
+  registerLoginRoutes(app);
+  return app;
+}
+
+describe("a hosted deployment refuses local sign-in", () => {
+  test("the email and password page and its passkey variant are refused with a way back", async () => {
+    const state = await signLoginState({ redirect_to: "/cockpit" });
+    for (const method of ["", "&method=passkey"]) {
+      const response = await hostedWithAccount().request(
+        `http://127.0.0.1/v1/identity/login/start?provider=subkit${method}&login_state=${encodeURIComponent(state)}`,
+        { headers: { accept: "text/html", cookie: "sk_locale=en" } },
+      );
+      expect(response.status).toBe(403);
+      const html = await response.text();
+      expect(html).toContain("Sign in with your account.");
+      expect(html).not.toContain('name="password"');
+      expect(html).toContain(
+        `href="/v1/identity/login/start?login_state=${encodeURIComponent(state)}"`,
+      );
+    }
+  });
+
+  test("the direct address without a sign-in state is refused too", async () => {
+    const response = await hostedWithAccount().request(
+      "http://127.0.0.1/v1/identity/login/start?provider=subkit",
+      { headers: { accept: "application/json" } },
+    );
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { code: string }).code).toBe("local_sign_in_disabled");
+  });
+
+  test("password and passkey submissions are refused before any account lookup", async () => {
+    const app = hostedWithAccount();
+    const state = await signLoginState({ redirect_to: "/cockpit" });
+    const password = await app.request("http://127.0.0.1/v1/identity/login/password", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        accept: "text/html",
+        cookie: "sk_locale=en",
+      },
+      body: new URLSearchParams({
+        tenant_slug: "hosted",
+        email: "person@example.test",
+        password: "a long enough password",
+        login_state: state,
+      }),
+    });
+    expect(password.status).toBe(403);
+    expect(await password.text()).toContain('data-testid="auth-account-sign-in"');
+    for (const path of ["options", "verify"]) {
+      const response = await app.request(`http://127.0.0.1/v1/identity/login/passkey/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ tenant_slug: "hosted", email: "person@example.test" }),
+      });
+      expect(response.status).toBe(403);
+      expect(((await response.json()) as { code: string }).code).toBe("local_sign_in_disabled");
+    }
+  });
+
+  test("the chooser shows only the account provider", async () => {
+    const response = await hostedWithAccount().request("http://127.0.0.1/v1/identity/login/start", {
+      headers: { accept: "text/html", cookie: "sk_locale=en" },
+    });
+    expect(shownButtons(await response.text())).toEqual([
+      "auth-provider-sso: Sign in with an account",
+    ]);
+  });
+});

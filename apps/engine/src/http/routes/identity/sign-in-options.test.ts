@@ -61,14 +61,24 @@ describe("which sign-in methods a deployment offers", () => {
       ["oidc::primary", "passkey::secondary"],
     ],
     [
-      "hosted cloud, no passkeys: the hosted account only, even with local passwords",
+      "hosted cloud with local passwords: the hosted account only",
       { providers: [ACCOUNT], local: PASSWORDS, hosted: true },
       ["oidc::primary"],
     ],
     [
-      "hosted cloud with registered passkeys",
+      "hosted cloud with registered passkeys: the hosted account only",
       { providers: [ACCOUNT], local: BOTH, hosted: true },
-      ["oidc::primary", "passkey::secondary"],
+      ["oidc::primary"],
+    ],
+    [
+      "hosted cloud with passkeys only: the hosted account only",
+      { providers: [ACCOUNT], local: PASSKEYS, hosted: true },
+      ["oidc::primary"],
+    ],
+    [
+      "hosted cloud without an account provider offers nothing local",
+      { local: BOTH, hosted: true },
+      [],
     ],
     [
       "installed Cockpit app: only OIDC can renew it",

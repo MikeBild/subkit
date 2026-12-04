@@ -393,6 +393,16 @@ export function renderProviderChoice(
   });
 }
 
+export function renderLocalSignInRefused(chooserHref: string, look: PageLook): string {
+  const copy = SIGN_IN_COPY[look.locale];
+  return renderSinglePage({
+    look,
+    surface: "auth",
+    context: PAGE_COPY[look.locale].oauthContext,
+    body: `<div class="stack" role="alert">${pageHead({ title: copy.refusedTitle, slot: "auth-heading", line: copy.refusedLine })}</div>${pageActions(linkButton(chooserHref, copy.method.oidc, "primary", ' data-testid="auth-account-sign-in"'))}`,
+  });
+}
+
 const PASSKEY_LOGIN_SCRIPT = '<script type="module" src="/v1/identity/login/passkey.js"></script>';
 
 export function renderLocalLogin(

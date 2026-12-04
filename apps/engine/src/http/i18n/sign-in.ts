@@ -13,6 +13,8 @@ interface SignInCopy {
   };
   chooseOne: string;
   continueWithOne: string;
+  refusedTitle: string;
+  refusedLine: string;
   passwordLine: string;
   passkeyLine: string;
   passkeyTitle: string;
@@ -42,6 +44,9 @@ export const SIGN_IN_COPY: Record<AuthLocale, SignInCopy> = {
     },
     chooseOne: "Choose how to sign in to SubKit.",
     continueWithOne: "Sign in to continue.",
+    refusedTitle: "Sign in with your account",
+    refusedLine:
+      "This SubKit does not offer sign-in with email and password or a passkey. Sign in with your account.",
     passwordLine: "Use the email and password of your SubKit account, or a passkey.",
     passkeyLine: "Use a passkey you added to your SubKit profile.",
     passkeyTitle: "Sign in with a passkey",
@@ -69,6 +74,9 @@ export const SIGN_IN_COPY: Record<AuthLocale, SignInCopy> = {
     },
     chooseOne: "Wähle, wie du dich bei SubKit anmeldest.",
     continueWithOne: "Melde dich an, um fortzufahren.",
+    refusedTitle: "Mit deinem Konto anmelden",
+    refusedLine:
+      "Dieses SubKit bietet keine Anmeldung mit E-Mail und Passwort oder Passkey an. Melde dich mit deinem Konto an.",
     passwordLine: "Nutze E-Mail und Passwort deines SubKit-Kontos oder einen Passkey.",
     passkeyLine: "Nutze einen Passkey, den du in deinem SubKit-Profil hinzugefügt hast.",
     passkeyTitle: "Mit Passkey anmelden",

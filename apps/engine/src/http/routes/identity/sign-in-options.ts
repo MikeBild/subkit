@@ -34,8 +34,8 @@ export interface SignInPlan {
 export const LOCAL_SIGN_IN_PROVIDER_ID = "subkit";
 
 function localKind(facts: SignInFacts): "password" | "passkey" | null {
-  if (!facts.local) return null;
-  if (facts.local.password && !facts.hosted) return "password";
+  if (!facts.local || facts.hosted) return null;
+  if (facts.local.password) return "password";
   return facts.local.passkey ? "passkey" : null;
 }
 

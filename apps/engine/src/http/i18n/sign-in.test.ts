@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { planSignIn, type SignInFacts } from "../routes/identity/sign-in-options.ts";
-import { type PageLook, renderLocalLogin, renderProviderChoice } from "../routes/oauth/ui.ts";
+import {
+  type PageLook,
+  renderLocalLogin,
+  renderLocalSignInRefused,
+  renderProviderChoice,
+} from "../routes/oauth/ui.ts";
 import { SIGN_IN_COPY } from "./sign-in.ts";
 
 const DE: PageLook = { locale: "de", scheme: null };
@@ -67,11 +72,17 @@ describe("the sign-in page shows what the deployment offers", () => {
     ]);
   });
 
-  test("hosted cloud with passkeys offers the passkey as the second way", () => {
+  test("hosted cloud hides passkeys even when some exist", () => {
     const html = page(
       { providers: [ACCOUNT], local: { password: true, passkey: true }, hosted: true },
       EN,
     );
+    expect(buttons(html)).toEqual(["primary: Sign in with an account"]);
+    expect(html).not.toContain('data-testid="auth-provider-passkey"');
+  });
+
+  test("self-hosted with passkeys only offers the passkey as the second way", () => {
+    const html = page({ providers: [ACCOUNT], local: { password: false, passkey: true } }, EN);
     expect(buttons(html)).toEqual([
       "primary: Sign in with an account",
       "outline: Sign in with a passkey",
@@ -149,5 +160,26 @@ describe("the email and password page", () => {
     expect(html).toContain('name="tenant_slug"');
     expect(html).toContain('name="email"');
     expect(html).toContain('class="button primary" type="button" id="passkey-login"');
+  });
+});
+
+describe("a deployment without local sign-in", () => {
+  test("refuses email, password and passkey and leads back to the account sign-in", () => {
+    const german = renderLocalSignInRefused("/v1/identity/login/start?login_state=s", DE);
+    expect(german).toContain('role="alert"');
+    expect(german).toContain(">Mit deinem Konto anmelden</h1>");
+    expect(german).toContain(
+      "Dieses SubKit bietet keine Anmeldung mit E-Mail und Passwort oder Passkey an. Melde dich mit deinem Konto an.",
+    );
+    expect(buttons(german)).toEqual(["primary: Mit Konto anmelden"]);
+    expect(german).toContain('href="/v1/identity/login/start?login_state=s"');
+    expect(german).toContain('data-testid="auth-account-sign-in"');
+    const english = renderLocalSignInRefused("/v1/identity/login/start", EN);
+    expect(english).toContain(
+      "This SubKit does not offer sign-in with email and password or a passkey. Sign in with your account.",
+    );
+    for (const locale of ["en", "de"] as const)
+      expect(SIGN_IN_COPY[locale].refusedLine).not.toContain("!");
+    expect(english).not.toContain('name="password"');
   });
 });
