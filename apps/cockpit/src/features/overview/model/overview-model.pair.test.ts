@@ -52,7 +52,7 @@ describe("pair approval attention", () => {
       "wartet auf deine zweite Freigabe",
     );
     expect(de(attentionRow(entry, de).badge.label)).toBe(de("ops.pair.waitingSecond"));
-    expect(attentionRow(entry, de).reason).toBe("Zweite Freigabe fehlt");
+    expect(attentionRow(entry, de).reason).toBe("Eine zweite Person muss zustimmen");
     expect(needVisual(attentionReason(entry))).toEqual({ tone: "info", icon: "approval" });
   });
 
@@ -82,7 +82,7 @@ describe("pair approval attention", () => {
   test("English reads the same way", () => {
     const entry = waiting({ waiting_on: { user_id: W, name: "Anna" } });
     expect(sentenceText(attentionSentence(entry, en, NOW))).toContain("waiting for Anna");
-    expect(attentionRow(pair(), en).reason).toBe("Second approval missing");
+    expect(attentionRow(pair(), en).reason).toBe("A second person has to agree");
   });
 });
 

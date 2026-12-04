@@ -47,6 +47,6 @@ describe("a connector endpoint the vendor retires", () => {
       state: "needs_update",
       label: "connectors.healthState.needsUpdate",
     });
-    expect(attentionRow(gone, en).reason).toBe("The endpoint no longer exists");
+    expect(attentionRow(gone, en).reason).toBe("Point the connector at the new address");
   });
 });
