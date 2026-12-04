@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-// Catches a launcher passing the historical credential after Compose generates a new one.
 function launch(identity: string | null) {
   const runtime = mkdtempSync(join(tmpdir(), "qa-object-secret-"));
   try {
