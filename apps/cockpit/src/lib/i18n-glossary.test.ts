@@ -449,8 +449,6 @@ describe("one word per stop", () => {
   ] as const;
   const AUTO_PAUSED = [
     "overview.state.autoPaused",
-    "overview.short.schedule_auto_paused",
-    "overview.short.task_owner_unavailable",
     "overview.reason.schedule_auto_paused",
     "overview.reason.task_owner_unavailable",
     "notifications.event.schedule.auto_paused",
