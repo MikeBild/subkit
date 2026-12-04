@@ -85,10 +85,6 @@ export function guidedIndex(ctx: GuidedContext, path: string): number {
   return ctx.items.findIndex((item) => item.path === path);
 }
 
-/**
- * A settings block: a short statement label, optional help behind "?", and an optional
- * visible note. Use `note` only for a consequence the person must know before acting.
- */
 export function Question({
   title,
   help,
@@ -133,7 +129,6 @@ export function Question({
   );
 }
 
-/** A SettingsRow label with its help behind "?"; pass it with `rawLabel`. */
 export function RowLabel({
   id,
   label,

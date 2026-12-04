@@ -80,7 +80,6 @@ describe("run state words", () => {
       "stopped",
       "failed",
     ]);
-    // waiting and result_ready both wait for the person and share one word.
     expect(new Set(german).size).toBe(german.length - 1);
     expect(new Set(english).size).toBe(english.length - 1);
   });

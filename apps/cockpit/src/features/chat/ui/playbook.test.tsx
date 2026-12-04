@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type Locale, translate, translatePlural } from "@/lib/i18n";
+import { RETIRED_STATUS_WORDS } from "@/lib/i18n/retired-status-words";
 import { I18nContext, type I18nValue } from "@/lib/i18n-context";
 import {
   type ConversationPlaybook,
@@ -262,11 +263,15 @@ describe("playbook presentation boundaries", () => {
       statusKey: "chat.playbook.line.working",
     });
     const html = render(working, "de", true);
-    expect(html).not.toContain("Angabe oder Entscheidung nötig");
-    expect(html).not.toContain("Zuständig");
+    for (const word of RETIRED_STATUS_WORDS) expect(html).not.toContain(word);
+    const ownerLabel = translate("de", "chat.playbook.owner", { owner: "" }).trim();
+    expect(html).not.toContain(ownerLabel);
+    expect(html).not.toContain(translate("de", "chat.playbook.ownerUnknown"));
     expect(html).not.toContain("subkit");
     expect(html).toContain("Details");
-    expect(render(working)).not.toContain("Zuständig: subkit");
+    expect(render(working)).not.toContain(
+      translate("de", "chat.playbook.owner", { owner: "subkit" }),
+    );
     expect(html).toContain('data-testid="chat-playbook-show-details"');
 
     expect(playbookLine(plan, "question")).toEqual({

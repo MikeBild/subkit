@@ -1,3 +1,4 @@
+import { HANDOFF_CARD_LINES } from "@shared/i18n/handoff-card-lines.ts";
 import { getWorkflowDraft } from "./authoring-state/index.ts";
 import { workflowDefinitionFingerprint } from "./preview-judge.ts";
 import { missingFreshCheckpoints } from "./tools/authoring-contract.ts";
@@ -55,39 +56,12 @@ const SAVE_NEXT_STEP: Record<ReplyLocale, string> = {
   en: "Next step: confirm or decline saving in the card – nothing gets activated.",
 };
 
-const OTHER_HANDOFFS: Record<ReplyLocale, Record<Exclude<HandoffKind, "save_confirm">, string>> = {
-  de: {
-    confirm:
-      "Für diesen Schritt brauche ich deine Bestätigung; ausgeführt wurde noch nichts. Nächster Schritt: In der Karte bestätigen oder ablehnen.",
-    choice:
-      "Hier fehlt noch eine Entscheidung von dir. Nächster Schritt: Wähle in der Karte eine Option, dann mache ich weiter.",
-    input:
-      "Hier fehlen noch Angaben von dir. Nächster Schritt: Ergänze sie in der Karte, dann mache ich weiter.",
-    answer:
-      "Hier fehlt noch eine Antwort von dir. Nächster Schritt: Schreib sie ins Eingabefeld, dann mache ich weiter.",
-    review:
-      "Die Prüfung für den automatischen Betrieb ist vorbereitet; aktiviert wurde nichts. Nächster Schritt: Prüfe die Karte und entscheide dort.",
-  },
-  en: {
-    confirm:
-      "This step needs your confirmation; nothing has run yet. Next step: confirm or decline in the card.",
-    choice:
-      "A decision from you is still missing. Next step: pick an option in the card and I will continue.",
-    input:
-      "Some details from you are still missing. Next step: fill them in the card and I will continue.",
-    answer:
-      "An answer from you is still missing. Next step: type it in the message box and I will continue.",
-    review:
-      "The review for automatic operation is ready; nothing was activated. Next step: review the card and decide there.",
-  },
-};
-
 export function handoffSummary(p: {
   locale: ReplyLocale;
   handoff: HandoffKind;
   evidence?: SaveVerificationEvidence | null;
 }): string {
-  if (p.handoff !== "save_confirm") return OTHER_HANDOFFS[p.locale][p.handoff];
+  if (p.handoff !== "save_confirm") return HANDOFF_CARD_LINES[p.locale][p.handoff];
   const preview = p.evidence?.preview ?? "missing";
   return `${SAVE_PREVIEW_RESULT[p.locale][preview]} ${SAVE_NEXT_STEP[p.locale]}`;
 }

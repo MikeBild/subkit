@@ -36,7 +36,7 @@ const key=(await api('/v1/identity/api-keys',boot.api_key,'POST',{
 const browser=await chromium.launch({executablePath:process.env.QA_CHROMIUM_EXECUTABLE??'/usr/bin/chromium'});
 let page;
 const visible=(name)=>page.getByTestId(name).filter({visible:true}).first();
-// The steps list is folded under „Schritte“ since 14.9.0; open it when it is closed.
+// The steps list is folded behind workflow-section-steps-toggle since 14.9.0; open it when it is closed.
 async function openSteps() {
   const edit=page.getByTestId('workflow-steps-edit').filter({visible:true});
   if (await edit.count()) return;

@@ -1,10 +1,5 @@
 import { STATUS_WORDS, type StatusState } from "@ui/lib/status-vocabulary";
 
-/**
- * Task-run states in running text, lower case. Every state except `sleeping` takes its word
- * from the shared status vocabulary; `sleeping` keeps its own word because it carries the
- * time of the next check ("sleeping until 14:00").
- */
 const VOCABULARY: Record<Exclude<RunStateWord, "sleeping">, StatusState> = {
   running: "running",
   waiting: "you",

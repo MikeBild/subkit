@@ -10,7 +10,6 @@ import {
 } from "./shell-activity-model";
 import { useAttention } from "./use-attention";
 
-/** Active runs, open task runs and the attention number, for the top bar. */
 export function useShellActivity(): ShellActivityView {
   const session = useSession();
   const live = useLiveQueryOptions();

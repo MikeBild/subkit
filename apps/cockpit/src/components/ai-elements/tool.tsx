@@ -61,10 +61,6 @@ const statusIcons: Record<ToolPart["state"], ReactNode> = {
 const UUID = new RegExp(`\\b${UUID_SOURCE}\\b`, "gi");
 const ONLY_UUID = new RegExp(`^\\s*${UUID_SOURCE}\\s*$`, "i");
 
-/**
- * Hides identifiers in a tool's parameters and result: a value that is only an ID becomes
- * `hidden`, an ID inside a sentence becomes `inline` so the sentence still reads.
- */
 export function presentationValue(value: unknown, hidden: string, inline = hidden): unknown {
   if (typeof value === "string")
     return ONLY_UUID.test(value) ? hidden : value.replace(UUID, inline);

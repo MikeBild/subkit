@@ -39,7 +39,6 @@ export function RunApprovalCardView({
   );
 }
 
-/** Shows the card only while the run really waits for the person's go-ahead. */
 export function RunApprovalCard({ target, testId }: { target: RunRef; testId: string }) {
   const { permissions } = useSession();
   const run = useRunOfConversation(target.taskRunId, permissions);

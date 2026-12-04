@@ -144,11 +144,11 @@ describe("nameIdentifiers — pointers and markers nobody can name", () => {
 
   test("a noun pointing at an unnamed conversation goes with it, no filler phrase", () => {
     const out = nameIdentifiers(
-      `Damit ist mit Unterhaltung ${OTHER} ein Run verknüpft.`,
+      `Damit ist mit Unterhaltung ${OTHER} ein Run verbunden.`,
       known,
       HIDDEN,
     );
-    expect(out).toBe("Damit ist ein Run verknüpft.");
+    expect(out).toBe("Damit ist ein Run verbunden.");
     expect(out).not.toContain(HIDDEN);
     expect(out).not.toContain(OTHER);
   });
@@ -162,8 +162,8 @@ describe("nameIdentifiers — pointers and markers nobody can name", () => {
 
   test("the preposition goes with the phrase, so the sentence stays grammatical", () => {
     expect(
-      nameIdentifiers(`Der Wochenbericht ist mit dem Run ${OTHER} verknüpft.`, known, HIDDEN),
-    ).toBe("Der Wochenbericht ist verknüpft.");
+      nameIdentifiers(`Der Wochenbericht ist mit dem Run ${OTHER} verbunden.`, known, HIDDEN),
+    ).toBe("Der Wochenbericht ist verbunden.");
     expect(nameIdentifiers(`Die Antwort steht in Unterhaltung ${OTHER}.`, known, HIDDEN)).toBe(
       "Die Antwort steht.",
     );
@@ -189,12 +189,12 @@ describe("nameIdentifiers — pointers and markers nobody can name", () => {
 
   test("a conversation marker becomes a link with the title when known", () => {
     const titled = (id: string) =>
-      id === CONV ? { label: "Rechnungen prüfen", href: "/cockpit/chat/c1" } : null;
+      id === CONV ? { label: "Rechnungen ansehen", href: "/cockpit/chat/c1" } : null;
     expect(nameIdentifiers(`Siehe [conv:${CONV}].`, titled, HIDDEN)).toBe(
-      "Siehe [Rechnungen prüfen](/cockpit/chat/c1).",
+      "Siehe [Rechnungen ansehen](/cockpit/chat/c1).",
     );
     expect(nameIdentifiers(`Siehe \`[conv:${CONV}]\`.`, titled, HIDDEN)).toBe(
-      "Siehe [Rechnungen prüfen](/cockpit/chat/c1).",
+      "Siehe [Rechnungen ansehen](/cockpit/chat/c1).",
     );
   });
 

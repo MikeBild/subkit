@@ -5,51 +5,47 @@ import {
   fill,
   type MessageKey,
   messageKeys,
+  RETIRED_GERMAN_WORDINGS,
   resolveLocale,
+  SHORTENED_GERMAN_IMPERATIVE,
   t,
 } from "./i18n.ts";
 
 const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
 
-// These lists may only shrink. Each test also fails when an entry no longer needs its exception.
-
-// Short labels that mean the same thing on different screens. A sentence never belongs here:
-// a repeated sentence becomes one key that both places use.
-const SAME_GERMAN_VALUE_ALLOWED = [
-  "SubKit",
-  "SubKit öffnen",
-  "Server",
-  "Fehler melden",
-  "App-Version",
-  "Abbrechen",
-  "Schließen",
-  "Später",
-  "Zurück",
-  "Wird geprüft …",
-  "Verbunden",
-  "Server nicht erreichbar",
-  "Adresse",
-  "Sitzung abgelaufen",
-  "Neu anmelden",
-  "Arbeitsbereich",
-  "Öffnen",
-  "Anmelden",
-  "Entfernen",
-  "„{name}“ entfernen?",
-  "Fehlt",
-  "Fertig",
-  "Einstellungen",
-  "Lesen",
-  "Nur auf diesem Mac",
-  "Läuft",
-  "Gestoppt",
-  "Offline",
-  "In den Eingang",
-  "Wartet auf dich",
+const SAME_GERMAN_VALUE_ALLOWED: MessageKey[] = [
+  "app.name",
+  "tray.open",
+  "menu.servers",
+  "report.title",
+  "report.fact.app",
+  "report.cancel",
+  "report.close",
+  "updates.later",
+  "common.back",
+  "connect.checking",
+  "slot.ok",
+  "slot.unreachable",
+  "err.url",
+  "relogin.title",
+  "relogin.button",
+  "firstRun.workspace.title",
+  "profiles.open",
+  "profiles.signIn",
+  "profiles.remove",
+  "profiles.remove.confirm",
+  "permissions.missing",
+  "permissions.done",
+  "settings.title",
+  "local.read",
+  "workspace.choice.local",
+  "workspace.running",
+  "workspace.stopped",
+  "common.offline",
+  "quick.send",
+  "live.status.asking",
 ];
 
-// Technical words that stay out of the visible text. Keys listed here may use one only
-// because they are shown behind a details or diagnostics toggle.
 const LAYER_ONE_BANNED = /\b(?:Origin|Port|Bundle|Trace-ID|Workspace|Engine)\b/;
 const BANNED_WORD_ALLOWED: MessageKey[] = [];
 
@@ -67,7 +63,7 @@ describe("i18n", () => {
       .filter(([, keys]) => keys.length > 1)
       .map(([value]) => value)
       .sort();
-    expect(repeated).toEqual([...SAME_GERMAN_VALUE_ALLOWED].sort());
+    expect(repeated).toEqual(SAME_GERMAN_VALUE_ALLOWED.map((key) => de[key]).sort());
   });
 
   test("German text names effects instead of technical terms", () => {
@@ -84,8 +80,8 @@ describe("i18n", () => {
 
   test("one wording for an unchanged state and one imperative form per verb", () => {
     for (const text of Object.values(dictionary("de"))) {
-      expect(text).not.toContain("Geändert wurde nichts");
-      expect(text).not.toMatch(/\b(?:[Kk]opier|Prüf|Installier|Beschreib|Nenn) /);
+      for (const wording of RETIRED_GERMAN_WORDINGS) expect(text).not.toContain(wording);
+      expect(text).not.toMatch(SHORTENED_GERMAN_IMPERATIVE);
     }
   });
 

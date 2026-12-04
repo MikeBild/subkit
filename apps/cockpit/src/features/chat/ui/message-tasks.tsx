@@ -5,10 +5,6 @@ import { useI18n } from "@/lib/i18n-context";
 import type { MessageTask } from "../model/source-tasks";
 import { CHAT_INDENT } from "./rhythm";
 
-/**
- * Quiet per-message actions under an answer: the tasks it created, and a skill action that
- * appears on hover or keyboard focus (always visible on touch devices).
- */
 export function MessageTasks({
   tasks,
   testId,

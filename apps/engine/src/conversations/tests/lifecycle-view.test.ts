@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { TITLE_IMPERATIVE_VERBS } from "@shared/i18n/conversation-prompts.ts";
 import {
   deriveConversationOutcome,
   STALE_AFTER_DAYS,
@@ -173,7 +174,7 @@ describe("automatic title", () => {
     const requests = ["Repair the failing invoice export"];
     const german = buildTitlePrompt(requests, "de");
     expect(german).toContain("in German (Deutsch), even when the requests are written in English");
-    expect(german).toContain("Erstelle, Führe aus, Prüfe, Repariere");
+    expect(german).toContain(TITLE_IMPERATIVE_VERBS.de);
     expect(german).not.toContain("Build, Run, Check");
     const english = buildTitlePrompt(["Repariere den Rechnungsexport"], "en");
     expect(english).toContain("in English, even when the requests are written in another language");

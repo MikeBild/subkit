@@ -322,17 +322,14 @@ describe("redesign glossary", () => {
   });
 });
 
-/** Calm UI rule R8: terms of art stay English or disappear, never as a German calque. */
 const RETIRED_CALQUES_GERMAN = [/Textbaustein/];
 const RETIRED_CALQUES_ENGLISH = [/text pieces?\b/i];
 
-/** Terms hidden in layers 1–2; they belong in "Technische Angaben" only. */
 const HIDDEN_TERMS_GERMAN =
   /\b(?:Engine|Tokens?|JSON|Schema|HTTP|MCP|OAuth|Origin|Port|Payload|Slug|ID|Header)\b/;
 const HIDDEN_TERMS_ENGLISH =
   /\b(?:engine|tokens?|JSON|schema|HTTP|MCP|OAuth|origin|port|payload|slug|ID|header)\b/i;
 
-/** Labels, intros and visible hints of the Calm UI copy pass (settings, approval, vault, notes, inbox). */
 const LAYER_ONE_KEYS = [
   "settings.profile.name",
   "settings.profile.email",
@@ -429,7 +426,7 @@ describe("calm UI terms (R8)", () => {
   test("the term check catches a hidden term and lets product nouns through", () => {
     expect(HIDDEN_TERMS_GERMAN.test("Preise je 1 Mio. Tokens")).toBe(true);
     expect(HIDDEN_TERMS_ENGLISH.test("Sent over HTTP")).toBe(true);
-    expect(HIDDEN_TERMS_GERMAN.test("Connector, Run, Workflow, Skill und Webhook")).toBe(false);
+    expect(HIDDEN_TERMS_GERMAN.test("Connector, Run, Workflow, Skill, Webhook")).toBe(false);
     expect(HIDDEN_TERMS_ENGLISH.test("Your report is idle and supported")).toBe(false);
   });
 

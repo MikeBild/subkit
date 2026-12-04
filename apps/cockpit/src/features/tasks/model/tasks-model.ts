@@ -58,7 +58,6 @@ const STATE_KEYS: Record<TaskDisplayState, TranslationKey> = {
   ready: "tasks.state.ready",
 };
 
-/** Task-run tones come from the shared status vocabulary; plan states stay neutral. */
 function vocabularyTone(state: TaskDisplayState): TaskTone {
   const vocabulary = fromTaskRun(state);
   return vocabulary ? STATUS_TONE[vocabulary] : "neutral";

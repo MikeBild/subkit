@@ -200,7 +200,6 @@ describe("the run line and the detail page share their words", () => {
       en,
     );
     expect(asked.state).toEqual({ label: "waiting for you", badge: "awaiting_input" });
-    // The open question is the current step; the question card shows it, no second „Now“.
     expect(asked.facts).toEqual([]);
     expect(asked.rail?.state).toBe("you");
   });

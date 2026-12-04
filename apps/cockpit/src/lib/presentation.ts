@@ -1,4 +1,3 @@
-/** One UUID shape for every place that names, hides or rejects identifiers in visible text. */
 export const UUID_SOURCE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 const UUID_PATTERN = new RegExp(

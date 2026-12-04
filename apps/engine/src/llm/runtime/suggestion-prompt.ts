@@ -1,44 +1,18 @@
+import {
+  SUGGESTION_EXAMPLES,
+  SUGGESTION_NEXT_TURN_NUDGE,
+} from "@shared/i18n/conversation-prompts.ts";
 import type { SubkitLlmMessage } from "./base-types.ts";
 
 export type SuggestionLocale = "de" | "en";
-
-interface SuggestionExamples {
-  runTests: string;
-  tryIt: string;
-  goAhead: string;
-  commit: string;
-  continueWord: string;
-}
-
-const EXAMPLES: Record<SuggestionLocale, SuggestionExamples> = {
-  en: {
-    runTests: "run the tests",
-    tryIt: "try it out",
-    goAhead: "'yes' or 'go ahead'",
-    commit: "'save it' or 'run it once'",
-    continueWord: "continue",
-  },
-  de: {
-    runTests: "führ die Tests aus",
-    tryIt: "probier es aus",
-    goAhead: "'ja' oder 'mach weiter'",
-    commit: "'speicher es' oder 'führ es einmal aus'",
-    continueWord: "weiter",
-  },
-};
 
 const LANGUAGE_LINE: Record<SuggestionLocale, string> = {
   en: "LANGUAGE: write the suggestion in English, even when earlier messages, tool output or offers are in another language.",
   de: "LANGUAGE: write the suggestion in German (Deutsch, informal 'du'), even when earlier messages, tool output or offers are in English. Keep product terms such as Workflow, Connector, Run and Skill in English.",
 };
 
-const NEXT_TURN_NUDGE: Record<SuggestionLocale, string> = {
-  en: "What would I type next?",
-  de: "Was würde ich als Nächstes schreiben?",
-};
-
 export function suggestionSystemPrompt(locale: SuggestionLocale): string {
-  const ex = EXAMPLES[locale];
+  const ex = SUGGESTION_EXAMPLES[locale];
   return [
     "[SUGGESTION MODE: predict what the user is most likely to type next into subkit.]",
     "",
@@ -119,7 +93,7 @@ export function assembleSuggestionPrompt(input: AssembleSuggestionPromptInput): 
 
   const messages: SubkitLlmMessage[] =
     built.length > 0 && built[built.length - 1]!.role === "assistant"
-      ? [...built, { role: "user", content: NEXT_TURN_NUDGE[locale] }]
+      ? [...built, { role: "user", content: SUGGESTION_NEXT_TURN_NUDGE[locale] }]
       : built;
 
   return {

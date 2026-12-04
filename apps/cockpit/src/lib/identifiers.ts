@@ -1,4 +1,9 @@
 import { escapeMarkdownLinkText } from "@shared/markdown-escape.ts";
+import {
+  IDENTIFIER_POINTER_ARTICLES,
+  IDENTIFIER_POINTER_NOUNS,
+  IDENTIFIER_POINTER_PREPOSITIONS,
+} from "./i18n/identifier-pointers";
 import { UUID_SOURCE } from "./presentation";
 
 interface TextSegment {
@@ -26,29 +31,11 @@ export interface ResolvedIdentifier {
   href?: string | null;
 }
 
-/** Nouns that only point at the identifier after them; without a name, the pair goes. */
-const POINTER_NOUNS = [
-  "Unterhaltung",
-  "Konversation",
-  "Gespräch",
-  "Ausführung",
-  "Lauf",
-  "conversation",
-  "execution",
-  "task run",
-  "Task-Run",
-  "run",
-].join("|");
+const POINTER_NOUNS = IDENTIFIER_POINTER_NOUNS.join("|");
 
-const ARTICLES = "der|die|das|den|dem|des|the|a|an";
+const ARTICLES = IDENTIFIER_POINTER_ARTICLES.join("|");
 
-/**
- * Prepositions that belong to the pointer phrase: when the phrase goes, they go with it, so
- * „ist mit Unterhaltung <id> ein Run verknüpft“ becomes „ist ein Run verknüpft“ and never
- * the broken „ist mit ein Run verknüpft“.
- */
-const PREPOSITIONS =
-  "mit|in|im|zu|zur|zum|von|vom|für|aus|bei|beim|über|an|am|with|in|to|for|from|of|on|by|at";
+const PREPOSITIONS = IDENTIFIER_POINTER_PREPOSITIONS.join("|");
 
 const REFERENCE = `(?:\\[([a-z_]+):(${UUID_SOURCE})\\]|\\b(${UUID_SOURCE})(?![0-9a-f]))`;
 
@@ -59,7 +46,6 @@ const PHRASE_PATTERN = new RegExp(
 
 const BARE_REFERENCE = new RegExp(`^${REFERENCE}$`, "i");
 
-/** Marks text that was dropped, so the space before it can go too. */
 const DROPPED = "\uE000";
 
 function bareIdentifier(segment: TextSegment): string | null {
@@ -91,12 +77,6 @@ function nameProse(text: string, name: Namer): string {
   return result + replace(text.slice(end));
 }
 
-/**
- * Replaces identifiers in prose with their names. An identifier nobody can name goes together
- * with the noun and the preposition pointing at it ("mit Unterhaltung <id>", "with the
- * run <id>"); a `[conv:<id>]` marker
- * becomes a link or goes; any other identifier becomes `hiddenLabel`. Code keeps its identifiers.
- */
 export function nameIdentifiers(
   text: string,
   resolve: (id: string) => ResolvedIdentifier | null,

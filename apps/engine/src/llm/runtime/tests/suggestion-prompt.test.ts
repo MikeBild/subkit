@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import {
+  SUGGESTION_EXAMPLES,
+  SUGGESTION_NEXT_TURN_NUDGE,
+} from "@shared/i18n/conversation-prompts.ts";
 import { assembleSuggestionPrompt, SUGGESTION_SYSTEM_PROMPT } from "../suggestion-prompt.ts";
 
 describe("assembleSuggestionPrompt", () => {
@@ -109,11 +113,11 @@ describe("assembleSuggestionPrompt", () => {
       locale: "de",
     });
     expect(out.system).toContain("write the suggestion in German");
-    expect(out.system).toContain("'ja' oder 'mach weiter'");
+    expect(out.system).toContain(SUGGESTION_EXAMPLES.de.goAhead);
     expect(out.system).not.toContain("'yes' or 'go ahead'");
     expect(out.messages.at(-1)).toEqual({
       role: "user",
-      content: "Was würde ich als Nächstes schreiben?",
+      content: SUGGESTION_NEXT_TURN_NUDGE.de,
     });
   });
 

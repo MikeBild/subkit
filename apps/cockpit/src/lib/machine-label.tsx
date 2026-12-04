@@ -14,10 +14,6 @@ export function catalogLabel(
   return key ? { text: t(key), machine: false } : { text: value, machine: true };
 }
 
-/**
- * Raw engine text, folded under „Technische Angaben“ (R6, R9): the sentence around it says
- * what happened; whoever needs the original words opens the fold.
- */
 export function EngineWording({ text, testId }: { text: string; testId?: string }) {
   const { t } = useI18n();
   return (

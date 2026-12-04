@@ -97,12 +97,8 @@ function sourceFiles(): string[] {
     .sort();
 }
 
-/* Calm UI R2: four type roles carry the interface, so no component picks its own size, line
-   height or letter spacing. A variant prefix (`sm:text-[..]`) counts as well. */
 const ARBITRARY_TYPE = /(?<![\w-])(?:text|leading|tracking)-\[[^\]]+\]/g;
 
-/* Stylesheets enter through the app's entry points only; a feature styles itself with the
-   shared tokens and utilities, never with a stylesheet of its own. */
 const STYLE_ENTRIES = ["main.tsx", "mcp-execution-result.tsx"];
 const CSS_IMPORT = /^\s*import\s+(?:[^;]*?\sfrom\s+)?["'][^"']+\.css["']/m;
 

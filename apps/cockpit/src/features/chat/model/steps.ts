@@ -1,3 +1,4 @@
+import { HANDOFF_CARD_LINES } from "@shared/i18n/handoff-card-lines.ts";
 import type { ToolPart } from "@/components/ai-elements/tool";
 import { noteResultOf } from "@/features/notes";
 import {
@@ -21,13 +22,11 @@ export interface ToolRoleContext {
   pendingToolCallIds: ReadonlySet<string>;
   liveReviews: ReadonlySet<string>;
   origin: string;
-  /** Tool calls that carry the "run is waiting for your go-ahead" card. */
   runApprovals?: ReadonlySet<string>;
 }
 
 const PERSON_TOOLS = new Set(["ask_user_confirm", "review_workflow_automation"]);
 
-/** A question card the person answers; the tool names live in model/choice. */
 export function isQuestionStep(tool: ToolPart): boolean {
   return isQuestionTool(toolNameOf(tool));
 }
@@ -100,12 +99,6 @@ interface FoldInput {
   groups: readonly TranscriptGroup[];
 }
 
-/**
- * Folds every quiet tool step between two shown elements into one step group.
- * Steps carry across assistant messages of the same turn and land right before the
- * next shown element; a turn that ends on steps keeps them after its last element.
- * Nothing is dropped: every tool appears either as a shown group or inside a fold.
- */
 export function foldTranscript(
   messages: readonly FoldInput[],
   roleOf: (tool: ToolPart) => ToolRole,
@@ -149,32 +142,18 @@ export function foldTranscript(
   return out;
 }
 
-const HANDOFF_FILLERS = [
-  "Für diesen Schritt brauche ich deine Bestätigung; ausgeführt wurde noch nichts. Nächster Schritt: In der Karte bestätigen oder ablehnen.",
-  "Hier fehlt noch eine Entscheidung von dir. Nächster Schritt: Wähle in der Karte eine Option, dann mache ich weiter.",
-  "Hier fehlen noch Angaben von dir. Nächster Schritt: Ergänze sie in der Karte, dann mache ich weiter.",
-  "Hier fehlt noch eine Antwort von dir. Nächster Schritt: Schreib sie ins Eingabefeld, dann mache ich weiter.",
-  "Die Prüfung für den automatischen Betrieb ist vorbereitet; aktiviert wurde nichts. Nächster Schritt: Prüfe die Karte und entscheide dort.",
-  "This step needs your confirmation; nothing has run yet. Next step: confirm or decline in the card.",
-  "A decision from you is still missing. Next step: pick an option in the card and I will continue.",
-  "Some details from you are still missing. Next step: fill them in the card and I will continue.",
-  "An answer from you is still missing. Next step: type it in the message box and I will continue.",
-  "The review for automatic operation is ready; nothing was activated. Next step: review the card and decide there.",
-].map(normalize);
+const HANDOFF_FILLERS = Object.values(HANDOFF_CARD_LINES)
+  .flatMap((lines) => Object.values(lines))
+  .map(normalize);
 
 function normalize(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** The engine's hand-off line that only restates the card next to it (Slack and Telegram still need it). */
 export function isHandoffFiller(text: string | null | undefined): boolean {
   return Boolean(text) && HANDOFF_FILLERS.includes(normalize(text ?? ""));
 }
 
-/**
- * Message ids whose only content is a hand-off filler while the card it points to is shown
- * in the same turn (or a question is still open in the dock).
- */
 export function hiddenHandoffFillers(
   messages: readonly {
     id: string;

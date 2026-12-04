@@ -4,30 +4,11 @@ import { resolve } from "node:path";
 import { fromTaskRun, STATUS_STATES, STATUS_WORDS } from "@ui/lib/status-vocabulary";
 import { stateTone, waitingParty } from "@/features/tasks";
 import { CATALOGS, type TranslationKey, translate } from "@/lib/i18n";
+import { RETIRED_STATUS_WORDS } from "@/lib/i18n/retired-status-words";
 import { statusLabel } from "@/lib/status-label";
 import { statusTone } from "@/lib/status-tone";
 
-/**
- * R9 – Status: one vocabulary, one status per region, rail instead of sentences.
- * These tests pin the vocabulary to the catalogs; the component tests of the rail, the run
- * detail, the chat line and the top bar pin the one-status-per-region part.
- */
-
-const DRIFT = [
-  "Wird ausgeführt",
-  "In Bearbeitung",
-  "Wartet auf Eingabe",
-  "MCP-Task",
-  "Wortlaut der Engine",
-  "Angabe oder Entscheidung nötig",
-  "Wartet auf deine Entscheidung",
-  "Wartet auf eine Freigabe",
-  "Waiting for MCP task",
-  "Wording from the engine",
-  "Awaiting your decision",
-  "Awaiting input",
-  "Input or decision needed",
-];
+const DRIFT = RETIRED_STATUS_WORDS;
 
 const ROOT = resolve(import.meta.dir, "../../../..");
 const OTHER_CATALOGS = [

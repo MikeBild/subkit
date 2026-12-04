@@ -118,14 +118,14 @@ describe("the run line above a run conversation", () => {
           steps: [
             { label: "Daten holen", state: "done" },
             { label: "Bericht", state: "active" },
-            { label: "Ergebnis bestätigen", state: "pending" },
+            { label: "Ergebnis ansehen", state: "pending" },
           ],
         },
       },
     });
     expect(html).toContain('data-slot="status-rail"');
     expect(html).toContain("Schritt 2/3 · Bericht");
-    expect(html).toContain('title="Jetzt: Erinnerungen vorbereiten · Nächste Prüfung 14:30"');
+    expect(html).toContain(`title="${LINE.facts.join(" · ")}"`);
     expect(html).not.toContain('data-slot="badge"');
     expect(count(html, 'aria-current="step"')).toBe(1);
   });

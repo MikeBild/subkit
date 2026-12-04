@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { HANDOFF_CARD_LINES } from "@shared/i18n/handoff-card-lines.ts";
 import type { ToolPart } from "@/components/ai-elements/tool";
 import {
   foldTranscript,
@@ -66,7 +67,11 @@ describe("foldTranscript", () => {
 
   test("a turn that ends on steps keeps them after its last element, before the next turn", () => {
     const folded = messages([
-      { id: "a1", role: "assistant", parts: [text("Ich prüfe das."), call("c1", "get_workflow")] },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [text("Let me check that."), call("c1", "get_workflow")],
+      },
       { id: "u2", role: "user", parts: [text("Danke")] },
     ]);
     expect(folded[0]?.map((item) => item.kind)).toEqual(["group", "steps"]);
@@ -142,8 +147,7 @@ describe("summarizeSteps", () => {
 });
 
 describe("hand-off filler", () => {
-  const confirm =
-    "Für diesen Schritt brauche ich deine Bestätigung; ausgeführt wurde noch nichts. Nächster Schritt: In der Karte bestätigen oder ablehnen.";
+  const confirm = HANDOFF_CARD_LINES.de.confirm;
 
   test("hides the line that restates a card shown in the same turn", () => {
     const hidden = hiddenHandoffFillers(
@@ -177,13 +181,8 @@ describe("hand-off filler", () => {
       join(import.meta.dir, "../../../../../engine/src/conversations/handoff-summary.ts"),
       "utf8",
     );
-    const block = engine.slice(
-      engine.indexOf("const OTHER_HANDOFFS"),
-      engine.indexOf("export function handoffSummary"),
-    );
-    const lines = [...block.matchAll(/"((?:[^"\\]|\\.)+)"/g)]
-      .map((match) => match[1] ?? "")
-      .filter((line) => line.includes(" "));
+    expect(engine).toContain("HANDOFF_CARD_LINES[p.locale][p.handoff]");
+    const lines = Object.values(HANDOFF_CARD_LINES).flatMap((byKind) => Object.values(byKind));
     expect(lines.length).toBe(10);
     for (const line of lines) expect(isHandoffFiller(line)).toBe(true);
   });

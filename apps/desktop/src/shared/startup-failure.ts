@@ -41,7 +41,6 @@ function kindFor(phase: StartupPhase, reason: string): StartupFailureKind {
   return "app";
 }
 
-// Titles shared with the local setup screen reuse its keys, so each sentence exists once.
 const COPY: Record<StartupFailureKind, { title: MessageKey; next: MessageKey }> = {
   port: { title: "workspace.err.port.title", next: "startup.port.next" },
   database: { title: "workspace.err.database.title", next: "startup.database.next" },

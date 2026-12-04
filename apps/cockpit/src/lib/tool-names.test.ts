@@ -2,11 +2,10 @@ import { expect, test } from "bun:test";
 import { CATALOGS, type TranslationKey } from "@/lib/i18n";
 import { toolLabel } from "./tool-presentation";
 
-// A variable path keeps the engine's sources out of the Cockpit type check; Bun still loads them.
-const ENGINE_TOOLS = "../../../engine/src/conversations/tools/index.ts";
+const ENGINE_TOOLS_OUTSIDE_COCKPIT_TYPECHECK = "../../../engine/src/conversations/tools/index.ts";
 
 async function chatToolNames(): Promise<string[]> {
-  const { listTools } = (await import(ENGINE_TOOLS)) as {
+  const { listTools } = (await import(ENGINE_TOOLS_OUTSIDE_COCKPIT_TYPECHECK)) as {
     listTools: () => { name: string }[];
   };
   return listTools()

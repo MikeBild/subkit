@@ -118,7 +118,6 @@ export function SideStatus({
   line: ReactNode;
   more?: ReactNode;
   loading?: boolean;
-  /** The line is a status rail: it shows the state itself, so the dot stays away (R4). */
   rail?: boolean;
   testId?: string;
 }) {

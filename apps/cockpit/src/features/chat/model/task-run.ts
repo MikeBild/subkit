@@ -241,7 +241,6 @@ export function runCheckLabel(
 export interface RunLine {
   state: { label: string; badge: string } | null;
   facts: string[];
-  /** The rail that carries state and progress; the facts move to its hover text. */
   rail?: { state: StatusState; steps: { label: string; state: StepState }[]; label: string };
 }
 
@@ -260,11 +259,6 @@ function capitalized(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-/**
- * The rail of a task run: one marker per playbook step, the state from the shared
- * vocabulary, and as label the step it stands at while it runs („Schritt 3/5 · Bericht“),
- * otherwise the state word.
- */
 export function taskRunRail(
   run: { state: string; waiting_reason?: string | null },
   playbook: ConversationPlaybook | null,
@@ -305,8 +299,6 @@ export function runLine(
     ? runCheckLabel(locale, input.run.next_check_at, input.now, input.zone)
     : null;
   const label = stateKey ? t(stateKey) : null;
-  // While the run waits for you, its current step is the open question, which the question
-  // card already shows: no second „Jetzt:“ for it.
   const now = step && waitingParty(input.run) !== "you" ? step : null;
   return {
     state: label ? { label, badge: waiting ? "pending" : runBadgeState(input.run.state) } : null,

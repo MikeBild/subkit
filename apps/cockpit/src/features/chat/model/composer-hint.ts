@@ -7,11 +7,6 @@ export interface ComposerHint {
   question?: boolean;
 }
 
-/**
- * The line above the composer. A question card in the dock already shows what is asked, so
- * the hint for an open choice stays for screen readers only; a form needs no hint. A text
- * question has no card, so the composer shows it.
- */
 export function composerHintFor(
   t: Translate,
   input: {

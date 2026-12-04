@@ -99,7 +99,7 @@ describe("reduceActivity", () => {
     ]);
     const line = activityLine(state, T0 + 20);
     expect(line.now).toEqual({ kind: "review" });
-    expect(activitySentence(de, line, names)).toBe("Prüft die Antwort");
+    expect(activitySentence(de, line, names)).toBe(de("status.phase.review"));
     expect(activitySentence(en, line, names)).toBe("Checking the answer");
   });
 

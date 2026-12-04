@@ -37,7 +37,6 @@ function ChatMessageLink({ href, children, ...props }: ComponentProps<"a">) {
 }
 type HeadingProps = ComponentProps<"h1"> & { node?: unknown };
 
-/** Headings in an answer follow the type roles: h1/h2 as a section, h3 and below as body text. */
 function headingIn(level: "h1" | "h2" | "h3" | "h4" | "h5" | "h6", role: string) {
   const Heading = ({ node: _node, className: _className, ...props }: HeadingProps) => {
     const Tag = level;

@@ -1,6 +1,5 @@
 import type { TranslationKey } from "./i18n";
 
-/** Run and conversation statuses use the shared status vocabulary (`status.v.*`). */
 const STATUS_KEYS: Partial<Record<string, TranslationKey>> = {
   active: "status.active",
   invited: "status.invited",

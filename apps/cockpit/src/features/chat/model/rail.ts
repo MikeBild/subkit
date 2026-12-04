@@ -15,12 +15,6 @@ export interface ChatRail {
   label: string;
 }
 
-/**
- * The rail of a running chat turn: context, one marker per tool step (named after its
- * Connector), the model while it thinks, then the answer. One state from the shared
- * vocabulary: preparing until the first event, a service wait while the model retries or
- * falls back, running otherwise.
- */
 export function turnRail(
   t: Translate,
   activity: TurnActivity,

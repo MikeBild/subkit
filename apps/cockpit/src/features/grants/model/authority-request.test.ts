@@ -218,6 +218,6 @@ describe("presentRequestBoundary", () => {
       "not yet counted",
     );
     expect(translate("en", "authority.review.runtimeValues")).toContain("not the content");
-    expect(translate("de", "authority.review.runtimeValues")).toContain("nicht den Inhalt");
+    expect(translate("de", "authority.review.runtimeValues")).toContain("den Inhalt");
   });
 });

@@ -181,7 +181,6 @@ export function QuestionDock({
           testId="chat-live-test-result"
           title={t("chat.liveTest.title")}
           line={
-            // While the run works, its rail shows the progress; before and after, one sentence.
             liveTestState(liveTest.status) === "running" ? (
               <RunRailLine
                 runId={liveTest.execution_id}

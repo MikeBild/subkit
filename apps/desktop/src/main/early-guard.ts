@@ -19,7 +19,6 @@ export const releaseEarlyGuard = installEarlyGuard({
       .then(async () => {
         const locale = resolveLocale("system", app.getLocale());
         const reason = error instanceof Error ? error.message : String(error);
-        // The dialog shows the human sentence; the raw reason and the log path only go to the clipboard.
         const { response } = await dialog.showMessageBox({
           type: "error",
           title: t(locale, "app.name"),

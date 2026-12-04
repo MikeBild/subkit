@@ -17,7 +17,6 @@ export function ChatActivityLine({
 }: {
   activity: TurnActivity;
   workflowNameFor: (slug: string) => string | null;
-  /** The answer bubble already shows the writing with its caret; the line then stays away. */
   answerStreaming?: boolean;
 }) {
   const { t } = useI18n();

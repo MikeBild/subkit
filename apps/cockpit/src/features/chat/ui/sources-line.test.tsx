@@ -43,5 +43,5 @@ test("inside, a web address reads as its host name", () => {
   expect(open).toContain(">api-dashboard.example.com</a>");
   expect(open).not.toContain(">https://");
   expect(open).toContain("Runbook");
-  expect(open).toContain("und 1 weitere");
+  expect(open).toContain(translate("de", "chat.sources.more", { count: 1 }));
 });

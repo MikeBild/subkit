@@ -14,10 +14,6 @@ export interface AnswerSources {
 
 const SHOWN_SOURCES = 5;
 
-/**
- * What the answer drew its facts from. Loaded skills are not listed: they are instructions for
- * how to work, not sources, and built-in ones carry English titles.
- */
 const KIND_BY_TYPE: Readonly<Record<string, AnswerSourceKind>> = {
   knowledge_chunk: "knowledge",
   knowledge_source: "knowledge",
@@ -45,7 +41,6 @@ function webAddress(value: string): URL | null {
   }
 }
 
-/** A source named by a web address shows only its host name and links to the address. */
 export function sourceDisplay(source: AnswerSource): SourceDisplay {
   const url = source.label ? webAddress(source.label) : null;
   if (url) return { text: url.hostname.replace(/^www\./, ""), href: url.href, external: true };

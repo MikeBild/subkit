@@ -1,12 +1,9 @@
+import { STATUS_WORDS, TURN_PHASE_WORDS } from "@ui/i18n/status-words";
 import type { LucideIcon } from "lucide-react";
 import { Check, Circle, Hand, Hourglass, Loader2, Square, X } from "lucide-react";
 
-/**
- * One status vocabulary for the Cockpit and the desktop windows. Every surface that shows
- * the state of a turn, a run, a task run, a plan or an integration maps its raw status
- * through one of the `from*` functions below and shows the label, tone and icon of the
- * resulting state. Raw statuses never reach a sentence.
- */
+export { STATUS_WORDS, TURN_PHASE_WORDS };
+
 export const STATUS_STATES = [
   "preparing",
   "running",
@@ -31,7 +28,6 @@ export const STATUS_TONE: Record<StatusState, StatusTone> = {
   stopped: "neutral",
 };
 
-/** How the marker of a state moves: a pulsing dot, a spinner, or still. */
 export const STATUS_MOTION: Record<StatusState, "pulse" | "spin" | "none"> = {
   preparing: "pulse",
   running: "spin",
@@ -52,57 +48,15 @@ export const STATUS_ICON: Record<StatusState, LucideIcon> = {
   stopped: Square,
 };
 
-export const STATUS_WORDS = {
-  de: {
-    preparing: "Bereitet vor",
-    running: "Läuft",
-    you: "Wartet auf dich",
-    service: "Wartet auf einen Dienst",
-    done: "Fertig",
-    failed: "Fehlgeschlagen",
-    stopped: "Gestoppt",
-  },
-  en: {
-    preparing: "Preparing",
-    running: "Running",
-    you: "Waiting for you",
-    service: "Waiting on a service",
-    done: "Done",
-    failed: "Failed",
-    stopped: "Stopped",
-  },
-} as const satisfies Record<"de" | "en", Record<StatusState, string>>;
-
-/** Phase labels of a chat turn, shown beside the rail. */
 export const TURN_PHASES = ["context", "thinking", "step", "writing", "you"] as const;
 export type TurnPhase = (typeof TURN_PHASES)[number];
 
-export const TURN_PHASE_WORDS = {
-  de: {
-    context: "Kontext laden",
-    thinking: "Modell denkt",
-    step: "Schritt {step}/{total} · {name}",
-    writing: "Schreibt",
-    you: "Wartet auf dich",
-  },
-  en: {
-    context: "Loading context",
-    thinking: "Thinking",
-    step: "Step {step}/{total} · {name}",
-    writing: "Writing",
-    you: "Waiting for you",
-  },
-} as const satisfies Record<"de" | "en", Record<TurnPhase, string>>;
-
-/** The state of one step on a step graph or a status rail. */
 export type StepState = "done" | "active" | "pending" | "waiting" | "failed";
 
-/** States in which something is still happening or still expected to happen. */
 export function isOpenState(state: StatusState): boolean {
   return state === "preparing" || state === "running" || state === "you" || state === "service";
 }
 
-/** States in which the system itself is busy; a person need not act. */
 export function isBusyState(state: StatusState): boolean {
   return state === "preparing" || state === "running" || state === "service";
 }
@@ -128,7 +82,6 @@ const EXECUTION: Readonly<Record<string, StatusState>> = {
   canceled: "stopped",
 };
 
-/** An execution status (`/v1/executions`). Unknown statuses return null. */
 export function fromExecution(status: string | null | undefined): StatusState | null {
   if (!status) return null;
   return EXECUTION[status.toLowerCase()] ?? null;
@@ -136,11 +89,6 @@ export function fromExecution(status: string | null | undefined): StatusState | 
 
 export type WaitingPartyLike = "you" | "budget" | "ai_access" | string;
 
-/**
- * A task run state. `waiting` depends on who the run waits for: a person (`you`) or a
- * service such as the AI budget or AI access. Without a known party, a waiting run waits
- * for a person. `result_ready` always waits for the person to confirm the result.
- */
 export function fromTaskRun(
   state: string | null | undefined,
   party?: WaitingPartyLike | null,
@@ -176,7 +124,6 @@ const CONVERSATION: Readonly<Record<string, StatusState>> = {
   failed: "failed",
 };
 
-/** A conversation status or chat outcome. */
 export function fromConversation(status: string | null | undefined): StatusState | null {
   if (!status) return null;
   return CONVERSATION[status.toLowerCase()] ?? null;
@@ -193,7 +140,6 @@ const INTEGRATION: Readonly<Record<string, StatusState>> = {
   blocked: "failed",
 };
 
-/** The health of an integration. */
 export function fromConnector(health: string | null | undefined): StatusState | null {
   if (!health) return null;
   return INTEGRATION[health.toLowerCase()] ?? null;
@@ -209,7 +155,6 @@ const PLAYBOOK: Readonly<Record<string, StatusState>> = {
   cancelled: "stopped",
 };
 
-/** The status of a playbook (the plan of a task run or a guided chat). */
 export function fromPlaybook(status: string | null | undefined): StatusState | null {
   if (!status) return null;
   return PLAYBOOK[status] ?? null;
@@ -228,7 +173,6 @@ export type TurnSignal =
   | "stopped"
   | "done";
 
-/** A chat turn: what the live stream last said. */
 export function fromTurn(signal: TurnSignal): StatusState {
   switch (signal) {
     case "pending":
@@ -254,10 +198,6 @@ export function fromTurn(signal: TurnSignal): StatusState {
 
 const STALE: Readonly<Record<string, StatusState>> = { stale: "stopped", abandoned: "stopped" };
 
-/**
- * Any status string from the engine, tried against every family. Used where a surface only
- * has a raw status and no family, such as a generic status badge.
- */
 export function fromAnyStatus(status: string | null | undefined): StatusState | null {
   if (!status) return null;
   const value = status.toLowerCase();

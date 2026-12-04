@@ -45,10 +45,6 @@ export function railStepWords(t: Translate): Record<StepState, string> {
   };
 }
 
-/**
- * The rail of a turn, run or task in the Cockpit. Pass the state from the shared status
- * vocabulary; the label defaults to its word („Läuft“, „Wartet auf dich“ …).
- */
 export function StatusRail({
   state,
   steps = [],
@@ -101,7 +97,6 @@ function toneOf(state: StatusState) {
   return STATUS_TONE[state];
 }
 
-/** The vocabulary icon of a state, for counts and lists where a full rail would not fit. */
 export function StatusIcon({ state, className }: { state: StatusState; className?: string }) {
   const Icon = STATUS_ICON[state];
   const motion = STATUS_MOTION[state];

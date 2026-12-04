@@ -2,15 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { CATALOGS } from "@/lib/i18n";
 
-/**
- * Calm UI rule R5, the text budget:
- * - a page intro (`.intro`, `.purpose`, `.lead`) is one sentence of at most 25 words;
- * - a hint or help text (`.help`, `.hint`, `…Help`, `…Hint`) has at most 30 words;
- * - a hint never repeats its label.
- * The allow-lists hold today's remaining offenders. They may only shrink: once a listed
- * key passes, the test asks you to drop it from the list.
- */
-
 const INTRO_KEY = /\.(intro|purpose|lead)$/;
 const HINT_KEY = /(?:\.(?:help|hint)|[a-z](?:Help|Hint))$/;
 const INTRO_MAX_WORDS = 25;
@@ -35,7 +26,6 @@ const HINT_ALLOWED = new Set([
 
 const REPEAT_ALLOWED = new Set<string>(["chat.oauth.startHelp"]);
 
-/** Catalog files other workstreams own; their keys are not held to the shrink check. */
 const SHRINK_EXEMPT_FILES = new Set([
   "chat.ts",
   "connector.ts",
@@ -88,13 +78,11 @@ const normalize = (text: string) =>
     .replace(/[^\p{L}\d]+/gu, " ")
     .trim();
 
-/** The label a hint belongs to: the key without its help suffix, or a sibling title, label or question. */
 function labelKeysFor(hintKey: string): string[] {
   const base = hintKey.replace(/(?:\.(?:help|hint)|Help|Hint)$/, "");
   return [base, `${base}.title`, `${base}.label`, `${base}.question`];
 }
 
-/** A hint repeats its label when it fits inside the label, or when a label of 3+ words reappears in it. */
 function repeatsLabel(label: string, hint: string): boolean {
   const l = normalize(label);
   const h = normalize(hint);
@@ -170,9 +158,9 @@ describe("text budget (R5)", () => {
   });
 
   test("the checks catch what they are meant to catch", () => {
-    expect(sentences("Etwa z. B. 1.000 Wörter. Und noch einer.")).toHaveLength(2);
+    expect(sentences("Etwa z. B. 1.000 Worte. Dann ein zweiter.")).toHaveLength(2);
     expect(sentences("Lesen: ca. 3 $ je 1 Mio. Tokens")).toHaveLength(1);
-    expect(words("Gilt für {name} und alle.")).toBe(5);
+    expect(words("Gilt bei {name} samt allen.")).toBe(5);
     expect(introFails({ "a.intro": "Erster Satz. Zweiter Satz.", "b.intro": "Ein Satz." })).toEqual(
       ["a.intro"],
     );
@@ -181,7 +169,7 @@ describe("text budget (R5)", () => {
         "x.title": "Erste Schritte anzeigen",
         "x.help": "Erste Schritte anzeigen",
         "y.title": "Name",
-        "y.help": "So sehen dich andere mit deinem Namen.",
+        "y.help": "So sehen dich andere mit Namen.",
         "z.label": "Neue Notizen speichern",
         "z.hint": "Aus: Neue Notizen speichern endet.",
       }),

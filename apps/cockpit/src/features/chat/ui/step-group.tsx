@@ -58,7 +58,6 @@ export function StepToggleLabel({
   );
 }
 
-/** All quiet steps between two shown elements, folded into one row. */
 export function StepGroup({
   steps,
   testId,
@@ -169,7 +168,6 @@ function StepRow({ step }: { step: StepLine }) {
   );
 }
 
-/** A made decision or an answered question, collapsed to one line in the column. */
 export function Receipt({
   text,
   detail,

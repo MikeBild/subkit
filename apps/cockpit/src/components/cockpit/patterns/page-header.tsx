@@ -11,7 +11,6 @@ import { ContextHelp } from "./context-help";
 import { listReturnHref, readListReturn } from "./list-return";
 import { useReportPageTitle } from "./side-details";
 
-/* The title role (Calm UI R2): 24/32 semibold. Every page title uses it, list or record. */
 export const PAGE_TITLE =
   "min-w-0 max-w-full text-2xl font-semibold leading-8 tracking-tight [overflow-wrap:anywhere]";
 
@@ -155,9 +154,6 @@ export function TopPageTitle({ title }: { title: string }) {
   return <h1 className="sr-only">{title}</h1>;
 }
 
-/* The header of a top-level list page. Same title as a record's PageHeader (Calm UI R3): the
-   visible h1 with its help "?" beside it, the actions on the right, and the count line directly
-   under the title row, above the page's search and filters. */
 export function TopPageHeader({
   title,
   summary,
@@ -204,8 +200,6 @@ export function TopPageHeader({
             </ContextHelp>
           ) : null}
         </div>
-        {/* Reading order: title, count line, actions. On a wide header the actions are placed
-            back into the title row, so the count line still sits directly under the title. */}
         {summary ? (
           <div className="flex min-w-0 items-center gap-2 @xl:col-span-2" data-slot="page-summary">
             {summary}

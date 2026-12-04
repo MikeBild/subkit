@@ -127,7 +127,6 @@ isolated("Chat › the activity line follows the steps of a running turn", async
 
   turn.push("text_delta", { type: "text_delta", text: "Three open issues." });
   await app.settle();
-  // The streaming answer shows the writing with its caret; the activity line steps aside.
   expect(line()).toBeNull();
   expect(app.find("chat-answer")).not.toBeNull();
 });

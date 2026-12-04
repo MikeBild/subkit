@@ -59,7 +59,7 @@ function ItemRow({ item }: { item: ShellActivityItem }) {
       >
         <span className="min-w-0 truncate text-sm">
           <span className="text-muted-foreground">{t(`shellActivity.kind.${item.kind}`)}</span>{" "}
-          {`„${name}“`}
+          {t("shellActivity.quoted", { name })}
         </span>
         <StatusRail state={item.state} size="xs" live={false} />
       </a>

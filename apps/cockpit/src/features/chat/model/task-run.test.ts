@@ -24,6 +24,10 @@ const en = (key: TranslationKey, values?: Record<string, string | number>) =>
 
 const TASK = "018f4b4a-6d33-7b3a-9c2d-aaaaaaaaaaaa";
 const RUN = "018f4b4a-6d33-7b3a-9c2d-bbbbbbbbbbbb";
+const capitalizedDe = (key: TranslationKey) => {
+  const word = de(key);
+  return word.charAt(0).toUpperCase() + word.slice(1);
+};
 const GOAL = "Offene Rechnungen nachfassen, bis sie bezahlt sind.";
 const STATES = ["running", "waiting", "sleeping", "result_ready", "completed", "aborted", "failed"];
 
@@ -311,9 +315,9 @@ describe("the line above the conversation", () => {
         de,
       ),
     ).toMatchObject({
-      state: { label: "schläft", badge: "sleeping" },
+      state: { label: de("chat.taskRun.state.sleeping"), badge: "sleeping" },
       facts: ["Jetzt: Erinnerungen vorbereiten", "Nächste Prüfung 14:30"],
-      rail: { state: "service", label: "Schläft" },
+      rail: { state: "service", label: capitalizedDe("chat.taskRun.state.sleeping") },
     });
     expect(
       runLine(
@@ -334,13 +338,13 @@ describe("the line above the conversation", () => {
         label: "Step 1/2 · Erinnerungen vorbereiten",
         steps: [
           { label: "Erinnerungen vorbereiten", state: "active" },
-          { label: "Offene Rechnungen nachfassen, bis sie bezahlt sind.", state: "failed" },
+          { label: GOAL, state: "failed" },
         ],
       },
     });
   });
 
-  test("a run waiting for you says so once: no second „Jetzt“ for the open question", () => {
+  test("a run waiting for you says so once: no second “Now” line for the open question", () => {
     const waiting = runLine(
       {
         run: { state: "waiting", waiting_reason: "question", next_check_at: null },

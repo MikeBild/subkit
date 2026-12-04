@@ -1,3 +1,4 @@
+import { logger } from "../../logging/index.ts";
 import type { TurnEvent, TurnPreparingStage } from "../types.ts";
 
 const PREPARING_LABELS: Record<TurnPreparingStage, string> = {
@@ -10,11 +11,6 @@ export function preparingEvent(stage: TurnPreparingStage): TurnEvent {
   return { type: "activity", phase: "preparing", stage, label: PREPARING_LABELS[stage] };
 }
 
-/**
- * Tells a live client what the turn does before the model answers. Before `openTurn` there is
- * no event sink yet, so the event goes straight to `onEvent`; a failing listener never fails
- * the turn.
- */
 export function emitPreparing(
   onEvent: ((ev: TurnEvent) => void) | undefined,
   stage: TurnPreparingStage,
@@ -22,5 +18,12 @@ export function emitPreparing(
   if (!onEvent) return;
   try {
     onEvent(preparingEvent(stage));
-  } catch {}
+  } catch (err) {
+    logger.warn({
+      module: "conversations",
+      action: "preparing_event.listener_threw",
+      stage,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }

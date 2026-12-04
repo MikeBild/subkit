@@ -6,7 +6,6 @@ import { useI18n } from "@/lib/i18n-context";
 import { type AnswerSources, sourceDisplay } from "../model/citations";
 import { CHAT_QUIET_ROW } from "./rhythm";
 
-/** The answer's sources, folded into one quiet toggle under the answer. */
 export function SourcesLine({
   sources,
   testId,

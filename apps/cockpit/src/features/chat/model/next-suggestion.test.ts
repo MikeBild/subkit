@@ -33,5 +33,5 @@ test("a suggestion carrying an identifier never becomes a chip", () => {
       suggestion: "approve job run in 3bb3420d-af6a-4953-b221-924e5805691d",
     }),
   ).toBe(false);
-  expect(showsSuggestion({ ...base, suggestion: "Freigabe prüfen" })).toBe(true);
+  expect(showsSuggestion({ ...base, suggestion: "Freigabe ansehen" })).toBe(true);
 });

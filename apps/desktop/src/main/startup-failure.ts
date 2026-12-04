@@ -36,7 +36,6 @@ export async function showStartupFailure(
       type: "error",
       title: t(locale, "app.name"),
       message: t(locale, failure.title),
-      // The raw reason and the log path stay in the copied diagnostics and behind "open logs".
       detail: t(locale, failure.next),
       buttons: [t(locale, "report.copy"), t(locale, "startup.openLogs"), t(locale, "tray.quit")],
       defaultId: 0,

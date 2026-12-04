@@ -29,7 +29,6 @@ export function stepSentence(t: Translate, step: ActivityStep, names: ActivityNa
   return backgroundLabel(t, step.tool, true);
 }
 
-/** The short name of a step for the rail: the Connector or workflow it works in. */
 export function stepName(t: Translate, step: ActivityStep, names: ActivityNames): string {
   const label = toolLabel(step.tool);
   if (label.kind === "workflow") return names.workflowName(label.slug) ?? label.slug;
@@ -37,10 +36,6 @@ export function stepName(t: Translate, step: ActivityStep, names: ActivityNames)
   return connector ?? backgroundLabel(t, step.tool, true);
 }
 
-/**
- * The rail label of a running turn, in the phase words of the shared vocabulary:
- * „Kontext laden“ → „Modell denkt“ → „Schritt 3 · GitHub“ → „Schreibt“.
- */
 export function activitySentence(
   t: Translate,
   line: ActivityLine,

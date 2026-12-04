@@ -126,7 +126,6 @@ export function playbookSummaryVisible(contextOpen: boolean): boolean {
   return !contextOpen;
 }
 
-/** An owner worth naming to the person: not empty and not SubKit itself. */
 export function personOwner(owner: string | null | undefined): boolean {
   const name = owner?.trim().toLowerCase() ?? "";
   return name.length > 0 && name !== "subkit" && name !== "assistant";
@@ -145,10 +144,6 @@ const CURRENT_STEP_ORDER: readonly PlaybookStep["status"][] = [
   "open",
 ];
 
-/**
- * One quiet status line for the playbook in the transcript. It asks the person only when an
- * open question actually waits for them (an action target); the owner is never shown.
- */
 export function playbookLine(playbook: ConversationPlaybook, target: string | null): PlaybookLine {
   const action = playbook.next_action;
   if (action && target)

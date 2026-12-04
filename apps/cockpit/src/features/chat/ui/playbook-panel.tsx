@@ -91,7 +91,6 @@ function Evidence({ evidence }: { evidence: PlaybookEvidence }) {
   );
 }
 
-/** The playbook as one quiet status line in the transcript column; details live in the side panel. */
 export function ChatPlaybookLine({
   playbook,
   onShowDetails,

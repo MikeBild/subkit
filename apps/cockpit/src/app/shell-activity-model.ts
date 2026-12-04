@@ -8,10 +8,8 @@ import {
 import { runHref, taskHref } from "@/app/links";
 import { waitingParty } from "@/features/tasks";
 
-/** The statuses of a run that is still under way, as the top bar asks for them. */
 export const ACTIVE_RUN_STATUSES = "queued,running,waiting_for_device,waiting_for_mcp_task";
 
-/** The most entries the top-bar popover lists. */
 export const SHELL_ACTIVITY_LIMIT = 5;
 
 export interface ActiveRunLike {
@@ -85,11 +83,6 @@ const ORDER: Record<StatusState, number> = {
   stopped: 6,
 };
 
-/**
- * What the top bar shows: how many things run, how many wait for you, and up to five
- * entries, those waiting for you first. The waiting count is the sidebar's attention
- * number when it is known, so both places show the same figure.
- */
 export function shellActivity(input: {
   runs: readonly ActiveRunLike[];
   tasks: readonly ActiveTaskLike[];

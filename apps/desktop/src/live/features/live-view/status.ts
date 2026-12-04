@@ -8,7 +8,6 @@ import {
 import type { StepState } from "@ui/organisms/step-graph";
 import type { LiveStatus, StepStatus } from "../../../shared/local/live-view-model.ts";
 
-/** The live window speaks the shared status vocabulary: one state per session and step. */
 const SESSION: Record<LiveStatus, StatusState> = {
   idle: "stopped",
   running: "running",
@@ -42,10 +41,6 @@ const RAIL: Record<StepStatus, StepState> = {
   notRun: "pending",
 };
 
-/**
- * Pill has no accent tone: waiting for a person shows as info and carries the hand icon
- * of the vocabulary instead.
- */
 const PILL: Record<StatusTone, Tone> = {
   info: "info",
   accent: "info",

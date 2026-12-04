@@ -2,7 +2,6 @@ import { StatusRail, statusStateWord } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { useRunRail } from "../hooks/use-run-rail";
 
-/** A small live rail of one workflow run, for places outside the run detail such as the chat. */
 export function RunRailLine({
   runId,
   status,

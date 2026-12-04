@@ -8,12 +8,6 @@ import { cn } from "@ui/lib/utils";
 import { Hand, X } from "lucide-react";
 import type { ReactNode } from "react";
 
-/**
- * A compact progress rail (inline: it fits inside a sentence, a strip or a list row): one marker per step, joined by a line, with the state label
- * beside it. It replaces status sentences: the rail shows where a turn, run or task stands,
- * the label names the state in the shared vocabulary. Markers carry no meaning by color
- * alone: every step also has a hidden text, and the current one carries `aria-current`.
- */
 export interface RailStep {
   label: string;
   state: StepState;
@@ -21,7 +15,6 @@ export interface RailStep {
 
 export type StatusRailSize = "xs" | "sm";
 
-/** The most steps a rail shows; longer runs show the window around the current step. */
 export const RAIL_MAX_STEPS = 7;
 
 export function railWindow<T extends { state: StepState }>(
@@ -113,19 +106,13 @@ export function StatusRail({
   className,
 }: {
   steps: readonly RailStep[];
-  /** The overall state from the shared vocabulary; it picks the motion of the label icon. */
   state: StatusState;
-  /** The visible label beside the rail, such as „Schritt 3/5 · GitHub“. */
   label: ReactNode;
-  /** Screen-reader words for each step state, such as „erledigt“ or „aktuell“. */
   stepWords: Record<StepState, string>;
-  /** Accessible name of the step list, such as „Fortschritt“. */
   railLabel: string;
   size?: StatusRailSize;
-  /** Extra detail on hover, such as durations. */
   title?: string;
   aside?: ReactNode;
-  /** Announces label changes politely; switch off where a parent region already does. */
   live?: boolean;
   testId?: string;
   className?: string;

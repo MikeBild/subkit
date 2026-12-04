@@ -208,7 +208,7 @@ describe("suggestNextMessage — model fallback", () => {
 
 describe("suggestNextMessage — language", () => {
   const germanHistory = [
-    { role: "user" as const, text: "Prüfe bitte den Job und führe ihn aus" },
+    { role: "user" as const, text: "Ich starte das mit der Vorlage, das ist dringend" },
     {
       role: "assistant" as const,
       text: "Der Job ist bereit. Want me to run the job now? Ich warte.",
@@ -219,7 +219,7 @@ describe("suggestNextMessage — language", () => {
     const systems: string[] = [];
     const invoker: SuggestNextModelInvoker = async (call) => {
       systems.push(call.system);
-      return { text: "Führ den Job jetzt aus" };
+      return { text: "Starte den Job jetzt" };
     };
     const result = await suggestNextMessage({
       tenant_id: "t",
@@ -229,7 +229,7 @@ describe("suggestNextMessage — language", () => {
       locale: "de",
       model_invoker: invoker,
     });
-    expect(result.suggestion).toBe("Führ den Job jetzt aus");
+    expect(result.suggestion).toBe("Starte den Job jetzt");
     expect(systems[0]).toContain("write the suggestion in German");
   });
 
@@ -237,7 +237,7 @@ describe("suggestNextMessage — language", () => {
     const systems: string[] = [];
     const invoker: SuggestNextModelInvoker = async (call) => {
       systems.push(call.system);
-      return { text: "Führ den Job jetzt aus" };
+      return { text: "Starte den Job jetzt" };
     };
     await suggestNextMessage({
       tenant_id: "t",

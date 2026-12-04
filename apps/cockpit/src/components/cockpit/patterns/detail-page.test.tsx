@@ -7,7 +7,7 @@ const page = (
   <DetailPage
     testId="p"
     back={{ to: "/workflows", label: "Workflows" }}
-    title="Tägliches Briefing"
+    title="Daily briefing"
     technical={<span data-x="fact">route_release</span>}
   >
     <p>Inhalt</p>

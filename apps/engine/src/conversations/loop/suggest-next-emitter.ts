@@ -1,3 +1,4 @@
+import { CAPABILITY_GAP_SUGGESTION_COPY } from "@shared/i18n/conversation-prompts.ts";
 import { and, desc, eq } from "drizzle-orm";
 import { getConfig } from "../../config/loader.ts";
 import type { Db } from "../../db/client.ts";
@@ -45,18 +46,11 @@ function suggestionForCapability(slug: string, locale: "de" | "en"): string {
     .replace(/^[a-z_]+\./, "")
     .replace(/[._]/g, " ")
     .trim();
-  const de = locale === "de";
-  if (slug.startsWith("connector."))
-    return de
-      ? `Richte einen Connector für ${tail || "diesen Dienst"} ein`
-      : `Set up a connector for ${tail || "this service"}`;
-  if (slug.startsWith("vendor_recipe."))
-    return de
-      ? `Ergänze ein geprüftes Rezept für ${tail || "diesen Client"}`
-      : `Add a verified recipe for ${tail || "this client"}`;
-  if (slug.startsWith("workflow"))
-    return de ? "Bau dafür einen Workflow" : "Build a workflow for that";
-  return de ? `Ergänze Unterstützung für ${tail || slug}` : `Add support for ${tail || slug}`;
+  const copy = CAPABILITY_GAP_SUGGESTION_COPY[locale];
+  if (slug.startsWith("connector.")) return copy.connector(tail || null);
+  if (slug.startsWith("vendor_recipe.")) return copy.vendorRecipe(tail || null);
+  if (slug.startsWith("workflow")) return copy.workflow;
+  return copy.support(tail || slug);
 }
 
 function capabilityGapSuggestion(

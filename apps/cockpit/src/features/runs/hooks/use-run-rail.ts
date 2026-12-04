@@ -4,10 +4,6 @@ import { useLiveQueryOptions } from "@/app/live-events";
 import { type RunRail, runRail } from "../model/run-rail";
 import { isExecutionRecord } from "../model/runs-model";
 
-/**
- * The rail of one workflow run, live: it shares the run and step queries of the run detail
- * (["run", id], ["run-steps", id]), so both refresh from the same live events.
- */
 export function useRunRail(
   runId: string,
   fallbackStatus: string,

@@ -34,8 +34,8 @@ const refused = (callId: string, capability = "tool.task_run_approval") =>
   tool(
     callId,
     "cannot_help",
-    { reason: "Kann ich nicht.", missing_capability: capability },
-    { abstained: true, reason: "Kann ich nicht.", missing_capability: capability },
+    { reason: "I cannot do that.", missing_capability: capability },
+    { abstained: true, reason: "I cannot do that.", missing_capability: capability },
   );
 
 describe("runRefOf", () => {

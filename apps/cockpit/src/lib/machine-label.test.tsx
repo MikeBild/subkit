@@ -23,7 +23,7 @@ function render(locale: Locale): string {
 }
 
 describe("the engine's wording", () => {
-  test("the raw words stay folded under „Technische Angaben“, marked as English", () => {
+  test("the raw words stay folded under the technical details, marked as English", () => {
     const html = render("de");
     expect(html).toContain("<details");
     expect(html).not.toContain("<details open");

@@ -23,10 +23,10 @@ function render(name: string | null, locale: Locale = "de"): string {
 describe("the run is waiting for your go-ahead", () => {
   test("names the task and links to its page in both languages", () => {
     const de = render("Rechnungen nachfassen");
-    expect(de).toContain("Der Run wartet auf dein Okay");
+    expect(de).toContain(translate("de", "chat.runApproval.title"));
     expect(de).toContain("Aufgabe: Rechnungen nachfassen");
     expect(de).toContain('href="/cockpit/tasks/t1"');
-    expect(de).toContain("Entscheidung öffnen");
+    expect(de).toContain(translate("de", "chat.runApproval.open"));
     const en = render("Chase invoices", "en");
     expect(en).toContain("The run is waiting for your go-ahead");
     expect(en).toContain("Open decision");

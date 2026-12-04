@@ -523,7 +523,6 @@ export type TurnEvent =
       parent_message_id?: string;
     };
 
-/** What a turn is doing before the model sees it: context, skills, then the model call. */
 export type TurnPreparingStage = "context" | "skills" | "model";
 
 export interface ConversationResumeSummary {

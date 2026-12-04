@@ -19,7 +19,6 @@ function uuid(value: unknown): string | null {
   return typeof value === "string" && UUID.test(value) ? value : null;
 }
 
-/** The task run a `run_task` or `get_task_run` call started or read, if its result names one. */
 export function runRefOf(tool: ToolPart): RunRef | null {
   if (!RUN_TOOLS.has(toolNameOf(tool)) || tool.state !== "output-available") return null;
   const outer = record(tool.output);
@@ -34,7 +33,6 @@ export function isCannotHelp(tool: ToolPart): boolean {
   return toolNameOf(tool) === "cannot_help";
 }
 
-/** A `cannot_help` call the engine accepted: the person sees one plain sentence instead of a step. */
 export function abstained(tool: ToolPart): boolean {
   if (!isCannotHelp(tool) || tool.state !== "output-available") return false;
   if (toolPartVerdict(tool).outcome === "error") return false;
@@ -43,7 +41,6 @@ export function abstained(tool: ToolPart): boolean {
   return outer?.ok !== false && output?.error_code === undefined;
 }
 
-/** A `cannot_help` call whose missing capability is the go-ahead for a waiting task run. */
 export function asksRunApproval(tool: ToolPart): boolean {
   if (!isCannotHelp(tool)) return false;
   const input = record(tool.input);
@@ -55,11 +52,6 @@ export function asksRunApproval(tool: ToolPart): boolean {
   return /approv/i.test(capability) && /task|run/i.test(capability);
 }
 
-/**
- * Where the "run is waiting for your go-ahead" card belongs: one place per run, the latest
- * `run_task` that started it or the latest `cannot_help` about approving it, whichever comes last.
- * Tools are given in transcript order. The card itself still checks the run's live state.
- */
 export function runApprovalAnchors(tools: readonly ToolPart[]): Map<string, RunRef> {
   const byRun = new Map<string, string>();
   const refs = new Map<string, RunRef>();

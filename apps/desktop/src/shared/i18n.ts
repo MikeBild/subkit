@@ -1353,3 +1353,7 @@ export function clockLabel(locale: Locale, at: Date): string {
     hour12: locale !== "de",
   }).format(at);
 }
+
+export const RETIRED_GERMAN_WORDINGS = ["Geändert wurde nichts"] as const;
+
+export const SHORTENED_GERMAN_IMPERATIVE = /\b(?:[Kk]opier|Prüf|Installier|Beschreib|Nenn) /;

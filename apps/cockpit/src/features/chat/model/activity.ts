@@ -17,10 +17,6 @@ export interface ActivityRetry {
 
 export type PreparingStage = "context" | "skills" | "model";
 
-/**
- * A plain-word note from the engine's activity label: a switch to the fallback model, or
- * the check of a finished answer that opens a follow-up question.
- */
 export type ActivityNote = "fallback" | "review";
 
 export interface TurnActivity {
@@ -28,7 +24,6 @@ export interface TurnActivity {
   writing: boolean;
   retry: ActivityRetry | null;
   since: number;
-  /** Set from the send until the first model, tool or text event of the turn. */
   preparing: PreparingStage | null;
   note: ActivityNote | null;
 }
@@ -43,7 +38,6 @@ export type ActivityNow =
 export interface ActivityLine {
   now: ActivityNow;
   retry: ActivityRetry | null;
-  /** The model failed and the turn continues on the fallback model. */
   fallback: boolean;
   idleMinutes: number | null;
 }
@@ -72,7 +66,6 @@ function preparingStage(value: unknown): PreparingStage {
     : "context";
 }
 
-/** The engine names a model fallback in its label; nothing else switches models mid-turn. */
 const FALLBACK_LABEL = /fallback/i;
 
 function text(value: unknown): string | null {
@@ -166,7 +159,6 @@ function onActivity(state: TurnActivity, event: TurnEventLike, now: number): Tur
   if (event.phase === "composing") {
     const retry = retryOf(event.retry, "model");
     const label = text(event.label);
-    // A heartbeat keeps a running fallback; only text or a tool call ends it.
     const note: ActivityNote | null = retry
       ? label && FALLBACK_LABEL.test(label)
         ? "fallback"
@@ -180,7 +172,6 @@ function onActivity(state: TurnActivity, event: TurnEventLike, now: number): Tur
   if (event.phase === "idle") {
     const last = record(event.last_completed);
     const tool = text(last?.tool_name);
-    // Without a finished tool, the idle frame announces the check of the finished answer.
     if (!tool) return { ...state, preparing: null, note: "review", since: now };
     const index = openIndex(state.steps, (step) => step.tool === tool);
     if (index < 0) return state;

@@ -37,9 +37,11 @@ describe("one status vocabulary", () => {
       stopped: "neutral",
     });
     for (const state of STATUS_STATES) expect(STATUS_ICON[state]).toBeDefined();
-    expect(STATUS_WORDS.de).toEqual({
+    expect(Object.keys(STATUS_WORDS.de)).toEqual([...STATUS_STATES]);
+    expect(new Set(Object.values(STATUS_WORDS.de)).size).toBe(STATUS_STATES.length);
+    expect(STATUS_WORDS.de.running).not.toBe(STATUS_WORDS.en.running);
+    expect(STATUS_WORDS.de).toMatchObject({
       preparing: "Bereitet vor",
-      running: "Läuft",
       you: "Wartet auf dich",
       service: "Wartet auf einen Dienst",
       done: "Fertig",

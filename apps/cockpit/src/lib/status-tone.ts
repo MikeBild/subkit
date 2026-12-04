@@ -63,10 +63,6 @@ const VOCABULARY_EXTRA: Partial<Record<string, StatusState>> = {
   stale: "stopped",
 };
 
-/**
- * Run, task-run and Connector statuses take their tone from the shared status vocabulary;
- * every other status (people, drafts, files, reviews) keeps its own tone.
- */
 export function statusTone(state: string): BadgeTone {
   const value = state.toLowerCase();
   const vocabulary = fromExecution(value) ?? fromConnector(value) ?? VOCABULARY_EXTRA[value];

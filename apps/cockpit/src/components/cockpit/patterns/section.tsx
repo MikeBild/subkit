@@ -6,8 +6,6 @@ import { useId } from "react";
 
 export const SECTION_LABEL = "text-xs font-medium text-muted-foreground";
 
-/* The section role (Calm UI R2): 16/24 semibold in the foreground colour. Every section heading
-   uses it; a caller adds layout (margins, flex) and never restyles size or weight. */
 export const SECTION_HEADING = "text-base font-semibold text-foreground";
 
 export function SectionHeading({

@@ -105,9 +105,10 @@ describe("top-bar activity view", () => {
     expect(html).toContain('data-testid="shell-activity-item-task-t1"');
     expect(html).toContain('data-testid="shell-activity-item-workflow-r1"');
     expect(html).toContain("Aufgabe");
-    expect(html).toContain("„Wochenbericht“");
-    expect(html).toContain("„Sync“");
-    expect(html).toContain("„Ohne Namen“");
+    const quoted = (name: string) => translate("de", "shellActivity.quoted", { name });
+    expect(html).toContain(quoted("Wochenbericht"));
+    expect(html).toContain(quoted("Sync"));
+    expect(html).toContain(quoted(translate("de", "shellActivity.unnamed")));
     expect(html).toContain("Wartet auf dich");
     expect(html).toContain("Bereitet vor");
     expect(html).toContain('data-size="xs"');
