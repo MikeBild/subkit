@@ -38,6 +38,7 @@ export class LocalOAuthScope {
 
   forTarget(target: Parameters<typeof fetch>[0]): LocalMcpScope | undefined {
     const url = new URL(target instanceof Request ? target.url : target);
+    if (this.resource && localTargetMatchesScope(url, this.resource)) return this.resource;
     return this.issuer && localTargetMatchesScope(url, this.issuer) ? this.issuer : this.resource;
   }
 
