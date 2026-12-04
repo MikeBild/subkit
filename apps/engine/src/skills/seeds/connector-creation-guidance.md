@@ -35,7 +35,7 @@ save_workflow  ◄──  author_workflow  ◄──  test_connector  ◄──�
 |---|---|---|
 | 1. find_connector | `find_connector` (also implicit in `start_connector_from_description` when `base_url` is given) | none — short-circuits with `reused_existing` when a saved connector matches |
 | 2. create_connector_draft | `start_connector_from_description` / `start_connector_from_template` / `import_connector_from_spec` | `connector_inspected`, then `connector_validated` |
-| 3. authenticate_connector | • `auth_type=bearer/header/query/basic/aws_sigv4`: `ask_user_form(type=password,sensitive=true)` — credential lands on the draft only, persistence happens at probe time<br>• `auth_type=oauth2`: `ask_user_form` carries `commit_intent: save_connector` so the harness saves the draft on submit, then `authenticate_oauth` runs against the persisted row | `connector_authenticated` |
+| 3. authenticate_connector | • `auth_type=bearer/header/query/basic/aws_sigv4`: `ask_user_form(type=password,sensitive=true)` — credential lands on the draft only, persistence happens at probe time<br>• HTTP `auth_type=oauth2`: `ask_user_form` carries `commit_intent: save_connector` so the harness saves the draft on submit, then `authenticate_oauth` runs against the persisted row | `connector_authenticated` |
 | 4. test_connector | `probe_connector_draft` | `connector_probed` AND (on green probe) `connector_persisted` — the probe tool calls `saveConnectorAtomic` inline; no separate save call |
 | 5. author_workflow | `author_workflow` (one call generates + evaluates the complete draft — the grounded pipeline builder). `edit_workflow_patch` is THE editor for targeted findings (path fix, repaired expression, limit change) afterwards | `workflow_inspected` → `workflow_validated` → `workflow_previewed` |
 | 6. save_workflow | `dry_run_workflow` (holds writes; auto-commits on a clean preview with a passing judge verdict) | `workflow_previewed` AND (on green, judged preview) `workflow_persisted` |
@@ -126,7 +126,7 @@ For bearer / header / query / basic / aws_sigv4 (the common case):
 5. call_connector({ connector_id, method, path })      # iterate / paginate / sample
 ```
 
-For OAuth2 (one extra phase before the probe):
+For HTTP OAuth2 (one extra phase before the probe):
 
 ```
 3. ask_user_form({ commit_intent: "save_connector",
@@ -139,11 +139,12 @@ For OAuth2 (one extra phase before the probe):
 6. call_connector(…)
 ```
 
-**There is no separate `save_connector_draft` call on either happy path.** A
+**HTTP connectors need no separate `save_connector_draft` call on either happy path.** A
 green probe completes the persistence transaction inline (audit reason
 `auto_persist_on_green_probe`); for OAuth2 the form-submit completes it
 (audit reason `auto_persist_on_confirmation`). `save_connector_draft` is
-diagnostic re-issue only — covered in its own section below.
+also the required save step for MCP interactive OAuth, and otherwise a
+diagnostic re-issue — covered in its own section below.
 
 ## discover_connector_endpoints — read this before probing
 
@@ -432,9 +433,12 @@ saves the connector like any other draft. `POST /v1/connectors` and
 **Interactive OAuth (`auth_type: "oauth2"`, `config.mcp.auth.kind: "oauth2"`).**
 The server signs the person in through its own authorization server, so there
 is no credential before the browser sign-in. Do not ask for one and do not
-treat the 401 of a probe as a blocker: save the draft, and it is persisted in
-the state `needs_sign_in` (the save result carries `sign_in`). Then call
-`request_connector_reauth` for the one-time sign-in link.
+treat the 401 of a probe as a blocker: after inspection and validation, call
+`save_connector_draft` with the usual approval. This tool remains available
+in connector draft stages. The connector is persisted in
+the state `needs_sign_in` (the save result carries `sign_in`). Hand the person
+the `sign_in.start` link, or call `request_connector_reauth` for a one-time
+sign-in link. Never call `authenticate_oauth` for an MCP connector.
 
 - Dynamic client registration needs nothing from the person: the sign-in
   registers the client once (as a public PKCE client when the server allows

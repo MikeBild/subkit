@@ -274,6 +274,7 @@ export function computeBlockedBy(
     }
     const authPending =
       connector !== null &&
+      !(connector.driver === "mcp" && connector.auth_type === "oauth2") &&
       connector.auth_type !== "none" &&
       checkpointStatus(state, "connector_authenticated") !== "fresh";
     if (authPending && connector) {
