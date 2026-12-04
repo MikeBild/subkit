@@ -35,7 +35,10 @@ export function mcpRequestStepFixtures(state: {
     inFlight: 0,
     peakInFlight: 0,
     rendezvous: 0,
+    readRendezvous: 0,
   };
+
+  let readBarrier = Promise.withResolvers<void>();
 
   function resetRemote(): void {
     remote.toolCalls = [];
@@ -55,11 +58,14 @@ export function mcpRequestStepFixtures(state: {
     remote.inFlight = 0;
     remote.peakInFlight = 0;
     remote.rendezvous = 0;
+    remote.readRendezvous = 0;
+    readBarrier = Promise.withResolvers<void>();
   }
 
   async function enterCall(signal: AbortSignal | undefined): Promise<void> {
     remote.inFlight += 1;
     remote.peakInFlight = Math.max(remote.peakInFlight, remote.inFlight);
+    // Writes must finish one at a time, so their overlap probe remains bounded.
     if (remote.rendezvous > 1) {
       try {
         await waitFor(() => remote.inFlight >= remote.rendezvous, {
@@ -130,6 +136,11 @@ export function mcpRequestStepFixtures(state: {
       remote.resourceReads.push(params.uri);
       try {
         await enterCall(options?.signal);
+        if (remote.readRendezvous > 1) {
+          // Hold every read until all arrivals; the test timeout detects serialized reads.
+          if (remote.inFlight >= remote.readRendezvous) readBarrier.resolve();
+          await readBarrier.promise;
+        }
         return { contents: [{ uri: params.uri, text: "resource body" }] };
       } finally {
         remote.inFlight -= 1;
