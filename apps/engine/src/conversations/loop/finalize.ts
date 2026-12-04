@@ -30,6 +30,7 @@ async function suggestionFrameFor(env: TurnEnv, outcome: TurnOutcome): Promise<T
       ? { client_suppress: p.next_suggestion_suppress }
       : {}),
     ...(budgetGuard ? { budget_guard: budgetGuard } : {}),
+    ...(p.locale ? { locale: p.locale } : {}),
   });
 }
 

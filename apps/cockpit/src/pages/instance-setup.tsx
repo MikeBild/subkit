@@ -75,7 +75,7 @@ export function InstanceSetupPage() {
       {locale.toUpperCase()}&nbsp;&nbsp;{t("settings.tab.system")}
     </span>
   );
-  const setupBrandIcon = <span className="text-[15px] leading-none">⌁</span>;
+  const setupBrandIcon = <span className="text-base leading-none">⌁</span>;
 
   useEffect(() => {
     if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
@@ -192,7 +192,7 @@ export function InstanceSetupPage() {
       >
         {step === 0 ? (
           <section className="grid gap-5" aria-labelledby={`${id}-workspace`}>
-            <SectionHeading id={`${id}-workspace`} className="text-sm leading-4 font-medium">
+            <SectionHeading id={`${id}-workspace`}>
               {t("instanceSetup.step.workspace")}
             </SectionHeading>
             <Field
@@ -213,9 +213,7 @@ export function InstanceSetupPage() {
               {checked && !tenantName.trim() ? (
                 <FieldError>{t("instanceSetup.workspace.nameError")}</FieldError>
               ) : (
-                <FieldDescription className="text-[13px] leading-[18px]">
-                  {t("instanceSetup.workspace.nameHelp")}
-                </FieldDescription>
+                <FieldDescription>{t("instanceSetup.workspace.nameHelp")}</FieldDescription>
               )}
             </Field>
             <Field
@@ -238,16 +236,14 @@ export function InstanceSetupPage() {
               {checked && !/^\S+@\S+\.\S+$/.test(adminEmail.trim()) ? (
                 <FieldError>{t("instanceSetup.workspace.emailError")}</FieldError>
               ) : (
-                <FieldDescription className="text-[13px] leading-[18px]">
-                  {t("instanceSetup.workspace.emailHelp")}
-                </FieldDescription>
+                <FieldDescription>{t("instanceSetup.workspace.emailHelp")}</FieldDescription>
               )}
             </Field>
           </section>
         ) : null}
         {step === 1 ? (
           <section className="grid gap-5" aria-labelledby={`${id}-password`}>
-            <SectionHeading id={`${id}-password`} className="text-sm leading-4 font-medium">
+            <SectionHeading id={`${id}-password`}>
               {t("instanceSetup.password.title")}
             </SectionHeading>
             <p className="text-sm text-muted-foreground">{t("instanceSetup.password.intro")}</p>
@@ -266,9 +262,7 @@ export function InstanceSetupPage() {
                 aria-invalid={passwordInvalid ? true : undefined}
                 data-testid="instance-setup-password"
               />
-              <FieldDescription className="text-[13px] leading-[18px]">
-                {t("instanceSetup.password.help")}
-              </FieldDescription>
+              <FieldDescription>{t("instanceSetup.password.help")}</FieldDescription>
             </Field>
             <Field className="gap-1.5" data-invalid={passwordInvalid ? true : undefined}>
               <FieldLabel htmlFor={`${id}-confirmation`}>

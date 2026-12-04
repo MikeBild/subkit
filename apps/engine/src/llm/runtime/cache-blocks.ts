@@ -136,6 +136,10 @@ export function promptCacheKeyFor(tenantId: string, conversationId: string): str
   return `subkit-conv-${createHash("sha256").update(`${tenantId}:${conversationId}`).digest("hex").slice(0, 32)}`;
 }
 
+export function promptCacheKeyForFlow(tenantId: string, flow: LlmFlow): string {
+  return `subkit-flow-${createHash("sha256").update(`${tenantId}:${flow}`).digest("hex").slice(0, 32)}`;
+}
+
 export function withHistoryCacheBreakpoint(
   messages: ModelMessage[],
   opts: CacheHintOptions,

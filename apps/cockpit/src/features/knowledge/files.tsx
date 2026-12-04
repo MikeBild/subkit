@@ -271,7 +271,7 @@ function UploadQueue({
   return (
     <section aria-label={t("kn.up.queue")} className="mb-6 rounded-xl border">
       <div className="flex h-12 items-center justify-between border-b px-4">
-        <SectionHeading className="text-sm font-semibold">{t("kn.up.queue")}</SectionHeading>
+        <SectionHeading>{t("kn.up.queue")}</SectionHeading>
         <Button
           data-testid="kn-up-clear"
           size="sm"
@@ -445,6 +445,16 @@ export function FilesPage() {
       <TopPageHeader
         title={t("nav.files")}
         help={t("kn.files.help")}
+        summary={
+          <ListSummary
+            testId="kn-files-summary"
+            kind="file"
+            loaded={query.data}
+            parts={[
+              plural(t, "kn.files.count", items.length, { size: formatBytes(total, locale) }),
+            ]}
+          />
+        }
         action={
           <div className="flex items-center gap-2">
             <ChatMenu items={[...stageItems, ...menu.items]} prompts={PROMPTS.map((k) => t(k))} />
@@ -485,14 +495,6 @@ export function FilesPage() {
               categories={categoryCounts(views)}
               createdBy
               columns={columns}
-            />
-            <ListSummary
-              testId="kn-files-summary"
-              kind="file"
-              loaded={query.data}
-              parts={[
-                plural(t, "kn.files.count", items.length, { size: formatBytes(total, locale) }),
-              ]}
             />
             {items.length ? (
               <GroupedTable

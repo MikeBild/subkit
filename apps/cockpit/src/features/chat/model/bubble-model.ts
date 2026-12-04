@@ -22,14 +22,9 @@ export function previousSides(entries: readonly SpokenEntry[]): (BubbleSide | nu
   });
 }
 
-export type AnswerPhase = "none" | "waiting" | "streaming";
+export type AnswerPhase = "none" | "streaming" | "paused";
 
-export function answerPhase(input: {
-  sendPending: boolean;
-  streamedText: string;
-  liveCalls: number;
-}): AnswerPhase {
-  if (input.streamedText) return "streaming";
-  if (input.sendPending && input.liveCalls === 0) return "waiting";
-  return "none";
+export function answerPhase(input: { streamedText: string; openCalls: number }): AnswerPhase {
+  if (!input.streamedText) return "none";
+  return input.openCalls > 0 ? "paused" : "streaming";
 }

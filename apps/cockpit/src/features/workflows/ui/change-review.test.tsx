@@ -76,7 +76,9 @@ describe("ChangeReview", () => {
       "en",
     );
     expect(failed).toContain('data-state="failed"');
-    expect(failed).toContain("The test failed. HTTP 404");
+    expect(failed).toContain("The test failed. Check the selected changes");
+    expect(failed).not.toContain("HTTP 404");
+    expect(failed).toContain('data-testid="r-test-technical-toggle"');
     const stale = render(
       <ChangeReview changes={changes} review={state([0], tested)} testId="r" />,
       "en",

@@ -102,7 +102,7 @@ export const workflowReviewEn = {
   "workflowSpec.destination": "Recipient or location",
   "workflowSpec.tooLong": "An entry is longer than 2000 characters.",
   "workflowSpec.saved": "Purpose saved as {version}",
-  "workflowSpec.refused": "Purpose not saved: {reason}",
+  "workflowSpec.refused": "Purpose not saved. Check the text and try again.",
   "workflowRuns.title": "Runs of this workflow",
   "workflowRuns.week.one": "{count} run in 7 days · {failed} failed",
   "workflowRuns.week.other": "{count} runs in 7 days · {failed} failed",
@@ -216,7 +216,8 @@ export const workflowReviewEn = {
   "changeReview.savePrompt": "Save the workflow with the changes I just accepted.",
   "changeReview.test.passed":
     "The test ran without an error. Nothing was written to other systems.",
-  "changeReview.test.failed": "The test failed. {error}",
+  "changeReview.test.failed":
+    "The test failed. Check the selected changes or leave out the ones that break it, then test again.",
   "changeReview.test.unavailable": "No test is available for this change.",
   "changeReview.test.stale": "You changed the selection after the test. Test again to check it.",
   "changeReview.blocked.none": "Select at least one change.",
@@ -351,7 +352,7 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
   "workflowSpec.destination": "Empfänger oder Ort",
   "workflowSpec.tooLong": "Ein Eintrag ist länger als 2000 Zeichen.",
   "workflowSpec.saved": "Zweck als {version} gespeichert",
-  "workflowSpec.refused": "Zweck nicht gespeichert: {reason}",
+  "workflowSpec.refused": "Zweck nicht gespeichert. Prüf den Text und versuch es noch einmal.",
   "workflowRuns.title": "Runs dieses Workflows",
   "workflowRuns.week.one": "{count} Run in 7 Tagen · {failed} fehlgeschlagen",
   "workflowRuns.week.other": "{count} Runs in 7 Tagen · {failed} fehlgeschlagen",
@@ -469,7 +470,8 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
     "Speichere den Workflow mit den Änderungen, die ich gerade übernommen habe.",
   "changeReview.test.passed":
     "Der Test lief ohne Fehler. In andere Systeme wurde nichts geschrieben.",
-  "changeReview.test.failed": "Der Test ist fehlgeschlagen. {error}",
+  "changeReview.test.failed":
+    "Der Test ist fehlgeschlagen. Prüf die gewählten Änderungen oder lass die störenden weg und teste dann noch einmal.",
   "changeReview.test.unavailable": "Für diese Änderung gibt es keinen Test.",
   "changeReview.test.stale":
     "Du hast die Auswahl nach dem Test geändert. Teste erneut, um sie zu prüfen.",

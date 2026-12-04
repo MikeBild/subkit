@@ -17,8 +17,10 @@ const WAY_ICON: Record<TemplateSignIn, ReactNode> = {
 const TONE_TEXT: Record<StatusTone, string> = {
   ok: "text-success-ink",
   info: "text-muted-foreground",
+  accent: "text-foreground",
   warn: "text-warning-ink",
   error: "text-destructive",
+  neutral: "text-muted-foreground",
 };
 
 export function ConnectionGraphic({

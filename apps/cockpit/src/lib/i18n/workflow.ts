@@ -153,7 +153,9 @@ export const workflowEn = {
     "No version is active yet. The saved version takes effect once approved.",
   "workflowPage.calledBy": "Called by {kinds}",
   "workflowPage.and": " and ",
-  "workflowPage.calledOnRequest": "Called by HTTP, MCP or CLI",
+  "workflowPage.calledOnRequest": "Starts on request",
+  "workflowPage.purpose.more": "more",
+  "workflowPage.purpose.less": "less",
   "workflowPage.disable": "Switch off",
   "workflowPage.disableConsequence.base": "It cannot run until you enable it again.",
   "workflowPage.disableConsequence.webhook": "Its webhook does not start it meanwhile.",
@@ -274,7 +276,7 @@ export const workflowEn = {
   "stepEditor.conflict":
     "A newer version of this workflow was saved meanwhile. Your changes stay here until you reload; reloading shows the newer version and drops them.",
   "stepEditor.reload": "Reload",
-  "stepEditor.refused": "Not saved: {reason}",
+  "stepEditor.refused": "Not saved. Check your entries and try again.",
   "stepEditor.sandboxTools": "Sandbox tools",
   "stepEditor.sandboxToolsHelp":
     "Use sk.money, sk.csv, sk.date, sk.schema, sk.url, sk.xml, and sk.template for bounded data work. They do not make network requests.",
@@ -560,7 +562,9 @@ export const workflowDe: Record<keyof typeof workflowEn, string> = {
     "Noch keine Version aktiv. Die gespeicherte wirkt erst nach der Freigabe.",
   "workflowPage.calledBy": "Wird per {kinds} aufgerufen",
   "workflowPage.and": " und ",
-  "workflowPage.calledOnRequest": "Wird per HTTP, MCP oder CLI aufgerufen",
+  "workflowPage.calledOnRequest": "Startet auf Anfrage",
+  "workflowPage.purpose.more": "mehr",
+  "workflowPage.purpose.less": "weniger",
   "workflowPage.disable": "Ausschalten",
   "workflowPage.disableConsequence.base":
     "Er lässt sich erst wieder ausführen, wenn du ihn aktivierst.",
@@ -682,7 +686,7 @@ export const workflowDe: Record<keyof typeof workflowEn, string> = {
   "stepEditor.conflict":
     "Inzwischen wurde eine neuere Version dieses Workflows gespeichert. Deine Änderungen bleiben hier, bis du neu lädst; danach siehst du die neuere Version und deine Änderungen sind weg.",
   "stepEditor.reload": "Neu laden",
-  "stepEditor.refused": "Nicht gespeichert: {reason}",
+  "stepEditor.refused": "Nicht gespeichert. Prüf deine Angaben und versuch es noch einmal.",
   "stepEditor.sandboxTools": "Sandbox-Werkzeuge",
   "stepEditor.sandboxToolsHelp":
     "Nutze sk.money, sk.csv, sk.date, sk.schema, sk.url, sk.xml und sk.template für begrenzte Datenverarbeitung. Diese Funktionen führen keine Netzwerkanfragen aus.",

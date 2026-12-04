@@ -1,12 +1,10 @@
 import { createHash } from "node:crypto";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { ElicitResultSchema as McpElicitResultSchema } from "@modelcontextprotocol/core/internal";
 
 import type { Server, ServerContext } from "@modelcontextprotocol/server";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { getConfig } from "../../config/loader.ts";
-import { registerNativeUrlElicitationCompletion } from "../../conversations/public/elicitation.ts";
 import type { Db } from "../../db/client.ts";
 import { executions } from "../../db/schema/index.ts";
 import { cancel } from "../../execution/abort.ts";
@@ -42,9 +40,9 @@ import {
   modeFlags,
   resolveMcpMode,
 } from "../mode-resolver.ts";
+import { nativeElicitationTransport } from "../transports/native-elicitation.ts";
 import { MCP_OFFLOAD_CHAR_CAP } from "../types.ts";
 import { assembleCatalog, DEFAULT_PALETTE_LIMIT, TOOL_PREFIX } from "./catalog-budget.ts";
-import { ELICITATION_FORM_TIMEOUT_MS } from "./conversation-native-elicitation.ts";
 import { handleConversationTool, isConversationToolName } from "./conversations.ts";
 import { buildResultEnvelope } from "./held-preview.ts";
 import { raceInlineRun } from "./inline-timeout.ts";
@@ -403,11 +401,7 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
         requestExtensions(extra)?.["io.modelcontextprotocol/tasks"] !== undefined;
       const clientTasksCapable = clientCapabilities?.tasks !== undefined;
       const taskAugmented = modernTaskCapable || (taskParamPresent && clientTasksCapable);
-      const elicitationCapabilities = clientCapabilities?.elicitation;
-      const formElicitationCapable =
-        elicitationCapabilities !== undefined &&
-        (elicitationCapabilities.form !== undefined || elicitationCapabilities.url === undefined);
-      const urlElicitationCapable = elicitationCapabilities?.url !== undefined;
+      const nativeElicitation = nativeElicitationTransport(server, p.protocol);
       const result = await handleConversationTool({
         db,
         principal,
@@ -415,47 +409,7 @@ export function registerToolsCapability(p: RegisterToolsParams): void {
         args: args as Record<string, unknown>,
         ...(playground ? { playground } : {}),
         ...(taskAugmented ? { taskAugmented } : {}),
-        ...(formElicitationCapable || urlElicitationCapable
-          ? {
-              nativeElicitation: {
-                ...(formElicitationCapable
-                  ? {
-                      elicitForm: async (params) =>
-                        await server.request(
-                          {
-                            method: "elicitation/create",
-                            params: { mode: "form", ...params },
-                          },
-                          McpElicitResultSchema,
-                          { timeout: ELICITATION_FORM_TIMEOUT_MS },
-                        ),
-                    }
-                  : {}),
-                ...(urlElicitationCapable
-                  ? {
-                      elicitUrl: async (params) => {
-                        const unregister = registerNativeUrlElicitationCompletion(
-                          params.elicitationId,
-                          server.createElicitationCompletionNotifier(params.elicitationId),
-                        );
-                        try {
-                          const result = await server.request(
-                            { method: "elicitation/create", params },
-                            McpElicitResultSchema,
-                            { timeout: ELICITATION_FORM_TIMEOUT_MS },
-                          );
-                          if (result.action !== "accept") unregister();
-                          return result;
-                        } catch (err) {
-                          unregister();
-                          throw err;
-                        }
-                      },
-                    }
-                  : {}),
-              },
-            }
-          : {}),
+        ...(nativeElicitation ? { nativeElicitation } : {}),
       });
       logger.info({
         module: "mcp",

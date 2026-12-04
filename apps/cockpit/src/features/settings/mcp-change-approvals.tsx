@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { Switch } from "@/components/cockpit/patterns";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
+import { RowLabel } from "./ui/settings-guided";
 import { useMcpChangeApprovals } from "./use-mcp-change-approvals";
 
 export const MCP_CHANGES_ANCHOR = "mcp-change-approvals";
@@ -59,16 +60,21 @@ export function McpChangeApprovalsPanel({
       <SettingsRow
         id={id}
         icon={Bot}
-        label={t("workspace.mcpChanges.label")}
-        hint={
-          <>
-            <span className="block">{t("workspace.mcpChanges.covers")}</span>
-            <span className="mt-1 block">{t("workspace.mcpChanges.alwaysAsks")}</span>
-            <span className="mt-1 block">
-              {t(on ? "workspace.mcpChanges.on" : "workspace.mcpChanges.off")}
-            </span>
-          </>
+        rawLabel
+        label={
+          <RowLabel
+            id={id}
+            label={t("workspace.mcpChanges.label")}
+            help={
+              <>
+                <span className="block">{t("workspace.mcpChanges.covers")}</span>
+                <span className="mt-1 block">{t("workspace.mcpChanges.alwaysAsks")}</span>
+              </>
+            }
+            testId="settings-mcp-changes"
+          />
         }
+        hint={t(on ? "workspace.mcpChanges.on" : "workspace.mcpChanges.off")}
         testId="settings-mcp-changes"
         below={
           error ? (

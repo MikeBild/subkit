@@ -105,6 +105,8 @@ const TASK_RUN: QueryKey[] = [
   ["task-usage"],
   ["task-grants"],
   ["attention"],
+  ["conversation"],
+  ["conversations"],
 ];
 
 const KNOWLEDGE: QueryKey[] = [["catalog"], ["catalog-detail"], ["knowledge-source"]];

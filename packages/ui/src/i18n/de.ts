@@ -15,7 +15,7 @@ export const de = {
   },
   err: {
     overview: "Zur Übersicht",
-    tech: "Technische Einzelheit",
+    tech: "Technische Angaben",
     cause: "Ursache",
     code: "Code",
     http: "HTTP-Status",
@@ -40,7 +40,7 @@ export const de = {
     wants: "Möchte das ausführen",
     allowOnce: "Einmal erlauben",
     deny: "Ablehnen",
-    pending: "Wartet auf deine Entscheidung",
+    pending: "Wartet auf dich",
     allowed: "Einmal erlaubt",
     denied: "Abgelehnt – nichts ausgeführt",
     because: (q: string) => `Weil du gesagt hast: „${q}“`,

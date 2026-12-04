@@ -38,7 +38,14 @@ import { llmProviderErrorKind, shouldFallBack, usageResultOf } from "../provider
 import type { LlmFlow, LlmProviderKind, ModelRoute, ModelRouteTarget, UserTurn } from "../types.ts";
 import { AiSdkModel, type ModelAttemptFailure } from "./ai-sdk-model.ts";
 import type { SubkitLlmAnsweredBy, SubkitLlmMessage } from "./base-types.ts";
-import { promptCacheSupported, toSystemMessages } from "./cache-blocks.ts";
+import {
+  type CacheBlocks,
+  type CacheSystemMessage,
+  openaiPromptCacheBreakpointSupported,
+  promptCacheKeyForFlow,
+  promptCacheSupported,
+  toSystemMessages,
+} from "./cache-blocks.ts";
 import { type AssembledContext, assembleContext } from "./context-assembler.ts";
 import { maybeWrapForDevtools } from "./devtools-wrap.ts";
 import {
@@ -636,6 +643,21 @@ export function sdkModelForRoute(
   return new AiSdkModel({ ...select(first), fallback: rest.map(select), onAttemptFailure });
 }
 
+export function dispatchCacheHints(
+  route: Pick<ModelRoute, "provider" | "primary" | "tenant_id">,
+  flow: LlmFlow,
+  blocks: CacheBlocks,
+): { systemMessages: CacheSystemMessage[]; promptCacheKey?: string } {
+  const cacheSupported = promptCacheSupported(route.provider, route.primary);
+  const systemMessages = toSystemMessages(blocks, {
+    enabled: cacheSupported,
+    ttl: "1h",
+    openaiBreakpoint: openaiPromptCacheBreakpointSupported(route.provider, route.primary),
+  });
+  if (cacheSupported || route.provider !== "openai") return { systemMessages };
+  return { systemMessages, promptCacheKey: promptCacheKeyForFlow(route.tenant_id, flow) };
+}
+
 async function dispatchReal<T>(
   params: InvokeParams<T>,
   route: ModelRoute,
@@ -644,10 +666,11 @@ async function dispatchReal<T>(
   db: Executor,
   requestedRoute: ModelRoute,
 ): Promise<InvokeResult<T>> {
-  const systemMessages = toSystemMessages(assembled.blocks, {
-    enabled: promptCacheSupported(route.provider, route.primary),
-    ttl: "1h",
-  });
+  const { systemMessages, promptCacheKey } = dispatchCacheHints(
+    route,
+    params.flow,
+    assembled.blocks,
+  );
   const userMessages: SubkitLlmMessage[] = assembled.prompt.messages.map((m) => ({
     role: m.role as "user" | "assistant" | "system" | "tool",
     content: m.content_parts ?? m.content,
@@ -726,6 +749,7 @@ async function dispatchReal<T>(
           ? { maxOutputTokens: params.max_output_tokens }
           : {}),
         ...(params.signal ? { signal: params.signal } : {}),
+        ...(promptCacheKey ? { promptCacheKey } : {}),
       });
       usage = r.usage;
       answeredBy = r;
@@ -745,6 +769,7 @@ async function dispatchReal<T>(
           ? { maxOutputTokens: params.max_output_tokens }
           : {}),
         ...(params.signal ? { signal: params.signal } : {}),
+        ...(promptCacheKey ? { promptCacheKey } : {}),
       });
       usage = r.usage;
       answeredBy = r;

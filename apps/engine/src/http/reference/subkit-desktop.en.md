@@ -252,7 +252,7 @@ A model without tool support can answer chat messages and summarize text in the 
 2. Enter the server address with `https://` and select **Move now**. SubKit exports the workspace for the server and stops it on this Mac.
 3. Sign in to the server. The workspace now runs there.
 
-This Mac stays connected as a device with its allowed folders. You renew the approvals of your workflows on the server. The local data stays on the Mac until you remove it. **Export bundle** saves the bundle without moving, for example to import it yourself.
+This Mac stays connected as a device with its allowed folders. You renew the approvals of your workflows on the server. The local data stays on the Mac until you remove it. **Export workspace** saves the workspace as a file without moving, for example to import it yourself.
 
 ### Devices and signing out
 
@@ -336,8 +336,8 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “An allowed folder was replaced. Allow it again.” | The folder was deleted and created again. Remove it under **Local capabilities**, choose it again and renew the approvals that name it. |
 | “This device is missing a system permission.” | Open **Check permissions** under **Local capabilities** and grant the missing permission. |
 | A step is **Refused** | The folder, website or app is not allowed, or it is off limits. Allow it under **Local capabilities**, or ask SubKit for something else. |
-| “Model can’t call tools” | Choose a model that calls tools or a provider key under **Settings** › **AI & models**. |
-| “Port is busy” | Select **Use another port**. |
+| “Model can’t carry out actions” | Choose another model or a provider key under **Settings** › **AI & models**. |
+| “Another app got in the way” | Quit the other app and select **Start again**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
 | No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. |

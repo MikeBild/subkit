@@ -1,3 +1,4 @@
+import { Label } from "@ui/atoms/label";
 import { cn } from "@ui/lib/utils";
 import { ChevronRight, Lock } from "lucide-react";
 import type { ReactNode } from "react";
@@ -87,16 +88,19 @@ export function guidedIndex(ctx: GuidedContext, path: string): number {
 export function Question({
   title,
   help,
+  note,
   aside,
   testId,
   children,
 }: {
   title: string;
   help?: ReactNode;
+  note?: ReactNode;
   aside?: ReactNode;
   testId?: string;
   children?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <section
       className="grid gap-3 rounded-xl border bg-background p-4 sm:p-5"
@@ -105,13 +109,47 @@ export function Question({
     >
       <div className="grid gap-1">
         <div className="flex items-start justify-between gap-3">
-          <SectionHeading className="text-base font-semibold">{title}</SectionHeading>
+          <span className="flex min-w-0 items-center gap-1">
+            <SectionHeading>{title}</SectionHeading>
+            {help ? (
+              <ContextHelp
+                label={`${t("pattern.help")}: ${title}`}
+                testId={`${testId ?? "settings-question"}-help`}
+              >
+                {help}
+              </ContextHelp>
+            ) : null}
+          </span>
           {aside}
         </div>
-        {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
+        {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
       </div>
       {children}
     </section>
+  );
+}
+
+export function RowLabel({
+  id,
+  label,
+  help,
+  testId,
+}: {
+  id?: string;
+  label: string;
+  help?: ReactNode;
+  testId: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <span className="flex items-center gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      {help ? (
+        <ContextHelp label={`${t("pattern.help")}: ${label}`} testId={`${testId}-help`}>
+          {help}
+        </ContextHelp>
+      ) : null}
+    </span>
   );
 }
 

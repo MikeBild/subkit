@@ -111,12 +111,14 @@ export function SideStatus({
   line,
   more,
   loading,
+  rail = false,
   testId = "side-details-status",
 }: {
   tone: StatusTone;
   line: ReactNode;
   more?: ReactNode;
   loading?: boolean;
+  rail?: boolean;
   testId?: string;
 }) {
   const { t } = useI18n();
@@ -131,10 +133,12 @@ export function SideStatus({
             </p>
           ) : (
             <p className="flex items-start gap-2">
-              <span
-                aria-hidden="true"
-                className={cn("mt-1.5 size-2 shrink-0 rounded-full", STATUS_DOT[tone])}
-              />
+              {rail ? null : (
+                <span
+                  aria-hidden="true"
+                  className={cn("mt-1.5 size-2 shrink-0 rounded-full", STATUS_DOT[tone])}
+                />
+              )}
               <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
                 {sideTestIds(line)}
               </span>

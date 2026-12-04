@@ -124,18 +124,6 @@ export function keyedSidePanelWidth(width: number, key: string): number | null {
   return null;
 }
 
-export type FactsPresentation = "page" | "docked" | "modal";
-
-export type TechnicalFactsPlace = "details" | "inline";
-
-export function technicalFactsPlace(input: {
-  sidePanel: boolean;
-  presentation: FactsPresentation;
-}): TechnicalFactsPlace {
-  if (!input.sidePanel) return "inline";
-  return input.presentation === "modal" ? "inline" : "details";
-}
-
 export function sidePanelContextName(input: {
   pageTitle: string | null;
   navLabel: string | null;

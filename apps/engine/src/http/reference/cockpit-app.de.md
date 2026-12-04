@@ -110,7 +110,7 @@ Jede App hat ihre eigene Anmeldung. Deine Anmeldung im normalen Cockpit bleibt d
 4. Prüfe die Vorschau und wähle **Änderungen speichern**.
 
 Ohne beide Rechte kannst du das Branding nur ansehen.
-App-Name und Wortmarke kommen aus dem Namen des Arbeitsbereichs. Um sie zu ändern, benenne den Arbeitsbereich unter **Einstellungen** → **Arbeitsbereich** → **Wie heißt dein Arbeitsbereich?** um.
+App-Name und Wortmarke kommen aus dem Namen des Arbeitsbereichs. Um sie zu ändern, benenne den Arbeitsbereich unter **Einstellungen** → **Arbeitsbereich** → **Name** um.
 **Branding zurücksetzen** stellt das SubKit-Erscheinungsbild für alle Mitglieder wieder her.
 
 ### Installierte App entfernen

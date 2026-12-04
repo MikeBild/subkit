@@ -418,7 +418,7 @@ export function GroupAttentionBadge({ count }: { count: number }) {
   return (
     <span
       data-slot="group-attention"
-      className="inline-flex items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-warning"
+      className="inline-flex items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-xs font-medium text-warning"
     >
       <span aria-hidden="true" className="size-1 rounded-full bg-warning" />
       {t(count === 1 ? "common.attention.one" : "common.attention.other", { count })}
@@ -1154,7 +1154,7 @@ export function DataTable<TData extends RowData>({
                           {facts.map((cell) => (
                             <span
                               key={cell.id}
-                              className="col-start-1 min-w-0 break-words text-[13px] leading-5 text-muted-foreground"
+                              className="col-start-1 min-w-0 break-words text-sm text-muted-foreground"
                               data-sk-slot="card-fact"
                             >
                               {cell.column.columnDef.meta?.cardLabel &&

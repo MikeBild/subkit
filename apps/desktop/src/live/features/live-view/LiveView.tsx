@@ -1,11 +1,12 @@
 import { type DeviceAction, deviceAction } from "@shared/device/actions.ts";
 import { Button } from "@ui/atoms/button";
 import { IconTile } from "@ui/atoms/icon-tile";
-import { Pill, type Tone } from "@ui/atoms/pill";
+import { Pill } from "@ui/atoms/pill";
 import { Skel } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { ActivityLine } from "@ui/molecules/activity-line";
 import { ErrorNotice } from "@ui/molecules/error-notice";
+import { StatusRail } from "@ui/molecules/status-rail";
 import { ToolApprovalCard } from "@ui/organisms/tool-approval-card";
 import {
   type Check,
@@ -15,6 +16,7 @@ import {
   FileSpreadsheet,
   FileText,
   Globe,
+  Hand,
   Hourglass,
   Image,
   LogIn,
@@ -27,13 +29,10 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { screenshotSrc } from "../../../shared/live-ipc.ts";
-import {
-  askRows,
-  type LiveSnapshot,
-  type StepStatus,
-} from "../../../shared/local/live-view-model.ts";
+import { askRows, type LiveSnapshot } from "../../../shared/local/live-view-model.ts";
 import type { LiveActions } from "../../adapter/index.ts";
 import type { Translate } from "../../lib/text.ts";
+import { pillTone, railStepState, sessionState, stepState } from "./status.ts";
 
 const icons: Record<DeviceAction, typeof Check> = {
   open: FileSpreadsheet,
@@ -47,17 +46,6 @@ const icons: Record<DeviceAction, typeof Check> = {
   focus: SquareMousePointer,
   files: FileText,
 };
-const tones: Record<StepStatus, Tone> = {
-  queued: "neutral",
-  running: "info",
-  waiting: "warning",
-  done: "success",
-  refused: "danger",
-  failed: "danger",
-  stopped: "neutral",
-  notRun: "neutral",
-};
-
 function Screenshot({ live, t }: { live: LiveSnapshot; t: Translate }) {
   const src = screenshotSrc(live.screenshot);
   return src ? (
@@ -158,7 +146,10 @@ export function LiveView({
                     <span className="min-w-0 flex-1 truncate" title={`${label} · ${step.target}`}>
                       {label} · <span className="font-mono">{step.target}</span>
                     </span>
-                    <Pill tone={tones[step.status]} className="shrink-0">
+                    <Pill tone={pillTone(stepState(step.status))} className="shrink-0">
+                      {stepState(step.status) === "you" ? (
+                        <Hand className="size-3" aria-hidden />
+                      ) : null}
                       {t(`live.result.${step.status}`)}
                     </Pill>
                   </ActivityLine>
@@ -175,11 +166,28 @@ export function LiveView({
           </ol>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <div role="status" className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <IconTile icon={computer ? FileSpreadsheet : Globe} size="sm" />
-            <span className="text-sm font-medium" data-testid="live-status">
-              {t(`live.status.${live.status}`)}
-            </span>
+            <StatusRail
+              size="xs"
+              state={sessionState(live.status)}
+              steps={live.steps.map((step) => ({
+                label: `${t(`live.action.${deviceAction(step.kind)}`)} · ${step.target}`,
+                state: railStepState(step.status),
+              }))}
+              label={t(`live.status.${live.status}`)}
+              stepWords={{
+                done: t("live.rail.step.done"),
+                active: t("live.rail.step.active"),
+                pending: t("live.rail.step.pending"),
+                failed: t("live.rail.step.failed"),
+                waiting: t("live.rail.step.waiting"),
+              }}
+              railLabel={t("live.rail.label")}
+              title={t(`live.status.${live.status}`)}
+              testId="live-status"
+              className="min-w-0 flex-1"
+            />
           </div>
           <div>
             <p

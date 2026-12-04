@@ -156,6 +156,7 @@ describe("buildNextSuggestionFrame", () => {
       tenant_id: "t",
       conversation_id: "c",
       events: multiPartEvents,
+      locale: "en",
     });
     if (frame.type !== "next_suggestion") throw new Error("unreachable");
     expect(frame.suggestion).toBe("commit and push it");

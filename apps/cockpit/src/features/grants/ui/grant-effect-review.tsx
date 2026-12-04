@@ -158,7 +158,6 @@ function RowDetails({ row, toolPinsCompared }: { row: ReviewRow; toolPinsCompare
             {effect.read_path && <p>{t("authority.readPath")}</p>}
           </>
         )}
-        {row.risk !== "read" && <p>{t("authority.boundary.contentNotice")}</p>}
       </div>
     </details>
   );

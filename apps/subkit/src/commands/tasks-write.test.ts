@@ -178,7 +178,6 @@ describe("subkit tasks runs and lifecycle", () => {
       "ended",
       "id",
     ]);
-    expect(state.stdout).toContain("result ready");
     expect(state.stdout).toContain("waiting for you");
     expect(state.stdout).toContain("it asked a question");
     expect(state.stdout).toContain("done");
@@ -214,7 +213,7 @@ describe("subkit tasks runs and lifecycle", () => {
     expect(state.stdout).toBe(
       [
         `resumed Chase invoices (${TASK_ID})`,
-        `run ${RUN_ID} is result ready`,
+        `run ${RUN_ID} is waiting for you`,
         `The result is ready. A person confirms it in the Cockpit: ${TASK_URL}`,
         "",
       ].join("\n"),
@@ -242,7 +241,7 @@ describe("subkit tasks runs and lifecycle", () => {
       ["abortTaskRun", RUN_ID],
       ["deleteTask", TASK_ID],
     ]);
-    expect(state.stdout).toBe(`run ${RUN_ID} is aborted\ndeleted ${TASK_ID}\n`);
+    expect(state.stdout).toBe(`run ${RUN_ID} is stopped\ndeleted ${TASK_ID}\n`);
   });
 });
 

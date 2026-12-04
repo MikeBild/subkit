@@ -40,7 +40,7 @@ describe("live window", () => {
     expect(page).toContain("Von dir im Chat gestartet");
     expect(page).toContain('data-testid="live-timeline"');
     expect(page).toContain("Öffnen · <span");
-    expect(page).toContain("Erledigt");
+    expect(page).toContain("Fertig");
     expect(page).toContain("Wartet auf dich");
     expect(page).toContain('data-testid="live-approval-approve"');
     expect(page).toContain("Numbers · Sichern · ~/Documents/Berichte/Rechnungen.numbers");
@@ -90,5 +90,23 @@ describe("live window", () => {
     expect(pill).toContain('data-testid="overlay-stop"');
     expect(pill).toContain("SubKit bedient „Numbers“");
     expect(pill).not.toContain("live-timeline");
+  });
+
+  test("the overlay pill takes its tone from the session state", () => {
+    expect(html(asking, "overlay")).toContain('data-state="you"');
+    const running = html({ ...asking, status: "running" }, "overlay");
+    expect(running).toContain('data-state="running"');
+    expect(running).toContain("bg-accent");
+    const stopped = html({ ...asking, status: "stopped" }, "overlay");
+    expect(stopped).toContain('data-state="stopped"');
+    expect(stopped).not.toContain("animate-pulse");
+  });
+
+  test("the window shows the session as a rail with one marker per step", () => {
+    const page = html(asking);
+    expect(page).toContain('data-slot="status-rail"');
+    expect(page).toContain('data-testid="live-status"');
+    expect(page).toContain('aria-current="step"');
+    expect(page).toContain("Wartet auf dich");
   });
 });

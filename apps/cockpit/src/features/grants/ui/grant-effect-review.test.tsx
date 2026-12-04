@@ -124,7 +124,7 @@ test("risk reads as a word next to each row in German", () => {
   expect(html).toContain("1 neu");
   expect(html).toContain("Neu: schreibt an GitHub");
   expect(html).toContain("Beliebige issue");
-  expect(html).toContain("Werte wie Datum oder Commit entstehen zur Laufzeit.");
+  expect(html).toContain("Was genau gesendet wird, entsteht erst beim Run.");
 });
 
 test("the same review in English names the effects without raw digests", () => {

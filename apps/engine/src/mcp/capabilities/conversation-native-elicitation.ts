@@ -10,6 +10,7 @@ import {
   type FormBridgeToolName,
   mapAskUserToPrimitiveSchema,
   mapElicitResultToAskUserOutput,
+  registerNativeUrlElicitationCompletion,
   reissueExpiredDraftCredentialSetup,
   releaseNativeElicitationDelivery,
   stageElicitationAnswer,
@@ -29,6 +30,13 @@ export interface NativeElicitationTransport {
 }
 
 export const ELICITATION_FORM_TIMEOUT_MS = 5 * 60_000;
+
+export function trackNativeUrlElicitation(
+  elicitationId: string,
+  notify: Parameters<typeof registerNativeUrlElicitationCompletion>[1],
+): () => void {
+  return registerNativeUrlElicitationCompletion(elicitationId, notify);
+}
 
 const ELICITATION_DELIVERY_LEASE_MS = ELICITATION_FORM_TIMEOUT_MS + 15_000;
 

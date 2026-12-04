@@ -6,7 +6,7 @@ export const KPI_TILE_BOX =
 export const KPI_TILE_LABEL = "line-clamp-2 min-h-8 text-xs text-muted-foreground @7xl:min-h-4";
 export const KPI_TILE_VALUE_ROW = "flex min-h-8 min-w-0 items-baseline gap-1";
 export const KPI_TILE_DETAIL = "min-h-12 text-xs break-words text-muted-foreground @5xl:min-h-8";
-const VALUE = "shrink-0 text-2xl font-semibold leading-8 tracking-[-0.02em] tabular-nums";
+const VALUE = "shrink-0 text-2xl font-semibold leading-8 tracking-tight tabular-nums";
 
 export function KpiTile({
   label,

@@ -11,10 +11,11 @@ import { usePageFailure } from "@/components/cockpit/patterns/use-error-detail";
 import type { AddMode } from "@/features/knowledge/model/add-source-model";
 import { SOURCE_PROMPTS } from "@/features/knowledge/model/source-list-model";
 import { useI18n } from "@/lib/i18n-context";
+import { plural } from "@/lib/plural";
 import { useSource } from "./hooks/use-source";
 import { useSourceColumns } from "./hooks/use-source-columns";
 import { useSourceList } from "./hooks/use-source-list";
-import { ChatMenu, ListSkeleton, Loaded, useListState, usePageMenu } from "./shell";
+import { ChatMenu, ListSkeleton, ListSummary, Loaded, useListState, usePageMenu } from "./shell";
 import { AddSourceDialog } from "./ui/add-source-dialog";
 import { SourceDetail } from "./ui/source-detail";
 import { SourcesList } from "./ui/sources-list";
@@ -51,6 +52,18 @@ export function SourcesPage() {
       <TopPageHeader
         title={t("nav.knowledgeSources")}
         help={t("kn.sources.help")}
+        summary={
+          <ListSummary
+            testId="kn-sources-summary"
+            kind="knowledge_source"
+            loaded={query.data}
+            parts={[
+              plural(t, "kn.sources.count", items.length, {
+                sections: plural(t, "kn.sources.sections", sections),
+              }),
+            ]}
+          />
+        }
         action={
           <div className="flex items-center gap-2">
             <ChatMenu items={menu.items} prompts={SOURCE_PROMPTS.map((k) => t(k))} />
@@ -79,8 +92,6 @@ export function SourcesPage() {
             views={views}
             items={items}
             groups={groups}
-            sections={sections}
-            loaded={query.data}
             onOpen={open}
           />
         )}

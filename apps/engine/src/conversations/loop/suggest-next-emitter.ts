@@ -1,3 +1,4 @@
+import { CAPABILITY_GAP_SUGGESTION_COPY } from "@shared/i18n/conversation-prompts.ts";
 import { and, desc, eq } from "drizzle-orm";
 import { getConfig } from "../../config/loader.ts";
 import type { Db } from "../../db/client.ts";
@@ -33,25 +34,29 @@ export interface EmitSuggestNextFrameParams {
   model_invoker?: SuggestNextModelInvoker;
   usage_recorder?: SuggestNextUsageRecorder;
   budget_guard?: () => Promise<boolean> | boolean;
+  locale?: "de" | "en";
 }
 
 const SUGGEST_MAX_OUTPUT_TOKENS = 30;
 const SUGGEST_TEMPERATURE = 0.2;
 const SUGGEST_HISTORY_TURNS = 8;
 
-function suggestionForCapability(slug: string): string {
+function suggestionForCapability(slug: string, locale: "de" | "en"): string {
   const tail = slug
     .replace(/^[a-z_]+\./, "")
     .replace(/[._]/g, " ")
     .trim();
-  if (slug.startsWith("connector.")) return `Set up a connector for ${tail || "this service"}`;
-  if (slug.startsWith("vendor_recipe."))
-    return `Add a verified recipe for ${tail || "this client"}`;
-  if (slug.startsWith("workflow")) return "Build a workflow for that";
-  return `Add support for ${tail || slug}`;
+  const copy = CAPABILITY_GAP_SUGGESTION_COPY[locale];
+  if (slug.startsWith("connector.")) return copy.connector(tail || null);
+  if (slug.startsWith("vendor_recipe.")) return copy.vendorRecipe(tail || null);
+  if (slug.startsWith("workflow")) return copy.workflow;
+  return copy.support(tail || slug);
 }
 
-function capabilityGapSuggestion(events: ReadonlyArray<TurnEvent>): string | null {
+function capabilityGapSuggestion(
+  events: ReadonlyArray<TurnEvent>,
+  locale: "de" | "en",
+): string | null {
   for (const ev of events) {
     if (ev.type !== "tool_result" || ev.tool !== "cannot_help") continue;
     const data = (
@@ -64,7 +69,7 @@ function capabilityGapSuggestion(events: ReadonlyArray<TurnEvent>): string | nul
       return data.suggest_alternative.trim();
     }
     if (typeof data.missing_capability === "string" && data.missing_capability.trim()) {
-      return suggestionForCapability(data.missing_capability.trim());
+      return suggestionForCapability(data.missing_capability.trim(), locale);
     }
   }
   return null;
@@ -75,7 +80,7 @@ export async function buildNextSuggestionFrame(
 ): Promise<TurnEvent> {
   try {
     if (!params.client_suppress) {
-      const gap = capabilityGapSuggestion(params.events);
+      const gap = capabilityGapSuggestion(params.events, params.locale ?? "en");
       if (gap && !suggestsStoringSecret(gap))
         return nextSuggestion({ suggestion: gap, reason: "capability-gap", kind: "text" });
     }
@@ -101,6 +106,7 @@ export async function buildNextSuggestionFrame(
     if (params.client_suppress !== undefined) callParams.client_suppress = params.client_suppress;
     if (params.loaded_skills) callParams.loaded_skills = params.loaded_skills;
     if (params.budget_guard) callParams.budget_guard = params.budget_guard;
+    if (params.locale) callParams.locale = params.locale;
 
     const result = await suggestNextMessage(callParams);
     return nextSuggestion({

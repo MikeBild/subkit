@@ -268,6 +268,7 @@ export class AiSdkModel implements SubkitLlm {
     metadata?: SubkitLlmTelemetryMetadata;
     signal?: AbortSignal;
     maxOutputTokens?: number;
+    promptCacheKey?: string;
   }): Promise<SubkitLlmAnsweredBy & { result: GenerateTextOutcome }> {
     const primary = await this.ensureInit();
     const timeoutMs = this.opts.callTimeoutMs ?? LLM_CALL_TIMEOUT_MS;
@@ -286,6 +287,13 @@ export class AiSdkModel implements SubkitLlm {
       callOpts.providerOptions = {
         anthropic: { structuredOutputMode: "jsonTool" },
         openai: { strictJsonSchema: false },
+      };
+    }
+    if (params.promptCacheKey) {
+      const current = callOpts.providerOptions ?? {};
+      callOpts.providerOptions = {
+        ...current,
+        openai: { ...current.openai, promptCacheKey: params.promptCacheKey },
       };
     }
     if (params.stopWhen) callOpts.stopWhen = params.stopWhen;
@@ -382,6 +390,7 @@ export class AiSdkModel implements SubkitLlm {
       metadata?: SubkitLlmTelemetryMetadata;
       signal?: AbortSignal;
       maxOutputTokens?: number;
+      promptCacheKey?: string;
     },
   ): Promise<SubkitLlmResponse> {
     const prepared = withCurrentDate(messages);
@@ -392,6 +401,7 @@ export class AiSdkModel implements SubkitLlm {
     if (opts?.metadata) params.metadata = opts.metadata;
     if (opts?.signal) params.signal = opts.signal;
     if (opts?.maxOutputTokens !== undefined) params.maxOutputTokens = opts.maxOutputTokens;
+    if (opts?.promptCacheKey) params.promptCacheKey = opts.promptCacheKey;
     const { result, ...answeredBy } = await this.callWithFallback(params);
     const newMessages = [
       ...prepared,
@@ -407,7 +417,10 @@ export class AiSdkModel implements SubkitLlm {
   }
 
   async generateObject<T>(
-    input: SubkitLlmObjectGeneratorInput & { metadata?: SubkitLlmTelemetryMetadata },
+    input: SubkitLlmObjectGeneratorInput & {
+      metadata?: SubkitLlmTelemetryMetadata;
+      promptCacheKey?: string;
+    },
   ): Promise<SubkitLlmObjectResponse<T>> {
     const { schema, wrappedInResult } = normalizeSchema(input.schema);
     const output = Output.object({
@@ -430,6 +443,7 @@ export class AiSdkModel implements SubkitLlm {
     if (input.metadata) cwfParams.metadata = input.metadata;
     if (input.signal) cwfParams.signal = input.signal;
     if (input.maxOutputTokens !== undefined) cwfParams.maxOutputTokens = input.maxOutputTokens;
+    if (input.promptCacheKey) cwfParams.promptCacheKey = input.promptCacheKey;
 
     let called: Awaited<ReturnType<typeof this.callWithFallback>>;
     try {

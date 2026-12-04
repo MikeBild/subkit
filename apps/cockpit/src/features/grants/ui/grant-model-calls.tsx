@@ -56,9 +56,6 @@ export function ModelCallGroup({ calls }: { calls: readonly ReviewModelCall[] })
         <SectionSubheading className="font-medium">
           {t("authority.review.model.group")}
         </SectionSubheading>
-        <span className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {t("authority.review.model.budget")}
-        </span>
       </div>
       <ul className="px-3">
         {calls.map((call) => (

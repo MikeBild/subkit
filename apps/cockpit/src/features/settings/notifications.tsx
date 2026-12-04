@@ -34,6 +34,7 @@ import {
   terminalQuietError,
 } from "./notifications-model";
 import { PauseRow } from "./pause-row";
+import { RowLabel } from "./ui/settings-guided";
 import { usePauseControl } from "./use-notification-pause";
 import { useTerminalQuiet } from "./use-terminal-quiet";
 
@@ -232,11 +233,19 @@ export function NotificationsPanel({
           <SettingsRow
             id={`${id}-device`}
             icon={Bell}
-            label={t("settings.notifications.on")}
+            rawLabel
+            label={
+              <RowLabel
+                id={`${id}-device`}
+                label={t("settings.notifications.on")}
+                help={t("settings.notifications.onHint")}
+                testId="settings-notification-device"
+              />
+            }
             hint={
               device.note === "handledByApp"
                 ? t("installation.notificationsHandledByApp")
-                : t("settings.notifications.onHint")
+                : undefined
             }
             testId="settings-notification-device"
           >
@@ -258,8 +267,15 @@ export function NotificationsPanel({
         <SettingsRow
           id={`${id}-quiet`}
           icon={Moon}
-          label={t("settings.notifications.quiet")}
-          hint={t("settings.notifications.quietHint")}
+          rawLabel
+          label={
+            <RowLabel
+              id={`${id}-quiet`}
+              label={t("settings.notifications.quiet")}
+              help={t("settings.notifications.quietHint")}
+              testId="settings-notification-quiet"
+            />
+          }
           testId="settings-notification-quiet"
         >
           <Switch

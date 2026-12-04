@@ -76,6 +76,7 @@ import {
   type WorkflowStepDefinition,
   type WorkflowStepView,
 } from "@/features/workflows/model/workflow-steps";
+import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { ServiceIdentity } from "@/lib/service-icons";
 import { useSearchParamState } from "@/lib/use-search-param-state";
@@ -399,7 +400,7 @@ export function stepConnector(
     : null;
 }
 
-function useStepPhrase(): (
+export function useStepPhrase(): (
   definition: WorkflowStepDefinition,
   connector: StepConnector | null,
 ) => string {
@@ -651,6 +652,11 @@ export function WorkflowFlow({
   );
 }
 
+const TECHNICAL_FACTS: ReadonlySet<TranslationKey> = new Set<TranslationKey>([
+  "workflow.fact.protocol",
+  "workflow.fact.maxOutputTokens",
+]);
+
 function StepSheet({
   view,
   workflowName,
@@ -711,11 +717,19 @@ function StepSheet({
           },
         ]
       : []),
-    ...definition.facts.map((fact) => ({
+    ...definition.facts
+      .filter((fact) => !TECHNICAL_FACTS.has(fact.labelKey))
+      .map((fact) => ({
+        label: t(fact.labelKey),
+        value: "valueKey" in fact ? t(fact.valueKey) : fact.value,
+      })),
+  ];
+  const technicalFacts: Fact[] = definition.facts
+    .filter((fact) => TECHNICAL_FACTS.has(fact.labelKey))
+    .map((fact) => ({
       label: t(fact.labelKey),
       value: "valueKey" in fact ? t(fact.valueKey) : fact.value,
-    })),
-  ];
+    }));
   const menu: ActionMenuItem[] = [
     ...(editor?.up
       ? [{ label: t("stepEditor.up"), onSelect: editor.up, testId: `${testId}-up` }]
@@ -813,7 +827,6 @@ function StepSheet({
                 ? ` · ${formatDuration(lastRun.duration_ms)}`
                 : ""}
             </p>
-            {reason ? <p className="mt-1 text-foreground">{reason}</p> : null}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">{t("workflow.neverRan")}</p>
@@ -838,8 +851,19 @@ function StepSheet({
               value: <span className="break-all font-mono text-xs">{definition.id}</span>,
               testId: `${testId}-key`,
             },
+            ...technicalFacts,
           ]}
         />
+        {reason ? (
+          <Copyable>
+            <CodeBlock
+              label={t("workflow.preview.error")}
+              code={reason}
+              lang="text"
+              testId={`${testId}-last-error`}
+            />
+          </Copyable>
+        ) : null}
         <div className="flex flex-col gap-3" data-testid={`${testId}-configuration`}>
           {definition.blocks.map((block, blockIndex) => (
             <Copyable key={`${block.labelKey}:${blockIndex}`}>

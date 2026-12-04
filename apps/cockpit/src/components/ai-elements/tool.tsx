@@ -9,6 +9,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { isValidElement } from "react";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { UUID_SOURCE } from "@/lib/presentation";
 import { humaniseToolName } from "@/lib/tool-presentation";
 
 export type ToolProps = ComponentProps<typeof Collapsible>;
@@ -57,18 +58,20 @@ const statusIcons: Record<ToolPart["state"], ReactNode> = {
   "output-error": <XCircleIcon className="text-destructive" />,
 };
 
-const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi;
+const UUID = new RegExp(`\\b${UUID_SOURCE}\\b`, "gi");
+const ONLY_UUID = new RegExp(`^\\s*${UUID_SOURCE}\\s*$`, "i");
 
-export function presentationValue(value: unknown, hidden: string): unknown {
-  if (typeof value === "string") return value.replace(UUID, hidden);
-  if (Array.isArray(value)) return value.map((item) => presentationValue(item, hidden));
+export function presentationValue(value: unknown, hidden: string, inline = hidden): unknown {
+  if (typeof value === "string")
+    return ONLY_UUID.test(value) ? hidden : value.replace(UUID, inline);
+  if (Array.isArray(value)) return value.map((item) => presentationValue(item, hidden, inline));
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
       .filter(
         ([key]) => !/(^id$|_id$|^tenant_|uuid|token|secret|password|credential|csrf)/i.test(key),
       )
-      .map(([key, item]) => [key, presentationValue(item, hidden)]),
+      .map(([key, item]) => [key, presentationValue(item, hidden, inline)]),
   );
 }
 
@@ -151,7 +154,11 @@ function LocalizedToolInput({ className, input, ...props }: ToolInputProps) {
       </h4>
       <div className="rounded-md bg-muted/50">
         <pre className="max-w-full whitespace-pre-wrap break-all p-3 font-mono text-xs">
-          {JSON.stringify(presentationValue(input, t("tool.referenceHidden")), null, 2)}
+          {JSON.stringify(
+            presentationValue(input, t("tool.referenceHidden"), t("tool.referenceHiddenInline")),
+            null,
+            2,
+          )}
         </pre>
       </div>
     </div>
@@ -174,7 +181,11 @@ export const ToolOutput = ({ className, output, errorText, ...props }: ToolOutpu
   if (typeof output === "object" && !isValidElement(output)) {
     Output = (
       <pre className="max-w-full whitespace-pre-wrap break-all p-3 font-mono text-xs">
-        {JSON.stringify(presentationValue(output, t("tool.referenceHidden")), null, 2)}
+        {JSON.stringify(
+          presentationValue(output, t("tool.referenceHidden"), t("tool.referenceHiddenInline")),
+          null,
+          2,
+        )}
       </pre>
     );
   } else if (typeof output === "string") {

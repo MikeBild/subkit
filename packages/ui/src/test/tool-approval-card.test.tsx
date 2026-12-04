@@ -27,7 +27,7 @@ describe("tool approval card", () => {
     expect(out).toContain("Weil du gesagt hast: „Schick Lena die Wochenzahlen“");
     expect(out).toContain('data-testid="card-approve"');
     expect(out).toContain('data-testid="card-decline"');
-    expect(out).toContain("Wartet auf deine Entscheidung");
+    expect(out).toContain("Wartet auf dich");
     expect(out).toContain("Gilt genau für diese Aktion, einmal.");
   });
 
@@ -56,7 +56,7 @@ describe("tool approval card", () => {
     expect(out).toContain("Continue");
     expect(out).toContain("Not now");
     expect(out).toContain("<p>Body</p>");
-    expect(out).not.toContain("Wartet auf deine Entscheidung");
+    expect(out).not.toContain("Wartet auf dich");
     expect(out).not.toContain("Gilt genau");
     const replaced = html(
       <ToolApprovalCard actions={<span>Decided elsewhere</span>} onDecision={() => {}} />,
