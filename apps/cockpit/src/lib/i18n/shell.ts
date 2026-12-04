@@ -269,6 +269,17 @@ export const shellEn = {
   "installation.revokeConsequence":
     "This signs the installed web app out at once. Desktop devices stay signed in; you sign them out under Settings › Your profile. You can install the web app again later.",
   "installation.permission": "Your current access does not allow this import.",
+
+  "installation.notificationsPermissionFailed":
+    "Notification permission was not granted. Allow notifications in your browser’s site settings, then try again.",
+  "installation.notificationsWorkerFailed":
+    "The notification worker is unavailable. Reload this page and try again.",
+  "installation.notificationsServiceFailed":
+    "The browser’s push service is unavailable. Check your connection or try a browser that supports Web Push.",
+  "installation.notificationsSaveFailed":
+    "Notification settings could not be saved. Check your connection and try again.",
+  "installation.notificationsLoadFailed":
+    "Notification settings could not be loaded. Check your connection, then reopen this dialog.",
 } as const;
 
 export const shellDe: Record<keyof typeof shellEn, string> = {
@@ -555,4 +566,15 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "installation.revokeConsequence":
     "Dadurch wird die installierte Web-App sofort abgemeldet. Desktop-Geräte bleiben angemeldet; sie meldest du unter Einstellungen › Dein Profil ab. Die Web-App kannst du später erneut installieren.",
   "installation.permission": "Deine aktuellen Rechte erlauben diesen Import nicht.",
+
+  "installation.notificationsPermissionFailed":
+    "Die Berechtigung für Benachrichtigungen wurde nicht erteilt. Erlaube sie in den Website-Einstellungen des Browsers und versuche es erneut.",
+  "installation.notificationsWorkerFailed":
+    "Der Benachrichtigungs-Worker ist nicht verfügbar. Lade die Seite neu und versuche es erneut.",
+  "installation.notificationsServiceFailed":
+    "Der Push-Dienst des Browsers ist nicht verfügbar. Prüfe deine Verbindung oder nutze einen Browser mit Web-Push-Unterstützung.",
+  "installation.notificationsSaveFailed":
+    "Die Benachrichtigungseinstellungen konnten nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
+  "installation.notificationsLoadFailed":
+    "Die Benachrichtigungseinstellungen konnten nicht geladen werden. Prüfe deine Verbindung und öffne diesen Dialog erneut.",
 };

@@ -415,6 +415,7 @@ export function NotificationsPanel({
           {more}
         </div>
       </CollapsibleSection>
+      {device?.error && <FieldError>{t(device.error)}</FieldError>}
       {error && <FieldError testId="settings-notification-error">{t(error)}</FieldError>}
       {saveError ? (
         <ErrorNotice
