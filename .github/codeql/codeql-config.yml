@@ -15,6 +15,7 @@ paths-ignore:
   - vendor
   - tests
   - scripts
+  - qa
   - apps/engine/scripts
   - apps/engine/eval
   - apps/desktop/scripts
