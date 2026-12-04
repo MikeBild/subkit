@@ -102,7 +102,8 @@ test("local-server deny setting still blocks a saved local OpenAPI connector", a
   expect(requests).toEqual([]);
 });
 
-test("a saved connector cannot redirect discovery to a different local hostname", async () => {
+test("strict discovery cannot redirect to a different local hostname", async () => {
+  await setConfigKey("egress.mode", "strict", { force: true });
   await expect(discover("self_hosted", origin, "/redirect")).rejects.toThrow(
     "local_target_outside_connector",
   );

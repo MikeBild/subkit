@@ -3,7 +3,7 @@ import { log } from "../../logging/index.ts";
 import { walkZipEntries } from "../../utils/zip-walk.ts";
 import { getDriverFetch } from "../drivers/fetch-seam.ts";
 import { scrubUrl } from "../egress.ts";
-import { assertEgressAllowed } from "../egress-guard.ts";
+import { assertEgressAllowed, resolveTenantEgressContext } from "../egress-guard.ts";
 import {
   type DiscoveredAuthScheme,
   type DiscoveredEndpoint,
@@ -130,7 +130,7 @@ async function fetchSpec(
   opts: DiscoveryStrategyOptions,
 ): Promise<{ text: string; contentType: string | null; linkHeader: string | null }> {
   const effectiveUrl = normalizeKnownHosts(url);
-  assertEgressAllowed(effectiveUrl, {});
+  assertEgressAllowed(effectiveUrl, await resolveTenantEgressContext(opts));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
   if (opts.signal) {
