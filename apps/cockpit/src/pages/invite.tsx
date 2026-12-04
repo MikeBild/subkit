@@ -248,7 +248,7 @@ export function InviteOpen({ preview, token }: { preview: InvitePreview; token: 
               >
                 {single
                   ? t("invite.open.action")
-                  : t("invite.open.provider", { number: index + 1 })}
+                  : t("invite.open.provider", { name: provider.label })}
               </Button>
             ))}
           </div>

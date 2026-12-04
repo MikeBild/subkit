@@ -46,8 +46,8 @@ import {
   resolvePageLook,
   wantsHtmlPage,
 } from "../oauth/ui.ts";
-
 import passkeyLoginScript from "./passkey-login.browser.js" with { type: "text" };
+import { signInPlan } from "./sign-in-facts.ts";
 
 const ApiKeyFormSchema = z.object({
   provider: z.string().min(1),
@@ -178,28 +178,18 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
         ? (existingState ?? "")
         : await signLoginState({ redirect_to: redirectTo });
       const base = getConfig().server.public_base_url;
-      const localChoice = c.get("db")
-        ? [
-            {
-              id: "subkit",
-              protocol: "local" as const,
-              label: "SubKit",
-              href: `${base}/v1/identity/login/start?provider=subkit&login_state=${encodeURIComponent(state)}`,
-            },
-          ]
-        : [];
-      const choices = [
-        ...localChoice,
-        ...providers().map((provider) => ({
-          id: provider.id,
-          protocol: provider.protocol,
-          label: provider.label,
-          href: `${base}/v1/identity/login/start?provider=${encodeURIComponent(provider.id)}&login_state=${encodeURIComponent(state)}`,
-        })),
-      ];
+      const plan = await signInPlan(c, redirectTo, installationId);
+      const choices = plan.options.map((option) => ({
+        kind: option.kind,
+        displayName: option.displayName,
+        primary: option.primary,
+        href: `${base}/v1/identity/login/start?provider=${encodeURIComponent(option.providerId)}${option.kind === "passkey" ? "&method=passkey" : ""}&login_state=${encodeURIComponent(state)}`,
+      }));
       if (choices.length > 0) {
         const look = resolvePageLook(c.req.raw.headers);
-        return authHtmlResponse(renderProviderChoice(choices, look, feedbackFormLink(look)));
+        return authHtmlResponse(
+          renderProviderChoice(choices, look, feedbackFormLink(look), plan.purpose),
+        );
       }
       return wantsHtmlPage(c.req.header("accept"))
         ? negotiatedPageResponse(
@@ -215,10 +205,21 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
 
     const state = existingState ?? "";
     const loginState = existingLoginState;
+    if (!loginState && selectedId === "subkit") {
+      const fresh = await signLoginState({ redirect_to: DEFAULT_LOGIN_REDIRECT });
+      const method = c.req.query("method") === "passkey" ? "&method=passkey" : "";
+      return c.redirect(
+        `/v1/identity/login/start?provider=subkit${method}&login_state=${encodeURIComponent(fresh)}`,
+        302,
+      );
+    }
     if (!loginState) return c.redirect("/v1/identity/login/start", 302);
     if (selectedId === "subkit") {
       if (installationId) return browserStateError(c, 400, "installation_login_requires_oidc");
-      return localLoginHtmlResponse(renderLocalLogin(state, resolvePageLook(c.req.raw.headers)));
+      const method = c.req.query("method") === "passkey" ? "passkey" : "password";
+      return localLoginHtmlResponse(
+        renderLocalLogin(state, resolvePageLook(c.req.raw.headers), method),
+      );
     }
     const selected = providers().find((provider) => provider.id === selectedId);
     if (!selected) {

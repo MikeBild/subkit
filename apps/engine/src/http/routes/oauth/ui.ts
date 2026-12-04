@@ -1,6 +1,8 @@
 import { CLIPPER_SCOPE } from "@shared/clipper-auth.ts";
 import tokensCss from "../../../../../../packages/ui/contract/cockpit-ui.css" with { type: "text" };
 import { consentScopeLabels } from "../../i18n/oauth-consent.ts";
+import { SIGN_IN_COPY, signInLine, signInMethodLabel } from "../../i18n/sign-in.ts";
+import type { SignInMethodKind, SignInPurpose } from "../identity/sign-in-options.ts";
 import { escapeHtml } from "./shared.ts";
 
 const AUTH_CONTRACT = "mcp-auth";
@@ -350,42 +352,33 @@ export function renderErrorPage(error: SignInError, retryHref: string, look: Pag
   });
 }
 
-interface LoginProviderChoice {
-  id: string;
-  protocol: "api_key" | "oidc" | "local";
+export interface SignInChoice {
+  kind: SignInMethodKind;
   href: string;
-  label?: string;
+  displayName: string | null;
+  primary: boolean;
 }
 
+const CHOICE_TESTID: Record<SignInMethodKind, string> = {
+  oidc: "sso",
+  password: "local",
+  passkey: "passkey",
+  api_key: "api-key",
+};
+
 export function renderProviderChoice(
-  providers: LoginProviderChoice[],
+  choices: SignInChoice[],
   look: PageLook,
   footer?: string,
+  purpose: SignInPurpose = { kind: "default" },
 ): string {
-  const de = look.locale === "de";
-  const accounts = providers.filter((provider) => provider.protocol === "oidc");
-  const links = [...providers]
-    .sort(
-      (left, right) => Number(left.protocol === "api_key") - Number(right.protocol === "api_key"),
-    )
-    .map((provider) => {
-      const apiKey = provider.protocol === "api_key";
-      const local = provider.protocol === "local";
-      const suffix = accounts.length > 1 ? ` (${accounts.indexOf(provider) + 1})` : "";
-      const label = local
-        ? de
-          ? "Mit lokalem Konto anmelden"
-          : "Sign in with local account"
-        : apiKey
-          ? de
-            ? "Mit API-Schlüssel anmelden"
-            : "Sign in with API key"
-          : (de ? "Mit Konto anmelden" : "Sign in with an account") + suffix;
-      const kind = local ? "local" : apiKey ? "api-key" : "sso";
+  const links = choices
+    .map((choice) => {
+      const kind = CHOICE_TESTID[choice.kind];
       return linkButton(
-        provider.href,
-        label,
-        apiKey ? "outline" : "primary",
+        choice.href,
+        signInMethodLabel(look.locale, choice.kind, choice.displayName),
+        choice.primary ? "primary" : "outline",
         ` data-auth-provider="${kind}" data-testid="auth-provider-${kind}"`,
       );
     })
@@ -395,26 +388,34 @@ export function renderProviderChoice(
     look,
     surface: "auth",
     context: copy.oauthContext,
-    body: `${pageHead({ title: copy.signInHeading, slot: "auth-heading", line: de ? "Du bist abgemeldet. Wähle, wie du dich bei SubKit anmeldest." : "You are signed out. Choose how to sign in to SubKit." })}${pageActions(links, { stack: true, slot: "provider-actions" })}`,
+    body: `${pageHead({ title: copy.signInHeading, slot: "auth-heading", line: signInLine(look.locale, purpose, choices.length > 1) })}${pageActions(links, { stack: true, slot: "provider-actions" })}`,
     ...(footer ? { footer } : {}),
   });
 }
 
 const PASSKEY_LOGIN_SCRIPT = '<script type="module" src="/v1/identity/login/passkey.js"></script>';
 
-export function renderLocalLogin(state: string, look: PageLook): string {
-  const de = look.locale === "de";
+export function renderLocalLogin(
+  state: string,
+  look: PageLook,
+  method: "password" | "passkey" = "password",
+): string {
+  const copy = SIGN_IN_COPY[look.locale];
   const back = `/v1/identity/login/start?login_state=${encodeURIComponent(state)}`;
-  const safeState = escapeHtml(state);
-  const passkeyError = escapeHtml(
-    de ? "Der Passkey konnte nicht bestätigt werden." : "The passkey could not be verified.",
-  );
+  const passkeyOnly = method === "passkey";
+  const passwordField = passkeyOnly
+    ? ""
+    : `<label class="field">${copy.password}<input type="password" name="password" autocomplete="current-password" required></label>`;
+  const submit = passkeyOnly
+    ? ""
+    : `<button class="button primary" type="submit">${copy.submit}</button>`;
+  const passkeyButton = `<button class="button ${passkeyOnly ? "primary" : "outline"}" type="button" id="passkey-login">${escapeHtml(copy.method.passkey)}</button>`;
   return renderSinglePage({
     look,
     surface: "auth",
     passkeyLogin: true,
     context: PAGE_COPY[look.locale].oauthContext,
-    body: `${pageHead({ title: de ? "Mit lokalem Konto anmelden" : "Sign in with local account", slot: "auth-heading", line: de ? "Nutze dein Passwort oder einen Passkey für diesen SubKit-Server." : "Use your password or a passkey for this SubKit server." })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${safeState}"><label class="field">${de ? "Arbeitsbereich" : "Workspace"}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">E-Mail<input type="email" name="email" autocomplete="username webauthn" required></label><label class="field">${de ? "Passwort" : "Password"}<input type="password" name="password" autocomplete="current-password" required></label>${pageActions(`${linkButton(back, de ? "Zurück" : "Back", "outline", ' data-testid="auth-local-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form><div class="stack"><button class="button outline" type="button" id="passkey-login">${de ? "Mit Passkey anmelden" : "Sign in with passkey"}</button><p class="error" id="passkey-error" role="alert" hidden>${passkeyError}</p></div>`,
+    body: `${pageHead({ title: passkeyOnly ? copy.passkeyTitle : copy.method.password, slot: "auth-heading", line: passkeyOnly ? copy.passkeyLine : copy.passwordLine })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${escapeHtml(state)}"><label class="field">${copy.workspace}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">${copy.email}<input type="email" name="email" autocomplete="username webauthn" required></label>${passwordField}${pageActions(`${linkButton(back, copy.back, "outline", ' data-testid="auth-local-back"')}${submit}`)}</form><div class="stack">${passkeyButton}<p class="error" id="passkey-error" role="alert" hidden>${escapeHtml(copy.passkeyFailed)}</p></div>`,
   });
 }
 

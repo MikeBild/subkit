@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SIGN_IN_COPY } from "../../i18n/sign-in.ts";
 import {
   authHtmlResponse,
   BROWSER_TITLE,
@@ -17,6 +18,7 @@ import {
   renderUnavailablePage,
   resolveAuthLocale,
   resolvePageLook,
+  type SignInChoice,
   type SignInError,
   wantsHtmlPage,
 } from "./ui.ts";
@@ -79,9 +81,9 @@ function consent(look: PageLook, clientUri: string | null = null) {
   });
 }
 
-const PROVIDERS = [
-  { id: "api-key", protocol: "api_key" as const, href: "/api-key" },
-  { id: "workforce", protocol: "oidc" as const, href: "/workforce" },
+const PROVIDERS: SignInChoice[] = [
+  { kind: "oidc", href: "/workforce", displayName: null, primary: true },
+  { kind: "api_key", href: "/api-key", displayName: null, primary: false },
 ];
 
 const RENDERERS: Record<string, (look: PageLook) => string> = {
@@ -304,7 +306,7 @@ describe("sign-in pages", () => {
     expect(consent(EN)).toContain('value="approve" class="button primary">Allow<');
   });
 
-  test("the provider chooser puts SSO first and carries the product identity", () => {
+  test("the provider chooser keeps the planned order, one primary and the product identity", () => {
     const html = renderProviderChoice(PROVIDERS, DE);
     expect(html.indexOf('data-auth-provider="sso"')).toBeLessThan(
       html.indexOf('data-auth-provider="api-key"'),
@@ -313,44 +315,24 @@ describe("sign-in pages", () => {
     expect(html).toContain('data-testid="auth-product-icon"');
     expect(html).toContain("Bei SubKit anmelden");
     expect(html).toContain("SubKit · OAuth 2.1");
-    expect(html).toContain("Du bist abgemeldet. Wähle, wie du dich bei SubKit anmeldest.");
-    const companyProvider =
-      '<a class="button primary" href="/workforce" data-auth-provider="sso" data-testid="auth-provider-sso">Mit Konto anmelden</a>';
-    const apiKeyProvider =
-      '<a class="button outline" href="/api-key" data-auth-provider="api-key" data-testid="auth-provider-api-key">Mit API-Schlüssel anmelden</a>';
-    expect(html).toContain(companyProvider);
-    expect(html).toContain(apiKeyProvider);
-    expect(html.indexOf(companyProvider)).toBeLessThan(html.indexOf(apiKeyProvider));
-    const english = renderProviderChoice(PROVIDERS, EN);
-    expect(english.indexOf("Sign in with an account")).toBeLessThan(
-      english.indexOf("Sign in with API key"),
+    expect(html).toContain(
+      `<a class="button primary" href="/workforce" data-auth-provider="sso" data-testid="auth-provider-sso">${SIGN_IN_COPY.de.method.oidc}</a>`,
     );
-    expect(english).toContain("You are signed out. Choose how to sign in to SubKit.");
+    expect(html).toContain(
+      `<a class="button outline" href="/api-key" data-auth-provider="api-key" data-testid="auth-provider-api-key">${SIGN_IN_COPY.de.method.api_key}</a>`,
+    );
+    expect(html.match(/class="button primary"/g)).toHaveLength(1);
+    const english = renderProviderChoice(PROVIDERS, EN);
+    expect(english).toContain(`${SIGN_IN_COPY.en.intro.default} ${SIGN_IN_COPY.en.chooseOne}`);
   });
 
-  test("a single sign-in provider is the work account, whatever its label", () => {
-    const single = [{ id: "sso", protocol: "oidc" as const, href: "/sso", label: "Acme ID" }];
-    expect(renderProviderChoice(single, DE)).toContain(">Mit Konto anmelden</a>");
-    expect(renderProviderChoice(single, EN)).toContain(">Sign in with an account</a>");
-    expect(renderProviderChoice(single, DE)).not.toContain("Acme ID");
-  });
-
-  test("several sign-in options have distinct neutral labels in both languages", () => {
-    const several = [
-      { id: "acme", protocol: "oidc" as const, href: "/acme", label: "Acme ID" },
-      { id: "other", protocol: "oidc" as const, href: "/other", label: "Harbor" },
-    ];
-    const german = renderProviderChoice(several, DE);
-    expect(german).toContain(">Mit Konto anmelden (1)</a>");
-    expect(german).toContain(">Mit Konto anmelden (2)</a>");
-    expect(german).not.toContain("Firmenkonto");
-    expect(
-      renderProviderChoice([several[0]!, { id: "local", protocol: "local", href: "/local" }], DE),
-    ).toContain(">Mit Konto anmelden</a>");
-    const english = renderProviderChoice(several, EN);
-    expect(english).toContain(">Sign in with an account (1)</a>");
-    expect(english).toContain(">Sign in with an account (2)</a>");
-    expect(english).not.toContain("work account");
+  test("a client name in the subtitle is escaped", () => {
+    const html = renderProviderChoice(PROVIDERS, EN, undefined, {
+      kind: "mcp_client",
+      clientName: '<img src=x onerror="x">',
+    });
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;img src=x");
   });
 
   test("closed registration explains that an invitation link is needed", () => {

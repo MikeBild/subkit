@@ -195,3 +195,85 @@ test("account continuation never replaces an explicit signed journey or an ambig
   expect(ambiguousHtml).toContain("provider=first");
   expect(ambiguousHtml).toContain("provider=second");
 });
+
+function withAccountAndApiKey(): OpenAPIHono<AppEnv> {
+  const real = loader.getConfig();
+  spyOn(loader, "getConfig").mockReturnValue({
+    ...real,
+    auth: {
+      ...real.auth,
+      providers: [
+        { protocol: "api_key", id: "api-key", label: "SubKit API key" },
+        {
+          protocol: "oidc",
+          id: "hosted-account",
+          label: "Hosted account",
+          issuer_url: "https://identity.example.test",
+          client_id: "fixture-client",
+          scopes: "openid email profile",
+          tenant_slug: "hosted",
+        },
+      ],
+    },
+  });
+  const app = new OpenAPIHono<AppEnv>();
+  registerLoginRoutes(app);
+  return app;
+}
+
+function shownButtons(html: string): string[] {
+  return [...html.matchAll(/data-testid="(auth-provider-[a-z-]+)"[^>]*>([^<]*)</g)].map(
+    (match) => `${match[1]}: ${match[2]}`,
+  );
+}
+
+async function chooser(state: string | null): Promise<string> {
+  const query = state ? `?login_state=${encodeURIComponent(state)}` : "";
+  const response = await withAccountAndApiKey().request(
+    `http://127.0.0.1/v1/identity/login/start${query}`,
+    { headers: { accept: "text/html", cookie: "sk_locale=en" } },
+  );
+  return response.text();
+}
+
+test("the chooser offers the account first and the API key second, and no local account without a database", async () => {
+  const html = await chooser(null);
+  expect(shownButtons(html)).toEqual([
+    "auth-provider-sso: Sign in with an account",
+    "auth-provider-api-key: Sign in with API key",
+  ]);
+  expect(html).toContain("You are signed out. Choose how to sign in to SubKit.");
+});
+
+test("an installed app is only offered the account sign-in that can renew it", async () => {
+  const installationId = "11111111-1111-4111-8111-111111111111";
+  const html = await chooser(
+    await signLoginState({
+      installation_id: installationId,
+      redirect_to: `/cockpit/i/${installationId}/`,
+    }),
+  );
+  expect(shownButtons(html)).toEqual(["auth-provider-sso: Sign in with an account"]);
+  expect(html).toContain("Your session in this installed app has ended. Sign in to continue.");
+});
+
+test("an OAuth client asking for access is mentioned before the sign-in", async () => {
+  const html = await chooser(
+    await signLoginState({
+      redirect_to: "/v1/oauth/authorize?client_id=probe&response_type=code",
+    }),
+  );
+  expect(html).toContain("An app is requesting access to SubKit.");
+});
+
+test("the email and password page stays reachable by its direct address without a sign-in state", async () => {
+  const response = await withAccountAndApiKey().request(
+    "http://127.0.0.1/v1/identity/login/start?provider=subkit",
+  );
+  expect(response.status).toBe(302);
+  const target = new URL(response.headers.get("location") ?? "", "http://127.0.0.1");
+  expect(target.searchParams.get("provider")).toBe("subkit");
+  expect((await verifyLoginState(target.searchParams.get("login_state") ?? ""))?.redirect_to).toBe(
+    "/cockpit",
+  );
+});

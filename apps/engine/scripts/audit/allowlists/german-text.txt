@@ -172,7 +172,7 @@ apps/cockpit/src/lib/tool-presentation.test.ts                                  
 apps/cockpit/src/lib/usage-breakdown-model.test.ts                                            2
 apps/cockpit/src/pages/catalog-detail-contract.test.tsx                                       1
 apps/cockpit/src/pages/docs.test.tsx                                                          7
-apps/cockpit/src/pages/onboarding-pages.test.tsx                                              10
+apps/cockpit/src/pages/onboarding-pages.test.tsx                                              8
 apps/cockpit/src/pages/settings-personal.pages.test.tsx                                       13
 apps/cockpit/src/pages/settings-secret-entry.test.tsx                                         1
 apps/cockpit/src/pages/settings.pages.test.tsx                                                15
@@ -328,8 +328,8 @@ apps/engine/src/http/routes/identity/setup.test.ts                              
 apps/engine/src/http/routes/identity/tests/last-admin.int.test.ts                             1
 apps/engine/src/http/routes/identity/tests/users-paging.int.test.ts                           4
 apps/engine/src/http/routes/notifications/rules.test.ts                                       2
-apps/engine/src/http/routes/oauth/ui.test.ts                                                  11
-apps/engine/src/http/routes/oauth/ui.ts                                                       25
+apps/engine/src/http/routes/oauth/ui.test.ts                                                  9
+apps/engine/src/http/routes/oauth/ui.ts                                                       21
 apps/engine/src/http/routes/tool-approvals.decide.test.ts                                     2
 apps/engine/src/http/routes/tool-approvals.ts                                                 2
 apps/engine/src/http/tests/agent-briefing-fixtures.ts                                         2
