@@ -100,3 +100,34 @@ test("shutdown releases pending work and prevents worker restart", async () => {
   expect(await f.client.available()).toBe(false);
   expect(f.stopped()).toBe(1);
 });
+
+test("bug #1046: queries fall back until one background inference completes", async () => {
+  const f = fixture();
+  try {
+    expect(f.client.queryReady()).toBe(false);
+    const warming = f.client.warmup();
+    const concurrent = f.client.warmup();
+    f.open();
+    expect(f.client.queryReady()).toBe(false);
+    expect(f.sent).toHaveLength(1);
+    expect(f.sent[0]?.kind).toBe("embed");
+    f.reply({ id: f.sent[0]!.id, kind: "embed", vectors: [[1, 0]] });
+    await Promise.all([warming, concurrent]);
+    expect(f.client.queryReady()).toBe(true);
+    await f.client.warmup();
+    expect(f.sent).toHaveLength(1);
+    f.worker.onerror?.();
+    expect(f.client.queryReady()).toBe(false);
+  } finally {
+    f.client.close();
+  }
+});
+
+test("bug #1046: failed warmup keeps queries on FTS", async () => {
+  const f = fixture({ timeoutMs: 10 });
+  const warming = f.client.warmup();
+  f.open();
+  await warming;
+  expect(f.client.queryReady()).toBe(false);
+  expect(f.stopped()).toBe(1);
+});
