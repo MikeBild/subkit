@@ -13,6 +13,8 @@ const FILE_TO_SLUG: Record<string, string> = {
   "cockpit.ts": "cockpit-bootstrap",
   "providers.ts": "identity-providers",
   "login.ts": "identity-login",
+  "sign-in-facts.ts": "identity-login",
+  "sign-in-options.ts": "identity-login",
   "sessions.ts": "identity-sessions",
   "memberships.ts": "identity-memberships",
   "owned-tenant.ts": "identity-owned-tenant",
