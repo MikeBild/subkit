@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
 cd "$(dirname "$0")/../../.."
@@ -63,13 +64,14 @@ YAML
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 printf 's3.bucket.create -name subkit\n' | "${compose[@]}" exec -T object-store timeout 20 weed shell -master 127.0.0.1:9333 -filer 127.0.0.1:8888
 "${compose[@]}" exec -T object-store wget -q -O /dev/null http://127.0.0.1:8888/buckets/subkit/
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 start_engine() {
   chmod u+x "$assets/$1/engine_linux_x64"
   env -i TZ=UTC PATH="$PATH" HOME="$scratch/home" STATE_DIRECTORY="$scratch/state" CONFIGURATION_DIRECTORY="$scratch/config" \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
     DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$QA_FIRST_BOOTSTRAP" \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$storage" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
     "$assets/$1/engine_linux_x64" >"$scratch/engine.private" 2>&1 &
   engine=$!
   for _ in $(seq 1 70); do

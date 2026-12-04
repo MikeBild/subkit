@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -158,8 +159,7 @@ stage=compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 stage=object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
-s3_secret=$("${compose[@]}" exec -T object-store cat /data/.subkit/s3.json 2>/dev/null | jq -er '.identities[0].credentials[0].secretKey') ||
-  s3_secret=subkit-object-local-only
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 if [[ "$journey" == qa/usage-series/journey.mjs || "$journey" == qa/usage-query/journey.mjs || ( "$journey" == qa/clipper-managed/journey.mjs && "${QA_CLIPPER_PROBE_ONLY:-0}" != 1 ) ||
       "$journey" == qa/intake-decision-tranche/journey.mjs ||
       "$journey" == qa/knowledge-intake/journey.mjs ||

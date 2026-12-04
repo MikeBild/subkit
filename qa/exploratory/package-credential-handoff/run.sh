@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
 case "${2:-workflow}" in
@@ -135,13 +136,14 @@ YAML
   else
     "${service[@]}" run --rm --no-deps object-store-init
   fi
+  s3_secret=$(qa_compose_object_store_secret "${service[@]}")
   fi
   env -i TZ=UTC PATH="$PATH" HOME="$dir/home" CONFIGURATION_DIRECTORY="$dir/config" STATE_DIRECTORY="$dir/state" \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
     DATABASE_URL="postgres://subkit:$pass@127.0.0.1:$database/$database_name" \
     MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$key" LLM_PROVIDER=mock \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET="$bucket" \
-    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
     "$binary" >"$dir/engine.private.log" 2>&1 &
   children+=("$!")
 }
