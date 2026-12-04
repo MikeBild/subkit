@@ -6,7 +6,6 @@ import pkg from "../../package.json";
 
 const root = resolve(import.meta.dir, "../..");
 
-// Capture the compiler boundary without compiling the entire engine for each case.
 function compileArguments(target: string, version: string | undefined): string[] {
   const bin = mkdtempSync(join(tmpdir(), "release-version-"));
   try {
