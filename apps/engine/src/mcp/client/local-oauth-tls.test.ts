@@ -46,7 +46,7 @@ for (const discovery of ["response", "restore"] as const) {
       const request = () =>
         fetch(target, {
           keepalive: false,
-          tls: localTlsOptions(target, scope.forTarget(target)) ?? undefined,
+          tls: localTlsOptions(target, scope.forTarget(target)) ?? {},
         });
       expect(await (await request()).json()).toEqual({ access_token: "local-test-token" });
       const metadata = { resource: resource.origin, authorization_servers: [origin] };
@@ -56,11 +56,11 @@ for (const discovery of ["response", "restore"] as const) {
           Response.json(metadata),
         );
       } else {
-        scope.restore({ resourceMetadata: metadata });
+        scope.restore({ authorizationServerUrl: origin, resourceMetadata: metadata });
       }
       expect(await (await request()).json()).toEqual({ access_token: "local-test-token" });
       const otherOrigin = new URL(
-        `https://localhost:${server.port === 65535 ? 65534 : server.port + 1}/token`,
+        `https://localhost:${target.port === "65535" ? 65534 : Number(target.port) + 1}/token`,
       );
       expect(localTlsOptions(otherOrigin, scope.forTarget(otherOrigin))).toBeNull();
     } finally {
