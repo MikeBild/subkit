@@ -23,7 +23,6 @@ const { searchKnowledge, setKnowledgeSearchCachePublishHookForTests } = await im
 );
 const { searchDocs } = await import("../../docs-ingestion/service.ts");
 
-// Keep retrieval, ranking and caching real; substitute only database rows and model execution.
 const passage = {
   id: "vector-only",
   knowledge_source_id: "source",
