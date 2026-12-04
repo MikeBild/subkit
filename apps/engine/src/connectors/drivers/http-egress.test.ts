@@ -25,7 +25,7 @@ test("strict HTTP execution refuses a public-to-private redirect before dispatch
           headers: {},
           signal: new AbortController().signal,
         }),
-      ).rejects.toThrow("private_ip_blocked");
+      ).rejects.toThrow("local_target_from_remote_origin");
     }),
   );
   expect(fetchImpl).toHaveBeenCalledTimes(1);

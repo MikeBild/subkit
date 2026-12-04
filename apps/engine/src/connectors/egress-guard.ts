@@ -236,7 +236,6 @@ export function assertEgressAllowed(url: URL | string, ctx: EgressGuardContext):
   const mode = resolveEgressGuardMode(ctx);
 
   if (
-    mode === "permissive" &&
     ctx.remote_origin &&
     (classifyLocalTarget(parsed) !== null || isLoopbackAddress(ipv4MappedToIPv4(host) ?? host))
   ) {
@@ -337,11 +336,7 @@ export async function resolveAllowedEgressAddresses(
   for (const { address, family } of addrs) {
     if (isIP(address) === 0 || isIP(address) !== family)
       throw new EgressBlockedError("dns_resolution_failed", host);
-    if (
-      resolveEgressGuardMode(ctx) === "permissive" &&
-      ctx.remote_origin &&
-      isLoopbackAddress(ipv4MappedToIPv4(address) ?? address)
-    ) {
+    if (ctx.remote_origin && isLoopbackAddress(ipv4MappedToIPv4(address) ?? address)) {
       throw new EgressBlockedError("local_target_from_remote_origin", host);
     }
     if (resolveEgressGuardMode(ctx) === "strict" && isPrivateOrLoopback(address)) {

@@ -109,3 +109,16 @@ for (const address of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
     ).rejects.toThrow("local_target_from_remote_origin: remote.example.test");
   });
 }
+
+test("strict remote-origin checks still deny non-loopback private addresses", async () => {
+  await expect(
+    assertEgressAllowedResolved("http://10.0.0.1/", { mode: "strict", remote_origin: true }),
+  ).rejects.toThrow("private_ip_blocked: 10.0.0.1");
+  await expect(
+    assertEgressAllowedResolved(
+      "http://remote.example.test/",
+      { mode: "strict", remote_origin: true },
+      { lookupImpl: async () => [{ address: "10.0.0.1", family: 4 }] },
+    ),
+  ).rejects.toThrow("private_ip_resolved: remote.example.test");
+});
