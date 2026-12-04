@@ -65,7 +65,6 @@ export function mcpRequestStepFixtures(state: {
   async function enterCall(signal: AbortSignal | undefined): Promise<void> {
     remote.inFlight += 1;
     remote.peakInFlight = Math.max(remote.peakInFlight, remote.inFlight);
-    // Writes must finish one at a time, so their overlap probe remains bounded.
     if (remote.rendezvous > 1) {
       try {
         await waitFor(() => remote.inFlight >= remote.rendezvous, {
@@ -137,7 +136,6 @@ export function mcpRequestStepFixtures(state: {
       try {
         await enterCall(options?.signal);
         if (remote.readRendezvous > 1) {
-          // Hold every read until all arrivals; the test timeout detects serialized reads.
           if (remote.inFlight >= remote.readRendezvous) readBarrier.resolve();
           await readBarrier.promise;
         }
