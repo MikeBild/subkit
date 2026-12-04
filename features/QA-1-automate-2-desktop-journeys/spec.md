@@ -8,12 +8,12 @@ Turn 2 specified desktop journeys into automated journeys that the nightly runne
 
 ### 1. `desktop-correct-malformed-invitation-input`
 
-- Who: Desktop-Benutzer
-- Given: Gehostetes arm64 macOS, signiertes DMG, isoliertes Profil. Kein gültiger Server und keine Einladungseinlösung.
-- When: Einladungsformular nativ öffnen, unvollständigen Wert absenden und ersetzen.
-- Read back through: Signiertes macOS Desktop
+- Who: Desktop user
+- Given: Hosted arm64 macOS, signed DMG, isolated profile. No valid server and no invitation redemption.
+- When: Open the invitation form natively, submit an incomplete value and replace it.
+- Read back through: Signed macOS desktop
 - Then:
-  - Desktop erklärt die ungültige Eingabe und akzeptiert Ersatztext.
+  - The desktop explains the invalid input and accepts the replacement text.
 
 ### 2. `desktop-language-persists`
 
@@ -22,7 +22,7 @@ Turn 2 specified desktop journeys into automated journeys that the nightly runne
 - When: Change the visible language selection, quit, reopen the same disposable profile in another process and restore the original selection
 - Read back through: Signed macOS Desktop Settings via native Accessibility
 - Then:
-  - Nach einem vollständigen Neustart in einem anderen Prozess ist dieselbe im Profil gewählte Sprache markiert. Die ursprüngliche Sprachauswahl lässt sich anschließend wiederherstellen.
+  - After a full restart in another process, the language chosen in the profile is still selected. The original language choice can be restored afterwards.
 
 ## Rules
 

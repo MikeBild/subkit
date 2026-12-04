@@ -3,6 +3,7 @@ export const TOP_LEVEL_DIRECTORIES: Readonly<Record<string, string>> = {
   ".githooks": "git hooks",
   ".github": "CI workflows",
   apps: "the products",
+  features: "SoFaKit factory feature specs, one folder per feature with its spec",
   docker:
     "container entrypoint scripts, the image source offer and the test and demo compose files",
   packages: "code shared between apps",
