@@ -28,6 +28,7 @@ import {
   ConversationHead,
   type ConversationSelection,
   chatHeaderTitle,
+  conversationChrome,
   conversationFailureKind,
   conversationRefreshInterval,
   conversationVisibility,
@@ -37,7 +38,6 @@ import {
   type PlaybookAction,
   playbookActionTarget,
   playbookAnchorIndex,
-  playbookSummaryVisible,
   QuestionDock,
   questionExcerpt,
   ReadingColumn,
@@ -238,8 +238,12 @@ export function ChatPage() {
     detailLoaded: detail.data !== undefined,
     rowOutcome: activeRow?.outcome,
   });
-  const badge =
-    sendPending || decidePending
+  const conversationFailed = Boolean(activeId) && queryView(detail, () => false) === "error";
+  const runStrip = Boolean(run?.taskRunId && activeId && !conversationFailed);
+  const chrome = conversationChrome({ runStrip, contextOpen: chatWorkspace.open });
+  const badge = !chrome.headerBadge
+    ? null
+    : sendPending || decidePending
       ? { label: t("chat.outcome.in_progress"), state: "running" }
       : waitsForYou
         ? { label: t("chat.outcome.awaiting_you"), state: "awaiting_input" }
@@ -262,7 +266,6 @@ export function ChatPage() {
     setChatPath(null);
     setListOpen(false);
   };
-  const conversationFailed = Boolean(activeId) && queryView(detail, () => false) === "error";
   const conversationMissing =
     conversationFailed &&
     conversationFailureKind(detail.error ?? detail.failureReason) === "missing";
@@ -282,7 +285,7 @@ export function ChatPage() {
         : playbookAnchor === messages.length - 1 && playbookAnchorMessage?.role !== "assistant",
   };
   const playbookSummary =
-    playbook && !conversationFailed && playbookSummaryVisible(chatWorkspace.open) ? (
+    playbook && !conversationFailed && chrome.playbookLine ? (
       <MessageScrollerItem key={`playbook-${playbook.id}`} className={CHAT_INDENT}>
         <ChatPlaybookLine
           playbook={playbook}
@@ -300,8 +303,9 @@ export function ChatPage() {
       ? null
       : pendingText && !sendPending
         ? {
-            text: t("chat.text.composerHint", { question: questionExcerpt(pendingText.question) }),
+            text: t("chat.text.question", { question: questionExcerpt(pendingText.question) }),
             visible: true,
+            question: true,
           }
         : null;
   const headerTitle = chatHeaderTitle({
@@ -312,9 +316,10 @@ export function ChatPage() {
     startedHere: turn.startedHere,
     loaded: Boolean(detail.data),
   });
-  const summaryLine = conversationFailed
-    ? null
-    : resumeSummaryLine(resume, t, (iso) => formatDateTime(locale, iso));
+  const summaryLine =
+    conversationFailed || !chrome.headerSummary
+      ? null
+      : resumeSummaryLine(resume, t, (iso) => formatDateTime(locale, iso));
   const showOptimistic = optimisticVisible(turn.optimistic, sessionKey, messages);
   const canReadStats = session.permissions.includes("stats:read");
   const monthStatus = useQuery({
@@ -483,7 +488,7 @@ export function ChatPage() {
               summary={summaryLine}
             />
           </ReadingColumn>
-          {run?.taskRunId && activeId && !conversationFailed ? (
+          {run?.taskRunId && activeId && runStrip ? (
             <ReadingColumn className="shrink-0 border-b py-2">
               <TaskRunLine
                 key={run.taskRunId}

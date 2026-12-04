@@ -12,6 +12,7 @@ type FilterReason =
   | "too_long"
   | "multiple_sentences"
   | "has_formatting"
+  | "has_identifier"
   | "evaluative"
   | "claude_voice"
   | "unknown_catalog"
@@ -54,7 +55,20 @@ const ALLOWED_SINGLE_WORDS = new Set<string>([
   "run",
   "ship",
   "no",
+  "ja",
+  "nein",
+  "weiter",
+  "passt",
 ]);
+
+const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+const MARKER_RE = /\[[a-z_]+:[^\]\s]+\]/i;
+const SLUG_RE = /\b[a-z0-9]+(?:_[a-z0-9]+)+\b|\b[a-z0-9]+(?:-[a-z0-9]+){2,}\b/i;
+
+/** A suggestion is a chip a person clicks; ids, `[conv:…]` markers and slugs mean nothing to them. */
+function hasIdentifier(text: string): boolean {
+  return UUID_RE.test(text) || MARKER_RE.test(text) || SLUG_RE.test(text);
+}
 
 export function filterSuggestion(suggestion: string | null | undefined): FilterReason | null {
   if (suggestion == null || suggestion.trim().length === 0) return "empty";
@@ -77,6 +91,8 @@ export function filterSuggestion(suggestion: string | null | undefined): FilterR
   ) {
     return "meta_text";
   }
+
+  if (hasIdentifier(trimmed)) return "has_identifier";
 
   if (/^\(.*\)$/.test(trimmed) || /^\[.*\]$/.test(trimmed)) return "meta_wrapped";
 

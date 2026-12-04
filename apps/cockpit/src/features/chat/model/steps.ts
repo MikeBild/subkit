@@ -10,6 +10,7 @@ import { isQuestionTool } from "./choice";
 import { didNotRun } from "./labels";
 import { chatJudgeFindings, chatSensitivePreview } from "./preview-cards";
 import { chatReauth } from "./reauth";
+import { abstained } from "./run-approval";
 import { chatSensitiveTestRun } from "./test-run";
 import { toolNameOf, toolPartVerdict } from "./tool-parts";
 import type { TranscriptGroup } from "./transcript";
@@ -20,6 +21,8 @@ export interface ToolRoleContext {
   pendingToolCallIds: ReadonlySet<string>;
   liveReviews: ReadonlySet<string>;
   origin: string;
+  /** Tool calls that carry the "run is waiting for your go-ahead" card. */
+  runApprovals?: ReadonlySet<string>;
 }
 
 const PERSON_TOOLS = new Set(["ask_user_confirm", "review_workflow_automation"]);
@@ -51,7 +54,9 @@ export function toolRole(tool: ToolPart, ctx: ToolRoleContext): ToolRole {
   if (chatSensitiveTestRun(tool) || chatSensitivePreview(tool) || chatJudgeFindings(tool))
     return "card";
   if (tool.state === "approval-requested") return "card";
+  if (abstained(tool)) return "card";
   if (answered(tool)) return "receipt";
+  if (ctx.runApprovals?.has(tool.toolCallId)) return "step-with-result";
   return hasVisibleResult(tool) ? "step-with-result" : "step";
 }
 

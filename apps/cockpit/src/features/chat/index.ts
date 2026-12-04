@@ -45,6 +45,7 @@ export {
 } from "./model/playbook";
 export { ruleName } from "./model/policy";
 export { resumeNextAction, resumeSummaryLine } from "./model/resume";
+export { conversationChrome } from "./model/run-chrome";
 export { activeConversationId, type ConversationSelection } from "./model/selection";
 export { budgetPill, chatHeaderTitle, optimisticVisible } from "./model/session";
 export { startersVisible } from "./model/start-model";

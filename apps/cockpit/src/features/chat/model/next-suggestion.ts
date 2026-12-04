@@ -1,3 +1,5 @@
+import { containsIdentifier } from "@/lib/presentation";
+
 const MAX_SUGGESTION_CHARS = 200;
 
 export function nextSuggestionOf(event: { type: string; [key: string]: unknown }): string | null {
@@ -15,6 +17,7 @@ export function showsSuggestion(input: {
 }): input is { suggestion: string; busy: false; openQuestion: false } {
   return (
     Boolean(input.suggestion) &&
+    !containsIdentifier(input.suggestion ?? "") &&
     !input.busy &&
     !input.openQuestion &&
     !input.playbookNextAction &&

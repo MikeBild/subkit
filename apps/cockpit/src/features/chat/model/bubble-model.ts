@@ -22,14 +22,16 @@ export function previousSides(entries: readonly SpokenEntry[]): (BubbleSide | nu
   });
 }
 
-export type AnswerPhase = "none" | "waiting" | "streaming";
+export type AnswerPhase = "none" | "streaming";
 
+/**
+ * The answer bubble appears with its first token. Before that, the activity line alone says
+ * what is happening; an empty bubble beside it would be a second waiting indicator.
+ */
 export function answerPhase(input: {
   sendPending: boolean;
   streamedText: string;
   liveCalls: number;
 }): AnswerPhase {
-  if (input.streamedText) return "streaming";
-  if (input.sendPending && input.liveCalls === 0) return "waiting";
-  return "none";
+  return input.streamedText ? "streaming" : "none";
 }

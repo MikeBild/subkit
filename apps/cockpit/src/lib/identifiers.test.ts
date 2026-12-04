@@ -138,3 +138,47 @@ describe("functional links survive identifier presentation", () => {
     );
   });
 });
+
+describe("nameIdentifiers — pointers and markers nobody can name", () => {
+  const CONV = "926d87ab-74cb-4473-acb1-c3b4d28ff42b";
+
+  test("a noun pointing at an unnamed conversation goes with it, no filler phrase", () => {
+    const out = nameIdentifiers(
+      `Damit ist mit Unterhaltung ${OTHER} ein Run verknüpft.`,
+      known,
+      HIDDEN,
+    );
+    expect(out).toBe("Damit ist mit ein Run verknüpft.");
+    expect(out).not.toContain(HIDDEN);
+    expect(out).not.toContain(OTHER);
+  });
+
+  test("the same holds for runs, in English too, article included", () => {
+    expect(nameIdentifiers(`Approve the run ${OTHER} first.`, known, HIDDEN)).toBe(
+      "Approve first.",
+    );
+    expect(nameIdentifiers(`Der Lauf ${OTHER} wartet.`, known, HIDDEN)).toBe("wartet.");
+  });
+
+  test("a named pointer keeps its noun", () => {
+    expect(nameIdentifiers(`Unterhaltung ${ID} ist offen.`, known, HIDDEN)).toBe(
+      "Unterhaltung [Monatsreport](/cockpit/workflows/wf-1) ist offen.",
+    );
+  });
+
+  test("a conversation marker becomes a link with the title when known", () => {
+    const titled = (id: string) =>
+      id === CONV ? { label: "Rechnungen prüfen", href: "/cockpit/chat/c1" } : null;
+    expect(nameIdentifiers(`Siehe [conv:${CONV}].`, titled, HIDDEN)).toBe(
+      "Siehe [Rechnungen prüfen](/cockpit/chat/c1).",
+    );
+    expect(nameIdentifiers(`Siehe \`[conv:${CONV}]\`.`, titled, HIDDEN)).toBe(
+      "Siehe [Rechnungen prüfen](/cockpit/chat/c1).",
+    );
+  });
+
+  test("an unknown marker is dropped, in prose and in backticks", () => {
+    expect(nameIdentifiers(`[conv:${CONV}] Hallo`, known, HIDDEN)).toBe("Hallo");
+    expect(nameIdentifiers(`Erledigt \`[conv:${CONV}]\`.`, known, HIDDEN)).toBe("Erledigt.");
+  });
+});

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { ApiError } from "@/api/client";
 import { CHAT_COLUMN } from "@/app/shell-header";
 import { PromptInputProvider } from "@/components/ai-elements/prompt-input";
+import { ContextHelp } from "@/components/cockpit/patterns";
+import { SECTION_HEADING } from "@/components/cockpit/patterns/section";
 import { useI18n } from "@/lib/i18n-context";
 import {
   addAttachments,
@@ -41,7 +43,7 @@ export function ChatComposerArea({
   busy: boolean;
   status: "streaming" | "ready";
   runScope: string | null;
-  composerHint: { text: string; visible: boolean } | null;
+  composerHint: { text: string; visible: boolean; question?: boolean } | null;
   initialInput: string;
   pendingText: ChatText | null;
   attachments: PendingAttachment[];
@@ -61,13 +63,6 @@ export function ChatComposerArea({
       hidden={conversationFailed}
     >
       <div className={CHAT_COLUMN}>
-        <div className="mb-2 flex min-h-6 flex-wrap items-center gap-1.5" data-testid="chat-pills">
-          {runScope && !conversationFailed ? (
-            <p className="text-xs text-muted-foreground" data-testid="chat-task-run-scope">
-              {runScope}
-            </p>
-          ) : null}
-        </div>
         <TrialNotice
           accessFailed={
             turn.turnFailure?.code === "ai_access_missing" ||
@@ -75,7 +70,22 @@ export function ChatComposerArea({
           }
         />
         {starters}
-        {composerHint ? (
+        {composerHint?.question ? (
+          <div className="mb-2 flex min-w-0 items-start gap-1" data-testid="chat-composer-question">
+            <p
+              id="chat-composer-hint"
+              className={`${SECTION_HEADING} min-w-0 [overflow-wrap:anywhere]`}
+              data-testid="chat-composer-hint"
+            >
+              {composerHint.text}
+            </p>
+            {runScope ? (
+              <ContextHelp label={t("chat.text.questionHelp")} testId="chat-task-run-scope">
+                {runScope}
+              </ContextHelp>
+            ) : null}
+          </div>
+        ) : composerHint ? (
           <p
             id="chat-composer-hint"
             className={composerHint.visible ? "mb-2 text-sm text-muted-foreground" : "sr-only"}

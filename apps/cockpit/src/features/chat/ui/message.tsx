@@ -12,7 +12,13 @@ import {
   ToolOutput,
   type ToolPart,
 } from "@/components/ai-elements/tool";
-import { Bubble, BubbleContent, Message, MessageContent } from "@/components/cockpit/patterns";
+import {
+  Bubble,
+  BubbleContent,
+  Message,
+  MessageContent,
+  TechnicalDetails,
+} from "@/components/cockpit/patterns";
 import { AutomationToolCard } from "@/features/grants";
 import { NoteResultCard, noteResultOf } from "@/features/notes";
 import { formatDateTime } from "@/lib/i18n";
@@ -55,6 +61,7 @@ import {
 } from "../model/preview-cards";
 import { type ChatReauth, chatReauth } from "../model/reauth";
 import { referencesFromPart } from "../model/references";
+import { abstained, type RunRef } from "../model/run-approval";
 import { messageAuthor } from "../model/session";
 import { type FoldedItem, isQuestionStep, stepHasProblem, stepIsRunning } from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
@@ -74,6 +81,7 @@ import { AttachmentChip, PatchProposalDiff, ResultLink } from "./parts";
 import { ToolPolicyNote } from "./policy";
 import { ChatReauthCard } from "./reauth-card";
 import { CHAT_INDENT, CHAT_INNER_GAP } from "./rhythm";
+import { RunApprovalCard } from "./run-approval-card";
 import { ChatRunResultCard } from "./run-result-card";
 import { ChatSensitivePreviewCard } from "./sensitive-preview-card";
 import { SourcesLine } from "./sources-line";
@@ -110,7 +118,9 @@ export function ChatMessage({
   continued = false,
   items,
   actions,
+  runApprovalFor = () => null,
 }: {
+  runApprovalFor?: (toolCallId: string) => RunRef | null;
   items?: readonly FoldedItem[];
   actions?: ReactNode;
   conversationId?: string;
@@ -320,7 +330,7 @@ export function ChatMessage({
             />
           ) : (
             <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>
-              {nameIdentifiers(text, nameFor, t("chat.referenceUnnamed"))}
+              {nameIdentifiers(text, nameFor, t("tool.referenceHiddenInline"))}
             </MessageResponse>
           )}
           {files ? <div className={text ? "mt-2" : undefined}>{files}</div> : null}
@@ -361,7 +371,7 @@ export function ChatMessage({
           data-testid={`chat-message-${messageIndex}-question`}
         >
           <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>
-            {nameIdentifiers(text.question, nameFor, t("chat.referenceUnnamed"))}
+            {nameIdentifiers(text.question, nameFor, t("tool.referenceHiddenInline"))}
           </MessageResponse>
         </div>
       );
@@ -443,6 +453,7 @@ export function ChatMessage({
           testId={`chat-message-${messageIndex}-findings-${partIndex}`}
         />
       );
+    if (abstained(tool)) return renderAbstention(tool, partIndex);
     const meta = toolMeta(tool);
     const question = questionText(tool, t("tool.referenceHiddenInline"));
     if (isQuestionStep(tool) && meta.outcomeKey !== null) {
@@ -484,6 +495,27 @@ export function ChatMessage({
     const results = toolResults(tool, partIndex, meta);
     if (results) return results;
     return renderSteps([tool], `tool-${partIndex}`);
+  }
+
+  function renderAbstention(tool: ToolPart, partIndex: number): ReactNode {
+    const target = runApprovalFor(tool.toolCallId);
+    const testId = `chat-message-${messageIndex}-cannot-help-${partIndex}`;
+    return (
+      <div
+        key={`${message.id}-cannot-help-${partIndex}`}
+        className="grid gap-2"
+        data-testid={testId}
+      >
+        <p className="text-sm" data-testid={`${testId}-line`}>
+          {t("tool.cannotHelp.line")}
+        </p>
+        {target ? <RunApprovalCard target={target} testId={`${testId}-approval`} /> : null}
+        <TechnicalDetails testId={`${testId}-technical`}>
+          <ToolInput input={tool.input} />
+          <ToolOutput output={tool.output} errorText={tool.errorText} />
+        </TechnicalDetails>
+      </div>
+    );
   }
 
   function toolMeta(tool: ToolPart) {
@@ -582,13 +614,20 @@ export function ChatMessage({
         ? workflowResultLink(tool.output)
         : null;
     const liveRunId = meta.runKind === "live" ? liveRunExecutionId(tool.output) : null;
-    if (!resultLink && !liveRunId) return null;
+    const runApproval = runApprovalFor(tool.toolCallId);
+    if (!resultLink && !liveRunId && !runApproval) return null;
     return (
       <div key={`${message.id}-result-${partIndex}`} className="grid gap-3">
         {resultLink ? (
           <ResultLink
             link={resultLink}
             testId={`chat-message-${messageIndex}-tool-${partIndex}-link`}
+          />
+        ) : null}
+        {runApproval ? (
+          <RunApprovalCard
+            target={runApproval}
+            testId={`chat-message-${messageIndex}-tool-${partIndex}-run-approval`}
           />
         ) : null}
         {liveRunId ? (

@@ -46,11 +46,11 @@ describe("answer start", () => {
     expect(answerPhase({ sendPending: false, streamedText: "", liveCalls: 0 })).toBe("none");
   });
 
-  test("a sent message waits with a skeleton until the first token", () => {
-    expect(answerPhase({ sendPending: true, streamedText: "", liveCalls: 0 })).toBe("waiting");
+  test("a sent message shows no empty bubble before the first token", () => {
+    expect(answerPhase({ sendPending: true, streamedText: "", liveCalls: 0 })).toBe("none");
   });
 
-  test("a running tool shows its own line instead of the skeleton", () => {
+  test("a running tool shows its own line, no bubble", () => {
     expect(answerPhase({ sendPending: true, streamedText: "", liveCalls: 1 })).toBe("none");
   });
 

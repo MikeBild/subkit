@@ -175,8 +175,8 @@ export const knEn = {
   "kn.skills.prompt.contradictions": "Check skills for contradictions",
   "kn.skills.prompt.summarize": "Summarize skill suggestions",
   "kn.skills.create": "Create skill",
-  "kn.skills.fromAnswerPrompt":
-    "Create a skill draft from the following answer. Extract the reusable practice and show me the draft for review.",
+  "kn.skills.fromAnswerPrompt": "Turn the answer above into a team practice.",
+  "kn.skills.fromAnswerQuoted": "Turn your answer “{excerpt}” into a team practice.",
   "kn.skills.fromAnswer": "Create skill from this answer",
   "kn.skills.originalChanged": "The original changed. Review a new revision before publishing.",
   "kn.skills.runExample": "Run preview",
@@ -585,8 +585,8 @@ export const knDe: Record<keyof typeof knEn, string> = {
   "kn.skills.prompt.contradictions": "Skills auf Widersprüche prüfen",
   "kn.skills.prompt.summarize": "Skill-Vorschläge zusammenfassen",
   "kn.skills.create": "Skill anlegen",
-  "kn.skills.fromAnswerPrompt":
-    "Aus der folgenden Antwort eine Anleitung erstellen. Übernimm die wiederverwendbare Arbeitsweise und zeige mir den Entwurf zur Prüfung.",
+  "kn.skills.fromAnswerPrompt": "Erstelle aus der Antwort oben eine Anleitung.",
+  "kn.skills.fromAnswerQuoted": "Erstelle aus deiner Antwort „{excerpt}“ eine Anleitung.",
   "kn.skills.fromAnswer": "Aus dieser Antwort eine Anleitung erstellen",
   "kn.skills.originalChanged":
     "Das Original wurde geändert. Prüfe vor dem Aktivieren einen neuen Entwurf.",

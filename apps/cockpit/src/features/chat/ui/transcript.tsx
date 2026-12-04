@@ -1,5 +1,4 @@
-import { BubbleSkeleton, FadeIn } from "@ui/atoms/skeleton";
-import { useLoadingPhase } from "@ui/lib/loading-phase";
+import { FadeIn } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { ChatBubble } from "@ui/molecules/chat-bubble";
 import { Fragment, useEffect, useMemo } from "react";
@@ -25,13 +24,16 @@ import type { ChatQuestions } from "../hooks/questions";
 import type { ChatTurn } from "../hooks/turn";
 import { answerPhase, bubbleContinues, bubbleSide, previousSides } from "../model/bubble-model";
 import { NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
+import { runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
+import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
 import { asksPerson, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
 import { asToolPart } from "../model/tool-parts";
 import { groupMessageParts } from "../model/transcript";
 import { ChatActivityLine } from "./activity-line";
 import { ChatMessage } from "./message";
+import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { MessageTasks } from "./message-tasks";
 import { FollowSubmittedTurn } from "./parts";
 import { CHAT_INDENT, CHAT_TURN_GAP } from "./rhythm";
@@ -125,11 +127,20 @@ export function ChatTranscript({
     role: message.role,
     groups: groupMessageParts(message.parts, pendingApprovalId),
   }));
+  const runApprovals = runApprovalAnchors(
+    grouped.flatMap((message) =>
+      message.groups.flatMap((group) =>
+        group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
+      ),
+    ),
+  );
+  const runApprovalCalls = new Set(runApprovals.keys());
   const folded = foldTranscript(grouped, (tool) =>
     toolRole(tool, {
       pendingToolCallIds,
       liveReviews: liveReviewCalls,
       origin: window.location.origin,
+      runApprovals: runApprovalCalls,
     }),
   );
   const lastUser = messages.reduce(
@@ -158,6 +169,10 @@ export function ChatTranscript({
       message.parts.some((part) => Boolean(textFromPart(part)?.trim())),
   }));
   const above = previousSides(spoken);
+  const lastAnswer = spoken.reduce(
+    (found, entry, index) => (entry.role === "assistant" && entry.spoke ? index : found),
+    -1,
+  );
   const answer = answerPhase({ sendPending, streamedText, liveCalls: liveCalls.length });
   const lastRole = messages.at(-1)?.role;
   const streamContinues =
@@ -219,6 +234,7 @@ export function ChatTranscript({
                         attachmentFor={attachmentFor}
                         onOpenFile={openStoredFile}
                         liveReviews={liveReviewCalls}
+                        runApprovalFor={(callId) => runApprovals.get(callId) ?? null}
                         onAutomationAdjust={(workflowId) =>
                           void submitTurn(t("authority.adjustPrompt"), [
                             {
@@ -276,7 +292,10 @@ export function ChatTranscript({
                                   .filter(Boolean)
                                   .join("\n\n");
                                 void submitTurn(
-                                  `${t("kn.skills.fromAnswerPrompt")}\n\n${selected}`,
+                                  skillFromAnswerPrompt(t, {
+                                    text: selected,
+                                    latest: index === lastAnswer,
+                                  }),
                                   [],
                                 );
                               },
@@ -341,7 +360,7 @@ export function ChatTranscript({
             {answer !== "none" && (
               <MessageScrollerItem data-testid="chat-answer">
                 <ChatBubble continued={streamContinues}>
-                  <AnswerBody text={streamedText} waiting={answer === "waiting"} />
+                  <AnswerBody text={streamedText} />
                   {answer === "streaming" ? (
                     <span
                       aria-hidden="true"
@@ -366,13 +385,10 @@ export function ChatTranscript({
   );
 }
 
-function AnswerBody({ text, waiting }: { text: string; waiting: boolean }) {
-  const phase = useLoadingPhase(waiting);
-  if (phase === "reserve") return <div aria-hidden="true" className="h-[68px] w-64" />;
-  if (phase === "skeleton") return <BubbleSkeleton />;
+function AnswerBody({ text }: { text: string }) {
   return (
     <FadeIn>
-      <MessageResponse>{text}</MessageResponse>
+      <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>{text}</MessageResponse>
     </FadeIn>
   );
 }
