@@ -146,6 +146,6 @@ describe("connector auth state", () => {
   });
 });
 
-test("a run waiting for its device has its own status label", () => {
-  expect(statusLabel((key) => key, "waiting_for_device")).toBe("status.waitingForDevice");
+test("a run waiting for its device reads as waiting on a service", () => {
+  expect(statusLabel((key) => key, "waiting_for_device")).toBe("status.v.service");
 });

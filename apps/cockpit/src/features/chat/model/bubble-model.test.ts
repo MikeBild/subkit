@@ -43,19 +43,22 @@ describe("chat bubbles", () => {
 
 describe("answer start", () => {
   test("nothing shows before you send", () => {
-    expect(answerPhase({ sendPending: false, streamedText: "", liveCalls: 0 })).toBe("none");
+    expect(answerPhase({ streamedText: "", openCalls: 0 })).toBe("none");
   });
 
   test("a sent message shows no empty bubble before the first token", () => {
-    expect(answerPhase({ sendPending: true, streamedText: "", liveCalls: 0 })).toBe("none");
+    expect(answerPhase({ streamedText: "", openCalls: 0 })).toBe("none");
   });
 
   test("a running tool shows its own line, no bubble", () => {
-    expect(answerPhase({ sendPending: true, streamedText: "", liveCalls: 1 })).toBe("none");
+    expect(answerPhase({ streamedText: "", openCalls: 1 })).toBe("none");
   });
 
   test("the first token switches to the streamed text", () => {
-    expect(answerPhase({ sendPending: true, streamedText: "Hi", liveCalls: 0 })).toBe("streaming");
-    expect(answerPhase({ sendPending: false, streamedText: "Hi", liveCalls: 2 })).toBe("streaming");
+    expect(answerPhase({ streamedText: "Hi", openCalls: 0 })).toBe("streaming");
+  });
+
+  test("a tool call after the first words keeps the text and stops the caret", () => {
+    expect(answerPhase({ streamedText: "Hi", openCalls: 2 })).toBe("paused");
   });
 });

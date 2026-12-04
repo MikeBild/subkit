@@ -173,7 +173,10 @@ export function ChatTranscript({
     (found, entry, index) => (entry.role === "assistant" && entry.spoke ? index : found),
     -1,
   );
-  const answer = answerPhase({ sendPending, streamedText, liveCalls: liveCalls.length });
+  const answer = answerPhase({
+    streamedText,
+    openCalls: liveCalls.filter((call) => !call.done).length,
+  });
   const lastRole = messages.at(-1)?.role;
   const streamContinues =
     !showOptimistic &&
@@ -338,7 +341,11 @@ export function ChatTranscript({
             ) : null}
             {busy ? (
               <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-live-status">
-                <ChatActivityLine activity={turn.activity} workflowNameFor={workflowNameFor} />
+                <ChatActivityLine
+                  activity={turn.activity}
+                  workflowNameFor={workflowNameFor}
+                  answerStreaming={answer === "streaming"}
+                />
               </MessageScrollerItem>
             ) : null}
             {streamedDiffs.length > 0 && (

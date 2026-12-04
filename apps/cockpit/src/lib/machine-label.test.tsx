@@ -23,16 +23,19 @@ function render(locale: Locale): string {
 }
 
 describe("the engine's wording", () => {
-  test("on a German screen it says whose words these are, and that they are English", () => {
+  test("the raw words stay folded under „Technische Angaben“, marked as English", () => {
     const html = render("de");
-    expect(html).toContain("Wortlaut der Engine");
-    expect(html).toContain('<span lang="en">Monthly token budget for the tenant</span>');
+    expect(html).toContain("<details");
+    expect(html).not.toContain("<details open");
+    expect(html).toContain("<summary");
+    expect(html).toContain(">Technische Angaben</summary>");
+    expect(html).toMatch(/<span lang="en"[^>]*>Monthly token budget for the tenant<\/span>/);
   });
 
-  test("on an English screen the words stand as they are, still marked as English", () => {
+  test("on an English screen the fold says “Technical details”", () => {
     const html = render("en");
-    expect(html).not.toContain(translate("en", "common.engineWordingLabel"));
-    expect(html).toContain('<span lang="en">Monthly token budget for the tenant</span>');
+    expect(html).toContain(`>${translate("en", "common.engineWordingLabel")}</summary>`);
+    expect(html).toMatch(/<span lang="en"[^>]*>Monthly token budget for the tenant<\/span>/);
   });
 
   test("the settings page does not render the engine's description at all", () => {

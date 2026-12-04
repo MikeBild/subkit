@@ -59,30 +59,66 @@ describe("pathResource", () => {
 });
 
 describe("reduceActivity", () => {
-  test("a turn without events waits for the model", () => {
+  test("a turn without events prepares: it loads the context", () => {
     const line = activityLine(startActivity(T0), T0 + 1_000);
-    expect(line).toEqual({ now: { kind: "model" }, retry: null, idleMinutes: null });
-    expect(activitySentence(de, line, names)).toBe("Wartet auf das Modell");
+    expect(line).toEqual({
+      now: { kind: "preparing", stage: "context" },
+      retry: null,
+      fallback: false,
+      idleMinutes: null,
+    });
+    expect(activitySentence(de, line, names)).toBe("Kontext laden");
+    expect(activitySentence(en, line, names)).toBe("Loading context");
+  });
+
+  test("preparing frames keep the turn preparing until the model starts composing", () => {
+    const state = play([
+      [0, { type: "activity", phase: "preparing", stage: "skills", label: "loading skills" }],
+      [10, { type: "activity", phase: "preparing", stage: "model", label: "preparing" }],
+    ]);
+    expect(activityLine(state, T0 + 20).now).toEqual({ kind: "preparing", stage: "model" });
+    const composing = reduceActivity(
+      state,
+      { type: "activity", phase: "composing", label: "composing reply" },
+      T0 + 30,
+    );
+    expect(activityLine(composing, T0 + 40).now).toEqual({ kind: "model" });
+    expect(activitySentence(de, activityLine(composing, T0 + 40), names)).toBe("Modell denkt");
+    const late = reduceActivity(
+      composing,
+      { type: "activity", phase: "preparing", stage: "model", label: "preparing" },
+      T0 + 50,
+    );
+    expect(activityLine(late, T0 + 60).now.kind).toBe("model");
+  });
+
+  test("an idle frame without a finished tool announces the check of the answer", () => {
+    const state = play([
+      [0, { type: "activity", phase: "composing", label: "composing reply" }],
+      [10, { type: "activity", phase: "idle", label: "critic · low confidence" }],
+    ]);
+    const line = activityLine(state, T0 + 20);
+    expect(line.now).toEqual({ kind: "review" });
+    expect(activitySentence(de, line, names)).toBe("Prüft die Antwort");
+    expect(activitySentence(en, line, names)).toBe("Checking the answer");
   });
 
   test("a running connector call names the app and the resource", () => {
     const state = play([connectorCall("call-1")]);
     const line = activityLine(state, T0 + 2_000);
     expect(line.now.kind).toBe("tool");
-    expect(activitySentence(de, line, names)).toBe("Liest Issues in Tracker");
-    expect(activitySentence(en, line, names)).toBe("Reading Issues in Tracker");
+    expect(activitySentence(de, line, names)).toBe("Schritt 1 · Tracker");
+    expect(activitySentence(en, line, names)).toBe("Step 1 · Tracker");
   });
 
   test("a write names the target and falls back without a resource", () => {
     const write = play([connectorCall("call-1", "/", "POST")]);
-    expect(activitySentence(de, activityLine(write, T0), names)).toBe("Schreibt Daten in Tracker");
+    expect(activitySentence(de, activityLine(write, T0), names, 2)).toBe("Schritt 2 · Tracker");
   });
 
   test("a workflow tool names the workflow", () => {
     const state = play([[0, { type: "tool_call_start", call_id: "w", tool: "wf_weekly-digest" }]]);
-    expect(activitySentence(de, activityLine(state, T0), names)).toBe(
-      de("chat.activity.step.workflow", { name: "Weekly digest" }),
-    );
+    expect(activitySentence(de, activityLine(state, T0), names)).toBe("Schritt 1 · Weekly digest");
   });
 
   test("tool_call_end only completes the input; the result ends the step", () => {
@@ -137,9 +173,7 @@ describe("reduceActivity", () => {
     ]);
     const line = activityLine(state, T0 + 300);
     expect(line.retry).toEqual({ scope: "tool", attempt: 1, of: 4 });
-    expect(activitySentence(de, line, names)).toBe(
-      "Liest Issues in Tracker – fehlgeschlagen, neuer Versuch (1 von 4)",
-    );
+    expect(activitySentence(de, line, names)).toBe("Schritt 1 · Tracker – neuer Versuch (1 von 4)");
     const recovered = reduceActivity(
       state,
       { type: "tool_result", call_id: "call-2", output: { ok: true } },
@@ -160,15 +194,35 @@ describe("reduceActivity", () => {
       [0, { type: "activity", phase: "composing", label: "x", retry: { attempt: 1, of: 1 } }],
     ]);
     const line = activityLine(state, T0 + 100);
-    expect(activitySentence(de, line, names)).toBe(
-      "Wartet auf das Modell – fehlgeschlagen, neuer Versuch (1 von 1)",
-    );
+    expect(activitySentence(de, line, names)).toBe("Modell denkt – neuer Versuch (1 von 1)");
     const writing = reduceActivity(state, { type: "text_delta", text: "Hi" }, T0 + 200);
     expect(activityLine(writing, T0 + 300)).toEqual({
       now: { kind: "writing" },
       retry: null,
+      fallback: false,
       idleMinutes: null,
     });
+  });
+
+  test("the fallback model is named in plain words and survives heartbeats", () => {
+    const state = play([
+      [
+        0,
+        {
+          type: "activity",
+          phase: "composing",
+          label: "retrying with the fallback model",
+          retry: { attempt: 1, of: 1 },
+        },
+      ],
+      [5_000, { type: "activity", phase: "composing", label: "composing reply · 5s" }],
+    ]);
+    const line = activityLine(state, T0 + 5_100);
+    expect(line.fallback).toBe(true);
+    expect(activitySentence(de, line, names)).toBe("Wechselt zu einem anderen Modell");
+    expect(activitySentence(en, line, names)).toBe("Switching to another model");
+    const text = reduceActivity(state, { type: "text_delta", text: "Hi" }, T0 + 5_200);
+    expect(activityLine(text, T0 + 5_300).fallback).toBe(false);
   });
 
   test("composing heartbeats do not reset the idle clock", () => {

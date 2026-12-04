@@ -110,7 +110,9 @@ async function heldRunContinues(locale: Locale) {
   expect(answer).toEqual({ output: { confirmed: true } });
   app.at(`/chat/${CONVERSATION}`);
   expect(app.find("chat-approval")).toBeNull();
-  expect(app.find("chat-live-test-result")?.textContent).toContain(app.t("chat.liveTest.running"));
+  // A running single run shows its rail instead of a sentence (R9).
+  expect(app.find("chat-live-test-rail")?.dataset.state).toBe("running");
+  expect(app.find("chat-live-test-result")?.textContent).toContain(app.t("status.v.running"));
 
   await follow(app, "chat-live-test-run");
   app.at(`/runs/${RUN}`);

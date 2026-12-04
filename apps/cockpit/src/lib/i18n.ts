@@ -36,7 +36,9 @@ import { settingsPackagesDe, settingsPackagesEn } from "./i18n/settings-packages
 import { settingsPersonalDe, settingsPersonalEn } from "./i18n/settings-personal";
 import { setupDe, setupEn } from "./i18n/setup";
 import { shellDe, shellEn } from "./i18n/shell";
+import { shellActivityDe, shellActivityEn } from "./i18n/shell-activity";
 import { skillsDe, skillsEn } from "./i18n/skills";
+import { statusVocabularyDe, statusVocabularyEn } from "./i18n/status-vocabulary";
 import { taskGrantDe, taskGrantEn } from "./i18n/task-grant";
 import { taskRunDe, taskRunEn } from "./i18n/task-run";
 import { tasksDe, tasksEn } from "./i18n/tasks";
@@ -96,10 +98,12 @@ const EN = {
   ...settingsPersonalEn,
   ...setupEn,
   ...shellEn,
+  ...shellActivityEn,
   ...skillsEn,
   ...taskGrantEn,
   ...tasksEn,
   ...taskRunEn,
+  ...statusVocabularyEn,
   ...toolEn,
   ...usageEn,
   ...vaultEn,
@@ -152,10 +156,12 @@ const DE: Record<TranslationKey, string> = {
   ...settingsPersonalDe,
   ...setupDe,
   ...shellDe,
+  ...shellActivityDe,
   ...skillsDe,
   ...taskGrantDe,
   ...tasksDe,
   ...taskRunDe,
+  ...statusVocabularyDe,
   ...toolDe,
   ...usageDe,
   ...vaultDe,

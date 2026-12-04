@@ -46,7 +46,6 @@ const SAME_GERMAN_VALUE_ALLOWED = [
   "Offline",
   "In den Eingang",
   "Wartet auf dich",
-  "Nicht ausgeführt",
 ];
 
 // Technical words that stay out of the visible text. Keys listed here may use one only

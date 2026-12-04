@@ -73,6 +73,8 @@ const REASON_CODES = {
 const ENGLISH_STATES: Record<string, string> = {
   completed: "done",
   waiting: "waiting for you",
+  "result ready": "waiting for you",
+  aborted: "stopped",
   admitted: "allowed",
 };
 const englishState = (state: string) => ENGLISH_STATES[state] ?? state;

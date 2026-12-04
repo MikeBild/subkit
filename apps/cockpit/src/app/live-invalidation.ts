@@ -105,6 +105,9 @@ const TASK_RUN: QueryKey[] = [
   ["task-usage"],
   ["task-grants"],
   ["attention"],
+  // A task run speaks in its own conversation: its transcript and the list badge follow it.
+  ["conversation"],
+  ["conversations"],
 ];
 
 const KNOWLEDGE: QueryKey[] = [["catalog"], ["catalog-detail"], ["knowledge-source"]];

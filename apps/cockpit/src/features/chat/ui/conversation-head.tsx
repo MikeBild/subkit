@@ -118,6 +118,8 @@ export function TurnErrors({
     decide,
   } = turn;
   const secret = sendError instanceof ApiError && sendError.code === "pending_elicitation_secret";
+  // A blocked send waits for an answer to the open question: not an error, and when the
+  // question is on screen its card already says so (one status per region).
   const blocked =
     secret || (sendError instanceof ApiError && sendError.code === "pending_elicitation_blocked");
   const action = blocked ? undefined : failureRemedy ? (
@@ -138,7 +140,7 @@ export function TurnErrors({
   );
   return (
     <>
-      {(send.error || turnFailure) && (
+      {(send.error || turnFailure) && !(blocked && questionOpen) && (
         <ReadingColumn className="pb-3">
           {failureCause && !blocked ? (
             <ModelErrorNotice
@@ -150,7 +152,7 @@ export function TurnErrors({
             />
           ) : (
             <StatusStrip
-              tone="error"
+              tone={blocked ? "accent" : "error"}
               testId="chat-error"
               line={
                 blocked

@@ -1,3 +1,5 @@
+import { fromTaskRun, type StatusState } from "@ui/lib/status-vocabulary";
+import type { StepState } from "@ui/organisms/step-graph";
 import { type TaskRun, waitingParty, waitingStateKey } from "@/features/tasks";
 import type { Translate } from "@/lib/i18n";
 import { LOCALE_TAGS, type Locale, type TranslationKey } from "@/lib/i18n";
@@ -52,8 +54,8 @@ const STATE_KEYS = {
 const BADGE_STATES = {
   running: "running",
   waiting: "awaiting_input",
-  sleeping: "pending",
-  result_ready: "pending",
+  sleeping: "sleeping",
+  result_ready: "result_ready",
   completed: "completed",
   aborted: "aborted",
   failed: "failed",
@@ -239,6 +241,51 @@ export function runCheckLabel(
 export interface RunLine {
   state: { label: string; badge: string } | null;
   facts: string[];
+  /** The rail that carries state and progress; the facts move to its hover text. */
+  rail?: { state: StatusState; steps: { label: string; state: StepState }[]; label: string };
+}
+
+const PLAYBOOK_STEP_STATE: Record<PlaybookStep["status"], StepState> = {
+  verified: "done",
+  assessment_ready: "done",
+  not_applicable: "done",
+  in_progress: "active",
+  waiting_for_input: "waiting",
+  blocked: "failed",
+  stale: "pending",
+  open: "pending",
+};
+
+function capitalized(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
+ * The rail of a task run: one marker per playbook step, the state from the shared
+ * vocabulary, and as label the step it stands at while it runs („Schritt 3/5 · Bericht“),
+ * otherwise the state word.
+ */
+export function taskRunRail(
+  run: { state: string; waiting_reason?: string | null },
+  playbook: ConversationPlaybook | null,
+  stateLabel: string | null,
+  t: Translate,
+): NonNullable<RunLine["rail"]> {
+  const party = waitingParty(run);
+  const state = fromTaskRun(run.state, party) ?? "running";
+  const steps = (playbook?.steps ?? []).map((step) => ({
+    label: step.label.trim() || t("chat.taskRun.confirm.label"),
+    state: PLAYBOOK_STEP_STATE[step.status],
+  }));
+  const at = steps.findIndex((step) => step.state === "active");
+  const current = at >= 0 ? steps[at] : undefined;
+  const label =
+    state === "running" && current
+      ? t("status.phase.step", { step: at + 1, total: steps.length, name: current.label })
+      : state === "service" && stateLabel
+        ? capitalized(stateLabel)
+        : t(`status.v.${state}`);
+  return { state, steps, label };
 }
 
 export function runLine(
@@ -257,13 +304,16 @@ export function runLine(
   const check = runIsOpen(input.run.state)
     ? runCheckLabel(locale, input.run.next_check_at, input.now, input.zone)
     : null;
+  const label = stateKey ? t(stateKey) : null;
+  // While the run waits for you, its current step is the open question, which the question
+  // card already shows: no second „Jetzt:“ for it.
+  const now = step && waitingParty(input.run) !== "you" ? step : null;
   return {
-    state: stateKey
-      ? { label: t(stateKey), badge: waiting ? "pending" : runBadgeState(input.run.state) }
-      : null,
+    state: label ? { label, badge: waiting ? "pending" : runBadgeState(input.run.state) } : null,
     facts: [
-      ...(step ? [t("chat.taskRun.now", { step })] : []),
+      ...(now ? [t("chat.taskRun.now", { step: now })] : []),
       ...(check ? [t("chat.taskRun.nextCheck", { time: check })] : []),
     ],
+    rail: taskRunRail(input.run, input.playbook, label, t),
   };
 }

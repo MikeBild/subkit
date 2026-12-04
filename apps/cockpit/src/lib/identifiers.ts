@@ -42,10 +42,18 @@ const POINTER_NOUNS = [
 
 const ARTICLES = "der|die|das|den|dem|des|the|a|an";
 
+/**
+ * Prepositions that belong to the pointer phrase: when the phrase goes, they go with it, so
+ * „ist mit Unterhaltung <id> ein Run verknüpft“ becomes „ist ein Run verknüpft“ and never
+ * the broken „ist mit ein Run verknüpft“.
+ */
+const PREPOSITIONS =
+  "mit|in|im|zu|zur|zum|von|vom|für|aus|bei|beim|über|an|am|with|in|to|for|from|of|on|by|at";
+
 const REFERENCE = `(?:\\[([a-z_]+):(${UUID_SOURCE})\\]|\\b(${UUID_SOURCE})(?![0-9a-f]))`;
 
 const PHRASE_PATTERN = new RegExp(
-  `((?:\\b(?:${ARTICLES})\\s+)?\\b(?:${POINTER_NOUNS})\\s+)?${REFERENCE}`,
+  `((?:\\b(?:${PREPOSITIONS})\\s+)?(?:\\b(?:${ARTICLES})\\s+)?\\b(?:${POINTER_NOUNS})\\s+)?${REFERENCE}`,
   "giu",
 );
 
@@ -85,7 +93,8 @@ function nameProse(text: string, name: Namer): string {
 
 /**
  * Replaces identifiers in prose with their names. An identifier nobody can name goes together
- * with the noun pointing at it ("Unterhaltung <id>", "the run <id>"); a `[conv:<id>]` marker
+ * with the noun and the preposition pointing at it ("mit Unterhaltung <id>", "with the
+ * run <id>"); a `[conv:<id>]` marker
  * becomes a link or goes; any other identifier becomes `hiddenLabel`. Code keeps its identifiers.
  */
 export function nameIdentifiers(

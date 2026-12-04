@@ -48,9 +48,9 @@ export const RUN_STATE_WORDS: Record<TaskRun["state"], string> = {
   running: "running",
   waiting: "waiting for you",
   sleeping: "sleeping",
-  result_ready: "result ready",
+  result_ready: "waiting for you",
   completed: "done",
-  aborted: "aborted",
+  aborted: "stopped",
   failed: "failed",
 };
 

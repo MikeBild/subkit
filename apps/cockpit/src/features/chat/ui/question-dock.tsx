@@ -14,6 +14,7 @@ import {
   StatusStrip,
 } from "@/components/cockpit/patterns";
 import { WaitingOnLine } from "@/features/overview";
+import { RunRailLine } from "@/features/runs";
 import { pairRequestedLine } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
 import type { ChatTurn } from "../hooks/turn";
@@ -179,7 +180,18 @@ export function QuestionDock({
         <ChatCard
           testId="chat-live-test-result"
           title={t("chat.liveTest.title")}
-          line={t(`chat.liveTest.${liveTestState(liveTest.status)}`)}
+          line={
+            // While the run works, its rail shows the progress; before and after, one sentence.
+            liveTestState(liveTest.status) === "running" ? (
+              <RunRailLine
+                runId={liveTest.execution_id}
+                status={liveTest.status}
+                testId="chat-live-test-rail"
+              />
+            ) : (
+              t(`chat.liveTest.${liveTestState(liveTest.status)}`)
+            )
+          }
           action={
             <Button asChild variant="outline">
               <a href={absolute(runHref(liveTest.execution_id))} data-testid="chat-live-test-run">

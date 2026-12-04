@@ -15,21 +15,36 @@ export interface ActivityRetry {
   of: number;
 }
 
+export type PreparingStage = "context" | "skills" | "model";
+
+/**
+ * A plain-word note from the engine's activity label: a switch to the fallback model, or
+ * the check of a finished answer that opens a follow-up question.
+ */
+export type ActivityNote = "fallback" | "review";
+
 export interface TurnActivity {
   steps: readonly ActivityStep[];
   writing: boolean;
   retry: ActivityRetry | null;
   since: number;
+  /** Set from the send until the first model, tool or text event of the turn. */
+  preparing: PreparingStage | null;
+  note: ActivityNote | null;
 }
 
 export type ActivityNow =
+  | { kind: "preparing"; stage: PreparingStage }
   | { kind: "tool"; step: ActivityStep }
   | { kind: "model" }
+  | { kind: "review" }
   | { kind: "writing" };
 
 export interface ActivityLine {
   now: ActivityNow;
   retry: ActivityRetry | null;
+  /** The model failed and the turn continues on the fallback model. */
+  fallback: boolean;
   idleMinutes: number | null;
 }
 
@@ -39,8 +54,26 @@ export const ACTIVITY_HISTORY = 4;
 type TurnEventLike = { type: string; [key: string]: unknown };
 
 export function startActivity(now: number): TurnActivity {
-  return { steps: [], writing: false, retry: null, since: now };
+  return {
+    steps: [],
+    writing: false,
+    retry: null,
+    since: now,
+    preparing: "context",
+    note: null,
+  };
 }
+
+const PREPARING_STAGES: readonly string[] = ["context", "skills", "model"];
+
+function preparingStage(value: unknown): PreparingStage {
+  return typeof value === "string" && PREPARING_STAGES.includes(value)
+    ? (value as PreparingStage)
+    : "context";
+}
+
+/** The engine names a model fallback in its label; nothing else switches models mid-turn. */
+const FALLBACK_LABEL = /fallback/i;
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
@@ -120,6 +153,10 @@ function retryOf(value: unknown, scope: ActivityRetry["scope"]): ActivityRetry |
 }
 
 function onActivity(state: TurnActivity, event: TurnEventLike, now: number): TurnActivity {
+  if (event.phase === "preparing") {
+    if (state.preparing === null) return state;
+    return { ...state, preparing: preparingStage(event.stage) };
+  }
   if (event.phase === "tool") {
     const retry = retryOf(event.retry, "tool");
     const callId = text(event.call_id);
@@ -128,12 +165,23 @@ function onActivity(state: TurnActivity, event: TurnEventLike, now: number): Tur
   }
   if (event.phase === "composing") {
     const retry = retryOf(event.retry, "model");
-    return retry ? { ...state, retry, writing: false, since: now } : state;
+    const label = text(event.label);
+    // A heartbeat keeps a running fallback; only text or a tool call ends it.
+    const note: ActivityNote | null = retry
+      ? label && FALLBACK_LABEL.test(label)
+        ? "fallback"
+        : null
+      : state.note === "fallback"
+        ? "fallback"
+        : null;
+    const thinking = { ...state, preparing: null, note };
+    return retry ? { ...thinking, retry, writing: false, since: now } : thinking;
   }
   if (event.phase === "idle") {
     const last = record(event.last_completed);
     const tool = text(last?.tool_name);
-    if (!tool) return state;
+    // Without a finished tool, the idle frame announces the check of the finished answer.
+    if (!tool) return { ...state, preparing: null, note: "review", since: now };
     const index = openIndex(state.steps, (step) => step.tool === tool);
     if (index < 0) return state;
     return {
@@ -163,7 +211,15 @@ export function reduceActivity(
         endedAt: null,
         ok: null,
       };
-      return { steps: [...state.steps, step], writing: false, retry: null, since: now };
+      return {
+        ...state,
+        steps: [...state.steps, step],
+        writing: false,
+        retry: null,
+        since: now,
+        preparing: null,
+        note: null,
+      };
     }
     case "tool_call_end": {
       const callId = text(event.call_id);
@@ -186,7 +242,9 @@ export function reduceActivity(
     case "activity":
       return onActivity(state, event, now);
     case "text_delta":
-      return state.writing ? state : { ...state, writing: true, retry: null, since: now };
+      return state.writing
+        ? state
+        : { ...state, writing: true, retry: null, since: now, preparing: null, note: null };
     default:
       return state;
   }
@@ -203,11 +261,15 @@ export function activityLine(
   idleAfterMs: number = ACTIVITY_IDLE_AFTER_MS,
 ): ActivityLine {
   const step = currentStep(state);
-  const current: ActivityNow = step
-    ? { kind: "tool", step }
-    : state.writing
-      ? { kind: "writing" }
-      : { kind: "model" };
+  const current: ActivityNow = state.preparing
+    ? { kind: "preparing", stage: state.preparing }
+    : step
+      ? { kind: "tool", step }
+      : state.writing
+        ? { kind: "writing" }
+        : state.note === "review"
+          ? { kind: "review" }
+          : { kind: "model" };
   const waited = Math.max(0, now - (step?.startedAt ?? state.since));
   const retry =
     state.retry && (state.retry.scope === "tool") === (current.kind === "tool")
@@ -215,7 +277,8 @@ export function activityLine(
       : null;
   return {
     now: current,
-    retry: current.kind === "writing" ? null : retry,
+    retry: current.kind === "writing" || current.kind === "preparing" ? null : retry,
+    fallback: current.kind === "model" && state.note === "fallback",
     idleMinutes: waited >= idleAfterMs ? Math.floor(waited / 60_000) || 1 : null,
   };
 }

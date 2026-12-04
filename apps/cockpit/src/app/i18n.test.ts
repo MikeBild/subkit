@@ -68,7 +68,7 @@ describe("cockpit i18n", () => {
   });
 
   test("localizes known statuses and safely labels future values", () => {
-    expect(statusLabel((key) => translate("de", key), "awaiting_input")).toBe("Wartet auf Eingabe");
+    expect(statusLabel((key) => translate("de", key), "awaiting_input")).toBe("Wartet auf dich");
     expect(statusLabel((key) => translate("en", key), "future_state")).toBe("Unknown");
   });
 

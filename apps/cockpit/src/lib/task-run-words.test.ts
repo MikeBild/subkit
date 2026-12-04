@@ -13,18 +13,18 @@ describe("one vocabulary for run states", () => {
       running: "läuft",
       waiting: "wartet auf dich",
       sleeping: "schläft",
-      result_ready: "Ergebnis liegt vor",
-      completed: "erledigt",
-      aborted: "abgebrochen",
+      result_ready: "wartet auf dich",
+      completed: "fertig",
+      aborted: "gestoppt",
       failed: "fehlgeschlagen",
     });
     expect(RUN_STATE_WORDS_EN).toEqual({
       running: "running",
       waiting: "waiting for you",
       sleeping: "sleeping",
-      result_ready: "result ready",
+      result_ready: "waiting for you",
       completed: "done",
-      aborted: "aborted",
+      aborted: "stopped",
       failed: "failed",
     });
   });

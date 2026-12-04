@@ -118,6 +118,15 @@ export {
 export { Loadable, RowsSkeleton, TileSkeleton } from "./skeleton";
 export { StandalonePage } from "./standalone-page";
 export { type BadgeTone, StatusBadge, statusTone } from "./status-badge";
+export {
+  type RailStep,
+  railStepWords,
+  StatusIcon,
+  StatusRail,
+  type StatusRailSize,
+  statusStateKey,
+  statusStateWord,
+} from "./status-rail";
 export { STATUS_DOT, StatusStrip, type StatusTone } from "./status-strip";
 export { SummaryLine, SummaryParts } from "./summary-line";
 export { SwitchField } from "./switch-field";

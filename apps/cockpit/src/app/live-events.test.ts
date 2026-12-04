@@ -18,4 +18,15 @@ describe("frames of the live stream", () => {
   test("the shutdown notice refreshes nothing", () => {
     expect(keysForEvent("server.shutdown")).toEqual([]);
   });
+
+  test("a task-run change refreshes its conversation, the conversation list and the top bar", () => {
+    const keys = keysForEvent("task_run.waiting").map((key) => JSON.stringify(key));
+    for (const key of [["conversation"], ["conversations"], ["tasks"], ["attention"]])
+      expect(keys).toContain(JSON.stringify(key));
+  });
+
+  test("a run change refreshes the active runs of the top bar", () => {
+    const keys = keysForEvent("execution.started").map((key) => JSON.stringify(key));
+    expect(keys).toContain(JSON.stringify(["runs"]));
+  });
 });

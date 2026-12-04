@@ -148,7 +148,7 @@ describe("nameIdentifiers — pointers and markers nobody can name", () => {
       known,
       HIDDEN,
     );
-    expect(out).toBe("Damit ist mit ein Run verknüpft.");
+    expect(out).toBe("Damit ist ein Run verknüpft.");
     expect(out).not.toContain(HIDDEN);
     expect(out).not.toContain(OTHER);
   });
@@ -158,6 +158,27 @@ describe("nameIdentifiers — pointers and markers nobody can name", () => {
       "Approve first.",
     );
     expect(nameIdentifiers(`Der Lauf ${OTHER} wartet.`, known, HIDDEN)).toBe("wartet.");
+  });
+
+  test("the preposition goes with the phrase, so the sentence stays grammatical", () => {
+    expect(
+      nameIdentifiers(`Der Wochenbericht ist mit dem Run ${OTHER} verknüpft.`, known, HIDDEN),
+    ).toBe("Der Wochenbericht ist verknüpft.");
+    expect(nameIdentifiers(`Die Antwort steht in Unterhaltung ${OTHER}.`, known, HIDDEN)).toBe(
+      "Die Antwort steht.",
+    );
+    expect(
+      nameIdentifiers(`The weekly report is linked with the run ${OTHER}.`, known, HIDDEN),
+    ).toBe("The weekly report is linked.");
+    expect(nameIdentifiers(`Details are in conversation ${OTHER} now.`, known, HIDDEN)).toBe(
+      "Details are now.",
+    );
+  });
+
+  test("a named pointer keeps its preposition and noun", () => {
+    expect(nameIdentifiers(`Siehe mit Unterhaltung ${ID} nach.`, known, HIDDEN)).toBe(
+      "Siehe mit Unterhaltung [Monatsreport](/cockpit/workflows/wf-1) nach.",
+    );
   });
 
   test("a named pointer keeps its noun", () => {

@@ -1,6 +1,6 @@
 # Calm UI
 
-Eight rules for the Cockpit and the desktop windows. Each rule names the tests that enforce it; [ui-rules.json](ui-rules.json) maps the IDs to those tests. R1–R3 are enforced today; R4–R8 are planned by other workstreams and enter ui-rules.json together with their tests.
+Nine rules for the Cockpit and the desktop windows. Each rule names the tests that enforce it; [ui-rules.json](ui-rules.json) maps the IDs to those tests. R1–R3 and R9 are enforced today; R4–R8 are planned by other workstreams and enter ui-rules.json together with their tests.
 
 | ID | Rule | Enforced by |
 |---|---|---|
@@ -12,3 +12,4 @@ Eight rules for the Cockpit and the desktop windows. Each rule names the tests t
 | R6 | Three layers, always collapsed: everyday language, then details, then "Technische Angaben"; IDs, slugs, paths, JSON and HTTP codes appear only in the third layer. | planned: `apps/cockpit/src/components/cockpit/patterns/technical-details.test.tsx` |
 | R7 | No raw engine text in sentences: every `{reason}`, `{code}` or `{error}` gets a human sentence and a next step; the raw text stays in the third layer. | planned: `apps/cockpit/src/lib/i18n-placeholders.test.ts` |
 | R8 | Hide terms of art, never translate them: Engine, Token, Origin, Port, Bundle, Schema, JSON, HTTP and MCP stay out of the first two layers; where a term is needed, it stays English. | planned: `apps/cockpit/src/lib/i18n-glossary.test.ts` (extended, also for `apps/desktop/src/shared/i18n.ts`) |
+| R9 | Status: one vocabulary, one status per region, rail instead of sentences. Every turn, run, task run, playbook and Connector status maps through `packages/ui/src/lib/status-vocabulary.ts` to one of seven states (Bereitet vor, Läuft, Wartet auf dich, Wartet auf einen Dienst, Fertig, Fehlgeschlagen, Gestoppt) with one tone and one icon; a screen region shows one status, the most specific surface wins and the others hide; progress shows as a `StatusRail` with a short phase label, durations only on hover. | `packages/ui/src/test/status-vocabulary.test.ts`, `packages/ui/src/test/status-rail.test.tsx`, `apps/cockpit/src/lib/status-vocabulary.test.ts`, `apps/cockpit/src/features/chat/model/rail.test.ts`, `apps/cockpit/src/features/runs/model/run-rail.test.ts` |

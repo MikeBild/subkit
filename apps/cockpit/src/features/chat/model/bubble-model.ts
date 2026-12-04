@@ -22,16 +22,16 @@ export function previousSides(entries: readonly SpokenEntry[]): (BubbleSide | nu
   });
 }
 
-export type AnswerPhase = "none" | "streaming";
+export type AnswerPhase = "none" | "streaming" | "paused";
 
 /**
  * The answer bubble appears with its first token. Before that, the activity line alone says
- * what is happening; an empty bubble beside it would be a second waiting indicator.
+ * what is happening; an empty bubble beside it would be a second waiting indicator. While a
+ * tool call runs after the first words, the bubble keeps its text without the caret: the
+ * activity line shows the step, so only one of them moves. Whether the send is still pending
+ * does not matter here: the streamed text exists only while a turn streams.
  */
-export function answerPhase(input: {
-  sendPending: boolean;
-  streamedText: string;
-  liveCalls: number;
-}): AnswerPhase {
-  return input.streamedText ? "streaming" : "none";
+export function answerPhase(input: { streamedText: string; openCalls: number }): AnswerPhase {
+  if (!input.streamedText) return "none";
+  return input.openCalls > 0 ? "paused" : "streaming";
 }

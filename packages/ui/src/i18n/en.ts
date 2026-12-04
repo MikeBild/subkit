@@ -41,7 +41,7 @@ export const en: UiDict = {
     wants: "Wants to do this",
     allowOnce: "Allow once",
     deny: "Deny",
-    pending: "Waiting for your decision",
+    pending: "Waiting for you",
     allowed: "Allowed once",
     denied: "Denied – nothing was run",
     because: (q) => `Because you said: “${q}”`,

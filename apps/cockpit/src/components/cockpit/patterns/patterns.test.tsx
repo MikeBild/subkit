@@ -329,8 +329,15 @@ describe("P11 StatusBadge", () => {
 
   test("tones", () => {
     expect(statusTone("succeeded")).toBe("ok");
-    expect(statusTone("RUNNING")).toBe("warn");
-    expect(statusTone("needs_reauth")).toBe("error");
+    expect(statusTone("RUNNING")).toBe("info");
+    expect(statusTone("queued")).toBe("info");
+    expect(statusTone("pending")).toBe("info");
+    expect(statusTone("awaiting_input")).toBe("accent");
+    expect(statusTone("result_ready")).toBe("accent");
+    expect(statusTone("waiting_for_device")).toBe("warn");
+    expect(statusTone("aborted")).toBe("neutral");
+    expect(statusTone("cancelled")).toBe("neutral");
+    expect(statusTone("needs_reauth")).toBe("accent");
     expect(statusTone("denied")).toBe("error");
     expect(statusTone("draft")).toBe("neutral");
   });

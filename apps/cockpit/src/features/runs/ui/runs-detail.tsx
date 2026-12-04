@@ -1,6 +1,7 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { STATUS_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { Check, ChevronRight, Minus, X } from "lucide-react";
@@ -25,8 +26,10 @@ import {
   SideOverlayLayer,
   SideStatus,
   StatusBadge,
+  StatusRail,
   StatusStrip,
   SummaryLine,
+  statusStateWord,
   statusTone,
   TechnicalDetails,
   useSheetDocked,
@@ -57,6 +60,7 @@ import { LabelText } from "@/lib/machine-label";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { remedyFor } from "@/lib/remedy";
 import { statusLabel } from "@/lib/status-label";
+import type { BadgeTone } from "@/lib/status-tone";
 import {
   payloadEvidence,
   runDurationMs,
@@ -67,6 +71,7 @@ import {
   stoppingStep,
   truncatedSteps,
 } from "../model/run-outcome";
+import { runIsLive, runRail } from "../model/run-rail";
 import {
   formatRunDuration,
   isExecutionRecord,
@@ -176,9 +181,7 @@ export function RerunAction({ run, onStarted }: { run: Execution; onStarted(id: 
   );
 }
 
-function isLive(status: string): boolean {
-  return status === "running" || status === "queued";
-}
+const isLive = runIsLive;
 
 function Layer({ page, children }: { page: boolean; children: ReactNode }) {
   return page ? children : <SideOverlayLayer>{children}</SideOverlayLayer>;
@@ -348,25 +351,57 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   const caller = runCaller(current, directory, t);
   const stepNames = useNameIndex(session.permissions, true);
   const step = openStep === null ? null : (stepItems[openStep] ?? null);
+  const plannedSteps = (outcome as { planned_steps?: number | null } | null)?.planned_steps;
+  const rail = runRail({
+    status: current.status,
+    steps: stepItems,
+    planned: plannedSteps,
+    nameOf: (index) => {
+      const item = stepItems[index];
+      if (!item) return t("workflowFlow.stepNumber", { number: index + 1 });
+      const connector = stepConnectorId(item);
+      return (connector ? stepNames.connector.get(connector) : null) ?? t(kindOf(item));
+    },
+  });
+  const stateWord = held ? verdict.label : statusStateWord(t, rail.state);
+  const railLine = rail.current
+    ? rail.state === "failed"
+      ? t("status.phase.stepFailed", {
+          state: stateWord,
+          step: rail.current.number,
+          total: rail.current.total,
+          name: rail.current.name,
+        })
+      : `${stateWord} · ${t("status.phase.step", {
+          step: rail.current.number,
+          total: rail.current.total,
+          name: rail.current.name,
+        })}`
+    : stateWord;
+  const railTitle =
+    [current.started_at ? dateTime(current.started_at) : null, duration]
+      .filter(Boolean)
+      .join(" · ") || undefined;
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="run-detail-body">
       {sideStatus ? (
         <Layer page={page}>
           <SideStatus
             testId="side-run-status"
-            tone={
-              failed || held
-                ? held || verdict.tone !== "critical"
-                  ? "warn"
-                  : "error"
-                : isLive(current.status)
-                  ? "info"
-                  : "ok"
+            tone={held ? "warn" : STATUS_TONE[rail.state]}
+            rail
+            line={
+              <StatusRail
+                state={held ? "service" : rail.state}
+                steps={rail.steps}
+                label={railLine}
+                size="sm"
+                live={false}
+                {...(railTitle ? { title: railTitle } : {})}
+                testId="side-run-rail"
+              />
             }
-            line={[verdict.label, sentence?.plain ?? null].filter(Boolean).join(" · ")}
-            more={[current.started_at ? dateTime(current.started_at) : null, duration]
-              .filter(Boolean)
-              .join(" · ")}
+            more={sentence?.plain ?? railTitle}
           />
         </Layer>
       ) : null}
@@ -441,33 +476,37 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           executionId={current.id}
           canAnswer={session.permissions.includes("execution:abort")}
         />
-      ) : isLive(current.status) ? (
+      ) : sideStatus ? null : isLive(current.status) ? (
         <StatusStrip
-          tone="info"
+          tone={STATUS_TONE[rail.state]}
+          rail
           testId="run-detail-progress"
           line={
-            <>
-              <span className="font-medium">{verdict.label}</span>
-              {" · "}
-              {typeof (outcome as { planned_steps?: number | null } | null)?.planned_steps ===
-                "number" &&
-              Number((outcome as { planned_steps?: number }).planned_steps) >= stepItems.length
-                ? t("runs.strip.runningTotal", {
-                    step: Math.max(1, stepItems.length),
-                    total: Number((outcome as { planned_steps?: number }).planned_steps),
-                  })
-                : t("runs.strip.running", { step: String(Math.max(1, stepItems.length)) })}
-            </>
+            <StatusRail
+              state={rail.state}
+              steps={rail.steps}
+              label={railLine}
+              live={false}
+              {...(railTitle ? { title: railTitle } : {})}
+              testId="run-detail-rail"
+            />
           }
         />
       ) : (
         <StatusStrip
-          tone="ok"
+          tone={STATUS_TONE[rail.state]}
+          rail
           testId="run-detail-done"
           line={
-            <>
-              <span className="font-medium">{verdict.label}</span>
-              {" · "}
+            <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+              <StatusRail
+                state={rail.state}
+                steps={rail.steps}
+                label={stateWord}
+                live={false}
+                {...(railTitle ? { title: railTitle } : {})}
+                testId="run-detail-rail"
+              />
               <span data-testid="run-detail-outcome">
                 {sentence && outcome?.output_contract === "violated" ? (
                   <OutcomeText sentence={sentence} />
@@ -478,7 +517,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
                   })
                 )}
               </span>
-            </>
+            </span>
           }
         />
       )}
@@ -680,8 +719,10 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   );
 }
 
-const STEP_MARK: Record<"ok" | "warn" | "error" | "neutral", string> = {
+const STEP_MARK: Record<BadgeTone, string> = {
   ok: "bg-success/10 text-success-ink",
+  info: "bg-accent/10 text-info-ink",
+  accent: "bg-accent text-accent-foreground",
   warn: "bg-warning/10 text-warning-ink",
   error: "bg-destructive/10 text-destructive-ink",
   neutral: "bg-muted text-muted-foreground",

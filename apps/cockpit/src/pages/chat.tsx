@@ -28,6 +28,7 @@ import {
   ConversationHead,
   type ConversationSelection,
   chatHeaderTitle,
+  composerHintFor,
   conversationChrome,
   conversationFailureKind,
   conversationRefreshInterval,
@@ -39,7 +40,6 @@ import {
   playbookActionTarget,
   playbookAnchorIndex,
   QuestionDock,
-  questionExcerpt,
   ReadingColumn,
   type RestoreComposer,
   resumeNextAction,
@@ -297,17 +297,7 @@ export function ChatPage() {
       </MessageScrollerItem>
     ) : null;
   const listFailed = queryView(conversations, () => false) === "error";
-  const composerHint = choiceOpen
-    ? { text: t("chat.choice.hint"), visible: true }
-    : formOpen
-      ? null
-      : pendingText && !sendPending
-        ? {
-            text: t("chat.text.question", { question: questionExcerpt(pendingText.question) }),
-            visible: true,
-            question: true,
-          }
-        : null;
+  const composerHint = composerHintFor(t, { choiceOpen, formOpen, pendingText, sendPending });
   const headerTitle = chatHeaderTitle({
     title: current?.title,
     listTitle: activeRow?.title,

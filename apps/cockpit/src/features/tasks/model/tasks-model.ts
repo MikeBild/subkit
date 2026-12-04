@@ -1,4 +1,5 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import { fromTaskRun, STATUS_TONE, type StatusTone } from "@ui/lib/status-vocabulary";
 import { chatNewHref, conversationHref } from "@/app/links";
 import { auditActionLabel } from "@/features/audit/model";
 import { UNCATEGORIZED } from "@/features/workflows/model";
@@ -42,7 +43,7 @@ export const TASK_RUN_STATES = [
 
 export type TaskDisplayState = TaskRunState | "paused" | "scheduled" | "ready";
 
-export type TaskTone = "ok" | "info" | "warn" | "error" | "neutral";
+export type TaskTone = StatusTone;
 
 const STATE_KEYS: Record<TaskDisplayState, TranslationKey> = {
   running: "tasks.state.running",
@@ -57,29 +58,31 @@ const STATE_KEYS: Record<TaskDisplayState, TranslationKey> = {
   ready: "tasks.state.ready",
 };
 
-const STATE_TONES: Record<TaskDisplayState, TaskTone> = {
-  running: "info",
-  waiting: "warn",
-  sleeping: "neutral",
-  result_ready: "info",
-  completed: "ok",
-  aborted: "neutral",
-  failed: "error",
-  paused: "neutral",
-  scheduled: "neutral",
-  ready: "neutral",
-};
+/** Task-run tones come from the shared status vocabulary; plan states stay neutral. */
+function vocabularyTone(state: TaskDisplayState): TaskTone {
+  const vocabulary = fromTaskRun(state);
+  return vocabulary ? STATUS_TONE[vocabulary] : "neutral";
+}
 
 export function stateKey(state: TaskDisplayState): TranslationKey {
   return STATE_KEYS[state];
 }
 
 export function stateTone(state: TaskDisplayState): TaskTone {
-  return STATE_TONES[state];
+  return vocabularyTone(state);
 }
 
+const BADGE_STATES: Record<TaskTone, string> = {
+  info: "running",
+  accent: "awaiting_input",
+  warn: "waiting_budget",
+  ok: "ok",
+  error: "error",
+  neutral: "neutral",
+};
+
 export function badgeState(tone: TaskTone): string {
-  return tone === "info" ? "running" : tone;
+  return BADGE_STATES[tone];
 }
 
 export function stateWords(
@@ -206,7 +209,7 @@ export type TaskStatusKind =
 
 export interface TaskStatus {
   kind: TaskStatusKind;
-  tone: Exclude<TaskTone, "neutral">;
+  tone: TaskTone;
   line: TranslationKey;
   action: TaskAction | null;
 }
@@ -250,7 +253,7 @@ export function taskStatus(input: {
     const waiting = waitingView(run.waiting_reason);
     return {
       kind: "waiting",
-      tone: waiting.party === "you" ? "warn" : "info",
+      tone: STATUS_TONE[fromTaskRun("waiting", waiting.party) ?? "you"],
       line: waiting.line,
       action: waiting.action,
     };
@@ -258,7 +261,7 @@ export function taskStatus(input: {
   if (run?.state === "result_ready")
     return {
       kind: "result_ready",
-      tone: "info",
+      tone: "accent",
       line: "tasks.strip.result_ready",
       action: "review",
     };
@@ -267,7 +270,7 @@ export function taskStatus(input: {
   if (run?.state === "running")
     return { kind: "running", tone: "info", line: "tasks.strip.running", action: null };
   if (run?.state === "sleeping")
-    return { kind: "sleeping", tone: "info", line: "tasks.strip.sleeping", action: null };
+    return { kind: "sleeping", tone: "warn", line: "tasks.strip.sleeping", action: null };
   if (hasSchedule(task) && grantLive === false)
     return {
       kind: "grant_required",
@@ -278,7 +281,7 @@ export function taskStatus(input: {
   if (run?.state === "completed")
     return { kind: "completed", tone: "ok", line: "tasks.strip.completed", action: null };
   if (run?.state === "aborted")
-    return { kind: "aborted", tone: "info", line: "tasks.strip.aborted", action: null };
+    return { kind: "aborted", tone: "neutral", line: "tasks.strip.aborted", action: null };
   if (hasSchedule(task))
     return { kind: "scheduled", tone: "ok", line: "tasks.strip.scheduled", action: null };
   return { kind: "ready", tone: "info", line: "tasks.strip.ready", action: null };

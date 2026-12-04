@@ -24,6 +24,7 @@ export {
   bubbleSide,
   previousSides,
 } from "./model/bubble-model";
+export { composerHintFor } from "./model/composer-hint";
 export type { ChatForm } from "./model/form";
 export {
   type AttachmentPreview,

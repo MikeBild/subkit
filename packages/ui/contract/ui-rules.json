@@ -22,6 +22,16 @@
         "apps/cockpit/src/components/cockpit/patterns/page-header-order.test.tsx"
       ]
     },
+    "CALM-R9": {
+      "rule": "Status: one vocabulary, one status per region, rail instead of sentences. Turn, run, task-run, playbook and Connector statuses map through the shared status vocabulary to seven states with one word, tone and icon each; a region shows one status; progress shows as a status rail with a short phase label.",
+      "enforced_by": [
+        "packages/ui/src/test/status-vocabulary.test.ts",
+        "packages/ui/src/test/status-rail.test.tsx",
+        "apps/cockpit/src/lib/status-vocabulary.test.ts",
+        "apps/cockpit/src/features/chat/model/rail.test.ts",
+        "apps/cockpit/src/features/runs/model/run-rail.test.ts"
+      ]
+    },
     "CUI-TOKEN-1": {
       "enforced_by": ["apps/cockpit/src/app/token-sync.test.ts"]
     },

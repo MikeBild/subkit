@@ -1,25 +1,24 @@
 import { cn } from "@ui/lib/utils";
 import { useId, useMemo, useState } from "react";
-import { LiveIndicator } from "@/components/cockpit/live-indicator";
+import { StatusRail } from "@/components/cockpit/patterns";
 import { useConnectorRecords } from "@/features/connectors";
 import { useI18n } from "@/lib/i18n-context";
 import { useNow } from "@/lib/use-now";
 import { activityLine, type TurnActivity } from "../model/activity";
-import {
-  type ActivityNames,
-  activitySentence,
-  stepOutcomeKey,
-  stepSentence,
-} from "../model/activity-labels";
+import { type ActivityNames, stepOutcomeKey, stepSentence } from "../model/activity-labels";
+import { turnRail } from "../model/rail";
 import { CHAT_QUIET_ROW } from "./rhythm";
 import { StepIcon, StepToggleLabel } from "./step-group";
 
 export function ChatActivityLine({
   activity,
   workflowNameFor,
+  answerStreaming = false,
 }: {
   activity: TurnActivity;
   workflowNameFor: (slug: string) => string | null;
+  /** The answer bubble already shows the writing with its caret; the line then stays away. */
+  answerStreaming?: boolean;
 }) {
   const { t } = useI18n();
   const now = useNow(true);
@@ -36,23 +35,33 @@ export function ChatActivityLine({
     };
   }, [connectors, workflowNameFor]);
   const line = activityLine(activity, now);
-  const sentence = activitySentence(t, line, names);
+  const rail = turnRail(t, activity, line, names);
   const history = activity.steps;
   const problems = history.filter((step) => step.ok === false).length;
+  if (answerStreaming && line.now.kind === "writing") return null;
   return (
     <div className="grid min-w-0 gap-1 text-sm text-muted-foreground" data-testid="chat-activity">
       <div className={cn(CHAT_QUIET_ROW, "flex-wrap")}>
-        <LiveIndicator kind="spinner" testId="chat-activity-indicator" />
         <span
           role="status"
           aria-live="polite"
           aria-atomic="true"
           className="min-w-0"
-          data-testid="chat-activity-line"
           data-phase={line.now.kind}
           data-retry={line.retry ? line.retry.scope : undefined}
+          data-testid="chat-activity-line"
         >
-          {sentence}
+          <StatusRail
+            state={rail.state}
+            steps={rail.steps}
+            label={<span data-testid="chat-activity-label">{rail.label}</span>}
+            size="xs"
+            live={false}
+            title={t("status.rail.since", {
+              seconds: String(Math.max(0, Math.round((now - activity.since) / 1000))),
+            })}
+            testId="chat-activity-indicator"
+          />
         </span>
         {line.idleMinutes !== null ? (
           <span className="tabular-nums" data-testid="chat-activity-idle">
