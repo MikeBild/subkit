@@ -112,6 +112,9 @@ const en = {
   deadTitle: "Link expired or unavailable",
   deadMessage:
     "This link cannot be used to decide. Request a fresh review link. This page cannot establish whether an earlier decision or execution occurred.",
+  unknownLinkTitle: "Link invalid",
+  unknownLinkMessage:
+    "This approval link is not valid. Check that you opened the complete link without extra characters at the end. Older links are removed after a while; in that case, request a new link. No decision was recorded.",
   invalidTitle: "Invalid submission",
   invalidMessage: "A valid link and decision are required. This submission recorded no decision.",
   signTitle: "Sign in to decide",
@@ -249,6 +252,9 @@ const de: typeof en = {
   deadTitle: "Link abgelaufen oder nicht verfügbar",
   deadMessage:
     "Mit diesem Link ist keine Entscheidung möglich. Fordere einen neuen Link an. Diese Seite kann nicht feststellen, ob früher eine Entscheidung oder ein Lauf stattgefunden hat.",
+  unknownLinkTitle: "Link ungültig",
+  unknownLinkMessage:
+    "Dieser Freigabe-Link ist ungültig. Prüfe, ob du den vollständigen Link ohne zusätzliche Zeichen am Ende geöffnet hast. Ältere Links werden nach einiger Zeit entfernt; fordere in diesem Fall einen neuen Link an. Es wurde keine Entscheidung gespeichert.",
   invalidTitle: "Ungültige Übermittlung",
   invalidMessage:
     "Ein gültiger Link und eine Entscheidung sind erforderlich. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
