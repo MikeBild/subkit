@@ -26,6 +26,7 @@ export const SUGGESTION_SYSTEM_PROMPT = [
   "- Assistant-voice ('Let me...', 'I'll...', 'Here is...')",
   "- New ideas the user did not ask about",
   "- Multiple sentences",
+  "- Storing, noting or remembering secrets: passwords, credentials, API keys, tokens (Passwort, Zugangsdaten)",
   "",
   "Stay silent if the next step isn't obvious from what the user said.",
   "",

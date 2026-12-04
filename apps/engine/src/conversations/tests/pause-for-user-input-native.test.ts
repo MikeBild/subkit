@@ -143,7 +143,7 @@ describe("pauseForUserInput — MCP-native form elicitation (capable client)", (
       .where(
         and(
           eq(auditLog.tenant_id, tenant_id),
-          eq(auditLog.action, AuditAction.APPROVAL_REQUESTED),
+          eq(auditLog.action, AuditAction.ELICITATION_REQUESTED),
           eq(auditLog.resource_id, result.pause.elicitation_id),
         ),
       )

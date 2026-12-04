@@ -36,7 +36,7 @@ import {
   withWorkflowName,
 } from "../model/approval";
 import { bubbleSide } from "../model/bubble-model";
-import type { ChatChoice, ChoiceAnswer } from "../model/choice";
+import { type ChatChoice, type ChoiceAnswer, isQuestionTool } from "../model/choice";
 import { answerSources } from "../model/citations";
 import type { ChatForm } from "../model/form";
 import {
@@ -449,11 +449,7 @@ export function ChatMessage({
       now: Date.now(),
     });
     const answeredQuestion =
-      tool.type === "dynamic-tool" &&
-      (tool.toolName === "ask_user_choice" ||
-        tool.toolName === "ask_user_text" ||
-        tool.toolName === "ask_user_form") &&
-      verdict.outcome === "ok";
+      tool.type === "dynamic-tool" && isQuestionTool(tool.toolName) && verdict.outcome === "ok";
     const choiceStatus =
       tool.type === "dynamic-tool"
         ? (tool.output as { status?: string } | undefined)?.status
