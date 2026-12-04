@@ -3,11 +3,11 @@ import { type Db, getDb } from "../../db/client.ts";
 import { knowledgePreloadPlan, withinTokenBudget } from "../../knowledge/index.ts";
 import { logger } from "../../logging/index.ts";
 import { idHashesCapped } from "../../observability/id-hashes.ts";
+import { timePhaseAsync } from "../../observability/index.ts";
 import {
   recordAuthoringContextSkillsUsed,
   recordLlmContextAssembled,
 } from "../../observability/instrumentation.ts";
-import { timePhaseAsync } from "../../observability/runtime-telemetry.ts";
 import { loadPersonalNotesBlock } from "../../personal-notes/index.ts";
 import { loadActiveConventions, NO_CONVENTIONS } from "../../skills/conventions.ts";
 import { retrieveApplicableSkills } from "../../skills/service.ts";

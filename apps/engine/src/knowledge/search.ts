@@ -1,6 +1,6 @@
 import type { Executor } from "../db/index.ts";
 import { log } from "../logging/index.ts";
-import { timePhaseAsync } from "../observability/runtime-telemetry.ts";
+import { timePhaseAsync } from "../observability/index.ts";
 import { TtlCache } from "../utils/index.ts";
 import { knowledgeSearchCacheKey } from "./core/search-key.ts";
 import { workspaceFtsConfig } from "./persistence/chunks.ts";

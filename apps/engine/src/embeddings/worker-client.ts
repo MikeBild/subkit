@@ -102,23 +102,22 @@ export function createEmbeddingWorkerClient(
     warmup(): Promise<void> {
       if (!warmupPromise) {
         const start = Date.now();
-        warmupPromise = request({ id: ++nextId, kind: "embed", texts: ["warmup"] }).then(
-          (response) => {
-            warmed =
-              response.kind === "embed" &&
-              response.vectors.length === 1 &&
-              response.vectors[0]!.length > 0 &&
-              !unavailable;
-            logger.info({
-              module: "embeddings",
-              action: warmed ? "warmup.finished" : "warmup.failed",
-              msg: warmed
-                ? "local embedding model warmed"
-                : "embedding warmup failed; retrieval falls back to FTS",
-              duration_ms: Date.now() - start,
-            });
-          },
-        );
+        warmupPromise = (async () => {
+          const response = await request({ id: ++nextId, kind: "embed", texts: ["warmup"] });
+          warmed =
+            response.kind === "embed" &&
+            response.vectors.length === 1 &&
+            response.vectors[0]!.length > 0 &&
+            !unavailable;
+          logger.info({
+            module: "embeddings",
+            action: warmed ? "warmup.finished" : "warmup.failed",
+            msg: warmed
+              ? "local embedding model warmed"
+              : "embedding warmup failed; retrieval falls back to FTS",
+            duration_ms: Date.now() - start,
+          });
+        })();
       }
       return warmupPromise;
     },
@@ -179,8 +178,9 @@ export function warmupLocalEmbeddings(): Promise<void> {
   if (!diagnosticInline()) return client.warmup();
   if (!inlineWarmup) {
     const start = Date.now();
-    inlineWarmup = workerEmbedTexts(["warmup"])
-      .then((vectors) => {
+    inlineWarmup = (async () => {
+      try {
+        const vectors = await workerEmbedTexts(["warmup"]);
         inlineWarmed = vectors.length === 1 && vectors[0]!.length > 0;
         logger.info({
           module: "embeddings",
@@ -188,15 +188,15 @@ export function warmupLocalEmbeddings(): Promise<void> {
           msg: "inline embedding warmup completed",
           duration_ms: Date.now() - start,
         });
-      })
-      .catch(() => {
+      } catch {
         logger.warn({
           module: "embeddings",
           action: "warmup.failed",
           msg: "inline embedding warmup failed; retrieval falls back to FTS",
           duration_ms: Date.now() - start,
         });
-      });
+      }
+    })();
   }
   return inlineWarmup;
 }

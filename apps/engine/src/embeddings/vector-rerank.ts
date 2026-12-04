@@ -1,4 +1,4 @@
-import { timePhaseAsync } from "../observability/runtime-telemetry.ts";
+import { timePhaseAsync } from "../observability/index.ts";
 import { cosineSimilarity, embedText } from "./local-provider.ts";
 import { localQueryReady } from "./worker-client.ts";
 
