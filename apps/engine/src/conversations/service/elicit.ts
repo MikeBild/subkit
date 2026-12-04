@@ -12,11 +12,11 @@ import {
 } from "../../devices/confirmation-port.ts";
 import { askBeforeWritingFor } from "../../identity/index.ts";
 import { withContext } from "../../logging/context.ts";
-import { log } from "../../logging/index.ts";
 import { rehydrateApprovalRequester } from "../../tools/approval-requester.ts";
 import type { AnswerActor } from "../answer-actor.ts";
 import { decidedByAuditActor, decidedByFor } from "../decided-by.ts";
 import type { ElicitationBridge } from "../elicitation-bridge.ts";
+import { logElicitationDecided } from "../elicitation-log.ts";
 import type { ElicitationRecord } from "../elicitations.ts";
 import {
   ElicitationActorMismatchError,
@@ -323,11 +323,10 @@ async function settleElicitation(
     approval_id: p.elicitation_id,
     actor_id: p.actor_id,
   };
-  if (resolved.status === "resolved" && interpretConfirmDecision(output) !== "declined") {
-    log.conversation.approval.approved(decisionLog);
-  } else {
-    log.conversation.approval.rejected({ ...decisionLog, reason: p.reason });
-  }
+  logElicitationDecided(resolved.status, resolved.tool_name, output, {
+    ...decisionLog,
+    ...(p.reason ? { reason: p.reason } : {}),
+  });
 
   await transitionConversation(exec, {
     tenant_id: p.tenant_id,
