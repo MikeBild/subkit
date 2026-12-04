@@ -23,6 +23,7 @@ for (const kind of ["redirect", "OAuth token"] as const) {
         return Response.json({ access_token: "unexpected", token_type: "Bearer" });
       },
     });
+    // bind-wildcard-allowed: remote-origin regression binds one explicit non-loopback interface, never a wildcard.
     const remote = Bun.serve({
       hostname: remoteHost,
       port: 0,
@@ -72,6 +73,7 @@ for (const kind of ["redirect", "OAuth token"] as const) {
 
 test("bug #1025: own local connector and non-local private redirect remain reachable", async () => {
   const local = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("local") });
+  // bind-wildcard-allowed: remote-origin regression binds one explicit non-loopback interface, never a wildcard.
   const remote = Bun.serve({
     hostname: remoteHost,
     port: 0,
@@ -112,6 +114,7 @@ test("bug #1025: own local connector and non-local private redirect remain reach
 });
 
 test("bug #1025: remote OAuth accepts Request inputs without bypassing local-target checks", async () => {
+  // bind-wildcard-allowed: remote-origin regression binds one explicit non-loopback interface, never a wildcard.
   const remote = Bun.serve({
     hostname: remoteHost,
     port: 0,
