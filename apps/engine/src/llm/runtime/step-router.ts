@@ -287,6 +287,12 @@ function activeToolsForStage(
     case "connector_validated":
     case "connector_authenticated":
     case "connector_probed":
+      return keep(
+        (t) =>
+          t.category === "tenant_read" ||
+          t.category === "draft_write" ||
+          t.name === "save_connector_draft",
+      );
     case "workflow_draft_started":
     case "workflow_inspected":
     case "workflow_validated":

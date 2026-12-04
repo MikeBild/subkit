@@ -936,12 +936,23 @@ describe("prepareStep: a finished tool can declare its next step", () => {
 });
 
 describe("bug #1058: connector saves remain reachable", () => {
-  for (const stage of ["connector_draft_started", "connector_inspected", "connector_validated", "connector_authenticated", "connector_probed"] as const) {
+  for (const stage of [
+    "connector_draft_started",
+    "connector_inspected",
+    "connector_validated",
+    "connector_authenticated",
+    "connector_probed",
+  ] as const) {
     test(stage, () => {
-      const toolsByName = { ...TOOLS, ...Object.fromEntries([
-        fakeTool("save_connector_draft", "tenant_write", { authoring_resource: "connector" }),
-      ]) };
-      const active = prepareStep(baseParams({ toolsByName, signals: { stage, surface: "mcp" } }))?.activeTools;
+      const toolsByName = {
+        ...TOOLS,
+        ...Object.fromEntries([
+          fakeTool("save_connector_draft", "tenant_write", { authoring_resource: "connector" }),
+        ]),
+      };
+      const active = prepareStep(
+        baseParams({ toolsByName, signals: { stage, surface: "mcp" } }),
+      )?.activeTools;
       expect(active).toContain("save_connector_draft");
       expect(active).not.toContain("delete_workflow");
       expect(active).not.toContain("save_workflow_draft");
