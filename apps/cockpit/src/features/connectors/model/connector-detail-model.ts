@@ -189,14 +189,8 @@ export function signInFailureKey(failure: string): TranslationKey {
   return SIGN_IN_FAILURE_KEYS.get(failure) ?? "connectorStrip.signInFailure.other";
 }
 
-export function signInFailureLine(
-  failed: { failure: string; code: string | null },
-  t: Translate,
-): string {
-  const reason = t(signInFailureKey(failed.failure));
-  return failed.code
-    ? `${reason} · ${t("connectorStrip.providerCode", { code: failed.code })}`
-    : reason;
+export function signInFailureLine(failed: { failure: string }, t: Translate): string {
+  return t(signInFailureKey(failed.failure));
 }
 
 type ConnectorNotice = "signed_in" | "signed_in_off" | "off" | null;

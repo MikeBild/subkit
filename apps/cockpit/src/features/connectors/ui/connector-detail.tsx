@@ -136,11 +136,13 @@ export function ConnectorTechnicalFacts({
   id,
   headerNames,
   speaksAs,
+  providerCode = null,
 }: {
   record: RecordValue;
   id: string;
   headerNames: readonly string[];
   speaksAs?: { issuer: string; subject: string } | null;
+  providerCode?: string | null;
 }) {
   const { t, dateTime } = useI18n();
   const driver = text(record, "driver");
@@ -233,6 +235,15 @@ export function ConnectorTechnicalFacts({
               </span>
             ),
             testId: "connector-fact-docs",
+          },
+        ]
+      : []),
+    ...(providerCode
+      ? [
+          {
+            label: t("connectorStrip.providerCode"),
+            value: <span className="break-all font-mono text-xs">{providerCode}</span>,
+            testId: "connector-technical-provider-code",
           },
         ]
       : []),

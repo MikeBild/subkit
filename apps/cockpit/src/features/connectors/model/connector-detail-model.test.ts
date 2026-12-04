@@ -167,7 +167,7 @@ describe("coming back from a sign-in", () => {
     );
   });
 
-  test("the provider's code comes along when it is a code, and is named in the strip", () => {
+  test("the provider's code comes along when it is a code, and the strip names only the human reason", () => {
     const failed = signInReturn("?signin_failed=provider_declined&signin_code=invalid_scope");
     expect(failed).toEqual({
       kind: "signin_failed",
@@ -178,17 +178,13 @@ describe("coming back from a sign-in", () => {
       expect(signInReturn(`?signin_failed=provider_declined&signin_code=${hostile}`)).toMatchObject(
         { code: null },
       );
-    const line = (locale: "de" | "en", code: string | null) =>
-      signInFailureLine({ failure: "provider_declined", code }, (key, values) =>
-        translate(locale, key, values),
-      );
-    expect(line("de", "invalid_scope")).toBe(
-      "Der Anbieter hat die Anmeldung nicht bestätigt · Anbietercode: invalid_scope",
-    );
-    expect(line("en", "invalid_scope")).toBe(
-      "The provider did not confirm the sign-in · Provider code: invalid_scope",
-    );
-    expect(line("de", null)).toBe("Der Anbieter hat die Anmeldung nicht bestätigt");
+    const line = (locale: "de" | "en", failed: { failure: string; code: string | null }) =>
+      signInFailureLine(failed, (key, values) => translate(locale, key, values));
+    const declined = { failure: "provider_declined", code: "invalid_scope" };
+    expect(line("de", declined)).toBe("Der Anbieter hat die Anmeldung nicht bestätigt");
+    expect(line("en", declined)).toBe("The provider did not confirm the sign-in");
+    expect(line("de", declined)).not.toContain("invalid_scope");
+    expect(translate("de", "connectorStrip.providerCode")).toBe("Anbietercode");
   });
 
   test("every failure the engine sends has its own reason in both languages", () => {

@@ -1,7 +1,7 @@
 import { brokerProviderNames, brokerProviderSlugs } from "@shared/broker-providers.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Panel, Pill } from "@ui/atoms/pill";
+import { Panel } from "@ui/atoms/pill";
 import { PageSkeleton } from "@ui/atoms/skeleton";
 import { ConnectionGraphic } from "@ui/molecules/connection-graphic";
 import { EmptyState } from "@ui/molecules/empty-state";
@@ -35,7 +35,6 @@ import { ForbiddenState } from "@/components/failure-state";
 import { CatalogSummary } from "@/features/catalog";
 import { useBrokerSignIn } from "@/features/connectors/hooks/use-broker-sign-in";
 import { useConnectorCardActions } from "@/features/connectors/hooks/use-connector-card-actions";
-import { driverLabel } from "@/features/connectors/model/connector-labels";
 import { allPages, ChatMenu, useLegacySearch, usePageMenu } from "@/features/knowledge";
 import { CreateAction } from "@/features/workflows";
 import { humanizeCategory } from "@/features/workflows/model";
@@ -334,21 +333,11 @@ function Card({
         onClick={() => void navigate({ to: connectorHref(c.id) })}
       >
         <ServiceIcon service={namedService(c.name)} tile="lg" />
-        <span className="min-w-[8rem] flex-1">
-          <span className="block truncate font-semibold" title={c.name}>
-            {c.name}
-          </span>
-          <span className="block truncate font-mono text-xs text-muted-foreground">
-            {c.account}
-          </span>
+        <span className="block min-w-[8rem] flex-1 truncate font-semibold" title={c.name}>
+          {c.name}
         </span>
         <EnvChip env={c.env} label={t(c.env === "prod" ? "cn.env.prod" : "cn.env.test")} />
       </button>
-      {c.health !== "reauth" && (
-        <Pill tone={tone} className="self-start">
-          {t(`cn.health.${c.health}`)}
-        </Pill>
-      )}
       {signin && (
         <StatusStrip tone={signinStrip(signin).tone} className="mb-0">
           {t(signinStrip(signin).key)}
@@ -366,7 +355,6 @@ function Card({
       />
       <p className="text-xs text-muted-foreground" data-testid="cn-meta">
         {[
-          driverLabel(c.driver, t),
           c.tools === null
             ? null
             : t(

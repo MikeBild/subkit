@@ -3,7 +3,7 @@ import { Checkbox } from "@ui/atoms/checkbox";
 import { cn } from "@ui/lib/utils";
 import { CircleCheck, CircleExclamationPoint } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { CodeBlock, CollapsibleSection } from "@/components/cockpit/patterns";
+import { CodeBlock, CollapsibleSection, TechnicalDetails } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { computeLineDiff, focusDiff, toDiffLines } from "@/lib/line-diff";
 import {
@@ -195,8 +195,9 @@ function ChangeTestLine({ review, testId }: { review: ChangeReviewState; testId:
   const result = review.result;
   if (!result) return null;
   const unavailable = !result.ok && result.error === null;
+  const failed = !result.ok && !unavailable;
   return (
-    <p
+    <div
       className={cn(
         "flex items-start gap-2 text-sm",
         result.ok ? "text-success-ink" : unavailable ? "text-muted-foreground" : "text-destructive",
@@ -210,14 +211,26 @@ function ChangeTestLine({ review, testId }: { review: ChangeReviewState; testId:
       ) : unavailable ? null : (
         <CircleExclamationPoint aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       )}
-      <span className="min-w-0 [overflow-wrap:anywhere]">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         {result.ok
           ? t("changeReview.test.passed")
           : unavailable
             ? t("changeReview.test.unavailable")
-            : t("changeReview.test.failed", { error: result.error ?? "" })}
-      </span>
-    </p>
+            : t("changeReview.test.failed")}
+        {failed && result.error ? (
+          <div className="mt-2 text-foreground">
+            <TechnicalDetails testId={`${testId}-technical`}>
+              <CodeBlock
+                label={t("workflow.preview.error")}
+                code={result.error}
+                lang="text"
+                testId={`${testId}-error`}
+              />
+            </TechnicalDetails>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

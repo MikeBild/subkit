@@ -307,7 +307,7 @@ describe("schema form", () => {
     expect(html).toContain("Eintrag hinzufügen");
     expect(html).toContain('data-slot="schema-group"');
     expect(html).toContain("Organisation fehlt.");
-    expect(html).toContain("Als JSON eingeben");
+    expect(html).toContain("Alle Eingaben als Text");
     expect(html).toContain('data-state="closed"');
     expect(html).not.toMatch(/<textarea/);
   });

@@ -12,7 +12,6 @@ import {
   sidePanelContextName,
   sidePanelSubject,
   sidePanelTabs,
-  technicalFactsPlace,
 } from "./side-panel-model";
 
 const ID = "018f4b4a-6d33-7b3a-9c2d-123456789abc";
@@ -56,14 +55,6 @@ describe("side panel model", () => {
     expect(sidePanelTabs("/workflows")).toEqual(["chat", "details", "history"]);
     expect(shownSidePanelTab("chat", sidePanelTabs("/chat"))).toBe("details");
     expect(shownSidePanelTab("history", sidePanelTabs("/chat"))).toBe("history");
-  });
-
-  test("technical facts have one place: the Details tab, or inline where a sheet covers the panel", () => {
-    expect(technicalFactsPlace({ sidePanel: true, presentation: "page" })).toBe("details");
-    expect(technicalFactsPlace({ sidePanel: true, presentation: "docked" })).toBe("details");
-    expect(technicalFactsPlace({ sidePanel: true, presentation: "modal" })).toBe("inline");
-    for (const presentation of ["page", "docked", "modal"] as const)
-      expect(technicalFactsPlace({ sidePanel: false, presentation })).toBe("inline");
   });
 
   test("resizes by drag towards the left and by arrow keys", () => {

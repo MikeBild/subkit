@@ -12,7 +12,6 @@ import { useActorDirectory } from "@/app/actor-directory";
 import { actorDirectoryName } from "@/app/actor-directory-model";
 import { absolute, runHref, workflowHref } from "@/app/links";
 import { useSession } from "@/app/session";
-import { technicalFactsPlace } from "@/app/side-panel-model";
 import { useNameIndex } from "@/app/use-decisions";
 import {
   ActionButton,
@@ -23,9 +22,7 @@ import {
   RecordSheet,
   RowsSkeleton,
   Section,
-  SideDetails,
   SideOverlayLayer,
-  SideSection,
   SideStatus,
   StatusBadge,
   StatusStrip,
@@ -194,11 +191,8 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   const directory = useActorDirectory(true);
   const [openStep, setOpenStep] = useState<number | null>(null);
   const docked = useSheetDocked();
-  const side =
-    technicalFactsPlace({
-      sidePanel: useSideDetailsAvailable(),
-      presentation: page ? "page" : docked ? "docked" : "modal",
-    }) === "details";
+  const sideAvailable = useSideDetailsAvailable();
+  const sideStatus = sideAvailable && docked && !page;
   const detail = useQuery({
     queryKey: ["run", run.id],
     queryFn: () => apiCall("get", "/v1/executions/{id}", { path: { id: run.id } }),
@@ -356,7 +350,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   const step = openStep === null ? null : (stepItems[openStep] ?? null);
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="run-detail-body">
-      {side && !page ? (
+      {sideStatus ? (
         <Layer page={page}>
           <SideStatus
             testId="side-run-status"
@@ -658,64 +652,27 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
                     : []),
                 ])}
             />
-            {side ? (
-              <Layer page={page}>
-                <SideDetails>
-                  <SideSection title={t("sidePanel.details.technical")} testId="side-run-technical">
-                    <FactList items={facts} testId="run-detail-facts" />
-                    {errorEvidence && failing ? (
-                      <Copyable>
-                        <CodeBlock
-                          label={t("runs.detail.errorOfStep", { step: failing.step_key })}
-                          code={hideTechnicalIdentifiers(
-                            errorEvidence,
-                            t("tool.referenceHiddenInline"),
-                          )}
-                          testId="run-detail-error"
-                        />
-                      </Copyable>
-                    ) : null}
-                    {payload ? (
-                      <Copyable>
-                        <CodeBlock
-                          label={payloadLabel}
-                          code={hideTechnicalIdentifiers(
-                            payload.text,
-                            t("tool.referenceHiddenInline"),
-                          )}
-                          testId="run-detail-result"
-                        />
-                      </Copyable>
-                    ) : null}
-                  </SideSection>
-                </SideDetails>
-              </Layer>
-            ) : (
-              <TechnicalDetails testId="run-detail-technical">
-                <FactList items={facts} testId="run-detail-facts" />
-                {errorEvidence && failing ? (
-                  <Copyable>
-                    <CodeBlock
-                      label={t("runs.detail.errorOfStep", { step: failing.step_key })}
-                      code={hideTechnicalIdentifiers(
-                        errorEvidence,
-                        t("tool.referenceHiddenInline"),
-                      )}
-                      testId="run-detail-error"
-                    />
-                  </Copyable>
-                ) : null}
-                {payload ? (
-                  <Copyable>
-                    <CodeBlock
-                      label={payloadLabel}
-                      code={hideTechnicalIdentifiers(payload.text, t("tool.referenceHiddenInline"))}
-                      testId="run-detail-result"
-                    />
-                  </Copyable>
-                ) : null}
-              </TechnicalDetails>
-            )}
+            <TechnicalDetails testId="run-detail-technical">
+              <FactList items={facts} testId="run-detail-facts" />
+              {errorEvidence && failing ? (
+                <Copyable>
+                  <CodeBlock
+                    label={t("runs.detail.errorOfStep", { step: failing.step_key })}
+                    code={hideTechnicalIdentifiers(errorEvidence, t("tool.referenceHiddenInline"))}
+                    testId="run-detail-error"
+                  />
+                </Copyable>
+              ) : null}
+              {payload ? (
+                <Copyable>
+                  <CodeBlock
+                    label={payloadLabel}
+                    code={hideTechnicalIdentifiers(payload.text, t("tool.referenceHiddenInline"))}
+                    testId="run-detail-result"
+                  />
+                </Copyable>
+              ) : null}
+            </TechnicalDetails>
           </div>
         </>
       )}

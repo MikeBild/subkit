@@ -35,10 +35,11 @@ function FailedPage() {
 }
 
 describe("error notice", () => {
-  test("lists code, HTTP status, request id and time of an API failure", () => {
+  test("lists code, message, HTTP status, request id and time of an API failure", () => {
     const error = new ApiError(409, { code: "schedule_paused", message: "paused" }, "trace-1");
     expect(errorTechnicalRows(error, AT)).toEqual([
       { key: "code", value: "schedule_paused" },
+      { key: "message", value: "paused" },
       { key: "http", value: "409" },
       { key: "request", value: "trace-1" },
       { key: "time", value: "2026-11-20T08:15:00.000Z" },

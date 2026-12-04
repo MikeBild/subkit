@@ -177,9 +177,7 @@ export function WorkflowReviewDialog({
           {review && (
             <>
               <section className="flex flex-col gap-2">
-                <SectionHeading className="text-sm font-medium">
-                  {t("reviewWorkflow.changes")}
-                </SectionHeading>
+                <SectionHeading>{t("reviewWorkflow.changes")}</SectionHeading>
                 <p className="text-sm text-muted-foreground">
                   {review.description || review.workflow_name}
                 </p>
@@ -201,9 +199,7 @@ export function WorkflowReviewDialog({
                 )}
               </section>
               <section className="flex flex-col gap-3 border-t border-border pt-4">
-                <SectionHeading className="text-sm font-medium">
-                  {t("reviewWorkflow.onCompletion")}
-                </SectionHeading>
+                <SectionHeading>{t("reviewWorkflow.onCompletion")}</SectionHeading>
                 <div className="flex gap-3 text-sm">
                   <Save className="mt-0.5 size-4 text-muted-foreground" aria-hidden="true" />
                   <span>{t("reviewWorkflow.saveDraft")}</span>

@@ -117,7 +117,7 @@ For those steps, select **Fix it in the chat**: SubKit changes exactly those ste
 ### Start the workflow
 
 1. On the workflow page, select **Start**.
-2. Fill in the form if the workflow asks for inputs. You only type JSON under **Enter as JSON**.
+2. Fill in the form if the workflow asks for inputs. To type all inputs at once, use **All inputs as text**.
 3. Select **Start** to confirm. The dialog says **Starts a run of the approved version.**
    Without an approval, the button reads **Start a trial run**.
 
