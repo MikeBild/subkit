@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "df8a53a7bbd7ed22660859dea63f0453b82088a5",
+  "source": "b185e7101eeac6d622ec1f68d34d944d9ce20cba",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2613,11 +2613,24 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Rate and quota limits now show the real waiting time from the provider, and Bifrost joins the AI gateway presets.",
         "A new “Morning brief” setup job builds a daily summary from your calendar and mail."
       ]
+    },
+    {
+      "version": "v14.8.0",
+      "notes": [],
+      "highlights": [
+        "When a model is limited or out of quota, the chat shows one clear notice with the real waiting time and what to do next.",
+        "Spend and budgets now count AI gateway calls even when the gateway reports no price, using a catalog estimate.",
+        "One broken card in a conversation no longer takes down the whole chat; it shows a short notice and the rest stays readable.",
+        "A day after you connect Gmail or Google Calendar, the overview offers once to set up a “Morning brief”; dismiss it and it stays gone.",
+        "The morning brief setup opens straight from that offer with the job already selected."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [],
+    "notes": [
+      "calmer Cockpit and desktop: one font, fewer words, technical details folded away, one status (#1049)"
+    ],
     "highlights": null
   },
   "highlights": {
@@ -2851,6 +2864,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "One broken card in a conversation no longer takes down the whole chat; it shows a short notice and the rest stays readable.",
       "A day after you connect Gmail or Google Calendar, the overview offers once to set up a “Morning brief”; dismiss it and it stays gone.",
       "The morning brief setup opens straight from that offer with the job already selected."
+    ],
+    "14.9.0": [
+      "The Cockpit and SubKit Desktop now ship their own font, so text looks the same on every computer, with clear sizes for titles, sections and body text.",
+      "Pages say less: settings use short labels with help behind “?”, and each state appears once instead of as badge, sentence and dot.",
+      "Technical details such as IDs, raw errors and request data now sit in one collapsed “Technical details” section on every page.",
+      "The chat reads like a conversation: quiet steps fold into one line, answered questions become short receipts, and the next step is easy to spot.",
+      "When a run waits for your go-ahead, the chat shows a card that takes you straight to the approval.",
+      "Suggestions and conversation titles follow your language and never show internal IDs.",
+      "SubKit Desktop explains startup problems in plain words and copies the details only when you ask for them."
     ]
   }
 };
