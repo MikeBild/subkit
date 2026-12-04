@@ -52,6 +52,7 @@ function discover(
   scope?: string,
   path = "/openapi.json",
 ) {
+  const localScope = scope ? connectorLocalScope({ base_url: scope }) : undefined;
   return _withEgressTenantOriginForTests(
     async () => tenantOrigin,
     () =>
@@ -59,7 +60,7 @@ function discover(
         tenant_id: "local-discovery-fixture",
         exec: {} as Executor,
         base_url: `${origin}${path}`,
-        ...(scope ? { local_mcp: connectorLocalScope({ base_url: scope }) } : {}),
+        ...(localScope ? { local_mcp: localScope } : {}),
         strategies: [openApiDirectStrategy],
       }),
   );
