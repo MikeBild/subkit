@@ -10,7 +10,15 @@ test("the real embedding worker returns normalized aligned vectors while the mai
   await warming;
   expect(await localQueryReady()).toBe(true);
   expect(await embeddingsAvailable()).toBe(true);
-  expect(await embedQuery("first chat turn after warmup")).toHaveLength(384);
+  for (const query of [
+    "What is the quokkaberry gate code?",
+    "Which gate has the quokkaberry code?",
+    "Where is the quokkaberry terminus?",
+  ]) {
+    const started = performance.now();
+    expect(await embedQuery(query)).toHaveLength(384);
+    expect(performance.now() - started).toBeLessThan(750);
+  }
   const text = "A customer needs a receipt for the paid invoice. ".repeat(100);
   let ticks = 0;
   const timer = setInterval(() => ticks++, 10);
