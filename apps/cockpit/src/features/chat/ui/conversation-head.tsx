@@ -23,7 +23,9 @@ export function ConversationHead({
   hasConversation,
   menuItems,
   visibility = null,
+  summary = null,
 }: {
+  summary?: string | null;
   headerText: string;
   badge: { label: string; state: string } | null;
   listOpen: boolean;
@@ -81,6 +83,15 @@ export function ConversationHead({
         </IconButton>
         {menuItems.length > 0 ? <ActionMenu items={menuItems} testId="chat-menu" /> : null}
       </div>
+      {summary ? (
+        <p
+          className="truncate pb-2 text-xs text-muted-foreground"
+          title={summary}
+          data-testid="chat-summary"
+        >
+          {summary}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -127,7 +138,7 @@ export function TurnErrors({
   );
   return (
     <>
-      {(send.error || turnFailure) && (
+      {(send.error || turnFailure) && !(blocked && questionOpen) && (
         <ReadingColumn className="pb-3">
           {failureCause && !blocked ? (
             <ModelErrorNotice
@@ -139,7 +150,7 @@ export function TurnErrors({
             />
           ) : (
             <StatusStrip
-              tone="error"
+              tone={blocked ? "accent" : "error"}
               testId="chat-error"
               line={
                 blocked

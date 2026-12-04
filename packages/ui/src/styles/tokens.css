@@ -15,7 +15,11 @@
 @custom-variant nav-docked (@media (width >= 68.75rem));
 
 @theme inline {
+  /* Three radii, one per surface (Calm UI R2): a control 8px, a panel 12px, a dialog 16px.
+     The scale names map onto them in the theme-map of packages/ui/contract/cockpit-ui.css:
+     sm/md = control, lg/xl = panel, 2xl = dialog. */
   --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
   --radius-dialog: 1rem;
   --text-display: 2rem;
   --text-display--line-height: 2.5rem;
@@ -60,6 +64,49 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+}
+
+/* Type roles (Calm UI R2). Four sizes carry the whole interface; nothing is set below 12px and
+   no component uses an arbitrary `text-[..]`, `leading-[..]` or `tracking-[..]`.
+     title   24/32 semibold  page title                 text-2xl font-semibold leading-8 tracking-tight
+     section 16/24 semibold  section heading            text-base font-semibold
+     body    14/20           running text, rows, fields text-sm
+     meta    12/16           counts, timestamps, hints  text-xs (muted)
+   Components that merge classes with cn() use the scale classes on the right, because
+   tailwind-merge does not know the `type-*` names. The `type-*` utilities serve plain markup
+   (the desktop windows, a page that renders no override). */
+:root {
+  --type-title-size: 1.5rem;
+  --type-title-leading: 2rem;
+  --type-section-size: 1rem;
+  --type-section-leading: 1.5rem;
+  --type-body-size: 0.875rem;
+  --type-body-leading: 1.25rem;
+  --type-meta-size: 0.75rem;
+  --type-meta-leading: 1rem;
+}
+
+@utility type-title {
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-leading);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+@utility type-section {
+  font-size: var(--type-section-size);
+  line-height: var(--type-section-leading);
+  font-weight: 600;
+}
+
+@utility type-body {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+}
+
+@utility type-meta {
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-leading);
 }
 
 @keyframes caret-blink {

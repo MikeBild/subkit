@@ -129,9 +129,7 @@ function StepProgress({
         <IconTile size="sm">
           <ListChecks aria-hidden="true" />
         </IconTile>
-        <SectionHeading id="task-steps-title" className="font-semibold">
-          {t("tasks.overview.steps")}
-        </SectionHeading>
+        <SectionHeading id="task-steps-title">{t("tasks.overview.steps")}</SectionHeading>
       </div>
       <div className="rounded-xl border p-4" data-testid="task-steps">
         <StepGraph

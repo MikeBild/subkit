@@ -1,7 +1,6 @@
 export const vaultEn = {
   "settings.area.vault.title": "Vault",
-  "vault.intro":
-    "API keys, tokens and logins for your workflows. A workflow uses an entry by its handle, and the value never shows up in a run.",
+  "vault.intro": "API keys and logins for your workflows.",
   "vault.add": "Add entry",
   "vault.filter.label": "Whose entries",
   "vault.search": "Search entries",
@@ -40,7 +39,7 @@ export const vaultEn = {
   "vault.neverUsed": "Never used",
   "vault.empty.title": "The vault is empty",
   "vault.empty.body":
-    "Add an API key or a login. Your workflows then use it by its handle, for example {handle}, and never see the value.",
+    "Add an API key or a login. Workflows use it by its handle, such as {handle}, and never see the value.",
   "vault.empty.person": "You have no personal entries yet. Add one and choose “Only me”.",
   "vault.empty.workspace":
     "This workspace has no shared entries yet. Add one and choose “Workspace”.",
@@ -48,13 +47,11 @@ export const vaultEn = {
     "There are no shared entries you can see. Your own entries are under “Only me”.",
   "vault.loadFailed": "The vault couldn’t be loaded. Try again.",
   "vault.add.title": "Add entry",
-  "vault.add.description": "The value is stored encrypted. Workflows only see the handle.",
   "vault.add.submit": "Add",
   "vault.added": "{name} added",
   "vault.field.kind": "What do you want to store?",
   "vault.field.name": "Name",
-  "vault.field.nameHelp":
-    "Lowercase letters, digits, hyphen and underscore. Workflows use the name in the handle.",
+  "vault.field.nameHelp": "Lowercase letters, digits, hyphens and underscores.",
   "vault.field.handlePreview": "Handle: {handle}",
   "vault.field.scope": "Who can use it?",
   "vault.field.scopeReadOnly":
@@ -125,8 +122,7 @@ export const vaultEn = {
 
 export const vaultDe: Record<keyof typeof vaultEn, string> = {
   "settings.area.vault.title": "Tresor",
-  "vault.intro":
-    "API-Keys, Tokens und Logins für deine Workflows. Ein Workflow nutzt einen Eintrag über seinen Handle, der Wert taucht in keinem Run auf.",
+  "vault.intro": "API-Schlüssel und Logins für deine Workflows.",
   "vault.add": "Eintrag hinzufügen",
   "vault.filter.label": "Wessen Einträge",
   "vault.search": "Einträge durchsuchen",
@@ -168,7 +164,7 @@ export const vaultDe: Record<keyof typeof vaultEn, string> = {
   "vault.neverUsed": "Noch nie genutzt",
   "vault.empty.title": "Der Tresor ist leer",
   "vault.empty.body":
-    "Füge einen API-Key oder einen Login hinzu. Deine Workflows nutzen ihn dann über seinen Handle, zum Beispiel {handle}, und sehen den Wert nie.",
+    "Füge einen API-Schlüssel oder Login hinzu. Workflows nutzen ihn über seinen Handle, etwa {handle}, und sehen den Wert nie.",
   "vault.empty.person":
     "Du hast noch keine eigenen Einträge. Füge einen hinzu und wähle „Nur ich“.",
   "vault.empty.workspace":
@@ -177,14 +173,11 @@ export const vaultDe: Record<keyof typeof vaultEn, string> = {
     "Es gibt keine gemeinsamen Einträge, die du sehen kannst. Deine eigenen Einträge findest du unter „Nur ich“.",
   "vault.loadFailed": "Der Tresor konnte nicht geladen werden. Versuch es noch einmal.",
   "vault.add.title": "Eintrag hinzufügen",
-  "vault.add.description":
-    "Der Wert wird verschlüsselt gespeichert. Workflows sehen nur den Handle.",
   "vault.add.submit": "Hinzufügen",
   "vault.added": "{name} hinzugefügt",
   "vault.field.kind": "Was möchtest du ablegen?",
   "vault.field.name": "Name",
-  "vault.field.nameHelp":
-    "Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich. Workflows nutzen den Namen im Handle.",
+  "vault.field.nameHelp": "Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich.",
   "vault.field.handlePreview": "Handle: {handle}",
   "vault.field.scope": "Wer darf ihn nutzen?",
   "vault.field.scopeReadOnly":

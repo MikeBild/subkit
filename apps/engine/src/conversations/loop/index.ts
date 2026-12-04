@@ -19,6 +19,7 @@ import { resolveTurnOutcome } from "./outcome.ts";
 import { resolveTurnPalette } from "./palette.ts";
 import { preflightTurn } from "./preflight.ts";
 import { openTurn } from "./prepare.ts";
+import { emitPreparing, preparingEvent } from "./preparing.ts";
 import { assembleTurnPrompt } from "./prompt.ts";
 import { reviewTurnReply } from "./review.ts";
 import { resolveTurnSkills } from "./skills.ts";
@@ -88,6 +89,7 @@ export async function runLoop(p: RunLoopParams): Promise<RunLoopResult> {
 }
 
 async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
+  emitPreparing(p.onEvent, "context");
   const { base, state } = await openTurn(p, p.step_budget ?? DEFAULT_BUDGET);
   let skills: TurnSkills | undefined;
   const requiresTools =
@@ -115,10 +117,14 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
         },
       };
       let turnSkills: TurnSkills = { loadedSkillSlugs: [], loadedSlugMembership: [] };
-      if (!textOnly) {
-        skills ??= await resolveTurnSkills(base, state);
+      if (!textOnly && !skills) {
+        base.events.push(preparingEvent("skills"));
+        skills = await resolveTurnSkills(base, state);
+      }
+      if (!textOnly && skills) {
         turnSkills = skills;
       }
+      base.events.push(preparingEvent("model"));
       const { prompt, activeConnectorId, recentToolCalls } = await assembleTurnPrompt(
         attempt,
         state,

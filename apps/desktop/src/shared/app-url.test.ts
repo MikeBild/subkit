@@ -13,6 +13,10 @@ import { CHANNELS } from "./channel.ts";
 
 const page = readFileSync(join(import.meta.dir, "..", "connect", "index.html"), "utf8");
 const styles = readFileSync(join(import.meta.dir, "..", "connect", "styles.css"), "utf8");
+const fonts = readFileSync(
+  join(import.meta.dir, "..", "..", "..", "..", "packages", "ui", "src", "styles", "fonts.css"),
+  "utf8",
+);
 
 describe("app url", () => {
   test("the page scheme is not a link scheme of any channel", () => {
@@ -71,6 +75,7 @@ describe("connect page policy", () => {
     const references = [
       ...[...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1] ?? ""),
       ...[...styles.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1] ?? ""),
+      ...[...fonts.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1] ?? ""),
     ];
     expect(references.length).toBeGreaterThan(3);
     for (const reference of references) expect(reference).toMatch(/^[a-z][a-z0-9./-]*$/);

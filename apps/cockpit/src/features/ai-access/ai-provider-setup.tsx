@@ -181,12 +181,7 @@ export function AiProviderSetup({
   }
   return (
     <section className="grid gap-3" aria-labelledby="ai-provider-setup-title">
-      <SectionHeading
-        id="ai-provider-setup-title"
-        className="text-lg leading-6 font-semibold tracking-tight"
-      >
-        {copy.choose}
-      </SectionHeading>
+      <SectionHeading id="ai-provider-setup-title">{copy.choose}</SectionHeading>
       {showAll ? (
         <label htmlFor="ai-provider-search" className="relative block">
           <span className="sr-only">{copy.search}</span>
@@ -260,7 +255,7 @@ function ProviderRow({
       {icon ?? (
         <span
           aria-hidden="true"
-          className="grid size-5 place-items-center rounded-sm border text-[9px] text-muted-foreground"
+          className="grid size-5 place-items-center rounded-sm border text-xs text-muted-foreground"
         >
           AI
         </span>
@@ -361,12 +356,7 @@ function ProviderForm({
         <ChevronLeft aria-hidden="true" className="size-4" />
         {copy.back}
       </button>
-      <SectionHeading
-        id="ai-provider-details-title"
-        className="text-lg leading-6 font-semibold tracking-tight"
-      >
-        {title}
-      </SectionHeading>
+      <SectionHeading id="ai-provider-details-title">{title}</SectionHeading>
       <fieldset disabled={disabled || busy} className="contents">
         {custom ? (
           <label htmlFor="ai-provider-protocol" className="grid gap-1.5 text-sm font-medium">

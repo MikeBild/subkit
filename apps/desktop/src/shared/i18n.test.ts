@@ -1,9 +1,90 @@
 import { describe, expect, test } from "bun:test";
-import { clockLabel, dictionary, fill, messageKeys, resolveLocale, t } from "./i18n.ts";
+import {
+  clockLabel,
+  dictionary,
+  fill,
+  type MessageKey,
+  messageKeys,
+  RETIRED_GERMAN_WORDINGS,
+  resolveLocale,
+  SHORTENED_GERMAN_IMPERATIVE,
+  t,
+} from "./i18n.ts";
 
 const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
 
+const SAME_GERMAN_VALUE_ALLOWED: MessageKey[] = [
+  "app.name",
+  "tray.open",
+  "menu.servers",
+  "report.title",
+  "report.fact.app",
+  "report.cancel",
+  "report.close",
+  "updates.later",
+  "common.back",
+  "connect.checking",
+  "slot.ok",
+  "slot.unreachable",
+  "err.url",
+  "relogin.title",
+  "relogin.button",
+  "firstRun.workspace.title",
+  "profiles.open",
+  "profiles.signIn",
+  "profiles.remove",
+  "profiles.remove.confirm",
+  "permissions.missing",
+  "permissions.done",
+  "settings.title",
+  "local.read",
+  "workspace.choice.local",
+  "workspace.running",
+  "workspace.stopped",
+  "common.offline",
+  "quick.send",
+  "live.status.asking",
+];
+
+const LAYER_ONE_BANNED = /\b(?:Origin|Port|Bundle|Trace-ID|Workspace|Engine)\b/;
+const BANNED_WORD_ALLOWED: MessageKey[] = [];
+
+const MAX_GERMAN_LENGTH = 160;
+const LONG_GERMAN_ALLOWED: MessageKey[] = [];
+
 describe("i18n", () => {
+  test("no two keys share a German value unless the label is allow-listed", () => {
+    const de = dictionary("de");
+    const keysByValue = new Map<string, string[]>();
+    for (const key of messageKeys()) {
+      keysByValue.set(de[key], [...(keysByValue.get(de[key]) ?? []), key]);
+    }
+    const repeated = [...keysByValue]
+      .filter(([, keys]) => keys.length > 1)
+      .map(([value]) => value)
+      .sort();
+    expect(repeated).toEqual(SAME_GERMAN_VALUE_ALLOWED.map((key) => de[key]).sort());
+  });
+
+  test("German text names effects instead of technical terms", () => {
+    const de = dictionary("de");
+    const offenders = messageKeys().filter((key) => LAYER_ONE_BANNED.test(de[key]));
+    expect(offenders).toEqual(BANNED_WORD_ALLOWED);
+  });
+
+  test("German text stays short", () => {
+    const de = dictionary("de");
+    const long = messageKeys().filter((key) => de[key].length > MAX_GERMAN_LENGTH);
+    expect(long).toEqual(LONG_GERMAN_ALLOWED);
+  });
+
+  test("one wording for an unchanged state and one imperative form per verb", () => {
+    for (const text of Object.values(dictionary("de"))) {
+      for (const wording of RETIRED_GERMAN_WORDINGS) expect(text).not.toContain(wording);
+      expect(text).not.toMatch(SHORTENED_GERMAN_IMPERATIVE);
+    }
+  });
+
   test("German keeps the product terms Connector and Run in English", () => {
     const de = dictionary("de");
     const offenders = messageKeys().filter((key) =>

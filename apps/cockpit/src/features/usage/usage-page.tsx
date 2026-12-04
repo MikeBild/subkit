@@ -211,7 +211,7 @@ function UsageScreen() {
                 <Panel>
                   <div className="mb-4 flex items-center gap-3">
                     <IconTile icon={Coins} size="sm" />
-                    <SectionHeading className="font-semibold">{perDay}</SectionHeading>
+                    <SectionHeading>{perDay}</SectionHeading>
                   </div>
                   <div className="h-48" role="img" aria-label={perDay}>
                     <ResponsiveContainer width="100%" height="100%">
@@ -269,7 +269,7 @@ function UsageScreen() {
               <Panel className="mt-4">
                 <div className="mb-4 flex flex-wrap items-center gap-3">
                   <IconTile icon={Coins} size="sm" />
-                  <SectionHeading className="flex-1 font-semibold">{t("us.byArea")}</SectionHeading>
+                  <SectionHeading className="flex-1">{t("us.byArea")}</SectionHeading>
                   <ul className="flex flex-wrap gap-4 text-xs">
                     {AREAS.map((k) => (
                       <li key={k} className="flex items-center gap-2">

@@ -9,6 +9,7 @@ import { useAttentionFresh } from "./attention-seen";
 import { useLiveStatus } from "./live-events";
 import { AttentionDot, LiveIndicator } from "./live-indicator";
 import { useSession } from "./session";
+import { ShellActivity } from "./shell-activity";
 import { SidePanelToggle } from "./side-panel";
 
 export const CHAT_COLUMN = "w-full min-w-0 max-w-[80rem]";
@@ -86,6 +87,7 @@ export function ShellHeader() {
       <NavigationToggle />
       <LiveIndicator status={status} />
       <div className="ml-auto flex shrink-0 items-center gap-2" data-slot="shell-header-actions">
+        <ShellActivity />
         <InstallationNotificationControl />
         <FeedbackButton />
         <SidePanelToggle className={cn(BAR_TOGGLE, "-mr-3 shrink-0")} />

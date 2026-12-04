@@ -55,7 +55,7 @@ export function StandalonePage({
       </header>
       <div className="mx-auto flex w-full max-w-[480px] flex-col gap-6 sm:pt-6">
         <div className={compactHeading ? "flex flex-col" : "flex flex-col gap-2"}>
-          <h1 className="text-2xl font-semibold leading-8 tracking-[-0.02em] [overflow-wrap:anywhere]">
+          <h1 className="text-2xl font-semibold leading-8 tracking-tight [overflow-wrap:anywhere]">
             {title}
           </h1>
           {lead ? (

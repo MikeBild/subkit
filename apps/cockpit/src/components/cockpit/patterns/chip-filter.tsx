@@ -74,7 +74,7 @@ export function ChipFilter({
       >
         {option.label}
         {option.count === undefined ? null : (
-          <span className="text-[11px] opacity-70">{option.count}</span>
+          <span className="text-xs opacity-70">{option.count}</span>
         )}
       </button>
     );

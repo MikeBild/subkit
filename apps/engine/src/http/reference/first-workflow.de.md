@@ -117,7 +117,7 @@ Wähle bei solchen Schritten **Im Chat beheben**: SubKit baut genau diese Schrit
 ### Den Workflow starten
 
 1. Wähle auf der Workflow-Seite **Starten**.
-2. Fülle das Formular aus, wenn der Workflow Eingaben verlangt. JSON gibst du nur unter **Als JSON eingeben** ein.
+2. Fülle das Formular aus, wenn der Workflow Eingaben verlangt. Alle Eingaben auf einmal tippst du unter **Alle Eingaben als Text** ein.
 3. Wähle **Starten**, um zu bestätigen. Der Dialog sagt **Startet einen Run mit der freigegebenen Version.**
    Ohne Freigabe heißt der Button **Probe-Run starten**.
 

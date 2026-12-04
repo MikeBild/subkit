@@ -105,7 +105,6 @@ function unclassified(): string[] {
 const DEBT = new Set<string>([
   "components/cockpit/create-refusal.ts -> @/api/client",
   "components/cockpit/patterns/data-table.tsx -> @/app/links",
-  "components/cockpit/patterns/detail-page.tsx -> @/app/side-panel-model",
   "components/cockpit/patterns/page-header.tsx -> @/app/links",
   "components/cockpit/patterns/standalone-page.tsx -> @/app/standalone-controls",
   "components/cockpit/patterns/template-card.tsx -> @/app/links",

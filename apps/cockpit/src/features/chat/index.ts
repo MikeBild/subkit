@@ -24,6 +24,7 @@ export {
   bubbleSide,
   previousSides,
 } from "./model/bubble-model";
+export { composerHintFor } from "./model/composer-hint";
 export type { ChatForm } from "./model/form";
 export {
   type AttachmentPreview,
@@ -45,6 +46,7 @@ export {
 } from "./model/playbook";
 export { ruleName } from "./model/policy";
 export { resumeNextAction, resumeSummaryLine } from "./model/resume";
+export { conversationChrome } from "./model/run-chrome";
 export { activeConversationId, type ConversationSelection } from "./model/selection";
 export { budgetPill, chatHeaderTitle, optimisticVisible } from "./model/session";
 export { startersVisible } from "./model/start-model";
@@ -73,8 +75,9 @@ export { ChatFormCard } from "./ui/form-card";
 export { ChatListPanel } from "./ui/list-panel";
 export { ChatMessage } from "./ui/message";
 export { AttachmentPreviewSheet, FollowSubmittedTurn, ReadingColumn } from "./ui/parts";
-export { ChatPlaybookSummary } from "./ui/playbook-panel";
+export { ChatPlaybookLine } from "./ui/playbook-panel";
 export { QuestionDock } from "./ui/question-dock";
+export { CHAT_INDENT } from "./ui/rhythm";
 export { ChatStart } from "./ui/start";
 export { TaskRunLine, useRunOfConversation } from "./ui/task-run-line";
 export { ChatTranscript } from "./ui/transcript";

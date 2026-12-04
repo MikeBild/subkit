@@ -15,18 +15,21 @@ import {
   activeConversationId,
   addAttachments,
   budgetPill,
+  CHAT_INDENT,
   ChatComposerArea,
   ChatContextContent,
   ChatContextDock,
   ChatContextSheet,
   ChatListPanel,
-  ChatPlaybookSummary,
+  ChatPlaybookLine,
   ChatStart,
   ChatTranscript,
   ConversationDialogs,
   ConversationHead,
   type ConversationSelection,
   chatHeaderTitle,
+  composerHintFor,
+  conversationChrome,
   conversationFailureKind,
   conversationRefreshInterval,
   conversationVisibility,
@@ -36,9 +39,7 @@ import {
   type PlaybookAction,
   playbookActionTarget,
   playbookAnchorIndex,
-  playbookSummaryVisible,
   QuestionDock,
-  questionExcerpt,
   ReadingColumn,
   type RestoreComposer,
   resumeNextAction,
@@ -237,8 +238,12 @@ export function ChatPage() {
     detailLoaded: detail.data !== undefined,
     rowOutcome: activeRow?.outcome,
   });
-  const badge =
-    sendPending || decidePending
+  const conversationFailed = Boolean(activeId) && queryView(detail, () => false) === "error";
+  const runStrip = Boolean(run?.taskRunId && activeId && !conversationFailed);
+  const chrome = conversationChrome({ runStrip, contextOpen: chatWorkspace.open });
+  const badge = !chrome.headerBadge
+    ? null
+    : sendPending || decidePending
       ? { label: t("chat.outcome.in_progress"), state: "running" }
       : waitsForYou
         ? { label: t("chat.outcome.awaiting_you"), state: "awaiting_input" }
@@ -261,7 +266,6 @@ export function ChatPage() {
     setChatPath(null);
     setListOpen(false);
   };
-  const conversationFailed = Boolean(activeId) && queryView(detail, () => false) === "error";
   const conversationMissing =
     conversationFailed &&
     conversationFailureKind(detail.error ?? detail.failureReason) === "missing";
@@ -281,29 +285,19 @@ export function ChatPage() {
         : playbookAnchor === messages.length - 1 && playbookAnchorMessage?.role !== "assistant",
   };
   const playbookSummary =
-    playbook && !conversationFailed && playbookSummaryVisible(chatWorkspace.open) ? (
-      <MessageScrollerItem key={`playbook-${playbook.id}`}>
-        <ChatPlaybookSummary
+    playbook && !conversationFailed && chrome.playbookLine ? (
+      <MessageScrollerItem key={`playbook-${playbook.id}`} className={CHAT_INDENT}>
+        <ChatPlaybookLine
           playbook={playbook}
           actionTarget={playbookActionTargetFor}
           onOpenQuestion={openPlaybookQuestion}
           onShowDetails={showPlaybookDetails}
-          refreshing={sendPending || decidePending}
           refreshFailed={detail.isRefetchError}
         />
       </MessageScrollerItem>
     ) : null;
   const listFailed = queryView(conversations, () => false) === "error";
-  const composerHint = choiceOpen
-    ? { text: t("chat.choice.hint"), visible: true }
-    : formOpen
-      ? null
-      : pendingText && !sendPending
-        ? {
-            text: t("chat.text.composerHint", { question: questionExcerpt(pendingText.question) }),
-            visible: true,
-          }
-        : null;
+  const composerHint = composerHintFor(t, { choiceOpen, formOpen, pendingText, sendPending });
   const headerTitle = chatHeaderTitle({
     title: current?.title,
     listTitle: activeRow?.title,
@@ -312,9 +306,10 @@ export function ChatPage() {
     startedHere: turn.startedHere,
     loaded: Boolean(detail.data),
   });
-  const summaryLine = conversationFailed
-    ? null
-    : resumeSummaryLine(resume, t, (iso) => formatDateTime(locale, iso));
+  const summaryLine =
+    conversationFailed || !chrome.headerSummary
+      ? null
+      : resumeSummaryLine(resume, t, (iso) => formatDateTime(locale, iso));
   const showOptimistic = optimisticVisible(turn.optimistic, sessionKey, messages);
   const canReadStats = session.permissions.includes("stats:read");
   const monthStatus = useQuery({
@@ -466,7 +461,7 @@ export function ChatPage() {
         >
           <ReadingColumn
             testId="chat-header-column"
-            className={cn("shrink-0 border-b", chatWorkspace.horizontal && "h-18")}
+            className={cn("shrink-0 border-b", chatWorkspace.horizontal && "min-h-18")}
           >
             <ConversationHead
               headerText={headerText}
@@ -480,9 +475,10 @@ export function ChatPage() {
               hasConversation={Boolean(current)}
               menuItems={menuItems}
               visibility={current && !run?.taskRunId ? conversationVisibility(current) : null}
+              summary={summaryLine}
             />
           </ReadingColumn>
-          {run?.taskRunId && activeId && !conversationFailed ? (
+          {run?.taskRunId && activeId && runStrip ? (
             <ReadingColumn className="shrink-0 border-b py-2">
               <TaskRunLine
                 key={run.taskRunId}
@@ -492,13 +488,6 @@ export function ChatPage() {
                 permissions={session.permissions}
                 refreshedAt={detail.dataUpdatedAt}
               />
-            </ReadingColumn>
-          ) : null}
-          {summaryLine ? (
-            <ReadingColumn className="pt-2">
-              <p className="truncate text-xs text-muted-foreground" data-testid="chat-summary">
-                {summaryLine}
-              </p>
             </ReadingColumn>
           ) : null}
           <TurnErrors
@@ -542,6 +531,12 @@ export function ChatPage() {
                 unsaved={resume?.unsaved}
                 readyAutomations={readyAutomations}
                 readySchedules={readySchedules}
+                questionOpen={Boolean(
+                  pendingDecision || pendingChoice || pendingForm || pendingText,
+                )}
+                playbookNextAction={Boolean(
+                  playbook?.next_action && playbookActionTargetFor(playbook.next_action),
+                )}
               />
             }
           />
@@ -561,7 +556,6 @@ export function ChatPage() {
             setPreview={setPreview}
             restoreComposer={restoreComposer}
             budget={budget}
-            workflowNameFor={lookups.workflowNameFor}
             starters={
               startersVisible({
                 messages: messages.length,

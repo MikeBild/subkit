@@ -154,4 +154,18 @@ describe("cockpit test selectors", () => {
     expect(visible).not.toContain("workflow_id");
     expect(visible).toContain("Monthly report");
   });
+
+  test("an identifier inside a sentence reads as a phrase, a bare one as a hidden reference", () => {
+    const id = "3bb3420d-af6a-4953-b221-924e5805691d";
+    expect(
+      presentationValue(
+        { suggest_alternative: `Open the run ${id} on its task page.`, target: id },
+        "reference hidden",
+        "internal reference",
+      ),
+    ).toEqual({
+      suggest_alternative: "Open the run internal reference on its task page.",
+      target: "reference hidden",
+    });
+  });
 });

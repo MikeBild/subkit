@@ -1,13 +1,10 @@
 import { Skeleton } from "@ui/atoms/skeleton";
 import type { ComponentProps, ReactNode } from "react";
-import { technicalFactsPlace } from "@/app/side-panel-model";
-import { useI18n } from "@/lib/i18n-context";
 import type { ActionSpec } from "./action-button";
 import { ActionFailureHost } from "./action-failure";
 import { Page } from "./page";
 import { PageHeader } from "./page-header";
 import { type PageTab, PageTabs } from "./page-tabs";
-import { SideDetails, SideSection, useSideDetailsAvailable } from "./side-details";
 import { StatusStrip } from "./status-strip";
 import { TechnicalDetails } from "./tab-body";
 
@@ -29,6 +26,7 @@ export function DetailPage({
   loading,
   loadingPurpose,
   technical,
+  purposeLines = 2,
   children,
 }: {
   testId: string;
@@ -46,12 +44,9 @@ export function DetailPage({
   loading?: boolean;
   loadingPurpose?: boolean;
   technical?: ReactNode;
+  purposeLines?: 1 | 2;
   children?: ReactNode;
 }) {
-  const { t } = useI18n();
-  const side =
-    technicalFactsPlace({ sidePanel: useSideDetailsAvailable(), presentation: "page" }) ===
-    "details";
   return (
     <Page
       kind="detail"
@@ -69,7 +64,7 @@ export function DetailPage({
           menu={menu}
           loading={loading}
           loadingPurpose={loadingPurpose}
-          purposeLines={2}
+          purposeLines={purposeLines}
           testId={`${testId}-header`}
         />
       }
@@ -82,17 +77,10 @@ export function DetailPage({
           <PageTabs tabs={tabs} param="tab" testId={`${testId}-tabs`} defaultValue={defaultTab} />
         ) : null}
         {children}
-        {technical && !side ? (
+        {technical ? (
           <TechnicalDetails testId={`${testId}-technical`}>{technical}</TechnicalDetails>
         ) : null}
       </div>
-      {side && technical ? (
-        <SideDetails>
-          <SideSection title={t("sidePanel.details.technical")} testId="side-details-technical">
-            {technical}
-          </SideSection>
-        </SideDetails>
-      ) : null}
     </Page>
   );
 }

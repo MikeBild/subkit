@@ -7,7 +7,7 @@ export const shellEn = {
   "workspace.approvals.allow": "Allow without asking",
   "workspace.approvals.title": "Request and device approvals",
   "workspace.approvals.help":
-    "These rules cover requests to external systems and device actions. They apply to resources created after you save them; apply them to existing connectors, workflows and tasks below. People who turned on “Always ask first” are still asked before writes. Changes to SubKit itself have their own setting below, and deleting, revoking and accepting proposals always ask.",
+    "Applies to everything created after you save. Add existing connectors, workflows and tasks below.",
   "workspace.approvals.search": "Search actions",
   "workspace.approvals.searchPlaceholder": "Search connectors or actions",
   "workspace.approvals.workspace": "Workspace default",
@@ -30,12 +30,11 @@ export const shellEn = {
   "workspace.approvals.task": "Task",
   "workspace.mcpChanges.label": "Allow changes to SubKit from AI clients without asking",
   "workspace.mcpChanges.covers":
-    "Covers reversible create and update actions that an AI client such as Claude or ChatGPT calls directly over MCP, for example saving a task, changing or restoring a workflow, or editing a skill or knowledge source. The audit trail records every approval that was skipped.",
+    "Covers reversible changes an AI client such as Claude or ChatGPT makes directly, such as saving a task or changing a workflow. The audit records every skipped approval.",
   "workspace.mcpChanges.alwaysAsks":
-    "Still asks: deleting, revoking, accepting or publishing proposals, inputs with credentials, a connector’s full response, changes to connectors, access rights and settings, and anyone who turned on “Always ask first”.",
-  "workspace.mcpChanges.on": "On: these changes run without an approval link.",
-  "workspace.mcpChanges.off":
-    "Off: every change asks for an approval link first. This is the default.",
+    "Always asks for: deleting, revoking, accepting or publishing proposals, inputs with credentials, a connector’s full response, changes to connectors, access rights and settings – and for anyone who turned on “Always ask first”.",
+  "workspace.mcpChanges.on": "These changes run without an approval link.",
+  "workspace.mcpChanges.off": "Every change asks for an approval link first.",
   "workspace.mcpChanges.loadFailed": "Could not load the setting for changes from AI clients.",
   "workspace.mcpChanges.failed": "Setting not saved",
   "workspace.mcpChanges.failedBody": "Your change was not saved. Try again.",
@@ -102,6 +101,7 @@ export const shellEn = {
   "error.cause": "Cause",
   "error.code": "Code",
   "error.http": "HTTP status",
+  "error.message": "Message",
   "error.request": "Request ID",
   "error.time": "Time",
   "error.unchanged": "Nothing was changed.",
@@ -128,7 +128,6 @@ export const shellEn = {
   "sidePanel.details.none": "No details",
   "sidePanel.details.noneText": "Open a workflow, task or item to see its technical facts here.",
   "sidePanel.details.status": "Status",
-  "sidePanel.details.technical": "Technical",
   "sidePanel.history.none": "No history yet",
   "sidePanel.history.noneText": "As soon as something happens here, it shows up in this timeline.",
   "sidePanel.history.forbidden": "Your role does not include the audit log.",
@@ -218,8 +217,8 @@ export const shellEn = {
   "filter.window.since": "Since {from} — clear",
   "filter.window.until": "Until {to} — clear",
   "nav.group.knowledge": "Knowledge",
-  "common.engineWording": "Wording from the engine: {text}",
-  "common.engineWordingLabel": "Wording from the engine",
+  "common.engineWording": "Technical details: {text}",
+  "common.engineWordingLabel": "Technical details",
   "pattern.copied": "Copied",
   "pattern.moreActions": "More actions",
   "pattern.retry": "Try again",
@@ -269,6 +268,7 @@ export const shellEn = {
   "installation.revokeConsequence":
     "This signs the installed web app out at once. Desktop devices stay signed in; you sign them out under Settings › Your profile. You can install the web app again later.",
   "installation.permission": "Your current access does not allow this import.",
+  "common.storedEncrypted": "Stored encrypted and never shown again.",
 } as const;
 
 export const shellDe: Record<keyof typeof shellEn, string> = {
@@ -280,7 +280,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.allow": "Ohne Rückfrage",
   "workspace.approvals.title": "Freigaben für Anfragen und Geräteaktionen",
   "workspace.approvals.help":
-    "Diese Regeln gelten für Anfragen an externe Systeme und für Geräteaktionen. Sie gelten für Ressourcen, die nach dem Speichern angelegt werden; auf bestehende Connectors, Workflows und Aufgaben wendest du sie unten an. Wer „Immer vorher fragen“ eingeschaltet hat, wird vor dem Schreiben weiter gefragt. Für Änderungen an SubKit selbst gibt es unten eine eigene Einstellung, und Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer.",
+    "Gilt für alles, was nach dem Speichern neu entsteht. Bestehende Connectors, Workflows und Aufgaben nimmst du unten dazu.",
   "workspace.approvals.search": "Aktionen suchen",
   "workspace.approvals.searchPlaceholder": "Connector oder Aktion suchen",
   "workspace.approvals.workspace": "Standard für diesen Arbeitsbereich",
@@ -303,12 +303,11 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.task": "Aufgabe",
   "workspace.mcpChanges.label": "Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben",
   "workspace.mcpChanges.covers":
-    "Gilt für umkehrbare Anlage- und Änderungsaktionen, die ein KI-Client wie Claude oder ChatGPT direkt über MCP aufruft, etwa eine Aufgabe speichern, einen Workflow ändern oder wiederherstellen oder einen Skill oder eine Wissensquelle bearbeiten. Jede übersprungene Freigabe steht im Audit.",
+    "Gilt für umkehrbare Änderungen, die ein KI-Client wie Claude oder ChatGPT direkt auslöst, etwa eine Aufgabe speichern oder einen Workflow ändern. Jede übersprungene Freigabe steht im Audit.",
   "workspace.mcpChanges.alwaysAsks":
-    "Fragt weiterhin: Löschen, Widerrufen, das Übernehmen oder Veröffentlichen von Vorschlägen, Eingaben mit Zugangsdaten, die vollständige Antwort eines Connectors, Änderungen an Connectors, Rechten und Einstellungen sowie bei allen, die „Immer vorher fragen“ eingeschaltet haben.",
-  "workspace.mcpChanges.on": "An: Diese Änderungen laufen ohne Freigabe-Link.",
-  "workspace.mcpChanges.off":
-    "Aus: Jede Änderung fragt vorher über einen Freigabe-Link. Das ist der Standard.",
+    "Immer gefragt wird bei: Löschen, Widerrufen, Vorschläge übernehmen oder veröffentlichen, Eingaben mit Zugangsdaten, der vollständigen Antwort eines Connectors, Änderungen an Connectors, Rechten und Einstellungen – und bei allen, die „Immer vorher fragen“ eingeschaltet haben.",
+  "workspace.mcpChanges.on": "Diese Änderungen laufen ohne Freigabe-Link.",
+  "workspace.mcpChanges.off": "Jede Änderung fragt vorher über einen Freigabe-Link.",
   "workspace.mcpChanges.loadFailed":
     "Die Einstellung für Änderungen über KI-Clients konnte nicht geladen werden.",
   "workspace.mcpChanges.failed": "Einstellung nicht gespeichert",
@@ -378,6 +377,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "error.cause": "Ursache",
   "error.code": "Code",
   "error.http": "HTTP-Status",
+  "error.message": "Meldung",
   "error.request": "Anfrage-ID",
   "error.time": "Zeit",
   "error.unchanged": "Es wurde nichts geändert.",
@@ -405,7 +405,6 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "sidePanel.details.noneText":
     "Öffne einen Workflow, eine Aufgabe oder einen Eintrag, um hier seine technischen Angaben zu sehen.",
   "sidePanel.details.status": "Status",
-  "sidePanel.details.technical": "Technisch",
   "sidePanel.history.none": "Noch kein Verlauf",
   "sidePanel.history.noneText": "Sobald hier etwas passiert, steht es in dieser Zeitleiste.",
   "sidePanel.history.forbidden": "Deine Rolle umfasst das Audit-Log nicht.",
@@ -500,8 +499,8 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "filter.window.since": "Seit {from} — aufheben",
   "filter.window.until": "Bis {to} — aufheben",
   "nav.group.knowledge": "Wissen",
-  "common.engineWording": "Wortlaut der Engine: {text}",
-  "common.engineWordingLabel": "Wortlaut der Engine",
+  "common.engineWording": "Technische Angaben: {text}",
+  "common.engineWordingLabel": "Technische Angaben",
   "pattern.copied": "Kopiert",
   "pattern.moreActions": "Weitere Aktionen",
   "pattern.retry": "Erneut versuchen",
@@ -555,4 +554,5 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "installation.revokeConsequence":
     "Dadurch wird die installierte Web-App sofort abgemeldet. Desktop-Geräte bleiben angemeldet; sie meldest du unter Einstellungen › Dein Profil ab. Die Web-App kannst du später erneut installieren.",
   "installation.permission": "Deine aktuellen Rechte erlauben diesen Import nicht.",
+  "common.storedEncrypted": "Wird verschlüsselt gespeichert und nie wieder angezeigt.",
 };

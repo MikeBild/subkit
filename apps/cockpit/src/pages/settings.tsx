@@ -156,9 +156,7 @@ function NotificationRules() {
   const { t } = useI18n();
   return (
     <section className="grid gap-3" data-testid="settings-notification-rules">
-      <SectionHeading className="text-base font-semibold">
-        {t("settings.question.notifications.rules")}
-      </SectionHeading>
+      <SectionHeading>{t("settings.question.notifications.rules")}</SectionHeading>
       <NotificationsBlock />
     </section>
   );
@@ -511,7 +509,7 @@ export function SettingsPage() {
     <PageHeader
       title={t("settings.all.title")}
       back={{ to: settingsHref(), label: t("settings.level.simple") }}
-      purpose={`${t("settings.all.purpose")} ${t("settings.all.hint")}`}
+      purpose={t("settings.all.purpose")}
     />
   ) : (
     <TopPageHeader title={t("nav.settings")} />

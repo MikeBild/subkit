@@ -264,7 +264,7 @@ function WelcomeGroup({
   return (
     <section className="flex flex-col gap-5" data-testid={testId}>
       <div className="flex flex-col gap-1">
-        <SectionHeading className="text-base font-semibold">{title}</SectionHeading>
+        <SectionHeading>{title}</SectionHeading>
         {lead ? <p className="text-sm leading-5 text-muted-foreground">{lead}</p> : null}
       </div>
       {children}

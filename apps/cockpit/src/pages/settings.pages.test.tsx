@@ -284,12 +284,15 @@ describe("the guided settings pages", () => {
   });
   const filled = (html: string) => html.match(/<button[^>]*data-variant="default"/g)?.length ?? 0;
 
-  test("the assistant page asks in plain words and keeps technical keys out", () => {
+  test("the assistant page labels in plain words and keeps technical keys out", () => {
     const html = render(<AiArea ctx={ctx()} />);
-    expect(html).toContain("Welchen KI-Anbieter nutzt du?");
-    expect(html).toContain("Welches Modell soll OpenAI verwenden?");
-    expect(html).toContain("Was passiert, falls OpenAI ausfällt?");
-    expect(html).toContain("Ist der Zugangsschlüssel für OpenAI hinterlegt?");
+    expect(html).toContain(">KI-Anbieter</h2>");
+    for (const key of [
+      "settings.ai.model.question",
+      "settings.ai.fallback.question",
+      "settings.ai.key.question",
+    ] as const)
+      expect(html).toContain(`>${translate("de", key, { provider: "OpenAI" })}</h2>`);
     expect(html).toContain("Schlüssel ersetzen");
     expect(html).toContain("KI-Testmodus");
     expect(html).toContain("Erweiterte Einstellungen");

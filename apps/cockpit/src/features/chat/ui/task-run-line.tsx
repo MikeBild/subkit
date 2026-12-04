@@ -6,7 +6,7 @@ import { invalidationBatcher } from "@/app/invalidation-batcher";
 import { absolute, taskHref } from "@/app/links";
 import { useLiveQueryOptions } from "@/app/live-events";
 import { useOptionalSession } from "@/app/session-context";
-import { Button, Skeleton, StatusBadge } from "@/components/cockpit/patterns";
+import { Button, Skeleton, StatusBadge, StatusRail } from "@/components/cockpit/patterns";
 import {
   mayContinueInNewConversation,
   StopRunDialog,
@@ -77,6 +77,20 @@ export function TaskRunLineView({
         ) : unavailable ? (
           <p className="mt-1 text-xs text-muted-foreground" data-testid="chat-task-run-unavailable">
             {t("chat.taskRun.unavailable")}
+          </p>
+        ) : line?.rail ? (
+          <p
+            className="mt-1 flex min-w-0 items-center text-muted-foreground"
+            data-testid="chat-task-run-facts"
+          >
+            <StatusRail
+              state={line.rail.state}
+              steps={line.rail.steps}
+              label={line.rail.label}
+              size="xs"
+              {...(line.facts.length > 0 ? { title: line.facts.join(" · ") } : {})}
+              testId="chat-task-run-state"
+            />
           </p>
         ) : line ? (
           <p

@@ -130,9 +130,7 @@ export function LocalDevicesQuestion() {
   return (
     <section className="grid gap-2" data-testid="settings-question-local-devices">
       <div>
-        <SectionHeading className="text-sm font-semibold">
-          {t("settings.localDevices.title")}
-        </SectionHeading>
+        <SectionHeading>{t("settings.localDevices.title")}</SectionHeading>
         <p className="text-xs text-muted-foreground">{t("settings.localDevices.help")}</p>
       </div>
       <LocalDeviceList

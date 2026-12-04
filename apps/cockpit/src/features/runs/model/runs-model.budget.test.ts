@@ -7,5 +7,7 @@ test("a run waiting for the AI budget reads as such, everything else keeps its s
   expect(runListState({ status: "queued", waiting_reason: "budget" })).toBe("waiting_budget");
   expect(runListState({ status: "queued", waiting_reason: null })).toBe("queued");
   expect(runListState({ status: "succeeded" })).toBe("succeeded");
-  expect(statusLabel((key) => translate("de", key), "waiting_budget")).toBe("Wartet auf Budget");
+  expect(statusLabel((key) => translate("de", key), "waiting_budget")).toBe(
+    "Wartet auf einen Dienst",
+  );
 });

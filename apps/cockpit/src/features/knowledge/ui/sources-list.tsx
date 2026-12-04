@@ -10,7 +10,6 @@ import {
   GroupedTable,
   type Head,
   type ListState,
-  ListSummary,
   NameCell,
   NoMatch,
   Row,
@@ -27,8 +26,6 @@ export function SourcesList({
   views,
   items,
   groups,
-  sections,
-  loaded,
   onOpen,
 }: {
   st: ListState;
@@ -37,8 +34,6 @@ export function SourcesList({
   views: SourceView[];
   items: SourceView[];
   groups: [string, SourceView[]][];
-  sections: number;
-  loaded?: { items: unknown[]; total: number; truncated?: boolean } | undefined;
   onOpen: (id: string) => void;
 }) {
   const { t } = useI18n();
@@ -52,16 +47,6 @@ export function SourcesList({
         categories={categoryCounts(views)}
         createdBy
         columns={columns}
-      />
-      <ListSummary
-        testId="kn-sources-summary"
-        kind="knowledge_source"
-        loaded={loaded}
-        parts={[
-          plural(t, "kn.sources.count", items.length, {
-            sections: plural(t, "kn.sources.sections", sections),
-          }),
-        ]}
       />
       {items.length ? (
         <GroupedTable

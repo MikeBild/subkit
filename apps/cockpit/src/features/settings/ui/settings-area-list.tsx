@@ -202,7 +202,8 @@ export function AreaList({
         <Question
           key={question.testId}
           title={t(question.title)}
-          help={question.help ? t(question.help) : question.line ? t(question.line) : undefined}
+          help={question.help ? t(question.help) : undefined}
+          note={question.line ? t(question.line) : undefined}
           testId={`settings-question-${question.testId}`}
         >
           <GuidedRows ctx={ctx} paths={question.paths} />

@@ -231,7 +231,7 @@ async function finishLoopTurn(
     .where(and(eq(conversations.tenant_id, p.tenant_id), eq(conversations.id, p.conversation_id)))
     .limit(1);
   if (turnRow && shouldRefreshTitle(turnRow.turn_count, turnRow.title_locked)) {
-    void refreshConversationTitle(p.tenant_id, p.conversation_id, exec);
+    void refreshConversationTitle(p.tenant_id, p.conversation_id, exec, p.locale);
   }
 
   if (result.status === "committed" && result.committed_workflow_id) {

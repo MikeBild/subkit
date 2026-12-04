@@ -5,14 +5,16 @@ import { SummaryLine } from "./summary-line";
 
 export function TechnicalDetails({
   children,
+  defaultOpen = false,
   testId = "technical-details",
 }: {
   children: ReactNode;
+  defaultOpen?: boolean;
   testId?: string;
 }) {
   const { t } = useI18n();
   return (
-    <CollapsibleSection label={t("common.technical")} testId={testId}>
+    <CollapsibleSection label={t("common.technical")} defaultOpen={defaultOpen} testId={testId}>
       <div className="flex flex-col gap-3" data-slot="technical-details">
         {children}
       </div>
@@ -25,12 +27,14 @@ export function TabBody({
   children,
   more,
   technical,
+  technicalOpen = false,
   testId,
 }: {
   summary?: ReactNode;
   children: ReactNode;
   more?: ReactNode;
   technical?: ReactNode;
+  technicalOpen?: boolean;
   testId?: string;
 }) {
   return (
@@ -49,7 +53,10 @@ export function TabBody({
         </div>
       ) : null}
       {technical ? (
-        <TechnicalDetails testId={testId ? `${testId}-technical` : undefined}>
+        <TechnicalDetails
+          defaultOpen={technicalOpen}
+          testId={testId ? `${testId}-technical` : undefined}
+        >
           {technical}
         </TechnicalDetails>
       ) : null}

@@ -114,6 +114,7 @@ import {
   type FlowTrigger,
   stepConnector,
   useBuildVersion,
+  useStepPhrase,
   useWorkflowSteps,
   WorkflowFlow,
   WorkflowTestResult,
@@ -265,6 +266,41 @@ function LastRunLine({
   );
 }
 
+function ClampedPurpose({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const text = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const node = text.current;
+    if (!node || open) return;
+    const measure = () => setOverflows(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [open]);
+  return (
+    <span className="flex items-start gap-1.5" data-testid="workflow-purpose">
+      <span ref={text} className={cn("min-w-0", !open && "line-clamp-1")}>
+        {children}
+      </span>
+      {overflows || open ? (
+        <button
+          type="button"
+          className="shrink-0 font-medium text-foreground underline underline-offset-4"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          data-testid="workflow-purpose-toggle"
+        >
+          {t(open ? "workflowPage.purpose.less" : "workflowPage.purpose.more")}
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
 function connectorEnvironment(
   records: readonly { id: string }[],
   id: string | null | undefined,
@@ -359,17 +395,21 @@ export function WorkflowPage({
   const directory = useActorDirectory(true);
   const sideAvailable = useSideDetailsAvailable();
   const canReadRuns = permissions.includes("execution:read");
+  const stepPhrase = useStepPhrase();
   const rows = stepRows(
     steps.views.map((view) => {
       const connector = stepConnector(view.definition, connectorRecords);
       const raw = view.definition.raw;
-      const name = typeof raw.name === "string" && raw.name ? raw.name : null;
+      const name =
+        typeof raw.name === "string" && raw.name
+          ? raw.name
+          : stepPhrase(view.definition, connector);
       return {
         id: view.definition.id,
         kind: view.definition.kind,
         name,
         connector: connector?.name ?? null,
-        target: view.definition.essence.kind === "request" ? view.definition.essence.target : null,
+        target: null,
         writes: stepWrites(view.definition),
         lastStatus: view.lastRun?.status ?? null,
       };
@@ -695,51 +735,53 @@ export function WorkflowPage({
       content: (
         <div className="flex flex-col gap-8" data-testid="workflow-overview">
           <div className="@container">
-            <div className="grid gap-4 @xl:grid-cols-2">
-              <WorkflowStepsPanel
-                rows={rows}
-                action={
-                  canWrite && !legacy ? (
+            <div className={cn("grid gap-4", !sideAvailable && canReadRuns && "@xl:grid-cols-2")}>
+              {sideAvailable ? null : <CurrentApprovalPanel>{approvalBody}</CurrentApprovalPanel>}
+              {canReadRuns ? (
+                <WorkflowHistoryPanel
+                  durations={durationBars(recentRuns)}
+                  more={
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => reveal("build")}
-                      data-testid="workflow-steps-edit"
+                      onClick={() => reveal("history")}
+                      data-testid="workflow-history-all"
                     >
-                      {t("ops.wf.editSteps")}
+                      {t("runs.all")}
                     </Button>
-                  ) : undefined
-                }
-              />
-              <div className="flex flex-col gap-4">
-                {sideAvailable ? null : <CurrentApprovalPanel>{approvalBody}</CurrentApprovalPanel>}
-                {canReadRuns ? (
-                  <WorkflowHistoryPanel
-                    durations={durationBars(recentRuns)}
-                    more={
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => reveal("history")}
-                        data-testid="workflow-history-all"
-                      >
-                        {t("runs.all")}
-                      </Button>
-                    }
-                    runs={recentRuns.map((run) => ({
-                      id: run.id,
-                      tone: runTone(run.status),
-                      pulse: isLiveRun(run.status),
-                      label: statusLabel(t, run.status),
-                      time: dateTime(run.started_at ?? run.created_at),
-                      href: absolute(runHref(run.id)),
-                    }))}
-                  />
-                ) : null}
-              </div>
+                  }
+                  runs={recentRuns.map((run) => ({
+                    id: run.id,
+                    tone: runTone(run.status),
+                    pulse: isLiveRun(run.status),
+                    label: statusLabel(t, run.status),
+                    time: dateTime(run.started_at ?? run.created_at),
+                    href: absolute(runHref(run.id)),
+                  }))}
+                />
+              ) : null}
             </div>
           </div>
           <div className="flex flex-col gap-4">
+            {rows.length > 0 ? (
+              <CollapsibleSection label={t("ops.steps")} testId="workflow-section-steps">
+                <WorkflowStepsPanel
+                  rows={rows}
+                  action={
+                    canWrite && !legacy ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => reveal("build")}
+                        data-testid="workflow-steps-edit"
+                      >
+                        {t("ops.wf.editSteps")}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </CollapsibleSection>
+            ) : null}
             <CollapsibleSection {...sectionProps("build", t("ops.wf.tab.build"))}>
               <TabBody
                 testId="workflow-build"
@@ -759,21 +801,18 @@ export function WorkflowPage({
                     ) : null}
                   </div>
                 }
+                technical={
+                  build.definition ? (
+                    <CodeBlock
+                      label={t("workflowFlow.definition")}
+                      code={JSON.stringify(build.definition, null, 2)}
+                      lang="json"
+                      testId="workflow-technical-definition"
+                    />
+                  ) : undefined
+                }
                 more={
                   <>
-                    {build.definition ? (
-                      <CollapsibleSection
-                        label={t("workflowFlow.definition")}
-                        testId="workflow-definition-section"
-                      >
-                        <CodeBlock
-                          label={t("workflowFlow.definition")}
-                          code={JSON.stringify(build.definition, null, 2)}
-                          lang="json"
-                          testId="workflow-technical-definition"
-                        />
-                      </CollapsibleSection>
-                    ) : null}
                     <WorkflowVersions
                       workflowId={id}
                       workflowName={title}
@@ -828,34 +867,35 @@ export function WorkflowPage({
                 ) : null}
               </TabBody>
             </CollapsibleSection>
-            <CollapsibleSection {...sectionProps("use", t("workflowPage.tab.use"))}>
-              <TabBody
-                testId="workflow-use"
-                summary={useSummary ?? undefined}
-                more={
-                  <>
-                    <CollapsibleSection label={t("workflowPage.io")} testId="workflow-io-section">
-                      <WorkflowInputOutput
-                        workflowId={id}
-                        byWebhook={effectiveTrigger === "webhook" || webhooksActive > 0}
-                        draftDefinition={versionId ? null : build.definition}
-                      />
-                    </CollapsibleSection>
-                    {permissions.includes("conversation:read") ? (
-                      <ConversationsAbout target={{ workflow_id: id }} />
-                    ) : null}
-                  </>
-                }
-              >
-                <WorkflowInvocation
-                  workflowId={id}
-                  workflowName={title}
-                  canWrite={canWrite}
-                  canChat={canChat}
-                  approvedEnvironment={state?.state === "approved" ? state.environment : null}
-                />
-              </TabBody>
-            </CollapsibleSection>
+            {canWrite ? (
+              <CollapsibleSection {...sectionProps("use", t("workflowPage.tab.use"))}>
+                <TabBody
+                  testId="workflow-use"
+                  summary={useSummary ?? undefined}
+                  technical={
+                    <WorkflowInvocation
+                      workflowId={id}
+                      workflowName={title}
+                      canWrite={canWrite}
+                      canChat={canChat}
+                      approvedEnvironment={state?.state === "approved" ? state.environment : null}
+                    />
+                  }
+                  technicalOpen={requested === "use"}
+                >
+                  <CollapsibleSection label={t("workflowPage.io")} testId="workflow-io-section">
+                    <WorkflowInputOutput
+                      workflowId={id}
+                      byWebhook={effectiveTrigger === "webhook" || webhooksActive > 0}
+                      draftDefinition={versionId ? null : build.definition}
+                    />
+                  </CollapsibleSection>
+                  {permissions.includes("conversation:read") ? (
+                    <ConversationsAbout target={{ workflow_id: id }} />
+                  ) : null}
+                </TabBody>
+              </CollapsibleSection>
+            ) : null}
             {canReadRuns ? (
               <CollapsibleSection {...sectionProps("history", t("runs.all"))}>
                 <WorkflowRuns
@@ -908,7 +948,12 @@ export function WorkflowPage({
       back={{ to: "/workflows", label: t("nav.workflows") }}
       title={title}
       badge={<CatalogCategoryChip category={category} testId="catalog-metadata-chip" />}
-      purpose={<CatalogPurpose record={record} />}
+      purpose={
+        <ClampedPurpose>
+          <CatalogPurpose record={record} />
+        </ClampedPurpose>
+      }
+      purposeLines={1}
       menu={menu.length > 0 ? <ActionMenu items={menu} testId="workflow-menu" /> : undefined}
       action={<RunWorkflowDialog {...runProps} openOnAnchor={WORKFLOW_RUN_ANCHOR} />}
       technical={<FactList items={technical} testId="workflow-technical-facts" />}

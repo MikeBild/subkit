@@ -64,7 +64,7 @@ export function ChatContextDock({
       aria-labelledby="chat-context-title"
     >
       <div className="flex h-18 shrink-0 items-center gap-2 border-b px-4 pt-6 pb-2">
-        <SectionHeading id="chat-context-title" className="min-w-0 flex-1 text-sm font-semibold">
+        <SectionHeading id="chat-context-title" className="min-w-0 flex-1">
           {t(playbook ? "chat.playbook.title" : "chat.context.title")}
         </SectionHeading>
         <IconButton

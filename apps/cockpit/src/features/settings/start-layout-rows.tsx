@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Switch } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { readStartLayout, type StartLayout, writeStartLayout } from "@/lib/start-layout";
+import { RowLabel } from "./ui/settings-guided";
 
 export function StartLayoutRows() {
   const { t } = useI18n();
@@ -22,8 +23,15 @@ export function StartLayoutRows() {
       <SettingsRow
         id={`${id}-left`}
         icon={PanelLeftClose}
-        label={t("settings.startLayout.left")}
-        hint={t("settings.startLayout.leftHint")}
+        rawLabel
+        label={
+          <RowLabel
+            id={`${id}-left`}
+            label={t("settings.startLayout.left")}
+            help={t("settings.startLayout.leftHint")}
+            testId="settings-start-left"
+          />
+        }
         testId="settings-start-left"
       >
         <Switch
@@ -36,8 +44,15 @@ export function StartLayoutRows() {
       <SettingsRow
         id={`${id}-right`}
         icon={PanelRightOpen}
-        label={t("settings.startLayout.right")}
-        hint={t("settings.startLayout.rightHint")}
+        rawLabel
+        label={
+          <RowLabel
+            id={`${id}-right`}
+            label={t("settings.startLayout.right")}
+            help={t("settings.startLayout.rightHint")}
+            testId="settings-start-right"
+          />
+        }
         testId="settings-start-right"
       >
         <Switch
