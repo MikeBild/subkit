@@ -81,7 +81,7 @@ describe("toSystemMessages", () => {
     );
     expect(msgs).toHaveLength(2);
     expect(msgs[0]!.content).toBe("stable head");
-    expect(msgs[0]!.providerOptions?.anthropic.cacheControl).toEqual({
+    expect(msgs[0]!.providerOptions?.anthropic?.cacheControl).toEqual({
       type: "ephemeral",
       ttl: "1h",
     });

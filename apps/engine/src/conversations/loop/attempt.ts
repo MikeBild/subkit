@@ -9,6 +9,7 @@ import {
 import { isReasoningModel } from "../../llm/runtime/ai-sdk-model.ts";
 import {
   type CacheBlocks,
+  openaiPromptCacheBreakpointSupported,
   promptCacheKeyFor,
   promptCacheSupported,
   splitPromptIntoBlocks,
@@ -163,11 +164,17 @@ function attemptProviderOptions(
   return {};
 }
 
+function cacheBreakpointsOf(cacheSupported: boolean, openaiBreakpoint: boolean): string[] {
+  if (cacheSupported) return ["system", "history"];
+  return openaiBreakpoint ? ["system"] : [];
+}
+
 function logPromptPrefix(
   env: TurnEnv,
   attempt: Attempt,
   cacheBlocks: CacheBlocks,
   cacheSupported: boolean,
+  openaiBreakpoint: boolean,
 ): void {
   const toolNames = Object.keys(attempt.turnTools);
   logger.info({
@@ -183,7 +190,7 @@ function logPromptPrefix(
     volatile_tokens: cacheBlocks.token_counts.volatile,
     tool_palette_hash: toolPaletteHash(toolNames),
     tool_count: toolNames.length,
-    cache_breakpoints: cacheSupported ? ["system", "history"] : [],
+    cache_breakpoints: cacheBreakpointsOf(cacheSupported, openaiBreakpoint),
     prompt_cache_key: !cacheSupported && attempt.provider === "openai",
   });
 }
@@ -247,7 +254,12 @@ async function streamAttempt(
   const cacheBlocks = timePhase("converse.split_cache_blocks", () =>
     splitPromptIntoBlocks(env.prompt, "converse"),
   );
-  const systemMessages = toSystemMessages(cacheBlocks, { enabled: cacheSupported, ttl: "1h" });
+  const openaiBreakpoint = openaiPromptCacheBreakpointSupported(provider, modelId);
+  const systemMessages = toSystemMessages(cacheBlocks, {
+    enabled: cacheSupported,
+    ttl: "1h",
+    openaiBreakpoint,
+  });
   const attemptMessages = withHistoryCacheBreakpoint(historyMessages, {
     enabled: cacheSupported,
     ttl: "1h",
@@ -300,7 +312,7 @@ async function streamAttempt(
     : { ...env.tools };
   const turnTools = target.funded_trial ? fundedInitialTools(unscopedTurnTools) : unscopedTurnTools;
   attempt.turnTools = turnTools;
-  logPromptPrefix(env, attempt, cacheBlocks, cacheSupported);
+  logPromptPrefix(env, attempt, cacheBlocks, cacheSupported, openaiBreakpoint);
   const result = streamText({
     model: resolvedModel,
     instructions: systemMessages,
