@@ -126,6 +126,46 @@ export function playbookSummaryVisible(contextOpen: boolean): boolean {
   return !contextOpen;
 }
 
+/** An owner worth naming to the person: not empty and not SubKit itself. */
+export function personOwner(owner: string | null | undefined): boolean {
+  const name = owner?.trim().toLowerCase() ?? "";
+  return name.length > 0 && name !== "subkit" && name !== "assistant";
+}
+
+export type PlaybookLine =
+  | { kind: "needs-you"; title: string; label: string; target: string }
+  | { kind: "status"; title: string; step: string | null; statusKey: TranslationKey };
+
+const CURRENT_STEP_ORDER: readonly PlaybookStep["status"][] = [
+  "in_progress",
+  "waiting_for_input",
+  "blocked",
+  "stale",
+  "assessment_ready",
+  "open",
+];
+
+/**
+ * One quiet status line for the playbook in the transcript. It asks the person only when an
+ * open question actually waits for them (an action target); the owner is never shown.
+ */
+export function playbookLine(playbook: ConversationPlaybook, target: string | null): PlaybookLine {
+  const action = playbook.next_action;
+  if (action && target)
+    return { kind: "needs-you", title: playbook.title, label: action.label, target };
+  const overall = playbookStatusKey(playbook);
+  const finished =
+    overall === "chat.playbook.status.completed" || overall === "chat.playbook.status.cancelled";
+  const current = finished
+    ? undefined
+    : CURRENT_STEP_ORDER.map((status) =>
+        playbook.steps.find((step) => step.status === status),
+      ).find((step) => step !== undefined);
+  const statusKey: TranslationKey =
+    playbook.status === "waiting_for_input" ? "chat.playbook.line.working" : overall;
+  return { kind: "status", title: playbook.title, step: current?.label ?? null, statusKey };
+}
+
 export function playbookPanelNextAction(playbook: ConversationPlaybook): PlaybookAction | null {
   const action = playbook.next_action;
   return action &&

@@ -1,9 +1,18 @@
+import { IconButton } from "@ui/molecules/icon-button";
+import { X } from "lucide-react";
+import { useState } from "react";
 import type { ConversationDetail } from "@/api/client";
 import type { HeldSchedule } from "@/api/decisions";
 import { absolute, runHref } from "@/app/links";
 import { useSession } from "@/app/session";
 import { usePairWaiting, useWaitingOn } from "@/app/use-attention";
-import { Button, ChatCard, MessageScrollerItem, StatusStrip } from "@/components/cockpit/patterns";
+import {
+  Button,
+  ChatCard,
+  MessageScrollerItem,
+  SectionHeading,
+  StatusStrip,
+} from "@/components/cockpit/patterns";
 import { WaitingOnLine } from "@/features/overview";
 import { pairRequestedLine } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
@@ -17,6 +26,7 @@ import { ChatApprovalCard } from "./approval-card";
 import { ChatChoiceCard } from "./choice-card";
 import { ChatFormCard } from "./form-card";
 import { HeldScheduleAction, heldScheduleCopy } from "./held-schedule";
+import { CHAT_INDENT } from "./rhythm";
 
 type ReadySchedule = { ready: boolean; next_run_at: string | null; timezone: string };
 
@@ -39,7 +49,11 @@ export function QuestionDock({
   unsaved,
   readyAutomations,
   readySchedules,
+  playbookNextAction = false,
+  questionOpen = false,
 }: {
+  playbookNextAction?: boolean;
+  questionOpen?: boolean;
   turn: ChatTurn;
   activeId: string | null;
   busy: boolean;
@@ -64,8 +78,9 @@ export function QuestionDock({
   const waitingOn = useWaitingOn(targetWorkflowId, permissions);
   const pairWaiting = usePairWaiting(targetWorkflowId, permissions);
   const { submitApproval, submitChoice, submitForm, submitTurn } = turn;
+  const [dismissed, setDismissed] = useState<string | null>(null);
   return (
-    <MessageScrollerItem data-testid="chat-next-action">
+    <MessageScrollerItem className={`grid gap-3 ${CHAT_INDENT}`} data-testid="chat-next-action">
       {unanchoredDecision && (
         <ChatApprovalCard
           approval={unanchoredDecision}
@@ -97,20 +112,38 @@ export function QuestionDock({
       {showsSuggestion({
         suggestion: turn.suggestion,
         busy: busy || status !== "ready",
-        openQuestion: Boolean(unanchoredDecision || unanchoredChoice || unanchoredForm),
+        openQuestion:
+          questionOpen || Boolean(unanchoredDecision || unanchoredChoice || unanchoredForm),
+        playbookNextAction,
+        dismissed: dismissed !== null && dismissed === turn.suggestion,
       }) ? (
-        <div className="flex flex-wrap items-center gap-2" data-testid="chat-next-suggestion">
-          <span className="text-xs text-muted-foreground">{t("chat.suggestion.label")}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-auto whitespace-normal text-left"
-            onClick={() => void submitTurn(turn.suggestion ?? "")}
-            data-testid="chat-next-suggestion-send"
-          >
-            {turn.suggestion}
-          </Button>
-        </div>
+        <section
+          className="grid gap-2"
+          aria-labelledby="chat-next-suggestion-label"
+          data-testid="chat-next-suggestion"
+        >
+          <SectionHeading id="chat-next-suggestion-label">
+            {t("chat.suggestion.label")}
+          </SectionHeading>
+          <div className="flex min-w-0 items-start gap-2">
+            <Button
+              variant="secondary"
+              className="h-auto min-h-9 min-w-0 whitespace-normal py-2 text-start"
+              onClick={() => void submitTurn(turn.suggestion ?? "")}
+              data-testid="chat-next-suggestion-send"
+            >
+              {turn.suggestion}
+            </Button>
+            <IconButton
+              label={t("chat.suggestion.dismiss")}
+              size="icon"
+              onClick={() => setDismissed(turn.suggestion)}
+              data-testid="chat-next-suggestion-dismiss"
+            >
+              <X />
+            </IconButton>
+          </div>
+        </section>
       ) : null}
       {showPreparation && (
         <ChatCard

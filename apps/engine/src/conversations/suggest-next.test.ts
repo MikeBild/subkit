@@ -205,3 +205,58 @@ describe("suggestNextMessage — model fallback", () => {
     expect(result.suggestion).toBeNull();
   });
 });
+
+describe("suggestNextMessage — language", () => {
+  const germanHistory = [
+    { role: "user" as const, text: "Prüfe bitte den Job und führe ihn aus" },
+    {
+      role: "assistant" as const,
+      text: "Der Job ist bereit. Want me to run the job now? Ich warte.",
+    },
+  ];
+
+  test("a German person gets the model prompt in German instead of an English offer", async () => {
+    const systems: string[] = [];
+    const invoker: SuggestNextModelInvoker = async (call) => {
+      systems.push(call.system);
+      return { text: "Führ den Job jetzt aus" };
+    };
+    const result = await suggestNextMessage({
+      tenant_id: "t",
+      conversation_id: "c",
+      recent_messages: germanHistory,
+      last_assistant_text: "Der Job ist bereit. Want me to run the job now? Ich warte.",
+      locale: "de",
+      model_invoker: invoker,
+    });
+    expect(result.suggestion).toBe("Führ den Job jetzt aus");
+    expect(systems[0]).toContain("write the suggestion in German");
+  });
+
+  test("without a turn locale the language follows the last user message", async () => {
+    const systems: string[] = [];
+    const invoker: SuggestNextModelInvoker = async (call) => {
+      systems.push(call.system);
+      return { text: "Führ den Job jetzt aus" };
+    };
+    await suggestNextMessage({
+      tenant_id: "t",
+      conversation_id: "c",
+      recent_messages: germanHistory,
+      last_assistant_text: "Der Job ist bereit. Want me to run the job now? Ich warte.",
+      model_invoker: invoker,
+    });
+    expect(systems[0]).toContain("write the suggestion in German");
+  });
+
+  test("an English person keeps the offer fast path", async () => {
+    const result = await suggestNextMessage({
+      tenant_id: "t",
+      conversation_id: "c",
+      recent_messages: baseHistory,
+      last_assistant_text: "Want me to commit and push it?",
+      locale: "en",
+    });
+    expect(result.suggestion).toBe("commit and push it");
+  });
+});

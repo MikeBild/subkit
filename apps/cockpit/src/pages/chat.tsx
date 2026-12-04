@@ -15,12 +15,13 @@ import {
   activeConversationId,
   addAttachments,
   budgetPill,
+  CHAT_INDENT,
   ChatComposerArea,
   ChatContextContent,
   ChatContextDock,
   ChatContextSheet,
   ChatListPanel,
-  ChatPlaybookSummary,
+  ChatPlaybookLine,
   ChatStart,
   ChatTranscript,
   ConversationDialogs,
@@ -282,13 +283,12 @@ export function ChatPage() {
   };
   const playbookSummary =
     playbook && !conversationFailed && playbookSummaryVisible(chatWorkspace.open) ? (
-      <MessageScrollerItem key={`playbook-${playbook.id}`}>
-        <ChatPlaybookSummary
+      <MessageScrollerItem key={`playbook-${playbook.id}`} className={CHAT_INDENT}>
+        <ChatPlaybookLine
           playbook={playbook}
           actionTarget={playbookActionTargetFor}
           onOpenQuestion={openPlaybookQuestion}
           onShowDetails={showPlaybookDetails}
-          refreshing={sendPending || decidePending}
           refreshFailed={detail.isRefetchError}
         />
       </MessageScrollerItem>
@@ -466,7 +466,7 @@ export function ChatPage() {
         >
           <ReadingColumn
             testId="chat-header-column"
-            className={cn("shrink-0 border-b", chatWorkspace.horizontal && "h-18")}
+            className={cn("shrink-0 border-b", chatWorkspace.horizontal && "min-h-18")}
           >
             <ConversationHead
               headerText={headerText}
@@ -480,6 +480,7 @@ export function ChatPage() {
               hasConversation={Boolean(current)}
               menuItems={menuItems}
               visibility={current && !run?.taskRunId ? conversationVisibility(current) : null}
+              summary={summaryLine}
             />
           </ReadingColumn>
           {run?.taskRunId && activeId && !conversationFailed ? (
@@ -492,13 +493,6 @@ export function ChatPage() {
                 permissions={session.permissions}
                 refreshedAt={detail.dataUpdatedAt}
               />
-            </ReadingColumn>
-          ) : null}
-          {summaryLine ? (
-            <ReadingColumn className="pt-2">
-              <p className="truncate text-xs text-muted-foreground" data-testid="chat-summary">
-                {summaryLine}
-              </p>
             </ReadingColumn>
           ) : null}
           <TurnErrors
@@ -542,6 +536,12 @@ export function ChatPage() {
                 unsaved={resume?.unsaved}
                 readyAutomations={readyAutomations}
                 readySchedules={readySchedules}
+                questionOpen={Boolean(
+                  pendingDecision || pendingChoice || pendingForm || pendingText,
+                )}
+                playbookNextAction={Boolean(
+                  playbook?.next_action && playbookActionTargetFor(playbook.next_action),
+                )}
               />
             }
           />
@@ -561,7 +561,6 @@ export function ChatPage() {
             setPreview={setPreview}
             restoreComposer={restoreComposer}
             budget={budget}
-            workflowNameFor={lookups.workflowNameFor}
             starters={
               startersVisible({
                 messages: messages.length,

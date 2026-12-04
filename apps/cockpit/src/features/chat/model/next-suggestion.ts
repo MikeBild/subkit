@@ -10,6 +10,14 @@ export function showsSuggestion(input: {
   suggestion: string | null;
   busy: boolean;
   openQuestion: boolean;
+  playbookNextAction?: boolean;
+  dismissed?: boolean;
 }): input is { suggestion: string; busy: false; openQuestion: false } {
-  return Boolean(input.suggestion) && !input.busy && !input.openQuestion;
+  return (
+    Boolean(input.suggestion) &&
+    !input.busy &&
+    !input.openQuestion &&
+    !input.playbookNextAction &&
+    !input.dismissed
+  );
 }

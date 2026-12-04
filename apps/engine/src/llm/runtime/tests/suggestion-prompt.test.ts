@@ -100,6 +100,33 @@ describe("assembleSuggestionPrompt", () => {
     expect(content.length).toBeLessThanOrEqual(51);
   });
 
+  test("a German conversation gets a German language instruction, examples and nudge", () => {
+    const out = assembleSuggestionPrompt({
+      recent_messages: [
+        { role: "user", text: "Teste den Connector" },
+        { role: "assistant", text: "Der Connector antwortet." },
+      ],
+      locale: "de",
+    });
+    expect(out.system).toContain("write the suggestion in German");
+    expect(out.system).toContain("'ja' oder 'mach weiter'");
+    expect(out.system).not.toContain("'yes' or 'go ahead'");
+    expect(out.messages.at(-1)).toEqual({
+      role: "user",
+      content: "Was würde ich als Nächstes schreiben?",
+    });
+  });
+
+  test("an English conversation gets an English language instruction", () => {
+    const out = assembleSuggestionPrompt({
+      recent_messages: [{ role: "assistant", text: "The connector answers." }],
+      locale: "en",
+    });
+    expect(out.system).toContain("write the suggestion in English");
+    expect(out.system).toBe(SUGGESTION_SYSTEM_PROMPT);
+    expect(out.messages.at(-1)?.content).toBe("What would I type next?");
+  });
+
   test("handles empty input safely", () => {
     const out = assembleSuggestionPrompt({ recent_messages: [] });
     expect(out.messages).toEqual([]);

@@ -1,13 +1,7 @@
 import { cn } from "@ui/lib/utils";
-import { BookOpen, Check, CircleMinus, LoaderCircle } from "lucide-react";
+import { Check, ChevronRight, CircleMinus, LoaderCircle } from "lucide-react";
 import { useId } from "react";
-import {
-  Button,
-  FactList,
-  SectionHeading,
-  StatusBadge,
-  StatusStrip,
-} from "@/components/cockpit/patterns";
+import { Button, SectionHeading, StatusBadge, StatusStrip } from "@/components/cockpit/patterns";
 import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
@@ -15,9 +9,10 @@ import {
   type ConversationPlaybook,
   type PlaybookAction,
   type PlaybookEvidence,
+  personOwner,
   playbookEvidenceHref,
+  playbookLine,
   playbookPanelNextAction,
-  playbookStatusKey,
   playbookStepStatusKey,
 } from "../model/playbook";
 
@@ -38,11 +33,13 @@ function NextAction({
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium">{readable(action.label)}</p>
-      <p className="text-xs text-muted-foreground">
-        {action.owner
-          ? t("chat.playbook.owner", { owner: readable(action.owner) })
-          : t("chat.playbook.ownerUnknown")}
-      </p>
+      {!action.owner?.trim() ? (
+        <p className="text-xs text-muted-foreground">{t("chat.playbook.ownerUnknown")}</p>
+      ) : personOwner(action.owner) ? (
+        <p className="text-xs text-muted-foreground">
+          {t("chat.playbook.owner", { owner: readable(action.owner) })}
+        </p>
+      ) : null}
       {target ? (
         <Button
           variant="outline"
@@ -94,64 +91,66 @@ function Evidence({ evidence }: { evidence: PlaybookEvidence }) {
   );
 }
 
-export function ChatPlaybookSummary({
+/** The playbook as one quiet status line in the transcript column; details live in the side panel. */
+export function ChatPlaybookLine({
   playbook,
   onShowDetails,
-  refreshing = false,
   refreshFailed = false,
-  ...actions
+  actionTarget,
+  onOpenQuestion,
 }: Actions & {
   playbook: ConversationPlaybook;
   onShowDetails(): void;
-  refreshing?: boolean;
   refreshFailed?: boolean;
 }) {
   const { t } = useI18n();
   const readable = (text: string) =>
     hideTechnicalIdentifiers(text, t("tool.referenceHiddenInline"));
+  const line = playbookLine(playbook, actionTarget(playbook.next_action ?? null));
+  const needsYou = line.kind === "needs-you";
   return (
     <section
-      className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-sm"
+      className="grid min-w-0 gap-2"
       aria-label={t("chat.playbook.title")}
       data-testid="chat-playbook-summary"
       data-revision={playbook.revision}
+      data-needs-you={needsYou ? "true" : undefined}
     >
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <BookOpen className="size-4" aria-hidden="true" />
-        {readable(playbook.title)}
+      <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className={cn("size-2 shrink-0 rounded-full", needsYou ? "bg-warning" : "bg-accent")}
+        />
+        <span className="min-w-0 font-medium text-foreground">{readable(line.title)}</span>
+        <span aria-hidden="true">·</span>
+        <span className="min-w-0" role="status" data-testid="chat-playbook-line">
+          {line.kind === "needs-you"
+            ? t("chat.playbook.line.needsYou", { label: readable(line.label) })
+            : line.step
+              ? readable(line.step)
+              : t(line.statusKey)}
+        </span>
+        {line.kind === "needs-you" ? (
+          <Button
+            variant="secondary"
+            onClick={() => onOpenQuestion(line.target)}
+            data-testid="chat-playbook-next-action"
+          >
+            {t("chat.playbook.line.answer")}
+          </Button>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex min-h-8 items-center gap-1 rounded-sm text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            onClick={onShowDetails}
+            data-testid="chat-playbook-show-details"
+          >
+            {t("chat.playbook.line.details")}
+            <ChevronRight aria-hidden="true" className="size-3.5" />
+          </button>
+        )}
       </div>
-      <FactList
-        layout="stacked"
-        items={[
-          {
-            label: t("chat.playbook.status"),
-            value: (
-              <span className="font-semibold" role="status">
-                {t(playbookStatusKey(playbook))}
-              </span>
-            ),
-          },
-          {
-            label: t("chat.playbook.why"),
-            value: <span className="leading-relaxed">{readable(playbook.summary)}</span>,
-          },
-          ...(playbook.next_action
-            ? [
-                {
-                  label: t("chat.playbook.next"),
-                  value: <NextAction action={playbook.next_action} {...actions} />,
-                },
-              ]
-            : []),
-        ]}
-      />
       {refreshFailed ? <StatusStrip tone="warn" line={t("chat.playbook.refreshFailed")} /> : null}
-      {refreshing ? (
-        <p className="text-xs text-muted-foreground">{t("chat.playbook.refreshing")}</p>
-      ) : null}
-      <Button variant="outline" onClick={onShowDetails} data-testid="chat-playbook-show-details">
-        {t("chat.playbook.details")}
-      </Button>
     </section>
   );
 }

@@ -23,7 +23,9 @@ export function ConversationHead({
   hasConversation,
   menuItems,
   visibility = null,
+  summary = null,
 }: {
+  summary?: string | null;
   headerText: string;
   badge: { label: string; state: string } | null;
   listOpen: boolean;
@@ -81,6 +83,15 @@ export function ConversationHead({
         </IconButton>
         {menuItems.length > 0 ? <ActionMenu items={menuItems} testId="chat-menu" /> : null}
       </div>
+      {summary ? (
+        <p
+          className="truncate pb-2 text-xs text-muted-foreground"
+          title={summary}
+          data-testid="chat-summary"
+        >
+          {summary}
+        </p>
+      ) : null}
     </div>
   );
 }
