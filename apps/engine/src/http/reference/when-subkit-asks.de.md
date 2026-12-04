@@ -39,13 +39,13 @@ Die Einstellung gilt nur für Tools, die ein KI-Client direkt über MCP aufruft,
 | --- | --- | --- |
 | Umkehrbar | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap` | Läuft ohne Freigabe-Link. |
 | Fragt immer | Jedes `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Fragt weiter. Diese Tools löschen, widerrufen, übernehmen oder veröffentlichen Vorschläge oder ändern Zugangsdaten, Rechte, Einstellungen, Ziele für Ereignisse oder die Produktion. |
-| Keine Änderung | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unverändert. Läufe und Exporte folgen ihren eigenen Regeln. |
+| Keine Änderung | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unverändert. Runs und Exporte folgen ihren eigenen Regeln. |
 
 Eine umkehrbare Änderung fragt trotzdem, wenn:
 
 - ihre Eingaben Zugangsdaten enthalten, etwa einen Schlüssel, ein Token oder ein Passwort,
 - die Person hinter dem Client **Immer vorher fragen** selbst eingeschaltet hat,
-- der KI-Client in einer Unterhaltung oder einem Aufgabenlauf arbeitet.
+- der KI-Client in einer Unterhaltung oder einem Aufgaben-Run arbeitet.
 
 Jede Änderung, die ohne Link läuft, steht als `approval.skipped_by_policy` im Audit-Trail, mit Tool, Ziel, dem Grund `reversible_change` und der Richtlinie `approvals.mcp_changes_without_grant`. Fragt eine Änderung weiter, verlinkt der Abschnitt **Warum eine Entscheidung nötig ist** auf der Freigabeseite diese Einstellung, wenn sie die Änderung abdecken würde.
 

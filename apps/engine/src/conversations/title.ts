@@ -1,4 +1,7 @@
-import { TITLE_IMPERATIVE_VERBS } from "@shared/i18n/conversation-prompts.ts";
+import {
+  GERMAN_PRODUCT_VOCABULARY,
+  TITLE_IMPERATIVE_VERBS,
+} from "@shared/i18n/conversation-prompts.ts";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Db, Executor } from "../db/client.ts";
 import { conversationMessages, conversations } from "../db/schema/index.ts";
@@ -80,7 +83,7 @@ export type TitleLocale = "de" | "en";
 
 const TITLE_LANGUAGE: Record<TitleLocale, { line: string; verbs: string }> = {
   de: {
-    line: "Write a 4-6 word title for this conversation in German (Deutsch), even when the requests are written in English. Keep product terms such as Workflow, Connector, Run and Skill in English.",
+    line: `Write a 4-6 word title for this conversation in German (Deutsch), even when the requests are written in English. ${GERMAN_PRODUCT_VOCABULARY}`,
     verbs: TITLE_IMPERATIVE_VERBS.de,
   },
   en: {
