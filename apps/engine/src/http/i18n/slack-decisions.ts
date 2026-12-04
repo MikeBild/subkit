@@ -92,8 +92,8 @@ export const SLACK_DECISION_COPY: Record<SlackDecisionLocale, SlackDecisionCopy>
     link: "Slack-Konto verknüpfen",
     heldRunTitle: (task) =>
       task
-        ? `Ein Lauf von „${task}“ wartet auf deine Freigabe`
-        : "Ein Lauf wartet auf deine Freigabe",
+        ? `Ein Run von „${task}“ wartet auf deine Freigabe`
+        : "Ein Run wartet auf deine Freigabe",
     heldRunDetail: (tool) => `Aktion: ${tool}`,
     resultReadyTitle: (task) =>
       task

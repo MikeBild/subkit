@@ -1,4 +1,5 @@
 import {
+  GERMAN_PRODUCT_VOCABULARY,
   SUGGESTION_EXAMPLES,
   SUGGESTION_NEXT_TURN_NUDGE,
 } from "@shared/i18n/conversation-prompts.ts";
@@ -8,7 +9,7 @@ export type SuggestionLocale = "de" | "en";
 
 const LANGUAGE_LINE: Record<SuggestionLocale, string> = {
   en: "LANGUAGE: write the suggestion in English, even when earlier messages, tool output or offers are in another language.",
-  de: "LANGUAGE: write the suggestion in German (Deutsch, informal 'du'), even when earlier messages, tool output or offers are in English. Keep product terms such as Workflow, Connector, Run and Skill in English.",
+  de: `LANGUAGE: write the suggestion in German (Deutsch, informal 'du'), even when earlier messages, tool output or offers are in English. ${GERMAN_PRODUCT_VOCABULARY}`,
 };
 
 export function suggestionSystemPrompt(locale: SuggestionLocale): string {
