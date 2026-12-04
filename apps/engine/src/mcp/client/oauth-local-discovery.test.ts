@@ -1,6 +1,6 @@
-import { beforeAll, expect, test } from "bun:test";
-import { discoverOAuthServerInfo } from "@modelcontextprotocol/client";
-import { setConfigKey } from "../../config/loader.ts";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { discoverOAuthServerInfo, refreshAuthorization } from "@modelcontextprotocol/client";
+import { getConfig, setConfigKey } from "../../config/loader.ts";
 import { _withEgressTenantOriginForTests } from "../../connectors/egress-guard.ts";
 import type { Db } from "../../db/client.ts";
 import { withDriverFetchForTests } from "../../test-helpers/driver-fetch.ts";
@@ -15,9 +15,15 @@ const metadata = {
   registration_endpoint: `${issuer}/register`,
   response_types_supported: ["code"],
 };
+let previousMode: "strict" | "permissive";
 beforeAll(async () => {
   await ensureTestConfig();
+  previousMode = getConfig().egress.mode;
   await setConfigKey("egress.mode", "strict", { force: true });
+});
+
+afterAll(async () => {
+  await setConfigKey("egress.mode", previousMode, { force: true });
 });
 
 for (const host of ["localhost", "127.0.0.2", "[::1]"]) {
@@ -56,6 +62,13 @@ for (const host of ["localhost", "127.0.0.2", "[::1]"]) {
           const discovery = await discoverOAuthServerInfo(resource, { fetchFn: provider.fetch });
           expect(discovery.authorizationServerMetadata?.token_endpoint).toBe(`${issuer}/token`);
           await provider.saveDiscoveryState(discovery);
+          const refreshed = await refreshAuthorization(issuer, {
+            metadata: discovery.authorizationServerMetadata,
+            clientInformation: { client_id: "synthetic-client", issuer },
+            refreshToken: "synthetic-refresh-token",
+            fetchFn: provider.fetch,
+          });
+          expect(refreshed.access_token).toBe("renewed");
           expect(
             await (await provider.fetch(`${issuer}/token`, { method: "POST" })).json(),
           ).toMatchObject({ access_token: "renewed" });
