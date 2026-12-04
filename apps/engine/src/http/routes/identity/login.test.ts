@@ -360,6 +360,19 @@ describe("a hosted deployment refuses local sign-in", () => {
     }
   });
 
+  test("adding a passkey is refused", async () => {
+    const app = hostedWithAccount();
+    for (const path of ["options", "verify"]) {
+      const response = await app.request(`http://127.0.0.1/v1/identity/passkeys/register/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: "{}",
+      });
+      expect(response.status).toBe(403);
+      expect(((await response.json()) as { code: string }).code).toBe("local_sign_in_disabled");
+    }
+  });
+
   test("the chooser shows only the account provider", async () => {
     const response = await hostedWithAccount().request("http://127.0.0.1/v1/identity/login/start", {
       headers: { accept: "text/html", cookie: "sk_locale=en" },

@@ -120,6 +120,12 @@ describe("Dein Profil", () => {
     expect(html).toContain(`>${settingsPersonalDe["settings.profile.passkeyAdd"]}<`);
   });
 
+  test("hides passkey registration where the deployment refuses passkey sign-in", () => {
+    const html = profile({ passkeys: false });
+    expect(html).not.toContain('data-testid="settings-question-profile-passkey"');
+    expect(html).not.toContain('data-testid="settings-profile-passkey-add"');
+  });
+
   test("the role links to People only for who may open it", () => {
     expect(profile()).toMatch(
       /Rollen vergibt ein Administrator unter <a href="\/cockpit\/settings\?area=people"[^>]*>Personen<\/a>\./,

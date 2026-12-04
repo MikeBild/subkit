@@ -61,6 +61,7 @@ export function bootstrapFor(locale: Locale, permissions: readonly string[]) {
     },
     ai_access: { configured: true, provider: "anthropic", model: null, own_key: false },
     identity_memberships: false,
+    local_sign_in: true,
     permissions: [...permissions],
     csrf_token: "csrf",
     version: "12.1.5",

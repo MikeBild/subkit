@@ -341,6 +341,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
   });
 
   app.post("/v1/identity/passkeys/register/options", async (c) => {
+    if (localSignInRefused()) return c.json({ code: LOCAL_SIGN_IN_DISABLED }, 403);
     const principal = c.get("principal");
     if (principal?.kind !== "user") return c.json({ code: "unauthorized" }, 401);
     const account = await c.get("db").query.users.findFirst({
@@ -358,6 +359,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
   });
 
   app.post("/v1/identity/passkeys/register/verify", async (c) => {
+    if (localSignInRefused()) return c.json({ code: LOCAL_SIGN_IN_DISABLED }, 403);
     const principal = c.get("principal");
     if (principal?.kind !== "user") return c.json({ code: "unauthorized" }, 401);
     const parsed = PasskeyResponseSchema.safeParse(await readJsonBody(c.req));

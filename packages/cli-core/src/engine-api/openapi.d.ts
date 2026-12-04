@@ -34444,6 +34444,8 @@ export interface components {
             ai_access: components["schemas"]["AiAccess"];
             /** @description Verified browser identity supports workspace membership selection */
             identity_memberships: boolean;
+            /** @description True when people can sign in with a SubKit password or passkey and add a passkey; false on hosted deployments */
+            local_sign_in: boolean;
             permissions: string[];
             csrf_token: string;
             version: string;

@@ -168,6 +168,7 @@ export function ProfileArea({
       stepsShown={!session.start_steps.hidden}
       stepsPending={steps.isPending}
       onSteps={(shown) => steps.mutate(!shown)}
+      passkeys={session.local_sign_in}
       extra={extra}
     />
   );
@@ -191,6 +192,7 @@ export function ProfileQuestions({
   stepsShown,
   stepsPending,
   onSteps,
+  passkeys = true,
   extra,
 }: {
   name: string;
@@ -210,6 +212,7 @@ export function ProfileQuestions({
   stepsShown: boolean;
   stepsPending: boolean;
   onSteps(shown: boolean): void;
+  passkeys?: boolean;
   extra?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -345,7 +348,7 @@ export function ProfileQuestions({
             {roleLabel}
           </span>
         </SettingsRow>
-        <PasskeySetup />
+        {passkeys ? <PasskeySetup /> : null}
         {app ? (
           <SettingsRow
             icon={AppWindow}
