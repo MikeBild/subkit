@@ -149,11 +149,17 @@ class AcceptanceRegressionTest(unittest.TestCase):
         journey = journeys.by_id()[journey_id]
         process = Mock(pid=202)
         process.poll.return_value = None
+        real_command = run.subprocess.run
+        real_popen = run.subprocess.Popen
         def command(args, **kwargs):
             if args[0] == 'driver':
                 if crash:
-                    raise RuntimeError('driver unavailable')
+                    (Path(folder) / journey.id / 'console.raw').write_text('private runtime token\n')
+                    raise crash
                 Path(args[3]).write_text(json.dumps(transcript))
+            if len(args) > 1 and args[1].endswith('/qa/evidence.py'):
+                with patch.object(run.subprocess, 'Popen', real_popen):
+                    return real_command(args, **kwargs)
             return SimpleNamespace(returncode=0, stdout=b'', stderr=b'')
         with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
             stack.enter_context(patch.object(run, 'running', side_effect=[[], [], [101]] if late_process else None, return_value=list(existing)))
@@ -165,13 +171,18 @@ class AcceptanceRegressionTest(unittest.TestCase):
             stop = stack.enter_context(patch.object(run, 'stop', return_value=False))
             kill = stack.enter_context(patch.object(run.os, 'kill'))
             args = (journey, Path('app'), 'SubKit', Path('driver'), Path(folder), '14.8.0', 'localhost')
+            result = run.run_journey(*args)
+            work = Path(folder) / journey.id
+            self.assertEqual(json.loads((work / 'result.json').read_text()), result)
             if crash:
-                with self.assertRaises(RuntimeError):
-                    run.run_journey(*args)
-                result = None
-            else:
-                result = run.run_journey(*args)
-                self.assertEqual(json.loads((Path(folder) / journey.id / 'result.json').read_text()), result)
+                self.assertEqual(result['status'], 'inconclusive')
+                self.assertIn(type(crash).__name__, result['reason'])
+                self.assertIn(str(crash), result['reason'])
+                self.assertFalse((work / 'profile').exists())
+                self.assertFalse((work / 'console.raw').exists())
+                self.assertEqual((work / 'console.log').read_text(), '[runtime line omitted]\n')
+                self.assertTrue(result['teardown']['profile_removed'])
+                self.assertEqual(result['teardown']['remaining_pids'], [])
             kill.assert_not_called()
             if existing:
                 launch.assert_not_called()
@@ -222,7 +233,11 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 self.assertEqual(result['status'], 'blocked')
 
     def test_ac3_owned_process_is_cleaned_up_after_driver_crash(self):
-        self.execute({}, crash=True)
+        for journey_id in ('desktop-correct-malformed-invitation-input', 'desktop-language-persists'):
+            for error in (FileNotFoundError('native driver missing'), PermissionError('native driver not executable'),
+                          RuntimeError('driver unavailable')):
+                with self.subTest(journey=journey_id, error=type(error).__name__):
+                    self.execute({}, crash=error, journey_id=journey_id)
 
 class BrowserOwnershipTest(unittest.TestCase):
     def test_prelaunched_browser_is_tracked_even_when_probe_fails(self):

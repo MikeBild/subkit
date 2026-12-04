@@ -686,6 +686,11 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
         status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
         assertions = driver_assertions(ctx.transcripts, journey.phases) + assertions
+    except Exception as error:  # noqa: BLE001
+        # A launcher/setup failure is harness evidence, not a product verdict. Keep it
+        # inside the case boundary so cleanup, redaction and the on-disk receipt run.
+        status, reason = "inconclusive", f"journey execution raised {type(error).__name__}: {error}"
+        assertions = driver_assertions(ctx.transcripts, journey.phases)
     finally:
         fixtures.close()
         if journey.local_stdio and hasattr(ctx, "stdio_args"):
