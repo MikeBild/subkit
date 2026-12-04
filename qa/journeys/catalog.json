@@ -643,7 +643,7 @@
       "platform": "macos-arm64",
       "command": [
         "python3",
-        "qa/desktop/nightly/run.py"
+        "qa/desktop/nightly/local.py"
       ],
       "budgetMinutes": 18,
       "subjects": [
@@ -668,6 +668,7 @@
         "desktop-connect-reports-app-too-old",
         "desktop-connect-reports-not-a-subkit-server",
         "desktop-connect-reports-sign-in-unsupported",
+        "desktop-correct-malformed-invitation-input",
         "desktop-create-workspace-signs-in-through-browser",
         "desktop-device-step-refused-after-folder-removed",
         "desktop-first-start-shows-welcome-without-profile",
@@ -679,6 +680,7 @@
         "desktop-invitation-rate-limited-asks-to-retry-later",
         "desktop-invitation-unknown-token-on-real-server",
         "desktop-invitation-withdrawn-says-so",
+        "desktop-language-persists",
         "desktop-language-switch-localizes-menu-bar",
         "desktop-launch-at-login-from-menu-bar",
         "desktop-local-capabilities-off-by-default",
@@ -21032,21 +21034,22 @@
     {
       "id": "desktop-correct-malformed-invitation-input",
       "surface": "desktop",
-      "persona": "Desktop-Benutzer",
-      "goal": "Ungültige Einladungseingabe im Desktop korrigieren",
-      "given": "Gehostetes arm64 macOS, signiertes DMG, isoliertes Profil. Kein gültiger Server und keine Einladungseinlösung.",
-      "action": "Einladungsformular nativ öffnen, unvollständigen Wert absenden und ersetzen.",
-      "expected": "Desktop erklärt die ungültige Eingabe und akzeptiert Ersatztext.",
-      "readback": "Tastatur öffnete das Formular; nach Absenden erschien die lokalisierte Erklärung. Ersatztext löschte den ungültigen Feldzustand. Keine Einlösung behauptet.",
-      "channel": "Signiertes macOS Desktop",
+      "persona": "Desktop user",
+      "goal": "Correct malformed invitation input",
+      "given": "Apple Silicon macOS with the nightly resolved signed Desktop release and an isolated profile.",
+      "action": "Open the invitation form, submit incomplete text and replace it.",
+      "expected": "Desktop explains the invalid input and accepts replacement text.",
+      "readback": "Native Accessibility reads the error explanation and replacement field value; no server profile is created.",
+      "channel": "Signed macOS Desktop via native Accessibility",
       "source": {
-        "path": "qa/desktop/connect-journeys.swift",
+        "path": "qa/desktop/nightly/journeys.py",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Desktop erklärt die ungültige Eingabe und akzeptiert Ersatztext."
-      ]
+        "Desktop explains the invalid input and accepts replacement text."
+      ],
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-create-workspace-signs-in-through-browser",
@@ -21582,19 +21585,20 @@
       "surface": "desktop",
       "persona": "Desktop user",
       "goal": "Keep the selected native application language after quitting and reopening",
-      "given": "Hosted Apple Silicon Mac with signed v12.1.6 application and isolated profile. Other native cases have separate outcomes.",
+      "given": "Apple Silicon macOS with the nightly resolved signed Desktop release and an isolated profile.",
       "action": "Change the visible language selection, quit, reopen the same disposable profile in another process and restore the original selection",
-      "expected": "Nach einem vollständigen Neustart in einem anderen Prozess ist dieselbe im Profil gewählte Sprache markiert. Die ursprüngliche Sprachauswahl lässt sich anschließend wiederherstellen.",
-      "readback": "German was selected before quit and after relaunch in a different PID. The original system preference was then visibly restored.",
+      "expected": "After quitting and reopening in another process, the chosen language remains selected. The original selection can then be restored.",
+      "readback": "Native Accessibility observes the original, changed, reopened and restored selections; profile snapshots independently confirm persistence.",
       "channel": "Signed macOS Desktop Settings via native Accessibility",
       "source": {
-        "path": "qa/desktop/preferences-persistence.swift",
+        "path": "qa/desktop/nightly/journeys.py",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nach einem vollständigen Neustart in einem anderen Prozess ist dieselbe im Profil gewählte Sprache markiert. Die ursprüngliche Sprachauswahl lässt sich anschließend wiederherstellen."
-      ]
+        "After quitting and reopening in another process, the chosen language remains selected. The original selection can then be restored."
+      ],
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-language-switch-localizes-menu-bar",

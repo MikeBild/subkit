@@ -608,7 +608,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs        1
 qa/files-results/package.mjs                                                                  2
 qa/interop.mjs                                                                                1
-qa/journeys/catalog.json                                                                      2384
+qa/journeys/catalog.json                                                                      2376
 qa/journeys/cli/README.md                                                                     22
 qa/journeys/cli/auditor-exports-complete-ledger-beyond-list-ceiling.md                        1
 qa/journeys/cli/category-curator-merge-preserving-target.md                                   5
@@ -1006,9 +1006,6 @@ qa/journeys/cockpit/workflow-schedule-history-coalesces-same-held-reason.md     
 qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md               6
 qa/journeys/cockpit/workspace-monthly-spend-park-and-resume-model-work.md                     6
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                    5
-qa/journeys/desktop/README.md                                                                 1
-qa/journeys/desktop/desktop-correct-malformed-invitation-input.md                             4
-qa/journeys/desktop/desktop-language-persists.md                                              1
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                             1
 qa/journeys/http/README.md                                                                    43
 qa/journeys/http/appointment-rebook-dst-gap.md                                                4

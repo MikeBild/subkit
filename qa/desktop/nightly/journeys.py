@@ -928,6 +928,58 @@ journey(
     check=check_language)
 
 
+# QA-1: native input correction and language persistence.
+def check_malformed_invitation(ctx):
+    replacement = captured(ctx, "invitation_replacement")
+    return [ok("Accessibility reads the replacement invitation text", replacement == "replacement text", replacement),
+            no_profile(ctx)]
+
+
+journey(
+    id="desktop-correct-malformed-invitation-input",
+    title="Correct malformed invitation input",
+    persona="Desktop user", action="Open the invitation form, submit incomplete text and replace it.",
+    expected="Desktop explains the incomplete invitation and accepts replacement text.",
+    basis=[(COPY, 489, "This isn’t a complete invitation link. Copy the whole link from the invitation email.")],
+    phases=[[attach(), WELCOME, *open_invite("incomplete"),
+             text("This isn’t a complete invitation link. Copy the whole link from the invitation email.", assert_=True),
+             shot("invalid-invitation.png"), field_(["Invitation link"], "replacement text", only_field=True),
+             {"op": "read_field", "any": ["Invitation link"], "as": "invitation_replacement"},
+             shot("replacement-invitation.png")]], check=check_malformed_invitation)
+
+
+def check_language_persistence(ctx):
+    original = captured(ctx, "original_language")
+    target = captured(ctx, "target_language")
+    reopened = captured(ctx, "reopened_language")
+    restored = captured(ctx, "restored_language")
+    pids = [t.get("pid") for t in ctx.transcripts]
+    saved = [(ctx.store_after_phase(i) or {}).get("settings", {}).get("locale") for i in range(2)]
+    return [ok("the observed language was changed", original in ("system", "de", "en") and
+               target in ("de", "en") and target != original, {"original": original, "target": target}),
+            ok("a different process reopened the profile", len(pids) == 2 and all(pids) and pids[0] != pids[1], pids),
+            ok("Accessibility reads the chosen language after restart", reopened == target and target is not None, reopened),
+            ok("Accessibility reads the restored original selection", restored == original and original is not None, restored),
+            ok("profile snapshots persist the change and restoration", saved == [target, original] and all(saved), saved)]
+
+
+journey(
+    id="desktop-language-persists",
+    title="Keep the selected language after quitting and reopening",
+    persona="Desktop user", action="Observe the original language, change it, quit, reopen and restore it.",
+    expected="A fresh process shows the chosen language; the original selection can be restored.",
+    basis=[(GUIDE, 122, "choose German, English or **Same as system** under **Language**.")],
+    phases=[[attach(), {"op": "key", "key": "comma", "modifiers": ["cmd"]},
+             {"op": "read_language", "as": "original_language"},
+             {"op": "change_language", "as": "target_language", "assert": True}, {"op": "sleep", "seconds": 1},
+             shot("language-changed.png")],
+            [attach(), {"op": "key", "key": "comma", "modifiers": ["cmd"]},
+             {"op": "read_language", "as": "reopened_language"}, shot("language-reopened.png"),
+             {"op": "change_language", "language": "{original_language}", "as": "restored_language", "assert": True},
+             {"op": "sleep", "seconds": 1}, shot("language-restored.png")]],
+    check=check_language_persistence, timeout=100)
+
+
 # ----------------------------------------------------------- local capabilities
 
 def check_local_off(ctx):

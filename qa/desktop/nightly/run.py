@@ -86,6 +86,8 @@ def substitute(value, mapping: dict[str, str]):
 
 def phase_mapping(ctx, mapping: dict[str, str]) -> dict[str, str]:
     """The placeholders of the next phase: the fixed ones plus what earlier phases stored in the profile."""
+    if ctx.captures.get("original_language") in ("system", "de", "en"):
+        mapping = {**mapping, "original_language": ctx.captures["original_language"]}
     if not ctx.journey.folder:
         return mapping
     return {**mapping, **catalog.allowance_fields(ctx.read_json("local-allowances.json"), ctx.folder_real)}

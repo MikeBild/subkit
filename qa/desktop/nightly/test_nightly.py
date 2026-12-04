@@ -30,7 +30,7 @@ class CatalogTest(unittest.TestCase):
     def test_ids_unique_and_baseline_size(self):
         catalog = journeys.by_id()
         self.assertGreaterEqual(len(catalog), 40)
-        self.assertLessEqual(len(catalog), 52 + 13)
+        self.assertLessEqual(len(catalog), 54 + 13)
         self.assertEqual({j.vault_plan for j in catalog.values() if j.vault_plan},
                          {"sign-in", "ask-first", "ticket", "redaction", "pay", "lookalike", "no-login",
                           "binding", "pay-expiry", "pay-drop", "pay-injection", "pay-injection-model", "pay-frame"})

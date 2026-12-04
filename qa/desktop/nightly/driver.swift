@@ -505,6 +505,49 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let value = stringValue(input) ?? ""
     if let name = step["as"] as? String { captures[name] = value }
     return (true, ["value": value])
+  case "read_language", "change_language":
+    // Find the three language toggles as siblings, independent of the localized system label.
+    func languageControls() -> [String: AXUIElement] {
+      guard let de = find(["DE"], roles: toggleRoles).first else { return [:] }
+      var parent = de
+      for _ in 0..<4 {
+        guard let next = attr(parent, kAXParentAttribute as String) else { break }
+        guard CFGetTypeID(next) == AXUIElementGetTypeID() else { break }
+        parent = next as! AXUIElement
+        let items = walk(parent).filter {
+          toggleRoles.contains(attr($0, kAXRoleAttribute as String) as? String ?? "")
+        }
+        let german = find(["DE"], roles: toggleRoles, within: items)
+        let english = find(["EN"], roles: toggleRoles, within: items)
+        if items.count == 3, german.count == 1, english.count == 1,
+           let system = items.first(where: { !CFEqual($0, german[0]) && !CFEqual($0, english[0]) }) {
+          return ["de": german[0], "en": english[0], "system": system]
+        }
+      }
+      return [:]
+    }
+    func selection() -> String? {
+      let selected = languageControls().filter { _, item in
+        [kAXValueAttribute, kAXSelectedAttribute].contains {
+          (attr(item, $0 as String) as? NSNumber)?.boolValue == true
+        }
+      }
+      return selected.count == 1 ? selected.keys.first : nil
+    }
+    guard waitFor(timeout, { selection() != nil }), let original = selection() else {
+      return (false, ["reason": "language-selection-unavailable"])
+    }
+    var observed = original
+    if op == "change_language" {
+      let target = step["language"] as? String ?? (original == "de" ? "en" : "de")
+      guard let control = languageControls()[target], press(control) != nil,
+            waitFor(5, { selection() == target }) else {
+        return (false, ["reason": "language-change-not-observed", "original": original, "target": target])
+      }
+      observed = target
+    }
+    if let name = step["as"] as? String { captures[name] = observed }
+    return (true, ["selection": observed])
   case "toggle", "read_toggle":
     let roles = Set(list(step, "roles")).isEmpty ? toggleRoles : Set(list(step, "roles"))
     var targets: [AXUIElement] = []

@@ -2,15 +2,15 @@
 
 Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Ungültige Einladungseingabe im Desktop korrigieren  
-**Who:** Desktop-Benutzer  
-**Given:** Gehostetes arm64 macOS, signiertes DMG, isoliertes Profil. Kein gültiger Server und keine Einladungseinlösung.  
-**When:** Einladungsformular nativ öffnen, unvollständigen Wert absenden und ersetzen.  
-**Read back through:** Signiertes macOS Desktop  
-**Status:** spec only, waiting for a harness
+**Goal:** Correct malformed invitation input  
+**Who:** Desktop user  
+**Given:** Apple Silicon macOS with the nightly resolved signed Desktop release and an isolated profile.  
+**When:** Open the invitation form, submit incomplete text and replace it.  
+**Read back through:** Signed macOS Desktop via native Accessibility  
+**Status:** automated · suite `desktop-nightly`
 
 **Then (acceptance criteria):**
 
-1. Desktop erklärt die ungültige Eingabe und akzeptiert Ersatztext.
+1. Desktop explains the invalid input and accepts replacement text.
 
-Harness: [`qa/desktop/connect-journeys.swift`](../../../qa/desktop/connect-journeys.swift)
+Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)

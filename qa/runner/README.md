@@ -38,3 +38,20 @@ A suite is one command in the catalog. It must:
 | `inconclusive` | No decisive observation | Receipt only |
 
 Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey.
+
+## Native input and preference journeys
+
+On Apple Silicon macOS with Accessibility access, use the exact signed release tag
+resolved for the nightly run (the historical v12.1.6 setup is not a fixed target):
+
+```sh
+bun qa/runner/cli.ts run --target vX.Y.Z --platform macos-arm64 --only desktop-correct-malformed-invitation-input
+bun qa/runner/cli.ts run --target vX.Y.Z --platform macos-arm64 --only desktop-language-persists
+```
+
+The local suite verifies and installs that release's DMG, records its tag and SHA-256
+in `desktop-subject.json`, runs each case with a disposable profile, and removes the
+locally copied bundle (a verified bundle supplied by the hosted workflow is retained). Each case writes its own `nightly/<id>/result.json` with native
+observations. The language case uses a second process on the same profile and
+restores the original observed selection. Unsupported hosts return 77; a missing
+native capability is not a product failure.

@@ -1,6 +1,6 @@
 # Desktop journeys
 
-84 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
+84 journeys, 84 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -22,7 +22,7 @@
 | [desktop-connect-reports-app-too-old](desktop-connect-reports-app-too-old.md) | A server that needs a newer app tells the user to update Desktop | automated |
 | [desktop-connect-reports-not-a-subkit-server](desktop-connect-reports-not-a-subkit-server.md) | An address where something else answers is reported as not a SubKit server | automated |
 | [desktop-connect-reports-sign-in-unsupported](desktop-connect-reports-sign-in-unsupported.md) | A server that does not accept the Desktop sign-in callback is reported | automated |
-| [desktop-correct-malformed-invitation-input](desktop-correct-malformed-invitation-input.md) | Ungültige Einladungseingabe im Desktop korrigieren | spec only |
+| [desktop-correct-malformed-invitation-input](desktop-correct-malformed-invitation-input.md) | Correct malformed invitation input | automated |
 | [desktop-create-workspace-signs-in-through-browser](desktop-create-workspace-signs-in-through-browser.md) | Create a new workspace leads through Connect server to the browser where the workspace is named | automated |
 | [desktop-device-step-refused-after-folder-removed](desktop-device-step-refused-after-folder-removed.md) |  | automated |
 | [desktop-first-start-shows-welcome-without-profile](desktop-first-start-shows-welcome-without-profile.md) | A new user sees the four promises of the Welcome screen on first start | automated |
@@ -50,7 +50,7 @@
 | [desktop-invitation-rate-limited-asks-to-retry-later](desktop-invitation-rate-limited-asks-to-retry-later.md) | A rate-limited invitation check asks to try again later | automated |
 | [desktop-invitation-unknown-token-on-real-server](desktop-invitation-unknown-token-on-real-server.md) | An invitation token the real server does not know is reported as not valid | automated |
 | [desktop-invitation-withdrawn-says-so](desktop-invitation-withdrawn-says-so.md) | A withdrawn invitation says so and asks for a new one | automated |
-| [desktop-language-persists](desktop-language-persists.md) | Keep the selected native application language after quitting and reopening | spec only |
+| [desktop-language-persists](desktop-language-persists.md) | Keep the selected native application language after quitting and reopening | automated |
 | [desktop-language-switch-localizes-menu-bar](desktop-language-switch-localizes-menu-bar.md) | Choosing German in Settings also switches the menu bar menu | automated |
 | [desktop-launch-at-login-from-menu-bar](desktop-launch-at-login-from-menu-bar.md) | Launch at login from the menu bar registers the app with macOS | automated |
 | [desktop-local-capabilities-off-by-default](desktop-local-capabilities-off-by-default.md) | Local capabilities are off until the user turns them on | automated |
