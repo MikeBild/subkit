@@ -1,4 +1,6 @@
-import { cosineSimilarity, embeddingsAvailable, embedText } from "./local-provider.ts";
+import { timePhaseAsync } from "../observability/runtime-telemetry.ts";
+import { cosineSimilarity, embedText } from "./local-provider.ts";
+import { localQueryReady } from "./worker-client.ts";
 
 export const VECTOR_MIN_COSINE = 0.3;
 
@@ -13,7 +15,7 @@ export interface QueryEmbedder {
 }
 
 const localQueryEmbedder: QueryEmbedder = {
-  available: embeddingsAvailable,
+  available: localQueryReady,
   embed: embedText,
 };
 
@@ -23,7 +25,7 @@ export async function embedQuery(
 ): Promise<number[] | null> {
   if (!query.trim()) return null;
   if (!(await embedder.available())) return null;
-  return embedder.embed(query);
+  return timePhaseAsync("retrieval.query_embedding", () => embedder.embed(query));
 }
 
 export async function vectorScoreCandidates<T>(

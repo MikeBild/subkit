@@ -18,3 +18,4 @@ export {
   VECTOR_MIN_COSINE,
   vectorScoreCandidates,
 } from "./vector-rerank.ts";
+export { warmupLocalEmbeddings } from "./worker-client.ts";

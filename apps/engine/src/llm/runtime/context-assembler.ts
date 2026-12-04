@@ -7,6 +7,7 @@ import {
   recordAuthoringContextSkillsUsed,
   recordLlmContextAssembled,
 } from "../../observability/instrumentation.ts";
+import { timePhaseAsync } from "../../observability/runtime-telemetry.ts";
 import { loadPersonalNotesBlock } from "../../personal-notes/index.ts";
 import { loadActiveConventions, NO_CONVENTIONS } from "../../skills/conventions.ts";
 import { retrieveApplicableSkills } from "../../skills/service.ts";
@@ -150,15 +151,17 @@ export async function assembleEnhancedPrompt(
   const skillsApplicable =
     authorStep || p.text_only_chat
       ? []
-      : await retrieveApplicableSkills(
-          {
-            tenant_id: p.tenant_id,
-            ...(scopedConnectorIds.length > 0 ? { connector_ids: scopedConnectorIds } : {}),
-            ...(p.workflow_id ? { workflow_ids: [p.workflow_id] } : {}),
-            ...(p.flow === "generate" ? { include_template_bound: true } : {}),
-            audience,
-          },
-          db,
+      : await timePhaseAsync("context.skills_retrieval", () =>
+          retrieveApplicableSkills(
+            {
+              tenant_id: p.tenant_id,
+              ...(scopedConnectorIds.length > 0 ? { connector_ids: scopedConnectorIds } : {}),
+              ...(p.workflow_id ? { workflow_ids: [p.workflow_id] } : {}),
+              ...(p.flow === "generate" ? { include_template_bound: true } : {}),
+              audience,
+            },
+            db,
+          ),
         );
 
   const generating = p.flow === "generate";

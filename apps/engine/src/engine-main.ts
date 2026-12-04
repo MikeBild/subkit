@@ -14,6 +14,7 @@ import { initializeServerMasterKey, useExistingMasterKey } from "./crypto/index.
 import { closeDb, type Db, getDb, getPool } from "./db/client.ts";
 import { detectDrift, runMigrationsFromUrl } from "./db/migrate.ts";
 import { printIssuedKey, seedAtBoot } from "./db/seed.ts";
+import { warmupLocalEmbeddings } from "./embeddings/index.ts";
 import { EngineBootLifetime, EngineBootStoppedError } from "./engine-boot-lifetime.ts";
 import { envSnapshot, readEnv, validateEnv } from "./env.ts";
 import { getScanner, NoopScanner } from "./files/scanner.ts";
@@ -238,6 +239,7 @@ async function runServer(): Promise<void> {
       await lifetime.acquire(startEventLoopLagMonitor, (stop) => stop());
 
     await lifetime.step(emitBootComplete);
+    void warmupLocalEmbeddings();
 
     await new Promise<void>(() => {});
   } catch (error) {

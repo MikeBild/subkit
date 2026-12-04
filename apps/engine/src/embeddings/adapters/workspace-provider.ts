@@ -3,6 +3,7 @@ import { embedMany } from "ai";
 import { getConfig } from "../../config/index.ts";
 import type { Executor } from "../../db/index.ts";
 import { EMBEDDING_MODEL, embeddingsAvailable, embedTexts } from "../local-provider.ts";
+import { localQueryReady } from "../worker-client.ts";
 
 export interface WorkspaceEmbedder {
   model: string;
@@ -13,7 +14,7 @@ export interface WorkspaceEmbedder {
 
 export function queryEmbedder(workspace: WorkspaceEmbedder) {
   return {
-    available: workspace.available,
+    available: workspace.model === EMBEDDING_MODEL ? localQueryReady : workspace.available,
     embed: async (text: string) => (await workspace.embed([text]))[0] ?? null,
   };
 }

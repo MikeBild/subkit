@@ -44,6 +44,7 @@ test("queues requests until worker startup and correlates out-of-order replies",
   f.reply({ id: 1, kind: "available", available: true });
   expect(await available).toBe(true);
   expect(await vectors).toEqual([[1], [2]]);
+  expect(f.client.queryReady()).toBe(true);
   const next = f.client.embed(["third"]);
   expect(f.sent.at(-1)).toEqual({ id: 3, kind: "embed", texts: ["third"] });
   f.reply({ id: 3, kind: "embed", vectors: [[3]] });

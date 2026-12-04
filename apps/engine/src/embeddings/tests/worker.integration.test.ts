@@ -1,8 +1,16 @@
 import { expect, test } from "bun:test";
 import { embeddingsAvailable, embedTexts } from "../local-provider.ts";
+import { embedQuery } from "../vector-rerank.ts";
+import { localQueryReady, warmupLocalEmbeddings } from "../worker-client.ts";
 
 test("the real embedding worker returns normalized aligned vectors while the main loop runs", async () => {
+  expect(await localQueryReady()).toBe(false);
+  const warming = warmupLocalEmbeddings();
+  expect(await embedQuery("first chat turn during warmup")).toBeNull();
+  await warming;
+  expect(await localQueryReady()).toBe(true);
   expect(await embeddingsAvailable()).toBe(true);
+  expect(await embedQuery("first chat turn after warmup")).toHaveLength(384);
   const text = "A customer needs a receipt for the paid invoice. ".repeat(100);
   let ticks = 0;
   const timer = setInterval(() => ticks++, 10);

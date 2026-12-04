@@ -15,6 +15,8 @@ export function createEmbeddingWorkerClient(
   let worker: Bun.Worker | null = null;
   let unavailable = false;
   let ready = false;
+  let warmed = false;
+  let warmupPromise: Promise<void> | null = null;
   let nextId = 0;
   const pending = new Map<number, Pending>();
 
@@ -61,6 +63,8 @@ export function createEmbeddingWorkerClient(
         if (!entry) return;
         clearTimeout(entry.timer);
         pending.delete(response.id);
+        if (response.kind === "embed" && response.vectors.some((vector) => vector.length > 0))
+          warmed = true;
         entry.resolve(response);
         if (pending.size === 0) worker?.unref();
       };
@@ -92,6 +96,32 @@ export function createEmbeddingWorkerClient(
   }
 
   return {
+    queryReady(): boolean {
+      return warmed && !unavailable;
+    },
+    warmup(): Promise<void> {
+      if (!warmupPromise) {
+        const start = Date.now();
+        warmupPromise = request({ id: ++nextId, kind: "embed", texts: ["warmup"] }).then(
+          (response) => {
+            warmed =
+              response.kind === "embed" &&
+              response.vectors.length === 1 &&
+              response.vectors[0]!.length > 0 &&
+              !unavailable;
+            logger.info({
+              module: "embeddings",
+              action: warmed ? "warmup.finished" : "warmup.failed",
+              msg: warmed
+                ? "local embedding model warmed"
+                : "embedding warmup failed; retrieval falls back to FTS",
+              duration_ms: Date.now() - start,
+            });
+          },
+        );
+      }
+      return warmupPromise;
+    },
     async available(): Promise<boolean> {
       const response = await request({ id: ++nextId, kind: "available" });
       return response.kind === "available" && response.available;
@@ -136,4 +166,37 @@ export async function workerEmbedTexts(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return [];
   if (diagnosticInline()) return (await import("./local-runtime.ts")).embedTexts(texts);
   return client.embed(texts);
+}
+
+let inlineWarmed = false;
+let inlineWarmup: Promise<void> | null = null;
+
+export async function localQueryReady(): Promise<boolean> {
+  return diagnosticInline() ? inlineWarmed : client.queryReady();
+}
+
+export function warmupLocalEmbeddings(): Promise<void> {
+  if (!diagnosticInline()) return client.warmup();
+  if (!inlineWarmup) {
+    const start = Date.now();
+    inlineWarmup = workerEmbedTexts(["warmup"])
+      .then((vectors) => {
+        inlineWarmed = vectors.length === 1 && vectors[0]!.length > 0;
+        logger.info({
+          module: "embeddings",
+          action: inlineWarmed ? "warmup.finished" : "warmup.failed",
+          msg: "inline embedding warmup completed",
+          duration_ms: Date.now() - start,
+        });
+      })
+      .catch(() => {
+        logger.warn({
+          module: "embeddings",
+          action: "warmup.failed",
+          msg: "inline embedding warmup failed; retrieval falls back to FTS",
+          duration_ms: Date.now() - start,
+        });
+      });
+  }
+  return inlineWarmup;
 }
