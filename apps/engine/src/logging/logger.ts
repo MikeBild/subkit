@@ -409,14 +409,6 @@ export const log = {
     appended: (ctx: Ctx) => logger.debug({ module: "conversation", action: "appended", ...ctx }),
     completed: (ctx: Ctx) => logger.info({ module: "conversation", action: "completed", ...ctx }),
     compacted: (ctx: Ctx) => logger.info({ module: "conversation", action: "compacted", ...ctx }),
-    approval: {
-      requested: (ctx: Ctx) =>
-        logger.info({ module: "conversation", action: "approval.requested", ...ctx }),
-      approved: (ctx: Ctx) =>
-        logger.info({ module: "conversation", action: "approval.approved", ...ctx }),
-      rejected: (ctx: Ctx) =>
-        logger.warn({ module: "conversation", action: "approval.rejected", ...ctx }),
-    },
     tool: {
       called: (ctx: Ctx) => logger.debug({ module: "conversation", action: "tool.called", ...ctx }),
       succeeded: (ctx: Ctx) =>
