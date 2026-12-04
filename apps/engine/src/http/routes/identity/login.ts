@@ -41,13 +41,14 @@ import {
   renderApiKeyLogin,
   renderErrorPage,
   renderLocalLogin,
+  renderLocalSignInRefused,
   renderProviderChoice,
   renderUnavailablePage,
   resolvePageLook,
   wantsHtmlPage,
 } from "../oauth/ui.ts";
-
 import passkeyLoginScript from "./passkey-login.browser.js" with { type: "text" };
+import { signInPlan } from "./sign-in-facts.ts";
 
 const ApiKeyFormSchema = z.object({
   provider: z.string().min(1),
@@ -106,6 +107,20 @@ function safeRedirect(raw: string): string | null {
 
 function wantsJson(c: Context<AppEnv>): boolean {
   return (c.req.header("accept") ?? "").includes("application/json");
+}
+
+const LOCAL_SIGN_IN_DISABLED = "local_sign_in_disabled";
+
+function localSignInRefused(): boolean {
+  return getConfig().auth.hosted.enabled;
+}
+
+function localSignInRefusal(c: Context<AppEnv>, chooserHref: string): Response {
+  if (wantsJson(c)) return c.json({ code: LOCAL_SIGN_IN_DISABLED }, 403);
+  return authHtmlResponse(
+    renderLocalSignInRefused(chooserHref, resolvePageLook(c.req.raw.headers)),
+    403,
+  );
 }
 
 function browserStateError(
@@ -178,28 +193,18 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
         ? (existingState ?? "")
         : await signLoginState({ redirect_to: redirectTo });
       const base = getConfig().server.public_base_url;
-      const localChoice = c.get("db")
-        ? [
-            {
-              id: "subkit",
-              protocol: "local" as const,
-              label: "SubKit",
-              href: `${base}/v1/identity/login/start?provider=subkit&login_state=${encodeURIComponent(state)}`,
-            },
-          ]
-        : [];
-      const choices = [
-        ...localChoice,
-        ...providers().map((provider) => ({
-          id: provider.id,
-          protocol: provider.protocol,
-          label: provider.label,
-          href: `${base}/v1/identity/login/start?provider=${encodeURIComponent(provider.id)}&login_state=${encodeURIComponent(state)}`,
-        })),
-      ];
+      const plan = await signInPlan(c, redirectTo, installationId);
+      const choices = plan.options.map((option) => ({
+        kind: option.kind,
+        displayName: option.displayName,
+        primary: option.primary,
+        href: `${base}/v1/identity/login/start?provider=${encodeURIComponent(option.providerId)}${option.kind === "passkey" ? "&method=passkey" : ""}&login_state=${encodeURIComponent(state)}`,
+      }));
       if (choices.length > 0) {
         const look = resolvePageLook(c.req.raw.headers);
-        return authHtmlResponse(renderProviderChoice(choices, look, feedbackFormLink(look)));
+        return authHtmlResponse(
+          renderProviderChoice(choices, look, feedbackFormLink(look), plan.purpose),
+        );
       }
       return wantsHtmlPage(c.req.header("accept"))
         ? negotiatedPageResponse(
@@ -215,10 +220,27 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
 
     const state = existingState ?? "";
     const loginState = existingLoginState;
+    if (selectedId === "subkit" && localSignInRefused()) {
+      const chooser = existingLoginState
+        ? `/v1/identity/login/start?login_state=${encodeURIComponent(state)}`
+        : "/v1/identity/login/start";
+      return localSignInRefusal(c, chooser);
+    }
+    if (!loginState && selectedId === "subkit") {
+      const fresh = await signLoginState({ redirect_to: DEFAULT_LOGIN_REDIRECT });
+      const method = c.req.query("method") === "passkey" ? "&method=passkey" : "";
+      return c.redirect(
+        `/v1/identity/login/start?provider=subkit${method}&login_state=${encodeURIComponent(fresh)}`,
+        302,
+      );
+    }
     if (!loginState) return c.redirect("/v1/identity/login/start", 302);
     if (selectedId === "subkit") {
       if (installationId) return browserStateError(c, 400, "installation_login_requires_oidc");
-      return localLoginHtmlResponse(renderLocalLogin(state, resolvePageLook(c.req.raw.headers)));
+      const method = c.req.query("method") === "passkey" ? "passkey" : "password";
+      return localLoginHtmlResponse(
+        renderLocalLogin(state, resolvePageLook(c.req.raw.headers), method),
+      );
     }
     const selected = providers().find((provider) => provider.id === selectedId);
     if (!selected) {
@@ -295,6 +317,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
 
   app.post("/v1/identity/login/password", async (c) => {
     if (crossOriginBrowserRequest(c)) return c.json({ code: "csrf_rejected" }, 403);
+    if (localSignInRefused()) return localSignInRefusal(c, "/v1/identity/login/start");
     const form = await parseFormBody(c.req.raw);
     const parsed = LocalPasswordFormSchema.safeParse(Object.fromEntries(form));
     if (!parsed.success) return c.json({ code: "invalid_request" }, 400);
@@ -318,6 +341,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
   });
 
   app.post("/v1/identity/passkeys/register/options", async (c) => {
+    if (localSignInRefused()) return c.json({ code: LOCAL_SIGN_IN_DISABLED }, 403);
     const principal = c.get("principal");
     if (principal?.kind !== "user") return c.json({ code: "unauthorized" }, 401);
     const account = await c.get("db").query.users.findFirst({
@@ -335,6 +359,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
   });
 
   app.post("/v1/identity/passkeys/register/verify", async (c) => {
+    if (localSignInRefused()) return c.json({ code: LOCAL_SIGN_IN_DISABLED }, 403);
     const principal = c.get("principal");
     if (principal?.kind !== "user") return c.json({ code: "unauthorized" }, 401);
     const parsed = PasskeyResponseSchema.safeParse(await readJsonBody(c.req));
@@ -361,6 +386,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
 
   app.post("/v1/identity/login/passkey/options", async (c) => {
     if (crossOriginBrowserRequest(c)) return c.json({ code: "csrf_rejected" }, 403);
+    if (localSignInRefused()) return c.json({ code: LOCAL_SIGN_IN_DISABLED }, 403);
     const parsed = PasskeyOptionsSchema.safeParse(await readJsonBody(c.req));
     if (!parsed.success) return c.json({ code: "invalid_request" }, 400);
     const loginState = await verifyLoginState(parsed.data.login_state);
@@ -383,6 +409,7 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
 
   app.post("/v1/identity/login/passkey/verify", async (c) => {
     if (crossOriginBrowserRequest(c)) return c.json({ code: "csrf_rejected" }, 403);
+    if (localSignInRefused()) return c.json({ code: LOCAL_SIGN_IN_DISABLED }, 403);
     const parsed = PasskeyResponseSchema.safeParse(await readJsonBody(c.req));
     if (!parsed.success) return c.json({ code: "invalid_request" }, 400);
     try {

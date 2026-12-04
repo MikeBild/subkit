@@ -3,7 +3,12 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { sessions, tenants, users } from "../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.ts";
 import { signLoginState } from "./browser-session.ts";
-import { authenticateLocalPassword, type LocalPasswordError, setLocalPassword } from "./index.ts";
+import {
+  authenticateLocalPassword,
+  type LocalPasswordError,
+  localSignInMethods,
+  setLocalPassword,
+} from "./index.ts";
 
 let ctx: HttpTestServer;
 let tenantSlug = "";
@@ -54,6 +59,11 @@ describe("local password fallback", () => {
   test("ties a verified password to the existing human membership and issues its normal cookie", async () => {
     const password = "a secure local password";
     await setLocalPassword(ctx.db, { tenantId: ctx.tenantId, userId: ctx.userId, password });
+    expect((await localSignInMethods(ctx.db)).password).toBe(true);
+    const chooser = await fetch(`${ctx.baseUrl}/v1/identity/login/start`, {
+      headers: { accept: "text/html", cookie: "sk_locale=en" },
+    });
+    expect(await chooser.text()).toContain('data-testid="auth-provider-local"');
 
     await expect(
       authenticateLocalPassword(ctx.db, {

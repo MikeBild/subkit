@@ -491,7 +491,7 @@ Run `docker compose logs engine` and open the setup link printed after `Open` on
 
 Enter the workspace name, your admin email and a password of at least twelve characters. Run the example with sample data in your workspace. To ask your own AI question, connect a provider under **Settings → AI & models**.
 
-Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task.
+Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task. To sign in again later, select **Sign in with email and password** and enter the workspace, your admin email and this password.
 
 ### For automation
 

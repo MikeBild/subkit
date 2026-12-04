@@ -1,7 +1,8 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, type Column, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   type Executor,
+  localPasskeys,
   localPasswordCredentials,
   sessions,
   tenants,
@@ -180,4 +181,28 @@ export async function authenticateLocalPassword(db: Executor, raw: LocalPassword
     userId: account.user_id,
     authIdentityId: account.auth_identity_id,
   };
+}
+
+function activeLocalAccount(userId: Column, tenantId: Column) {
+  return sql`exists (select 1 from ${users} join ${tenants} on ${tenants.id} = ${users.tenant_id} where ${users.id} = ${userId} and ${users.tenant_id} = ${tenantId} and ${users.status} = 'active' and ${users.deleted_at} is null and ${tenants.status} = 'active' and ${tenants.deleted_at} is null)`;
+}
+
+export async function localSignInMethods(
+  db: Executor,
+): Promise<{ password: boolean; passkey: boolean }> {
+  return withSystemScope(db, "local sign-in method availability", async (tx) => {
+    const [password] = await tx
+      .select({ found: sql<number>`1` })
+      .from(localPasswordCredentials)
+      .where(
+        activeLocalAccount(localPasswordCredentials.user_id, localPasswordCredentials.tenant_id),
+      )
+      .limit(1);
+    const [passkey] = await tx
+      .select({ found: sql<number>`1` })
+      .from(localPasskeys)
+      .where(activeLocalAccount(localPasskeys.user_id, localPasskeys.tenant_id))
+      .limit(1);
+    return { password: Boolean(password), passkey: Boolean(passkey) };
+  });
 }

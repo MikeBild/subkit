@@ -86,6 +86,11 @@ const CockpitBootstrapResponse = z
     identity_memberships: z
       .boolean()
       .describe("Verified browser identity supports workspace membership selection"),
+    local_sign_in: z
+      .boolean()
+      .describe(
+        "True when people can sign in with a SubKit password or passkey and add a passkey; false on hosted deployments",
+      ),
     permissions: z.array(z.string()),
     csrf_token: z.string(),
     version: z.string(),
@@ -301,6 +306,7 @@ export function registerCockpitIdentityRoutes(app: OpenAPIHono<AppEnv>): void {
           })
         ).access,
         identity_memberships: sessionRow.auth_identity_id !== null && !payload.installation_id,
+        local_sign_in: !getConfig().auth.hosted.enabled,
         permissions,
         csrf_token: await signBrowserCsrf(payload),
         version: OPENAPI_INFO.version,

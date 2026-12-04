@@ -7,7 +7,9 @@ const EN = { locale: "en" as const, scheme: null };
 
 describe("the sign-in page", () => {
   test("links to the report form in the reader's language", () => {
-    const providers = [{ id: "sso", protocol: "oidc" as const, href: "/v1/identity/login/start" }];
+    const providers = [
+      { kind: "oidc" as const, href: "/v1/identity/login/start", displayName: null, primary: true },
+    ];
     const de = renderProviderChoice(providers, DE, feedbackFormLink(DE));
     expect(de).toContain('href="/v1/feedback/anonymous/form"');
     expect(de).toContain(">Fehler melden</a>");

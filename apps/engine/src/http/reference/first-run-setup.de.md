@@ -11,7 +11,7 @@ audience: operator
 
 Gib den Namen des Arbeitsbereichs, deine Admin-E-Mail und ein Passwort mit mindestens zwölf Zeichen ein. Im Arbeitsbereich kannst du das Beispiel mit Testdaten ausführen. Für deinen ersten freien KI-Auftrag verbindest du einen Anbieter unter **Einstellungen → KI & Modelle**.
 
-Mit „Schlüssel sichern“ lädst du den Tresorschlüssel als Datei herunter. Bewahre sie getrennt vom Server an einem geschützten Ort auf. Zusammen mit der Datenbanksicherung ermöglicht sie das Entschlüsseln der gespeicherten Geheimnisse. Nach der Einrichtung bist du im Cockpit angemeldet und kannst die erste Aufgabe ausprobieren.
+Mit „Schlüssel sichern“ lädst du den Tresorschlüssel als Datei herunter. Bewahre sie getrennt vom Server an einem geschützten Ort auf. Zusammen mit der Datenbanksicherung ermöglicht sie das Entschlüsseln der gespeicherten Geheimnisse. Nach der Einrichtung bist du im Cockpit angemeldet und kannst die erste Aufgabe ausprobieren. Später wählst du **Mit E-Mail und Passwort anmelden** und gibst den Arbeitsbereich, deine Admin-E-Mail und dieses Passwort ein.
 
 ### Für Automatisierung
 

@@ -8146,6 +8146,10 @@
             "type": "boolean",
             "description": "Verified browser identity supports workspace membership selection"
           },
+          "local_sign_in": {
+            "type": "boolean",
+            "description": "True when people can sign in with a SubKit password or passkey and add a passkey; false on hosted deployments"
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -8316,6 +8320,7 @@
           "start_steps",
           "ai_access",
           "identity_memberships",
+          "local_sign_in",
           "permissions",
           "csrf_token",
           "version",
