@@ -98,6 +98,29 @@ describe.skipIf(skip)("discovery/capability-gaps", () => {
     expect(rows.length).toBe(2);
   });
 
+  test("a registered tool hidden on this surface records no gap, also under an invented name", async () => {
+    const before = await listCapabilityGaps({ tenant_id: tenantId }, testDb.db);
+    for (const missing_capability of ["tool.remember_for_me", "tool.save_my_note"]) {
+      const view = await recordGapCandidate(
+        {
+          tenant_id: tenantId,
+          conversation_id: "conv-mcp",
+          requested: "Save a personal note over MCP",
+          missing_capability,
+        },
+        testDb.db,
+      );
+      expect(view).toBeNull();
+    }
+    const after = await listCapabilityGaps({ tenant_id: tenantId }, testDb.db);
+    expect(after.length).toBe(before.length);
+    expect(
+      after.some((gap) =>
+        String((gap.draft as Record<string, unknown>).missing_capability).includes("note"),
+      ),
+    ).toBe(false);
+  });
+
   test("listCapabilityGaps is demand-ranked (most-requested first)", async () => {
     const gaps = await listCapabilityGaps({ tenant_id: tenantId }, testDb.db);
     expect(gaps.length).toBe(2);

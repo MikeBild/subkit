@@ -10,6 +10,7 @@ import { linkStoredFile } from "../files/links.ts";
 import { detectFormat, parseFileToChunks } from "../knowledge/parsers.ts";
 import { getContext } from "../logging/context.ts";
 import { logger } from "../logging/index.ts";
+import { registeredToolForGap, registeredToolNames } from "./registered-tool.ts";
 import type {
   CreateDiscoveryRunParams,
   DiscoveryArtifactStatus,
@@ -519,6 +520,20 @@ export async function recordGapCandidate(
   p: RecordGapCandidateParams,
   db: Executor,
 ): Promise<DiscoveryArtifactView | null> {
+  const registeredTool = p.missing_capability
+    ? registeredToolForGap(p.missing_capability, await registeredToolNames())
+    : null;
+  if (registeredTool) {
+    logger.debug({
+      module: "discovery",
+      action: "capability_gap.registered_tool",
+      msg: "the missing capability names a registered tool hidden on this surface; no gap recorded",
+      tenant_id: p.tenant_id,
+      missing_capability: p.missing_capability,
+      tool: registeredTool,
+    });
+    return null;
+  }
   const dedupKey =
     p.missing_capability && p.missing_capability.trim().length > 0
       ? p.missing_capability.trim().toLowerCase()
