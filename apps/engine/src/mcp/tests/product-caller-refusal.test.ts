@@ -47,9 +47,14 @@ for (const method of ["initialize", "tools/list", "tools/call", "GET", "DELETE"]
               jsonrpc: "2.0",
               id: 1,
               method,
-              params: method === "initialize"
-                ? { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } }
-                : {},
+              params:
+                method === "initialize"
+                  ? {
+                      protocolVersion: "2025-11-25",
+                      capabilities: {},
+                      clientInfo: { name: "test", version: "1" },
+                    }
+                  : {},
             }),
           }
         : {}),
