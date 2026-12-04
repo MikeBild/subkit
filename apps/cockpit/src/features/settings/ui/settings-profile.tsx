@@ -59,15 +59,15 @@ function PasskeySetup() {
   };
   return (
     <div
-      className="grid grid-cols-[28px_minmax(0,1fr)] items-center gap-3.5 border-b border-border px-5 py-[18px] min-[621px]:grid-cols-[32px_minmax(0,1fr)_auto]"
+      className="grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 py-3 min-[621px]:grid-cols-[32px_minmax(0,1fr)_auto]"
       data-testid="settings-question-profile-passkey"
     >
-      <span aria-hidden="true" className="text-xl text-muted-foreground">
+      <span aria-hidden="true" className="text-center text-base text-muted-foreground">
         ⌘
       </span>
       <div>
-        <div className="text-base font-semibold">{t("settings.profile.passkey")}</div>
-        <div className="mt-1 text-sm text-muted-foreground">
+        <div className="text-sm font-medium leading-none">{t("settings.profile.passkey")}</div>
+        <div className="mt-1 text-xs text-muted-foreground">
           {t("settings.profile.passkeyHelp")}
         </div>
       </div>
@@ -75,14 +75,14 @@ function PasskeySetup() {
         {state === "done" ? (
           <span
             data-testid="settings-profile-passkey-added"
-            className="text-sm font-semibold text-green-700 dark:text-green-400"
+            className="text-sm font-medium text-success-ink"
           >
             {t("settings.profile.passkeyAdded")}
           </span>
         ) : (
           <button
             type="button"
-            className="rounded-lg border border-input bg-background px-3 py-2 text-base font-semibold hover:bg-muted disabled:opacity-60"
+            className="h-10 rounded-control border border-input bg-background px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"
             disabled={state === "working"}
             onClick={() => void addPasskey()}
             data-testid="settings-profile-passkey-add"

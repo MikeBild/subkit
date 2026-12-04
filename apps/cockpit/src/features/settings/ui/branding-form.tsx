@@ -215,9 +215,7 @@ function BrandingPreview({ draft, saved }: { draft: TenantBrandingUpdate; saved:
   return (
     <section aria-labelledby="branding-preview-title">
       <div className="mb-2">
-        <SectionHeading id="branding-preview-title" className="text-sm font-medium">
-          {t("branding.preview")}
-        </SectionHeading>
+        <SectionHeading id="branding-preview-title">{t("branding.preview")}</SectionHeading>
         <p className="mt-0.5 text-xs text-muted-foreground">{t("branding.previewHint")}</p>
       </div>
       <div className="rounded-xl border p-3">
@@ -236,7 +234,7 @@ function BrandingPreview({ draft, saved }: { draft: TenantBrandingUpdate; saved:
                 className="flex h-64 min-w-0 flex-col rounded-lg border bg-background p-2 text-foreground"
               >
                 {kind === "mobile" ? (
-                  <p className="mb-2 text-[10px] text-muted-foreground">{t("branding.mobile")}</p>
+                  <p className="mb-2 text-xs text-muted-foreground">{t("branding.mobile")}</p>
                 ) : null}
                 <div className="flex min-w-0 items-center gap-2 border-b pb-2">
                   <span
@@ -256,12 +254,7 @@ function BrandingPreview({ draft, saved }: { draft: TenantBrandingUpdate; saved:
                       <ImageIcon className="size-4 text-muted-foreground" />
                     )}
                   </span>
-                  <span
-                    className={cn(
-                      "grid min-w-0 leading-tight",
-                      kind === "mobile" ? "text-[11px]" : "text-xs",
-                    )}
-                  >
+                  <span className="grid min-w-0 text-xs leading-tight">
                     <b className="truncate">
                       {configured ? session.tenant.display_name : t("app.name")}
                     </b>
@@ -270,9 +263,7 @@ function BrandingPreview({ draft, saved }: { draft: TenantBrandingUpdate; saved:
                     </span>
                   </span>
                 </div>
-                <div
-                  className={cn("mt-2 grid gap-1", kind === "mobile" ? "text-[11px]" : "text-xs")}
-                >
+                <div className="mt-2 grid gap-1 text-xs">
                   <span className="rounded-md px-2 py-1.5">{t("nav.overview")}</span>
                   <span className="rounded-md bg-muted px-2 py-1.5 font-medium">
                     {t("resource.settings.title")}
@@ -281,7 +272,7 @@ function BrandingPreview({ draft, saved }: { draft: TenantBrandingUpdate; saved:
                     <span className="rounded-md px-2 py-1.5">{t("nav.workflows")}</span>
                   ) : null}
                 </div>
-                <p className="mt-auto px-2 text-[10px] text-muted-foreground">
+                <p className="mt-auto px-2 text-xs text-muted-foreground">
                   powered by <b className="text-foreground">SubKit</b>
                 </p>
               </div>

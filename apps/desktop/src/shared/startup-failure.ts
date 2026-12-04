@@ -41,16 +41,17 @@ function kindFor(phase: StartupPhase, reason: string): StartupFailureKind {
   return "app";
 }
 
+// Titles shared with the local setup screen reuse its keys, so each sentence exists once.
 const COPY: Record<StartupFailureKind, { title: MessageKey; next: MessageKey }> = {
-  port: { title: "startup.port.title", next: "startup.port.next" },
-  database: { title: "startup.database.title", next: "startup.database.next" },
+  port: { title: "workspace.err.port.title", next: "startup.port.next" },
+  database: { title: "workspace.err.database.title", next: "startup.database.next" },
   engine: { title: "startup.engine.title", next: "startup.engine.next" },
-  version: { title: "startup.version.title", next: "startup.version.next" },
-  disk: { title: "startup.disk.title", next: "startup.disk.next" },
-  permission: { title: "startup.permission.title", next: "startup.permission.next" },
-  folder: { title: "startup.folder.title", next: "startup.folder.next" },
+  version: { title: "workspace.err.version.title", next: "workspace.err.version.body" },
+  disk: { title: "workspace.err.disk.title", next: "startup.disk.next" },
+  permission: { title: "workspace.err.permission.title", next: "startup.permission.next" },
+  folder: { title: "workspace.err.folder.title", next: "startup.folder.next" },
   window: { title: "startup.window.title", next: "startup.window.next" },
-  app: { title: "startup.app.title", next: "startup.app.next" },
+  app: { title: "startup.title", next: "startup.engine.next" },
 };
 
 export function classifyStartupFailure(phase: StartupPhase, reason: string): StartupFailure {

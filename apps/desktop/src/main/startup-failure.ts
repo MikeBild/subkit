@@ -34,11 +34,10 @@ export async function showStartupFailure(
   for (;;) {
     const choice = await dialog.showMessageBox({
       type: "error",
-      title: t(locale, "startup.title"),
+      title: t(locale, "app.name"),
       message: t(locale, failure.title),
-      detail: [t(locale, failure.next), folder ? t(locale, "startup.logs", { folder }) : ""]
-        .filter(Boolean)
-        .join("\n\n"),
+      // The raw reason and the log path stay in the copied diagnostics and behind "open logs".
+      detail: t(locale, failure.next),
       buttons: [t(locale, "report.copy"), t(locale, "startup.openLogs"), t(locale, "tray.quit")],
       defaultId: 0,
       cancelId: 2,
@@ -48,7 +47,11 @@ export async function showStartupFailure(
     if (action === "quit") return failure;
     if (action === "copy") {
       try {
-        clipboard.writeText(host.diagnostics());
+        clipboard.writeText(
+          [host.diagnostics(), reason, folder ? t(locale, "startup.logs", { folder }) : ""]
+            .filter(Boolean)
+            .join("\n\n"),
+        );
       } catch (copyError) {
         appLog.error("startup.copy_failed", copyError);
       }

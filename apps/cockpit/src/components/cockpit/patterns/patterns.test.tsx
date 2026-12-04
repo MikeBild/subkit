@@ -23,7 +23,7 @@ import { Page, READING_COLUMN } from "./page";
 import { PageHeader, TopPageHeader } from "./page-header";
 import { searchWithTab, tabFromSearch } from "./page-tabs";
 import { sheetWidthClass } from "./record-sheet";
-import { CollapsibleSection, Section } from "./section";
+import { CollapsibleSection, SECTION_HEADING, Section, SectionHeading } from "./section";
 import { TileSkeleton } from "./skeleton";
 import { StatusBadge, statusTone } from "./status-badge";
 import { StatusStrip } from "./status-strip";
@@ -118,7 +118,7 @@ describe("P2 PageHeader", () => {
 });
 
 describe("P2 TopPageHeader", () => {
-  test("names the menu item only for screen readers and puts summary left, actions right", async () => {
+  test("shows the title visibly with help beside it, actions right and the count line under the title row", async () => {
     const html = await renderInRouter(
       <TopPageHeader
         title="Workflows"
@@ -132,19 +132,41 @@ describe("P2 TopPageHeader", () => {
       />,
     );
     expect(count(html, /<h1/g)).toBe(1);
-    expect(html).toContain('<h1 class="sr-only">Workflows</h1>');
+    const titleRow = html.slice(
+      html.indexOf('data-slot="page-title-row"'),
+      html.indexOf('data-slot="page-actions"'),
+    );
+    expect(titleRow).toContain(">Workflows</h1>");
+    expect(titleRow).toContain('data-testid="page-help"');
+    expect(html.indexOf('data-slot="page-title-row"')).toBeLessThan(
+      html.indexOf('data-slot="page-summary"'),
+    );
     expect(html.indexOf('data-slot="page-summary"')).toBeLessThan(
       html.indexOf('data-slot="page-actions"'),
     );
-    expect(html).toContain('data-testid="page-help"');
     expect(html).not.toContain('data-slot="page-purpose"');
-    expect(html).not.toContain('data-slot="page-title-row"');
   });
 
-  test("without summary or actions it renders only the hidden h1", async () => {
-    const html = await renderInRouter(<TopPageHeader title="Einstellungen" />);
-    expect(count(html, /<h[1-6]/g)).toBe(1);
-    expect(html).not.toContain('data-slot="page-header-grid"');
+  test("renders a visible h1 in the title role, never a screen-reader-only one (Calm UI R3)", async () => {
+    for (const element of [
+      <TopPageHeader key="bare" title="Einstellungen" />,
+      <TopPageHeader key="full" title="Connectors" summary="25 Connectors" help="Wozu" />,
+    ]) {
+      const html = await renderInRouter(element);
+      const h1 = html.match(/<h1[^>]*>/g) ?? [];
+      expect(h1).toHaveLength(1);
+      expect(h1[0]).not.toContain("sr-only");
+      expect(h1[0]).toContain("text-2xl");
+      expect(h1[0]).toContain("font-semibold");
+    }
+  });
+
+  test("uses the same title class as a record's PageHeader", async () => {
+    const top = await renderInRouter(<TopPageHeader title="Quellen" />);
+    const record = await renderInRouter(<PageHeader title="Quellen" />);
+    const titleClass = (html: string) => html.match(/<h1[^>]*class="([^"]*)"/)?.[1];
+    expect(titleClass(top)).toBeDefined();
+    expect(titleClass(top)).toBe(titleClass(record));
   });
 });
 
@@ -243,10 +265,19 @@ describe("P9 FactList", () => {
 });
 
 describe("P10 Section", () => {
-  test("the label is small and muted, never an h2 look", () => {
+  test("every section heading uses the one section role (Calm UI R2)", () => {
     const html = render(<Section label="Eingabe">x</Section>);
-    expect(html).toContain('class="text-xs font-medium text-muted-foreground"');
+    expect(html).toContain(`class="${SECTION_HEADING}"`);
     expect(render(<Section>x</Section>)).not.toContain("<h2");
+    const collapsible = render(
+      <CollapsibleSection label="Technische Angaben">x</CollapsibleSection>,
+    );
+    expect(collapsible).toContain(`<h2 class="${SECTION_HEADING}"`);
+  });
+
+  test("a heading merges its caller's layout classes and keeps the role", () => {
+    const html = render(<SectionHeading className="mb-3 flex-1">Verlauf</SectionHeading>);
+    expect(html).toContain(`class="${SECTION_HEADING} mb-3 flex-1"`);
   });
 
   test("a collapsed section names itself and its count", () => {

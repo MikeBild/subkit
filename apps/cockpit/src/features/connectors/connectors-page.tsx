@@ -276,7 +276,7 @@ function ConnectorsScreen() {
               {groups.map(([label, list]) => (
                 <section key={label || "all"} aria-label={label || t("cn.title")}>
                   {label && (
-                    <SectionHeading className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <SectionHeading className="mb-3">
                       {label} <span className="font-mono font-normal">· {list.length}</span>
                     </SectionHeading>
                   )}

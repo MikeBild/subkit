@@ -89,3 +89,61 @@ describe("pages compose the pattern set", () => {
     expect(files.some((file) => file.includes("/patterns/"))).toBe(false);
   });
 });
+
+function sourceFiles(): string[] {
+  return readdirSync(SRC, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .map((file) => join(SRC, file))
+    .sort();
+}
+
+/* Calm UI R2: four type roles carry the interface, so no component picks its own size, line
+   height or letter spacing. A variant prefix (`sm:text-[..]`) counts as well. */
+const ARBITRARY_TYPE = /(?<![\w-])(?:text|leading|tracking)-\[[^\]]+\]/g;
+
+/* Stylesheets enter through the app's entry points only; a feature styles itself with the
+   shared tokens and utilities, never with a stylesheet of its own. */
+const STYLE_ENTRIES = ["main.tsx", "mcp-execution-result.tsx"];
+const CSS_IMPORT = /^\s*import\s+(?:[^;]*?\sfrom\s+)?["'][^"']+\.css["']/m;
+
+describe("Calm UI R2: type roles", () => {
+  test("no arbitrary text, leading or tracking value anywhere in the Cockpit source", () => {
+    const found = sourceFiles().flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(ARBITRARY_TYPE)].map(
+        (match) => `${relative(SRC, file)}: ${match[0]}`,
+      ),
+    );
+    expect(found, "use text-xs/sm/base/2xl and the leading/tracking scale").toEqual([]);
+  });
+
+  test("the ban catches a size behind a variant prefix and leaves other arbitrary values alone", () => {
+    const hits = (value: string) => [...value.matchAll(ARBITRARY_TYPE)].map((match) => match[0]);
+    expect(hits('className="sm:text-[13px] leading-[18px]"')).toEqual([
+      "text-[13px]",
+      "leading-[18px]",
+    ]);
+    expect(hits('className="tracking-[-0.02em] max-w-[60%] [overflow-wrap:anywhere]"')).toEqual([
+      "tracking-[-0.02em]",
+    ]);
+    expect(hits('className="text-xs leading-4 tracking-tight"')).toEqual([]);
+  });
+});
+
+describe("Calm UI R1: no feature stylesheets", () => {
+  test("only the entry points import a stylesheet", () => {
+    const importers = sourceFiles()
+      .filter((file) => CSS_IMPORT.test(readFileSync(file, "utf8")))
+      .map((file) => relative(SRC, file))
+      .sort();
+    expect(importers).toEqual([...STYLE_ENTRIES].sort());
+  });
+
+  test("no feature, page or component keeps a stylesheet of its own", () => {
+    const sheets = ["features", "pages", "components"].flatMap((dir) =>
+      readdirSync(join(SRC, dir), { recursive: true, encoding: "utf8" })
+        .filter((file) => file.endsWith(".css"))
+        .map((file) => `${dir}/${file}`),
+    );
+    expect(sheets).toEqual([]);
+  });
+});

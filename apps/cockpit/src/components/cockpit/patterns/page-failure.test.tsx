@@ -60,7 +60,7 @@ describe("error notice", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain("The schedule could not be resumed");
     expect(html).toContain("The schedule stays paused.");
-    expect(html).toContain("Technische Einzelheit");
+    expect(html).toContain("Technische Angaben");
     expect(html).toContain('data-testid="notice-technical-toggle"');
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("trace-2");

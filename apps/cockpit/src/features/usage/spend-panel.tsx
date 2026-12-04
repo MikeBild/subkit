@@ -47,7 +47,7 @@ export function SpendPanelView({
     <Panel className="flex flex-col">
       <div className="mb-4 flex items-center gap-3">
         <IconTile icon={Gauge} size="sm" />
-        <SectionHeading className="flex-1 font-semibold">{t("us.spend")}</SectionHeading>
+        <SectionHeading className="flex-1">{t("us.spend")}</SectionHeading>
         {panel && (
           <span data-testid="us-spend-state" data-state={panel.state}>
             <Pill tone={panel.tone}>{t(`us.spendState.${panel.state}`)}</Pill>

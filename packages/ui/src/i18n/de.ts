@@ -15,7 +15,7 @@ export const de = {
   },
   err: {
     overview: "Zur Übersicht",
-    tech: "Technische Einzelheit",
+    tech: "Technische Angaben",
     cause: "Ursache",
     code: "Code",
     http: "HTTP-Status",

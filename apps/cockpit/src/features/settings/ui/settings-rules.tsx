@@ -60,9 +60,7 @@ export function RuleRow({
           <IconTile>
             <BookOpenCheck />
           </IconTile>
-          <SectionHeading className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
-            {name}
-          </SectionHeading>
+          <SectionHeading className="min-w-0 [overflow-wrap:anywhere]">{name}</SectionHeading>
           <span className="shrink-0" data-testid="settings-rule-state">
             <Pill tone={expired ? "warning" : active ? "success" : "neutral"}>
               {t(expired ? "rules.expired" : active ? "rules.active" : "rules.offered")}

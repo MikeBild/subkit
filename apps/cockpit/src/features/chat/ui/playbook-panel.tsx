@@ -174,9 +174,7 @@ export function ChatPlaybookPanel({
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="border-b bg-muted/30 p-4">
           <p className="text-xs text-muted-foreground">{t("chat.playbook.title")}</p>
-          <SectionHeading className="mt-1 text-sm font-semibold">
-            {readable(playbook.title)}
-          </SectionHeading>
+          <SectionHeading className="mt-1">{readable(playbook.title)}</SectionHeading>
         </div>
         <div className="flex flex-col gap-6 p-4">
           <div>

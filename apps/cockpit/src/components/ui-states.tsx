@@ -180,7 +180,7 @@ export function FailurePanel(props: FailurePanelProps) {
         >
           {icon}
         </div>
-        <h1 className="mt-5 text-2xl font-semibold leading-8 tracking-[-0.02em]">{title}</h1>
+        <h1 className="mt-5 text-2xl font-semibold leading-8 tracking-tight">{title}</h1>
         <p className="mt-2 max-w-sm text-sm leading-5 text-muted-foreground">{description}</p>
         <div
           data-sk-slot="failure-actions"

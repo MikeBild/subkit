@@ -1,10 +1,20 @@
+import { buttonVariants } from "@ui/atoms/button";
+import { Label } from "@ui/atoms/label";
+import { Panel } from "@ui/atoms/pill";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ui/molecules/select";
+import { SettingsRow } from "@ui/molecules/settings-row";
 import { type FormEvent, useState } from "react";
 import { apiCall } from "@/api/call";
 import { useSession } from "@/app/session";
-import { PageTitle, SectionHeading } from "@/components/cockpit/patterns";
+import { Button, Input, Page, PageHeader, SectionHeading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { useTelegramChannelStatus } from "../hooks/use-telegram-channel";
-import "./telegram-channel.css";
 
 export function TelegramChannel() {
   const session = useSession();
@@ -69,92 +79,109 @@ function Channel() {
       await status.refetch();
     });
   }
+  const label = (text: string) => <span className="text-sm font-medium">{text}</span>;
   return (
-    <div className="telegram-channel">
-      <div className="telegram-content">
-        <header>
-          <span className="mark" aria-hidden="true">
-            S
-          </span>
-          <div>
-            <PageTitle className="text-[28px]">Telegram</PageTitle>
-            <p className="muted">{t("settings.telegram.subtitle")}</p>
-          </div>
-        </header>
-        <section>
-          <div className="row">
-            <div>
-              <strong>
-                {status.isPending
-                  ? t("settings.telegram.loading")
-                  : bot
-                    ? t("settings.telegram.connected", { name: bot.username })
-                    : status.isError
-                      ? t("settings.telegram.failed")
-                      : t("settings.telegram.empty")}
-              </strong>
-              <p className="muted">{t("settings.telegram.secret")}</p>
-            </div>
-            <button
+    <Page
+      kind="settings"
+      scroll="page"
+      testId="settings-telegram"
+      header={
+        <PageHeader
+          title="Telegram"
+          purpose={t("settings.telegram.subtitle")}
+          back={{ to: "/settings", label: t("nav.settings") }}
+        />
+      }
+    >
+      <div className="grid gap-4">
+        <Panel className="py-1">
+          <SettingsRow
+            rawLabel
+            label={label(
+              status.isPending
+                ? t("settings.telegram.loading")
+                : bot
+                  ? t("settings.telegram.connected", { name: bot.username })
+                  : status.isError
+                    ? t("settings.telegram.failed")
+                    : t("settings.telegram.empty"),
+            )}
+            hint={t("settings.telegram.secret")}
+            below={
+              editing || bots.length > 1 ? (
+                <div className="grid gap-4">
+                  {editing && (
+                    <form onSubmit={connect} className="flex flex-wrap items-end gap-2">
+                      <div className="grid min-w-0 flex-1 basis-56 gap-2">
+                        <Label htmlFor="telegram-token">{t("settings.telegram.token")}</Label>
+                        <Input
+                          id="telegram-token"
+                          data-testid="telegram-token"
+                          type="password"
+                          required
+                          name="token"
+                          autoComplete="off"
+                        />
+                      </div>
+                      <Button
+                        data-testid="telegram-connect-submit"
+                        type="submit"
+                        disabled={pending}
+                      >
+                        {t("settings.telegram.connect")}
+                      </Button>
+                      <Button
+                        data-testid="telegram-connect-cancel"
+                        type="button"
+                        variant="outline"
+                        onClick={() => edit(false)}
+                      >
+                        {t("settings.telegram.cancel")}
+                      </Button>
+                    </form>
+                  )}
+                  {bots.length > 1 && (
+                    <div className="grid gap-2">
+                      <Label htmlFor="telegram-bot">{t("settings.telegram.choose")}</Label>
+                      <Select
+                        disabled={pending}
+                        value={bot?.bot_id ?? ""}
+                        onValueChange={(value) => {
+                          select(value);
+                          setLink("");
+                          confirm(false);
+                        }}
+                      >
+                        <SelectTrigger id="telegram-bot" data-testid="telegram-bot">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {bots.map((item) => (
+                            <SelectItem key={item.bot_id} value={item.bot_id}>
+                              @{item.username}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+              ) : undefined
+            }
+          >
+            <Button
               data-testid="telegram-connect"
               type="button"
               disabled={!canWrite || pending || editing}
               onClick={() => edit(true)}
             >
               {t("settings.telegram.connect")}
-            </button>
-          </div>
-          {editing && (
-            <form onSubmit={connect}>
-              <label>
-                {t("settings.telegram.token")}
-                <input
-                  data-testid="telegram-token"
-                  type="password"
-                  required
-                  name="token"
-                  autoComplete="off"
-                />
-              </label>
-              <button data-testid="telegram-connect-submit" type="submit" disabled={pending}>
-                {t("settings.telegram.connect")}
-              </button>
-              <button
-                data-testid="telegram-connect-cancel"
-                type="button"
-                className="secondary"
-                onClick={() => edit(false)}
-              >
-                {t("settings.telegram.cancel")}
-              </button>
-            </form>
-          )}
-          {bots.length > 1 && (
-            <label>
-              {t("settings.telegram.choose")}
-              <select
-                disabled={pending}
-                value={bot?.bot_id}
-                onChange={(event) => {
-                  select(event.target.value);
-                  setLink("");
-                  confirm(false);
-                }}
-              >
-                {bots.map((item) => (
-                  <option key={item.bot_id} value={item.bot_id}>
-                    @{item.username}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </section>
-        <section>
-          <SectionHeading className="my-[0.83em] text-[1.5em] font-bold">
-            {t("settings.telegram.steps")}
-          </SectionHeading>
-          <ol>
+            </Button>
+          </SettingsRow>
+        </Panel>
+        <Panel className="grid gap-3">
+          <SectionHeading>{t("settings.telegram.steps")}</SectionHeading>
+          <ol className="grid list-decimal gap-1 pl-5 text-sm">
             <li>
               {t("settings.telegram.open")} <strong>@BotFather</strong>{" "}
               {t("settings.telegram.first")}
@@ -162,77 +189,86 @@ function Channel() {
             <li>{t("settings.telegram.second")}</li>
             <li>{t("settings.telegram.third")}</li>
           </ol>
-          <p className="muted">{t("settings.telegram.private")}</p>
-        </section>
-        <section>
-          <div className="row">
-            <div>
-              <strong>{t("settings.telegram.pairing")}</strong>
-              <p className="muted">{bot ? `@${bot.username}` : t("settings.telegram.none")}</p>
-            </div>
-            <button
+          <p className="text-xs text-muted-foreground">{t("settings.telegram.private")}</p>
+        </Panel>
+        <Panel className="divide-y py-1">
+          <SettingsRow
+            rawLabel
+            label={label(t("settings.telegram.pairing"))}
+            hint={bot ? `@${bot.username}` : t("settings.telegram.none")}
+            below={
+              link ? (
+                <a
+                  data-testid="telegram-follow-link"
+                  className={buttonVariants()}
+                  href={link}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  {t("settings.telegram.follow")}
+                </a>
+              ) : undefined
+            }
+          >
+            <Button
               data-testid="telegram-pair"
               type="button"
-              className="secondary"
+              variant="outline"
               disabled={!bot || pending}
               onClick={pair}
             >
               {t("settings.telegram.pair")}
-            </button>
-          </div>
-          {link && (
-            <a
-              data-testid="telegram-follow-link"
-              className="btn"
-              href={link}
-              rel="noreferrer"
-              target="_blank"
-            >
-              {t("settings.telegram.follow")}
-            </a>
-          )}
-        </section>
-        <section>
-          <div className="row">
-            <div>
-              <strong>{t("settings.telegram.end")}</strong>
-              <p className="muted">{t("settings.telegram.endHelp")}</p>
-            </div>
-            <button
+            </Button>
+          </SettingsRow>
+          <SettingsRow
+            rawLabel
+            label={label(t("settings.telegram.end"))}
+            hint={t("settings.telegram.endHelp")}
+            below={
+              confirming ? (
+                <fieldset className="flex flex-wrap items-center gap-2">
+                  <legend className="mb-2 text-sm font-medium">
+                    {t("settings.telegram.confirm")}
+                  </legend>
+                  <Button
+                    data-testid="telegram-disconnect-confirm"
+                    type="button"
+                    variant="destructive"
+                    disabled={pending}
+                    onClick={disconnect}
+                  >
+                    {t("settings.telegram.disconnect")}
+                  </Button>
+                  <Button
+                    data-testid="telegram-disconnect-cancel"
+                    type="button"
+                    variant="outline"
+                    onClick={() => confirm(false)}
+                  >
+                    {t("settings.telegram.cancel")}
+                  </Button>
+                </fieldset>
+              ) : undefined
+            }
+          >
+            <Button
               data-testid="telegram-disconnect"
               type="button"
-              className="secondary"
+              variant="outline"
               disabled={!canWrite || !bot || pending}
               onClick={() => confirm(true)}
             >
               {t("settings.telegram.disconnect")}
-            </button>
-          </div>
-          {confirming && (
-            <fieldset>
-              <legend>{t("settings.telegram.confirm")}</legend>
-              <button
-                data-testid="telegram-disconnect-confirm"
-                type="button"
-                disabled={pending}
-                onClick={disconnect}
-              >
-                {t("settings.telegram.disconnect")}
-              </button>
-              <button
-                data-testid="telegram-disconnect-cancel"
-                type="button"
-                className="secondary"
-                onClick={() => confirm(false)}
-              >
-                {t("settings.telegram.cancel")}
-              </button>
-            </fieldset>
-          )}
-        </section>
-        {failed && <p role="alert">{t("settings.telegram.failed")}</p>}
-        <p className="muted">{t("settings.telegram.footer")}</p>
+            </Button>
+          </SettingsRow>
+        </Panel>
+        {failed && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("settings.telegram.failed")}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">{t("settings.telegram.footer")}</p>
       </div>
-    </div>
+    </Page>
   );
 }

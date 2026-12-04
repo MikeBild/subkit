@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { app, dialog } from "electron";
+import { app, clipboard, dialog } from "electron";
 import { earlyLogFile, earlyLogFolder, installEarlyGuard } from "../shared/early-guard.ts";
 import { resolveLocale, t } from "../shared/i18n.ts";
 
@@ -14,15 +14,28 @@ export const releaseEarlyGuard = installEarlyGuard({
     appendFileSync(earlyLogFile(folder, process.platform), line, { mode: 0o600 });
   },
   fatal: (error) => {
-    void app.whenReady().then(() => {
-      const locale = resolveLocale("system", app.getLocale());
-      const reason = error instanceof Error ? error.message : String(error);
-      dialog.showErrorBox(
-        t(locale, "startup.title"),
-        [t(locale, "startup.app.next"), reason, t(locale, "startup.logs", { folder })].join("\n\n"),
-      );
-      app.exit(1);
-    });
+    void app
+      .whenReady()
+      .then(async () => {
+        const locale = resolveLocale("system", app.getLocale());
+        const reason = error instanceof Error ? error.message : String(error);
+        // The dialog shows the human sentence; the raw reason and the log path only go to the clipboard.
+        const { response } = await dialog.showMessageBox({
+          type: "error",
+          title: t(locale, "app.name"),
+          message: t(locale, "startup.title"),
+          detail: t(locale, "startup.engine.next"),
+          buttons: [t(locale, "report.copy"), t(locale, "tray.quit")],
+          defaultId: 0,
+          cancelId: 1,
+          noLink: true,
+        });
+        if (response === 0) {
+          clipboard.writeText([reason, t(locale, "startup.logs", { folder })].join("\n\n"));
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => app.exit(1));
   },
   now: () => new Date(),
   home: homedir(),

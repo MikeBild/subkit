@@ -1,5 +1,27 @@
 {
   "rules": {
+    "CALM-R1": {
+      "rule": "One font source: the Cockpit and all three desktop windows import packages/ui/src/styles/fonts.css (bundled Inter, system mono) and declare no font stack of their own.",
+      "enforced_by": [
+        "apps/cockpit/src/app/token-sync.test.ts",
+        "apps/cockpit/src/app/pattern-imports.test.ts"
+      ]
+    },
+    "CALM-R2": {
+      "rule": "Type roles instead of sizes: title, section, body and meta carry the interface, with no arbitrary text, leading or tracking value and nothing below 12px.",
+      "enforced_by": [
+        "apps/cockpit/src/app/pattern-imports.test.ts",
+        "apps/cockpit/src/components/cockpit/patterns/patterns.test.tsx",
+        "apps/cockpit/src/app/token-sync.test.ts"
+      ]
+    },
+    "CALM-R3": {
+      "rule": "Every page shows the same visible title in the title role, list pages included, with help beside it and the count line directly under the title row.",
+      "enforced_by": [
+        "apps/cockpit/src/components/cockpit/patterns/patterns.test.tsx",
+        "apps/cockpit/src/components/cockpit/patterns/page-header-order.test.tsx"
+      ]
+    },
     "CUI-TOKEN-1": {
       "enforced_by": ["apps/cockpit/src/app/token-sync.test.ts"]
     },

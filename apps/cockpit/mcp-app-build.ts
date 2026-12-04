@@ -37,7 +37,10 @@ export function executionResultApp(root: string, alias: Record<string, string>):
       if (!js || css?.type !== "asset") throw new Error("Missing MCP App script or stylesheet");
       const html =
         '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SubKit</title><style>' +
-        String(css.source).replace(/<\/style/gi, "<\\/style") +
+        String(css.source)
+          // Our MCP host blocks fonts (font-src 'none'), so inlined faces are dead weight.
+          .replace(/@font-face\s*\{[^}]*\}/g, "")
+          .replace(/<\/style/gi, "<\\/style") +
         '</style></head><body><main id="result"></main><script>' +
         js.code.replace(/<\/script/gi, "<\\/script") +
         "</script></body></html>";

@@ -105,7 +105,7 @@ export function Question({
     >
       <div className="grid gap-1">
         <div className="flex items-start justify-between gap-3">
-          <SectionHeading className="text-base font-semibold">{title}</SectionHeading>
+          <SectionHeading>{title}</SectionHeading>
           {aside}
         </div>
         {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}

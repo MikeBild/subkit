@@ -144,7 +144,7 @@ function ProviderCards({ ctx }: { ctx: GuidedContext }) {
           >
             <span
               aria-hidden="true"
-              className="row-span-2 inline-grid size-9 place-items-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground"
+              className="row-span-2 inline-grid size-9 place-items-center rounded-md bg-muted text-xs font-semibold text-muted-foreground"
             >
               {mock ? <FlaskConical className="size-4" /> : PROVIDER_MARK[provider]}
             </span>
@@ -158,7 +158,7 @@ function ProviderCards({ ctx }: { ctx: GuidedContext }) {
                 <Chip>{t("settings.ai.provider.switch")}</Chip>
               ) : null}
             </span>
-            <span className="text-[13px] leading-[18px] text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {switchFromTest
                 ? t("settings.ai.provider.storedKey", {
                     provider: providerName(provider, t),

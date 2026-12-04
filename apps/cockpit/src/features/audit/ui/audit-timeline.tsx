@@ -266,7 +266,7 @@ function EventCard({
         />
         <time
           dateTime={entry.ts}
-          className="absolute -left-[78px] top-5 w-10 whitespace-nowrap text-right text-[11px] font-medium tabular-nums text-muted-foreground sm:-left-[84px] sm:w-12"
+          className="absolute -left-[78px] top-5 w-10 whitespace-nowrap text-right text-xs font-medium tabular-nums text-muted-foreground sm:-left-[84px] sm:w-12"
         >
           {local}
         </time>
@@ -421,16 +421,14 @@ function AuditDetail({
         <div className="mt-1 text-xs">{actionLabel(current.action, t)}</div>
       </div>
       <section className="rounded-lg border p-4" data-testid="audit-change-summary">
-        <SectionHeading className="mb-3 text-sm font-semibold">
-          {t("audit.timeline.changeSummary")}
-        </SectionHeading>
+        <SectionHeading className="mb-3">{t("audit.timeline.changeSummary")}</SectionHeading>
         {current.changes?.length ? (
           <div className="flex flex-col gap-3">
             {current.changes.map((change) => (
               <div key={change.field} className="border-t pt-2 text-xs">
                 <div className="font-medium">{changeFieldLabel(change.field, t)}</div>
                 <code
-                  className="mt-0.5 block text-[11px] text-muted-foreground"
+                  className="mt-0.5 block text-xs text-muted-foreground"
                   title={t("audit.timeline.fieldId")}
                 >
                   {change.field}
@@ -1116,7 +1114,7 @@ export function AuditTimelinePage() {
                         aria-hidden
                         className="absolute -left-[9px] top-0 size-4 rounded-full border-[3px] border-background bg-slate-400"
                       />
-                      <SectionHeading className="mb-4 flex flex-wrap items-baseline gap-2 pl-6 text-sm font-semibold text-muted-foreground sm:pl-8">
+                      <SectionHeading className="mb-4 flex flex-wrap items-baseline gap-2 pl-6 sm:pl-8">
                         {groupLabel(
                           bucket.key,
                           group,

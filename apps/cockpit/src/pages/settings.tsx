@@ -156,9 +156,7 @@ function NotificationRules() {
   const { t } = useI18n();
   return (
     <section className="grid gap-3" data-testid="settings-notification-rules">
-      <SectionHeading className="text-base font-semibold">
-        {t("settings.question.notifications.rules")}
-      </SectionHeading>
+      <SectionHeading>{t("settings.question.notifications.rules")}</SectionHeading>
       <NotificationsBlock />
     </section>
   );
