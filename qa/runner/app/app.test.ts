@@ -295,4 +295,49 @@ describe("grow", () => {
     expect(labeled).toEqual(["1017 journey-growth"]);
     expect(tools).toEqual(["write_spec", "approve_spec"]);
   });
+
+  test("approves growth tasks whose revised spec waits in review", async () => {
+    const empty = parseCatalog({
+      schemaVersion: 1,
+      product: "MikeBild/subkit",
+      suites: {},
+      journeys: [],
+    });
+    const tools: string[] = [];
+    const { github } = fakeGithub();
+    const { sofakit } = fakeSofakit();
+    const status: Record<number, string> = { 1040: "spec-review", 1041: "drafting" };
+    await grow(
+      "MikeBild/subkit",
+      empty,
+      [],
+      { total: 0, perSpec: 5, maxOpen: 2, dryRun: false },
+      {
+        github: {
+          ...github,
+          async issuesWithLabel() {
+            return [1040, 1041].map((number) => ({
+              number,
+              state: "open",
+              title: "",
+              body: "",
+              labels: [],
+            }));
+          },
+        },
+        sofakit: {
+          ...sofakit,
+          async callTool(name, args) {
+            const number = args.number as number;
+            tools.push(`${name} ${number}`);
+            return name === "get_task"
+              ? { task: { status: status[number] } }
+              : { task: { number } };
+          },
+        },
+        log: () => {},
+      },
+    );
+    expect(tools).toEqual(["get_task 1040", "approve_spec 1040", "get_task 1041"]);
+  });
 });

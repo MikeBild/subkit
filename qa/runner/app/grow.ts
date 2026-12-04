@@ -45,6 +45,8 @@ export async function grow(
 ): Promise<GrowResult> {
   const growth = await ports.github.issuesWithLabel(GROWTH_LABEL);
   const open = growth.filter((issue) => issue.state === "open");
+  if (!settings.dryRun && ports.sofakit)
+    await approveReviewed(repo, open, ports.sofakit, ports.log);
   const slots = Math.max(0, settings.maxOpen - open.length);
   if (slots === 0)
     return { planned: [], created: [], reason: `${open.length} growth tasks are still open` };
@@ -100,4 +102,27 @@ export async function grow(
       );
   }
   return { planned, created };
+}
+
+async function approveReviewed(
+  repo: string,
+  open: readonly { readonly number: number }[],
+  sofakit: SofakitClient,
+  log: (line: string) => void,
+): Promise<void> {
+  for (const issue of open) {
+    const task = (await sofakit
+      .callTool("get_task", { repo, number: issue.number })
+      .catch(() => null)) as { status?: string; task?: { status?: string } } | null;
+    const status = task?.task?.status ?? task?.status;
+    if (status !== "spec-review") continue;
+    await sofakit
+      .callTool("approve_spec", { repo, number: issue.number })
+      .then(() => log(`task #${issue.number}: revised spec approved`))
+      .catch((error: unknown) =>
+        log(
+          `task #${issue.number} still waits in spec review: ${error instanceof Error ? error.message : error}`,
+        ),
+      );
+  }
 }
