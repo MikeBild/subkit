@@ -20,6 +20,7 @@ import { hostedQuotaError } from "../db/hosted-quota-errors.ts";
 import { connectorDocumentChunks, connectorDocuments, connectors } from "../db/schema/index.ts";
 import { isTransientDbError } from "../db/transient.ts";
 import {
+  localQueryReady,
   queryEmbedder,
   vectorScoreCandidates,
   type WorkspaceEmbedder,
@@ -659,7 +660,8 @@ export async function searchDocs(p: SearchParams, db: Executor): Promise<SearchH
   const candidateLimit = Math.min(Math.max(limit * 5, limit), 250);
   const embedder = await workspaceEmbedder(db, p.tenant_id);
 
-  const cacheKey = `${searchCacheKey(p)}:${embedder.model}`;
+  // Capture readiness before retrieval so a late cold result cannot replace a warm entry.
+  const cacheKey = `${searchCacheKey(p)}:${embedder.model}:${await localQueryReady()}`;
   const cached = searchCache.get(cacheKey);
   if (cached) return cached;
   const out = await db.execute(sql`

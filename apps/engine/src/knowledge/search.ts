@@ -1,4 +1,5 @@
 import type { Executor } from "../db/index.ts";
+import { localQueryReady } from "../embeddings/index.ts";
 import { log } from "../logging/index.ts";
 import { timePhaseAsync } from "../observability/index.ts";
 import { TtlCache } from "../utils/index.ts";
@@ -42,7 +43,8 @@ async function searchKnowledgeImpl(
 ): Promise<KnowledgeSearchHit[]> {
   const limit = Math.min(Math.max(1, p.limit ?? 10), 50);
 
-  const cacheKey = knowledgeSearchCacheKey(p);
+  // Capture readiness before retrieval so a late cold result cannot replace a warm entry.
+  const cacheKey = `${knowledgeSearchCacheKey(p)}:${await localQueryReady()}`;
   const cached = knowledgeSearchCache.get(cacheKey);
   if (cached) return cached;
 
