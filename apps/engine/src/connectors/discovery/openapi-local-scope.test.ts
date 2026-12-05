@@ -6,9 +6,9 @@ import { _resetConfigForTests, loadConfig, setConfigKey } from "../../config/loa
 import type { Executor } from "../../db/client.ts";
 import { _withEgressTenantOriginForTests } from "../egress-guard.ts";
 import { connectorLocalScope } from "../local-egress.ts";
-import { setChromiumProviderForTesting } from "./playwright-crawl.ts";
 import { discoverConnectorEndpoints } from "./index.ts";
 import { openApiDirectStrategy } from "./openapi-direct.ts";
+import { setChromiumProviderForTesting } from "./playwright-crawl.ts";
 
 let directory: string;
 let server: ReturnType<typeof Bun.serve>;
@@ -29,6 +29,9 @@ beforeEach(async () => {
     fetch(request) {
       const path = new URL(request.url).pathname;
       requests.push(path);
+      if (path === "/same-origin") {
+        return Response.redirect(`${origin}/openapi.json`);
+      }
       if (path === "/redirect") {
         return Response.redirect(`http://127.0.0.1:${server.port}/openapi.json`);
       }
@@ -72,7 +75,7 @@ function discover(
 for (const mode of ["strict", "permissive"] as const) {
   test(`bug #1056: saved local OpenAPI connector parses its own origin in ${mode} mode`, async () => {
     await setConfigKey("egress.mode", mode, { force: true });
-    const result = await discover("self_hosted", `${origin}/api`);
+    const result = await discover("self_hosted", `${origin}/api`, "/openapi.json", true);
     expect(result.strategy).toBe("openapi-direct");
     expect(result.title).toBe("Local connector");
     expect(result.endpoints.map(({ method, path }) => ({ method, path }))).toEqual([
@@ -87,9 +90,19 @@ for (const mode of ["strict", "permissive"] as const) {
     expect(requests).toEqual([]);
   });
 
+  test(`same-origin redirects remain available in ${mode} mode`, async () => {
+    await setConfigKey("egress.mode", mode, { force: true });
+    const result = await discover("self_hosted", origin, "/same-origin", true);
+    expect(result.strategy).toBe("openapi-direct");
+    expect(result.title).toBe("Local connector");
+    expect(requests).toEqual(["/same-origin", "/openapi.json"]);
+  });
+
   test(`hosted scope cannot permit localhost in ${mode} mode`, async () => {
     await setConfigKey("egress.mode", mode, { force: true });
-    await expect(discover("self_service", origin)).rejects.toThrow("private_ip_blocked");
+    await expect(discover("self_service", origin, "/openapi.json", true)).rejects.toThrow(
+      "private_ip_blocked",
+    );
     expect(requests).toEqual([]);
   });
 

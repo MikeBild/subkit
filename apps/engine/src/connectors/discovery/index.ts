@@ -134,12 +134,20 @@ export async function discoverConnectorEndpoints(
 
   const warnings: DiscoveryWarning[] = [];
   const context = await resolveTenantEgressContext(scope);
-  const transport = guardedFetch(context, getDriverFetch());
+  // A connector-origin grant must be enforced at every redirect hop, even
+  // when the operator permits unpinned transport for other discovery requests.
+  const transportContext = context.local_mcp_granted
+    ? { ...context, mode: "strict" as const }
+    : context;
+  const transport = guardedFetch(transportContext, getDriverFetch());
   let authRequired: DiscoveryWarning | null = null;
 
   for (const strategy of strategies) {
     try {
-      if (strategy.name === "playwright-crawl" && resolveEgressGuardMode(context) === "strict") {
+      if (
+        strategy.name === "playwright-crawl" &&
+        resolveEgressGuardMode(transportContext) === "strict"
+      ) {
         throw new DiscoveryError(
           "strategy_failed",
           "Browser discovery requires an operator-reviewed network boundary; use a public API specification or HTTP discovery instead",
