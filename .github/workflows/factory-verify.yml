@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Commit of a factory task branch to verify (40-character SHA)
+        description: Head commit of the task branch this run was dispatched on (40-character SHA)
         required: true
       request:
         description: Correlation id chosen by the dispatcher
@@ -54,6 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "ref must be a 40-character commit SHA"; exit 1; }
+          [[ "$GITHUB_SHA" == "$REF" ]] || { echo "the branch moved: dispatched at $GITHUB_SHA, asked for $REF"; exit 1; }
+          [[ "$GITHUB_REF" == refs/heads/factory/* ]] || { echo "dispatch this workflow on a factory task branch"; exit 1; }
           [[ "$REQUEST" =~ ^[a-z0-9-]{1,60}$ ]] || { echo "request must match [a-z0-9-]{1,60}"; exit 1; }
           for path in $TESTS; do
             [[ "$path" =~ ^[A-Za-z0-9._/-]+\.test\.tsx?$ && "$path" != *..* ]] || { echo "not a test file: $path"; exit 1; }
@@ -84,7 +86,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
@@ -121,7 +122,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
