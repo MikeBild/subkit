@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { recordGapCandidate } from "../../discovery/service.ts";
 import { recordCannotHelp } from "../../observability/instrumentation.ts";
 import type { ConversationTool, ToolResult } from "./index.ts";
+import { stepToolNames } from "./step-tools.ts";
 
 const inputSchema = z
   .object({
@@ -52,7 +53,7 @@ export const cannotHelpTool: ConversationTool = {
   async execute(ctx, rawArgs): Promise<ToolResult> {
     const args = inputSchema.parse(rawArgs);
     const claimedTool = /^tool\.([a-z][a-z0-9_]*)$/i.exec(args.missing_capability ?? "")?.[1];
-    if (claimedTool && ctx.availableToolNames?.has(claimedTool.toLowerCase())) {
+    if (claimedTool && stepToolNames(ctx)?.has(claimedTool.toLowerCase())) {
       return {
         ok: false,
         data: {

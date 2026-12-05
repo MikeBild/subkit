@@ -108,7 +108,8 @@ describe("cannot_help — the capability claim is checked, not believed", () => 
     expect(result.ok).toBe(true);
     expect((result.data as { abstained?: boolean }).abstained).toBe(true);
     expect(JSON.stringify(result.data)).not.toContain("IS available");
-    expect(await gapRowCount()).toBeGreaterThan(before);
+    // A registered tool hidden in this step is not a backlog gap.
+    expect(await gapRowCount()).toBe(before);
   });
 
   test("a tool in this step's tools is still refused as a false claim (#1059)", async () => {

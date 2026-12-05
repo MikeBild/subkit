@@ -30,10 +30,15 @@ function record(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-export function declaredContinuation(output: unknown): string | null {
+/** The tool a finished call declares as the next step; with `stepTools`, only when that step can expose it. */
+export function declaredContinuation(
+  output: unknown,
+  stepTools?: ReadonlySet<string>,
+): string | null {
   const envelope = record(output);
   const next = record(envelope?.data)?.next_required_tool ?? envelope?.next_required_tool;
-  return typeof next === "string" ? next : null;
+  if (typeof next !== "string") return null;
+  return stepTools === undefined || stepTools.has(next) ? next : null;
 }
 
 export function refusalRemedies(output: unknown): string[] | null {
