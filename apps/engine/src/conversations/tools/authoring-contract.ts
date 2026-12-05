@@ -1,5 +1,10 @@
 import { normalizeDraftDocument } from "../authoring-state/index.ts";
-import type { AuthoringCheckpointKey, AuthoringCheckpointView, DraftDocument } from "../types.ts";
+import type {
+  AuthoringCheckpointKey,
+  AuthoringCheckpointView,
+  ConnectorDraftDocument,
+  DraftDocument,
+} from "../types.ts";
 
 type ResourceKind = "connector" | "workflow";
 
@@ -69,11 +74,26 @@ export function toNextBestActions(
   return [...new Set(actions)];
 }
 
-export function buildAuthNextPhase(authType: string | undefined): {
+export function buildAuthNextPhase(
+  authType: string | undefined,
+  connector?: Pick<ConnectorDraftDocument, "driver" | "config">,
+): {
   phase: string;
   next_suggested_tool: string;
   hint: string;
 } {
+  if (connector?.driver === "mcp" && authType === "oauth2") {
+    return {
+      phase: "save_connector",
+      next_suggested_tool: "save_connector_draft",
+      hint:
+        "MCP OAuth: after inspection and validation, save_connector_draft saves as needs_sign_in " +
+        "without a credential or a successful authenticated probe. Keep the usual save approval. " +
+        "Hand the person the returned sign_in.start link, or use request_connector_reauth " +
+        "for a one-time sign-in link. Dynamic client registration happens during sign-in; " +
+        "do not ask for a token or client secret for DCR.",
+    };
+  }
   if (authType === "oauth2") {
     return {
       phase: "authenticate_connector",
