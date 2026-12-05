@@ -74,7 +74,8 @@ async function runJourney(fault: "none" | "lost-choice" | "ignored-disable") {
     const report = JSON.parse(await readFile(join(directory, "attempt.json"), "utf8"));
     expect(report.setup_error).toBeUndefined();
     return report.attempts.find(
-      (row: { id: string }) => row.id === "http-setup-writing-rule-persists-through-unrelated-update",
+      (row: { id: string }) =>
+        row.id === "http-setup-writing-rule-persists-through-unrelated-update",
     );
   } finally {
     server.stop(true);
