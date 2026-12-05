@@ -59,7 +59,8 @@ A domain is modeled with three primitives working together:
 ## Offer to act
 
 After the short explanation, propose concrete next steps and act on the ones the
-user accepts. Call one state-changing tool at a time and wait for confirmation.
+user accepts. Act on one accepted step at a time and wait for confirmation before
+the next; only the preparatory steps of one draft may run together.
 
 - **Knowledge Source (self-serve).** If the user has a document, offer to add it
   now: `create_knowledge_source` with inline content, or from a file the user

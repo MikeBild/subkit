@@ -13,6 +13,7 @@ import {
   resolveConversationPrincipal,
   type ToolPermissionResult,
 } from "../permission-gate.ts";
+import { stepToolNames } from "../step-tools.ts";
 import {
   INTAKE_REVIEW_KNOWLEDGE_EDIT_NOTE,
   INTAKE_REVIEW_REMOVED_TOOLS,
@@ -129,16 +130,15 @@ function resourceMissing(
     const removedByReview = intakeReview
       ? candidates.filter((name) => INTAKE_REVIEW_REMOVED_TOOLS.includes(name))
       : [];
+    const stepTools = stepToolNames(ctx);
     const usable = candidates.filter(
       (name) =>
-        name !== inner.name &&
-        !removedByReview.includes(name) &&
-        ctx.availableToolNames?.has(name) === true,
+        name !== inner.name && !removedByReview.includes(name) && stepTools?.has(name) === true,
     );
     const guidance =
       usable.length > 0
         ? `Use ${usable.join(" or ")} for this ${actualLabel}.`
-        : ctx.availableToolNames === undefined
+        : stepTools === undefined
           ? `Use a ${actualLabel} tool for this id instead.`
           : `No ${actualLabel} tool for this id is available in this conversation; tell the person instead of trying another tool.`;
     const message = [

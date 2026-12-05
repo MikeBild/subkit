@@ -225,6 +225,34 @@ function pickFields(input: unknown, fields: ReadonlyArray<string>): Record<strin
   return out;
 }
 
+const GRAPHQL_OPERATIONS = new Set(["query", "mutation", "subscription"]);
+
+const GRAPHQL_SELECTION_SET_OPENER = "{";
+
+function jsonBodyOf(body: unknown): Record<string, unknown> {
+  if (typeof body !== "string") return asObj(body);
+  try {
+    return asObj(JSON.parse(body));
+  } catch {
+    return {};
+  }
+}
+
+function graphqlRequestOf(body: unknown): {
+  operation: "query" | "mutation" | "subscription" | null;
+  query: string | null;
+} | null {
+  const parsed = jsonBodyOf(body);
+  const operation =
+    typeof parsed.operation === "string" && GRAPHQL_OPERATIONS.has(parsed.operation)
+      ? (parsed.operation as "query" | "mutation" | "subscription")
+      : null;
+  const query = typeof parsed.query === "string" ? parsed.query : null;
+  const queryCanBeGraphqlOperation = query?.includes(GRAPHQL_SELECTION_SET_OPENER) ?? false;
+  if (operation === null && !queryCanBeGraphqlOperation) return null;
+  return { operation, query };
+}
+
 function callConnectorSideEffect(input: unknown): SideEffect {
   const obj = asObj(input);
   if (typeof obj.sql === "string") {
@@ -233,20 +261,8 @@ function callConnectorSideEffect(input: unknown): SideEffect {
       sql: { query: obj.sql },
     });
   }
-  const body = asObj(obj.body);
-  if (typeof body.query === "string" || typeof body.operation === "string") {
-    return classifyHttpSideEffect({
-      graphql: {
-        operation:
-          body.operation === "query" ||
-          body.operation === "mutation" ||
-          body.operation === "subscription"
-            ? body.operation
-            : null,
-        query: typeof body.query === "string" ? body.query : null,
-      },
-    });
-  }
+  const graphql = graphqlRequestOf(obj.body);
+  if (graphql) return classifyHttpSideEffect({ graphql });
   const method = typeof obj.method === "string" ? obj.method.toUpperCase() : "GET";
   return classifyHttpSideEffect({ method, s3: method === "LIST" });
 }

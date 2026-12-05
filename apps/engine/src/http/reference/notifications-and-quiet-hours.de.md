@@ -111,8 +111,8 @@ Schickt eine Benachrichtigungsregel in einen Slack-Kanal, kommen Punkte, die ein
 
 | Punkt | Buttons in Slack |
 | --- | --- |
-| Ein Lauf einer Aufgabe wartet auf deine Freigabe | **Freigeben**, **Ablehnen**, **In SubKit öffnen** |
-| Das Ergebnis eines Laufs wartet auf deine Bestätigung | **In SubKit öffnen** |
+| Ein Aufgaben-Run wartet auf deine Freigabe | **Freigeben**, **Ablehnen**, **In SubKit öffnen** |
+| Das Ergebnis eines Runs wartet auf deine Bestätigung | **In SubKit öffnen** |
 | Die Freigabe eines Workflows läuft bald ab | **In SubKit öffnen** |
 
 Ein Ergebnis bestätigen und einen Workflow freigeben geht nur mit einer angemeldeten Sitzung im Cockpit. Deshalb führen diese Karten dorthin.
@@ -121,7 +121,7 @@ Was passiert, wenn du **Freigeben** oder **Ablehnen** wählst:
 
 1. SubKit prüft, ob der Klick von Slack kommt: die Signatur mit dem Signing Secret der App und einen Zeitstempel, der höchstens fünf Minuten alt ist. Ein Klick, der doppelt ankommt, zählt einmal.
 2. SubKit sucht die Person, mit der dein Slack-Konto verknüpft ist. Ist es noch nicht verknüpft, siehst nur du eine Nachricht mit **Slack-Konto verknüpfen** und **In SubKit öffnen**. Zum Verknüpfen wählst du **Slack-Konto verknüpfen**, meldest dich an, prüfst das angezeigte Slack-Konto und wählst **Konto verknüpfen**. Das machst du einmal.
-3. SubKit prüft im Moment des Klicks, ob diese Person entscheiden darf: ein aktives Mitglied mit der Berechtigung `conversation:approve` oder `workflow:write` und bei einem Lauf die Besitzerin der Aufgabe oder ein Administrator. Sonst siehst nur du „Dir fehlt die Berechtigung, das zu entscheiden. Geändert wurde nichts.“
+3. SubKit prüft im Moment des Klicks, ob diese Person entscheiden darf: ein aktives Mitglied mit der Berechtigung `conversation:approve` oder `workflow:write` und bei einem Aufgaben-Run die Besitzerin der Aufgabe oder ein Administrator. Sonst siehst nur du „Dir fehlt die Berechtigung, das zu entscheiden. Geändert wurde nichts.“
 4. SubKit hält die Entscheidung im Audit-Log fest, mit der Quelle `slack`, der Slack-User-ID und der Person in SubKit.
 5. Die Nachricht ändert sich für alle im Kanal und nennt das Ergebnis, wer entschieden hat und wann. Ein späterer Klick zeigt den Stand, zum Beispiel „Bereits freigegeben.“ oder „Die Frist ist abgelaufen. Geändert wurde nichts.“
 

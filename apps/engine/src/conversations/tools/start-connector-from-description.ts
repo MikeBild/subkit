@@ -323,7 +323,7 @@ export const startConnectorFromDescriptionTool: ConversationTool = {
             template_source: connector.template_source ?? null,
             validation,
           },
-          next_phase: buildAuthNextPhase(connector.auth_type),
+          next_phase: buildAuthNextPhase(connector.auth_type, connector),
           validation,
           ...(localTarget ? { local_target: localTarget } : {}),
           ...(isStdio && commandPlan?.ok

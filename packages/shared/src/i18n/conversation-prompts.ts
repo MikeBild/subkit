@@ -1,5 +1,8 @@
 export type ConversationPromptLocale = "de" | "en";
 
+export const GERMAN_PRODUCT_VOCABULARY =
+  "PRODUCT VOCABULARY: in German text keep the product nouns Run, Workflow, Connector and Skill in English and call a task „Aufgabe“; hyphenate compounds („Run-Verlauf“, „Probe-Run“, „Aufgaben-Run“) and never write „Lauf“, „Joblauf“, „Task-Lauf“ or „Aufgabenlauf“.";
+
 export interface SuggestionExamples {
   runTests: string;
   tryIt: string;
