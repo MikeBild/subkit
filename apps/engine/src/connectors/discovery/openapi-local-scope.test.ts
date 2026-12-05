@@ -127,8 +127,6 @@ test("strict discovery cannot redirect to a different local hostname", async () 
   expect(requests).toEqual(["/redirect"]);
 });
 
-// Exercise browser fallback without depending on an installed Chromium binary.
-// Navigations still make real HTTP requests, recorded by the fixture server.
 function enableBrowserFallback() {
   setChromiumProviderForTesting(async () => ({
     async launch() {

@@ -134,8 +134,6 @@ export async function discoverConnectorEndpoints(
 
   const warnings: DiscoveryWarning[] = [];
   const context = await resolveTenantEgressContext(scope);
-  // A connector-origin grant must be enforced at every redirect hop, even
-  // when the operator permits unpinned transport for other discovery requests.
   const transportContext = context.local_mcp_granted
     ? { ...context, mode: "strict" as const }
     : context;
