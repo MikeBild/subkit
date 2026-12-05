@@ -30,7 +30,6 @@ function record(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/** The tool a finished call declares as the next step; with `stepTools`, only when that step can expose it. */
 export function declaredContinuation(
   output: unknown,
   stepTools?: ReadonlySet<string>,

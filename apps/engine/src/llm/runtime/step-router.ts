@@ -44,7 +44,6 @@ export interface StepRouterParams {
   provider: LlmProviderKind;
   toolsByName: Record<string, ConversationTool>;
   paletteToolNames?: readonly string[];
-  /** Tools this step's selection can expose (empty when the turn allows no tools). A continuation or remedy outside it is never required. */
   stepToolNames?: readonly string[];
   signals: StepRouterSignals;
   turnThinkingEnabled?: boolean;
