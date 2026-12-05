@@ -44,6 +44,7 @@ export interface StepRouterParams {
   provider: LlmProviderKind;
   toolsByName: Record<string, ConversationTool>;
   paletteToolNames?: readonly string[];
+  stepToolNames?: readonly string[];
   signals: StepRouterSignals;
   turnThinkingEnabled?: boolean;
   forcedTool?: string | null;
@@ -429,16 +430,23 @@ function stepToolResults(step: unknown): RemedyToolResult[] {
     : [];
 }
 
+function exposableTools(params: StepRouterParams): Set<string> {
+  const palette = params.paletteToolNames ?? [];
+  if (params.stepToolNames === undefined) return new Set(palette);
+  const step = new Set(params.stepToolNames);
+  return new Set(palette.filter((name) => step.has(name)));
+}
+
 function declaredContinuationForStep(params: StepRouterParams): string[] {
-  const palette = new Set(params.paletteToolNames ?? []);
+  const exposable = exposableTools(params);
   return stepToolResults(params.steps[params.steps.length - 1]).flatMap((result) => {
-    const next = declaredContinuation(result.output);
-    return next && palette.has(next) ? [next] : [];
+    const next = declaredContinuation(result.output, exposable);
+    return next ? [next] : [];
   });
 }
 
 function permittedRemedyForStep(params: StepRouterParams): string[] {
-  const palette = new Set(params.paletteToolNames ?? []);
+  const palette = exposableTools(params);
   const resumed = params.signals.pendingPermittedRemedy ?? [];
   if (params.stepNumber === 0) return resumed.filter((tool) => palette.has(tool));
   if (resumed.length > 0) return [];

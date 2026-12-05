@@ -299,6 +299,31 @@ describe("an id of another resource type names the right tool", () => {
     expect(refusal.next_best_actions).toBeUndefined();
   });
 
+  it("a tool in the turn palette but not in this step's tools is never offered (#1059)", async () => {
+    const id = await seedKnowledgeSource(ctx.tenant_id, "step-split");
+    const tools = ["update_connector", "update_knowledge_source", "get_knowledge_source"];
+    const narrowed = await precheck(
+      "update_connector",
+      Object.assign(paletteCtx({ intakeReview: false, tools }), {
+        stepToolNames: new Set(["update_connector", "get_knowledge_source"]),
+      }),
+      { id, description: "changed" },
+    );
+    expect(narrowed.message).toContain("Use get_knowledge_source for this knowledge source.");
+    expect(narrowed.message).not.toContain("update_knowledge_source");
+    expect(narrowed.next_best_actions).toEqual(["get_knowledge_source"]);
+
+    const none = await precheck(
+      "update_connector",
+      Object.assign(paletteCtx({ intakeReview: false, tools }), {
+        stepToolNames: new Set(["update_connector"]),
+      }),
+      { id, description: "changed" },
+    );
+    expect(none.message).toContain("No knowledge source tool for this id is available");
+    expect(none.next_best_actions).toBeUndefined();
+  });
+
   it("an unknown palette names the resource type without claiming a tool is missing", async () => {
     const id = await seedKnowledgeSource(ctx.tenant_id, "unknown-palette");
     const refusal = await precheck("update_connector", paletteCtx({ intakeReview: false }), {
