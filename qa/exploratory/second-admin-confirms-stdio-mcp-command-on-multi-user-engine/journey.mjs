@@ -29,7 +29,7 @@ async function main() {
     contract: 'features/QA-10-1330-mcp-stdio/spec.md AC-2, AC-4; design.md row J3' };
   await runJourney(row, async () => {
     const boot = await journey.ok('/v1/bootstrap/complete', { method: 'POST', body: { token: process.env.QA_BOOTSTRAP_KEY,
-      admin_email: 'qa-stdio-admin-a@example.test', tenant_name: 'QA stdio confirmation', llm_provider: 'mock', llm_api_key: 'mock' } });
+      admin_email: 'qa-stdio-admin-a@example.test', tenant_name: 'QA stdio confirmation' } });
     const a = boot.api_key;
     const person = async (email, role) => {
       const user = await journey.ok('/v1/identity/users', { key: a, method: 'POST', body: { email, display_name: email.split('@')[0], role } }, [201]);

@@ -35,19 +35,16 @@ test("bug #1051: second-admin journey bootstraps without optional AI access", as
       join(results, "qa/coverage/release-pin.json"),
       JSON.stringify({ commit: "a".repeat(40) }),
     );
-    child = Bun.spawn(
-      ["node", join(results, journeyPath)],
-      {
-        env: {
-          ...process.env,
-          QA_BASE: `http://127.0.0.1:${server.port}`,
-          QA_RESULTS: results,
-          QA_BOOTSTRAP_KEY: "synthetic-bootstrap-key",
-        },
-        stdout: "pipe",
-        stderr: "pipe",
+    child = Bun.spawn(["node", join(results, journeyPath)], {
+      env: {
+        ...process.env,
+        QA_BASE: `http://127.0.0.1:${server.port}`,
+        QA_RESULTS: results,
+        QA_BOOTSTRAP_KEY: "synthetic-bootstrap-key",
       },
-    );
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const stderr = await new Response(child.stderr).text();
     expect(await child.exited, stderr).toBe(0);
     expect(requests).toEqual([
