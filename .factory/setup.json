@@ -11,7 +11,7 @@
   "previewKind": "none",
   "remoteChecks": { "workflow": "factory-verify.yml" },
   "resources": {
-    "jobMemoryMb": 5120
+    "jobMemoryMb": 14336
   },
   "generated": [
     {
