@@ -83,7 +83,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       {
         tenant_id: this.tenant_id,
         exec: this.db,
-        ...(this.local_mcp ? { local_mcp: this.local_mcp } : {}),
+        ...(this.local_mcp ? { local_mcp: this.local_mcp } : { remote_origin: true }),
       },
       getDriverFetch(),
     )(target, init);

@@ -90,9 +90,11 @@ export async function observeContractExchange(
       headers[name] = value;
     });
     const raw = init?.body ?? null;
+    const logicalUrl = new URL(request ? request.url : String(input));
+    if (headers.host) logicalUrl.host = headers.host;
     requests.push({
       method: (init?.method ?? request?.method ?? "GET").toUpperCase(),
-      url: new URL(request ? request.url : String(input)).toString(),
+      url: logicalUrl.toString(),
       headers,
       body: raw === null ? null : typeof raw === "string" ? raw : String(raw),
     });
