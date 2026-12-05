@@ -6,6 +6,7 @@ import { _resetConfigForTests, loadConfig, setConfigKey } from "../../config/loa
 import type { Executor } from "../../db/client.ts";
 import { _withEgressTenantOriginForTests } from "../egress-guard.ts";
 import { connectorLocalScope } from "../local-egress.ts";
+import { setChromiumProviderForTesting } from "./playwright-crawl.ts";
 import { discoverConnectorEndpoints } from "./index.ts";
 import { openApiDirectStrategy } from "./openapi-direct.ts";
 
@@ -42,6 +43,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  setChromiumProviderForTesting(null);
   server?.stop(true);
   _resetConfigForTests();
   rmSync(directory, { recursive: true, force: true });
@@ -51,6 +53,7 @@ function discover(
   tenantOrigin: "self_hosted" | "self_service",
   scope?: string,
   path = "/openapi.json",
+  defaultStrategies = false,
 ) {
   const localScope = scope ? connectorLocalScope({ base_url: scope }) : undefined;
   return _withEgressTenantOriginForTests(
@@ -61,7 +64,7 @@ function discover(
         exec: {} as Executor,
         base_url: `${origin}${path}`,
         ...(localScope ? { local_mcp: localScope } : {}),
-        strategies: [openApiDirectStrategy],
+        ...(defaultStrategies ? {} : { strategies: [openApiDirectStrategy] }),
       }),
   );
 }
@@ -110,3 +113,77 @@ test("strict discovery cannot redirect to a different local hostname", async () 
   );
   expect(requests).toEqual(["/redirect"]);
 });
+
+// Exercise browser fallback without depending on an installed Chromium binary.
+// Navigations still make real HTTP requests, recorded by the fixture server.
+function enableBrowserFallback() {
+  setChromiumProviderForTesting(async () => ({
+    async launch() {
+      return {
+        async newContext() {
+          return {
+            async newPage() {
+              let body = "";
+              return {
+                async goto(url: string) {
+                  const response = await fetch(url);
+                  body = await response.text();
+                  return { ok: () => response.ok };
+                },
+                async content() {
+                  return body;
+                },
+                async evaluate<T>(): Promise<T> {
+                  return [] as T;
+                },
+                async close() {},
+              };
+            },
+            async close() {},
+          };
+        },
+        async close() {},
+      };
+    },
+  }));
+}
+
+for (const mode of ["strict", "permissive"] as const) {
+  test(`bug #1056: default strategy chain never contacts bare localhost in ${mode}`, async () => {
+    await setConfigKey("egress.mode", mode, { force: true });
+    enableBrowserFallback();
+    await expect(discover("self_hosted", undefined, "/openapi.json", true)).rejects.toThrow();
+    expect(requests).toEqual([]);
+  });
+
+  test(`bug #1056: default chain never contacts a redirected second local port in ${mode}`, async () => {
+    await setConfigKey("egress.mode", mode, { force: true });
+    enableBrowserFallback();
+    const otherRequests: string[] = [];
+    const other = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        otherRequests.push(new URL(request.url).pathname);
+        return Response.json({
+          openapi: "3.0.3",
+          info: { title: "Second inventory", version: "1" },
+          paths: {},
+        });
+      },
+    });
+    server.reload({
+      fetch(request) {
+        requests.push(new URL(request.url).pathname);
+        return Response.redirect(`http://localhost:${other.port}/openapi.json`);
+      },
+    });
+    try {
+      await expect(discover("self_hosted", origin, "/openapi.json", true)).rejects.toThrow();
+      expect(requests.length).toBeGreaterThan(0);
+      expect(otherRequests).toEqual([]);
+    } finally {
+      other.stop(true);
+    }
+  });
+}
