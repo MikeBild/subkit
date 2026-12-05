@@ -248,6 +248,69 @@ describe.skipIf(skip)("intake backlog dedupe", () => {
     expect(different.group_key).toBeNull();
   });
 
+  test("bug #1019: independent notes keep separate working copies and optimistic versions", async () => {
+    const independent = { independent_note: true };
+    const input = {
+      ...independent,
+      client_request_id: nextUuid(),
+      title: "granite private",
+      body: "granite first",
+    };
+    const a = await clipWith(input, true);
+    const b = await clipWith(
+      { ...independent, title: "basalt private", body: "basalt second" },
+      true,
+    );
+    expect(b.id).not.toBe(a.id);
+    expect((await clipWith(input, true)).id).toBe(a.id);
+    await expect(clipWith({ ...input, body: "changed replay" }, true)).rejects.toBeInstanceOf(
+      IntakeConflictError,
+    );
+    const saved = await Promise.all(
+      [a, b].map((item, index) =>
+        patchIntakeItem(
+          {
+            tenant_id: ctx.tenantId,
+            actor,
+            id: item.id,
+            expected_version: item.version,
+            body: index === 0 ? "Revision A" : "Revision B",
+          },
+          ctx.testDb.db,
+        ),
+      ),
+    );
+    expect(saved.map((item) => item.body)).toEqual(["Revision A", "Revision B"]);
+    expect(saved.map((item) => item.version)).toEqual([a.version + 1, b.version + 1]);
+    expect(saved.map((item) => item.original_snapshot.body)).toEqual([
+      "granite first",
+      "basalt second",
+    ]);
+    await expect(
+      patchIntakeItem(
+        { tenant_id: ctx.tenantId, actor, id: a.id, expected_version: a.version, body: "stale" },
+        ctx.testDb.db,
+      ),
+    ).rejects.toBeInstanceOf(IntakeConflictError);
+  });
+
+  test("bug #1019: similarity never absorbs a flagged note or uses it as a target", async () => {
+    const flagged = await clipWith(
+      { ...{ independent_note: true }, title: "pumice independent", body: "pumice" },
+      true,
+    );
+    const normal = await clipWith({ title: "pumice default", body: "pumice" }, true);
+    expect(normal.id).not.toBe(flagged.id);
+    const merged = await clipWith({ title: "pumice default again", body: "pumice" }, true);
+    expect(merged.id).toBe(normal.id);
+    const independent = await clipWith(
+      { ...{ independent_note: true }, title: "pumice independent again", body: "pumice" },
+      true,
+    );
+    expect(independent.id).not.toBe(normal.id);
+    expect(independent.id).not.toBe(flagged.id);
+  });
+
   test("a session learning about a collected address joins that item", async () => {
     const capture = await clipWith({ source_url: "https://dedupe-d.test/guide" });
     const result = await createSessionIntakeItem(
