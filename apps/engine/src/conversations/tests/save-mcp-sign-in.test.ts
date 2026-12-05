@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { connectors, conversations, vaultItems } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
+import { prepareStep } from "../../llm/runtime/step-router.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import {
   withConnectorInspection,
@@ -16,7 +17,9 @@ import {
   setDraftCredential,
 } from "../persistence/draft-credential-cache.ts";
 import { saveConnectorAtomic } from "../persistence/save-connector.ts";
+import { buildAuthNextPhase } from "../tools/authoring-contract.ts";
 import type { ToolContext } from "../tools/index.ts";
+import { saveConnectorDraftTool } from "../tools/save-connector-draft.ts";
 import type { ConnectorDraftDocument, DraftDocument } from "../types.ts";
 
 let ctx: TestDb;
@@ -175,4 +178,28 @@ describe("saveConnectorAtomic — MCP connector that signs in interactively", ()
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error_code).toBe("credential_required");
   });
+});
+
+test("bug #1058: routed MCP OAuth authoring saves and returns a sign-in link in one save turn", async () => {
+  const connector = { ...mcpOAuthConnector("mcp-chat"), base_url: "https://example.test/mcp" };
+  const { tool } = await seed(signInDraft(connector));
+  const next = buildAuthNextPhase(connector.auth_type, connector);
+  const routed = prepareStep({
+    stepNumber: 1,
+    steps: [],
+    messages: [],
+    model: {} as never,
+    tenantDefaultModelId: "gpt-4o",
+    provider: "openai",
+    toolsByName: { save_connector_draft: saveConnectorDraftTool },
+    signals: { stage: "connector_validated", surface: "mcp" },
+  });
+  expect(routed?.activeTools).toContain(next.next_suggested_tool);
+  expect(next.next_suggested_tool).toBe("save_connector_draft");
+  const result = await saveConnectorDraftTool.execute(tool, { environment: "prod" });
+  expect(result.ok).toBe(true);
+  const data = result.data as { sign_in: { state: string; start: string } };
+  expect(data.sign_in.state).toBe("needs_sign_in");
+  expect(data.sign_in.start).toContain("/mcp/authorize");
+  expect((await savedRow("mcp-chat"))?.needs_reauth).toBe(true);
 });

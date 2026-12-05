@@ -99,6 +99,7 @@ export interface ToolContext {
   setDraft: (next: DraftDocument) => Promise<void>;
   abortSignal?: AbortSignal;
   availableToolNames?: ReadonlySet<string>;
+  stepToolNames?: ReadonlySet<string>;
   onLog?: (level: "debug" | "info" | "warn" | "error", message: string) => void;
   ask_before_writing?: boolean;
   surface?: "sk_headless" | "sk_interactive" | "mcp" | "web" | "chat";
