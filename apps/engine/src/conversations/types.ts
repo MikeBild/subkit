@@ -499,8 +499,9 @@ export type TurnEvent =
     }
   | {
       type: "activity";
-      phase: "tool" | "composing" | "idle";
+      phase: "preparing" | "tool" | "composing" | "idle";
       label: string;
+      stage?: TurnPreparingStage;
       retry?: { attempt: number; of: number };
       tool_name?: string;
       call_id?: string;
@@ -521,6 +522,8 @@ export type TurnEvent =
       citations: Citation[];
       parent_message_id?: string;
     };
+
+export type TurnPreparingStage = "context" | "skills" | "model";
 
 export interface ConversationResumeSummary {
   active_target: {

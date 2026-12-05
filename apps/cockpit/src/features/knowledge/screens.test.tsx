@@ -74,7 +74,7 @@ test("an empty inbox shows the flow and the first-run card with the note action"
   );
   expect(markup).toContain('data-testid="knowledge-inbox"');
   expect(markup).toContain("Du sammelst");
-  expect(markup).toContain("So kommt Wissen in SubKit");
+  expect(markup).toContain("Noch nichts gesammelt");
   expect(markup).toContain('data-testid="kn-inbox-addNote"');
 });
 
@@ -90,6 +90,7 @@ test("an inbox row names the attachment with its size instead of the origin", as
   expect(markup).toContain("Lieferavise ohne Bestellnummer");
   expect(markup).toContain("Avis.pdf · 117 KB");
   expect(markup).toContain("1 Eintrag · 1 warten auf Prüfung");
+  expect(markup).not.toContain("Du sammelst");
   expect(markup).not.toContain('data-testid="kn-inbox-add"');
 });
 

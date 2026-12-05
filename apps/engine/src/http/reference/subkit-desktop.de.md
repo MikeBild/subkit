@@ -244,7 +244,7 @@ Unter **Einstellungen …** › **Lokaler Arbeitsbereich** findest du:
 - **Auf einen Server umziehen**: Exportiert den Arbeitsbereich als Bundle und importiert ihn in deinen Server-Arbeitsbereich (siehe unten).
 - **Alle lokalen Daten entfernen**: Stoppt die Engine, legt die Daten in den Papierkorb und vergisst die Schlüssel. Workflows, Runs und Sicherungen auf diesem Mac sind danach weg.
 
-Mit einem Modell ohne Werkzeugaufrufe kannst du im Cockpit chatten und Texte zusammenfassen. Für Aktionen im Chat und für Workflow-Entwürfe wähle unter **Einstellungen** › **KI & Modelle** ein Modell mit Werkzeugaufrufen.
+Mit einem Modell, das keine Aktionen ausführen kann, kannst du im Cockpit chatten und Texte zusammenfassen. Für Aktionen im Chat und für Workflow-Entwürfe wähle unter **Einstellungen** › **KI & Modelle** ein anderes Modell.
 
 #### Auf einen Server umziehen
 
@@ -252,7 +252,7 @@ Mit einem Modell ohne Werkzeugaufrufe kannst du im Cockpit chatten und Texte zus
 2. Gib die Serveradresse mit `https://` ein und wähle **Jetzt umziehen**. SubKit exportiert den Arbeitsbereich für den Server und stoppt ihn auf diesem Mac.
 3. Melde dich beim Server an. Der Arbeitsbereich läuft jetzt dort.
 
-Dieser Mac bleibt als Gerät mit seinen erlaubten Ordnern verbunden. Die Freigaben deiner Workflows erneuerst du auf dem Server. Die lokalen Daten bleiben auf dem Mac, bis du sie entfernst. **Bundle exportieren** speichert das Bundle, ohne umzuziehen, zum Beispiel um es selbst zu importieren.
+Dieser Mac bleibt als Gerät mit seinen erlaubten Ordnern verbunden. Die Freigaben deiner Workflows erneuerst du auf dem Server. Die lokalen Daten bleiben auf dem Mac, bis du sie entfernst. **Arbeitsbereich exportieren** speichert den Arbeitsbereich als Datei, ohne umzuziehen, zum Beispiel um ihn selbst zu importieren.
 
 ### Geräte und Abmelden
 
@@ -336,8 +336,8 @@ Verlangt der Server eine neuere App, liest du das beim Verbinden. Aktualisiere d
 | „Ein freigegebener Ordner wurde ersetzt. Gib ihn neu frei.“ | Der Ordner wurde gelöscht und neu angelegt. Entferne ihn unter **Lokale Fähigkeiten**, wähle ihn neu und erneuere die Freigaben, die ihn nennen. |
 | „Diesem Gerät fehlt eine Systemberechtigung.“ | Öffne **Berechtigungen prüfen** unter **Lokale Fähigkeiten** und erteile die fehlende Berechtigung. |
 | Ein Schritt ist **Abgelehnt** | Ordner, Website oder App sind nicht erlaubt oder tabu. Erlaube sie unter **Lokale Fähigkeiten** oder bitte SubKit um etwas anderes. |
-| „Modell kann keine Werkzeuge aufrufen“ | Wähle unter **Einstellungen** › **KI & Modelle** ein Modell mit Werkzeugaufrufen oder einen Anbieter-Schlüssel. |
-| „Port ist belegt“ | Wähle **Anderen Port verwenden**. |
+| „Modell kann keine Aktionen ausführen“ | Wähle unter **Einstellungen** › **KI & Modelle** ein anderes Modell oder einen Anbieter-Schlüssel. |
+| „Ein anderes Programm war im Weg“ | Beende das andere Programm und wähle **Noch einmal starten**. |
 | „Hier kann die Datenbank nicht laufen.“ | Wähle einen Ordner auf diesem Mac, der nicht synchronisiert wird. |
 | „Lokaler Arbeitsbereich startet nicht“ | Wähle **Erneut versuchen**. Bleibt es dabei, melde den Fehler mit Diagnosedaten. |
 | Es kommen keine Benachrichtigungen | Prüfe, ob eine Pause oder Ruhezeiten aktiv sind und ob macOS Benachrichtigungen für SubKit erlaubt. |

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { auditLog } from "../../db/schema/audit.ts";
 import { discoveryArtifacts } from "../../db/schema/discovery.ts";
@@ -12,6 +13,11 @@ import {
   resolveCapabilityGap,
   toCapabilityGapView,
 } from "../service.ts";
+
+function draftOf(view: { draft: unknown } | null | undefined): Record<string, unknown> {
+  if (!view) throw new Error("gap not recorded");
+  return view.draft as Record<string, unknown>;
+}
 
 const skip = testEnv.REQUIRES_PG === "0";
 
@@ -223,5 +229,140 @@ describe.skipIf(skip)("discovery/capability-gaps", () => {
       .where(eq(discoveryArtifacts.id, gap.id));
     expect(row?.status).toBe("rejected");
     expect(row?.rejection_reason).toBe("by design");
+  });
+
+  test("reworded names of the same open gap merge into the first row", async () => {
+    const first = await recordGapCandidate(
+      {
+        tenant_id: tenantId,
+        conversation_id: "conv-approve",
+        requested: "First wording of the missing approval",
+        missing_capability: "tool.task_run_approval",
+      },
+      testDb.db,
+    );
+    if (!first) throw new Error("gap not recorded");
+    for (const missing_capability of [
+      "tool.approve_task_run",
+      "surface.task_run.approval.unsupported",
+    ]) {
+      const merged = await recordGapCandidate(
+        {
+          tenant_id: tenantId,
+          conversation_id: "conv-approve",
+          requested: `Another wording for ${missing_capability}`,
+          missing_capability,
+        },
+        testDb.db,
+      );
+      expect(merged?.id).toBe(first.id);
+    }
+    const [row] = await testDb.db
+      .select()
+      .from(discoveryArtifacts)
+      .where(eq(discoveryArtifacts.id, first.id));
+    const draft = row?.draft as Record<string, unknown>;
+    expect(draft.occurrences).toBe(3);
+    expect(draft.requested).toBe("First wording of the missing approval");
+    expect(draft.missing_capability).toBe("tool.task_run_approval");
+  });
+
+  test("an accepted gap still absorbs repeats, a resolved one does not", async () => {
+    const gap = await recordGapCandidate(
+      {
+        tenant_id: tenantId,
+        conversation_id: "conv-accept",
+        requested: "Export invoices",
+        missing_capability: "tool.export_invoices",
+      },
+      testDb.db,
+    );
+    if (!gap) throw new Error("gap not recorded");
+    await testDb.db
+      .update(discoveryArtifacts)
+      .set({ status: "approved" })
+      .where(eq(discoveryArtifacts.id, gap.id));
+    const repeat = await recordGapCandidate(
+      {
+        tenant_id: tenantId,
+        conversation_id: "conv-accept",
+        requested: "Export the invoices",
+        missing_capability: "tool.invoice_export",
+      },
+      testDb.db,
+    );
+    expect(repeat?.id).toBe(gap.id);
+    await resolveCapabilityGap(
+      { tenant_id: tenantId, artifact_id: gap.id, note: "Export shipped." },
+      testDb.db,
+    );
+    const fresh = await recordGapCandidate(
+      {
+        tenant_id: tenantId,
+        conversation_id: "conv-accept",
+        requested: "Export invoices again",
+        missing_capability: "tool.export_invoices",
+      },
+      testDb.db,
+    );
+    expect(fresh?.id).not.toBe(gap.id);
+    expect(draftOf(fresh).occurrences).toBe(1);
+  });
+
+  test("an open gap recorded under the earlier fingerprint still merges", async () => {
+    const gap = await recordGapCandidate(
+      {
+        tenant_id: tenantId,
+        conversation_id: "conv-legacy",
+        requested: "Rotate a webhook secret",
+        missing_capability: "tool.rotate_webhook_secret",
+      },
+      testDb.db,
+    );
+    if (!gap) throw new Error("gap not recorded");
+    const legacyFingerprint = createHash("sha256")
+      .update(`${tenantId}:tool.rotate_webhook_secret`)
+      .digest("hex")
+      .slice(0, 32);
+    await testDb.db
+      .update(discoveryArtifacts)
+      .set({ draft: { ...(gap.draft as Record<string, unknown>), fingerprint: legacyFingerprint } })
+      .where(eq(discoveryArtifacts.id, gap.id));
+    const merged = await recordGapCandidate(
+      {
+        tenant_id: tenantId,
+        conversation_id: "conv-legacy",
+        requested: "Rotate the webhook secret",
+        missing_capability: "tool.rotate_webhook_secret",
+      },
+      testDb.db,
+    );
+    expect(merged?.id).toBe(gap.id);
+    expect(draftOf(merged).fingerprint).toBe((gap.draft as Record<string, unknown>).fingerprint);
+  });
+
+  test("the same need in another tenant stays a separate gap", async () => {
+    const other = await seedTenant(testDb.db, { slug: "cap-gaps-2", display_name: "Other" });
+    const mine = await recordGapCandidate(
+      {
+        tenant_id: tenantId,
+        conversation_id: "conv-iso",
+        requested: "Approve a waiting run",
+        missing_capability: "tool.approve_task_run",
+      },
+      testDb.db,
+    );
+    const theirs = await recordGapCandidate(
+      {
+        tenant_id: other.id,
+        conversation_id: "conv-iso",
+        requested: "Approve a waiting run",
+        missing_capability: "tool.approve_task_run",
+      },
+      testDb.db,
+    );
+    expect(theirs?.id).not.toBe(mine?.id);
+    expect(theirs?.tenant_id).toBe(other.id);
+    expect(draftOf(theirs).occurrences).toBe(1);
   });
 });

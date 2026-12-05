@@ -207,12 +207,12 @@ describe("summaries and suggestions", () => {
     expect(html).not.toContain("NaN");
   });
 
-  test("are asked only when the engine offers the settings", () => {
+  test("are shown only when the engine offers the settings", () => {
     const html = area(llm());
-    expect(html).toContain("Welche KI fasst lange Gespräche zusammen?");
+    expect(html).toContain(">Zusammenfassungen</h2>");
     expect(html).toContain('data-testid="settings-ai-summarize-provider"');
     expect(html).toContain('data-testid="settings-ai-summarize-model"');
-    expect(html).toContain("Welches Modell schlägt die nächsten Fragen vor?");
+    expect(html).toContain(">Anschlussfragen</h2>");
     expect(html).toContain('data-testid="settings-ai-suggestion-model"');
     const bare = area(llm().filter((item) => !/summarize|suggestion/.test(item.path)));
     expect(bare).not.toContain("settings-ai-summarize");

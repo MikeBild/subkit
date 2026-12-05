@@ -1,4 +1,10 @@
 import { escapeMarkdownLinkText } from "@shared/markdown-escape.ts";
+import {
+  IDENTIFIER_POINTER_ARTICLES,
+  IDENTIFIER_POINTER_NOUNS,
+  IDENTIFIER_POINTER_PREPOSITIONS,
+} from "./i18n/identifier-pointers";
+import { UUID_SOURCE } from "./presentation";
 
 interface TextSegment {
   text: string;
@@ -25,28 +31,50 @@ export interface ResolvedIdentifier {
   href?: string | null;
 }
 
-const IDENTIFIER_PATTERN =
-  /\b(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f])/gi;
+const POINTER_NOUNS = IDENTIFIER_POINTER_NOUNS.join("|");
+
+const ARTICLES = IDENTIFIER_POINTER_ARTICLES.join("|");
+
+const PREPOSITIONS = IDENTIFIER_POINTER_PREPOSITIONS.join("|");
+
+const REFERENCE = `(?:\\[([a-z_]+):(${UUID_SOURCE})\\]|\\b(${UUID_SOURCE})(?![0-9a-f]))`;
+
+const PHRASE_PATTERN = new RegExp(
+  `((?:\\b(?:${PREPOSITIONS})\\s+)?(?:\\b(?:${ARTICLES})\\s+)?\\b(?:${POINTER_NOUNS})\\s+)?${REFERENCE}`,
+  "giu",
+);
+
+const BARE_REFERENCE = new RegExp(`^${REFERENCE}$`, "i");
+
+const DROPPED = "\uE000";
 
 function bareIdentifier(segment: TextSegment): string | null {
   if (!segment.code || segment.text.startsWith("```")) return null;
   const inner = segment.text.replace(/^`+|`+$/g, "").trim();
-  return new RegExp(`^${IDENTIFIER_PATTERN.source}$`, "i").test(inner) ? inner : null;
+  return BARE_REFERENCE.test(inner) ? inner : null;
 }
 
 const LINK_TARGET_PATTERN =
   /\]\((?:\\.|[^\\)\n])*\)|(?:https?:\/\/|\/(?:v1|cockpit)\/)[^\s<>`]+|^ {0,3}\[[^\]\n]+\]:[^\n]+/gm;
 
-function nameProse(text: string, name: (id: string) => string): string {
+type Namer = (prefix: string, marked: boolean, id: string) => string;
+
+function nameProse(text: string, name: Namer): string {
+  const replace = (prose: string) =>
+    prose.replace(
+      PHRASE_PATTERN,
+      (_all, prefix: string | undefined, _kind, markerId: string | undefined, bareId: string) =>
+        name(prefix ?? "", Boolean(markerId), markerId ?? bareId),
+    );
   let result = "";
   let end = 0;
   for (const match of text.matchAll(LINK_TARGET_PATTERN)) {
     const start = match.index ?? 0;
-    result += text.slice(end, start).replace(IDENTIFIER_PATTERN, name);
+    result += replace(text.slice(end, start));
     result += match[0];
     end = start + match[0].length;
   }
-  return result + text.slice(end).replace(IDENTIFIER_PATTERN, name);
+  return result + replace(text.slice(end));
 }
 
 export function nameIdentifiers(
@@ -54,18 +82,25 @@ export function nameIdentifiers(
   resolve: (id: string) => ResolvedIdentifier | null,
   hiddenLabel: string,
 ): string {
-  const name = (id: string): string => {
+  const name: Namer = (prefix, marked, id) => {
     const known = resolve(id);
-    if (!known) return hiddenLabel;
-    const label = escapeMarkdownLinkText(known.label);
-    return known.href ? `[${label}](${known.href})` : label;
+    if (known) {
+      const label = escapeMarkdownLinkText(known.label);
+      return prefix + (known.href ? `[${label}](${known.href})` : label);
+    }
+    return prefix || marked ? DROPPED : hiddenLabel;
   };
-  return splitCodeAndProse(text)
+  const named = splitCodeAndProse(text)
     .map((segment) => {
       const bare = bareIdentifier(segment);
-      if (bare) return name(bare);
+      if (bare) {
+        const match = BARE_REFERENCE.exec(bare);
+        return name("", Boolean(match?.[2]), match?.[2] ?? match?.[3] ?? bare);
+      }
       if (segment.code) return segment.text;
       return nameProse(segment.text, name);
     })
     .join("");
+  if (!named.includes(DROPPED)) return named;
+  return named.replace(/(^|\n)\uE000[ \t]*/g, "$1").replace(/[ \t]*\uE000/g, "");
 }

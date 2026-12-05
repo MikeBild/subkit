@@ -107,4 +107,26 @@ describe("the run line above a run conversation", () => {
     expect(html).not.toContain("chat-task-run-state");
     expect(html).toContain("Jetzt: Prüfen");
   });
+
+  test("with a rail, state and progress are one rail and the facts move to its hover text", () => {
+    const html = render({
+      line: {
+        ...LINE,
+        rail: {
+          state: "running",
+          label: "Schritt 2/3 · Bericht",
+          steps: [
+            { label: "Daten holen", state: "done" },
+            { label: "Bericht", state: "active" },
+            { label: "Ergebnis ansehen", state: "pending" },
+          ],
+        },
+      },
+    });
+    expect(html).toContain('data-slot="status-rail"');
+    expect(html).toContain("Schritt 2/3 · Bericht");
+    expect(html).toContain(`title="${LINE.facts.join(" · ")}"`);
+    expect(html).not.toContain('data-slot="badge"');
+    expect(count(html, 'aria-current="step"')).toBe(1);
+  });
 });

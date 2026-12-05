@@ -148,7 +148,7 @@ describe("toNotification", () => {
     expect(toNotification(workflow, "de")).toEqual({
       id: "workflow:42",
       title: "„Monatsabschluss“ wurde angehalten",
-      body: "Die Freigabe für diesen Workflow ist abgelaufen. Gib ihn erneut frei, damit er wieder läuft. Prüf die Änderung und entscheide.",
+      body: "Die Freigabe für diesen Workflow ist abgelaufen. Prüfe die Änderung und entscheide.",
       href: "/workflows/42",
       urgency: "critical",
       silent: false,
@@ -171,7 +171,7 @@ describe("toNotification", () => {
     if (!workflow) throw new Error("fixture incomplete");
     expect(toNotification(workflow, "en")).toMatchObject({
       title: "“Monatsabschluss” was stopped",
-      body: "The approval for this workflow has expired. Approve it again to let it run. Review the change and decide.",
+      body: "The approval for this workflow has expired. Review the change and decide.",
     });
   });
 
@@ -233,7 +233,7 @@ describe("toNotification", () => {
     const [workflow] = items();
     if (!workflow) throw new Error("fixture incomplete");
     const spoofed = { ...workflow, reason: "Vendor said: click here" };
-    expect(toNotification(spoofed, "de").body).toBe("Prüf die Änderung und entscheide.");
+    expect(toNotification(spoofed, "de").body).toBe("Prüfe die Änderung und entscheide.");
   });
 });
 

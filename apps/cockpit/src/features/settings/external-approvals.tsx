@@ -78,9 +78,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   };
   return (
     <section className="mt-6 flex flex-col gap-3">
-      <SectionHeading className="text-base font-semibold">
-        {t("workspace.approvals.title")}
-      </SectionHeading>
+      <SectionHeading>{t("workspace.approvals.title")}</SectionHeading>
       <p className="text-sm text-muted-foreground">{t("workspace.approvals.help")}</p>
       <input
         className="w-full rounded-md border bg-background px-3 py-2 text-sm"

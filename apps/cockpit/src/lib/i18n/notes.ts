@@ -2,7 +2,7 @@ export const notesEn = {
   "nav.notes": "Notes",
   "notes.title": "Notes",
   "notes.intro":
-    "What SubKit has noted about you from your own messages. Only you can read these notes. No teammate and no admin can.",
+    "What SubKit remembers about you from your own chat messages – only you can read it.",
   "notes.filter.label": "Which notes",
   "notes.filter.active": "In use",
   "notes.filter.archived": "Archived",
@@ -21,8 +21,7 @@ export const notesEn = {
   "notes.sources.other": "Said in {count} conversations",
   "notes.sources.none": "Written by you",
   "notes.empty.title": "No notes yet",
-  "notes.empty.body":
-    "When you tell SubKit in a chat how you like things done, it keeps a short note here, with your own words as the source.",
+  "notes.empty.body": "Tell SubKit in a chat how you like things done.",
   "notes.empty.archived": "Nothing is archived.",
   "notes.loadFailed": "Your notes couldn’t be loaded. Try again.",
   "notes.export": "Export",
@@ -120,7 +119,7 @@ export const notesEn = {
   "notes.error.shareNotAllowed": "Your role can’t add to the team’s inbox. Ask an admin.",
   "notes.save.label": "Save new notes",
   "notes.save.help":
-    "SubKit keeps short notes about how you like things done, from your own chat messages. Only you can read them. Switch this off to stop new notes. Existing notes stay until you forget them.",
+    "Only you can read them. Switched off, no new notes are saved; existing ones stay.",
   "notes.save.failed": "The setting couldn’t be saved. Try again.",
 } as const;
 
@@ -128,7 +127,7 @@ export const notesDe: Record<keyof typeof notesEn, string> = {
   "nav.notes": "Notizen",
   "notes.title": "Notizen",
   "notes.intro":
-    "Was SubKit sich aus deinen eigenen Nachrichten über dich notiert hat. Nur du kannst diese Notizen lesen – kein Teammitglied und kein Administrator.",
+    "Was SubKit sich aus deinen Chat-Nachrichten über dich merkt – nur du kannst es lesen.",
   "notes.filter.label": "Welche Notizen",
   "notes.filter.active": "In Verwendung",
   "notes.filter.archived": "Archiviert",
@@ -147,8 +146,7 @@ export const notesDe: Record<keyof typeof notesEn, string> = {
   "notes.sources.other": "In {count} Unterhaltungen gesagt",
   "notes.sources.none": "Von dir geschrieben",
   "notes.empty.title": "Noch keine Notizen",
-  "notes.empty.body":
-    "Wenn du SubKit in einem Chat sagst, wie du etwas haben möchtest, steht hier eine kurze Notiz dazu – mit deinen eigenen Worten als Quelle.",
+  "notes.empty.body": "Sag SubKit im Chat, wie du etwas haben möchtest.",
   "notes.empty.archived": "Nichts ist archiviert.",
   "notes.loadFailed": "Deine Notizen konnten nicht geladen werden. Versuch es noch einmal.",
   "notes.export": "Exportieren",
@@ -253,6 +251,6 @@ export const notesDe: Record<keyof typeof notesEn, string> = {
     "Deine Rolle darf nichts in den Eingang des Teams legen. Frag einen Administrator.",
   "notes.save.label": "Neue Notizen speichern",
   "notes.save.help":
-    "SubKit merkt sich in kurzen Notizen, wie du etwas haben möchtest – aus deinen eigenen Chat-Nachrichten. Nur du kannst sie lesen. Schalte das aus, damit keine neuen Notizen entstehen. Vorhandene Notizen bleiben, bis du sie vergisst.",
+    "Nur du kannst sie lesen. Ausgeschaltet entstehen keine neuen, vorhandene bleiben.",
   "notes.save.failed": "Die Einstellung konnte nicht gespeichert werden. Versuch es noch einmal.",
 };

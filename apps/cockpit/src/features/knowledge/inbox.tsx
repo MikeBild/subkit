@@ -385,7 +385,7 @@ export function InboxPage() {
           </div>
         }
       />
-      <FlowStrip />
+      {query.data && views.length === 0 && <FlowStrip />}
       {query.data && views.length === 0 && (
         <OnboardingCard
           icon={Inbox}

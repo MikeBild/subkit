@@ -1,0 +1,15 @@
+export const RETIRED_STATUS_WORDS = [
+  "Wird ausgeführt",
+  "In Bearbeitung",
+  "Wartet auf Eingabe",
+  "MCP-Task",
+  "Wortlaut der Engine",
+  "Angabe oder Entscheidung nötig",
+  "Wartet auf deine Entscheidung",
+  "Wartet auf eine Freigabe",
+  "Waiting for MCP task",
+  "Wording from the engine",
+  "Awaiting your decision",
+  "Awaiting input",
+  "Input or decision needed",
+] as const;

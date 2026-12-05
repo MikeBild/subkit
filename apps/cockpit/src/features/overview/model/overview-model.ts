@@ -638,7 +638,7 @@ const COUNTED_SHORT_REASON_KEYS = {
 } as const satisfies Partial<Record<AttentionItem["reason"], PluralKey>>;
 
 const STATE_OF_REASON: Record<AttentionItem["reason"], { state: string; label: TranslationKey }> = {
-  awaiting_answer: { state: "pending", label: "overview.state.answer" },
+  awaiting_answer: { state: "pending", label: "status.awaitingInput" },
   execution_authority_required: { state: "needs_attention", label: "automation.state.repair" },
   execution_authority_expired: { state: "pending", label: "workflowStrip.state.grant" },
   execution_authority_exhausted: { state: "pending", label: "workflowStrip.state.grant" },

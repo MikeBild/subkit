@@ -9,7 +9,7 @@ const inputSchema = z
       .string()
       .min(1)
       .describe(
-        "One sentence in plain English explaining what you cannot do and why. Shown to the user verbatim.",
+        "One sentence in the person's language explaining what you cannot do and why. Shown to the person as your reply. Name things by their names (the task, workflow or conversation title), never by an ID, UUID, slug or `[conv:…]` marker.",
       ),
     missing_capability: z
       .string()
@@ -21,7 +21,7 @@ const inputSchema = z
       .string()
       .optional()
       .describe(
-        "Optional: a concrete next step that stays actionable in the conversation (a different tool, a clarifying question, or grounded configuration guidance). Plain prose, one sentence.",
+        "Optional: a concrete next step that stays actionable in the conversation (a different tool, a clarifying question, or grounded configuration guidance). Plain prose, one sentence. Use names, never IDs, UUIDs, slugs or `[conv:…]` markers.",
       ),
   })
   .openapi("CannotHelpInput");
@@ -29,13 +29,15 @@ const inputSchema = z
 export const cannotHelpTool: ConversationTool = {
   name: "cannot_help",
   description:
-    "Structured abstention. Call this when the user's request requires a tool, manifest entry, or piece of grounded context that you do not have. Ends the turn cleanly; the user sees `reason` and any `suggest_alternative`. Prefer this over inventing — every cannot_help call grows the capability-gap backlog.",
+    "Structured abstention. Call this when the user's request requires a tool, manifest entry, or piece of grounded context that you do not have. Ends the turn cleanly; the person sees `reason` and any `suggest_alternative` as your reply. Prefer this over inventing — every cannot_help call grows the capability-gap backlog.",
   inputSchema,
   category: "tenant_read",
   use_case:
     "Use whenever you would otherwise have to invent a URL, CLI flag, tool, ID, vendor config, or any other reference that you cannot ground in real tenant state or a verified manifest.",
   important_notes: [
-    "Calling this tool ends the turn — the user sees your `reason` and (if given) `suggest_alternative`. Do not also emit text claiming you have done the thing.",
+    "Calling this tool ends the turn — the person sees your `reason` and (if given) `suggest_alternative`. Do not also emit text claiming you have done the thing.",
+    "Never put IDs, UUIDs, slugs or `[conv:…]` markers into `reason` or `suggest_alternative`; name the task, workflow or conversation instead.",
+    'When the person asks again for the same thing, do not abstain again; point them to the page where they can act. A task run waiting for an approval is decided on its task page (`cockpit_path` from `get_task_run`) — use `missing_capability: "tool.task_run_approval"` once, so the chat can offer that page.',
     "`missing_capability` is read by operators as a backlog of capability gaps. Use a stable slug shape: `tool.<name>`, `vendor_recipe.<client>`, `manifest.<name>.empty`, `surface.<name>.unsupported`.",
     "Do NOT call this for errors that have a typed error code (those go through error-recovery). cannot_help is for structural absences: a tool that does not exist, a verified recipe we have not authored, a piece of context the user must supply.",
     "Keep `suggest_alternative` inside chat. Do not route the user to `subkit` commands or raw HTTP calls for actions that belong on the conversation surface.",

@@ -112,7 +112,7 @@ describe("what a waiting run waits for", () => {
     for (const reason of ["budget", "ai_access"] as const) {
       const glance = { state: "waiting", waiting_reason: reason };
       expect(waitsForPerson(glance)).toBe(false);
-      expect(status(reason).tone).toBe("info");
+      expect(status(reason).tone).toBe("warn");
       expect(de(status(reason).line)).toContain("läuft von selbst weiter");
       expect(en(status(reason).line)).toContain("continues on its own");
       expect(waitingStateKey(glance)).not.toBeNull();
@@ -187,7 +187,8 @@ describe("the run line and the detail page share their words", () => {
         "de",
         de,
       );
-      expect(line).toEqual({ state: { label: word, badge: "pending" }, facts: [] });
+      expect(line).toMatchObject({ state: { label: word, badge: "pending" }, facts: [] });
+      expect(line.rail?.state).toBe("service");
     }
     const asked = runLine(
       {
@@ -199,7 +200,8 @@ describe("the run line and the detail page share their words", () => {
       en,
     );
     expect(asked.state).toEqual({ label: "waiting for you", badge: "awaiting_input" });
-    expect(asked.facts).toEqual(["Now: Zusammenfassung bestätigen"]);
+    expect(asked.facts).toEqual([]);
+    expect(asked.rail?.state).toBe("you");
   });
 
   test("a continuation is recognized by its origin field only, never by its text", () => {

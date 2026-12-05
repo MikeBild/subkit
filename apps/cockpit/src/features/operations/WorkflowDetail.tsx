@@ -86,10 +86,8 @@ export function WorkflowStepsPanel({ rows, action }: { rows: StepRow[]; action?:
                 <div className="flex-1 text-sm">
                   <div className="font-medium">{row.label}</div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {t("ops.wf.reads")}:{" "}
-                    <span className="font-mono">{row.reads.join(", ") || nothing}</span> ·{" "}
-                    {t("ops.wf.writes")}:{" "}
-                    <span className="font-mono">{row.writes.join(", ") || nothing}</span>
+                    {t("ops.wf.reads")}: <span>{row.reads.join(", ") || nothing}</span> ·{" "}
+                    {t("ops.wf.writes")}: <span>{row.writes.join(", ") || nothing}</span>
                   </div>
                 </div>
               </li>

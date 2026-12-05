@@ -13,7 +13,7 @@ export function ListGroup({
 }) {
   return (
     <section className="grid gap-2" aria-labelledby={id} data-testid={id}>
-      <SectionHeading id={id} className="text-sm font-semibold text-muted-foreground">
+      <SectionHeading id={id} className="text-muted-foreground">
         {title}
       </SectionHeading>
       <Panel className="px-4 py-1">

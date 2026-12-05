@@ -7,6 +7,8 @@ import { type BadgeTone, statusTone } from "@/lib/status-tone";
 export { type BadgeTone, statusTone };
 
 const TONE_CLASS: Record<BadgeTone, string> = {
+  info: "border-accent/40 bg-accent/10 text-info-ink",
+  accent: "border-accent bg-accent text-accent-foreground",
   ok: "border-success/40 bg-success/10 text-success-ink",
   warn: "border-warning/50 bg-warning/10 text-warning-ink",
   error: "border-destructive/40 bg-destructive/10 text-destructive-ink",

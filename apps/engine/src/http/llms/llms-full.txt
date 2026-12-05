@@ -640,7 +640,7 @@ For those steps, select **Fix it in the chat**: SubKit changes exactly those ste
 ### Start the workflow
 
 1. On the workflow page, select **Start**.
-2. Fill in the form if the workflow asks for inputs. You only type JSON under **Enter as JSON**.
+2. Fill in the form if the workflow asks for inputs. To type all inputs at once, use **All inputs as text**.
 3. Select **Start** to confirm. The dialog says **Starts a run of the approved version.**
    Without an approval, the button reads **Start a trial run**.
 
@@ -2364,7 +2364,7 @@ Each app has its own sign-in. Your sign-in in the regular Cockpit stays untouche
 4. Check the preview and select **Save changes**.
 
 Without both permissions you can only view the branding.
-The app name and the wordmark come from the workspace name. To change them, rename the workspace under **Settings** → **Workspace** → **What’s your workspace called?**.
+The app name and the wordmark come from the workspace name. To change them, rename the workspace under **Settings** → **Workspace** → **Name**.
 **Reset branding** restores the SubKit look for all members.
 
 ### Remove an installed app
@@ -4176,7 +4176,7 @@ A model without tool support can answer chat messages and summarize text in the 
 2. Enter the server address with `https://` and select **Move now**. SubKit exports the workspace for the server and stops it on this Mac.
 3. Sign in to the server. The workspace now runs there.
 
-This Mac stays connected as a device with its allowed folders. You renew the approvals of your workflows on the server. The local data stays on the Mac until you remove it. **Export bundle** saves the bundle without moving, for example to import it yourself.
+This Mac stays connected as a device with its allowed folders. You renew the approvals of your workflows on the server. The local data stays on the Mac until you remove it. **Export workspace** saves the workspace as a file without moving, for example to import it yourself.
 
 ### Devices and signing out
 
@@ -4260,8 +4260,8 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “An allowed folder was replaced. Allow it again.” | The folder was deleted and created again. Remove it under **Local capabilities**, choose it again and renew the approvals that name it. |
 | “This device is missing a system permission.” | Open **Check permissions** under **Local capabilities** and grant the missing permission. |
 | A step is **Refused** | The folder, website or app is not allowed, or it is off limits. Allow it under **Local capabilities**, or ask SubKit for something else. |
-| “Model can’t call tools” | Choose a model that calls tools or a provider key under **Settings** › **AI & models**. |
-| “Port is busy” | Select **Use another port**. |
+| “Model can’t carry out actions” | Choose another model or a provider key under **Settings** › **AI & models**. |
+| “Another app got in the way” | Quit the other app and select **Start again**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
 | No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. |
@@ -4531,7 +4531,7 @@ The preview stays in your browser until you save. Reset restores the SubKit look
 
 ### One workspace, one name
 
-A workspace has exactly one name. With branding, the Cockpit wordmark and the browser title show the workspace name, as does the installed app; branding does not set a second name. To change it, rename the workspace: under Settings → Workspace, answer “What’s your workspace called?” and save. Through HTTP, send `PATCH /v1/identity/workspace` with `{"display_name": "<new name>"}`. Renaming needs the workspace owner or `identity:write`.
+A workspace has exactly one name. With branding, the Cockpit wordmark and the browser title show the workspace name, as does the installed app; branding does not set a second name. To change it, rename the workspace: under Settings → Workspace, change the “Name” and save. Through HTTP, send `PATCH /v1/identity/workspace` with `{"display_name": "<new name>"}`. Renaming needs the workspace owner or `identity:write`.
 
 The branding field `display_name` is deprecated. HTTP, CLI and MCP still accept it for compatibility and return it, but the Cockpit does not show it.
 
@@ -5157,7 +5157,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.8.0`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.9.1`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5174,7 +5174,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.8.0-beta.1` counts as older than `14.8.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.9.1-beta.1` counts as older than `14.9.1`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5563,7 +5563,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.8.0`, also with a pre-release tag such as `14.8.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.9.1`, also with a pre-release tag such as `14.9.1-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5644,7 +5644,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.8.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.9.1` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.

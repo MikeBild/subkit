@@ -21,6 +21,7 @@ import { APPROVAL_TTL_MS, openApprovalCoversRequest } from "../tools/approval.ts
 import { type CONVERSATION_ABANDONED, canOpenElicitation } from "./core/conversation-status.ts";
 import { type ElicitationStatus, elicitationSources } from "./core/elicitation-status.ts";
 import { type DecidedBy, decidedByAuditActor } from "./decided-by.ts";
+import { elicitationDecidedAction, elicitationRequestedAction } from "./elicitation-log.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
 import { applyPlaybookDecision } from "./playbook.ts";
 import { humanConfirmationContextFingerprint } from "./playbook-evidence.ts";
@@ -693,9 +694,7 @@ function selectedChoiceLabel(input: unknown, output: unknown): string | null {
 
 function requestAuditAction(tool_name: string, input: unknown): AuditActionValue {
   if (isWorkflowInputForm(tool_name, input)) return AuditAction.CONVERSATION_UPDATED;
-  return tool_name === "ask_user_confirm"
-    ? AuditAction.APPROVAL_REQUESTED
-    : AuditAction.ELICITATION_REQUESTED;
+  return elicitationRequestedAction(tool_name);
 }
 
 function resolveAuditAction(
@@ -704,15 +703,9 @@ function resolveAuditAction(
   input: unknown,
   output: unknown,
 ): AuditActionValue {
-  if (status === "timeout") return AuditAction.ELICITATION_EXPIRED;
-  if (isWorkflowInputForm(tool_name, input)) return AuditAction.CONVERSATION_UPDATED;
-  if (tool_name === "ask_user_confirm")
-    return status === "resolved" && interpretConfirmDecision(output) !== "declined"
-      ? AuditAction.APPROVAL_APPROVED
-      : AuditAction.APPROVAL_REJECTED;
-  return status === "resolved"
-    ? AuditAction.ELICITATION_ANSWERED
-    : AuditAction.ELICITATION_CANCELLED;
+  if (status !== "timeout" && isWorkflowInputForm(tool_name, input))
+    return AuditAction.CONVERSATION_UPDATED;
+  return elicitationDecidedAction(status, tool_name, output);
 }
 
 async function resolveElicitationWithin(

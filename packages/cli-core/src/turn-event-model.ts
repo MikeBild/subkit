@@ -84,8 +84,9 @@ export type TurnEvent =
   | { type: "completed"; status: string; usage?: TurnUsage }
   | {
       type: "activity";
-      phase: "tool" | "composing" | "idle";
+      phase: "preparing" | "tool" | "composing" | "idle";
       label: string;
+      stage?: "context" | "skills" | "model";
       retry?: { attempt: number; of: number };
       tool_name?: string;
       call_id?: string;
@@ -164,7 +165,7 @@ export interface ToolLogEntry {
 }
 
 export interface ActivityState {
-  phase: "tool" | "composing" | "idle";
+  phase: "preparing" | "tool" | "composing" | "idle";
   label: string;
   tool_name?: string;
   call_id?: string;

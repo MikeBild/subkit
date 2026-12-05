@@ -1,8 +1,12 @@
+import {
+  GERMAN_PRODUCT_VOCABULARY,
+  TITLE_IMPERATIVE_VERBS,
+} from "@shared/i18n/conversation-prompts.ts";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Db, Executor } from "../db/client.ts";
 import { conversationMessages, conversations } from "../db/schema/index.ts";
 import { withTenantWork } from "../execution/tenant-work.ts";
-import { assertTenantActive, lockActiveTenant } from "../identity/index.ts";
+import { assertTenantActive, languageFor, lockActiveTenant } from "../identity/index.ts";
 import { runSummarizeFlow } from "../llm/flows/summarize.ts";
 import { resolveModelRoute } from "../llm/runtime/invoke.ts";
 import { logger } from "../logging/index.ts";
@@ -75,11 +79,26 @@ export function titleFromSummary(raw: string): string | null {
 
 const UNFINISHED_ENDING = /(?:[:,;…–—-]|\.\.\.)$/;
 
-export function buildTitlePrompt(requests: readonly string[]): string {
+export type TitleLocale = "de" | "en";
+
+const TITLE_LANGUAGE: Record<TitleLocale, { line: string; verbs: string }> = {
+  de: {
+    line: `Write a 4-6 word title for this conversation in German (Deutsch), even when the requests are written in English. ${GERMAN_PRODUCT_VOCABULARY}`,
+    verbs: TITLE_IMPERATIVE_VERBS.de,
+  },
+  en: {
+    line: "Write a 4-6 word title for this conversation in English, even when the requests are written in another language.",
+    verbs: TITLE_IMPERATIVE_VERBS.en,
+  },
+};
+
+export function buildTitlePrompt(requests: readonly string[], locale?: TitleLocale): string {
+  const language = locale ? TITLE_LANGUAGE[locale] : null;
   return [
-    "Write a 4-6 word title for this conversation, in the language the person writes in.",
+    language?.line ??
+      "Write a 4-6 word title for this conversation, in the language the person writes in.",
     "Name what the person asked for, taken only from their requests below.",
-    "Use an imperative verb (Build, Run, Check, Repair, Explain, ...) and name the concrete object.",
+    `Use an imperative verb (${language?.verbs ?? "Build, Run, Check, Repair, Explain, ..."}) and name the concrete object.`,
     "No quotes, no period, no colon, no meta-commentary. Reply with the title only.",
     "",
     "Requests:",
@@ -160,11 +179,12 @@ export async function refreshConversationTitle(
   tenant_id: string,
   conversation_id: string,
   exec: Db,
+  locale?: TitleLocale,
 ): Promise<string | null> {
   try {
     return await withTenantWork(tenant_id, async () => {
       await assertTenantActive(tenant_id, exec);
-      return refreshConversationTitleInner(tenant_id, conversation_id, exec);
+      return refreshConversationTitleInner(tenant_id, conversation_id, exec, locale);
     });
   } catch (err) {
     logger.warn({
@@ -226,13 +246,18 @@ async function refreshConversationTitleInner(
   tenant_id: string,
   conversation_id: string,
   exec: Db,
+  locale: TitleLocale | undefined,
 ): Promise<string | null> {
   const route = await resolveModelRoute(tenant_id, exec, "summarize");
   if (route.provider === "mock") return null;
   const requests = await readConversationTitleRequests(exec, tenant_id, conversation_id);
   const [firstRequest] = requests;
   if (firstRequest === undefined) return null;
-  const result = await runSummarizeFlow({ tenant_id, prompt: buildTitlePrompt(requests) }, exec);
+  const language = await languageFor(tenant_id, exec, locale);
+  const result = await runSummarizeFlow(
+    { tenant_id, prompt: buildTitlePrompt(requests, language) },
+    exec,
+  );
   const title = titleFromSummary(result.summary) ?? deriveConversationTitle(firstRequest);
   if (!title) return null;
   return await exec.transaction(async (tx) => {

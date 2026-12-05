@@ -5,7 +5,7 @@ const dot: Record<Tone, string> = {
   success: "bg-success",
   warning: "bg-warning",
   danger: "bg-destructive",
-  info: "bg-muted-foreground",
+  info: "bg-accent",
   neutral: "bg-muted-foreground/60",
 };
 export function StatusDot({

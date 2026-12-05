@@ -11,7 +11,7 @@ Am Ende dieses Kapitels hast du einen freigegebenen Workflow und einen ersten Ru
 Du beschreibst eine Aufgabe im Chat, speicherst den Workflow, gibst ihn frei, startest ihn und liest das Ergebnis.
 Das funktioniert in SubKit Cloud und auf einer selbst betriebenen Engine gleich.
 
-Willst du zuerst mit Beispieldaten arbeiten, führt dich der persönliche Einstieg bis zum ersten Testlauf. [SubKit auf dich einstellen](setup.md#subkit-auf-dich-einstellen)
+Willst du zuerst mit Beispieldaten arbeiten, führt dich der persönliche Einstieg bis zum ersten Probe-Run. [SubKit auf dich einstellen](setup.md#subkit-auf-dich-einstellen)
 
 ### Was du brauchst
 
@@ -117,7 +117,7 @@ Wähle bei solchen Schritten **Im Chat beheben**: SubKit baut genau diese Schrit
 ### Den Workflow starten
 
 1. Wähle auf der Workflow-Seite **Starten**.
-2. Fülle das Formular aus, wenn der Workflow Eingaben verlangt. JSON gibst du nur unter **Als JSON eingeben** ein.
+2. Fülle das Formular aus, wenn der Workflow Eingaben verlangt. Alle Eingaben auf einmal tippst du unter **Alle Eingaben als Text** ein.
 3. Wähle **Starten**, um zu bestätigen. Der Dialog sagt **Startet einen Run mit der freigegebenen Version.**
    Ohne Freigabe heißt der Button **Probe-Run starten**.
 

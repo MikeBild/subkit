@@ -58,7 +58,7 @@ export function CopyField({
   if (!labelled) return field;
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-slot="copy-field-labelled">
-      <span className="text-[13px] font-medium" data-slot="copy-field-label">
+      <span className="text-sm font-medium" data-slot="copy-field-label">
         {label}
       </span>
       {field}

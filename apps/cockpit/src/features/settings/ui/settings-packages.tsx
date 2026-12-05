@@ -42,7 +42,7 @@ export function PackagesSettings() {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
-          <SectionHeading className="flex items-center gap-2 text-base font-semibold">
+          <SectionHeading className="flex items-center gap-2">
             <Package aria-hidden="true" className="size-4" />
             {t("settings.packages.title")}
           </SectionHeading>

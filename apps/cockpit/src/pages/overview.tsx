@@ -309,11 +309,15 @@ function NeedsYou({
         const row = attentionRow(item, t, day);
         const href = subjectHref(item);
         const since = sinceLabel(item.since, now, t);
+        const state = t(row.badge.label);
+        const subline = [row.reason === state ? null : row.reason, since]
+          .filter(Boolean)
+          .join(" · ");
         return (
           <NeedRow
             key={item.id}
             reason={attentionReason(item)}
-            state={t(row.badge.label)}
+            state={state}
             testId={`attention-item-${index}`}
             title={
               <>
@@ -342,15 +346,7 @@ function NeedsYou({
             }
             hint={
               <>
-                <span data-testid={`attention-item-${index}-text`}>
-                  {row.reason}
-                  {row.machine ? (
-                    <code className="ml-1 font-mono text-xs" data-machine-value="true">
-                      {row.machine}
-                    </code>
-                  ) : null}
-                  {since ? ` · ${since}` : null}
-                </span>
+                <span data-testid={`attention-item-${index}-text`}>{subline}</span>
                 {item.waiting_on?.name ? (
                   <WaitingOnLine
                     name={item.waiting_on.name}

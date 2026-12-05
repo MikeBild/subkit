@@ -300,7 +300,7 @@ apps/engine/src/mcp/capabilities/prompts.ts                                     
 apps/engine/src/mcp/capabilities/resources.ts                                   1
 apps/engine/src/mcp/capabilities/run-workflow-async-ack.ts                      1
 apps/engine/src/mcp/capabilities/tools-helpers.ts                               1
-apps/engine/src/mcp/capabilities/tools.ts                                       2
+apps/engine/src/mcp/capabilities/tools.ts                                       1
 apps/engine/src/mcp/client/oauth-provider.ts                                    1
 apps/engine/src/mcp/client/registry.ts                                          1
 apps/engine/src/mcp/client/schema-drift.ts                                      1

@@ -24,6 +24,10 @@ const en = (key: TranslationKey, values?: Record<string, string | number>) =>
 
 const TASK = "018f4b4a-6d33-7b3a-9c2d-aaaaaaaaaaaa";
 const RUN = "018f4b4a-6d33-7b3a-9c2d-bbbbbbbbbbbb";
+const capitalizedDe = (key: TranslationKey) => {
+  const word = de(key);
+  return word.charAt(0).toUpperCase() + word.slice(1);
+};
 const GOAL = "Offene Rechnungen nachfassen, bis sie bezahlt sind.";
 const STATES = ["running", "waiting", "sleeping", "result_ready", "completed", "aborted", "failed"];
 
@@ -102,7 +106,7 @@ describe("the state of a run", () => {
         expect(CATALOGS[locale][key as TranslationKey].trim()).not.toBe("");
     }
     expect(de("chat.taskRun.state.waiting")).toBe("wartet auf dich");
-    expect(en("chat.taskRun.state.result_ready")).toBe("result ready");
+    expect(en("chat.taskRun.state.result_ready")).toBe("waiting for you");
     expect(runStateKey("future")).toBeNull();
     expect(runStateKey("constructor")).toBeNull();
   });
@@ -111,8 +115,8 @@ describe("the state of a run", () => {
     expect(STATES.map(runBadgeState)).toEqual([
       "running",
       "awaiting_input",
-      "pending",
-      "pending",
+      "sleeping",
+      "result_ready",
       "completed",
       "aborted",
       "failed",
@@ -310,9 +314,10 @@ describe("the line above the conversation", () => {
         "de",
         de,
       ),
-    ).toEqual({
-      state: { label: "schläft", badge: "pending" },
+    ).toMatchObject({
+      state: { label: de("chat.taskRun.state.sleeping"), badge: "sleeping" },
       facts: ["Jetzt: Erinnerungen vorbereiten", "Nächste Prüfung 14:30"],
+      rail: { state: "service", label: capitalizedDe("chat.taskRun.state.sleeping") },
     });
     expect(
       runLine(
@@ -325,10 +330,36 @@ describe("the line above the conversation", () => {
         "en",
         en,
       ),
-    ).toEqual({
+    ).toMatchObject({
       state: { label: "running", badge: "running" },
       facts: ["Now: Erinnerungen vorbereiten"],
+      rail: {
+        state: "running",
+        label: "Step 1/2 · Erinnerungen vorbereiten",
+        steps: [
+          { label: "Erinnerungen vorbereiten", state: "active" },
+          { label: GOAL, state: "failed" },
+        ],
+      },
     });
+  });
+
+  test("a run waiting for you says so once: no second “Now” line for the open question", () => {
+    const waiting = runLine(
+      {
+        run: { state: "waiting", waiting_reason: "question", next_check_at: null },
+        playbook: plan("waiting_for_input", [
+          step("remind", "waiting_for_input", "Welche Woche fasst der Wochenbericht zusammen?"),
+        ]),
+        now: NOW,
+        zone: "UTC",
+      },
+      "de",
+      de,
+    );
+    expect(waiting.facts).toEqual([]);
+    expect(waiting.rail).toMatchObject({ state: "you", label: "Wartet auf dich" });
+    expect(waiting.rail?.steps.map((item) => item.state)).toEqual(["waiting"]);
   });
 
   test("an ended run shows its state alone", () => {
@@ -358,7 +389,7 @@ describe("the line above the conversation", () => {
         "de",
         de,
       ),
-    ).toEqual({ state: null, facts: [] });
+    ).toMatchObject({ state: null, facts: [] });
   });
 
   test("the next check is a time today and a date with time on another day", () => {

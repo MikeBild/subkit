@@ -122,9 +122,7 @@ export const decisionsEn = {
   "decisions.reviewSkill": "Review",
   "decisions.note": "Note",
   "decisions.notePlaceholder": "Why is this rejected?",
-  "decisions.noteScope": "The note is recorded with the rejection.",
-  "decisions.noteScopeFinal":
-    "The note is recorded with the rejection. SubKit will not propose this skill again.",
+  "decisions.noteScopeFinal": "SubKit will not propose this skill again.",
   "decisions.approved": "Applied.",
   "decisions.rejected": "Rejected.",
   "decisions.decisionFailed": "The decision could not be recorded.",
@@ -309,9 +307,7 @@ export const decisionsDe: Record<keyof typeof decisionsEn, string> = {
   "decisions.reviewSkill": "Prüfen",
   "decisions.note": "Notiz",
   "decisions.notePlaceholder": "Warum wird das abgelehnt?",
-  "decisions.noteScope": "Die Notiz wird mit der Ablehnung festgehalten.",
-  "decisions.noteScopeFinal":
-    "Die Notiz wird mit der Ablehnung festgehalten. SubKit schlägt diesen Skill danach nicht noch einmal vor.",
+  "decisions.noteScopeFinal": "SubKit schlägt diesen Skill danach nicht noch einmal vor.",
   "decisions.approved": "Übernommen.",
   "decisions.rejected": "Abgelehnt.",
   "decisions.decisionFailed": "Die Entscheidung konnte nicht festgehalten werden.",

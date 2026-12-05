@@ -154,12 +154,7 @@ export function AiRoleRoutes({
       data-testid="settings-ai-role-routes"
     >
       <div>
-        <SectionHeading
-          id="ai-roles-title"
-          className="text-lg leading-6 font-semibold tracking-tight"
-        >
-          {aiRoleCopy[locale].title}
-        </SectionHeading>
+        <SectionHeading id="ai-roles-title">{aiRoleCopy[locale].title}</SectionHeading>
         <p className="mt-1 text-sm text-muted-foreground">{aiRoleCopy[locale].choose}</p>
       </div>
       {connections.data?.items.length === 0 ? (

@@ -98,7 +98,7 @@ describe("task list", () => {
     expect(markup).toContain("2 warten auf dich");
     expect(markup).toContain("2 geplant");
     expect(count(markup, 'data-testid="tasks-new"')).toBe(1);
-    expect(markup).toContain('<h1 class="sr-only">Aufgaben</h1>');
+    expect(markup).toMatch(/<h1 title="Aufgaben" class="[^"]*text-2xl[^"]*">Aufgaben<\/h1>/);
     expect(markup).not.toContain('data-slot="page-purpose"');
     expect(markup).toContain('data-testid="page-help"');
     for (const index of [0, 1, 2, 3]) expect(has(markup, `tasks-row-link-${index}`)).toBe(true);
@@ -107,7 +107,7 @@ describe("task list", () => {
       "wartet auf dich",
       "läuft",
       "schläft bis 2026-11-19T13:30:00Z",
-      "Ergebnis liegt vor",
+      "wartet auf dich",
       "von Hand",
       "täglich um 07:00",
     ])
@@ -125,7 +125,7 @@ describe("task list", () => {
 
   test("speaks English with the same structure", async () => {
     const markup = await showList(<TasksPage permissions={ALL} />, listed(rows), "en");
-    for (const words of ["Create task", "4 tasks", "2 running", "Search tasks", "result ready"])
+    for (const words of ["Create task", "4 tasks", "2 running", "Search tasks", "waiting for you"])
       expect(markup).toContain(words);
     expect(markup).not.toContain("Aufgabe");
   });
@@ -487,7 +487,7 @@ describe("task runs tab", () => {
       run({ id: "r-2", state: "failed", failure_code: "deadline_exceeded" }),
     ]);
     expect(markup).toContain("2 Runs");
-    for (const words of ["erledigt", "fehlgeschlagen", "nach Zeitplan", "von Hand"])
+    for (const words of ["fertig", "fehlgeschlagen", "nach Zeitplan", "von Hand"])
       expect(markup).toContain(words);
     expect(has(markup, "task-runs-row-0")).toBe(true);
     expect(markup).toContain("Run vom 2026-11-19T09:00:00.000Z öffnen");

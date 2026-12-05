@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "./shadcn-tailwind.css";
 @import "../../../packages/ui/src/styles/tokens.css";
+@import "../../../packages/ui/src/styles/fonts.css";
 
 @source "../node_modules/streamdown/dist/*.js";
 @source "../../../packages/ui/src";
@@ -105,19 +106,6 @@
 /* Tailwind utilities over the values above. `--color-surface` has no shadcn
    counterpart and is SubKit's own, so it is mapped here alongside them. */
 @theme inline {
-  /* The Cockpit's type stack (CUI-TYPE-1). `--font-mono` serves an operations console that
-     renders identifiers, hashes, capability refs and external_refs that a
-     proportional face makes harder to compare. Deliberately outside the
-     sentinels. */
-  --font-sans:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  /* Registry components reference `font-heading`. This console does not set a
-     display face — a card title here is a label on an operational fact, not a
-     headline — so it resolves to the body stack and the components work
-     unmodified. Declared rather than patched out of each component, because the
-     next component pasted from the registry would need patching too. */
-  --font-heading: var(--font-sans);
   /* cockpit-ui:begin theme-map */
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -153,29 +141,20 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: 8px;
+  --radius-md: 8px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-xl: var(--radius);
+  --radius-2xl: 16px;
   /* cockpit-ui:end theme-map */
 }
 
 @theme inline {
-  --radius-sm: 8px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
-  --text-lg: 1.25rem;
-  --text-lg--line-height: 1.75rem;
   --text-3xl: 2rem;
   --text-3xl--line-height: 2.5rem;
 }
 
 :root {
-  --sk-radius-control: 8px;
-  --sk-radius-panel: 12px;
-  --sk-radius-dialog: 16px;
   --sk-panel-border: color-mix(in oklab, var(--border) 70%, transparent);
   --sk-rail-width: 3.5rem;
   --sk-side-panel-min: 320px;

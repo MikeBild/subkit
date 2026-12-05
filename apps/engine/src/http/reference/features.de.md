@@ -57,7 +57,7 @@ Jede Zeile sagt, was du bekommst, und verlinkt das Kapitel, das sie erklärt.
 | Ziel als Aufgabe | Du übergibst ein Ziel mit Grenzen; SubKit plant den Weg, arbeitet ihn ab und fragt, wenn es dich braucht. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 | Dauererlaubnis | Eine Aufgabe startet nur mit einer Dauererlaubnis von selbst; sie endet, wenn sich die Aufgabe ändert. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 | Verfolgen und eingreifen | Du verfolgst einen Run, beantwortest seine Fragen und bestätigst oder verwirfst sein schriftliches Ergebnis. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
-| Aus der Aufgabe ein Workflow | Mach aus einem bewährten Aufgabenlauf einen Workflow. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
+| Aus der Aufgabe ein Workflow | Mach aus einem bewährten Aufgaben-Run einen Workflow. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 | Admins greifen ein | Admins verwalten jede Aufgabe und geben zurückgehaltene Schreibzugriffe eines Runs frei oder lehnen sie ab. | Admin | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 
 ### Zeitpläne, Webhooks und Ereignisse

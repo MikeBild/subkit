@@ -99,7 +99,7 @@ export const vaultEntriesEn = {
   "vault.use.outcome.refused": "refused",
   "vault.payments.title": "Payments",
   "vault.payments.intro":
-    "A browser task waits here when it wants to pay with one of your cards. Nothing is paid until you approve with the CVV.",
+    "A browser task waits here when it wants to pay with your card – nothing is paid until you confirm with the CVV.",
   "vault.payments.empty": "No payment is waiting for your approval.",
   "vault.payments.loadFailed": "Waiting payments couldn’t be loaded. Try again.",
   "vault.payment.open": "Review",
@@ -274,7 +274,7 @@ export const vaultEntriesDe: Record<keyof typeof vaultEntriesEn, string> = {
   "vault.use.outcome.refused": "verweigert",
   "vault.payments.title": "Zahlungen",
   "vault.payments.intro":
-    "Hier wartet eine Browser-Aufgabe, wenn sie mit einer deiner Karten bezahlen will. Bezahlt wird erst, wenn du mit der CVV freigibst.",
+    "Hier wartet eine Browser-Aufgabe, die mit deiner Karte bezahlen will – bezahlt wird erst, wenn du mit der CVV bestätigst.",
   "vault.payments.empty": "Keine Zahlung wartet auf deine Freigabe.",
   "vault.payments.loadFailed":
     "Wartende Zahlungen konnten nicht geladen werden. Versuch es noch einmal.",

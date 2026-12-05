@@ -80,7 +80,7 @@ describe("Settings › Notifications", () => {
     } as Setup;
     const html = notifications(quiet, true, false);
     expect(html).toContain(">Benachrichtigungen<");
-    expect(html).toContain("Systembenachrichtigungen für Runs, Freigaben und Connector-Probleme.");
+    expect(html).toContain('data-testid="settings-notification-device-help"');
     expect(html).toContain('data-testid="paused-row"');
     expect(html).toContain('data-testid="settings-notification-from"');
     expect(html).toContain('data-testid="settings-notification-daily"');

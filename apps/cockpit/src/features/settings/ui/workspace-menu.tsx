@@ -143,7 +143,7 @@ export function WorkspaceMenu({
                     <span className="flex items-center gap-1.5 truncate text-sm">
                       {item.display_name}
                       {item.is_owner ? (
-                        <span className="rounded-sm bg-muted px-1 text-[10px] font-medium text-muted-foreground">
+                        <span className="rounded-sm bg-muted px-1 text-xs font-medium text-muted-foreground">
                           {t("workspace.own")}
                         </span>
                       ) : null}

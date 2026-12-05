@@ -5,33 +5,11 @@
  */
 @import "tailwindcss" source(none);
 @import "../../../../packages/ui/src/styles/tokens.css";
+@import "../../../../packages/ui/src/styles/fonts.css";
 @source "./";
 @source "../../../../packages/ui/src";
 
 @custom-variant dark (&:is(.dark *));
-
-@font-face {
-  font-family: Inter;
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url("fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
-    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: Inter;
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url("fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
-}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -66,9 +44,6 @@
   --color-ring: var(--ring);
   --color-warning: var(--warning);
   --color-success: var(--success);
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-heading: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 
 /* The palette of packages/ui/contract/cockpit-ui.css, kept equal by the token-sync test. */
@@ -159,17 +134,7 @@
   font-size: 1rem;
   line-height: 1.5rem;
 }
-/* Settings keep the Cockpit's 14 px rows, so the panels fit the small window. */
-.onboarding-column p:not(.text-xs):not(.settings-view *),
-.onboarding-column .text-sm:not(.settings-view *) {
-  font-size: 1rem;
-  line-height: 1.5rem;
-}
-.onboarding-column div[role="alert"] p:not(.text-xs),
-.onboarding-column div[role="status"] p:not(.text-xs) {
-  font-size: 14px;
-  line-height: 20px;
-}
+/* No size overrides here: `text-sm` is 14px in this window as in the Cockpit (Calm UI R2). */
 .onboarding-column label {
   display: block;
 }

@@ -59,29 +59,29 @@ const draft = (change: Partial<ScheduleDraft>): ScheduleDraft => ({
 });
 
 describe("run state words", () => {
-  test("every persisted run state has its own word in German and English", () => {
+  test("every persisted run state has a vocabulary word in German and English", () => {
     const german = TASK_RUN_STATES.map((state) => translate("de", stateKey(state)));
     const english = TASK_RUN_STATES.map((state) => translate("en", stateKey(state)));
     expect(german).toEqual([
       "läuft",
       "wartet auf dich",
       "schläft",
-      "Ergebnis liegt vor",
-      "erledigt",
-      "abgebrochen",
+      "wartet auf dich",
+      "fertig",
+      "gestoppt",
       "fehlgeschlagen",
     ]);
     expect(english).toEqual([
       "running",
       "waiting for you",
       "sleeping",
-      "result ready",
+      "waiting for you",
       "done",
-      "aborted",
+      "stopped",
       "failed",
     ]);
-    expect(new Set(german).size).toBe(german.length);
-    expect(new Set(english).size).toBe(english.length);
+    expect(new Set(german).size).toBe(german.length - 1);
+    expect(new Set(english).size).toBe(english.length - 1);
   });
 
   test("a sleeping run names the time it wakes up", () => {
@@ -124,9 +124,12 @@ describe("run state words", () => {
   test("tones never rely on a state the badge does not know", () => {
     expect(stateTone("failed")).toBe("error");
     expect(stateTone("completed")).toBe("ok");
-    expect(stateTone("waiting")).toBe("warn");
-    expect(stateTone("result_ready")).toBe("info");
-    expect(stateTone("sleeping")).toBe("neutral");
+    expect(stateTone("waiting")).toBe("accent");
+    expect(stateTone("result_ready")).toBe("accent");
+    expect(stateTone("sleeping")).toBe("warn");
+    expect(stateTone("aborted")).toBe("neutral");
+    expect(stateTone("paused")).toBe("neutral");
+    expect(badgeState("accent")).toBe("awaiting_input");
     expect(badgeState("info")).toBe("running");
     expect(badgeState("error")).toBe("error");
   });
