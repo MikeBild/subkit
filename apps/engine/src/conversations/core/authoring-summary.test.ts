@@ -381,7 +381,11 @@ describe("authoring summary core boundary", () => {
 });
 
 it("bug #1058: MCP OAuth has no HTTP OAuth or credential blocker before saving", () => {
-  const state = freshen(createEmptyState(), "connector_inspected", "connector_validated");
+  const state = freshen(
+    createEmptyState("connector"),
+    "connector_inspected",
+    "connector_validated",
+  );
   const connector = {
     ...oauth2DraftValidated(),
     driver: "mcp" as const,
