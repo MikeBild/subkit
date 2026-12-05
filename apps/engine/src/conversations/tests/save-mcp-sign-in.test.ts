@@ -181,7 +181,6 @@ describe("saveConnectorAtomic — MCP connector that signs in interactively", ()
 });
 
 test("bug #1058: routed MCP OAuth authoring saves and returns a sign-in link in one save turn", async () => {
-  // Request: connect the MCP server at https://example.test/mcp (OAuth).
   const connector = { ...mcpOAuthConnector("mcp-chat"), base_url: "https://example.test/mcp" };
   const { tool } = await seed(signInDraft(connector));
   const next = buildAuthNextPhase(connector.auth_type, connector);
