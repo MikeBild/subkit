@@ -1,3 +1,5 @@
+import { JOINING_WORDS } from "@/lib/i18n/joining-words";
+
 export const UNCATEGORIZED = "other";
 
 const UPPER_CASE = new Set([
@@ -19,32 +21,6 @@ const UPPER_CASE = new Set([
   "ui",
   "url",
   "ux",
-]);
-
-const JOINING_WORDS = new Set([
-  "a",
-  "an",
-  "and",
-  "auf",
-  "der",
-  "die",
-  "das",
-  "for",
-  "für",
-  "im",
-  "in",
-  "mit",
-  "of",
-  "oder",
-  "or",
-  "the",
-  "to",
-  "und",
-  "von",
-  "with",
-  "zu",
-  "zum",
-  "zur",
 ]);
 
 const PROPER_NAMES: Readonly<Record<string, string>> = { subkit: "SubKit" };
