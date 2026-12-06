@@ -61,7 +61,11 @@ function Status({ entry }: { entry: CollectionEntry }) {
 }
 
 function Title({ entry }: { entry: CollectionEntry }) {
-  const text = <span className="line-clamp-2 break-words">{entry.title}</span>;
+  const text = (
+    <span className="line-clamp-2 break-words" title={entry.title}>
+      {entry.title}
+    </span>
+  );
   if (!entry.onOpen) return <span className="min-w-0 text-sm font-semibold">{text}</span>;
   return (
     <button
@@ -248,8 +252,12 @@ export function Collection<T>({
             {view.sub ? (
               <span className="truncate text-xs text-muted-foreground">{view.sub}</span>
             ) : null}
+            {view.state ? (
+              <span className="mt-2 flex">
+                <Pill tone={view.state.tone}>{view.state.label}</Pill>
+              </span>
+            ) : null}
           </span>
-          {view.state ? <Pill tone={view.state.tone}>{view.state.label}</Pill> : null}
         </div>
         <Status entry={view} />
         {view.lead || view.chain ? <Lead entry={view} /> : null}
