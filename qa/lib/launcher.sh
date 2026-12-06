@@ -91,6 +91,7 @@ qa_launcher_start_engine() {
   qa_database_up "$QA_LAUNCHER_PROJECT" "$QA_RESULTS" "${QA_LAUNCHER_COMPOSE[@]}"
   local mode="${QA_DEPLOYMENT_MODE:-local_workspace}" storage=filesystem
   # In small factory jobs the signed Engine can fall back to text search without loading WASM embeddings.
+  # A journey must opt in explicitly; never inherit an ambient SUBKIT_ALLOW_MOCK.
   local -a mock=()
   if [[ ${1:-} == --allow-mock ]]; then
     mock=(SUBKIT_ALLOW_MOCK=1)

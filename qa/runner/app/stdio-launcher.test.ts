@@ -7,8 +7,8 @@ import { join } from "node:path";
 for (const mode of ["journey", "shared", "shared-ambient"] as const) {
   test(`bug #1051: ${mode} forwards only an explicit journey mock opt-in`, async () => {
     const dir = await mkdtemp(join(tmpdir(), "stdio-launcher-"));
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
     const binary =
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
       '#!/bin/sh\nprintf "%s %s %s\\n" "$SUBKIT_DEPLOYMENT_MODE" "$NODE_ENV" "${SUBKIT_ALLOW_MOCK-unset}"\n';
     try {
       await mkdir(join(dir, "results"));
