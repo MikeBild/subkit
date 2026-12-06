@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "42755ad47b4938c10f0dc26f1b4122bbdc2c8cac",
+  "source": "af398d1ae466f04c5a0730b194dc2e47810d5c4d",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2639,13 +2639,22 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Suggestions and conversation titles follow your language and never show internal IDs.",
         "SubKit Desktop explains startup problems in plain words and copies the details only when you ask for them."
       ]
+    },
+    {
+      "version": "v14.9.1",
+      "notes": [
+        "rows under Needs you say their state once (#1052)"
+      ],
+      "highlights": [
+        "Items that need you on the Overview show their state once: the badge says what state it is, and the line below says why or what to do next.",
+        "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
+        "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "rows under Needs you say their state once (#1052)"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -2893,6 +2902,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Items that need you on the Overview show their state once: the badge says what state it is, and the line below says why or what to do next.",
       "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
       "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
+    ],
+    "14.9.2": [
+      "Reading from a connected service, such as a search, now runs without asking you first. Changes still wait for your approval.",
+      "In the chat you can add a service that signs in through its own login page: the assistant saves it and gives you the sign-in link right away.",
+      "While setting up a connector or workflow, the assistant does the preparatory steps in one go and only stops before changes that need your approval.",
+      "When the assistant says a tool is not available in the current step, it no longer argues with itself about it.",
+      "The same missing capability, reported again in other words, now counts towards one entry instead of creating new ones.",
+      "German replies, suggestions and titles use one word for runs everywhere.",
+      "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
     ]
   }
 };
