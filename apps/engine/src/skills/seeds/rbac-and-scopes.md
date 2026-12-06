@@ -1,7 +1,7 @@
 ---
 slug: rbac-and-scopes
 scope: global
-title: RBAC And Scopes
+title: RBAC and scopes
 description: How subkit authorizes workflow authoring, connector changes, and run invocation across subjects.
 activates_when: [{"kind":"tool","tool":"test_rbac_expression"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 3
 ---
 
-# RBAC And Scopes
+# RBAC and scopes
 
 subkit's authorization model is permission-based: every API call, tool
 invocation, and workflow run is checked against the subject's permissions

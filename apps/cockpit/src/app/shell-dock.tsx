@@ -30,7 +30,11 @@ export function ShellDock({
       <ChatDock
         context={context}
         onClearContext={() => setWithContext(false)}
-        placeholder={name ? t("dock.placeholderPage", { name }) : t("dock.placeholder")}
+        placeholder={t("dock.placeholder")}
+        shortPlaceholder={t("dock.placeholderShort")}
+        subject={
+          name ? { name, text: (shown) => t("dock.placeholderPage", { name: shown }) } : undefined
+        }
         onSubmit={(text) =>
           router.history.push(absolute(dockHref({ text, subject, withContext: Boolean(context) })))
         }

@@ -1,7 +1,7 @@
 ---
 slug: http-connectors
 scope: global
-title: HTTP Connectors
+title: HTTP connectors
 description: Driver specifics for the HTTP connector — methods, auth, pagination, retries.
 activates_when: [{"kind":"tool","tool":"probe_connector"},{"kind":"tool_arg","tool":"edit_workflow_patch","path":"patches[*].value.kind","equals":"request"},{"kind":"connector_driver","driver":"http"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [driver:http]
 version: 5
 ---
 
-# HTTP Connectors
+# HTTP connectors
 
 The `http` driver is the most commonly used connector in subkit. It speaks
 REST/JSON over HTTPS, handles auth, retries, and pagination, and returns the

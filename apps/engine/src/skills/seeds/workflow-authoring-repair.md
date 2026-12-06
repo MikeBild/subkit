@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-repair
 scope: global
-title: Repairing And Editing Saved Workflows
+title: Repairing and editing saved workflows
 description: Repairing a failed or saved workflow in chat: diagnose and recommit, metadata-only edits, `step_patches` by step ID, recorded-evidence gates for transforms, workflow-level guards, flow pitfalls and provider tool palettes.
 activates_when: [{"kind":"tool","tool":"edit_workflow_patch"},{"kind":"tool","tool":"dry_run_transform"},{"kind":"tool","tool":"update_workflow"},{"kind":"tool","tool":"diagnose_latest_execution"},{"kind":"tool","tool":"propose_schema_migration"},{"kind":"tool","tool":"inspect_workflow_draft"},{"kind":"tool","tool":"suggest_jsonata_paths"},{"kind":"tool","tool":"validate_draft"},{"kind":"diagnosis","codes":["llm_tool_schema_invalid"]},{"kind":"intent_keyword","word":"repair"},{"kind":"intent_keyword","word":"reparier"},{"kind":"intent_keyword","word":"fix the workflow"},{"kind":"intent_keyword","word":"fehlgeschlagen"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 1
 ---
 
-# Repairing And Editing Saved Workflows
+# Repairing and editing saved workflows
 
 ## Repair-in-chat: failed run → diagnose → recommit
 

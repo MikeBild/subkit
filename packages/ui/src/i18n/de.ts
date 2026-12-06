@@ -403,6 +403,8 @@ export const de = {
     context: "Kontext",
     removeContext: "Kontext entfernen",
     placeholder: (context: string) => `„${context}“ ändern oder fragen …`,
+    placeholderShort: "Ändern oder fragen …",
+    placeholderTiny: "Fragen …",
   },
   report: { label: "Problem melden" },
   details: { title: "Details", close: "Details schließen", open: "Details öffnen" },
