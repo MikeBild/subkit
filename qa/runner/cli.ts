@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { withoutDockerEnv } from "./adapters/environment.ts";
 import { githubClient } from "./adapters/github.ts";
 import { sofakitClient } from "./adapters/sofakit.ts";
 import { buildMainSubject, installSubject, resolveReleaseSubject } from "./adapters/subject.ts";
@@ -196,7 +197,10 @@ async function commandRun(args: string[]) {
   const subject = values.subject
     ? await readSubject(subjectDir)
     : await prepareSubject(values.target ?? "main", subjectDir, platform);
-  const subjectEnv = await installSubject(ROOT, subject, join(subjectDir, "subject.json"));
+  const subjectEnv = await withoutDockerEnv(
+    ROOT,
+    await installSubject(ROOT, subject, join(subjectDir, "subject.json")),
+  );
   const only = listOf(values.only);
   const suites =
     listOf(values.suites) ??
