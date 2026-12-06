@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ConversationDetail } from "@/api/client";
+import { translate } from "@/lib/i18n";
 import {
   type ChatForm,
   chatForm,
@@ -68,9 +69,20 @@ test("a field without a label is its name, marked as one — never invented pros
     text: "Periodenende",
     machine: false,
   });
+  const de = (word: "recipient" | "email") => translate("de", `chat.form.word.${word}`);
+  const words = { recipient: de("recipient"), email: de("email") };
   expect(
-    formFieldLabel({ name: "report_recipient_email", label: "report_recipient_email" }, known),
-  ).toEqual({ text: "report_recipient_email", machine: true });
+    formFieldLabel({ name: "recipient_email", label: "recipient_email" }, known, words, "de"),
+  ).toEqual({ text: `${de("recipient")}-${de("email")}`, machine: false });
+  expect(
+    formFieldLabel(
+      { name: "recipient_email", label: "recipient_email" },
+      known,
+      { recipient: "Recipient", email: "Email" },
+      "en",
+    ),
+  ).toEqual({ text: "Recipient email", machine: false });
+  expect(formFieldLabel({ name: "dueDate", label: "" }, known, {}, "en").text).toBe("Due date");
   expect(formFieldLabel({ name: "site", label: "Website" }, known)).toEqual({
     text: "Website",
     machine: false,

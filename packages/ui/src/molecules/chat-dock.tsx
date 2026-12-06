@@ -31,7 +31,7 @@ export function ChatDock({
       onSubmit={submit}
       data-slot="chat-dock"
       className={cn(
-        "mx-auto flex w-full max-w-3xl items-center gap-2 rounded-panel border border-input bg-background p-1.5 pl-3 shadow-lg focus-within:ring-2 focus-within:ring-ring/40",
+        "flex w-full items-center gap-2 rounded-panel border border-input bg-background p-1.5 pl-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/40",
         className,
       )}
     >

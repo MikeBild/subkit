@@ -1,3 +1,4 @@
+import { PAGE_GUTTER } from "@ui/lib/page-frame";
 import { useI18n } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
 import { Search } from "lucide-react";
@@ -152,7 +153,7 @@ export function AppShell({
           <section
             aria-label={t.shell.dock}
             data-slot="app-shell-dock"
-            className="shrink-0 border-t bg-background/90 px-3 py-3 sm:px-5"
+            className={cn("shrink-0 border-t bg-background/90 py-3", PAGE_GUTTER)}
           >
             {dock}
           </section>

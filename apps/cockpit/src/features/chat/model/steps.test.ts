@@ -165,7 +165,7 @@ describe("hand-off filler", () => {
 
   test("a hidden hand-off line or an empty text does not split the steps around it", () => {
     const folded = messages([
-      { id: "u1", role: "user", parts: [text("Prüfe den Workflow")] },
+      { id: "u1", role: "user", parts: [text("Check the workflow")] },
       { id: "a1", role: "assistant", parts: [call("c1", "get_workflow"), text(confirm)] },
       { id: "a2", role: "assistant", parts: [call("c2", "get_connector"), text("  ")] },
       {
