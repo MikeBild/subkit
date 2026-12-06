@@ -122,3 +122,5 @@ export const Failed: Story = {
     failed: { title: translate("de", "chat.list.loadFailed"), onRetry: fn() },
   },
 };
+
+export const Loading: Story = { args: { conversations: [], hiddenCount: 0, loading: true } };

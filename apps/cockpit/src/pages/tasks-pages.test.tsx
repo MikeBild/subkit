@@ -100,6 +100,19 @@ describe("agent detail", () => {
     expect(markup).toContain('data-slot="run-history"');
   });
 
+  test("a failed run names its reason in words, never the raw code", async () => {
+    const client = cache();
+    const item = task({ grant_live: true });
+    client.setQueryData(["task", item.id], item);
+    client.setQueryData(["task-runs", item.id, "list"], {
+      items: [run({ state: "failed", failure_code: "deadline_exceeded" })],
+      total: 1,
+    });
+    const markup = await showList(<AgentDetailPage id={item.id} permissions={ALL} />, client);
+    expect(markup).toContain('data-slot="run-history"');
+    expect(markup).not.toContain("deadline_exceeded");
+  });
+
   test("an allowed agent shows that it starts on its own", async () => {
     const client = cache();
     const item = task({ grant_live: true });

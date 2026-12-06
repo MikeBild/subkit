@@ -1,3 +1,4 @@
+import { Skel } from "@ui/atoms/skeleton";
 import type { InfiniteRows } from "@ui/lib/table";
 import { IconButton } from "@ui/molecules/icon-button";
 import { GroupedList, GroupedListItem } from "@ui/organisms/grouped-list";
@@ -41,6 +42,7 @@ export interface ConversationListProps {
   labelsFor?: ((conversation: Conversation) => ConversationRowLabels) | undefined;
   failed?: { title: string; onRetry(): void } | null;
   infinite?: InfiniteRows | undefined;
+  loading?: boolean;
   now?: Date;
 }
 
@@ -60,6 +62,7 @@ export function ConversationList({
   labelsFor,
   failed,
   infinite,
+  loading = false,
   now = new Date(),
 }: ConversationListProps) {
   const { t, locale } = useI18n();
@@ -179,6 +182,18 @@ export function ConversationList({
               onRetry={failed.onRetry}
               testId="conversation-list-load-failed"
             />
+          ) : loading ? (
+            <div
+              role="status"
+              aria-busy="true"
+              className="flex flex-col gap-3 px-2 py-2"
+              data-testid="conversation-list-loading"
+            >
+              <span className="sr-only">{t("chat.list.loading")}</span>
+              {[0, 1, 2, 3, 4].map((row) => (
+                <Skel.Line key={row} className={row % 2 ? "w-2/3" : "w-full"} />
+              ))}
+            </div>
           ) : (
             <p
               className="px-2 py-2 text-xs text-muted-foreground"

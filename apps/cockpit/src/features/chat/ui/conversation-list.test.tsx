@@ -26,6 +26,7 @@ function render(
   showHidden = false,
   conversations: Conversation[] = [],
   pinned: ReadonlySet<string> = new Set(),
+  loading = false,
 ) {
   return markup(
     <ConversationList
@@ -41,10 +42,19 @@ function render(
       hiddenCount={hiddenCount}
       onToggleHidden={() => {}}
       labelsFor={() => ({ untitled: "Ohne Titel", excerpt: null })}
+      loading={loading}
       now={NOW}
     />,
   );
 }
+
+describe("loading", () => {
+  test("shows placeholder rows instead of the empty line while the list loads", () => {
+    const html = render(0, false, [], new Set(), true);
+    expect(html).toContain('data-testid="conversation-list-loading"');
+    expect(html).not.toContain('data-testid="conversation-list-empty"');
+  });
+});
 
 describe("hidden conversations", () => {
   test("does not offer a hidden list when none exists", () => {

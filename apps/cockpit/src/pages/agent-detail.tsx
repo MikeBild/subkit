@@ -15,6 +15,7 @@ import {
   agentStatus,
   agentTrigger,
   agentUses,
+  failureReason,
   TaskPage,
   type TaskView,
   taskRunBars,
@@ -89,6 +90,10 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
       : []),
     { label: t("agc.inbox"), detail: t("agc.result"), role: "write", kind: "inbox" },
   ];
+  const noteFor = (run: (typeof list)[number]) => {
+    const key = failureReason(run);
+    return key ? t(key) : undefined;
+  };
   const history: RunHistoryRun[] = list.flatMap((run) => {
     const outcome = taskRunOutcome(run.state);
     if (!outcome) return [];
@@ -97,7 +102,7 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
         id: run.id,
         when: dateTime(run.created_at),
         outcome,
-        note: run.failure_code ?? undefined,
+        note: noteFor(run),
         action:
           outcome === "fail" ? (
             <Button

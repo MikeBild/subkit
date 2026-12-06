@@ -223,7 +223,10 @@ export function ChatTranscript({
               messages.map((message, index) => (
                 <Fragment key={message.id}>
                   {!shows[index] ? null : (
-                    <MessageScrollerItem id={chatMessageAnchor(message.id)} className="group/turn">
+                    <MessageScrollerItem
+                      id={chatMessageAnchor(message.id)}
+                      className="group/turn relative"
+                    >
                       <ChatMessage
                         conversationId={activeId ?? undefined}
                         message={message}
