@@ -41,7 +41,7 @@ ${mode === "journey" ? '. qa/exploratory/second-admin-confirms-stdio-mcp-command
 cat "$QA_RUNTIME/engine.raw"
 exec 9>&-
 `;
-      const env = { ...process.env, PROBE_DIR: dir };
+      const env: Record<string, string | undefined> = { ...process.env, PROBE_DIR: dir };
       delete env.SUBKIT_ALLOW_MOCK;
       if (mode === "shared-ambient") env.SUBKIT_ALLOW_MOCK = "1";
       const child = Bun.spawn(["bash", "-c", script], { env, stdout: "pipe", stderr: "pipe" });
