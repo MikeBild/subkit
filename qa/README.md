@@ -5,6 +5,7 @@ Every journey is one user goal on a shipped surface of SubKit: Desktop, CLI, Web
 ```mermaid
 flowchart LR
   D["SubKit Cloud<br/>daily + release.published"] -->|workflow_dispatch| W["journeys.yml"]
+  DR["desktop-release<br/>completed"] -->|workflow_run, Desktop only| W
   W --> R["qa/runner"]
   R -->|suites| S["SubKit under test<br/>main build or signed release"]
   R -->|receipts| F["SoFaKit verification"]
@@ -12,6 +13,8 @@ flowchart LR
   I -->|critical, major| B["SoFaKit backlog fixer"]
   B -->|merge closes issue| W
 ```
+
+A release run tests Desktop only when the release already carries the signed Desktop build. Otherwise a completed desktop-release for that tag starts the Desktop journeys, once the release carries `latest-mac.yml` and the dmg; a desktop-release that published nothing starts none.
 
 ## How SoFaKit checks a change
 
