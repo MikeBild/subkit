@@ -15,6 +15,7 @@ import {
 } from "./publication.ts";
 import { renderSpecs } from "./specs.ts";
 import { mainTag, occurrenceOf, pinFile, type Subject, validateSubject } from "./subject.ts";
+import { teardownClean } from "./teardown.ts";
 
 const suite = (cases: string[], extra: Partial<Catalog["suites"][string]> = {}) => ({
   kind: "receipt" as const,
@@ -398,5 +399,23 @@ describe("environment without Docker", () => {
     });
     expect(shim.exitCode).toBe(77);
     expect(shim.stderr.toString()).toContain("needs a runner with Docker");
+  });
+});
+
+describe("teardown", () => {
+  test("accepts a removed Compose project", () => {
+    expect(teardownClean({ compose_down_exit: 0, remaining_project_resources: 0 })).toBe(true);
+    expect(teardownClean({ compose_down_exit: 1, remaining_project_resources: 0 })).toBe(false);
+    expect(teardownClean({ compose_down_exit: 0, remaining_project_resources: 2 })).toBe(false);
+  });
+
+  test("accepts an emptied external database", () => {
+    expect(teardownClean({ database: "external", remaining_relations: 0 })).toBe(true);
+    expect(teardownClean({ database: "external", remaining_relations: 4 })).toBe(false);
+  });
+
+  test("accepts a run that never started a database", () => {
+    expect(teardownClean({ database_started: false })).toBe(true);
+    expect(teardownClean({})).toBe(false);
   });
 });
