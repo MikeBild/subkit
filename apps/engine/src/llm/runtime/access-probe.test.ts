@@ -206,13 +206,14 @@ test("bug #1051: production mock access requires an explicit opt-in", async () =
     process.env.NODE_ENV = "production";
     for (const allow of [undefined, "1", undefined]) {
       _resetConfigForTests();
+      const configPath = join(dir, `${iteration++}.json`);
+      writeFileSync(configPath, JSON.stringify({ llm: { allow_mock: allow === "1" } }));
       await loadConfig({
         env: {
           DATABASE_URL: "postgres://placeholder/mock-guard",
           NODE_ENV: "production",
-          ...(allow ? { SUBKIT_ALLOW_MOCK: allow } : {}),
         },
-        configPathOverride: join(dir, `${iteration++}.json`),
+        configPathOverride: configPath,
       });
       const result = await probeLlmAccess({ provider: "mock", api_key: "mock" });
       expect(result).toEqual(
