@@ -4,7 +4,6 @@ import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EMBEDDING_MODEL } from "../../embeddings/local-runtime.ts";
 import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 
-// Control only model inference: routing, workspace selection and SQL stay real.
 mock.module("../../embeddings/worker-client.ts", () => ({
   localQueryReady: async () => false,
   workerEmbeddingsAvailable: async () => true,
