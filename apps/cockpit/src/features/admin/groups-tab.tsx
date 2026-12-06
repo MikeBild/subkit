@@ -1,13 +1,9 @@
+import type { DataTableColumn } from "@ui/lib/table";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/app/session";
-import {
-  ActionMenu,
-  type CockpitColumn,
-  FactList,
-  FormDialog,
-  RecordSheet,
-} from "@/components/cockpit/patterns";
+import { ActionMenu, FactList, FormDialog, RecordSheet } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
@@ -15,7 +11,7 @@ import { type GroupItem, refusalToast, useGroups, usePeople, useRoles } from "./
 import { useAddGroupMember, useAssignGroupRole } from "./hooks/use-access-mutations";
 import { assignableRoles, roleName } from "./model/admin-model";
 import { personEmailText } from "./model/apps-model";
-import { AdminTable, ChoiceField, SectionList } from "./parts";
+import { ChoiceField, SectionList } from "./parts";
 
 function GroupSheet({ group, onClose }: { group: GroupItem | null; onClose(): void }) {
   const { t } = useI18n();
@@ -143,17 +139,13 @@ export function GroupsTab({ action }: { action: ReactNode }) {
   const query = useGroups();
   const items = query.data?.items ?? [];
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const columns = useMemo<CockpitColumn<GroupItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<GroupItem>[]>(() => {
     const column = tableColumns<GroupItem>({ t, dateTime });
     return [
       column.text("name", (row) => row.name, t("access.group"), { width: "w-[40%]" }),
-      column.custom(
-        "member_count",
-        (row) => row.member_count,
-        t("access.members"),
-        (row) => row.member_count ?? "—",
-        { width: "w-[60%]" },
-      ),
+      column.custom("member_count", t("access.members"), (row) => row.member_count ?? "—", {
+        width: "w-[60%]",
+      }),
     ];
   }, [t, dateTime]);
   return (
@@ -168,7 +160,7 @@ export function GroupsTab({ action }: { action: ReactNode }) {
           count: items.length,
         })}
       >
-        <AdminTable
+        <RecordTable
           collectionId="groups-list"
           columns={columns}
           data={items}

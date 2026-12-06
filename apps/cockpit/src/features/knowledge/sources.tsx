@@ -10,12 +10,12 @@ import { TopPageHeader } from "@/components/cockpit/patterns/page-header";
 import { usePageFailure } from "@/components/cockpit/patterns/use-error-detail";
 import type { AddMode } from "@/features/knowledge/model/add-source-model";
 import { SOURCE_PROMPTS } from "@/features/knowledge/model/source-list-model";
+import { categoryOfFilter } from "@/lib/catalog-collection";
 import { useI18n } from "@/lib/i18n-context";
 import { plural } from "@/lib/plural";
 import { useSource } from "./hooks/use-source";
-import { useSourceColumns } from "./hooks/use-source-columns";
 import { useSourceList } from "./hooks/use-source-list";
-import { ChatMenu, ListSkeleton, ListSummary, Loaded, useListState, usePageMenu } from "./shell";
+import { ChatMenu, ListSkeleton, ListSummary, Loaded, usePageMenu } from "./shell";
 import { AddSourceDialog } from "./ui/add-source-dialog";
 import { SourceDetail } from "./ui/source-detail";
 import { SourcesList } from "./ui/sources-list";
@@ -26,12 +26,14 @@ export function SourcesPage() {
   const navigate = useNavigate();
   const session = useSession();
   const canWrite = session.permissions.includes("knowledge:write");
-  const st = useListState();
-  const menu = usePageMenu({ pkg: "knowledge", categories: "knowledge_source", category: st.cat });
+  const { query, views, model, sections } = useSourceList();
+  const menu = usePageMenu({
+    pkg: "knowledge",
+    categories: "knowledge_source",
+    category: categoryOfFilter(model.state.filter),
+  });
   const [adding, setAdding] = useState<AddMode | null>(null);
   const [starter, setStarter] = useState("");
-  const { query, views, items, groups, sections } = useSourceList(st);
-  const { head, columns } = useSourceColumns();
   const open = (id: string) => void navigate({ to: recordHref("knowledge", id) });
   const add = (mode: AddMode, name = "") => {
     setStarter(name);
@@ -58,7 +60,7 @@ export function SourcesPage() {
             kind="knowledge_source"
             loaded={query.data}
             parts={[
-              plural(t, "kn.sources.count", items.length, {
+              plural(t, "kn.sources.count", model.result.shown.length, {
                 sections: plural(t, "kn.sources.sections", sections),
               }),
             ]}
@@ -84,17 +86,7 @@ export function SourcesPage() {
         />
       )}
       <Loaded query={query}>
-        {() => (
-          <SourcesList
-            st={st}
-            head={head}
-            columns={columns}
-            views={views}
-            items={items}
-            groups={groups}
-            onOpen={open}
-          />
-        )}
+        {() => (views.length > 0 ? <SourcesList model={model} onOpen={open} /> : null)}
       </Loaded>
       {canWrite && (
         <AddSourceDialog

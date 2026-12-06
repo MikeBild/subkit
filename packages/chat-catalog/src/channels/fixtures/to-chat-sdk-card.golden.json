@@ -1,0 +1,1354 @@
+{
+  "choice": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Which sheet should receive invoices?",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "text": {
+          "text": "I found two sheets with a matching header.",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "sk.choose.0",
+            "style": "primary",
+            "text": {
+              "emoji": true,
+              "text": "Finance 2026",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "c1"
+          },
+          {
+            "action_id": "sk.choose.1",
+            "text": {
+              "emoji": true,
+              "text": "Invoices inbox",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "c1"
+          },
+          {
+            "action_id": "sk.choose.2",
+            "text": {
+              "emoji": true,
+              "text": "Create a new sheet",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "c1"
+          },
+          {
+            "action_id": "sk.rephrase",
+            "text": {
+              "emoji": true,
+              "text": "Describe differently",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "c1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "textParagraph": {
+                  "text": "I found two sheets with a matching header."
+                }
+              },
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Finance 2026",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.choose.0",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.choose.0"
+                            },
+                            {
+                              "key": "value",
+                              "value": "c1"
+                            }
+                          ]
+                        }
+                      },
+                      "color": {
+                        "red": 0.2,
+                        "green": 0.5,
+                        "blue": 0.9
+                      }
+                    },
+                    {
+                      "text": "Invoices inbox",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.choose.1",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.choose.1"
+                            },
+                            {
+                              "key": "value",
+                              "value": "c1"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "text": "Create a new sheet",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.choose.2",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.choose.2"
+                            },
+                            {
+                              "key": "value",
+                              "value": "c1"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "text": "Describe differently",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.rephrase",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.rephrase"
+                            },
+                            {
+                              "key": "value",
+                              "value": "c1"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Which sheet should receive invoices?"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Which sheet should receive invoices?*\nI found two sheets with a matching header\\.",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Finance 2026",
+              "callback_data": "chat:{\"a\":\"sk.choose.0\",\"v\":\"c1\"}"
+            },
+            {
+              "text": "Invoices inbox",
+              "callback_data": "chat:{\"a\":\"sk.choose.1\",\"v\":\"c1\"}"
+            },
+            {
+              "text": "Create a new sheet",
+              "callback_data": "chat:{\"a\":\"sk.choose.2\",\"v\":\"c1\"}"
+            },
+            {
+              "text": "Describe differently",
+              "callback_data": "chat:{\"a\":\"sk.rephrase\",\"v\":\"c1\"}"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "multi": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Which labels should the workflow watch?",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "link-https://app.subkit.dev/cockpit/chat/c-1",
+            "text": {
+              "emoji": true,
+              "text": "Open in Cockpit",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "url": "https://app.subkit.dev/cockpit/chat/c-1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Open in Cockpit",
+                      "onClick": {
+                        "openLink": {
+                          "url": "https://app.subkit.dev/cockpit/chat/c-1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Which labels should the workflow watch?"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Which labels should the workflow watch?*",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Open in Cockpit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "form": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Connection details",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "link-https://app.subkit.dev/cockpit/chat/c-1",
+            "text": {
+              "emoji": true,
+              "text": "Open in Cockpit",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "url": "https://app.subkit.dev/cockpit/chat/c-1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Open in Cockpit",
+                      "onClick": {
+                        "openLink": {
+                          "url": "https://app.subkit.dev/cockpit/chat/c-1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Connection details"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Connection details*",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Open in Cockpit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "approve": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Save the invoice workflow?",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "text": {
+          "text": "Runs on every new invoice email and adds a row to Finance 2026.",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "fields": [
+          {
+            "text": "*reads*\nGmail · Invoices label",
+            "type": "mrkdwn"
+          },
+          {
+            "text": "*writes*\nGoogle Sheets · Finance 2026",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "section"
+      },
+      {
+        "elements": [
+          {
+            "text": "Trigger: New invoice in Gmail (Done)\nRead: Read the PDF (Done)\nAI: Extract amount and due date (Running)\nTarget: Add a row in the sheet (Waiting)",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "context"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "sk.save",
+            "text": {
+              "emoji": true,
+              "text": "Save only",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "a1"
+          },
+          {
+            "action_id": "sk.save_enable",
+            "style": "primary",
+            "text": {
+              "emoji": true,
+              "text": "Save and turn on",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "a1"
+          },
+          {
+            "action_id": "sk.rephrase",
+            "text": {
+              "emoji": true,
+              "text": "Describe differently",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "a1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "textParagraph": {
+                  "text": "Runs on every new invoice email and adds a row to Finance 2026."
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "reads",
+                  "text": "Gmail · Invoices label"
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "writes",
+                  "text": "Google Sheets · Finance 2026"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "Trigger: New invoice in Gmail (Done)\nRead: Read the PDF (Done)\nAI: Extract amount and due date (Running)\nTarget: Add a row in the sheet (Waiting)"
+                }
+              },
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Save only",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.save",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.save"
+                            },
+                            {
+                              "key": "value",
+                              "value": "a1"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "text": "Save and turn on",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.save_enable",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.save_enable"
+                            },
+                            {
+                              "key": "value",
+                              "value": "a1"
+                            }
+                          ]
+                        }
+                      },
+                      "color": {
+                        "red": 0.2,
+                        "green": 0.5,
+                        "blue": 0.9
+                      }
+                    },
+                    {
+                      "text": "Describe differently",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.rephrase",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.rephrase"
+                            },
+                            {
+                              "key": "value",
+                              "value": "a1"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Save the invoice workflow?"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Save the invoice workflow?*\nRuns on every new invoice email and adds a row to Finance 2026\\.\nreads: Gmail · Invoices label\nwrites: Google Sheets · Finance 2026\nTrigger: New invoice in Gmail \\(Done\\)\nRead: Read the PDF \\(Done\\)\nAI: Extract amount and due date \\(Running\\)\nTarget: Add a row in the sheet \\(Waiting\\)",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Save only",
+              "callback_data": "chat:{\"a\":\"sk.save\",\"v\":\"a1\"}"
+            },
+            {
+              "text": "Save and turn on",
+              "callback_data": "chat:{\"a\":\"sk.save_enable\",\"v\":\"a1\"}"
+            },
+            {
+              "text": "Describe differently",
+              "callback_data": "chat:{\"a\":\"sk.rephrase\",\"v\":\"a1\"}"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "preview": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Dry run with the last 3 invoices",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "elements": [
+          {
+            "text": "Trigger: New invoice in Gmail (Done)\nRead: Read the PDF (Done)\nAI: Extract amount and due date (Running)\nTarget: Add a row in the sheet (Waiting)",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "context"
+      },
+      {
+        "caption": "Rows the workflow would add",
+        "rows": [
+          [
+            {
+              "text": "Vendor",
+              "type": "raw_text"
+            },
+            {
+              "text": "Amount",
+              "type": "raw_text"
+            },
+            {
+              "text": "Due",
+              "type": "raw_text"
+            }
+          ],
+          [
+            {
+              "text": "Acme Hosting",
+              "type": "raw_text"
+            },
+            {
+              "text": "49.00 EUR",
+              "type": "raw_text"
+            },
+            {
+              "text": "2026-12-15",
+              "type": "raw_text"
+            }
+          ],
+          [
+            {
+              "text": "Paper Co",
+              "type": "raw_text"
+            },
+            {
+              "text": "12.80 EUR",
+              "type": "raw_text"
+            },
+            {
+              "text": "2026-12-20",
+              "type": "raw_text"
+            }
+          ]
+        ],
+        "type": "data_table"
+      },
+      {
+        "text": {
+          "text": "Matches the goal: every invoice becomes one row.",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "sk.looks_good",
+            "style": "primary",
+            "text": {
+              "emoji": true,
+              "text": "Looks good",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "p1"
+          },
+          {
+            "action_id": "sk.rephrase",
+            "text": {
+              "emoji": true,
+              "text": "Describe differently",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "p1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "textParagraph": {
+                  "text": "Trigger: New invoice in Gmail (Done)\nRead: Read the PDF (Done)\nAI: Extract amount and due date (Running)\nTarget: Add a row in the sheet (Waiting)"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "<font face=\"monospace\">Vendor       | Amount    | Due\n-------------|-----------|-----------\nAcme Hosting | 49.00 EUR | 2026-12-15\nPaper Co     | 12.80 EUR | 2026-12-20</font>"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "Matches the goal: every invoice becomes one row."
+                }
+              },
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Looks good",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.looks_good",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.looks_good"
+                            },
+                            {
+                              "key": "value",
+                              "value": "p1"
+                            }
+                          ]
+                        }
+                      },
+                      "color": {
+                        "red": 0.2,
+                        "green": 0.5,
+                        "blue": 0.9
+                      }
+                    },
+                    {
+                      "text": "Describe differently",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.rephrase",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.rephrase"
+                            },
+                            {
+                              "key": "value",
+                              "value": "p1"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Dry run with the last 3 invoices"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Dry run with the last 3 invoices*\nTrigger: New invoice in Gmail \\(Done\\)\nRead: Read the PDF \\(Done\\)\nAI: Extract amount and due date \\(Running\\)\nTarget: Add a row in the sheet \\(Waiting\\)\n\n```\nVendor                                           | Amount    | Due\n-------------------------------------------------|-----------|-----------\nAcme Hosting                                     | 49.00 EUR | 2026-12-15\nPaper Co                                         | 12.80 EUR | 2026-12-20\nMatches the goal: every invoice becomes one row. |           |\n```",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Open in Cockpit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "result": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Weekly report sent",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "elements": [
+          {
+            "text": "Done",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "context"
+      },
+      {
+        "text": {
+          "text": "*Partly done*",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "text": {
+          "text": "Sent to 4 of 5 recipients. One address bounced.",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "fields": [
+          {
+            "text": "*Recipients*\n5",
+            "type": "mrkdwn"
+          },
+          {
+            "text": "*Bounced*\n1",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "section"
+      },
+      {
+        "chart": {
+          "axis_config": {
+            "categories": ["Mon", "Tue", "Wed"]
+          },
+          "series": [
+            {
+              "data": [
+                {
+                  "label": "Mon",
+                  "value": 4
+                },
+                {
+                  "label": "Tue",
+                  "value": 6
+                },
+                {
+                  "label": "Wed",
+                  "value": 3
+                }
+              ],
+              "name": "Sent"
+            }
+          ],
+          "type": "bar"
+        },
+        "title": "Mails per day",
+        "type": "data_visualization"
+      },
+      {
+        "elements": [
+          {
+            "text": "This card no longer takes input.",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "context"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "textParagraph": {
+                  "text": "*Partly done*"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "Sent to 4 of 5 recipients. One address bounced."
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "Recipients",
+                  "text": "5"
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "Bounced",
+                  "text": "1"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "Mails per day\n    | Sent\n----|-----\nMon | 4\nTue | 6\nWed | 3"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "This card no longer takes input."
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Weekly report sent",
+          "subtitle": "Done"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Weekly report sent*\nDone\nPartly done\nSent to 4 of 5 recipients\\. One address bounced\\.\nRecipients: 5\nBounced: 1\nMails per day\n\\| Sent\n\\-\\-\\-\\-\\|\\-\\-\\-\\-\\-\nMon \\| 4\nTue \\| 6\nWed \\| 3\nThis card no longer takes input\\.",
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "status": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Running the invoice workflow",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "text": {
+          "text": "*Running*",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "text": {
+          "text": "Trigger: New invoice in Gmail (Done)\nRead: Read the PDF (Done)\nAI: Extract amount and due date (Running)\nTarget: Add a row in the sheet (Waiting)",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "link-https://app.subkit.dev/cockpit/chat/c-1",
+            "text": {
+              "emoji": true,
+              "text": "Open in Cockpit",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "url": "https://app.subkit.dev/cockpit/chat/c-1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "textParagraph": {
+                  "text": "*Running*"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "Trigger: New invoice in Gmail (Done)\nRead: Read the PDF (Done)\nAI: Extract amount and due date (Running)\nTarget: Add a row in the sheet (Waiting)"
+                }
+              },
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Open in Cockpit",
+                      "onClick": {
+                        "openLink": {
+                          "url": "https://app.subkit.dev/cockpit/chat/c-1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Running the invoice workflow"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Running the invoice workflow*\nRunning\nTrigger: New invoice in Gmail \\(Done\\)\nRead: Read the PDF \\(Done\\)\nAI: Extract amount and due date \\(Running\\)\nTarget: Add a row in the sheet \\(Waiting\\)",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Open in Cockpit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "explain": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Workflow or task?",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "text": {
+          "text": "A *workflow* is a fixed flow with the same steps every time. A *task* is a goal with a schedule that uses workflows.",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "fields": [
+          {
+            "text": "*Workflow*\nFixed steps",
+            "type": "mrkdwn"
+          },
+          {
+            "text": "*Task*\nGoal with schedule",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "section"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "sk.ok",
+            "text": {
+              "emoji": true,
+              "text": "Got it",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "e1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "textParagraph": {
+                  "text": "A *workflow* is a fixed flow with the same steps every time. A *task* is a goal with a schedule that uses workflows."
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "Workflow",
+                  "text": "Fixed steps"
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "Task",
+                  "text": "Goal with schedule"
+                }
+              },
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Got it",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.ok",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.ok"
+                            },
+                            {
+                              "key": "value",
+                              "value": "e1"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Workflow or task?"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Workflow or task?*\nA *workflow* is a fixed flow with the same steps every time\\. A *task* is a goal with a schedule that uses workflows\\.\nWorkflow: Fixed steps\nTask: Goal with schedule",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Open in Cockpit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "secret-once": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Your new API key",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "link-https://app.subkit.dev/cockpit/chat/c-1",
+            "text": {
+              "emoji": true,
+              "text": "Open in Cockpit",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "url": "https://app.subkit.dev/cockpit/chat/c-1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Open in Cockpit",
+                      "onClick": {
+                        "openLink": {
+                          "url": "https://app.subkit.dev/cockpit/chat/c-1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Your new API key"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Your new API key*",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Open in Cockpit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  },
+  "support": {
+    "slack": [
+      {
+        "text": {
+          "emoji": true,
+          "text": "Report a problem",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "elements": [
+          {
+            "text": "Draft",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "context"
+      },
+      {
+        "text": {
+          "text": "Saving the invoice workflow hangs after the dry run.",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "fields": [
+          {
+            "text": "*Conversation*\nc-1",
+            "type": "mrkdwn"
+          },
+          {
+            "text": "*Run*\nrun-42",
+            "type": "mrkdwn"
+          },
+          {
+            "text": "*Error code*\nSAVE_TIMEOUT",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "section"
+      },
+      {
+        "elements": [
+          {
+            "text": "1 attachment",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "context"
+      },
+      {
+        "elements": [
+          {
+            "action_id": "sk.send",
+            "style": "primary",
+            "text": {
+              "emoji": true,
+              "text": "Send",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "h1"
+          },
+          {
+            "action_id": "link-https://app.subkit.dev/cockpit/chat/c-1",
+            "text": {
+              "emoji": true,
+              "text": "Edit",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "url": "https://app.subkit.dev/cockpit/chat/c-1"
+          },
+          {
+            "action_id": "sk.not_now",
+            "text": {
+              "emoji": true,
+              "text": "Not now",
+              "type": "plain_text"
+            },
+            "type": "button",
+            "value": "h1"
+          }
+        ],
+        "type": "actions"
+      }
+    ],
+    "gchat": {
+      "card": {
+        "sections": [
+          {
+            "widgets": [
+              {
+                "textParagraph": {
+                  "text": "Draft"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "Saving the invoice workflow hangs after the dry run."
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "Conversation",
+                  "text": "c-1"
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "Run",
+                  "text": "run-42"
+                }
+              },
+              {
+                "decoratedText": {
+                  "topLabel": "Error code",
+                  "text": "SAVE_TIMEOUT"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "1 attachment"
+                }
+              },
+              {
+                "buttonList": {
+                  "buttons": [
+                    {
+                      "text": "Send",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.send",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.send"
+                            },
+                            {
+                              "key": "value",
+                              "value": "h1"
+                            }
+                          ]
+                        }
+                      },
+                      "color": {
+                        "red": 0.2,
+                        "green": 0.5,
+                        "blue": 0.9
+                      }
+                    },
+                    {
+                      "text": "Edit",
+                      "onClick": {
+                        "openLink": {
+                          "url": "https://app.subkit.dev/cockpit/chat/c-1"
+                        }
+                      }
+                    },
+                    {
+                      "text": "Not now",
+                      "onClick": {
+                        "action": {
+                          "function": "sk.not_now",
+                          "parameters": [
+                            {
+                              "key": "actionId",
+                              "value": "sk.not_now"
+                            },
+                            {
+                              "key": "value",
+                              "value": "h1"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "header": {
+          "title": "Report a problem"
+        }
+      }
+    },
+    "telegram": {
+      "chat_id": "5",
+      "text": "*Report a problem*\nDraft\nSaving the invoice workflow hangs after the dry run\\.\nConversation: c\\-1\nRun: run\\-42\nError code: SAVE\\_TIMEOUT\n1 attachment",
+      "reply_markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Send",
+              "callback_data": "chat:{\"a\":\"sk.send\",\"v\":\"h1\"}"
+            },
+            {
+              "text": "Edit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
+            },
+            {
+              "text": "Not now",
+              "callback_data": "chat:{\"a\":\"sk.not_now\",\"v\":\"h1\"}"
+            }
+          ]
+        ]
+      },
+      "parse_mode": "MarkdownV2"
+    }
+  }
+}

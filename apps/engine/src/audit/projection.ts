@@ -1,3 +1,4 @@
+import { auditKindOf } from "@shared/audit-kind.ts";
 import { DEVICE_REFUSALS } from "@shared/device/protocol.ts";
 import { z } from "zod";
 import { LOCAL_SOURCE_REFUSALS } from "../devices/core/run-source.ts";
@@ -451,6 +452,7 @@ export function projectAuditEntry(entry: AuditEntry): Record<string, unknown> {
     actor_type: entry.actor_type,
     actor_id: entry.actor_id,
     action: entry.action,
+    kind: auditKindOf(entry.action, entry.result),
     resource_type: entry.resource_type,
     resource_id: entry.resource_id,
     resource_name: resourceName,

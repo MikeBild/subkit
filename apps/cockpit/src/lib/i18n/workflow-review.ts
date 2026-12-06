@@ -65,6 +65,9 @@ export const workflowReviewEn = {
     "Preparation only. Run permissions, credentials and knowledge admission remain separately protected.",
   "reviewWorkflow.askAgain": "Ask again",
   "reviewWorkflow.expired": "This review expired. Prepare a fresh review.",
+  "reviewWorkflow.superseded":
+    "A newer save request replaced this one. Review again to check the current one. Nothing was completed.",
+  "reviewWorkflow.noPendingSave": "No save request is open. Ask in the chat to save the draft.",
   "reviewWorkflow.validity": "Validity",
   "reviewWorkflow.maxRuns": "Maximum runs",
   "reviewWorkflow.read": "Read",
@@ -314,6 +317,10 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
     "Nur Vorbereitung. Run-Freigaben, Zugangsdaten und Wissensaufnahme bleiben gesondert geschützt.",
   "reviewWorkflow.askAgain": "Wieder nachfragen",
   "reviewWorkflow.expired": "Diese Prüfung ist abgelaufen. Bereite eine neue Prüfung vor.",
+  "reviewWorkflow.superseded":
+    "Eine neuere Speicheranfrage hat diese ersetzt. Prüfe erneut, um die aktuelle zu sehen. Es wurde nichts abgeschlossen.",
+  "reviewWorkflow.noPendingSave":
+    "Keine Speicheranfrage offen. Schreib im Chat, dass der Entwurf gespeichert werden soll.",
   "reviewWorkflow.validity": "Gültigkeit",
   "reviewWorkflow.maxRuns": "Höchstens so viele Runs",
   "reviewWorkflow.read": "Lesen",
@@ -493,7 +500,7 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
   "changeReview.field.query": "den Parameter {name}",
   "changeReview.field.dataSelector": "die Stelle, an der das Ergebnis gelesen wird",
   "changeReview.field.expression": "die Berechnung",
-  "changeReview.field.connector": "den Connector",
+  "changeReview.field.connector": "den Konnektor",
   "changeReview.field.timeout": "das Zeitlimit",
   "changeReview.field.retry": "die Wiederholungen",
   "changeReview.field.outputSchema": "die erwartete Form des Ergebnisses",

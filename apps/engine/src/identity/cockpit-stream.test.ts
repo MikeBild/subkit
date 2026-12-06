@@ -160,6 +160,18 @@ describe("device and local confirmation stream families", () => {
     ]);
   });
 
+  test("intake item changes reach intake readers, refresh attention and keep only the item id", () => {
+    expect(typesFor("intake:read")).toEqual(["intake.item_changed"]);
+    expect(cockpitEventTouchesAttention("intake.item_changed")).toBe(true);
+    expect(
+      projectCockpitPayload({
+        intake_item_id: TASK,
+        title: "Clip title",
+        source_url: "https://x.test",
+      }),
+    ).toEqual({ intake_item_id: TASK });
+  });
+
   test("a run waiting for its device reaches run readers", () => {
     expect(typesFor("execution:read")).toEqual(["execution.waiting_for_device"]);
   });

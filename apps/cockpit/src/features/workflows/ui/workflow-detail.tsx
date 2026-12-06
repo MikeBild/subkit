@@ -1,0 +1,414 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { Button } from "@ui/atoms/button";
+import type { FlowStep } from "@ui/lib/flow-vocabulary";
+import { EmptyState } from "@ui/molecules/empty-state";
+import { DetailsPanel } from "@ui/organisms/details-panel";
+import { FlowDiagram, type FlowDiagramStep } from "@ui/organisms/flow-diagram";
+import { RunHistory, type RunHistoryRun } from "@ui/organisms/run-history";
+import { DetailPage } from "@ui/templates/detail-page";
+import { ChevronRight } from "lucide-react";
+import { type ReactNode, useEffect, useMemo } from "react";
+import { apiCall } from "@/api/call";
+import {
+  chatNewHref,
+  routerTarget,
+  runHref,
+  WORKFLOW_RUN_ANCHOR,
+  workflowHref,
+  workflowSectionAnchor,
+  workflowSectionFromHash,
+  workflowSectionHref,
+} from "@/app/links";
+import { Section } from "@/components/cockpit/patterns";
+import { Page } from "@/components/cockpit/patterns/page";
+import { RunOutputView } from "@/features/runs";
+import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n-context";
+import { useWorkflowRunStats } from "../api/workflow-collection";
+import { useOpenRunSheet } from "../hooks/run-sheet";
+import { humanizeCategory } from "../model/workflow-category";
+import {
+  runStatsByWorkflow,
+  triggerLabel,
+  type WorkflowListItem,
+  type WorkflowRecord,
+  workflowChain,
+} from "../model/workflow-collection";
+import {
+  AVERAGE_RUNS,
+  averageMs,
+  DETAIL_RUNS,
+  latestResultValue,
+  runDurationMs,
+  runOutcome,
+  stepAverages,
+} from "../model/workflow-detail";
+import { workflowDefinition, workflowStepRecords, workflowSummary } from "../model/workflow-record";
+import { formatDuration } from "../model/workflow-steps";
+import { useWorkflowAutomation, WorkflowStatusBlock } from "./automation-panel";
+import { RunWorkflowDialog } from "./run-workflow-dialog";
+import { ScheduleHistory } from "./schedule-history";
+import { WorkflowInvocation } from "./workflow-invocation";
+import { useBuildVersion, useWorkflowSteps } from "./workflow-steps-list";
+import { WorkflowVersions } from "./workflow-versions";
+
+const EFFECT_KEYS = {
+  read: "wfc.effect.read",
+  write: "wfc.effect.write",
+  compute: "wfc.effect.compute",
+} as const satisfies Record<"read" | "write" | "compute", TranslationKey>;
+
+function effectOf(step: FlowStep): TranslationKey | null {
+  switch (step.role) {
+    case "read":
+    case "write":
+    case "compute":
+      return EFFECT_KEYS[step.role];
+    default:
+      return null;
+  }
+}
+
+const ENV_KEYS = {
+  dev: "wfc.env.dev",
+  prod: "wfc.env.prod",
+} as const satisfies Record<"dev" | "prod", TranslationKey>;
+
+type Authority = WorkflowListItem["authority_environments"];
+
+function authorityKey(entry: Authority["dev"]): TranslationKey {
+  if (entry === null) return "wfc.authority.none";
+  return entry.state === "approved" ? "wfc.authority.approved" : "wfc.authority.lapsed";
+}
+
+function hasAuthority(workflow: WorkflowRecord | WorkflowListItem): workflow is WorkflowListItem {
+  return "authority_environments" in workflow;
+}
+
+function AuthorityLines({ environments }: { environments: Authority }) {
+  const { t } = useI18n();
+  return (
+    <ul className="flex flex-col gap-1">
+      {(["dev", "prod"] as const).map((env) => (
+        <li key={env} className="flex justify-between gap-2">
+          <span className="text-muted-foreground">{t(ENV_KEYS[env])}</span>
+          <span>{t(authorityKey(environments[env]))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function VersionChain({
+  versions,
+}: {
+  versions: readonly { id: string; version: number; note?: string | null }[];
+}) {
+  const { t } = useI18n();
+  if (versions.length === 0) return <span className="text-muted-foreground">–</span>;
+  return (
+    <ol className="flex min-w-0 flex-wrap items-center gap-2">
+      {versions.map((version, index) => (
+        <li key={version.id} className="flex min-w-0 items-center gap-2">
+          {index > 0 ? <ChevronRight aria-hidden className="size-4 text-muted-foreground" /> : null}
+          <span className="rounded-control border bg-card px-2 py-1">
+            <span className="font-semibold">{t("wfc.version", { n: version.version })}</span>
+            {version.note ? <span className="text-muted-foreground"> · {version.note}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function WorkflowDetail({
+  workflow,
+  canWrite,
+  canRun,
+  canChat = true,
+  canReadRuns = false,
+  status,
+  children,
+}: {
+  workflow: WorkflowRecord | WorkflowListItem;
+  canWrite: boolean;
+  canRun: boolean;
+  canChat?: boolean;
+  canReadRuns?: boolean;
+  status?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { t, dateTime, locale } = useI18n();
+  const navigate = useNavigate();
+  const sheets = useOpenRunSheet();
+  const id = workflow.id;
+  const runs = useQuery({
+    queryKey: ["workflow", id, "detail-runs"],
+    queryFn: () =>
+      apiCall("get", "/v1/executions", { query: { workflow_id: id, limit: DETAIL_RUNS } }),
+  });
+  const items = runs.data?.items ?? [];
+  const finished = items.filter((run) => runOutcome(run.status) !== null);
+  const sampled = finished.slice(0, AVERAGE_RUNS);
+  const steps = useQueries({
+    queries: sampled.map((run) => ({
+      queryKey: ["run", run.id, "steps"],
+      queryFn: () => apiCall("get", "/v1/executions/{id}/steps", { path: { id: run.id } }),
+    })),
+  });
+  const latest = finished.find((run) => runOutcome(run.status) === "success");
+  const latestDetail = useQuery({
+    queryKey: ["run", latest?.id ?? "", "detail"],
+    enabled: latest !== undefined,
+    queryFn: () => apiCall("get", "/v1/executions/{id}", { path: { id: latest?.id ?? "" } }),
+  });
+  const versions = useQuery({
+    queryKey: ["workflow", id, "versions", "chain"],
+    queryFn: () =>
+      apiCall("get", "/v1/workflows/{id}/history", { path: { id }, query: { limit: 8 } }),
+  });
+  const stats = useWorkflowRunStats(id, true);
+  const bars = useMemo(
+    () => runStatsByWorkflow(stats.data, new Date()).get(id)?.bars ?? [],
+    [stats.data, id],
+  );
+  const stepLists = steps.map((query) => query.data?.items ?? []);
+  const averages = stepAverages(stepLists);
+  const chain = workflowChain(
+    workflow,
+    triggerLabel(workflow, t, LOCALE_TAGS[locale]),
+    t("catalog.createdBy.ai"),
+  );
+  const diagram: FlowDiagramStep[] = chain.map((step) => {
+    const effect = effectOf(step);
+    return {
+      ...step,
+      effect: effect ? t(effect) : undefined,
+      stat: step.id ? averages.get(step.id) : undefined,
+    };
+  });
+  const latestIndex = latest ? finished.indexOf(latest) : -1;
+  const latestSteps = latestIndex >= 0 && latestIndex < AVERAGE_RUNS ? stepLists[latestIndex] : [];
+  const result = latestResultValue({
+    steps: latestSteps ?? [],
+    markdown: latestDetail.data?.result_markdown ?? null,
+  });
+  const average = averageMs(finished.map(runDurationMs));
+  const history: RunHistoryRun[] = finished.map((run) => {
+    const duration = runDurationMs(run);
+    return {
+      id: run.id,
+      when: dateTime(run.started_at ?? run.created_at),
+      outcome: runOutcome(run.status) ?? "fail",
+      duration: duration === null ? undefined : formatDuration(duration),
+      onOpen: () => void navigate({ to: runHref(run.id) }),
+    };
+  });
+  const versionList = (versions.data?.items ?? []).slice().reverse();
+  const change = () => void navigate({ to: chatNewHref({ workflowId: id, references: [] }) });
+  return (
+    <Page kind="workspace" scroll="page" testId="workflow-detail" header={null}>
+      <DetailPage
+        title={workflow.name}
+        meta={workflow.description ?? undefined}
+        onBack={() => void navigate({ to: "/workflows" })}
+        backLabel={t("wfc.title")}
+        aside={
+          <DetailsPanel
+            title={t("wfc.details")}
+            className="rounded-panel border"
+            sections={[
+              {
+                id: "category",
+                title: t("wfc.category"),
+                content: humanizeCategory(workflow.category, t("catalog.categoryOther")),
+              },
+              {
+                id: "versions",
+                title: t("wfc.versions"),
+                content: <VersionChain versions={versionList} />,
+              },
+              {
+                id: "environment",
+                title: t("wfc.environment"),
+                content: t(ENV_KEYS[workflow.schedule?.execution_mode === "prod" ? "prod" : "dev"]),
+              },
+              {
+                id: "authority",
+                title: t("wfc.authority"),
+                content: hasAuthority(workflow) ? (
+                  <AuthorityLines environments={workflow.authority_environments} />
+                ) : (
+                  t("wfc.authority.none")
+                ),
+              },
+            ]}
+          />
+        }
+        actions={
+          <>
+            <RunWorkflowDialog
+              workflowId={id}
+              workflowName={workflow.name}
+              liveEnvironment={workflow.schedule?.execution_mode ?? null}
+              triggerLabel={t("wfc.run")}
+              disabled={!canRun}
+              openOnAnchor={WORKFLOW_RUN_ANCHOR}
+            />
+            {canChat ? (
+              <Button
+                data-testid="workflow-change"
+                type="button"
+                variant="outline"
+                onClick={change}
+              >
+                {t("wfc.change")}
+              </Button>
+            ) : null}
+            {canWrite ? (
+              <Button
+                data-testid="workflow-edit"
+                type="button"
+                variant="outline"
+                onClick={() => void navigate({ to: `${workflowHref(id)}?edit=1` })}
+              >
+                {t("wfc.form")}
+              </Button>
+            ) : (
+              <Button
+                data-testid="workflow-all-steps"
+                type="button"
+                variant="outline"
+                onClick={() => void navigate(routerTarget(workflowSectionHref(id, "build")))}
+              >
+                {t("wfc.allSteps")}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {status}
+        <section aria-label={t("wfc.flow")} className="flex min-w-0 flex-col gap-2">
+          <FlowDiagram steps={diagram} label={t("wfc.flow")} />
+        </section>
+        <div id={workflowSectionAnchor("history")} className="scroll-mt-4">
+          <RunHistory
+            history={bars}
+            runs={history}
+            total={runs.data?.total}
+            average={average === null ? undefined : formatDuration(average)}
+            onShowAll={canReadRuns ? () => sheets.all({ workflowId: id }) : undefined}
+          />
+        </div>
+        <section aria-label={t("wfc.result")} className="flex min-w-0 flex-col gap-2">
+          {result === null ? (
+            <>
+              <span className="text-sm font-semibold">{t("wfc.result")}</span>
+              <EmptyState inline title={t("wfc.noResult")} />
+            </>
+          ) : (
+            <RunOutputView value={result} label={t("wfc.result")} testId="workflow-latest-result" />
+          )}
+        </section>
+        {children}
+      </DetailPage>
+    </Page>
+  );
+}
+
+function useSectionReveal() {
+  const hash = useRouterState({ select: (router) => router.location.hash });
+  const requested = workflowSectionFromHash(hash);
+  useEffect(() => {
+    if (!requested) return;
+    const frame = requestAnimationFrame(() =>
+      document
+        .getElementById(workflowSectionAnchor(requested))
+        ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [requested]);
+}
+
+export function WorkflowDetailRoute({
+  workflow,
+  record,
+  permissions,
+}: {
+  workflow: WorkflowRecord | WorkflowListItem;
+  record: Record<string, unknown>;
+  permissions: readonly string[];
+}) {
+  const { t } = useI18n();
+  const id = workflow.id;
+  const summary = workflowSummary(record);
+  const automation = useWorkflowAutomation(id, summary, permissions);
+  const build = useBuildVersion(id, {
+    ...summary,
+    steps: workflowStepRecords(record),
+    definition: workflowDefinition(record),
+  });
+  const steps = useWorkflowSteps({
+    workflowId: id,
+    versionId: build.versionId,
+    steps: build.steps,
+  });
+  const canWrite = permissions.includes("workflow:write");
+  const ids = useMemo(
+    () => ({ current: summary.current_version_id, draft: summary.draft_version_id }),
+    [summary.current_version_id, summary.draft_version_id],
+  );
+  useSectionReveal();
+  const state = automation.state;
+  return (
+    <WorkflowDetail
+      workflow={workflow}
+      canWrite={canWrite}
+      canRun={permissions.includes("workflow:run")}
+      canChat={permissions.includes("conversation:write")}
+      canReadRuns={permissions.includes("execution:read")}
+      status={
+        <WorkflowStatusBlock
+          record={record}
+          title={workflow.name}
+          permissions={permissions}
+          automation={automation}
+          lastRun={steps.lastRun}
+          views={steps.views}
+          noSteps={!build.pending && build.steps.length === 0}
+        />
+      }
+    >
+      <WorkflowVersions
+        workflowId={id}
+        workflowName={workflow.name}
+        ids={ids}
+        access={{
+          canRestore: permissions.includes("workflow:restore"),
+          archived: record.lifecycle === "archived",
+        }}
+        onRestored={automation.refresh}
+      />
+      {permissions.includes("execution:read") ? (
+        <ScheduleHistory
+          subject={{ kind: "workflow", id }}
+          scheduled={workflow.effective_trigger?.kind === "schedule"}
+        />
+      ) : null}
+      {canWrite ? (
+        <div id={workflowSectionAnchor("use")} className="min-w-0 scroll-mt-4">
+          <Section label={t("workflowPage.tab.use")} testId="workflow-detail-use">
+            <WorkflowInvocation
+              workflowId={id}
+              workflowName={workflow.name}
+              canWrite={canWrite}
+              canChat={permissions.includes("conversation:write")}
+              approvedEnvironment={state?.state === "approved" ? state.environment : null}
+            />
+          </Section>
+        </div>
+      ) : null}
+    </WorkflowDetail>
+  );
+}

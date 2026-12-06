@@ -1,11 +1,15 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../db/client.ts";
 import {
-  catalogGroupOrder,
-  type ListResult,
-  resolveWindowTotal,
-  totalOverWindow,
-} from "../db/list-result.ts";
+  afterKey,
+  afterKeyFlag,
+  formatCollectionCursor,
+  keyOrder,
+  keySelect,
+  pageKeyedRows,
+  parseCollectionCursor,
+} from "../db/index.ts";
+import { type ListResult, resolveWindowTotal, totalOverWindow } from "../db/list-result.ts";
 import { workflows, workflowVersions } from "../db/schema/index.ts";
 import {
   buildWorkflowListConds,
@@ -15,26 +19,27 @@ import {
   WORKFLOW_LIST_MAX_LIMIT,
 } from "./catalog-view.ts";
 import { loadWorkflowOperatingStates } from "./operating-status.ts";
+import { workflowCursorScope, workflowKeyColumns } from "./persistence/workflow-keyset.ts";
 import { loadWorkflowView, workflowViewsFromRows } from "./read-projections.ts";
 import type { WorkflowView } from "./view.ts";
+
+export interface WorkflowListPage extends ListResult<WorkflowView> {
+  next_cursor: string | null;
+}
 
 export async function listWorkflows(
   tenant_id: string,
   opts: ListWorkflowsOptions = {},
   db: Executor,
-): Promise<ListResult<WorkflowView>> {
+): Promise<WorkflowListPage> {
   const limit = Math.min(opts.limit ?? WORKFLOW_LIST_MAX_LIMIT, WORKFLOW_LIST_MAX_LIMIT);
   const offset = opts.offset ?? 0;
   const tenantConds = buildWorkflowListConds(tenant_id, opts);
-  const sortColumn =
-    opts.sort === "name"
-      ? sql`lower(${workflows.name})`
-      : opts.sort === "lifecycle"
-        ? workflows.lifecycle
-        : opts.sort === "updated_at"
-          ? workflows.updated_at
-          : workflows.created_at;
-  const ordered = opts.order === "asc" ? asc(sortColumn) : desc(sortColumn);
+  const columns = workflowKeyColumns(opts);
+  const scope = workflowCursorScope(opts);
+  const cursor = opts.cursor ? parseCollectionCursor(opts.cursor, scope, columns.length) : null;
+  const nextCursor = (key: readonly string[] | null) =>
+    key ? formatCollectionCursor(scope, key) : null;
 
   const withOperatingStates = async (views: WorkflowView[]) => {
     if (!opts.include_operating_status && !opts.operating_status) return views;
@@ -60,10 +65,10 @@ export async function listWorkflows(
   const derived = await resolveCatalogFilter(tenant_id, opts, db);
   if (derived || opts.operating_status) {
     const all = await db
-      .select({ row: workflows })
+      .select({ row: workflows, key: keySelect(columns), after: afterKeyFlag(columns, cursor) })
       .from(workflows)
       .where(and(...tenantConds))
-      .orderBy(...catalogGroupOrder(opts.group_by, workflows.category), ordered, asc(workflows.id));
+      .orderBy(...keyOrder(columns));
     const kept = all.filter((r) => !derived || derived.keep(r.row));
     if (opts.operating_status) {
       const views = await withOperatingStates(
@@ -73,30 +78,54 @@ export async function listWorkflows(
           db,
         ),
       );
-      const matching = views.filter((view) => view.operating_status === opts.operating_status);
-      return { rows: matching.slice(offset, offset + limit), total: matching.length };
+      const byId = new Map(views.map((view) => [view.id, view]));
+      const matching = kept.flatMap((r) => {
+        const view = byId.get(r.row.id);
+        return view && view.operating_status === opts.operating_status ? [{ ...r, view }] : [];
+      });
+      const page = pageKeyedRows(matching, { limit, offset, cursor });
+      return {
+        rows: page.rows.map((r) => r.view),
+        total: page.total,
+        next_cursor: nextCursor(page.next_key),
+      };
     }
-    const page = kept.slice(offset, offset + limit).map((r) => r.row);
+    const page = pageKeyedRows(kept, { limit, offset, cursor });
     return {
-      rows: await withOperatingStates(await workflowViewsFromRows(tenant_id, page, db)),
-      total: kept.length,
+      rows: await withOperatingStates(
+        await workflowViewsFromRows(
+          tenant_id,
+          page.rows.map((r) => r.row),
+          db,
+        ),
+      ),
+      total: page.total,
+      next_cursor: nextCursor(page.next_key),
     };
   }
 
   const rows = await db
-    .select({ row: workflows, total: totalOverWindow() })
+    .select({ row: workflows, key: keySelect(columns), total: totalOverWindow() })
     .from(workflows)
-    .where(and(...tenantConds))
-    .orderBy(...catalogGroupOrder(opts.group_by, workflows.category), ordered, asc(workflows.id))
-    .limit(limit)
-    .offset(offset);
-  const total = await resolveWindowTotal(rows, offset, () => countWorkflows(db, tenant_id, opts));
+    .where(and(...tenantConds, ...(cursor ? [afterKey(columns, cursor)] : [])))
+    .orderBy(...keyOrder(columns))
+    .limit(cursor ? limit + 1 : limit)
+    .offset(cursor ? 0 : offset);
+  const page = cursor ? rows.slice(0, limit) : rows;
+  const total = cursor
+    ? await countWorkflows(db, tenant_id, opts)
+    : await resolveWindowTotal(rows, offset, () => countWorkflows(db, tenant_id, opts));
+  const more = cursor ? rows.length > limit : offset + rows.length < total;
   const views = await workflowViewsFromRows(
     tenant_id,
-    rows.map((r) => r.row),
+    page.map((r) => r.row),
     db,
   );
-  return { rows: await withOperatingStates(views), total };
+  return {
+    rows: await withOperatingStates(views),
+    total,
+    next_cursor: more ? nextCursor(page.at(-1)?.key ?? null) : null,
+  };
 }
 
 export interface WorkflowSummary {

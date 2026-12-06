@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { STATUS_PILL_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ProgressRing } from "@ui/molecules/charts";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { StepGraph } from "@ui/organisms/step-graph";
+import { Timeline, TimelineRow } from "@ui/organisms/timeline";
 import { CircleHelp, ListChecks, type LucideIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -33,7 +35,6 @@ import {
   type PageTab,
   SectionHeading,
   TabBody,
-  Timeline,
   useConfirmTarget,
 } from "@/components/cockpit/patterns";
 import { MISSING } from "@/components/cockpit/table-columns";
@@ -402,7 +403,7 @@ function ScheduleTab({ task, start }: { task: Task; start: StartView }) {
 }
 
 function HistoryTab({ taskId }: { taskId: string }) {
-  const { t, tn, dateTime } = useI18n();
+  const { t, tn, dateTime, locale } = useI18n();
   const query = useTaskHistory(taskId, true);
   const view = queryView(query, (data) => data.items.length === 0);
   if (view === "loading") return <DataState state="loading" testId="task-history-loading" />;
@@ -422,17 +423,15 @@ function HistoryTab({ taskId }: { taskId: string }) {
     <TabBody testId="task-history" summary={tn("tasks.history.summary", entries.length)}>
       <Timeline
         testId="task-history-timeline"
-        groups={[
-          {
-            items: entries.map((entry) => ({
-              id: entry.id,
-              tone: historyTone(entry.action, entry.result),
-              title: historyTitle(entry, t),
-              time: dateTime(entry.ts),
-              dateTime: entry.ts,
-            })),
-          },
-        ]}
+        lang={locale === "de" ? "de" : "en"}
+        time={(at) => dateTime(at)}
+        groupOf={() => ({ key: "all", label: "" })}
+        items={entries.map((entry) => ({
+          id: entry.id,
+          at: entry.ts,
+          tone: STATUS_PILL_TONE[historyTone(entry.action, entry.result)],
+          content: <TimelineRow title={historyTitle(entry, t)} />,
+        }))}
       />
     </TabBody>
   );

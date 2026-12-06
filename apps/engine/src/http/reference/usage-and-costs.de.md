@@ -24,8 +24,6 @@ Wähle oben rechts den **Zeitraum**: **24 Std**, **Diese Woche**, **Letzte Woche
 Wochen beginnen am Montag, und es gilt deine Zeitzone.
 Alle Zahlen vergleichen den Zeitraum mit dem gleich langen Abschnitt davor.
 
-Die **Übersicht** bietet dieselbe Auswahl. Dort folgt die Kachel **Nutzung** dem gewählten Zeitraum und zeigt die Kosten darin oder „Keine KI-Aufrufe im Zeitraum“. Darunter steht, wie viel des KI-Budgets ausgegeben ist, etwa „42 % des monatlichen KI-Budgets“. Für den schnellen Blick reicht diese Kachel, für die Gründe öffnest du **Nutzung**.
-
 So liest du den Trend:
 
 - **↑ 18 %** oder **↓ 18 %**: mehr oder weniger als im Zeitraum davor.
@@ -120,23 +118,23 @@ Lange Unterhaltungen werden teurer, weil jede Antwort den bisherigen Verlauf mit
 Fehlgeschlagene Aufrufe können trotzdem kosten. Das Sheet nennt den Betrag.
 Unter **Wo sie auftreten** siehst du Workflow oder Unterhaltung und den Grund:
 **Fehler beim Anbieter**, **Eingabe zu groß**, **API-Schlüssel abgelehnt** oder **KI-Budget erreicht**.
-Lehnt der Anbieter den API-Schlüssel während eines Runs ab, bittet dich **Braucht dich**, den Schlüssel unter **Einstellungen** › **KI & Modelle** neu zu verbinden.
+Lehnt der Anbieter den API-Schlüssel während eines Runs ab, bittet dich der **Eingang**, den Schlüssel unter **Einstellungen** › **KI & Modelle** neu zu verbinden.
 
 ### Das KI-Budget
 
-Jeder Arbeitsbereich hat genau eine Grenze für KI-Kosten: das monatliche KI-Budget in US-Dollar. Token werden weiter gezählt, aber nicht begrenzt. Ein neuer Arbeitsbereich beginnt mit 50 $ im Monat. Ein Arbeitsbereich, den es schon vor dem KI-Budget gab, beginnt ohne Grenze und bekommt einen Punkt unter **Braucht dich**: „Monatliches KI-Budget festlegen“. Der Monat richtet sich nach der Zeitzone deines Arbeitsbereichs.
+Jeder Arbeitsbereich hat genau eine Grenze für KI-Kosten: das monatliche KI-Budget in US-Dollar. Token werden weiter gezählt, aber nicht begrenzt. Ein neuer Arbeitsbereich beginnt mit 50 $ im Monat. Ein Arbeitsbereich, den es schon vor dem KI-Budget gab, beginnt ohne Grenze und bekommt einen Punkt im **Eingang**: „Monatliches KI-Budget festlegen“. Der Monat richtet sich nach der Zeitzone deines Arbeitsbereichs.
 
 Das Budget steht an einer Stelle: **Einstellungen** › **Budget**. Dort siehst du, was die Modellaufrufe dieses Monats gekostet haben, zum Beispiel „12,40 $ von 50 $“. Sehen kannst du es mit `stats:read`; Administratoren ändern es dort, alle anderen mit `stats:read` sehen es nur.
 
 - Es zählen nur Aufrufe mit Preis. Ein lokales Modell oder ein Modell ohne Preis zählt nie zum KI-Budget.
 - Diktieren zählt, wenn es den Schlüssel des Betreibers der Engine nutzt. Bevor SubKit den Transkriptionsdienst aufruft, hält es die Länge der Aufnahme zurück, oder fünf Minuten, wenn die Länge unbekannt ist. Danach bucht es die tatsächliche Länge. Den Betrag gibt es nur zurück, wenn der Dienst die Aufnahme sicher nicht verarbeitet hat, zum Beispiel weil er den Schlüssel oder die Datei abgelehnt hat; nach einer Zeitüberschreitung oder einem Serverfehler bleibt der Betrag gebucht, wird zur Prüfung markiert, und dieselbe Aufnahme antwortet mit `transcription_unsettled` (HTTP 409). Diktieren mit dem eigenen Schlüssel deines Arbeitsbereichs oder mit dem lokalen Sprachmodell zählt nie. Kann SubKit den Betrag nicht innerhalb von 10 Minuten abschließen, bleibt er gebucht und wird zur Prüfung markiert.
-- Bei 80 % bekommst du einen Punkt unter **Braucht dich** und eine Benachrichtigung, einmal im Monat.
+- Bei 80 % bekommst du einen Punkt im **Eingang** und eine Benachrichtigung, einmal im Monat.
 - Bei 100 % pausieren Chat, Aufgaben und Modellschritte in Workflows. Ein Run einer Aufgabe wartet und arbeitet von selbst weiter. Ein Workflow-Run wartet vor seinem Modellschritt, gibt seinen Worker frei und läuft von selbst weiter, sobald das Budget es wieder erlaubt: nach **Budget erhöhen**, nach **Diesen Monat weiter ohne Grenze** oder wenn der nächste Monat beginnt. Schritte, die schon gelaufen sind, laufen nicht noch einmal. Workflows ohne Modellschritt laufen weiter.
 - Kostet eine Chat-Antwort oder ein Run einer Aufgabe mehr als 5 $, erscheint ein Hinweis, einmal je Run. Nichts hält an.
 
 Was ein Administrator tun kann, wenn das Budget erreicht ist:
 
-1. Öffne den Punkt unter **Braucht dich** oder **Einstellungen** › **Budget**.
+1. Öffne den Punkt im **Eingang** oder **Einstellungen** › **Budget**.
 2. Wähle **Budget erhöhen** und eine neue Grenze: 20 $, 50 $, 200 $ oder **Ohne Grenze**.
 3. Oder wähle **Diesen Monat weiter ohne Grenze**. Der nächste Monat beginnt wieder mit der Grenze.
 

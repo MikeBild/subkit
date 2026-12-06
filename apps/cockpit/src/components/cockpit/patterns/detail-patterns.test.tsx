@@ -3,7 +3,6 @@ import { schemaFields } from "@/lib/schema-form";
 import { ChoiceCards } from "./choice-card";
 import { DetailPage } from "./detail-page";
 import { IconTile } from "./icon-tile";
-import { MarkdownEditor } from "./markdown-editor";
 import { OnboardingFrame } from "./onboarding";
 import { PageHeader } from "./page-header";
 import { SchemaForm } from "./schema-form";
@@ -11,7 +10,6 @@ import { StatusStrip } from "./status-strip";
 import { TabBody, TechnicalDetails } from "./tab-body";
 import { TemplateCard, TemplateGrid } from "./template-card";
 import { render, renderInRouter } from "./test-utils";
-import { Timeline } from "./timeline";
 
 const count = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].length;
 
@@ -116,45 +114,6 @@ describe("tab body", () => {
   });
 });
 
-describe("timeline", () => {
-  test("a dot on the line, the time in its gutter and a card per entry", () => {
-    const html = render(
-      <Timeline
-        testId="runs"
-        groups={[
-          {
-            label: "Heute",
-            items: [
-              {
-                id: "r1",
-                tone: "ok",
-                time: "07:00",
-                dateTime: "2026-10-22T07:00:00Z",
-                title: "Erfolgreich",
-                meta: "Zeitplan · 13 s",
-                onOpen() {},
-                label: "Run von 07:00 öffnen",
-              },
-              { id: "r2", tone: "error", time: "06:00", title: "Fehlgeschlagen" },
-            ],
-          },
-          { label: "Leer", items: [] },
-        ]}
-      />,
-    );
-    expect(count(html, /data-slot="timeline-item"/g)).toBe(2);
-    expect(count(html, /data-slot="timeline-group"/g)).toBe(1);
-    expect(html).toContain("before:bg-border");
-    expect(html).toContain('data-tone="ok"');
-    expect(html).toContain('data-tone="error"');
-    expect(html).toMatch(/<time dateTime="2026-10-22T07:00:00Z"/i);
-    expect(html).toMatch(/<time[^>]*class="[^"]*whitespace-nowrap/);
-    expect(count(html, /<button/g)).toBe(1);
-    expect(html).toContain('aria-label="Run von 07:00 öffnen"');
-    expect(html).not.toContain("Leer");
-  });
-});
-
 describe("cards", () => {
   test("one icon tile shape, muted or outlined", () => {
     expect(render(<IconTile>i</IconTile>)).toContain("bg-muted");
@@ -238,43 +197,6 @@ describe("onboarding", () => {
       </OnboardingFrame>,
     );
     expect(html.indexOf("wiederkehrende")).toBeLessThan(html.indexOf('data-x="ways"'));
-  });
-});
-
-describe("markdown editor", () => {
-  test("toolbar, write/split/preview and the @ hint, labelled for screen readers", () => {
-    const html = render(<MarkdownEditor label="Inhalt" value="## Regel" onChange={() => {}} />);
-    for (const name of [
-      "Überschrift",
-      "Fett",
-      "Kursiv",
-      "Liste",
-      "Link",
-      "Code",
-      "@ Verweis einfügen",
-    ])
-      expect(html).toContain(`aria-label="${name}"`);
-    expect(html).toContain('role="toolbar"');
-    expect(html).toContain("Schreiben");
-    expect(html).toContain("Geteilt");
-    expect(html).toContain("Vorschau");
-    expect(html).toContain("@ fügt einen Verweis");
-    expect(html).toContain("8 Zeichen");
-    expect(html).not.toContain('data-slot="markdown-preview"');
-  });
-
-  test("the preview renders the markdown instead of showing it raw", () => {
-    const html = render(
-      <MarkdownEditor
-        label="Inhalt"
-        value={"## Regel\n\n- **duzen**"}
-        defaultMode="preview"
-        onChange={() => {}}
-      />,
-    );
-    expect(html).toContain('data-slot="markdown-preview"');
-    expect(html).toMatch(/<h\d[^>]*>Regel</);
-    expect(html).not.toContain("## Regel");
   });
 });
 

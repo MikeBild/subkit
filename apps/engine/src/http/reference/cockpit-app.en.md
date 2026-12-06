@@ -20,7 +20,7 @@ This chapter is for anyone who works in the Cockpit every day and does not want 
 ### Install the Cockpit of a workspace
 
 1. Open the Cockpit in the browser and sign in.
-2. Open the workspace menu in the sidebar and choose **Install this workspace**.
+2. Open the workspace switcher at the top of the rail and choose **Install this workspace**.
 
    ![Open workspace menu with the current workspace checked and the "Install this workspace" entry highlighted](images/cockpit-app-install.en.webp)
 

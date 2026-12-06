@@ -17,7 +17,7 @@ SubKit meldet nur, was eine Person braucht: Etwas wurde angehalten, etwas schlä
 
 | Weg | Was du bekommst | Wird durch Ruhezeiten verzögert |
 | --- | --- | --- |
-| Liste **Braucht dich** in der **Übersicht** | Jeden offenen Punkt mit Ursache und Handlung. | Nie. Die Liste ist immer aktuell. |
+| **Eingang** | Jeden offenen Punkt mit Ursache und Handlung. | Nie. Die Liste ist immer aktuell. |
 | Push im Browser oder in der installierten Web-App | Je Punkt eine Benachrichtigung. Ein Klick öffnet den Punkt. | Ja, nach deiner Wahl in **Einrichtung**. |
 | SubKit Desktop | Eine Benachrichtigung des Betriebssystems und die Zahl am Symbol. | Nach den Ruhezeiten, die du in der App einstellst. |
 | Abonnements, Webhooks und der `subkit`-Eingang | Ereignisse für Programme und für das Terminal. | Nie. |
@@ -51,7 +51,7 @@ Was beim Zurückhalten passiert:
 - Was sich in der Zwischenzeit erledigt hat, meldet SubKit nicht mehr.
 - Zur täglichen Uhrzeit und zu Beginn deiner Arbeitszeit kommt bei mehr als einem neuen Punkt eine einzige Zusammenfassung, etwa „5 Einträge brauchen dich“ mit „2 Fehler, 3 Entscheidungen“. Sie öffnet den neuesten Punkt. Ein einzelner neuer Punkt kommt als gewohnte Benachrichtigung.
 - Ist zur täglichen Uhrzeit nichts Neues offen, kommt keine Nachricht.
-- Die Liste **Braucht dich** zeigt alles sofort, unabhängig von dieser Wahl.
+- Der **Eingang** zeigt alles sofort, unabhängig von dieser Wahl.
 
 Dieselbe Wahl änderst du auch unter **Einstellungen › Benachrichtigungen**. **Ruhezeiten** mit **Von** und **Bis** hält Push außerhalb deiner Arbeitszeiten zurück: **Von** ist das Ende deiner Arbeitszeit, **Bis** ihr Beginn. **Tägliche Zusammenfassung** mit ihrer Uhrzeit schaltet die Zusammenfassung ein. Unter **Weitere Optionen** findest du **Benachrichtigen an** für deine Arbeitstage, **Kritisches darf Ruhezeiten durchbrechen** und **Zeitzone**, sobald Ruhezeiten oder die tägliche Zusammenfassung an sind.
 
@@ -68,7 +68,7 @@ Pausiere Benachrichtigungen eine Zeit lang, etwa während eines Termins, ohne de
 1. Öffne in SubKit Desktop das Symbol in der Menüleiste und wähle **Benachrichtigungen 1 Stunde pausieren**. Im Cockpit öffnest du **Einstellungen › Benachrichtigungen**.
 2. Willst du die Pause früher beenden, wähle **Benachrichtigungen fortsetzen**.
 
-Während der Pause schickt SubKit keine Push-Benachrichtigungen und zeigt keine Desktop-Banner. Die Liste **Braucht dich** und ihre Zahl laufen weiter. Dringendes erreicht dich trotzdem, wenn du es eingeschaltet hast. Die Pause gilt auf allen deinen Geräten zugleich: Desktop-App, Cockpit und installierte Web-App lesen denselben Stand. Eine Pause mit Ende dauert höchstens 30 Tage. **Bis zum Fortsetzen** hat kein Ende und dauert, bis du **Benachrichtigungen fortsetzen** wählst.
+Während der Pause schickt SubKit keine Push-Benachrichtigungen und zeigt keine Desktop-Banner. Der **Eingang** und seine Zahl laufen weiter. Dringendes erreicht dich trotzdem, wenn du es eingeschaltet hast. Die Pause gilt auf allen deinen Geräten zugleich: Desktop-App, Cockpit und installierte Web-App lesen denselben Stand. Eine Pause mit Ende dauert höchstens 30 Tage. **Bis zum Fortsetzen** hat kein Ende und dauert, bis du **Benachrichtigungen fortsetzen** wählst.
 
 ### Dringendes trotz Ruhezeit bekommen
 
@@ -92,7 +92,7 @@ Was dann gilt:
 - Betroffen sind die Punkte, die eine Freigabe brauchen: eine Version wartet auf Freigabe, ein Zeitplan wartet auf eine Freigabe, eine Freigabe oder eine Dauererlaubnis endet bald oder fehlt.
 - Diese Punkte lösen bei dir keinen Push mehr aus. Die andere Person bekommt ihn, wenn sie aktives Mitglied des Arbeitsbereichs ist und die Freigabe selbst erteilen darf. Darf sie das nicht, bleibt der Push bei dir.
 - Eine vorbereitete Einladung trägt die Rolle **Mitglied**. Diese Rolle darf freigeben.
-- In deiner Liste **Braucht dich** stehen die Punkte weiterhin, mit „Wartet auf Freigabe von …“. Darf die Person die Freigabe nicht erteilen, fehlt dieser Satz, und der Punkt bleibt deine Entscheidung. `GET /v1/attention` liefert dieselbe Person im Feld `waiting_on`.
+- In deinem **Eingang** stehen die Punkte weiterhin, mit „Wartet auf Freigabe von …“. Darf die Person die Freigabe nicht erteilen, fehlt dieser Satz, und der Punkt bleibt deine Entscheidung. `GET /v1/attention` liefert dieselbe Person im Feld `waiting_on`.
 - Ist die Person noch nicht im Arbeitsbereich, bleibt alles bei dir, bis sie beigetreten ist.
 
 Was du unter der Auswahl liest:
@@ -142,8 +142,8 @@ SubKit baut die Links aus `server.public_base_url`. Fehlt der Wert, tragen die K
 ### Grenzen
 
 - **Die Wahl gilt für Push, nicht für die Desktop-App.** SubKit Desktop liest die Liste direkt und richtet sich nach den Ruhezeiten, die du in der App einstellst. Mehr in „SubKit Desktop“.
-- **Die Zusammenfassung nennt nur die Anzahl je Art.** Welche Punkte es sind, zeigt die Liste **Braucht dich**.
-- **Eine Person ohne das Recht freizugeben bekommt keine Hinweise.** Ist die genannte Person aktives Mitglied, darf aber die Freigabe nicht erteilen, bleibt der Push bei dir, und **Einstellungen** › **Einrichtung** warnt dich. Deine Liste **Braucht dich** nennt die Person dann nicht, und der Punkt bleibt deine Entscheidung. Nenne eine Person, die freigeben darf.
+- **Die Zusammenfassung nennt nur die Anzahl je Art.** Welche Punkte es sind, zeigt der **Eingang**.
+- **Eine Person ohne das Recht freizugeben bekommt keine Hinweise.** Ist die genannte Person aktives Mitglied, darf aber die Freigabe nicht erteilen, bleibt der Push bei dir, und **Einstellungen** › **Einrichtung** warnt dich. Dein **Eingang** nennt die Person dann nicht, und der Punkt bleibt deine Entscheidung. Nenne eine Person, die freigeben darf.
 - **Bereits versendete Nachrichten lassen sich nicht zurückholen.** Stellst du auf Arbeitszeiten um, gilt das ab der nächsten Prüfung.
 
 ### Wenn etwas nicht klappt

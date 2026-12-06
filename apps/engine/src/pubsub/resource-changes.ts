@@ -11,6 +11,7 @@ export const RESOURCE_CHANGE_TYPES = [
   "connector.credential_changed",
   "knowledge_source.changed",
   "file.changed",
+  "intake.item_changed",
   "identity.changed",
   "rbac.changed",
   "api_key.changed",
@@ -36,6 +37,7 @@ export interface ResourceChangeIds {
   hook_id?: string | null;
   connector_id?: string | null;
   knowledge_source_id?: string | null;
+  intake_item_id?: string | null;
   task_id?: string | null;
   task_run_id?: string | null;
   task_grant_id?: string | null;
@@ -71,5 +73,17 @@ export async function emitResourceChange(
     channel: "resource.lifecycle",
     type: input.type,
     payload,
+  });
+}
+
+export async function emitIntakeItemChange(
+  tx: Executor,
+  tenant_id: string,
+  intake_item_id: string | null,
+): Promise<void> {
+  await emitResourceChange(tx, {
+    tenant_id,
+    type: "intake.item_changed",
+    ids: { intake_item_id },
   });
 }

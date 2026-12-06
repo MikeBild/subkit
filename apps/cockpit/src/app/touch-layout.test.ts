@@ -32,7 +32,15 @@ describe("touch and phone layout", () => {
       join(src, "components/cockpit/patterns/responsive-workspace.tsx"),
       "utf8",
     );
-    expect(shell).toContain('<SidebarInset className="min-h-0 min-w-0 overflow-clip"');
+    const frame = readFileSync(
+      join(src, "../../../packages/ui/src/templates/app-shell.tsx"),
+      "utf8",
+    );
+    expect(shell).toContain("<ShellFrame");
+    expect(frame).toContain('className="grid h-dvh min-h-0 grid-cols-[auto_1fr] overflow-clip');
+    expect(frame).toContain(
+      'className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-clip"',
+    );
     expect(shell).not.toContain('className="h-full min-h-0 overflow-hidden"');
     expect(workspace).toContain('className="grid min-h-0 min-w-0 flex-1 overflow-clip"');
   });

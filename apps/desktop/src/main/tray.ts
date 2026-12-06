@@ -29,7 +29,6 @@ export function trayTemplate(model: TrayModel, actions: TrayActions): MenuItemCo
     return {
       label: item.label,
       enabled: item.enabled,
-      ...(item.checked === undefined ? {} : { type: "checkbox" as const, checked: item.checked }),
       click: actions[item.action],
       ...(item.sublabel ? { sublabel: item.sublabel } : {}),
       ...(item.accelerator ? { accelerator: item.accelerator, registerAccelerator: false } : {}),

@@ -2,8 +2,9 @@ import type { components } from "@cli-core/engine-api/openapi";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiCall } from "@/api/call";
-import { ApiError } from "@/api/client";
+import { ApiError, getConversation } from "@/api/client";
 import { useSetup } from "@/api/setup";
+import { openQuestionOf } from "@/features/chat";
 import {
   type ApprovalLimits,
   approvalLimits,
@@ -14,6 +15,7 @@ import {
 } from "@/features/operations";
 import {
   pairReview,
+  pendingSaveElicitationId,
   type ReviewBlockedMessageKey,
   workflowReviewBlockedKey,
   workflowReviewFailure,
@@ -33,7 +35,7 @@ const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 export function WorkflowReview({
   conversationId,
-  elicitationId,
+  elicitationId: requestedElicitationId,
   open,
   onOpenChange,
 }: {
@@ -47,6 +49,7 @@ export function WorkflowReview({
   const pairHints = usePairVisibility(open).hints;
   const setup = useSetup(open);
   const pair = pairReview(pairHints, setup.data?.approver);
+  const [elicitationId, setElicitationId] = useState(requestedElicitationId);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [selectedActions, setSelectedActions] = useState<Actions>(saveActions);
   const [limits, setLimits] = useState<ApprovalLimits>(() => approvalLimits(null, new Date()));
@@ -86,15 +89,16 @@ export function WorkflowReview({
     [store],
   );
   const prepare = useCallback(
-    async (actions: Actions = saveActions) => {
+    async (actions: Actions = saveActions, target: string = elicitationId) => {
       if (finalizing.current) return;
       const current = ++generation.current;
       setState("preparing");
       setMessage(undefined);
+      setBlockedKey(null);
       try {
         const value = await apiCall("post", "/v1/conversations/{id}/workflow-reviews", {
           path: { id: conversationId },
-          body: { elicitation_id: elicitationId, ...actions },
+          body: { elicitation_id: target, ...actions },
           limits: { timeoutMs: 30_000 },
         });
         if (current === generation.current) accept(value);
@@ -102,7 +106,7 @@ export function WorkflowReview({
         if (current !== generation.current) return;
         const failure = workflowReviewFailure(error, false);
         setState(failure);
-        if (failure === "blocked" && error instanceof ApiError) {
+        if ((failure === "blocked" || failure === "failed") && error instanceof ApiError) {
           setMessage(error.message);
           setBlockedKey(workflowReviewBlockedKey(error));
         }
@@ -157,6 +161,24 @@ export function WorkflowReview({
     arm();
     return () => window.clearTimeout(timer);
   }, [receipt, state]);
+  const reviewCurrentSave = async () => {
+    setState("preparing");
+    try {
+      const current = pendingSaveElicitationId(
+        openQuestionOf(await getConversation(conversationId)),
+      );
+      if (!current) {
+        setState("superseded");
+        setMessage(t("reviewWorkflow.noPendingSave"));
+        return;
+      }
+      setElicitationId(current);
+      await prepare(saveActions, current);
+    } catch (error) {
+      setState("failed");
+      if (error instanceof ApiError) setMessage(error.message);
+    }
+  };
   const refreshConversation = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] }),
@@ -188,7 +210,7 @@ export function WorkflowReview({
     } catch (error) {
       const failure = workflowReviewFailure(error, true);
       setState(failure);
-      if (failure === "blocked" && error instanceof ApiError) {
+      if ((failure === "blocked" || failure === "failed") && error instanceof ApiError) {
         setMessage(error.message);
         setBlockedKey(workflowReviewBlockedKey(error));
       }
@@ -316,7 +338,7 @@ export function WorkflowReview({
       }}
       onRememberChange={(checked) => void changePolicy(checked)}
       onComplete={(saveOnly) => void complete(saveOnly)}
-      onRefresh={() => void prepare()}
+      onRefresh={() => void (state === "superseded" ? reviewCurrentSave() : prepare())}
       onCheckResult={() => {
         if (receipt) void checkResult(receipt.receipt_id);
         else {

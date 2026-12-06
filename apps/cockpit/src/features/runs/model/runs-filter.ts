@@ -133,10 +133,16 @@ export function runsSheetOpen(search: string): boolean {
   return new URLSearchParams(search).get("runs") === "all";
 }
 
-export function runsSheetSearch(search: string, open: boolean): string {
+export function runsSheetSearch(
+  search: string,
+  open: boolean,
+  filter: { workflowId?: string | null } = {},
+): string {
   const params = new URLSearchParams(search);
-  if (open) params.set("runs", "all");
-  else {
+  if (open) {
+    params.set("runs", "all");
+    if (filter.workflowId) params.set(RUNS_FILTER_PARAMS.workflowId, filter.workflowId);
+  } else {
     params.delete("runs");
     for (const key of RUNS_FILTER_KEYS) params.delete(key);
   }

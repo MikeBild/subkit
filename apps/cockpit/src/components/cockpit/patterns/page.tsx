@@ -3,7 +3,6 @@ import { cn } from "@ui/lib/utils";
 import { ErrorState } from "@ui/molecules/error-notice";
 import type { ReactNode } from "react";
 import { ActionFailureHost } from "./action-failure";
-import { ColumnToggleScope } from "./column-toggle-claim";
 import { usePageFailure } from "./use-error-detail";
 
 export type PageKind = "list" | "detail" | "settings" | "workspace";
@@ -53,63 +52,61 @@ export function Page({
   const pad = pageGutter(kind);
   const failed = usePageFailure(failure);
   return (
-    <ColumnToggleScope>
-      <main
-        className="flex min-h-0 min-w-0 flex-1 flex-col"
-        data-testid={testId}
-        data-sk-surface={surface}
-        data-page-kind={kind}
-        data-page-failed={failure ? "true" : undefined}
-      >
-        {failure ? (
-          <div className={cn("min-h-0 flex-1 overflow-y-auto", PAGE_GUTTER)} data-slot="page-error">
-            {failed ? <ErrorState {...failed} heading="h1" /> : null}
-          </div>
-        ) : (
-          <>
-            {header ? (
-              <div className={cn("shrink-0", PAGE_GUTTER)}>
-                <div className={column}>{header}</div>
-              </div>
-            ) : null}
-            {toolbar ? (
-              <div className={cn("shrink-0 pb-3", pad)}>
-                <div
-                  data-sk-slot="filters"
-                  className={cn("flex flex-wrap items-center gap-2", column)}
-                >
-                  {toolbar}
-                </div>
-              </div>
-            ) : null}
-            {failureHost ? (
-              <div className={cn("shrink-0 empty:hidden", pad)} data-slot="page-failure">
-                <ActionFailureHost level="page" className={cn("pb-3", column)} />
-              </div>
-            ) : null}
-            {scroll === "content" ? (
-              <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-clip", pad)}>
-                <div
-                  data-sk-slot="content"
-                  className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-clip", column)}
-                >
-                  {children}
-                </div>
-              </div>
-            ) : (
+    <main
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      data-testid={testId}
+      data-sk-surface={surface}
+      data-page-kind={kind}
+      data-page-failed={failure ? "true" : undefined}
+    >
+      {failure ? (
+        <div className={cn("min-h-0 flex-1 overflow-y-auto", PAGE_GUTTER)} data-slot="page-error">
+          {failed ? <ErrorState {...failed} heading="h1" /> : null}
+        </div>
+      ) : (
+        <>
+          {header ? (
+            <div className={cn("shrink-0", PAGE_GUTTER)}>
+              <div className={column}>{header}</div>
+            </div>
+          ) : null}
+          {toolbar ? (
+            <div className={cn("shrink-0 pb-3", pad)}>
               <div
-                data-sk-slot="scroll-region"
-                className={cn("min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-6", pad)}
+                data-sk-slot="filters"
+                className={cn("flex flex-wrap items-center gap-2", column)}
               >
-                <div data-sk-slot="content" className={column}>
-                  {children}
-                </div>
+                {toolbar}
               </div>
-            )}
-          </>
-        )}
-      </main>
-    </ColumnToggleScope>
+            </div>
+          ) : null}
+          {failureHost ? (
+            <div className={cn("shrink-0 empty:hidden", pad)} data-slot="page-failure">
+              <ActionFailureHost level="page" className={cn("pb-3", column)} />
+            </div>
+          ) : null}
+          {scroll === "content" ? (
+            <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-clip", pad)}>
+              <div
+                data-sk-slot="content"
+                className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-clip", column)}
+              >
+                {children}
+              </div>
+            </div>
+          ) : (
+            <div
+              data-sk-slot="scroll-region"
+              className={cn("min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto pb-6", pad)}
+            >
+              <div data-sk-slot="content" className={column}>
+                {children}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </main>
   );
 }
 

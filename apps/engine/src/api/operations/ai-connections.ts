@@ -25,7 +25,7 @@ import {
   testAiConnectionReplacementKey,
   testConnectionCapabilities,
   updateAiConnection,
-  workspaceChatSetup,
+  workspaceAccessFor,
 } from "../../llm/index.ts";
 import { IdParam } from "../common-schemas.ts";
 import { defineOperation, isRejection, reject } from "./index.ts";
@@ -161,7 +161,7 @@ export const listAiConnectionsOperation = defineOperation<
       if (isRejection(outcome)) return { ok: false, data: { error: outcome.code } };
       const workspace = await ctx.engineClient.identity.whoami();
       if (!workspace) return { ok: false, data: { error: "workspace_not_found" } };
-      const setup = await workspaceChatSetup(ctx.db, workspace);
+      const setup = await workspaceAccessFor(ctx.db, workspace, "chat");
       const access = setup.access;
       const route =
         setup.route ?? (access.configured ? await resolveModelRoute(ctx.tenant_id, ctx.db) : null);

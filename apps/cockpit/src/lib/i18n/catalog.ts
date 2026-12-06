@@ -73,7 +73,6 @@ export const catalogEn = {
   "catalog.allStatuses": "All statuses",
   "catalog.allCategories": "All categories",
   "catalog.categoryOther": "Without a category",
-  "catalog.columns": "Columns",
   "catalog.records": "records",
   "catalogMeta.empty": "No description yet — the assistant adds one shortly.",
   "catalogMeta.byAssistant": "written by the assistant",
@@ -136,7 +135,7 @@ export const catalogDe: Record<keyof typeof catalogEn, string> = {
   "catalogCategories.renameHelp":
     "Umbenennen ändert alle Einträge. Ein vorhandener Name führt beide Kategorien zusammen.",
   "catalogCategories.edit": "Kategorie bearbeiten",
-  "catalogCategories.subtitle": "Gemeinsam für Workflows, Connectors, Wissen, Skills und Dateien.",
+  "catalogCategories.subtitle": "Gemeinsam für Workflows, Konnektoren, Wissen, Skills und Dateien.",
   "catalogCategories.summary.other": "{count} Kategorien",
   "catalogCategories.summary.one": "{count} Kategorie",
   "catalogCategories.title": "Kategorien",
@@ -169,7 +168,6 @@ export const catalogDe: Record<keyof typeof catalogEn, string> = {
   "catalog.allStatuses": "Alle Status",
   "catalog.allCategories": "Alle Kategorien",
   "catalog.categoryOther": "Ohne Kategorie",
-  "catalog.columns": "Spalten",
   "catalog.records": "Datensätze",
   "catalogMeta.empty": "Noch keine Beschreibung – die KI ergänzt sie in Kürze.",
   "catalogMeta.byAssistant": "von KI verfasst",
@@ -179,7 +177,7 @@ export const catalogDe: Record<keyof typeof catalogEn, string> = {
     "Wofür es da ist, in einfachen Worten. Die KI liest diesen Text, um das Richtige zu finden. Leer lassen, dann schreibt die KI ihn.",
   "catalogMeta.category": "Kategorie",
   "catalogMeta.categoryHelp":
-    "Eine Kategorienliste für Workflows, Connectors, Quellen, Skills und Dateien.",
+    "Eine Kategorienliste für Workflows, Konnektoren, Quellen, Skills und Dateien.",
   "catalogMeta.newCategory": "Neue Kategorie …",
   "catalogMeta.newCategoryName": "Name der neuen Kategorie",
   "catalogMeta.invalidCategory": "Bitte Buchstaben oder Ziffern verwenden.",

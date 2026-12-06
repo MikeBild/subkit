@@ -62,7 +62,7 @@ do {
 
   // The released first-run page exposes the support report action. This is a
   // visible user action; no diagnostic payload is synthesized by the harness.
-  _ = try press(["Report a problem", "Fehler melden"])
+  _ = try press(["Report a problem", "Problem melden"])
   let copyActivated = (try? press(["Copy diagnostics", "Diagnose kopieren"])) ?? false
 
   var copiedJSON: [String: Any]?

@@ -1,0 +1,84 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Button } from "@ui/atoms/button";
+import { de } from "@ui/i18n/de";
+import type { RunOutcome } from "@ui/lib/run-history";
+import { expect, fn, userEvent, within } from "storybook/test";
+import { RunHistory } from "./run-history";
+
+const history: RunOutcome[] = [
+  "success",
+  "success",
+  "none",
+  "success",
+  "fail",
+  "success",
+  "success",
+  "success",
+  "none",
+  "success",
+  "success",
+  "fail",
+  "success",
+  "success",
+];
+
+const open = fn();
+
+const meta = {
+  title: "Organisms/RunHistory",
+  component: RunHistory,
+  args: {
+    history,
+    total: 12,
+    average: "1,8 s",
+    runs: [
+      { id: "r3", when: "Today 07:00", outcome: "success", duration: "1,6 s", onOpen: open },
+      {
+        id: "r2",
+        when: "Yesterday 07:00",
+        outcome: "fail",
+        duration: "0,4 s",
+        note: "no access to Gmail",
+        action: (
+          <Button type="button" size="sm" variant="outline">
+            Discuss in chat
+          </Button>
+        ),
+      },
+      { id: "r1", when: "Mon 07:00", outcome: "success", duration: "2,1 s" },
+    ],
+  },
+} satisfies Meta<typeof RunHistory>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {
+  tags: ["visual"],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("83 %")).toBeVisible();
+    await expect(canvas.getByText("12")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Today 07:00" }));
+    await expect(open).toHaveBeenCalled();
+  },
+};
+
+export const ShowAll: Story = {
+  args: { onShowAll: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: de.runs.showAll }));
+    await expect(args.onShowAll).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const WithoutRuns: Story = {
+  tags: ["visual"],
+  args: { history: [], runs: [], average: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(de.runs.empty)).toBeVisible();
+    await expect(canvas.getAllByText("–")).toHaveLength(2);
+  },
+};

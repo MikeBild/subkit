@@ -572,7 +572,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                             def capture_live(leg, command_id):
                                 directory = work / leg / command_id
                                 transcript = desktop_steps(directory, [
-                                    {"op": "tray_press", "any": ["Open live view"]},
+                                    *catalog.open_live_view(),
                                     catalog.text("Latest redacted screenshot", timeout=10),
                                     {"op": "copy_live_png", "any": ["Latest redacted screenshot"]}])
                                 if transcript.get("status") != "completed":
@@ -582,7 +582,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                             def hand_back():
                                 try:
                                     result = desktop_steps(work / "frame-handover", [
-                                        {"op": "tray_press", "any": ["Open live view"]},
+                                        *catalog.open_live_view(),
                                         catalog.text("Your turn", timeout=15),
                                         catalog.press("Hand back to SubKit", roles=["AXButton"])])
                                 except (OSError, ValueError, subprocess.SubprocessError):

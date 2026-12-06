@@ -66,14 +66,15 @@ import {
   restartOfferAfterSave,
   restartSaveNote,
   type ScopedArea,
+  SETTINGS_NAV_LABEL,
   type SettingAreaId,
   type SettingDraftScope,
   SettingField,
   type SettingItem,
-  SettingsAreaFrame,
   SettingsAttentionLine,
   type SettingsFilter,
   type SettingsLevel,
+  SettingsNavFrame,
   SettingsReadOnlyNotice,
   type SettingsResponse,
   SettingsRestartDialog,
@@ -83,7 +84,6 @@ import {
   SettingsSectionNav,
   SettingsSummary,
   SetupSection,
-  StartLayoutRows,
   scopedAreaOf,
   settingAreaOf,
   settingDraftError,
@@ -98,6 +98,7 @@ import {
   settingsLevelFromUrl,
   settingsPatches,
   settingsReadQuery,
+  settingsRedirect,
   settingsSaveFailure,
   settingsSaveReason,
   settingsViewFromUrl,
@@ -109,14 +110,13 @@ import {
   useNotificationActions,
   useRestartOffer,
   useSettingsDrafts,
-  visibleSettingAreas,
+  visibleSettingsNav,
   WorkspaceAiArea,
   WorkspaceArea,
   workspaceAiEditable,
   workspaceAiStatus,
 } from "@/features/settings";
 import { SpendSettings } from "@/features/usage";
-import { VaultArea } from "@/features/vault";
 import { PreparedChanges } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
@@ -185,11 +185,15 @@ export function SettingsPage() {
   const workspaceAi = workspaceAiEditable(access);
   const desktop = useDesktopSettings();
   const onDesktop = desktop !== null;
-  const areas = useMemo(() => visibleSettingAreas(access, onDesktop), [access, onDesktop]);
+  const navGroups = useMemo(() => visibleSettingsNav(access, onDesktop), [access, onDesktop]);
   const level = useMemo<SettingsLevel>(
     () => openSettingsLevel(settingsLevelFromUrl(searchStr), access, onDesktop),
     [searchStr, access, onDesktop],
   );
+  const moved = settingsRedirect(searchStr);
+  useEffect(() => {
+    if (moved) router.history.replace(absolute(moved));
+  }, [moved, router]);
   const canWrite = engine === "write";
   const canReadEngine = engineShown && permissions.includes("settings:read:global");
   const [personal, setPersonal] = useState<PersonalDrafts>({});
@@ -486,14 +490,12 @@ export function SettingsPage() {
       : []),
   ]);
   const frame = (area: SettingAreaId, children: ReactNode) => (
-    <SettingsAreaFrame
-      area={area}
-      areas={areas}
-      expert={engineShown}
-      drafted={drafted}
-      attention={marked}
-      onNavigate={navigate}
-    >
+    <div className="flex min-w-0 flex-col gap-4" data-testid="settings-area-frame">
+      {area === "operations" ? (
+        <p className="text-xs text-muted-foreground" data-testid="settings-area-audience">
+          {t("settings.area.operations.audience")}
+        </p>
+      ) : null}
       {area === "notifications" ? (
         <Notifications
           terminal={engineShown ? { tenant: session.tenant.id, canWrite } : null}
@@ -502,7 +504,7 @@ export function SettingsPage() {
       ) : (
         children
       )}
-    </SettingsAreaFrame>
+    </div>
   );
   const all = level.kind === "all";
   const header = all ? (
@@ -512,10 +514,10 @@ export function SettingsPage() {
       purpose={t("settings.all.purpose")}
     />
   ) : (
-    <TopPageHeader title={t("nav.settings")} />
+    <TopPageHeader title={t(SETTINGS_NAV_LABEL[level.area])} testId="settings-area-title" />
   );
 
-  return (
+  const page = (
     <Page kind="settings" scroll="page" testId="admin-settings" header={header}>
       <div className={cn("grid gap-4 pb-20", !all && "pt-6")} data-testid="settings-system">
         {canReadEngine && (level.kind === "all" || !personalArea) ? (
@@ -533,7 +535,6 @@ export function SettingsPage() {
               extra={
                 <>
                   <LaunchAtLoginRow control={desktop} />
-                  <StartLayoutRows />
                   <SaveNotesSwitch />
                 </>
               }
@@ -549,18 +550,15 @@ export function SettingsPage() {
             <>
               <DevicesArea />
               <LocalDevicesQuestion />
+              {desktop ? <UpdatesPanel control={desktop} /> : null}
             </>,
           )
-        ) : personalArea === "updates" && desktop ? (
-          frame("updates", <UpdatesPanel control={desktop} />)
-        ) : personalArea === "privacy" && desktop ? (
+        ) : level.kind === "area" && level.area === "privacy" && desktop && !engineShown ? (
           frame("privacy", <PrivacyPanel control={desktop} />)
         ) : personalArea === "help" ? (
           frame("help", <HelpArea />)
         ) : personalArea === "rules" ? (
           frame("rules", <RulesArea />)
-        ) : personalArea === "vault" ? (
-          frame("vault", <VaultArea />)
         ) : personalArea === "usage" ? (
           frame("usage", <SpendSettings />)
         ) : personalArea === "workspace" ? (
@@ -666,6 +664,7 @@ export function SettingsPage() {
           frame(
             level.area,
             <>
+              {level.area === "privacy" && desktop ? <PrivacyPanel control={desktop} /> : null}
               <SettingsReadOnlyNotice canWrite={canWrite} ask />
               <GuidedArea
                 key={`${level.area}-${formKey}`}
@@ -730,6 +729,20 @@ export function SettingsPage() {
         />
       ) : null}
     </Page>
+  );
+  if (level.kind !== "area") return page;
+  return (
+    <SettingsNavFrame
+      fill
+      active={level.area}
+      groups={navGroups}
+      expert={engineShown}
+      drafted={drafted}
+      attention={marked}
+      onNavigate={navigate}
+    >
+      {page}
+    </SettingsNavFrame>
   );
 }
 

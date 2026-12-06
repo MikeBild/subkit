@@ -47,6 +47,7 @@ function main(patch: Partial<LocalView> = {}): ConnectState {
     local: local(patch),
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
   };
 }

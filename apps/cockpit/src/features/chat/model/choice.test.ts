@@ -82,12 +82,14 @@ test("a multi-select question becomes a choice that takes several answers within
 });
 test("each answer kind is sent in the shape the engine validates; skipping cancels", () => {
   expect(choiceAnswerBody({ kind: "one", value: "preview" })).toEqual({
+    action: "answer",
     output: { value: "preview" },
   });
   expect(choiceAnswerBody({ kind: "many", values: ["mail", "sms"] })).toEqual({
+    action: "answer",
     output: { values: ["mail", "sms"] },
   });
-  expect(choiceAnswerBody({ kind: "dismiss" })).toEqual({ output: null, status: "cancelled" });
+  expect(choiceAnswerBody({ kind: "dismiss" })).toEqual({ action: "cancel" });
 });
 
 test("an answered multi-select question reads as answered like the other question kinds", () => {

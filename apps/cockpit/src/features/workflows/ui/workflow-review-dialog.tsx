@@ -31,6 +31,7 @@ export type WorkflowReviewState =
   | "completing"
   | "completed"
   | "stale"
+  | "superseded"
   | "expired"
   | "failed"
   | "uncertain"
@@ -113,7 +114,10 @@ export function WorkflowReviewDialog({
   const terminal = state === "completed" || state === "uncertain";
   const editable = ready && !policyBusy;
   const canComplete = ready && !policyBusy && (!scheduleSelected || grantSelected);
-  const stateLabel = state === "blocked" ? message : t(`reviewWorkflow.${state}`);
+  const stateLabel =
+    state === "blocked" || (state === "superseded" && message)
+      ? message
+      : t(`reviewWorkflow.${state}`);
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
@@ -162,7 +166,7 @@ export function WorkflowReviewDialog({
             ) : null}
             {stateLabel}
           </div>
-          {message && state !== "blocked" && (
+          {message && state !== "blocked" && state !== "superseded" && (
             <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
               {message}
             </p>
@@ -365,6 +369,7 @@ export function WorkflowReviewDialog({
               {t("reviewWorkflow.checkResult")}
             </Button>
           ) : state === "stale" ||
+            state === "superseded" ||
             state === "expired" ||
             state === "failed" ||
             state === "blocked" ? (

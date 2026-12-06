@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { classifyChatElicitError } from "../../../chat/elicit-routing.ts";
+import { classifyChatElicitError } from "../../../chat/card-answers.ts";
 import { ElicitationValidationError } from "../../service/elicit.ts";
 import { validateElicitationAnswer } from "./validate-answer.ts";
 

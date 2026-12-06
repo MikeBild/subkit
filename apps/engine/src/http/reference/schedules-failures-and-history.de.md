@@ -23,7 +23,7 @@ Du weißt dann auch, wie du einen Zeitplan fortsetzt und eine Freigabe erneuerst
 
 Ein gescheiterter Run zeigt einen Hinweis mit drei Teilen: was passiert ist, eine empfohlene Handlung und die zugeklappten **Technischen Angaben**.
 
-1. Öffne den Run über **Runs** oder über die Liste **Braucht dich** in der **Übersicht**.
+1. Öffne den Run über **Runs** oder über den **Eingang**.
 2. Lies die Ursache und wähle die empfohlene Handlung.
 
 | Ursache | Empfohlene Handlung |
@@ -53,11 +53,11 @@ Bevor du einen Zeitplan anlegst oder änderst, und an jedem Zeitplan zeigt SubKi
 - Ohne abgeschlossenen Run liest du „Noch keine Schätzung“.
 - Die Preise sind die aktuellen Modellpreise in der Währung, die unter **Nutzung** eingestellt ist. Andere Kosten, etwa für externe Dienste, sind nicht enthalten.
 
-Die Schätzung folgt dem Rhythmus, während du ihn änderst. Du siehst sie auch an einem Zeitplan, der in der **Übersicht** auf eine Freigabe wartet.
+Die Schätzung folgt dem Rhythmus, während du ihn änderst. Du siehst sie auch an einem Zeitplan, der im **Eingang** auf eine Freigabe wartet.
 
 ### Warum ein Zeitplan wartet
 
-Ein gehaltener Zeitplan startet keinen Run, verliert aber nichts. Sobald du den Grund behebst, läuft er weiter. Der Grund steht am Workflow, in der **Übersicht** und im **Zeitplan-Verlauf**.
+Ein gehaltener Zeitplan startet keinen Run, verliert aber nichts. Sobald du den Grund behebst, läuft er weiter. Der Grund steht am Workflow, im **Eingang** und im **Zeitplan-Verlauf**.
 
 | Was du liest | Was du tust |
 | --- | --- |
@@ -72,7 +72,7 @@ Ein gehaltener Zeitplan startet keinen Run, verliert aber nichts. Sobald du den 
 
 ### Warum ein Workflow angehalten ist
 
-Solange ein Workflow angehalten ist, warten seine automatischen Starts. Nichts startet automatisch, bis du den Grund behebst. In der **Übersicht** nennt der Punkt unter **Braucht dich** den Grund mit einem kurzen Kennzeichen und einem Satz.
+Solange ein Workflow angehalten ist, warten seine automatischen Starts. Nichts startet automatisch, bis du den Grund behebst. Im **Eingang** nennt der Punkt den Grund mit einem kurzen Kennzeichen und einem Satz.
 
 | Kennzeichen | Was der Satz sagt | Was du tust |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ Scheitert ein geplanter Workflow-Run mehrmals in Folge an derselben Ursache, bre
 - Als Fehler zählt ein geplanter Run, der fehlgeschlagen ist oder seine Zeit überschritten hat. Ein Run von Hand zählt nicht.
 - Ein erfolgreicher Run, ein gestoppter Run oder ein Fehler mit anderer Ursache beendet die Folge.
 - Termine, die in eine Wartezeit fallen, stehen im Verlauf als „Übersprungen: Nach wiederholten Fehlern wartet der Zeitplan länger bis zum nächsten Versuch.“
-- Die Pause meldet SubKit genau einmal: als Punkt „Nach wiederholten Fehlern pausiert“ unter **Braucht dich**, als Push und als Ereignis `schedule.auto_paused`.
+- Die Pause meldet SubKit genau einmal: als Punkt „Nach wiederholten Fehlern pausiert“ im **Eingang**, als Push und als Ereignis `schedule.auto_paused`.
 - Das gilt für Zeitpläne von Workflows. Zeitpläne von Aufgaben werden nicht gebremst und nicht automatisch pausiert.
 
 ### Einen pausierten Zeitplan fortsetzen
@@ -112,9 +112,9 @@ Nach dem Fortsetzen zählt SubKit die Fehler neu. Geändert wurde durch die Paus
 
 ### Nur einen Teil einer vorgeschlagenen Korrektur übernehmen
 
-Scheitert ein Workflow immer wieder, kann SubKit eine Korrektur vorschlagen. Du findest sie in der **Übersicht** unter **Braucht dich**. Eine Korrektur kann aus mehreren Änderungen bestehen. Du übernimmst nur die, die du willst.
+Scheitert ein Workflow immer wieder, kann SubKit eine Korrektur vorschlagen. Du findest sie im **Eingang**. Eine Korrektur kann aus mehreren Änderungen bestehen. Du übernimmst nur die, die du willst.
 
-1. Öffne die vorgeschlagene Korrektur in der **Übersicht**. Jede Änderung steht als ein Satz da, zum Beispiel „Ändert die Adresse von … auf ….“
+1. Öffne die vorgeschlagene Korrektur im **Eingang**. Jede Änderung steht als ein Satz da, zum Beispiel „Ändert die Adresse von … auf ….“
 2. Wähle die Änderungen ab, die du nicht willst. Abgewählte Änderungen bleiben weg. „2 von 3 ausgewählt“ zeigt deine Wahl.
 3. Hast du eine Änderung abgewählt, wähle **Erst testen**. Der Test spielt den fehlgeschlagenen Schritt mit deiner Auswahl nach und schreibt nichts in andere Systeme. Nach einem erfolgreichen Test liest du „Der Test lief ohne Fehler. In andere Systeme wurde nichts geschrieben.“
 4. Wähle **Übernehmen und speichern**. SubKit übernimmt die ausgewählten Änderungen in den Workflow.
@@ -157,11 +157,11 @@ Eine Freigabe eines Workflows und die Dauererlaubnis einer Aufgabe können ein E
 
 | Wann | Was passiert |
 | --- | --- |
-| 7 Tage vorher: Hinweis | Am Workflow oder an der Aufgabe erscheint ein Hinweis wie „Die Freigabe läuft in 5 Tagen ab“ mit **Erneuern**. Unter **Braucht dich** erscheint ein Punkt, und mit eingeschaltetem Push bekommst du den Hinweis auch auf deine Geräte. |
+| 7 Tage vorher: Hinweis | Am Workflow oder an der Aufgabe erscheint ein Hinweis wie „Die Freigabe läuft in 5 Tagen ab“ mit **Erneuern**. Im **Eingang** erscheint ein Punkt, und mit eingeschaltetem Push bekommst du den Hinweis auch auf deine Geräte. |
 | 3 Tage vorher: Benachrichtigung | SubKit sendet einmal das Ereignis `workflow.approval_expiring` oder `task.grant_expiring` an Abonnements, Webhooks und den `subkit`-Eingang. |
-| Weniger als ein Zehntel der Runs übrig | Bei einer Freigabe mit Run-Grenze erscheint der Punkt unter **Braucht dich** ebenfalls. |
+| Weniger als ein Zehntel der Runs übrig | Bei einer Freigabe mit Run-Grenze erscheint der Punkt im **Eingang** ebenfalls. |
 
-1. Wähle **Erneuern** im Hinweis oder am Punkt unter **Braucht dich**.
+1. Wähle **Erneuern** im Hinweis oder am Punkt im **Eingang**.
 2. Beim Workflow öffnet sich der Freigabe-Dialog, bei der Aufgabe der Dialog der Dauererlaubnis. Prüfe, was aufgelistet ist, und wähle die neue Gültigkeit.
 3. Bestätige.
 
@@ -196,7 +196,7 @@ Manchmal stoppt SubKit, während ein Schritt gerade eine Änderung an ein andere
 ### Grenzen
 
 - **Die Schwellen sind fest.** Wartezeiten, die Pause nach fünf Fehlern, die 90 Tage des Verlaufs und die Fristen der Ankündigung lassen sich nicht einstellen.
-- **Fehlende Eingaben pausieren nichts.** Ein Zeitplan, dem Eingaben fehlen, wird gehalten und meldet sich in der **Übersicht**, zählt aber nicht als Fehler.
+- **Fehlende Eingaben pausieren nichts.** Ein Zeitplan, dem Eingaben fehlen, wird gehalten und meldet sich im **Eingang**, zählt aber nicht als Fehler.
 - **Die Ursache der Pause ist bei vertraulichen Workflows grob.** Für sie zählt SubKit alle Fehler ohne erkannte Ursache als dieselbe Ursache.
 - **Manche Gründe bei Aufgaben haben keinen eigenen Text.** Ist die Dauererlaubnis aufgebraucht, passt sie nicht mehr zur geänderten Aufgabe, fehlt die Besitzerin, fehlt der KI-Anbieter oder ist die Aufgabe pausiert, steht im Verlauf nur „Angehalten, bis du handelst.“ Den genauen Grund zeigt die Seite der Aufgabe.
 - **Der `subkit`-Eingang bestehender Arbeitsbereiche bekommt die neuen Ereignisse nicht von selbst.** Ergänze sie mit `subkit notifications rules` in der gespeicherten Regel.

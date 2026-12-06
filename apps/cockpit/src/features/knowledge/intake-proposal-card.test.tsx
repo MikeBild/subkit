@@ -145,10 +145,10 @@ describe("intake proposal card", () => {
       },
     };
     const pending = render(target, SKILL_WRITER);
-    expect(pending).toContain("nur für Connector …");
+    expect(pending).toContain("nur für Konnektor …");
     expect(confirmButton(pending)).toContain('disabled=""');
     const html = render(target, SKILL_WRITER, {}, { [`/v1/connectors/${SKILL}`]: "Orders API" });
-    expect(html).toContain("Neuer Skill „Paging“ · betrieb · nur für Connector Orders API");
+    expect(html).toContain("Neuer Skill „Paging“ · betrieb · nur für Konnektor Orders API");
     expect(confirmButton(html)).not.toContain('disabled=""');
   });
 

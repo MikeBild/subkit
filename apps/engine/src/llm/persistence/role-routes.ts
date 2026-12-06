@@ -1,4 +1,5 @@
 import type { AiModelRole } from "@shared/llm-providers.ts";
+import { modelFitsRole } from "@shared/model-role-capability.ts";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { connectionPolicyRefusal, getConfig } from "../../config/index.ts";
@@ -79,6 +80,14 @@ export function replaceAiRoleRoute(
           )
         )
           return "policy_refused" as const;
+        const kinds = new Map(owned.map((row) => [row.id.toLowerCase(), row.kind]));
+        if (
+          targets.some((target) => {
+            const kind = kinds.get(target.connection_id.toLowerCase());
+            return kind === undefined || !modelFitsRole(role, kind, target.model);
+          })
+        )
+          return "capability_missing" as const;
       }
       await tx
         .delete(llmRoleRoutes)

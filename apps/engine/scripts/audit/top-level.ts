@@ -1,7 +1,9 @@
 export const TOP_LEVEL_DIRECTORIES: Readonly<Record<string, string>> = {
+  ".agents": "Storybook agent skills pinned by skills-lock.json",
   ".factory": "SoFaKit factory setup and fixer rules",
   ".githooks": "git hooks",
   ".github": "CI workflows",
+  ".storybook": "Storybook configuration for the component catalog and its story tests",
   apps: "the products",
   features: "SoFaKit factory feature specs, one folder per feature with its spec",
   docker:
@@ -22,6 +24,7 @@ export const TOP_LEVEL_FILES = [
   ".gitattributes",
   ".gitignore",
   ".gitleaks.toml",
+  ".mcp.json",
   ".semgrep-excluded-rules",
   ".semgrepignore",
   "Dockerfile",
@@ -39,7 +42,9 @@ export const TOP_LEVEL_FILES = [
   "stryker.config.json",
   "subkit.config.example.json",
   "tsconfig.base.json",
+  "skills-lock.json",
   "tsconfig.json",
+  "vitest.storybook.config.ts",
 ] as const;
 
 export function unexpectedTopLevelEntries(paths: readonly string[]): string[] {

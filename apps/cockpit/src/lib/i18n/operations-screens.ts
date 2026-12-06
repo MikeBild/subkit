@@ -2,7 +2,6 @@ export const operationsScreensEn = {
   "ops.kpi.trend": "Trend: {label}",
   "ops.kpi.connectors": "{healthy} of {total} connectors healthy",
   "ops.needs.allClear": "All clear",
-  "ops.recent.title": "Recent runs",
   "ops.recent.empty": "No runs yet.",
   "ops.durations": "Duration of recent runs",
   "ops.steps": "Steps",
@@ -98,9 +97,8 @@ export const operationsScreensEn = {
 
 export const operationsScreensDe: Record<keyof typeof operationsScreensEn, string> = {
   "ops.kpi.trend": "Verlauf: {label}",
-  "ops.kpi.connectors": "{healthy} von {total} Connectors gesund",
+  "ops.kpi.connectors": "{healthy} von {total} Konnektoren gesund",
   "ops.needs.allClear": "Alles erledigt",
-  "ops.recent.title": "Letzte Runs",
   "ops.recent.empty": "Noch keine Runs.",
   "ops.durations": "Dauer der letzten Runs",
   "ops.steps": "Schritte",

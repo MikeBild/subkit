@@ -1,6 +1,6 @@
+import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import type { ReactNode } from "react";
 import { ApiError } from "@/api/client";
-import { CHAT_COLUMN } from "@/app/shell-header";
 import { PromptInputProvider } from "@/components/ai-elements/prompt-input";
 import { ContextHelp } from "@/components/cockpit/patterns";
 import { SECTION_HEADING } from "@/components/cockpit/patterns/section";
@@ -36,6 +36,8 @@ export function ChatComposerArea({
   restoreComposer,
   budget,
   starters,
+  model = null,
+  autoSend = false,
 }: {
   turn: ChatTurn;
   activeId: string | null;
@@ -52,6 +54,8 @@ export function ChatComposerArea({
   restoreComposer: React.RefObject<RestoreComposer | null>;
   budget: "tightening" | "critical" | null;
   starters?: ReactNode;
+  model?: string | null;
+  autoSend?: boolean;
 }) {
   const { t } = useI18n();
   const { sessionKey, cancel, submitTurn } = turn;
@@ -143,9 +147,21 @@ export function ChatComposerArea({
               return sent;
             }}
             restoreRef={restoreComposer}
+            autoSend={autoSend}
           />
         </PromptInputProvider>
-        <BudgetPill budget={budget} />
+        <div className="flex flex-wrap items-center gap-2">
+          {model ? (
+            <span
+              className="mt-2 inline-flex h-6 items-center rounded-full border px-2.5 font-mono text-xs text-muted-foreground"
+              data-testid="chat-composer-model"
+            >
+              <span className="sr-only">{t("chat.composer.model")} </span>
+              {model}
+            </span>
+          ) : null}
+          <BudgetPill budget={budget} />
+        </div>
       </div>
     </div>
   );

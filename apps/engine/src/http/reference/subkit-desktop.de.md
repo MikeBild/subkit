@@ -93,15 +93,14 @@ Schließt du das Fenster, läuft SubKit Desktop weiter. Das Symbol in der Menül
 | Eintrag im Menü des Symbols | Was er tut |
 | --- | --- |
 | **SubKit öffnen** | Holt das Fenster nach vorn. |
-| **Braucht dich (3)** | Öffnet die Liste der offenen Punkte. Ist nichts offen, steht dort „Nichts braucht dich gerade“. |
-| **Live-Ansicht öffnen** | Zeigt, was SubKit gerade auf deinem Mac tut. Erscheint, solange SubKit auf deinem Mac arbeitet. |
-| **Benachrichtigungen 1 Stunde pausieren** | Hält Benachrichtigungen eine Stunde zurück. Darunter steht, bis wann, zum Beispiel „Pausiert bis 15:05 Uhr“. **Benachrichtigungen fortsetzen** beendet die Pause. |
-| **Beim Anmelden starten** | Startet SubKit Desktop mit deinem Mac, ohne ein Fenster zu öffnen. |
-| **Nach Updates suchen** | Sucht nach einer neuen Version der App. |
+| **Eingang (3)** | Öffnet deinen Eingang. Die Zahl zählt, was dich braucht; ist nichts offen, steht dort **Eingang**. |
 | **Schnellnotiz …** | Öffnet eine Notiz für deinen Eingang (⌥ Leertaste). |
+| **Problem melden …** | Öffnet eine Support-Anfrage im Chat. |
+| **Benachrichtigungen 1 Stunde pausieren** | Hält Benachrichtigungen eine Stunde zurück. Darunter steht, bis wann, zum Beispiel „Pausiert bis 15:05 Uhr“. **Benachrichtigungen fortsetzen** beendet die Pause. |
 | **Einstellungen …** | Öffnet die Einstellungen der App. |
-| **Fehler melden …** | Öffnet den Dialog aus „Einen Fehler melden“. |
 | **SubKit beenden** | Beendet die App. Danach kommen keine Benachrichtigungen mehr. |
+
+**Live-Ansicht öffnen**, **Beim Anmelden am Computer starten** und **Updates** findest du in den **Einstellungen**.
 
 Eine Benachrichtigung sagt, was passiert ist und was zu tun ist, zum Beispiel „‚Tagesbericht‘ wartet auf deine Entscheidung“ und „Prüf die Änderung und entscheide.“ Ein Klick öffnet genau diesen Punkt im Fenster.
 
@@ -200,7 +199,7 @@ Ein Workflow-Schritt auf deinem Mac braucht wie jeder Workflow-Schritt seine Fre
 
 ### Live-Ansicht
 
-Solange SubKit auf deinem Mac arbeitet, zeigt eine kleine Leiste oben am Bildschirm „SubKit bedient ‚Safari‘“ mit **Stoppen**. **Live-Ansicht öffnen** in der Menüleiste zeigt mehr:
+Solange SubKit auf deinem Mac arbeitet, zeigt eine kleine Leiste oben am Bildschirm „SubKit bedient ‚Safari‘“ mit **Stoppen**. **Live-Ansicht öffnen** in den **Einstellungen** zeigt mehr:
 
 - Woher die Arbeit kommt: „Von dir im Chat gestartet“, „Aus deiner Aufgabe“ oder „Aus deinem Zeitplan“.
 - Das **Letzte geschwärzte Bildschirmfoto**. Passwortfelder und als vertraulich markierte Felder werden auf deinem Mac geschwärzt, bevor etwas ihn verlässt.
@@ -292,7 +291,7 @@ Arbeitest du mit mehreren SubKit-Servern, bekommt jeder ein eigenes Profil mit e
 
 ### Updates
 
-Die App sucht beim Start und danach alle sechs Stunden nach Updates. Steht unter **Einstellungen** „Automatische Updates sind in diesem Build nicht aktiv.“, wurde dein Build ohne Updates gebaut. Lade SubKit neu herunter, wie unter „Installieren“ beschrieben.
+Die App sucht beim Start und danach alle sechs Stunden nach Updates. **Einstellungen** › **Updates** zeigt den Stand; **Nach Updates suchen** sucht sofort. Steht unter **Einstellungen** „Automatische Updates sind in diesem Build nicht aktiv.“, wurde dein Build ohne Updates gebaut. Lade SubKit neu herunter, wie unter „Installieren“ beschrieben.
 
 | Was du liest | Was passiert |
 | --- | --- |
@@ -307,7 +306,7 @@ Verlangt der Server eine neuere App, liest du das beim Verbinden. Aktualisiere d
 ### Grenzen
 
 - **Benachrichtigungen kommen nur, solange die App läuft.** Nach **SubKit beenden** meldet sie nichts mehr. Für Benachrichtigungen ohne laufende App nutze den Push der Web-App.
-- **Was in Ruhezeiten oder einer Pause neu war, wird später nicht nachgemeldet.** Du siehst es an der Zahl am Symbol und in der Liste **Braucht dich**.
+- **Was in Ruhezeiten oder einer Pause neu war, wird später nicht nachgemeldet.** Du siehst es an der Zahl am Symbol und im **Eingang**.
 - **Dein Zeitplan gehört zum Arbeitsbereich.** Desktop und Cockpit verwenden denselben persönlichen Zeitplan. Eine Änderung der Uhrzeiten in Desktop behält deine ausgewählten Wochentage bei. Wochentage und Tageszusammenfassungen stellst du im Cockpit ein. Bei älteren Servern ohne persönliche Benachrichtigungseinstellungen gelten die lokalen Ruhezeiten.
 - **Die App meldet die Punkte des geöffneten Profils.** Andere Server melden sich erst, wenn du zu ihnen wechselst.
 - **Lokale Schritte laufen nur, solange die App offen und der Mac wach ist.** Ein Run, der den Mac braucht, wartet auf ihn und sagt „Ein Run wartet, bis sein Gerät online ist.“

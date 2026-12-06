@@ -33,9 +33,12 @@ const EXTERNAL_READ_PATTERN =
 const NEGATED_RUN_PATTERNS = [
   /\b(?:führe|fuehre)\b.{0,80}\b(?:nicht|niemals|keinesfalls)\b.{0,24}\baus\b/i,
   /\b(?:führe|fuehre|starte)\b.{0,80}\b(?:keinen?|keine|keins)\b.{0,48}\b(?:neuen?\s+)?(?:lauf|workflow|tool|pipeline)\b.{0,24}\b(?:aus|starten)\b/i,
-  /\b(?:nicht|niemals|keinesfalls)\b.{0,32}\b(?:ausführen|ausfuehren|starten|triggern|dispatchen|runnen)\b/i,
+  /\b(?:nicht|niemals|keinesfalls)\b(?!\s+(?:mehr\s+|gleich\s+)?(?:automatisch|selbstst[äa]ndig|von\s+selbst|zeitgesteuert|regelm[äa]ßig|(?:nach|per)\s+zeitplan)\b).{0,32}\b(?:ausführen|ausfuehren|starten|triggern|dispatchen|runnen)\b/i,
   /\b(?:do\s+not|don't|never|must\s+not)\b.{0,32}\b(?:run|execute|dispatch|trigger|start)\b/i,
 ];
+
+const SCHEDULE_ONLY_NEGATION =
+  /\b(?:do\s+not|don't|never)\s+(?:auto[-\s]?(?:start|run)|(?:run|start|execute|trigger)\s+(?:it\s+|this\s+)?(?:automatically|on\s+a\s+schedule))\b/giu;
 
 const NEGATED_SAVE_PATTERNS = [
   /\b(?:nicht|niemals|keinesfalls)\s+(?:\w+\s+)?speichern\b/i,
@@ -170,8 +173,11 @@ export function detectUserIntent(
     !/\b(?:nicht|niemals|keinesfalls|kein(?:e|en|em|er|es)?|don't|do\s+not|never)\b/i.test(
       externalReadClause ?? "",
     );
+  const runClauses = text.replace(SCHEDULE_ONLY_NEGATION, " ");
   if (
-    [...NEGATED_RUN_PATTERNS, ...NEGATED_PREVIEW_PATTERNS].some((pattern) => pattern.test(text))
+    [...NEGATED_RUN_PATTERNS, ...NEGATED_PREVIEW_PATTERNS].some((pattern) =>
+      pattern.test(runClauses),
+    )
   ) {
     if (requestsExternalRead) {
       return {

@@ -47,18 +47,6 @@ const AREA_QUESTIONS: Readonly<Partial<Record<EngineAreaId, readonly AreaQuestio
       testId: "egress",
     },
   ],
-  connections: [
-    {
-      title: "settings.question.connections.connectors",
-      help: "settings.question.connections.connectorsHelp",
-      paths: [
-        "connectors.http.max_response_bytes",
-        "connectors.web_scraper.runtime.respect_robots",
-        "connectors.mcp.remote_tool_call_timeout_ms",
-      ],
-      testId: "connectors",
-    },
-  ],
   notifications: [
     {
       title: "settings.question.notifications.push",
@@ -89,9 +77,10 @@ const AREA_QUESTIONS: Readonly<Partial<Record<EngineAreaId, readonly AreaQuestio
 const AREA_EXPERT_SECTION: Readonly<Record<EngineAreaId, string>> = {
   ai: "llm",
   access: "auth",
-  connections: "connectors",
+  channels: "platform",
   notifications: "notifications",
   operations: "deployment",
+  privacy: "storage",
 };
 
 function areaExpertHref(area: EngineAreaId): string {
@@ -209,7 +198,7 @@ export function AreaList({
           <GuidedRows ctx={ctx} paths={question.paths} />
         </Question>
       ))}
-      {area === "connections" ? (
+      {area === "channels" ? (
         <>
           <ChatPlatforms ctx={ctx} />
           <a
@@ -220,9 +209,9 @@ export function AreaList({
           >
             Telegram →
           </a>
-          <StorageQuestion ctx={ctx} />
         </>
       ) : null}
+      {area === "privacy" ? <StorageQuestion ctx={ctx} /> : null}
       {area === "access" ? (
         <div className="grid gap-1 text-sm">
           <a

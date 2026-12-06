@@ -22,6 +22,7 @@
       "@/*": ["./src/*"],
       "@ui/*": ["../../packages/ui/src/*"],
       "@shared/*": ["../../packages/shared/src/*"],
+      "@catalog/*": ["../../packages/chat-catalog/src/*"],
       "@cli-core/*": ["../../packages/cli-core/src/*"],
       "@engine/http/llms/*": ["../../apps/engine/src/http/llms/*"]
     }

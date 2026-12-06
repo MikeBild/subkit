@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { DetailPage } from "./detail-page";
-import { SideDetailsContext } from "./side-details";
 import { renderInRouter } from "./test-utils";
 
 const page = (
@@ -26,16 +25,6 @@ describe("detail page layers (R6)", () => {
     );
     expect(html).not.toContain("route_release");
     expect(html).not.toContain("Technisch<");
-  });
-
-  test("a side panel never pulls the facts out into an open column", async () => {
-    const html = await renderInRouter(
-      <SideDetailsContext.Provider value={{ target: null }}>{page}</SideDetailsContext.Provider>,
-    );
-    expect(html).toContain('data-testid="p-technical-toggle"');
-    expect(html).toContain("Technische Angaben");
-    expect(html).not.toContain("side-details-technical");
-    expect(html).not.toContain("route_release");
   });
 
   test("the English page names the section “Technical details”", async () => {

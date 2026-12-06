@@ -14,6 +14,7 @@ import {
   type Profile,
 } from "../shared/profiles.ts";
 import * as model from "../shared/shell-session.ts";
+import { inboxHref } from "../shared/tray-model.ts";
 import { serveAppFiles } from "./app-protocol.ts";
 import { CHANNEL } from "./channel.ts";
 import { DeviceGlue } from "./device-glue.ts";
@@ -275,14 +276,10 @@ export class Shell implements ShellCore {
   private createTray(): TrayController {
     return new TrayController(PATHS.assets, {
       open: () => this.open(),
-      needsYou: () => this.open("/"),
-      approval: () => this.open(this.state.approval?.href ?? "/"),
+      inbox: () => this.open(inboxHref(this.state.approval)),
       pause: () => void this.pause.toggle(),
       resume: () => void this.pause.toggle(),
-      launchAtLogin: () => this.settings.setLaunch(!this.store.data.settings.launchAtLogin),
-      update: () => void this.updates.check(),
       quickCapture: () => this.shellUi.openCapture(),
-      liveView: () => this.live.show(),
       settings: () => this.showConnect("settings"),
       reportProblem: () => void this.profiles.reportProblem(),
       quit: () => this.quit(),

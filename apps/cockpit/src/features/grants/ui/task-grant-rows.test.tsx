@@ -66,7 +66,7 @@ describe("the rows of what a task may use", () => {
         testId="rows"
       />,
     );
-    expect(text(markup)).toContain("Diese Aufgabe nutzt weder Workflows noch Connectors.");
+    expect(text(markup)).toContain("Diese Aufgabe nutzt weder Workflows noch Konnektoren.");
     expect(markup).not.toContain("<ul");
   });
 

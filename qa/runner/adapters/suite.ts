@@ -2,6 +2,7 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Suite } from "../core/catalog.ts";
 import type { SuiteRun } from "../core/outcome.ts";
+import { PLAYWRIGHT_RECEIPT } from "../core/playwright-receipt.ts";
 import type { Subject } from "../core/subject.ts";
 import { readJson, runProcess } from "./system.ts";
 
@@ -98,6 +99,10 @@ export async function executeSuite(
     receiptPath = join(evidenceDir, "result.json");
   } else if (suite.kind === "receipt") {
     command.push(evidenceDir);
+  } else if (suite.kind === "playwright") {
+    command.push(evidenceDir);
+    if (context.only?.length) env.QA_ONLY = context.only.join(" ");
+    receiptPath = join(evidenceDir, PLAYWRIGHT_RECEIPT);
   } else if (suite.kind === "clipper") {
     receiptPath = join(evidenceDir, "receipts.json");
   } else {

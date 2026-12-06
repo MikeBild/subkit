@@ -9,11 +9,11 @@ import {
   type SlackLinkClaims,
   verifySlackLinkToken,
 } from "../../chat/index.ts";
+import { slackDecisionCopy } from "../../chat/public/decision-copy.ts";
 import { getConfig } from "../../config/index.ts";
 import type { Db } from "../../db/index.ts";
 import { logger } from "../../logging/index.ts";
 import { findActiveApproverEmail } from "../../tools/index.ts";
-import { slackDecisionCopy } from "../i18n/slack-decisions.ts";
 import type { AppEnv } from "../openapi.ts";
 import { redirectToSignIn } from "./browser-sign-in.ts";
 import {

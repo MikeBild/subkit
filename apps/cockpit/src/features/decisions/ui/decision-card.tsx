@@ -19,6 +19,8 @@ import {
   ActionMenu,
   type ActionMenuItem,
   DataState,
+  measureClass,
+  SectionSubheading,
   StatusBadge,
 } from "@/components/cockpit/patterns";
 import { diagnosisCauseKey } from "@/features/grants/model";
@@ -236,7 +238,7 @@ function DetailList({ items }: { items: string[] }) {
   return (
     <ul className="grid list-disc gap-1 pl-5 text-sm">
       {items.map((entry, index) => (
-        <li key={`${entry}-${index}`} className="max-w-prose break-words">
+        <li key={`${entry}-${index}`} className={cn(measureClass("prose"), "break-words")}>
           {hideTechnicalIdentifiers(entry, t("tool.referenceHiddenInline"))}
         </li>
       ))}
@@ -282,7 +284,7 @@ function DecisionDetailPanel({
       return (
         <div className="mt-3 grid gap-4 border-t pt-3" data-testid={`${testId}-detail`}>
           <DetailBlock heading={t("decisions.detail.reasoning")}>
-            <p className="max-w-prose text-sm" data-testid={`${testId}-reasoning`}>
+            <p className={cn(measureClass("prose"), "text-sm")} data-testid={`${testId}-reasoning`}>
               {cause && evidence.gateStepId
                 ? t("decisions.gate.refused", { step: evidence.gateStepId, reason: cause })
                 : t(fixKey)}
@@ -299,10 +301,10 @@ function DecisionDetailPanel({
       <div className="mt-3 grid gap-4 border-t pt-3" data-testid={`${testId}-detail`}>
         {changeKey && (
           <DetailBlock heading={t("decisions.detail.reasoning")}>
-            <p className="max-w-prose text-sm">{t(changeKey)}</p>
+            <p className={cn(measureClass("prose"), "text-sm")}>{t(changeKey)}</p>
             {evidence.reasoning && (
               <DetailText
-                className="max-w-prose text-sm text-muted-foreground break-words"
+                className={cn(measureClass("prose"), "text-sm text-muted-foreground break-words")}
                 data-testid={`${testId}-reasoning`}
               >
                 {evidence.reasoning}
@@ -313,7 +315,7 @@ function DecisionDetailPanel({
         {!changeKey && evidence.reasoning && (
           <DetailBlock heading={t("decisions.detail.reasoning")}>
             <DetailText
-              className="max-w-prose text-sm text-muted-foreground break-words"
+              className={cn(measureClass("prose"), "text-sm text-muted-foreground break-words")}
               data-testid={`${testId}-reasoning`}
             >
               {evidence.reasoning}
@@ -349,7 +351,9 @@ function DecisionDetailPanel({
     return (
       <div className="mt-3 grid gap-4 border-t pt-3" data-testid={`${testId}-detail`}>
         <DetailBlock heading={t("decisions.detail.skillBody")} testId={`${testId}-body`}>
-          <DetailText className="max-w-prose text-sm wrap-anywhere whitespace-pre-wrap">
+          <DetailText
+            className={cn(measureClass("prose"), "text-sm wrap-anywhere whitespace-pre-wrap")}
+          >
             {detail.body}
           </DetailText>
         </DetailBlock>
@@ -424,7 +428,7 @@ function SkillEvidenceList({
           {(evidence.data?.items ?? []).map((entry, index) => (
             <li key={entry.id} className="flex flex-wrap items-baseline gap-2">
               <span className="text-muted-foreground text-xs">{dateTime(entry.captured_at)}</span>
-              <span className="min-w-0 max-w-prose break-words">
+              <span className={cn(measureClass("prose"), "min-w-0 break-words")}>
                 {hideTechnicalIdentifiers(entry.summary, t("tool.referenceHiddenInline"))}
               </span>
               {entry.execution_id && canReadRuns && (
@@ -681,7 +685,12 @@ export function DecisionCard({
             />
           )}
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-xs text-muted-foreground @sm:justify-end">
+        <div
+          className={cn(
+            measureClass("fill"),
+            "flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground @sm:justify-end",
+          )}
+        >
           <span data-sk-slot="decision-source">{t(ORIGIN_LABEL[item.origin])}</span>
           <span data-testid={`${testId}-age`}>
             {age === 0
@@ -701,14 +710,14 @@ export function DecisionCard({
         </div>
       </div>
 
-      <h3
+      <SectionSubheading
         className="line-clamp-2 text-sm font-medium"
         title={heading}
         data-testid={`${testId}-title`}
         data-sk-slot="decision-title"
       >
         {hideTechnicalIdentifiers(heading, t("tool.referenceHiddenInline"))}
-      </h3>
+      </SectionSubheading>
 
       <p className="truncate text-sm text-muted-foreground" data-sk-slot="decision-effect">
         {t(KIND_EFFECT[item.kind])}
@@ -791,7 +800,10 @@ export function DecisionCard({
         <div className="border-t pt-3">
           {item.summary && item.summary !== item.title && (
             <p
-              className="mt-1 max-w-prose text-sm text-muted-foreground break-words"
+              className={cn(
+                measureClass("prose"),
+                "mt-1 text-sm text-muted-foreground break-words",
+              )}
               data-testid={`${testId}-summary`}
             >
               {hideTechnicalIdentifiers(item.summary, t("tool.referenceHiddenInline"))}

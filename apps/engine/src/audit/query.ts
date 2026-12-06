@@ -3,6 +3,7 @@ import type { Db } from "../db/client.ts";
 import { auditLog } from "../db/schema/audit.ts";
 import { scrubSecrets } from "../logging/scrub-secrets.ts";
 import type { RequestSource } from "../observability/service-metadata.ts";
+import { type AuditKindFacet, auditKindFacet } from "./kind-facets.ts";
 import { projectAuditEntry } from "./projection.ts";
 import { sanitizeForAudit } from "./sanitize.ts";
 import type { AuditActorType, AuditEntry, AuditResult } from "./types.ts";
@@ -207,6 +208,19 @@ export async function queryAuditLog(
   const next_cursor =
     rows.length > requested && last ? formatAuditCursor({ ts: last.ts_cursor, id: last.id }) : null;
   return { items, next_cursor };
+}
+
+export async function countAuditKinds(db: Db, filters: AuditQueryFilters): Promise<AuditKindFacet> {
+  const rows = await db
+    .select({
+      action: auditLog.action,
+      result: auditLog.result,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(auditLog)
+    .where(buildWhere(filters))
+    .groupBy(auditLog.action, auditLog.result);
+  return auditKindFacet(rows);
 }
 
 export async function getAuditRowById(

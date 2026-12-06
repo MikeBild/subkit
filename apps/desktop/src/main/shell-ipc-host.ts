@@ -43,6 +43,7 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
     },
     checkUpdates: () => core.updates.check(),
     reportProblem: () => core.report.open(),
+    openLiveView: () => device.live.show(),
     submitReport: (input) => core.report.submit(input),
     saveDiagnostics: () => core.report.save(),
     updateSettings: (input) => settings.change(input),

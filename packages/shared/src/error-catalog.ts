@@ -179,7 +179,7 @@ export const ERROR_CATALOG: Readonly<Record<ErrorCase, ErrorCaseEntry>> = {
     text: {
       de: {
         title: "Anmeldung abgelaufen",
-        body: "Workflows, die diesen Connector nutzen, pausieren. Geändert wurde nichts.",
+        body: "Workflows, die diesen Konnektor nutzen, pausieren. Geändert wurde nichts.",
       },
       en: {
         title: "Sign-in expired",
@@ -303,9 +303,9 @@ export const ERROR_CAUSE_LABELS: Readonly<
     schema_mismatch: "Antwort in unerwarteter Form",
     timeout: "Zeitüberschreitung",
     aborted: "Abgebrochen",
-    connector_missing: "Connector fehlt",
+    connector_missing: "Konnektor fehlt",
     budget_exhausted: "Budget erschöpft",
-    connector_unavailable: "Connector nicht verfügbar",
+    connector_unavailable: "Konnektor nicht verfügbar",
     refused_before_start: "Vor dem Start abgelehnt",
     authority_mismatch: "Freigabe passt nicht mehr",
     payload_invalid: "Daten nicht angenommen",

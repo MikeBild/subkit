@@ -1,5 +1,6 @@
 import { errorCatalog } from "@shared/error-catalog.ts";
 import { UiProvider } from "@ui/lib/ui-context";
+import { TooltipProvider } from "@ui/molecules/tooltip";
 import { Workflow } from "lucide-react";
 import { useEffect } from "react";
 import type { ShellState } from "../../shared/shell-ipc.ts";
@@ -23,11 +24,13 @@ export function ShellApp({ state, actions }: { state: ShellState; actions: Shell
       appName="SubKit"
       errors={errorCatalog(state.locale)}
     >
-      <ShellProvider state={state} actions={actions}>
-        <QuickCapture />
-        <DropSheet />
-        <BrowserSheet />
-      </ShellProvider>
+      <TooltipProvider>
+        <ShellProvider state={state} actions={actions}>
+          <QuickCapture />
+          <DropSheet />
+          <BrowserSheet />
+        </ShellProvider>
+      </TooltipProvider>
     </UiProvider>
   );
 }

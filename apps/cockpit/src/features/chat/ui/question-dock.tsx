@@ -86,7 +86,8 @@ export function QuestionDock({
         <ChatApprovalCard
           approval={unanchoredDecision}
           conversationId={activeId ?? undefined}
-          busy={busy}
+          busy={turn.decidingId === unanchoredDecision.id}
+          locked={busy && turn.decidingId !== unanchoredDecision.id}
           error={decisionErrorFor(unanchoredDecision.id)}
           onDecision={submitApproval}
           testId="chat-approval"
@@ -95,7 +96,8 @@ export function QuestionDock({
       {unanchoredChoice && (
         <ChatChoiceCard
           choice={unanchoredChoice}
-          busy={busy}
+          busy={turn.decidingId === unanchoredChoice.id}
+          locked={busy && turn.decidingId !== unanchoredChoice.id}
           error={decisionErrorFor(unanchoredChoice.id)}
           onAnswer={submitChoice}
           testId="chat-choice"
@@ -104,7 +106,8 @@ export function QuestionDock({
       {unanchoredForm && (
         <ChatFormCard
           form={unanchoredForm}
-          busy={busy}
+          busy={turn.decidingId === unanchoredForm.id}
+          locked={busy && turn.decidingId !== unanchoredForm.id}
           error={decisionErrorFor(unanchoredForm.id)}
           onAnswer={submitForm}
           testId="chat-form"

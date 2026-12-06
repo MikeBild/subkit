@@ -16,7 +16,7 @@ import { parseQualityShardPolicy } from "./audit/quality-shard-policy.ts";
 import { QUALITY_SHARD_POLICY_PATH } from "./audit/quality-wave-manifest.ts";
 import { createCache, evaluateRatchet, RATCHETS, writeRatchetBaseline } from "./audit/ratchets.ts";
 import { isRowScopeScope, rowScopeHits } from "./audit/row-scope.ts";
-import { isTestPath } from "./audit/rules.ts";
+import { isSubsystemEntry, isTestPath } from "./audit/rules.ts";
 import { auditTenantFilter } from "./audit/tenant-filter-ast.ts";
 import { loadTestLayers } from "./audit/test-layer-source.ts";
 import { unexpectedTopLevelEntries } from "./audit/top-level.ts";
@@ -165,15 +165,6 @@ function checkRouteLayering(): Result {
     "logging",
     "tasks",
   ]);
-  const explicitConversationFacades = new Set([
-    "conversations/public/lifecycle.ts",
-    "conversations/public/authoring.ts",
-    "conversations/public/context.ts",
-    "conversations/public/elicitation.ts",
-    "conversations/public/policy.ts",
-    "conversations/public/tool-contract.ts",
-    "conversations/public/route-contracts.ts",
-  ]);
   for (const f of routeFiles) {
     const rel = relative(REPO, f);
     const text = readFileSync(f, "utf8");
@@ -184,10 +175,8 @@ function checkRouteLayering(): Result {
       if (!knownExternalSubsystems.has(subsystem)) continue;
       if (fullPath.endsWith(".json")) continue;
       const tail = fullPath.split(`/${subsystem}/`)[1] ?? "";
-      const isIndex = tail === "index" || tail === "index.ts" || tail === "";
-      const explicitFacade =
-        subsystem === "conversations" && explicitConversationFacades.has(`${subsystem}/${tail}`);
-      if (!isIndex && !explicitFacade) {
+      const target = relative(REPO, resolve(dirname(f), fullPath)).replace(/(?:\.ts)?$/, ".ts");
+      if (tail !== "" && !isSubsystemEntry(target, subsystem)) {
         violations.push(`${rel}: imports ../${subsystem}/${tail}`);
       }
     }
@@ -202,7 +191,7 @@ function checkRouteLayering(): Result {
   return {
     id: "route_layering",
     status: "FAIL",
-    message: `${violations.length} routes import subsystem internals; route files must import only the subsystem's index.ts entry point\n  ${violations.slice(0, 10).join("\n  ")}${violations.length > 10 ? `\n  ... (${violations.length - 10} more)` : ""}`,
+    message: `${violations.length} routes import subsystem internals; route files must import only the subsystem's index.ts or a module directly in its public/ folder\n  ${violations.slice(0, 10).join("\n  ")}${violations.length > 10 ? `\n  ... (${violations.length - 10} more)` : ""}`,
   };
 }
 
