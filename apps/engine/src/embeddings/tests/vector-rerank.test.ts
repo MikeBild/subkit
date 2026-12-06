@@ -41,72 +41,17 @@ describe("vectorScoreCandidates", () => {
   });
 });
 
-test("bug #1046: cold default query embedding returns immediately without loading the model", async () => {
-  const { embedQuery } = await import("../vector-rerank.ts");
-  expect(await embedQuery("payment")).toBeNull();
-});
-
-test("bug #1046: local workspace retrieval skips cold inference but remote routes still embed", async () => {
+test("shared query embedding retains cold local and remote semantic results", async () => {
   const { queryEmbedder } = await import("../adapters/workspace-provider.ts");
   const { EMBEDDING_MODEL } = await import("../local-provider.ts");
   const { embedQuery } = await import("../vector-rerank.ts");
-  const local = {
-    model: EMBEDDING_MODEL,
-    cacheKey: "tenant",
-    available: async () => {
-      throw new Error("query must not wait for model loading");
-    },
-    embed: async () => {
-      throw new Error("query must not run cold inference");
-    },
-  };
-  expect(await embedQuery("payment", queryEmbedder(local))).toBeNull();
-  const remote = {
-    ...local,
-    model: "connection:configured-provider",
-    available: async () => true,
-    embed: async (texts: string[]) => texts.map(() => [0, 1]),
-  };
-  expect(await embedQuery("payment", queryEmbedder(remote))).toEqual([0, 1]);
-});
-
-test("bug #1046: cold local knowledge retrieval retains full-text hits without a vector scan", async () => {
-  const { sql } = await import("drizzle-orm");
-  const { fuseKnowledgeWithVectors } = await import("../../knowledge/search-vectors.ts");
-  const { queryEmbedder } = await import("../adapters/workspace-provider.ts");
-  const { EMBEDDING_MODEL } = await import("../local-provider.ts");
-  const hits = [
-    {
-      id: "chunk",
-      knowledge_source_id: "source",
-      source_name: "Payments",
-      source_tags: [],
-      source_description: null,
-      title: null,
-      path: null,
-      snippet: "A payment receipt",
-      rank: 1,
-      fetched_at: null,
-    },
-  ];
-  const db = {
-    execute: async () => {
-      throw new Error("cold retrieval must not scan vectors");
-    },
-  } as unknown as import("../../db/client.ts").Executor;
-  const embedder = queryEmbedder({
-    model: EMBEDDING_MODEL,
-    cacheKey: "tenant",
-    available: async () => {
-      throw new Error("cold model must not be loaded by retrieval");
-    },
-    embed: async () => {
-      throw new Error("cold inference must not run");
-    },
-  });
-  expect(
-    await fuseKnowledgeWithVectors(db, { tenant_id: "tenant", query: "payment" }, hits, sql``, 10, {
-      embedder,
-    }),
-  ).toEqual(hits);
+  for (const model of [EMBEDDING_MODEL, "connection:configured-provider"]) {
+    const workspace = {
+      model,
+      cacheKey: "tenant",
+      available: async () => true,
+      embed: async (texts: string[]) => texts.map(() => [0, 1]),
+    };
+    expect(await embedQuery("payment", queryEmbedder(workspace))).toEqual([0, 1]);
+  }
 });

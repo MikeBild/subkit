@@ -1,6 +1,5 @@
 import { timePhaseAsync } from "../observability/index.ts";
-import { cosineSimilarity, embedText } from "./local-provider.ts";
-import { localQueryReady } from "./worker-client.ts";
+import { cosineSimilarity, embeddingsAvailable, embedText } from "./local-provider.ts";
 
 export const VECTOR_MIN_COSINE = 0.3;
 
@@ -15,7 +14,7 @@ export interface QueryEmbedder {
 }
 
 const localQueryEmbedder: QueryEmbedder = {
-  available: localQueryReady,
+  available: embeddingsAvailable,
   embed: embedText,
 };
 

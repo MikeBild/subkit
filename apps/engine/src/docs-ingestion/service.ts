@@ -20,6 +20,7 @@ import { hostedQuotaError } from "../db/hosted-quota-errors.ts";
 import { connectorDocumentChunks, connectorDocuments, connectors } from "../db/schema/index.ts";
 import { isTransientDbError } from "../db/transient.ts";
 import {
+  EMBEDDING_MODEL,
   localQueryReady,
   queryEmbedder,
   vectorScoreCandidates,
@@ -739,6 +740,7 @@ async function fuseDocsWithVectors(
   limit: number,
   embedder: WorkspaceEmbedder,
 ): Promise<SearchHit[]> {
+  if (embedder.model === EMBEDDING_MODEL && !(await localQueryReady())) return hits;
   if (!(await embedder.available())) return hits;
   const scopeOut = await db.execute(sql`
     SELECT

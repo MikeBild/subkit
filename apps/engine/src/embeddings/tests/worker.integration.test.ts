@@ -6,7 +6,7 @@ import { localQueryReady, warmupLocalEmbeddings } from "../worker-client.ts";
 test("the real embedding worker returns normalized aligned vectors while the main loop runs", async () => {
   expect(await localQueryReady()).toBe(false);
   const warming = warmupLocalEmbeddings();
-  expect(await embedQuery("first chat turn during warmup")).toBeNull();
+  expect(await localQueryReady()).toBe(false);
   await warming;
   expect(await localQueryReady()).toBe(true);
   expect(await embeddingsAvailable()).toBe(true);
