@@ -23,7 +23,7 @@ export function ReadingScroll({ testId, children }: { testId: string; children: 
           pageGutter("detail"),
         )}
       >
-        <div data-sk-slot="content" className={pageColumn("detail")}>
+        <div data-sk-slot="content" className={pageColumn()}>
           {children}
         </div>
       </div>

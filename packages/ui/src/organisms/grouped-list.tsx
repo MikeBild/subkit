@@ -61,6 +61,7 @@ export function GroupedList<T>({
               value={search.value}
               onChange={search.onChange}
               label={search.label ?? t.collection.search}
+              placeholder={t.collection.search}
               testId={search.testId}
             />
           ) : null}
@@ -137,7 +138,7 @@ export function GroupedListItem({
     <div
       data-active={active || undefined}
       className={cn(
-        "group relative flex min-w-0 items-center gap-2 rounded-control px-2 py-2 hover:bg-secondary",
+        "group relative flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 hover:bg-secondary",
         active && "bg-secondary",
       )}
     >
@@ -146,7 +147,7 @@ export function GroupedListItem({
         aria-current={active ? "page" : undefined}
         onClick={onSelect}
         data-testid={testId}
-        className="flex min-w-0 flex-1 flex-col gap-1 text-left after:absolute after:inset-0 after:rounded-control focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 text-left after:absolute after:inset-0 after:rounded-control focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
       >
         <span className="flex min-w-0 items-center gap-2">
           <span
@@ -155,21 +156,23 @@ export function GroupedListItem({
           >
             {title}
           </span>
+          {markers ? <span className="flex shrink-0 items-center gap-1">{markers}</span> : null}
           {meta ? (
-            <span className="shrink-0 text-xs text-muted-foreground group-hover:text-foreground group-data-[active]:text-foreground">
+            <span
+              className={cn(
+                "shrink-0 text-xs text-muted-foreground tabular-nums",
+                menu &&
+                  "group-hover:invisible group-has-[[data-state=open]]:invisible group-has-[:focus-visible]:invisible [@media(hover:none)]:visible",
+              )}
+            >
               {meta}
             </span>
           ) : null}
         </span>
-        {lead || markers ? (
-          <span className="flex min-w-0 items-center gap-2">
-            {lead}
-            <span className="ml-auto flex shrink-0 items-center gap-1">{markers}</span>
-          </span>
-        ) : null}
+        {lead ? <span className="flex min-w-0 items-center gap-2">{lead}</span> : null}
       </button>
       {menu ? (
-        <span className="relative z-10 shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 group-data-[active]:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100">
+        <span className="absolute inset-y-0 right-1 z-10 flex items-center opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100">
           {menu}
         </span>
       ) : null}

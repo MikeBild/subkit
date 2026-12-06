@@ -655,7 +655,15 @@ export function ChatMessage({
       return {
         key: tool.toolCallId,
         label: running && background ? backgroundLabel(t, meta.name, true) : meta.title,
-        state: problem ? "problem" : running ? "running" : quiet ? "ok" : "neutral",
+        state: problem
+          ? "problem"
+          : running
+            ? "running"
+            : didNotRun(meta.verdict)
+              ? "skipped"
+              : quiet
+                ? "ok"
+                : "neutral",
         outcome: quiet || !meta.headerOutcomeKey ? null : t(meta.headerOutcomeKey),
         testId: `chat-message-${messageIndex}-step-${tool.toolCallId}`,
         details: background ? null : toolDetails(tool, 0, meta),

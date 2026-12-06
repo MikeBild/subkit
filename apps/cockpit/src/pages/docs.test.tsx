@@ -391,8 +391,8 @@ describe("docs pages", () => {
       expect(html).not.toContain("justify-center gap-10");
     }
     expect(scroll).toContain(pageGutter("detail"));
-    expect(scroll).toContain(`class="${pageColumn("detail")}"`);
-    expect(index).toContain(pageColumn("detail"));
+    expect(scroll).toContain(`class="${pageColumn()}"`);
+    expect(index).toContain(pageColumn());
   });
 
   test("internal documentation links stay inside the cockpit and its base path", async () => {

@@ -15,7 +15,7 @@ const GRID = "grid grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] gap-x-6 gap-y-2 t
 const LINE = "flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm [&>div>dt]:min-w-[7.5rem]";
 const BOX = "@container/facts overflow-hidden rounded-lg border text-sm";
 const ROW =
-  "grid gap-0.5 border-t px-3.5 py-2.5 first:border-t-0 @md/facts:grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,1fr)] @md/facts:gap-x-4";
+  "grid min-w-0 gap-0.5 border-t px-3.5 py-2.5 first:border-t-0 @md/facts:grid-cols-[minmax(6rem,10rem)_minmax(0,1fr)] @md/facts:gap-x-4";
 
 export function FactList({
   items,
@@ -71,12 +71,14 @@ export function FactList({
           <dt className={cn("flex items-center gap-1 text-muted-foreground", stacked && "text-xs")}>
             {item.label}
             {item.help ? (
-              <ContextHelp
-                label={typeof item.label === "string" ? item.label : `${index}`}
-                testId={`${item.testId ?? `${testId ?? "fact"}-${index}`}-help`}
-              >
-                {item.help}
-              </ContextHelp>
+              <span className="-my-1.5 inline-flex">
+                <ContextHelp
+                  label={typeof item.label === "string" ? item.label : `${index}`}
+                  testId={`${item.testId ?? `${testId ?? "fact"}-${index}`}-help`}
+                >
+                  {item.help}
+                </ContextHelp>
+              </span>
             ) : null}
           </dt>
           <dd

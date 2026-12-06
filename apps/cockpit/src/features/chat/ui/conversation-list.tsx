@@ -124,22 +124,24 @@ export function ConversationList({
                 ) : undefined
               }
               markers={
-                <>
-                  {conversation.visibility === "team" ? (
-                    <Users
-                      aria-label={t("chat.visibility.team")}
-                      className="size-3.5 text-muted-foreground"
-                    />
-                  ) : null}
-                  {row.waiting ? (
-                    <span
-                      className="size-2 rounded-full bg-warning"
-                      data-testid={`conversation-item-${position}-waiting`}
-                    >
-                      <span className="sr-only">{t("chat.outcome.awaiting_you")}</span>
-                    </span>
-                  ) : null}
-                </>
+                conversation.visibility !== "team" && !row.waiting ? undefined : (
+                  <>
+                    {conversation.visibility === "team" ? (
+                      <Users
+                        aria-label={t("chat.visibility.team")}
+                        className="size-3.5 text-muted-foreground"
+                      />
+                    ) : null}
+                    {row.waiting ? (
+                      <span
+                        className="size-2 rounded-full bg-warning"
+                        data-testid={`conversation-item-${position}-waiting`}
+                      >
+                        <span className="sr-only">{t("chat.outcome.awaiting_you")}</span>
+                      </span>
+                    ) : null}
+                  </>
+                )
               }
               menu={
                 <ActionMenu
