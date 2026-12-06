@@ -188,7 +188,9 @@ export const startConnectorFromDescriptionTool: ConversationTool = {
     const localTarget = resolvedBaseUrl ? classifyLocalTarget(resolvedBaseUrl) : null;
     const defaultsToNoAuth = isStdio || localTarget !== null;
     const chainedAuthType: string | null = urlPickedTemplate
-      ? template.auth_type
+      ? args.auth_type && allowedTemplateAuthTypes(template).includes(args.auth_type)
+        ? args.auth_type
+        : template.auth_type
       : (args.auth_type ??
         inferAuthTypeFromDescription(args.description) ??
         (template && !defaultsToNoAuth ? defaultTemplateAuthType(template) : null));
