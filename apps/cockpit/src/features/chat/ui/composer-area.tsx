@@ -205,7 +205,7 @@ export function ChatComposerArea({
                 <UsageMeter usage={usage} />
                 {model ? (
                   <span
-                    className="min-w-0 truncate font-mono text-xs text-muted-foreground"
+                    className="min-w-0 truncate text-xs text-muted-foreground"
                     title={model}
                     data-testid="chat-composer-model"
                   >

@@ -10,7 +10,7 @@ import {
   registerFailureHost,
   subscribeFailure,
 } from "@/lib/action-failure";
-import { failureFacts, failureRemedy } from "@/lib/failure-remedy";
+import { failureFacts, failureRemedy, isAiAccessCode } from "@/lib/failure-remedy";
 import type { Translate } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { REMEDY_LABEL } from "@/lib/remedy";
@@ -42,7 +42,9 @@ export function failureRemedyAction(
     facts,
     t("remedy.failurePrompt", { failure: input.title, code: facts.code ?? "–" }),
   );
-  return href === null ? undefined : { ...base, label: t(REMEDY_LABEL[kind]), href };
+  const label =
+    kind === "admin" && isAiAccessCode(facts.code) ? t("remedy.aiSettings") : t(REMEDY_LABEL[kind]);
+  return href === null ? undefined : { ...base, label, href };
 }
 
 function hostRemedy(

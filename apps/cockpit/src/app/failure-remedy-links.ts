@@ -1,4 +1,4 @@
-import type { FailureFacts, FailureRemedyKind } from "@/lib/failure-remedy";
+import { type FailureFacts, type FailureRemedyKind, isAiAccessCode } from "@/lib/failure-remedy";
 import {
   absolute,
   attentionHref,
@@ -10,15 +10,6 @@ import {
   workflowAutomationHref,
 } from "./links";
 import { loginHref } from "./login-href";
-
-const AI_ACCESS_CODES: ReadonlySet<string> = new Set([
-  "ai_access_missing",
-  "llm_key_required",
-  "llm_key_rejected",
-  "llm_access_not_stored",
-  "llm_provider_quota_exhausted",
-  "llm_spend_limit_reached",
-]);
 
 export function failureRemedyHref(
   kind: Exclude<FailureRemedyKind, "retry">,
@@ -44,9 +35,7 @@ export function failureRemedyHref(
       );
     case "admin":
       return absolute(
-        facts.code && AI_ACCESS_CODES.has(facts.code)
-          ? settingsHref(null, { area: "ai" })
-          : peopleHref(),
+        isAiAccessCode(facts.code) ? settingsHref(null, { area: "ai" }) : peopleHref(),
       );
     case "new_conversation":
       return absolute(chatNewHref());

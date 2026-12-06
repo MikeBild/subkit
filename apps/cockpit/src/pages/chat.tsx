@@ -532,6 +532,7 @@ export function ChatPage() {
               hiddenCount={hiddenConversations.data?.items.length ?? 0}
               onToggleHidden={() => setShowHidden((value) => !value)}
               infinite={conversationList.infinite}
+              loading={conversations.isPending}
               failed={
                 listFailed
                   ? {

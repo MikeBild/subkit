@@ -46,6 +46,7 @@ export const diagnosisEn = {
   "remedy.failurePrompt":
     "This failed: “{failure}” (code {code}). What went wrong, and how do I fix it?",
   "remedy.admin": "Ask an administrator",
+  "remedy.aiSettings": "Set up AI access",
   "refusal.reason.not_json_raw": "The request does not carry the message as its “raw” field",
   "refusal.reason.not_base64url": "The message is not correctly encoded as Base64url",
   "refusal.reason.not_utf8": "The message is not correctly encoded as UTF-8",
@@ -164,6 +165,7 @@ export const diagnosisDe: Record<keyof typeof diagnosisEn, string> = {
   "remedy.failurePrompt":
     "Das ist fehlgeschlagen: „{failure}“ (Code {code}). Woran lag es, und wie behebe ich das?",
   "remedy.admin": "Administrator fragen",
+  "remedy.aiSettings": "KI-Zugang einrichten",
   "refusal.reason.not_json_raw": "Die Anfrage enthält die Nachricht nicht im Feld „raw“",
   "refusal.reason.not_base64url": "Die Nachricht ist nicht korrekt als Base64url kodiert",
   "refusal.reason.not_utf8": "Die Nachricht ist nicht korrekt als UTF-8 kodiert",
