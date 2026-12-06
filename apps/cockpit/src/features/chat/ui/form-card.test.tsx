@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { FIELD_WORDS } from "@shared/i18n/field-titles.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type Locale, translate, translatePlural } from "@/lib/i18n";
 import { I18nContext, type I18nValue } from "@/lib/i18n-context";
@@ -83,11 +84,7 @@ test("field labels never show a raw key or monospace, in German and English", ()
       expect(label).not.toMatch(/[a-z]_[a-z]|[a-z][A-Z]/);
       expect(label).not.toContain("<code");
     }
-    expect(labels[0]?.toLowerCase()).toContain(
-      translate(locale, "chat.form.word.recipient").toLowerCase(),
-    );
-    expect(labels[0]?.toLowerCase()).toContain(
-      translate(locale, "chat.form.word.email").toLowerCase(),
-    );
+    expect(labels[0]?.toLowerCase()).toContain((FIELD_WORDS[locale].recipient ?? "").toLowerCase());
+    expect(labels[0]?.toLowerCase()).toContain((FIELD_WORDS[locale].email ?? "").toLowerCase());
   }
 });

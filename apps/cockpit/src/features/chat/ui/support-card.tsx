@@ -180,7 +180,11 @@ export function SupportCard({
         )}
         {chips.lastError ? (
           <li>
-            <Chip label={chips.lastError} title={t("support.chip.lastError")} pressed />
+            <Chip
+              label={t("support.chip.lastError")}
+              title={t("support.chip.lastErrorHint")}
+              pressed
+            />
           </li>
         ) : null}
       </ul>

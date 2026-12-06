@@ -103,7 +103,7 @@ export const SupportDraftFromAgent: Story = {
   },
   play: async ({ args, canvasElement, globals }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("timeout")).toBeVisible();
+    await expect(canvas.getByText(storyText(globals, "support.chip.lastError"))).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: storyText(globals, "support.send") }));
     await expect(args.onAct).toHaveBeenCalledWith("support-1", { action: "send" });
     await userEvent.click(

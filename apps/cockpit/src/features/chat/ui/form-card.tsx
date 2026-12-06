@@ -55,38 +55,6 @@ export function ChatFormCard({
     github_repositories: t("chat.form.repositories"),
     search_console_site: t("chat.form.searchSite"),
   };
-  const fieldWords: Record<string, string> = {
-    email: t("chat.form.word.email"),
-    recipient: t("chat.form.word.recipient"),
-    sender: t("chat.form.word.sender"),
-    name: t("chat.form.word.name"),
-    subject: t("chat.form.word.subject"),
-    message: t("chat.form.word.message"),
-    date: t("chat.form.word.date"),
-    start: t("chat.form.word.start"),
-    end: t("chat.form.word.end"),
-    period: t("chat.form.word.period"),
-    url: t("chat.form.word.url"),
-    id: t("chat.form.word.id"),
-    phone: t("chat.form.word.phone"),
-    address: t("chat.form.word.address"),
-    company: t("chat.form.word.company"),
-    amount: t("chat.form.word.amount"),
-    currency: t("chat.form.word.currency"),
-    title: t("chat.form.word.title"),
-    description: t("chat.form.word.description"),
-    report: t("chat.form.word.report"),
-    days: t("chat.form.word.days"),
-    count: t("chat.form.word.count"),
-    owner: t("chat.form.word.owner"),
-    token: t("chat.form.word.token"),
-    password: t("chat.form.word.password"),
-    key: t("chat.form.word.key"),
-    time: t("chat.form.word.time"),
-    language: t("chat.form.word.language"),
-    note: t("chat.form.word.note"),
-    topic: t("chat.form.word.topic"),
-  };
   const runQuestion = /^Workflow ".+" needs the following inputs? to run:$/.test(form.question);
   const question = runQuestion ? t("chat.form.runQuestion") : form.question;
   const [values, setValues] = useState<Record<string, string | boolean | string[]>>({});
@@ -148,7 +116,7 @@ export function ChatFormCard({
         return (
           <Field key={field.name}>
             <FieldLabel htmlFor={`${testId}-${field.name}`}>
-              <LabelText label={formFieldLabel(field, fieldLabels, fieldWords, locale)} />
+              <LabelText label={formFieldLabel(field, fieldLabels, locale)} />
               {field.required ? " *" : ""}
             </FieldLabel>
             {kind === "checkbox" ? (
