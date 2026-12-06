@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "@ui/lib/utils";
 import { TechDetail } from "@ui/molecules/error-notice";
 import { FilterChips } from "@ui/molecules/filter-chips";
+import { SearchInput } from "@ui/molecules/search-input";
 import { Timeline } from "@ui/organisms/timeline";
 import {
   Check,
@@ -52,6 +53,7 @@ import {
 } from "@/features/audit/model/audit-entries";
 import type { Locale, TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { type CursorPage, type ListParams, useInfiniteList } from "@/lib/use-infinite-list";
 import {
   auditFilterFromSearch,
@@ -294,7 +296,9 @@ function AuditEntryButton({
         )}
       >
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm font-semibold leading-5">{auditSentence(entry, t)}</span>
+          <span className="line-clamp-2 text-sm font-semibold leading-5 break-words">
+            {auditSentence(entry, t)}
+          </span>
           <span className="truncate text-xs text-muted-foreground">
             {t(AUDIT_KIND_LABEL[kind])} · {actorName(entry, identities, t)}
           </span>
@@ -501,7 +505,7 @@ function AuditDetail({
           .filter((fact) => !fact.tech)
           .map((fact) => ({
             label: fact.label,
-            value: <span className="break-all">{fact.value}</span>,
+            value: <span className="break-words">{fact.value}</span>,
           }))}
       />
       <TechDetail
@@ -545,6 +549,10 @@ export function AuditTimelinePage() {
     const value = new URLSearchParams(window.location.search).get("kind");
     return AUDIT_KINDS.find((kind) => kind === value) ?? "all";
   });
+  const [query, setQuery] = useState(
+    () => new URLSearchParams(window.location.search).get("q") ?? "",
+  );
+  const search = useDebouncedValue(query.trim().slice(0, 100), 250);
   const [newEvents, setNewEvents] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -652,9 +660,10 @@ export function AuditTimelinePage() {
             ),
           }
         : {}),
+      ...(search ? { q: search } : {}),
       facets: "true",
     }),
-    [filter, zone],
+    [filter, zone, search],
   );
   const list = useInfiniteList<TimelineEntry, AuditPage>("/v1/audit-log", params, {
     enabled: allowed && !invalidAppliedCorrelation,
@@ -847,8 +856,10 @@ export function AuditTimelinePage() {
     setFilterError(null);
     setFilterOpen(false);
     setNewEvents(0);
+    setQuery("");
     const url = new URL(window.location.href);
     for (const key of [
+      "q",
       "resource_type",
       "resource_id",
       "actor_type",
@@ -990,6 +1001,17 @@ export function AuditTimelinePage() {
       `${url.pathname}${url.search}${url.hash}`,
     );
   };
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    const url = new URL(window.location.href);
+    if (value.trim()) url.searchParams.set("q", value);
+    else url.searchParams.delete("q");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  };
   const toggle = (id: string) => openEntry(selectedId === id ? null : id);
   const timeOf = (at: string) =>
     new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-US", {
@@ -1012,7 +1034,14 @@ export function AuditTimelinePage() {
       header={<TopPageHeader title={t("nav.audit")} />}
     >
       <div className="flex w-full flex-col gap-4 py-6" data-testid="audit-workspace">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchInput
+            value={query}
+            onChange={changeQuery}
+            label={t("audit.timeline.search")}
+            testId="audit-search"
+            className="max-w-xs"
+          />
           <FilterChips
             label={t("audit.kind.chips")}
             onChange={chooseKind}
@@ -1109,12 +1138,12 @@ export function AuditTimelinePage() {
               <Search aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
               <p className="text-sm">
                 {t(
-                  active || kindFilter !== "all"
+                  active || search || kindFilter !== "all"
                     ? "audit.timeline.filteredEmpty"
                     : "audit.timeline.empty",
                 )}
               </p>
-              {active || kindFilter !== "all" ? (
+              {active || search || kindFilter !== "all" ? (
                 <Button
                   variant="outline"
                   size="sm"

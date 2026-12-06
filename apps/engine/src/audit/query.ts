@@ -33,6 +33,7 @@ export interface AuditQueryFilters {
   correlation_id?: string;
   ts_from?: Date;
   ts_to?: Date;
+  search?: string;
 }
 
 interface AuditQueryOptions {
@@ -157,6 +158,12 @@ function buildWhere(filters: AuditQueryFilters, before?: AuditKeysetCursor) {
   if (filters.trace_id) tenantConds.push(eq(auditLog.trace_id, filters.trace_id));
   if (filters.correlation_id) {
     tenantConds.push(sql`${auditLog.metadata}->>'audit_trace_id' = ${filters.correlation_id}`);
+  }
+  if (filters.search) {
+    const pattern = `%${filters.search.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+    tenantConds.push(
+      sql`(${auditLog.action} ILIKE ${pattern} OR ${auditLog.resource_type} ILIKE ${pattern} OR ${auditLog.resource_id}::text ILIKE ${pattern} OR coalesce(${auditLog.reason}, '') ILIKE ${pattern} OR ${auditLog.metadata}::text ILIKE ${pattern})`,
+    );
   }
   if (filters.ts_from) tenantConds.push(gte(auditLog.ts, filters.ts_from));
   if (filters.ts_to) tenantConds.push(lt(auditLog.ts, filters.ts_to));

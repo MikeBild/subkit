@@ -96063,6 +96063,18 @@
           },
           {
             "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name."
+            },
+            "required": false,
+            "description": "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 500
