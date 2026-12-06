@@ -379,7 +379,6 @@ apps/engine/src/tests/journeys/approve-skill-in-chat.journey.test.ts            
 apps/engine/src/tests/journeys/confirmed-run-reaches-the-person.journey.test.ts                                        2
 apps/engine/src/tests/journeys/delivery-gate-asks-for-a-preparation.journey.test.ts                                    3
 apps/engine/src/tests/journeys/desktop-device-files.journey.test.ts                                                    1
-apps/engine/src/tests/journeys/first-turn-customer-replay.journey.test.ts                                              1
 apps/engine/src/tests/journeys/import-package-in-chat.journey.test.ts                                                  3
 apps/engine/src/tests/journeys/learning-from-connector-chat.journey.test.ts                                            2
 apps/engine/src/tests/journeys/text-question-visible-and-answered.journey.test.ts                                      3

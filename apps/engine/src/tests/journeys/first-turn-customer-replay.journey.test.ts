@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { FIRST_TURN_REQUESTS_DE } from "@shared/i18n/authoring-phrases.ts";
 import { and, eq } from "drizzle-orm";
 import {
   browserSessionCookie,
@@ -253,7 +254,7 @@ describe("the customer's first turn: describe, one card, one click, saved and ru
     conversationId = await newConversation();
     const card = await firstTurn(
       conversationId,
-      "Zeig mir jeden Montag die offenen Issues von skorfmann/durableflow",
+      FIRST_TURN_REQUESTS_DE.githubIssues,
       firstTurnPlan(SLUG),
     );
     expect(requests).toContain("GET /repos/skorfmann/durableflow/issues?state=open");
@@ -311,7 +312,7 @@ describe("the customer's first turn: describe, one card, one click, saved and ru
     const id = await newConversation();
     const card = await firstTurn(
       id,
-      "Leg mir täglich die Rechnungen aus Gmail in Google Drive ab",
+      FIRST_TURN_REQUESTS_DE.gmailInvoices,
       firstTurnPlan(
         slug,
         [
@@ -374,12 +375,9 @@ describe("the customer's first turn: describe, one card, one click, saved and ru
           },
         },
       },
-      { text: "Die Aufgabe ist angelegt, sie startet jeden Morgen um 7 Uhr." },
+      { text: FIRST_TURN_REQUESTS_DE.dailyAgentReply },
     ]);
-    const turn = await send(
-      id,
-      "Leg mir eine Aufgabe an, die mir jeden Morgen die offenen Rechnungen zusammenfasst",
-    );
+    const turn = await send(id, FIRST_TURN_REQUESTS_DE.dailyAgent);
     const asked = (await turn.json()) as { status?: string; pending_elicitation_id?: string };
     expect(asked.status).toBe("awaiting_input");
     getMockProvider().setConversePlan(id, [{ text: "Die Aufgabe ist angelegt." }]);
