@@ -54,6 +54,7 @@ function main(patch: Partial<ConnectState> = {}, locale: Locale = "en"): Connect
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
     ...patch,
   };

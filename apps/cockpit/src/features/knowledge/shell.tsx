@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@ui/molecules/dropdown-menu";
+import { EmptyState } from "@ui/molecules/empty-state";
 import { IconButton } from "@ui/molecules/icon-button";
 import { StatusStrip } from "@ui/molecules/status-strip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ui/molecules/tabs";
@@ -27,10 +28,10 @@ import {
   Minus,
   MoreHorizontal,
   Plus,
+  SearchX,
 } from "lucide-react";
 import {
   Children,
-  type ComponentProps,
   cloneElement,
   Fragment,
   isValidElement,
@@ -48,20 +49,11 @@ import { useConfirmTarget } from "@/components/cockpit/patterns";
 import type { ActionMenuItem } from "@/components/cockpit/patterns/action-menu";
 import { Button } from "@/components/cockpit/patterns/controls";
 import { DataState } from "@/components/cockpit/patterns/data-state";
-import { priorityClass } from "@/components/cockpit/patterns/data-table";
 import { FactList } from "@/components/cockpit/patterns/fact-list";
-import {
-  type Head,
-  headColumns,
-  ListSummary as ListSummaryLine,
-  ListToolbar,
-  tid,
-} from "@/components/cockpit/patterns/list-kit";
 import { measureClass } from "@/components/cockpit/patterns/measure";
 import { PageTitle } from "@/components/cockpit/patterns/page-title";
 import { RecordSheet } from "@/components/cockpit/patterns/record-sheet";
-import { SectionSubheading } from "@/components/cockpit/patterns/section";
-import { SideDetails, SideSection } from "@/components/cockpit/patterns/side-details";
+import { Section, SectionSubheading } from "@/components/cockpit/patterns/section";
 import type { CatalogKind, CatalogMetadataRecord } from "@/features/catalog";
 import {
   CatalogCategories,
@@ -71,25 +63,77 @@ import {
 } from "@/features/catalog";
 import { lineDiff, relTime } from "@/features/knowledge/model/knowledge";
 import { usePackageActions } from "@/features/settings";
-import { humanizeCategory } from "@/features/workflows/model";
 import { LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useSearchParamState } from "@/lib/use-search-param-state";
-import { type ColumnFit, columnFits, columnMask, type SortOrder } from "./list-model";
+import {
+  type ColumnFit,
+  type ColumnOption,
+  columnFits,
+  columnMask,
+  type SortOrder,
+} from "./list-model";
 import type { UseRow } from "./uses-model";
 
-export {
-  type ColumnChoice,
-  type GroupKey,
-  type Head,
-  headColumns,
-  type ListState,
-  NoMatch,
-  tid,
-  useColumnChoice,
-  useListState,
-} from "@/components/cockpit/patterns/list-kit";
 export { Panel };
+
+export const tid = (...parts: (string | number)[]) =>
+  parts
+    .join("-")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+
+export type Head = string | { label: string; sort?: string; id?: string; priority?: "low" };
+
+export function headColumns(head: Head[]): ColumnOption[] {
+  return head.map((h, i) =>
+    typeof h === "string"
+      ? { id: h || `column-${i}`, label: h }
+      : {
+          id: h.id ?? h.sort ?? h.label,
+          label: h.label,
+          ...(h.priority ? { priority: h.priority } : {}),
+        },
+  );
+}
+
+export function NoMatch({ onReset }: { onReset?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <EmptyState
+      icon={SearchX}
+      title={t("kn.noMatch")}
+      text={t("kn.noMatchHint")}
+      action={
+        onReset ? (
+          <Button data-testid="kn-nomatch-reset" size="sm" variant="outline" onClick={onReset}>
+            {t("kn.reset")}
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+interface LoadedList {
+  items: unknown[];
+  total: number;
+  truncated?: boolean;
+}
+
+export function ListPartialNotice({ loaded }: { loaded?: LoadedList | undefined }) {
+  const { t, locale } = useI18n();
+  if (!loaded?.truncated) return null;
+  const count = new Intl.NumberFormat(LOCALE_TAGS[locale]);
+  return (
+    <p className="mb-3 text-sm text-warning-ink" role="status" data-testid="kn-list-partial">
+      {t("kn.partial", {
+        n: count.format(loaded.items.length),
+        total: count.format(loaded.total),
+      })}
+    </p>
+  );
+}
 
 const anyText = (v: string): v is string => v !== "";
 
@@ -211,7 +255,7 @@ const FIT_CLASS: Record<ColumnFit, string> = {
   control: "w-12",
   name: "",
   fit: cn("w-36 truncate", WIDE_CELL),
-  low: cn("w-36 truncate", priorityClass("low")),
+  low: cn("w-36 truncate", "hidden @4xl:table-cell"),
 };
 
 function cellContent(cell: ReactNode): ReactNode {
@@ -481,9 +525,7 @@ export function DetailShell({
           </TabsContent>
         ))}
       </Tabs>
-      <SideDetails>
-        <TechFacts facts={facts} />
-      </SideDetails>
+      <TechFacts facts={facts} />
     </div>
   );
 }
@@ -491,7 +533,7 @@ export function DetailShell({
 export function TechFacts({ facts }: { facts: DetailFact[] }) {
   const { t } = useI18n();
   return (
-    <SideSection title={t("kn.technical")} testId="kn-facts">
+    <Section label={t("kn.technical")} testId="kn-facts">
       <FactList
         layout="stacked"
         items={facts.map((f) => ({
@@ -499,7 +541,7 @@ export function TechFacts({ facts }: { facts: DetailFact[] }) {
           value: f.mono ? <span className="break-all font-mono text-xs">{f.value}</span> : f.value,
         }))}
       />
-    </SideSection>
+    </Section>
   );
 }
 
@@ -572,14 +614,37 @@ export function UsageList({ uses, empty }: { uses: Use[]; empty?: string }) {
 
 export function ListSummary({
   kind,
-  ...props
-}: Omit<ComponentProps<typeof ListSummaryLine>, "aiCount"> & { kind?: CatalogKind }) {
+  parts,
+  testId,
+  loaded,
+}: {
+  kind?: CatalogKind;
+  parts: ReactNode[];
+  testId?: string;
+  loaded?: LoadedList | undefined;
+}) {
+  const { t } = useI18n();
   const ai = useCatalogAiCount(kind ?? "file");
-  return <ListSummaryLine {...props} aiCount={kind ? ai : null} />;
-}
-
-export function Toolbar(props: Omit<ComponentProps<typeof ListToolbar>, "categoryLabel">) {
-  return <ListToolbar {...props} categoryLabel={humanizeCategory} />;
+  const aiCount = kind ? ai : null;
+  const all = [...parts, aiCount ? t("catalog.aiCount", { count: aiCount }) : null].filter(
+    (p) => p !== null && p !== false && p !== "",
+  );
+  return (
+    <>
+      <p
+        className="mb-3 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground"
+        data-testid={testId}
+      >
+        {all.map((p, i) => (
+          <Fragment key={typeof p === "string" ? p : i}>
+            {i > 0 && <span aria-hidden>·</span>}
+            {p}
+          </Fragment>
+        ))}
+      </p>
+      <ListPartialNotice loaded={loaded} />
+    </>
+  );
 }
 
 export interface VersionItem {
@@ -840,7 +905,7 @@ export function usePageMenu({
 }: {
   pkg?: PackageKind;
   categories?: CatalogKind | "intake";
-  category?: string;
+  category?: string | undefined;
 }) {
   const { t } = useI18n();
   const { permissions } = useSession();

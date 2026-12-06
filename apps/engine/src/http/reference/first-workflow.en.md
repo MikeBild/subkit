@@ -163,7 +163,7 @@ Good to know:
 | --- | --- |
 | The run result is headed **Trial run result — not written** | The version has no approval yet. Follow "Approve what it may access". |
 | "Not started (…): no valid approval covers this run." | The approval is missing, expired or used up. Approve again or extend it. |
-| "… must be reconnected" | Open the connector under **Connectors** and select **Sign in again**. |
+| "… must be reconnected" | Open the connector under **Settings** › **Connectors** and select **Sign in again**. |
 | **You may not start this workflow.** | Ask your administrator for a role that may run workflows. |
 | A step failed | Open the run, read the error and describe it in the same chat. SubKit suggests a fix that you review again. |
 

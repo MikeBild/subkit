@@ -21,7 +21,7 @@ export const modelFailureDe: Record<keyof typeof modelFailureEn, string> = {
   "modelFailure.next.retrySoon": "Versuch es gleich noch einmal.",
   "modelFailure.next.retryIn": "Versuch es in etwa {wait} noch einmal.",
   "modelFailure.next.toolSchema":
-    "Bitte einen Administrator, die Tool-Definition des Connectors zu prüfen.",
+    "Bitte einen Administrator, die Tool-Definition des Konnektors zu prüfen.",
   "modelFailure.next.newConversation":
     "Mach in einer neuen Unterhaltung weiter oder wähl ein Modell mit größerem Kontext.",
   "modelFailure.next.spendLimit":

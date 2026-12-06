@@ -3,7 +3,6 @@ import { useLoadingPhase } from "@ui/lib/loading-phase";
 import { cn } from "@ui/lib/utils";
 import type { ReactNode } from "react";
 import { ContextHelp } from "./context-help";
-import { useInSidePanel } from "./side-details";
 
 export interface Fact {
   label: ReactNode;
@@ -29,7 +28,6 @@ export function FactList({
   testId?: string;
   layout?: "default" | "stacked";
 }) {
-  const inSidePanel = useInSidePanel();
   const phase = useLoadingPhase(loading !== undefined && loading !== false);
   if (phase !== "content") {
     const rows = typeof loading === "number" ? loading : items.length || 4;
@@ -55,7 +53,7 @@ export function FactList({
       </div>
     );
   }
-  const stacked = layout === "stacked" || inSidePanel;
+  const stacked = layout === "stacked";
   const single = items.length === 1;
   return (
     <dl

@@ -15,8 +15,10 @@ import { runEndpointContractScanForTenant } from "../connectors/scheduled/endpoi
 import { attachConnectorSelfDescriptionLinks } from "../connectors/service.ts";
 import { deviceConfirmationPort } from "../conversations/public/elicitation.ts";
 import {
+  pollSupportReplies,
   runConversationTitleSweepSafely,
   runElicitationExpiry,
+  SUPPORT_POLL_INTERVAL_MS,
 } from "../conversations/public/scheduled.ts";
 import { refreshDueConnections } from "../credentials/index.ts";
 import type { Db } from "../db/client.ts";
@@ -142,6 +144,7 @@ export class SchedulerReconciler {
   private lastConnectionRefreshAt: Date | null = null;
 
   private lastChatDedupCleanupAt: Date | null = null;
+  private lastSupportPollAt: Date | null = null;
   private lastConversationTitleSweepAt: Date | null = null;
 
   private lastNotificationInboxRetentionAt: Date | null = null;
@@ -385,147 +388,68 @@ export class SchedulerReconciler {
       ),
     ];
     try {
-      await retryTransient(() => this.reconcileConnectorSelfDescription(), {
-        label: "connector_self_description",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "connector_self_description_failed",
-          msg: "scheduler connector self-description enrichment pass failed",
-          ...errorFields(err),
-        });
-      });
+      await this.runPass(
+        "connector_self_description",
+        "scheduler connector self-description enrichment pass failed",
+        () => this.reconcileConnectorSelfDescription(),
+      );
 
-      await retryTransient(() => this.reconcileFilesCleanup(), {
-        label: "files_cleanup",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "files_cleanup_failed",
-          msg: "scheduler files cleanup pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileMcpOAuthCleanup(), {
-        label: "mcp_oauth_cleanup",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "mcp_oauth_cleanup_failed",
-          msg: "scheduler MCP OAuth cleanup pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileConnectionRefresh(), {
-        label: "connection_refresh",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "connection_refresh_failed",
-          msg: "scheduler outbound-connection refresh pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileConversationTitleSweep(), {
-        label: "conversation_title_sweep",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "conversation_title_sweep_failed",
-          msg: "scheduler dormant-conversation titling pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileChatDedupCleanup(), {
-        label: "chat_dedup_cleanup",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "chat_dedup_cleanup_failed",
-          msg: "scheduler chat-dedup cleanup pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileNotificationInboxRetention(), {
-        label: "notification_inbox_retention",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "notification_inbox_retention_failed",
-          msg: "scheduler notification-inbox retention pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileScheduleHousekeeping(), {
-        label: "schedule_housekeeping",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "schedule_housekeeping_failed",
-          msg: "scheduler approval-expiry notice and occurrence retention pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileToolApprovalsCleanup(), {
-        label: "tool_approvals_cleanup",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "tool_approvals_cleanup_failed",
-          msg: "scheduler tool-approvals cleanup pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileElicitationExpiry(), {
-        label: "elicitation_expiry",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "elicitation_expiry_failed",
-          msg: "scheduler elicitation expiry pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileTranscriptionReservations(), {
-        label: "transcription_reservations",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "transcription_reservations_failed",
-          msg: "scheduler transcription reservation sweep failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileRiskSignalEdges(), {
-        label: "risk_signal_edges",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "risk_signal_edges_failed",
-          msg: "scheduler risk-signal edge pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileCockpitPushAttention(), {
-        label: "cockpit_push_attention",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "cockpit_push_attention_failed",
-          msg: "scheduler cockpit push attention pass failed",
-          ...errorFields(err),
-        });
-      });
-      await retryTransient(() => this.reconcileEmbeddingBackfill(), {
-        label: "embedding_backfill",
-      }).catch((err) => {
-        logger.error({
-          module: "scheduler",
-          action: "embedding_backfill_failed",
-          msg: "scheduler embedding backfill pass failed",
-          ...errorFields(err),
-        });
-      });
+      await this.runPass("files_cleanup", "scheduler files cleanup pass failed", () =>
+        this.reconcileFilesCleanup(),
+      );
+      await this.runPass("mcp_oauth_cleanup", "scheduler MCP OAuth cleanup pass failed", () =>
+        this.reconcileMcpOAuthCleanup(),
+      );
+      await this.runPass(
+        "connection_refresh",
+        "scheduler outbound-connection refresh pass failed",
+        () => this.reconcileConnectionRefresh(),
+      );
+      await this.runPass(
+        "conversation_title_sweep",
+        "scheduler dormant-conversation titling pass failed",
+        () => this.reconcileConversationTitleSweep(),
+      );
+      await this.runPass("support_replies", "scheduler support reply poll failed", () =>
+        this.reconcileSupportReplies(),
+      );
+      await this.runPass("chat_dedup_cleanup", "scheduler chat-dedup cleanup pass failed", () =>
+        this.reconcileChatDedupCleanup(),
+      );
+      await this.runPass(
+        "notification_inbox_retention",
+        "scheduler notification-inbox retention pass failed",
+        () => this.reconcileNotificationInboxRetention(),
+      );
+      await this.runPass(
+        "schedule_housekeeping",
+        "scheduler approval-expiry notice and occurrence retention pass failed",
+        () => this.reconcileScheduleHousekeeping(),
+      );
+      await this.runPass(
+        "tool_approvals_cleanup",
+        "scheduler tool-approvals cleanup pass failed",
+        () => this.reconcileToolApprovalsCleanup(),
+      );
+      await this.runPass("elicitation_expiry", "scheduler elicitation expiry pass failed", () =>
+        this.reconcileElicitationExpiry(),
+      );
+      await this.runPass(
+        "transcription_reservations",
+        "scheduler transcription reservation sweep failed",
+        () => this.reconcileTranscriptionReservations(),
+      );
+      await this.runPass("risk_signal_edges", "scheduler risk-signal edge pass failed", () =>
+        this.reconcileRiskSignalEdges(),
+      );
+      await this.runPass(
+        "cockpit_push_attention",
+        "scheduler cockpit push attention pass failed",
+        () => this.reconcileCockpitPushAttention(),
+      );
+      await this.runPass("embedding_backfill", "scheduler embedding backfill pass failed", () =>
+        this.reconcileEmbeddingBackfill(),
+      );
       await retryTransient(() => this.reconcileEverySchedules(), {
         label: "every_schedule_discovery",
       });
@@ -718,6 +642,21 @@ export class SchedulerReconciler {
     }
     this.lastConversationTitleSweepAt = now;
     await runConversationTitleSweepSafely(this.opts.db);
+  }
+
+  private runPass(label: string, msg: string, pass: () => Promise<unknown>): Promise<unknown> {
+    return retryTransient(pass, { label }).catch((err) => {
+      logger.error({ module: "scheduler", action: `${label}_failed`, msg, ...errorFields(err) });
+    });
+  }
+
+  async reconcileSupportReplies(now: Date = new Date()): Promise<void> {
+    if (this.lastSupportPollAt !== null) {
+      const elapsed = now.getTime() - this.lastSupportPollAt.getTime();
+      if (elapsed < SUPPORT_POLL_INTERVAL_MS) return;
+    }
+    this.lastSupportPollAt = now;
+    await pollSupportReplies(this.opts.db, now);
   }
 
   async reconcileChatDedupCleanup(now: Date = new Date()): Promise<void> {

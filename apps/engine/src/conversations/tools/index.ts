@@ -60,6 +60,7 @@ import { previewAttachmentTool } from "./preview-attachment.ts";
 import { probeConnectorTool } from "./probe-connector.ts";
 import { probeConnectorDraftTool } from "./probe-connector-draft.ts";
 import { proposeSchemaMigrationTool } from "./propose-schema-migration.ts";
+import { reportProblemTool } from "./report-problem.ts";
 import { requestConnectorReauthTool } from "./request-connector-reauth.ts";
 import { reviewWorkflowAutomationTool } from "./review-workflow-automation.ts";
 import { saveConnectorDraftTool } from "./save-connector-draft.ts";
@@ -272,6 +273,7 @@ register(askUserTextTool);
 register(askUserFormTool);
 register(askUserConfirmTool);
 register(cannotHelpTool);
+register(reportProblemTool);
 register(scheduleTaskCheckTool);
 
 import { loadSkillTool } from "./load-skill.ts";

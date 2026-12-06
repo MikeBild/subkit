@@ -1,7 +1,7 @@
 import type { RunResult } from "../../../execution/types.ts";
 import { HELD_PREVIEW_WARNING_CODE } from "../../../execution/types.ts";
 import type { WorkflowDef } from "../../../workflows/types.ts";
-import { draftGoal } from "../../authoring-spec.ts";
+import { currentRequirement } from "../../current-requirement.ts";
 import type { PreviewJudgeOutcome } from "../../preview-judge.ts";
 import { runPreviewJudgeGate } from "../../preview-judge-gate.ts";
 import type { JudgeBreakerState } from "../../types.ts";
@@ -32,7 +32,11 @@ export async function judgePreview(
   runWarnings: Warnings,
 ): Promise<JudgeState> {
   const { ctx, draft } = env;
-  const judgeGoal = draftGoal(draft);
+  const judgeGoal = await currentRequirement(
+    ctx.db,
+    { tenant_id: ctx.tenant_id, conversation_id: ctx.conversation_id },
+    draft,
+  );
   const gate = await runPreviewJudgeGate({
     tenant_id: ctx.tenant_id,
     conversation_id: ctx.conversation_id,

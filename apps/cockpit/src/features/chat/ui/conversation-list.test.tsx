@@ -1,47 +1,93 @@
 import { describe, expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
-import { translate, translatePlural } from "@/lib/i18n";
-import { I18nContext, type I18nValue } from "@/lib/i18n-context";
+import type { Conversation } from "@/api/client";
+import { render as markup } from "@/components/cockpit/patterns/test-utils";
+import { translate } from "@/lib/i18n";
 import { ConversationList } from "./conversation-list";
 
-const value = {
-  locale: "de",
-  preference: "de",
-  setPreference() {},
-  t: (key, values) => translate("de", key, values),
-  tn: (key, count, values) => translatePlural("de", key, count, values),
-  dateTime: (date) => String(date),
-} as I18nValue;
+const NOW = new Date("2026-12-05T15:00:00");
 
-function render(hasHidden: boolean, showHidden = false) {
-  return renderToStaticMarkup(
-    <I18nContext.Provider value={value}>
-      <ConversationList
-        conversations={[]}
-        activeId={null}
-        onSelect={() => {}}
-        showHidden={showHidden}
-        hasHidden={hasHidden}
-        onToggleHidden={() => {}}
-        labelsFor={() => ({ untitled: "Ohne Titel", excerpt: null })}
-      />
-    </I18nContext.Provider>,
+const conversation = (id: string, at: string, extra: Partial<Conversation> = {}): Conversation => ({
+  id,
+  tenant_id: "tenant",
+  target_workflow_id: null,
+  target_connector_id: null,
+  status: "active",
+  owner_id: "user",
+  model: null,
+  title: `Titel ${id}`,
+  created_at: at,
+  updated_at: at,
+  last_activity_at: at,
+  ...extra,
+});
+
+function render(
+  hiddenCount: number,
+  showHidden = false,
+  conversations: Conversation[] = [],
+  pinned: ReadonlySet<string> = new Set(),
+) {
+  return markup(
+    <ConversationList
+      conversations={conversations}
+      activeId={null}
+      onSelect={() => {}}
+      onNew={() => {}}
+      search=""
+      onSearch={() => {}}
+      pinned={pinned}
+      onTogglePin={() => {}}
+      showHidden={showHidden}
+      hiddenCount={hiddenCount}
+      onToggleHidden={() => {}}
+      labelsFor={() => ({ untitled: "Ohne Titel", excerpt: null })}
+      now={NOW}
+    />,
   );
 }
 
 describe("hidden conversations", () => {
   test("does not offer a hidden list when none exists", () => {
-    expect(render(false)).not.toContain('data-testid="conversation-toggle-hidden"');
+    expect(render(0)).not.toContain('data-testid="conversation-toggle-hidden"');
   });
 
-  test("offers the hidden list when it contains conversations", () => {
-    expect(render(true)).toContain('data-testid="conversation-toggle-hidden"');
-    expect(render(true)).toContain(translate("de", "chat.hidden.show"));
+  test("offers the hidden list with its count when it contains conversations", () => {
+    expect(render(3)).toContain('data-testid="conversation-toggle-hidden"');
+    expect(render(3)).toContain(translate("de", "chat.hidden.count", { count: 3 }));
   });
 
   test("keeps a way back after the last hidden conversation is removed", () => {
-    const html = render(false, true);
+    const html = render(0, true);
     expect(html).toContain('data-testid="conversation-hidden-empty"');
     expect(html).toContain(translate("de", "chat.hidden.back"));
+  });
+});
+
+describe("grouped conversations", () => {
+  test("pinned and waiting conversations lead, then the days", () => {
+    const html = render(
+      0,
+      false,
+      [
+        conversation("a", "2026-12-05T09:00:00"),
+        conversation("b", "2026-11-20T09:00:00"),
+        conversation("c", "2026-11-01T09:00:00", { outcome: "awaiting_you" }),
+      ],
+      new Set(["b"]),
+    );
+    const order = (["chat.group.pinned", "chat.group.waiting", "chat.group.today"] as const).map(
+      (key) => html.indexOf(`>${translate("de", key)}<`),
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(html).toContain('data-testid="conversation-item-2-waiting"');
+    expect(html).toContain('data-testid="conversation-item-0-title"');
+  });
+
+  test("searching offers the search field and the new button", () => {
+    const html = render(0);
+    expect(html).toContain('data-testid="conversation-search"');
+    expect(html).toContain('data-testid="conversation-new"');
+    expect(html).toContain('data-testid="conversation-list-empty"');
   });
 });

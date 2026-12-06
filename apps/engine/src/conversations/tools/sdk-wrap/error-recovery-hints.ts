@@ -9,6 +9,8 @@ import {
 } from "../error-codes.ts";
 
 export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
+  connector_timeout:
+    "the connector did not answer in time, so the outcome is unknown. Retry a read once; never repeat a write before checking whether it took effect. If it times out again, tell the user the connector is slow or unavailable and offer report_problem.",
   invalid_local_command:
     "the local command could not be read. Ask the user for the exact command and its arguments, then retry start_connector_from_description with that command. Never guess a command.",
   local_command_confirmation_not_writable:

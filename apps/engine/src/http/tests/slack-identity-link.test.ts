@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { issueBrowserSession } from "../../auth/browser-session.ts";
 import { signSlackLinkToken } from "../../chat/index.ts";
+import { SLACK_DECISION_COPY } from "../../chat/public/decision-copy.ts";
 import { setConfigKey } from "../../config/loader.ts";
 import { auditLog, chatIdentities, chatWorkspaces } from "../../db/schema/index.ts";
-import { SLACK_DECISION_COPY } from "../i18n/slack-decisions.ts";
 import { createHttpTestServer, type HttpTestServer } from "./setup.ts";
 
 const TEAM = "T_LINK";

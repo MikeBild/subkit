@@ -3,13 +3,7 @@ import { eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { SYSTEM_TENANT_ID } from "../../audit/types.ts";
 import { ChatAdapterRegistry } from "../../chat/registry.ts";
-import type {
-  ApprovalCard,
-  ChatDelivery,
-  ChatEvent,
-  ChatPlatform,
-  VerifiedEvent,
-} from "../../chat/types.ts";
+import type { ChatDelivery, ChatEvent, ChatPlatform } from "../../chat/types.ts";
 import { auditLog } from "../../db/schema/audit.ts";
 import { chatEventsSeen, chatIdentities, chatWorkspaces, users } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
@@ -28,20 +22,11 @@ const detBytes = (n: number): Buffer => Buffer.from(nextHex(n), "hex");
 class RecordingSlackAdapter {
   readonly platform: ChatPlatform = "slack";
   sends: ChatDelivery[] = [];
-  async verify(): Promise<VerifiedEvent | null> {
-    return null;
-  }
-  async receive(ev: VerifiedEvent): Promise<ChatEvent> {
-    return ev as unknown as ChatEvent;
-  }
   async send(d: ChatDelivery) {
     this.sends.push(d);
     return { platform_message_id: `m-${this.sends.length}` };
   }
   async update(_d: ChatDelivery, _id: string) {}
-  async sendApproval(_c: ApprovalCard) {
-    return { platform_message_id: "ap-1" };
-  }
 }
 
 let testDb: TestDb;

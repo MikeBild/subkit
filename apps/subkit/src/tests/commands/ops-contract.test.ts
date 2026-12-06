@@ -59,6 +59,7 @@ const auditEntry = {
   changed_fields: [],
   changes: [],
   action: "workflow.create",
+  kind: "change",
   resource_type: "workflow",
   resource_id: null,
   resource_name: null,

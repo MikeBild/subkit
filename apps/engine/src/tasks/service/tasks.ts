@@ -550,7 +550,7 @@ export async function getTask(
   return row ? rowToTask(row) : null;
 }
 
-function listFilter(p: ListTasksParams) {
+export function listFilter(p: ListTasksParams) {
   const q = p.q?.trim();
   const pattern = q ? `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%` : null;
   return and(

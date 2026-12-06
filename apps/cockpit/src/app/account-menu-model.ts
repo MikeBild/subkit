@@ -1,7 +1,7 @@
 import type { SettingAreaId } from "@/features/settings";
 import { navigationVisible } from "./navigation";
 
-export const HEADER_ACTIONS = ["notifications", "feedback", "sidePanel"] as const;
+export const HEADER_ACTIONS = ["activity", "notifications", "settings", "account"] as const;
 
 export type AccountMenuEntry =
   | "profile"
@@ -11,6 +11,7 @@ export type AccountMenuEntry =
   | "pause"
   | "docs"
   | "releaseNotes"
+  | "reportProblem"
   | "install"
   | "signOut";
 
@@ -27,16 +28,17 @@ export function accountMenu(input: {
 }): AccountMenuEntry[][] {
   const apiAccess =
     !input.settingAreas.includes("access") && navigationVisible(input.permissions, "/api-access");
-  const pause = !input.settingAreas.includes("notifications");
-  const reachable: AccountMenuEntry[] = [
-    ...(apiAccess ? (["apiAccess"] as const) : []),
-    ...(pause ? (["pause"] as const) : []),
-  ];
+  const reachable: AccountMenuEntry[] = [...(apiAccess ? (["apiAccess"] as const) : []), "pause"];
   return [
     ["profile"],
     ["language", "theme"],
-    ...(reachable.length > 0 ? [reachable] : []),
-    ["docs", "releaseNotes", ...(input.installOffered ? (["install"] as const) : [])],
+    reachable,
+    [
+      "docs",
+      "releaseNotes",
+      "reportProblem",
+      ...(input.installOffered ? (["install"] as const) : []),
+    ],
     ["signOut"],
   ];
 }

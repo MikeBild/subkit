@@ -5,6 +5,7 @@ export * from "./buckets.ts";
 export * from "./device-metadata.ts";
 export * from "./execution-traces.ts";
 export * from "./file-creators.ts";
+export * from "./kind-facets.ts";
 export * from "./query.ts";
 export * from "./recorders/index.ts";
 export * from "./request-source.ts";

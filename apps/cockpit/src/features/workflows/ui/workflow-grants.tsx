@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Timeline, type TimelineItem, TimelineRow } from "@ui/organisms/timeline";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
 import { useActorDirectory } from "@/app/actor-directory";
@@ -15,8 +16,6 @@ import {
   StatusBadge,
   TabBody,
   TechnicalDetails,
-  Timeline,
-  type TimelineItem,
 } from "@/components/cockpit/patterns";
 import {
   useConnectorCommands,
@@ -451,24 +450,35 @@ export function WorkflowApprovals({
   const timeline: TimelineItem[] = earlier.map((authority, index) => {
     const observed = observedAuthorityState(authority, automation.now);
     const version = authorityVersionLabel(authority.workflow_version_id, automation.versions);
+    const testId = `authority-history-${index}`;
     return {
       id: authority.id,
-      tone: observed === "approved" ? "ok" : observed === "not_yet_valid" ? "info" : "neutral",
-      title: t("workflowApprovals.active.title", {
-        version: version.text,
-        environment: environmentWord(authority.execution_environment),
-      }),
-      meta: [
-        authorityHeadline(authority, t, locale),
-        t("workflowApprovals.active.granted", {
-          when: dateTime(authority.created_at),
-          who: actorDirectoryName(directory, "user", authority.created_by) ?? t("audit.actor.user"),
-        }),
-      ].join(" · "),
-      aside: <StatusBadge state={badgeState(observed)} label={t(AUTHORITY_STATE_KEYS[observed])} />,
-      onOpen: () => setOpen(authority),
-      label: authorityHeadline(authority, t, locale),
-      testId: `authority-history-${index}`,
+      at: authority.created_at,
+      tone: observed === "approved" ? "success" : observed === "not_yet_valid" ? "info" : "neutral",
+      testId,
+      content: (
+        <TimelineRow
+          title={t("workflowApprovals.active.title", {
+            version: version.text,
+            environment: environmentWord(authority.execution_environment),
+          })}
+          meta={[
+            authorityHeadline(authority, t, locale),
+            t("workflowApprovals.active.granted", {
+              when: dateTime(authority.created_at),
+              who:
+                actorDirectoryName(directory, "user", authority.created_by) ??
+                t("audit.actor.user"),
+            }),
+          ].join(" · ")}
+          aside={
+            <StatusBadge state={badgeState(observed)} label={t(AUTHORITY_STATE_KEYS[observed])} />
+          }
+          onOpen={() => setOpen(authority)}
+          label={authorityHeadline(authority, t, locale)}
+          testId={testId}
+        />
+      ),
     };
   });
   const summary = grant
@@ -489,7 +499,13 @@ export function WorkflowApprovals({
       more={
         earlier.length > 0 || automation.history.hasMore ? (
           <Section label={t("workflowApprovals.earlier")} testId="workflow-former-grants">
-            <Timeline groups={[{ items: timeline }]} testId="workflow-approvals-timeline" />
+            <Timeline
+              items={timeline}
+              lang={locale === "de" ? "de" : "en"}
+              time={(at) => dateTime(at)}
+              groupOf={() => ({ key: "all", label: "" })}
+              testId="workflow-approvals-timeline"
+            />
             {automation.history.hasMore ? (
               <span>
                 <ActionButton

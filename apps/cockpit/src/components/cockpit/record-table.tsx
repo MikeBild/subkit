@@ -1,86 +1,146 @@
-import type { RowData, SortingState } from "@tanstack/react-table";
+import type { DataTableColumn, InfiniteRows, ListMemory, TableGrouping } from "@ui/lib/table";
+import { DataTable } from "@ui/organisms/data-table";
 import type { ReactNode } from "react";
-import { type CockpitColumn, DataTable, type InfiniteRows } from "@/components/cockpit/patterns";
+import { absolute } from "@/app/links";
+import { Button, DataState } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 
-export function RecordTable<TData extends RowData>({
+export interface RecordTableError {
+  line: string;
+  cause?: unknown;
+  onRetry(): void;
+}
+
+export function RecordTable<T>({
+  collectionId,
   columns,
   data,
-  collectionId,
+  pending = false,
+  error,
   emptyLine,
   emptyAction,
-  pending,
-  error,
+  filtered = false,
+  onReset,
+  framed = false,
   onOpen,
+  canOpen,
   rowHref,
   rowLabel,
   rowActions,
+  rowActionsFit,
   linkColumn,
   toolbar,
+  groupingTabs,
+  grouping,
   infinite,
   total,
   getRowId,
+  pickColumns,
+  memory,
 }: {
-  columns: CockpitColumn<TData>[];
-  data: TData[];
   collectionId: string;
-  emptyLine: string;
-  emptyAction?: ReactNode;
+  columns: readonly DataTableColumn<T>[];
+  data: readonly T[];
   pending?: boolean;
-  error?: { line: string; cause?: unknown; onRetry(): void } | null;
-  onOpen?(row: TData): void;
-  rowHref?(row: TData): string | null;
-  rowLabel?(row: TData): string;
-  rowActions?: (row: TData, index: number) => ReactNode;
+  error?: RecordTableError | null;
+  emptyLine?: string;
+  emptyAction?: ReactNode;
+  filtered?: boolean;
+  onReset?: () => void;
+  framed?: boolean;
+  onOpen?: (row: T) => void;
+  canOpen?: (row: T) => boolean;
+  rowHref?: (row: T) => string | null;
+  rowLabel?: (row: T) => string;
+  rowActions?: (row: T, index: number) => ReactNode;
+  rowActionsFit?: "menu";
   linkColumn?: string;
   toolbar?: ReactNode;
+  groupingTabs?: ReactNode;
+  grouping?: TableGrouping<T>;
   infinite?: InfiniteRows;
   total?: number;
-  getRowId?(row: TData): string;
+  getRowId?: (row: T) => string;
+  pickColumns?: boolean;
+  memory?: ListMemory;
 }) {
   const { t } = useI18n();
-  return (
+  const empty = filtered ? (
+    <DataState
+      state="empty"
+      line={t("resource.noMatches")}
+      testId={`${collectionId}-empty`}
+      action={
+        onReset ? (
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid={`${collectionId}-reset-filters`}
+            onClick={onReset}
+          >
+            {t("catalog.clearFilters")}
+          </Button>
+        ) : null
+      }
+    />
+  ) : emptyLine ? (
+    <DataState
+      state="empty"
+      line={emptyLine}
+      testId={`${collectionId}-empty`}
+      action={emptyAction}
+    />
+  ) : null;
+  const failure = error ? (
+    <DataState
+      state="error"
+      line={error.line}
+      error={error.cause}
+      testId={`${collectionId}-error`}
+      action={
+        <Button size="sm" data-testid={`${collectionId}-retry`} onClick={error.onRetry}>
+          {t("pattern.retry")}
+        </Button>
+      }
+    />
+  ) : null;
+  const table = (
     <DataTable
+      collectionId={collectionId}
       columns={columns}
       data={data}
-      sorting={[] as SortingState}
-      onSortingChange={() => {}}
+      pending={pending}
+      error={failure}
+      empty={empty}
       onOpen={onOpen}
-      rowHref={rowHref}
+      canOpen={canOpen}
+      rowHref={
+        rowHref
+          ? (row) => {
+              const href = rowHref(row);
+              return href ? absolute(href) : null;
+            }
+          : undefined
+      }
       rowLabel={rowLabel}
       rowActions={rowActions}
+      rowActionsFit={rowActionsFit}
       linkColumn={linkColumn}
       toolbar={toolbar}
-      pending={pending}
+      groupingTabs={groupingTabs}
+      grouping={grouping}
       infinite={infinite}
       total={total}
       getRowId={getRowId}
-      error={
-        error
-          ? {
-              title: error.line,
-              cause: error.cause,
-              description: "",
-              retryLabel: t("pattern.retry"),
-              onRetry: error.onRetry,
-            }
-          : null
-      }
-      emptyState={{
-        zero: { title: emptyLine, action: emptyAction },
-        filtered: {
-          title: t("resource.noMatches"),
-          description: t("resource.broaderSearch"),
-          resetLabel: t("catalog.clearFilters"),
-          onReset: () => {},
-        },
-      }}
-      hasActiveFilters={false}
-      columnsLabel={t("catalog.columns")}
       recordsLabel={t("catalog.records")}
-      actionsLabel={t("common.actions")}
-      collectionId={collectionId}
-      collectionTier="embedded"
+      pickColumns={pickColumns}
+      memory={memory}
     />
+  );
+  if (!framed) return table;
+  return (
+    <div className="overflow-hidden rounded-xl border" data-action-scope="table">
+      {table}
+    </div>
   );
 }

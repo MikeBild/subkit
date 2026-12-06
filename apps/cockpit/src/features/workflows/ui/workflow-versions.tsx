@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DataTableColumn } from "@ui/lib/table";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
@@ -6,7 +7,6 @@ import { ApiError } from "@/api/client";
 import { useActorDirectory } from "@/app/actor-directory";
 import {
   Button,
-  type CockpitColumn,
   CollapsibleSection,
   type Fact,
   FactList,
@@ -126,26 +126,23 @@ export function WorkflowVersions({
   const directory = useActorDirectory(true);
   const [open, setOpen] = useState<WorkflowVersion | null>(null);
   const list = useWorkflowVersionList(workflowId);
-  const columns = useMemo<CockpitColumn<WorkflowVersion>[]>(() => {
+  const columns = useMemo<DataTableColumn<WorkflowVersion>[]>(() => {
     const column = tableColumns<WorkflowVersion>({ t, dateTime });
     return [
       column.custom(
         "version",
-        (version) => version.version,
         t("workflowVersions.column.version"),
         (version) => `v${version.version}`,
         { width: "w-[14%]" },
       ),
       column.custom(
         "note",
-        (version) => version.note,
         t("workflowVersions.column.change"),
         (version) => versionNote(version.note, t),
         { width: "w-[44%]" },
       ),
       column.custom(
         "saved",
-        (version) => version.created_at,
         t("workflowVersions.column.saved"),
         (version) =>
           `${workflowVersionAuthor(version.author, directory, t)} · ${dateTime(version.created_at)}`,
@@ -153,7 +150,6 @@ export function WorkflowVersions({
       ),
       column.custom(
         "state",
-        (version) => version.id,
         t("resource.field.status"),
         (version) => <VersionBadge version={version} ids={ids} />,
         { width: "w-[18%]" },

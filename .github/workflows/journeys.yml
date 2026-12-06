@@ -182,6 +182,14 @@ jobs:
           retry sudo apt-get install -y -qq python3-pexpect jq >/dev/null
           echo "QA_CHROMIUM_EXECUTABLE=$(node -e "console.log(require('./qa/node_modules/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Install Playwright Test for the chat-first journeys
+        if: ${{ contains(matrix.suites, 'chat-first') }}
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
+          retry bun install --frozen-lockfile
+          retry node_modules/.bin/playwright install --with-deps chromium
       - name: Install Web Clipper desktop tools
         if: ${{ contains(matrix.suites, 'clipper-nightly') }}
         timeout-minutes: 10

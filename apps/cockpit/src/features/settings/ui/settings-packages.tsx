@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import type { DataTableColumn } from "@ui/lib/table";
 import { Download, Package, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { listPackageInstalls, type PackageInstall } from "@/api/packages";
 import { useSession } from "@/app/session";
-import { Button, type CockpitColumn, SectionHeading } from "@/components/cockpit/patterns";
+import { Button, SectionHeading } from "@/components/cockpit/patterns";
 import { RecordTable } from "@/components/cockpit/record-table";
 import { MISSING, tableColumns } from "@/components/cockpit/table-columns";
 import { useI18n } from "@/lib/i18n-context";
@@ -110,26 +111,23 @@ export function PackageInstallsTable({
   title: string;
 }) {
   const { t, dateTime } = useI18n();
-  const columns = useMemo<CockpitColumn<PackageInstall>[]>(() => {
+  const columns = useMemo<DataTableColumn<PackageInstall>[]>(() => {
     const column = tableColumns<PackageInstall>({ t, dateTime });
     return [
       column.custom(
         "package",
-        (row) => row.package_id,
         t("settings.packages.installs.column.package"),
         (row) => <span className="break-all font-mono text-xs">{row.package_id}</span>,
         { width: "w-[26%]" },
       ),
       column.custom(
         "version",
-        (row) => row.package_version,
         t("settings.packages.installs.column.version"),
         (row) => <span className="font-mono text-xs">{row.package_version}</span>,
         { width: "w-[16%]", priority: "low" },
       ),
       column.custom(
         "source",
-        (row) => installSource(row.source),
         t("settings.packages.installs.column.source"),
         (row) => installSource(row.source) ?? MISSING,
         { width: "w-[20%]", priority: "low" },
@@ -144,7 +142,6 @@ export function PackageInstallsTable({
       ),
       column.custom(
         "result",
-        (row) => row.id,
         t("settings.packages.installs.column.result"),
         (row) => {
           const entries = summaryEntries(

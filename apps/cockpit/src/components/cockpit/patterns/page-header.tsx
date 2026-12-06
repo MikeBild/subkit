@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n-context";
 import { type ActionSpec, renderAction } from "./action-button";
 import { ContextHelp } from "./context-help";
 import { listReturnHref, readListReturn } from "./list-return";
-import { useReportPageTitle } from "./side-details";
+import { useReportPageTitle } from "./page-title-context";
 
 export const PAGE_TITLE =
   "min-w-0 max-w-full text-2xl font-semibold leading-8 tracking-tight [overflow-wrap:anywhere]";

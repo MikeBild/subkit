@@ -30,16 +30,10 @@ import image9FirstWorkflowRunResultEn from "./reference/images/first-workflow-ru
 };
 import image10IntroDocsDe from "./reference/images/intro-docs.de.webp" with { type: "file" };
 import image11IntroDocsEn from "./reference/images/intro-docs.en.webp" with { type: "file" };
-import image12IntroOverviewDe from "./reference/images/intro-overview.de.webp" with {
+import image12WebClipperApiKeyDe from "./reference/images/web-clipper-api-key.de.webp" with {
   type: "file",
 };
-import image13IntroOverviewEn from "./reference/images/intro-overview.en.webp" with {
-  type: "file",
-};
-import image14WebClipperApiKeyDe from "./reference/images/web-clipper-api-key.de.webp" with {
-  type: "file",
-};
-import image15WebClipperApiKeyEn from "./reference/images/web-clipper-api-key.en.webp" with {
+import image13WebClipperApiKeyEn from "./reference/images/web-clipper-api-key.en.webp" with {
   type: "file",
 };
 
@@ -110,23 +104,13 @@ export const DOCS_IMAGES: Readonly<Record<string, EmbeddedDocsImage>> = {
     sha256: "85684f500db644aa645abbd4c1b1e9e76bb90e40dfbff422c1810ccd1c18b472",
     bytes: 46900,
   },
-  "intro-overview.de.webp": {
-    path: image12IntroOverviewDe,
-    sha256: "a382fc3f1d4896b3921c2e7cc1d7159832aefc4236490a309e9c6c266ea56e97",
-    bytes: 52146,
-  },
-  "intro-overview.en.webp": {
-    path: image13IntroOverviewEn,
-    sha256: "f859011b93675b7075c62d3bbff6377e5e89c8e18a1ac71382e826e4eb3c32ff",
-    bytes: 46762,
-  },
   "web-clipper-api-key.de.webp": {
-    path: image14WebClipperApiKeyDe,
+    path: image12WebClipperApiKeyDe,
     sha256: "7da68070ff4624c631effa67ef77824cf0423ddffd22bb7035b1026a37b333f4",
     bytes: 17258,
   },
   "web-clipper-api-key.en.webp": {
-    path: image15WebClipperApiKeyEn,
+    path: image13WebClipperApiKeyEn,
     sha256: "d37e5c477602309b774797d505ff0417e443d8477d36aa12c02e6ab6ff5556cc",
     bytes: 14788,
   },

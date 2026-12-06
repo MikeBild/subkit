@@ -2,15 +2,17 @@ import { describe, expect, it } from "bun:test";
 import type { components } from "@cli-core/engine-api/openapi";
 import {
   connectorCard,
+  connectorCollectionConfig,
   connectorHealth,
   connectorKind,
-  filterCards,
+  connectorUsageBars,
   signInMethod,
   signinFinished,
   signinStrip,
   sortCards,
   testOutcome,
   usageBySlug,
+  usageWindowStart,
 } from "./connectors-model";
 
 type Connector = components["schemas"]["Connector"];
@@ -130,30 +132,93 @@ describe("connectors", () => {
     expect(connectorKind({ driver: "http", auth_type: "bearer" })).toBe("key");
     expect(connectorKind({ driver: "http", auth_type: "none" })).toBeNull();
   });
-  it("filters by kind, category and who wrote the description", () => {
+  it("the collection filters by attention, kind and category and searches name, slug and category", () => {
     const cards = [
-      connectorCard(
-        { ...base, driver: "mcp", category: "dev", description_source: "llm" } as Connector,
-        0,
-      ),
+      connectorCard({ ...base, driver: "mcp", category: "dev" } as Connector, 0),
       connectorCard(
         {
           ...base,
+          id: "c2",
           display_name: "Stripe",
+          slug: "stripe",
           driver: "http",
           auth_type: "bearer",
           category: "billing",
-          description_source: "human",
+          needs_reauth: true,
         } as Connector,
         0,
       ),
     ];
-    const names = (f: Parameters<typeof filterCards>[1]) =>
-      filterCards(cards, f).map((c) => c.name);
-    expect(names({ q: "", attention: false, kind: "mcp" })).toEqual(["Gmail"]);
-    expect(names({ q: "", attention: false, category: "billing" })).toEqual(["Stripe"]);
-    expect(names({ q: "", attention: false, createdBy: "ai" })).toEqual(["Gmail"]);
-    expect(names({ q: "", attention: false, createdBy: "person" })).toEqual(["Stripe"]);
-    expect(names({ q: "bill", attention: false })).toEqual(["Stripe"]);
+    const config = connectorCollectionConfig(cards, {
+      all: "All",
+      attention: "Needs you",
+      noGroup: "None",
+      category: "Category",
+      kind: "Kind",
+      status: "Status",
+      categoryName: (c) => `cat:${c}`,
+      kindName: (k) => `kind:${k ?? "none"}`,
+      healthName: (h) => `health:${h}`,
+    });
+    const pass = (id: string) =>
+      cards.filter((c) => config.filters.find((f) => f.id === id)?.test(c)).map((c) => c.name);
+    expect(config.filters.map((f) => f.id)).toEqual([
+      "all",
+      "attention",
+      "kind-oauth",
+      "kind-mcp",
+      "kind-key",
+      "category-billing",
+      "category-dev",
+    ]);
+    expect(pass("attention")).toEqual(["Stripe"]);
+    expect(pass("kind-mcp")).toEqual(["Gmail"]);
+    expect(pass("category-billing")).toEqual(["Stripe"]);
+    const [, stripe] = cards;
+    if (!stripe) throw new Error("missing card");
+    expect(config.text(stripe)).toBe("Stripe stripe billing");
+    expect(config.groupings.map((g) => [g.id, g.key?.(stripe) ?? null])).toEqual([
+      ["none", null],
+      ["category", "cat:billing"],
+      ["kind", "kind:key"],
+      ["status", "health:reauth"],
+    ]);
+    expect(config.defaultView).toBe("rows");
+  });
+  it("14-day usage marks a day with an error or denial as failed and an empty day as none", () => {
+    const now = new Date("2026-12-05T12:00:00");
+    const day = (offset: number) =>
+      new Date(new Date("2026-12-05T00:00:00").getTime() - offset * 86_400_000).toISOString();
+    const latency = { total: 0, avg: 0, p50: 0, p95: 0, p99: 0, max: 0 };
+    const bucket = (offset: number, success: number, error: number) => ({
+      ts: day(offset),
+      calls: success + error,
+      latency_ms: latency,
+      outcomes: { success, denied: 0, error },
+    });
+    const bars = connectorUsageBars(
+      {
+        groups: [
+          {
+            key: { connector_id: "c1" },
+            buckets: [bucket(0, 3, 0), bucket(1, 2, 1), bucket(2, 0, 0), bucket(20, 5, 0)],
+            totals: {
+              calls: { total: 11, by_outcome: { success: 10, denied: 0, error: 1 } },
+              latency_ms: latency,
+            },
+          },
+        ],
+      },
+      now,
+    );
+    const row = bars.get("c1") ?? [];
+    expect(row).toHaveLength(14);
+    expect(row.slice(-3)).toEqual(["none", "fail", "success"]);
+    expect(row.filter((outcome) => outcome !== "none")).toHaveLength(2);
+    expect(connectorUsageBars(undefined, now).size).toBe(0);
+  });
+  it("the usage window starts at midnight 13 days back", () => {
+    const start = new Date(usageWindowStart(new Date("2026-12-05T15:30:00")));
+    expect([start.getDate(), start.getHours(), start.getMinutes()]).toEqual([22, 0, 0]);
   });
 });

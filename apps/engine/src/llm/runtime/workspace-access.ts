@@ -1,4 +1,4 @@
-import { aiConnectionPreset } from "@shared/llm-providers.ts";
+import { type AiModelRole, aiConnectionPreset } from "@shared/llm-providers.ts";
 import { getConfig } from "../../config/loader.ts";
 import type { Executor } from "../../db/index.ts";
 import { readEnv } from "../../env.ts";
@@ -8,6 +8,7 @@ import {
   type CatalogModelProvider,
   DEFAULT_MODELS,
 } from "../model-catalog-view.ts";
+import { tenantOrigin } from "../persistence/tenant-origin.ts";
 import { aiConnectionEndpoint } from "./connection-transport.ts";
 import { validateProviderSetup, workspaceOwnsProviderKey } from "./model-init.ts";
 import { eligibleRoleAssignments, modelRouteFromAssignments } from "./role-route.ts";
@@ -79,9 +80,18 @@ export function workspaceAiAccess(
   return access;
 }
 
-export async function workspaceChatSetup(db: Executor, tenant: WorkspaceRef) {
+async function roleAssignmentsFor(db: Executor, tenantId: string, role: AiModelRole) {
+  const rows = await eligibleRoleAssignments(db, tenantId, role);
+  return rows.length || role === "chat" ? rows : eligibleRoleAssignments(db, tenantId, "chat");
+}
+
+function roleLabel(role: AiModelRole): string {
+  return role === "chat" ? "chat" : `${role} or chat`;
+}
+
+export async function workspaceRoleSetup(db: Executor, tenant: WorkspaceRef, role: AiModelRole) {
   const policy = getConfig(tenant.id).llm.connection_policy;
-  const allowed = await eligibleRoleAssignments(db, tenant.id, "chat");
+  const allowed = await roleAssignmentsFor(db, tenant.id, role);
   const first = allowed[0];
   const route = modelRouteFromAssignments(tenant.id, allowed);
   if (!first || !route) {
@@ -95,7 +105,7 @@ export async function workspaceChatSetup(db: Executor, tenant: WorkspaceRef) {
           ok: false,
           status: "unconfigured" as const,
           own_key: false,
-          message: "Assign an AI connection allowed by this workspace policy to the chat role.",
+          message: `Assign an AI connection allowed by this workspace policy to the ${roleLabel(role)} role.`,
           missing: [],
         },
       };
@@ -125,11 +135,86 @@ export async function workspaceChatSetup(db: Executor, tenant: WorkspaceRef) {
       status: ok ? ("ok" as const) : ("unconfigured" as const),
       own_key: first.has_key,
       message: !supported
-        ? "The assigned connection does not support chat."
+        ? `The assigned connection does not support ${role === "chat" ? "chat" : `the ${role} role`}.`
         : needsKey
-          ? "The assigned chat connection requires an API key."
-          : "The chat model is assigned to a workspace connection.",
+          ? `The assigned ${role} connection requires an API key.`
+          : `The ${role} model is assigned to a workspace connection.`,
       missing: needsKey ? ["api_key"] : [],
     },
   };
+}
+
+export type AiAccessSource = "named_route" | "own_key" | "operator" | "trial";
+
+export type AiAccessGap =
+  | "workspace_missing"
+  | "policy_requires_connection"
+  | "connection_unusable"
+  | "access_missing";
+
+export type AiAccess =
+  | { readonly configured: true; readonly role: AiModelRole; readonly source: AiAccessSource }
+  | {
+      readonly configured: false;
+      readonly role: AiModelRole;
+      readonly gap: AiAccessGap;
+      readonly message: string;
+    };
+
+const INTERACTIVE_ROLES: ReadonlySet<AiModelRole> = new Set(["chat", "authoring"]);
+
+export function aiAccessMissingMessage(role: AiModelRole): string {
+  return `Assign an AI connection to the ${roleLabel(role)} role, or add an AI key for this workspace.`;
+}
+
+type WorkspaceRoleSetup = Awaited<ReturnType<typeof workspaceRoleSetup>>;
+
+async function resolveAiAccess(
+  tenant: WorkspaceRef,
+  role: AiModelRole,
+  { access, route, setup }: WorkspaceRoleSetup,
+  trialAvailable?: (tenantId: string) => Promise<boolean>,
+): Promise<AiAccess> {
+  if (route)
+    return access.configured
+      ? { configured: true, role, source: "named_route" }
+      : { configured: false, role, gap: "connection_unusable", message: setup.message };
+  const policy = getConfig(tenant.id).llm.connection_policy;
+  if (policy.allowlist !== undefined || policy.gateway_id)
+    return { configured: false, role, gap: "policy_requires_connection", message: setup.message };
+  if (access.configured)
+    return { configured: true, role, source: access.own_key ? "own_key" : "operator" };
+  if (tenant.origin !== "self_service" && !INTERACTIVE_ROLES.has(role))
+    return { configured: true, role, source: "operator" };
+  if (INTERACTIVE_ROLES.has(role) && trialAvailable && (await trialAvailable(tenant.id)))
+    return { configured: true, role, source: "trial" };
+  return { configured: false, role, gap: "access_missing", message: aiAccessMissingMessage(role) };
+}
+
+export async function workspaceAccessFor(
+  db: Executor,
+  tenant: WorkspaceRef,
+  role: AiModelRole,
+  trialAvailable?: (tenantId: string) => Promise<boolean>,
+) {
+  const setup = await workspaceRoleSetup(db, tenant, role);
+  const resolved = await resolveAiAccess(tenant, role, setup, trialAvailable);
+  const access: WorkspaceAiAccess = { ...setup.access, configured: resolved.configured };
+  return { ...setup, access, resolved };
+}
+
+export async function aiAccessFor(
+  db: Executor,
+  tenantId: string,
+  role: AiModelRole,
+  trialAvailable?: (tenantId: string) => Promise<boolean>,
+): Promise<AiAccess> {
+  const origin = await tenantOrigin(db, tenantId);
+  if (!origin)
+    return { configured: false, role, gap: "workspace_missing", message: "Workspace not found." };
+  return (await workspaceAccessFor(db, { id: tenantId, origin }, role, trialAvailable)).resolved;
+}
+
+export function aiAccessIsWorkspaceOwned(access: AiAccess): boolean {
+  return access.configured && (access.source === "named_route" || access.source === "own_key");
 }

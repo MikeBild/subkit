@@ -1,7 +1,33 @@
 # Features
 
-Next free ID: PROJ-1
+Next free ID: UI-24
+
+Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec ready, In progress, Built, Done.
 
 | ID | Feature | Status | Folder |
 |---|---|---|---|
 | QA-1 | Automate 2 desktop journeys | Spec ready | features/QA-1-automate-2-desktop-journeys |
+| QA-2 | Spec check and journey tiers | Built | features/QA-2-spec-check-and-journey-tiers |
+| UI-1 | Chat cards with server state and the act route | Built | features/UI-1-chat-cards-with-server-state |
+| UI-2 | Typed yes completes the single open card | Built | features/UI-2-typed-yes-completes-the-open-card |
+| UI-3 | Support from the chat | Built | features/UI-3-support-from-the-chat |
+| UI-4 | A2UI catalog and Chat SDK mapping | Built | features/UI-4-a2ui-catalog-and-chat-sdk-mapping |
+| UI-5 | Component system: Storybook, Atomic gates and story coverage | Built | features/UI-5-component-system |
+| UI-6 | Page building blocks after the click dummy | Built | features/UI-6-page-building-blocks |
+| UI-7 | First save of a reviewed workflow completes (F006) | Built | features/UI-7-first-save-completes |
+| UI-8 | Preview judged against the current requirement (F018) | Built | features/UI-8-preview-judged-against-current-goal |
+| UI-9 | A run requested with the approval starts (F042) | Built | features/UI-9-run-starts-after-approval |
+| UI-10 | Tasks accept the named AI connection that chat uses (F059) | Built | features/UI-10-tasks-use-named-ai-connection |
+| UI-11 | AI role accepts only capable models (F091) | Built | features/UI-11-ai-role-capability-check |
+| UI-12 | Approval claim window of 60 minutes (F072) | Built | features/UI-12-approval-claim-window |
+| UI-13 | Chat-first journeys with Playwright Test | Built | features/UI-13-chat-first-journeys |
+| UI-14 | Cockpit card wiring and chat hooks | Spec ready | features/UI-14-cockpit-card-wiring |
+| UI-15 | Cockpit support from the chat | Spec ready | features/UI-15-cockpit-support-ui |
+| UI-16 | Shell: rail, header, command palette and account menu | Spec ready | features/UI-16-shell-page |
+| UI-17 | Chat page: list, conversation and details | Spec ready | features/UI-17-chat-page |
+| UI-18 | Inbox page | Spec ready | features/UI-18-inbox-page |
+| UI-19 | Workflows: collection and detail | Spec ready | features/UI-19-workflows-pages |
+| UI-20 | Agents: collection and detail | Spec ready | features/UI-20-agents-pages |
+| UI-21 | Vault and Audit pages | Spec ready | features/UI-21-vault-and-audit-pages |
+| UI-22 | Settings in the order of the click dummy | Spec ready | features/UI-22-settings-pages |
+| UI-23 | Desktop tray and windows | Spec ready | features/UI-23-desktop-tray-and-windows |

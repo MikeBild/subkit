@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { type Catalog, parseCatalog } from "./catalog.ts";
+import { jobDatabaseUrl, prependPath } from "./environment.ts";
 import { selectEvidence } from "./evidence.ts";
 import { nextSpecNumber, pickJourneys, renderSpec, requestSummary, specPath } from "./grow.ts";
 import { assessSuite, observedText } from "./outcome.ts";
@@ -366,5 +367,36 @@ describe("diagnostics", () => {
       "line 49",
       "open ‹runtime path› failed",
     ]);
+  });
+});
+
+describe("environment without Docker", () => {
+  test("points journeys at their own database on the job's loopback PostgreSQL", () => {
+    expect(
+      jobDatabaseUrl(
+        "postgres://factory:factory@127.0.0.1:5432/factory?sslmode=disable",
+        "journeys",
+      ),
+    ).toBe("postgres://factory:factory@127.0.0.1:5432/journeys?sslmode=disable");
+  });
+
+  test("leaves a remote or missing database alone", () => {
+    expect(jobDatabaseUrl("postgres://u:p@db.example.com:5432/app", "journeys")).toBeNull();
+    expect(jobDatabaseUrl("mysql://u:p@127.0.0.1/app", "journeys")).toBeNull();
+    expect(jobDatabaseUrl(undefined, "journeys")).toBeNull();
+    expect(jobDatabaseUrl("not a url", "journeys")).toBeNull();
+  });
+
+  test("puts the shim directory first on PATH", () => {
+    expect(prependPath("/shims", "/usr/bin:/bin")).toBe("/shims:/usr/bin:/bin");
+    expect(prependPath("/shims", undefined)).toBe("/shims");
+  });
+
+  test("the docker shim marks the journey as blocked by its environment", () => {
+    const shim = Bun.spawnSync(["bash", "qa/runner/shims/no-docker/docker", "compose", "up"], {
+      cwd: `${import.meta.dir}/../../..`,
+    });
+    expect(shim.exitCode).toBe(77);
+    expect(shim.stderr.toString()).toContain("needs a runner with Docker");
   });
 });

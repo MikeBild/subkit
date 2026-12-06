@@ -329,6 +329,7 @@ export function MentionPicker({
       onOpenAutoFocus={(event) => event.preventDefault()}
       onCloseAutoFocus={(event) => event.preventDefault()}
       style={{ width: "var(--radix-popper-anchor-width)" }}
+      title={t("chat.mention.hint")}
       className="overflow-hidden rounded-lg border p-0 ring-0"
       data-testid="chat-mention-popover"
     >
@@ -385,9 +386,6 @@ export function MentionPicker({
             );
           })}
         </CommandList>
-        <div className="border-t px-2 py-1 text-muted-foreground text-xs">
-          {t("chat.mention.hint")}
-        </div>
       </Command>
     </PopoverContent>
   );

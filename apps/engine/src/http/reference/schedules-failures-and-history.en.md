@@ -23,7 +23,7 @@ You also know how to resume a schedule and how to renew an approval before it en
 
 A failed run shows a notice with three parts: what happened, one recommended action and the collapsed **Technical details**.
 
-1. Open the run through **Runs** or through the **Needs you** list on the **Overview**.
+1. Open the run through **Runs** or through the **Inbox**.
 2. Read the cause and select the recommended action.
 
 | Cause | Recommended action |
@@ -53,11 +53,11 @@ Before you create or change a schedule, and on every schedule, SubKit shows an e
 - Without any finished run you read “No estimate yet”.
 - Prices are the current model rates, in the currency set under **Usage**. Other costs, for example of external services, are not included.
 
-The estimate follows the rhythm while you change it. You also see it on a schedule that waits for approval on the **Overview**.
+The estimate follows the rhythm while you change it. You also see it on a schedule that waits for approval in the **Inbox**.
 
 ### Why a schedule waits
 
-A held schedule starts no run but loses nothing. As soon as you fix the reason, it goes on. The reason is shown on the workflow, on the **Overview** and in the **Schedule history**.
+A held schedule starts no run but loses nothing. As soon as you fix the reason, it goes on. The reason is shown on the workflow, in the **Inbox** and in the **Schedule history**.
 
 | What you read | What to do |
 | --- | --- |
@@ -72,7 +72,7 @@ A held schedule starts no run but loses nothing. As soon as you fix the reason, 
 
 ### Why a workflow is on hold
 
-While a workflow is on hold, its automatic starts wait. Nothing starts automatically until you fix the reason. On the **Overview**, the item under **Needs you** names the reason with a short label and one sentence.
+While a workflow is on hold, its automatic starts wait. Nothing starts automatically until you fix the reason. In the **Inbox**, the item names the reason with a short label and one sentence.
 
 | Short label | What the sentence says | What to do |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ When a scheduled workflow run fails several times in a row for the same reason, 
 - A failure is a scheduled run that failed or timed out. A run started by hand does not count.
 - A successful run, a stopped run or a failure with a different cause ends the streak.
 - Scheduled times that fall into a waiting period appear in the history as “Skipped: after repeated failures the schedule waits longer before it tries again.”
-- SubKit reports the pause exactly once: as the item “Paused after repeated failures” under **Needs you**, as a push notification and as the event `schedule.auto_paused`.
+- SubKit reports the pause exactly once: as the item “Paused after repeated failures” in the **Inbox**, as a push notification and as the event `schedule.auto_paused`.
 - This applies to schedules of workflows. Schedules of tasks are not slowed down and not paused automatically.
 
 ### Resume a paused schedule
@@ -112,9 +112,9 @@ After resuming, SubKit counts failures afresh. The pause changed nothing else: w
 
 ### Accept only part of a proposed fix
 
-When a workflow keeps failing, SubKit can propose a fix. You find it on the **Overview** under **Needs you**. A fix can consist of several changes. You can take only the ones you want.
+When a workflow keeps failing, SubKit can propose a fix. You find it in the **Inbox**. A fix can consist of several changes. You can take only the ones you want.
 
-1. Open the proposed fix on the **Overview**. Each change appears as one sentence, for example “Changes the address from … to ….”
+1. Open the proposed fix in the **Inbox**. Each change appears as one sentence, for example “Changes the address from … to ….”
 2. Untick the changes you do not want. Changes you untick are left out. “2 of 3 selected” shows your choice.
 3. If you left out a change, select **Test first**. The test replays the failing step with your selection and writes nothing to other systems. After a passing test you read “The test ran without an error. Nothing was written to other systems.”
 4. Select **Accept and save**. SubKit applies the selected changes to the workflow.
@@ -157,11 +157,11 @@ A workflow approval and the standing permission of a task can have an end date. 
 
 | When | What happens |
 | --- | --- |
-| 7 days before: notice | A notice such as “The approval ends in 5 days” with **Renew** appears on the workflow or the task. An item appears under **Needs you**, and with push switched on the notice also reaches your devices. |
+| 7 days before: notice | A notice such as “The approval ends in 5 days” with **Renew** appears on the workflow or the task. An item appears in the **Inbox**, and with push switched on the notice also reaches your devices. |
 | 3 days before: notification | SubKit sends the event `workflow.approval_expiring` or `task.grant_expiring` once to subscriptions, webhooks and the `subkit` inbox. |
-| Fewer than a tenth of the runs left | For an approval with a run limit, the item under **Needs you** appears as well. |
+| Fewer than a tenth of the runs left | For an approval with a run limit, the item in the **Inbox** appears as well. |
 
-1. Select **Renew** in the notice or on the item under **Needs you**.
+1. Select **Renew** in the notice or on the item in the **Inbox**.
 2. For a workflow the approval dialog opens, for a task the standing-permission dialog. Check what it lists and choose the new validity.
 3. Confirm.
 
@@ -196,7 +196,7 @@ Sometimes SubKit stops while a step is sending a change to another system, for e
 ### Limits
 
 - **The thresholds are fixed.** The waiting periods, the pause after five failures, the 90 days of history and the announcement periods cannot be set.
-- **Missing input pauses nothing.** A schedule that lacks input is held and shows up on the **Overview**, but does not count as a failure.
+- **Missing input pauses nothing.** A schedule that lacks input is held and shows up in the **Inbox**, but does not count as a failure.
 - **The cause of the pause is coarse for confidential workflows.** For them SubKit counts all failures without a recognized cause as the same cause.
 - **Some reasons for tasks have no text of their own.** When the standing permission is used up, no longer fits the changed task, the owner is missing, the AI provider is missing or the task is paused, the history only reads “On hold until you act.” The task page shows the exact reason.
 - **The `subkit` inbox of existing workspaces does not get the new events by itself.** Add them to the stored rule with `subkit notifications rules`.

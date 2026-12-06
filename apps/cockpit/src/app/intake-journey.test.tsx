@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import type { Locale } from "@/lib/i18n";
-import { journeys, mount } from "./journey-fixtures";
+import { type Journey, journeys, mount } from "./journey-fixtures";
 import {
   ALL_PERMISSIONS,
   attentionItem,
@@ -88,14 +88,15 @@ function inbox() {
   return routes;
 }
 
+const openCount = (app: Journey) =>
+  app.dom.window.document.querySelector('[data-slot="collection-page"] h1 span')?.textContent;
+
 async function acceptFromInbox(locale: Locale) {
   const app = await mount("/intake", { locale, permissions: ALL_PERMISSIONS, routes: inbox() });
   app.at("/intake");
   expect(app.find("nav-intake-count")?.textContent).toBe("1");
-  expect(app.find("kn-inbox-summary")?.textContent).toContain(
-    app.t("kn.inbox.count.one", { n: 1, open: 1 }),
-  );
-  await app.click("kn-row");
+  expect(openCount(app)).toBe("1");
+  await app.clickText(intakeEntry.title);
   app.at(`/intake/${INTAKE}`);
   expect(app.text()).toContain(intakeEntry.title);
   const confirm = app.find(`intake-proposal-${PROPOSAL}-confirm`);
@@ -111,9 +112,8 @@ async function acceptFromInbox(locale: Locale) {
   await app.back();
   app.at("/intake");
   expect(app.find("nav-intake-count")).toBeNull();
-  expect(app.find("kn-inbox-summary")?.textContent).toContain(
-    app.t("kn.inbox.count.one", { n: 1, open: 0 }),
-  );
+  expect(openCount(app)).toBe("0");
+  expect(app.byText(intakeEntry.title)).toBeNull();
   expect(app.missingKeys()).toEqual([]);
 }
 

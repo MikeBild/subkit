@@ -17,7 +17,7 @@ SubKit only reports what a person is needed for: something was stopped, somethin
 
 | Way | What you get | Delayed by quiet hours |
 | --- | --- | --- |
-| The **Needs you** list on the **Overview** | Every open item with cause and action. | Never. The list is always current. |
+| The **Inbox** | Every open item with cause and action. | Never. The list is always current. |
 | Push in the browser or in the installed web app | One notification per item. A click opens the item. | Yes, according to your choice in **Setup**. |
 | SubKit Desktop | A notification of the operating system and the number on the icon. | According to the quiet hours you set in the app. |
 | Subscriptions, webhooks and the `subkit` inbox | Events for programs and for the terminal. | Never. |
@@ -51,7 +51,7 @@ What happens while push is held back:
 - SubKit no longer reports what was settled in the meantime.
 - At the daily time and at the start of your working hours, more than one new item arrives as a single summary, such as “5 items need you” with “2 failing, 3 decisions”. It opens the newest item. A single new item arrives as the usual notification.
 - If nothing new is open at the daily time, no message is sent.
-- The **Needs you** list shows everything at once, whatever you choose here.
+- The **Inbox** shows everything at once, whatever you choose here.
 
 You can change the same choice under **Settings › Notifications** too. **Quiet hours** with **From** and **Until** holds push back outside your working hours: **From** is the end of your working hours, **Until** their start. **Daily summary** with its time switches on the summary. Under **More options** you find **Notify on** for your working days, **Critical items may break through quiet hours** and **Time zone**, as soon as quiet hours or the daily summary are on.
 
@@ -68,7 +68,7 @@ Pause notifications for a while, for example during a meeting, without changing 
 1. In SubKit Desktop, open the menu bar icon and select **Pause notifications for 1 hour**. In the Cockpit, open **Settings › Notifications**.
 2. To end the pause early, select **Resume notifications**.
 
-During the pause, SubKit sends no push notifications and shows no desktop banners. The **Needs you** list and its count keep updating. Urgent items still reach you if you switched them on. The pause applies on all your devices at once: the desktop app, the Cockpit and the installed web app read the same state. A pause with an end lasts at most 30 days. **Until resumed** has no end and lasts until you select **Resume notifications**.
+During the pause, SubKit sends no push notifications and shows no desktop banners. The **Inbox** and its count keep updating. Urgent items still reach you if you switched them on. The pause applies on all your devices at once: the desktop app, the Cockpit and the installed web app read the same state. A pause with an end lasts at most 30 days. **Until resumed** has no end and lasts until you select **Resume notifications**.
 
 ### Get urgent items despite quiet hours
 
@@ -92,7 +92,7 @@ What applies then:
 - It affects the items that need an approval: a version waits for approval, a schedule waits for an approval, an approval or a standing permission ends soon or is missing.
 - These items no longer trigger a push for you. The other person gets it when they are an active member of the workspace and may give the approval themselves. If they may not, the push stays with you.
 - A prepared invitation carries the role **Member**. This role may approve.
-- The items stay in your **Needs you** list, with “Waiting for approval from …”. If the person may not give the approval, that line is missing and the item stays your decision. `GET /v1/attention` returns the same person in the field `waiting_on`.
+- The items stay in your **Inbox**, with “Waiting for approval from …”. If the person may not give the approval, that line is missing and the item stays your decision. `GET /v1/attention` returns the same person in the field `waiting_on`.
 - If the person is not in the workspace yet, everything stays with you until they have joined.
 
 What you read below the choice:
@@ -142,8 +142,8 @@ SubKit builds the links from `server.public_base_url`. Without it, the cards car
 ### Limits
 
 - **The choice applies to push, not to the desktop app.** SubKit Desktop reads the list directly and follows the quiet hours you set in the app. More in “SubKit Desktop”.
-- **The summary only names the count per kind.** The **Needs you** list shows which items they are.
-- **A person without the right to approve gets no notifications.** If the person named is an active member but may not give the approval, the push stays with you, and **Settings** › **Setup** warns you. Your **Needs you** list then does not name the person, and the item stays your decision. Name a person who may approve.
+- **The summary only names the count per kind.** The **Inbox** shows which items they are.
+- **A person without the right to approve gets no notifications.** If the person named is an active member but may not give the approval, the push stays with you, and **Settings** › **Setup** warns you. Your **Inbox** then does not name the person, and the item stays your decision. Name a person who may approve.
 - **Messages already sent cannot be taken back.** When you switch to working hours, it applies from the next check on.
 
 ### If something does not work

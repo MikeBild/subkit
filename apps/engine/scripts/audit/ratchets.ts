@@ -303,7 +303,7 @@ export const RATCHETS: readonly Ratchet[] = [
   {
     id: "subsystem_entry",
     allowlist: "subsystem-entry.txt",
-    rule: "a top-level folder of apps/engine/src without index.ts, or a production import from another engine folder that bypasses its index.ts; import the subsystem through its index.ts",
+    rule: "a top-level folder of apps/engine/src without index.ts, or a production import from another engine folder that bypasses its official entries; import the subsystem through its index.ts or a module directly in its public/ folder",
     unit: "imports",
     measure: (cache) => {
       const out = countBy(

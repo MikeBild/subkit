@@ -1,0 +1,105 @@
+import { afterAll, expect, setSystemTime } from "bun:test";
+import type { Locale } from "@/lib/i18n";
+import { CONVERSATION, conversationRecord, textMessage } from "./conversation-journey-fixtures";
+import { journeys, mount } from "./journey-fixtures";
+import { BASE_PERMISSIONS, USER } from "./workspace-journey-fixtures";
+
+const isolated = journeys(import.meta.path);
+
+const OTHER = "77777777-7777-4777-8777-777777777777";
+const WAITING = "88888888-8888-4888-8888-888888888888";
+
+const today = new Date(2026, 11, 5, 9);
+setSystemTime(new Date(2026, 11, 5, 12));
+afterAll(() => setSystemTime());
+const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+
+const record = (id: string, title: string, at: Date, extra: Record<string, unknown> = {}) => ({
+  ...conversationRecord(title),
+  id,
+  updated_at: at.toISOString(),
+  last_activity_at: at.toISOString(),
+  ...extra,
+});
+
+const LIST = [
+  record(CONVERSATION, "Rechnungen ablegen", today),
+  record(OTHER, "Wochenbericht", yesterday, { visibility: "team" }),
+  record(WAITING, "Preisseite beobachten", yesterday, { outcome: "awaiting_you" }),
+];
+
+async function open(path: string, locale: Locale) {
+  return mount(path, {
+    locale,
+    permissions: [...BASE_PERMISSIONS, "conversation:read", "conversation:write"],
+    routes: {
+      "/v1/conversations": (url) => ({
+        items: url.searchParams.get("hidden") === "only" ? [] : LIST,
+        next_cursor: null,
+      }),
+      [`/v1/conversations/${CONVERSATION}`]: () => ({
+        conversation: { ...conversationRecord("Rechnungen ablegen"), model: "claude-sonnet" },
+        owner: { id: USER, kind: "user", name: "Mira" },
+        created_resources: [],
+        messages: [textMessage("m1", "user", "Lege die Rechnungen ab.")],
+      }),
+      [`/v1/conversations/${CONVERSATION}/tool-policies`]: () => ({
+        policies: {},
+        eligible_no_confirm_tools: [],
+      }),
+    },
+  });
+}
+
+async function groupsAndPin(locale: Locale) {
+  const app = await open("/chat/new", locale);
+  app.at("/chat/new");
+  const input = app.find("chat-composer-input");
+  expect(app.dom.window.document.activeElement).toBe(input);
+  const headings = [...app.dom.window.document.querySelectorAll("[data-slot=grouped-list] h2")].map(
+    (heading) => heading.textContent,
+  );
+  expect(headings).toEqual([
+    app.t("chat.group.waiting"),
+    app.t("chat.group.today"),
+    app.t("chat.group.yesterday"),
+  ]);
+  expect(app.find("conversation-item-2-waiting")).not.toBeNull();
+
+  await app.press("conversation-item-1-menu");
+  await app.press("conversation-item-1-pin");
+  const pinned = app.dom.window.document.querySelector("[data-slot=grouped-list] section");
+  expect(pinned?.querySelector("h2")?.textContent).toBe(app.t("chat.group.pinned"));
+  expect(pinned?.textContent).toContain("Wochenbericht");
+  expect(app.dom.window.localStorage.getItem("sk-chat-pinned")).toBe(JSON.stringify([OTHER]));
+
+  await app.click("conversation-list-trigger");
+  expect(app.find("chat-list-panel")).toBeNull();
+  await app.click("chat-bar-new");
+  expect(app.missingKeys()).toEqual([]);
+}
+
+async function detailsAndModel(locale: Locale) {
+  const app = await open(`/chat/${CONVERSATION}`, locale);
+  app.at(`/chat/${CONVERSATION}`);
+  expect(app.find("chat-composer-model")?.textContent).toContain("claude-sonnet");
+  expect(app.find("chat-context")).toBeNull();
+  await app.click("chat-context-toggle");
+  expect(app.find("chat-context")).not.toBeNull();
+  expect(app.find("chat-context-toggle")?.getAttribute("aria-expanded")).toBe("true");
+  await app.click("details-close");
+  expect(app.find("chat-context")).toBeNull();
+  expect(app.missingKeys()).toEqual([]);
+}
+
+isolated("Chat page (de) › focus, groups, pin moves to Angeheftet, list closes", () =>
+  groupsAndPin("de"),
+);
+
+isolated("Chat page (en) › focus, groups, pin moves to Pinned, list closes", () =>
+  groupsAndPin("en"),
+);
+
+isolated("Chat page (de) › details open and close, the composer shows the model", () =>
+  detailsAndModel("de"),
+);

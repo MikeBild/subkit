@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { Bootstrap } from "@/api/client";
@@ -21,9 +21,10 @@ import {
 } from "@/features/tasks/model/tasks-model";
 import { TaskDetail, TaskPage } from "@/features/tasks/ui/tasks-detail";
 import { TaskFormFields, TaskScheduleFields } from "@/features/tasks/ui/tasks-form";
-import { TasksPage } from "@/features/tasks/ui/tasks-list";
 import { TaskRunsTab } from "@/features/tasks/ui/tasks-runs";
 import { translate } from "@/lib/i18n";
+import { AgentDetailPage } from "@/pages/agent-detail";
+import { AgentsPage } from "@/pages/agents";
 
 const ALL = [
   "task:read",
@@ -77,117 +78,88 @@ function listed(rows: { task: TaskView; run: TaskRun | null }[], total = rows.le
   return client;
 }
 
-describe("task list", () => {
-  const rows = [
-    { task: task(), run: run({ state: "waiting", waiting_reason: "question" }) },
-    {
-      task: task({ id: "t-2", name: "Wochenzahlen", schedule_cron: "0 8 * * 1" }),
-      run: run({ state: "running" }),
-    },
-    {
-      task: task({ id: "t-3", name: "Preise beobachten", schedule_cron: "0 7 * * *" }),
-      run: run({ state: "sleeping", next_check_at: "2026-11-19T13:30:00Z" }),
-    },
-    { task: task({ id: "t-4", name: "Angebot vorbereiten" }), run: run({ state: "result_ready" }) },
-  ];
+const t = (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
+  translate("de", key, values);
 
-  test("shows one summary sentence, one primary action and one row per task that links its page", async () => {
-    const markup = await showList(<TasksPage permissions={ALL} />, listed(rows));
-    expect(count(markup, "<h1")).toBe(1);
-    expect(markup).toContain("2 laufen");
-    expect(markup).toContain("2 warten auf dich");
-    expect(markup).toContain("2 geplant");
-    expect(count(markup, 'data-testid="tasks-new"')).toBe(1);
-    expect(markup).toMatch(/<h1 title="Aufgaben" class="[^"]*text-2xl[^"]*">Aufgaben<\/h1>/);
-    expect(markup).not.toContain('data-slot="page-purpose"');
-    expect(markup).toContain('data-testid="page-help"');
-    for (const index of [0, 1, 2, 3]) expect(has(markup, `tasks-row-link-${index}`)).toBe(true);
-    expect(markup).toContain(`/tasks/${TASK_ID}"`);
-    for (const words of [
-      "wartet auf dich",
-      "läuft",
-      "schläft bis 2026-11-19T13:30:00Z",
-      "wartet auf dich",
-      "von Hand",
-      "täglich um 07:00",
-    ])
-      expect(markup).toContain(words);
-    expect(markup).not.toContain(TASK_ID.concat("<"));
+describe("agent detail", () => {
+  test("shows trigger, goal, uses and inbox, asks to allow starting alone and offers the chat for a failed run", async () => {
+    const client = cache();
+    const item = task({ grant_live: false });
+    client.setQueryData(["task", item.id], item);
+    client.setQueryData(["task-runs", item.id, "list"], {
+      items: [run({ state: "failed" }), run({ id: "r-2", state: "completed" })],
+      total: 2,
+    });
+    const markup = await showList(<AgentDetailPage id={item.id} permissions={ALL} />, client);
+    expect(markup).toContain('data-slot="flow-diagram"');
+    expect(markup).toContain(t("agc.goal", { goal: item.goal }));
+    expect(markup).toContain(t("agc.allowAsk"));
+    expect(markup).toContain(t("agc.allow"));
+    expect(count(markup, t("agc.discuss"))).toBeGreaterThanOrEqual(2);
+    expect(markup).toContain('data-slot="run-history"');
   });
 
-  test("offers the four filters once and applies the chosen one", async () => {
-    const markup = await showList(<TasksPage permissions={ALL} />, listed(rows));
-    for (const filter of ["all", "waiting", "scheduled", "paused"])
-      expect(has(markup, `tasks-filter-${filter}`)).toBe(true);
-    for (const label of ["Alle", "Wartet auf mich", "Geplant", "Pausiert"])
-      expect(markup).toContain(label);
+  test("an allowed agent shows that it starts on its own", async () => {
+    const client = cache();
+    const item = task({ grant_live: true });
+    client.setQueryData(["task", item.id], item);
+    client.setQueryData(["task-runs", item.id, "list"], { items: [], total: 0 });
+    const markup = await showList(<AgentDetailPage id={item.id} permissions={ALL} />, client);
+    expect(markup).toContain(t("agc.allowed"));
+    expect(markup).not.toContain(t("agc.allowAsk"));
+  });
+});
+
+describe("agents collection", () => {
+  const rows = [
+    { task: task(), run: run({ state: "failed" }) },
+    {
+      task: task({ id: "t-2", name: "Wochenzahlen", schedule_cron: "0 8 * * 1" }),
+      run: run({ state: "completed" }),
+    },
+    {
+      task: task({ id: "t-3", name: "Preise beobachten", paused_at: "2026-11-18T08:00:00Z" }),
+      run: null,
+    },
+  ];
+
+  test("shows each agent as a tile with its chain, bars and a needs strip with the reason", async () => {
+    const now = new Date("2026-12-05T10:00:00.000Z");
+    setSystemTime(now);
+    const client = listed(rows);
+    client.setQueryData(["task-runs", TASK_ID, "list", "bars"], {
+      items: [run({ state: "failed", created_at: now.toISOString() })],
+      total: 1,
+    });
+    const markup = await showList(<AgentsPage permissions={ALL} />, client).finally(() =>
+      setSystemTime(),
+    );
+    expect(count(markup, "<h1")).toBe(1);
+    expect(markup).toContain("Agenten");
+    expect(count(markup, 'data-slot="flow-chain"')).toBe(3);
+    expect(count(markup, 'data-slot="run-bars"')).toBe(3);
+    expect(markup).toContain('data-slot="needs-strip"');
+    expect(markup).toContain("2 brauchen dich");
+    expect(markup).toContain("wartet auf deine Erlaubnis");
+    expect(markup).toContain("letzter Run fehlgeschlagen");
+    expect(markup).toContain("Pausiert");
+    expect(markup).toContain("+ Neu");
+  });
+
+  test("filter chips show states with agents, hide empty ones and never load without permission", async () => {
+    const markup = await showList(<AgentsPage permissions={ALL} />, listed(rows));
+    for (const chip of ["Alle", "Braucht dich", "Pausiert"]) expect(markup).toContain(chip);
+    expect(markup).not.toContain(">Läuft<");
+    const client = cache();
+    const denied = await showList(<AgentsPage permissions={[]} />, client);
+    expect(denied).not.toContain("Agenten");
+    expect(client.getQueryCache().getAll()).toHaveLength(0);
   });
 
   test("speaks English with the same structure", async () => {
-    const markup = await showList(<TasksPage permissions={ALL} />, listed(rows), "en");
-    for (const words of ["Create task", "4 tasks", "2 running", "Search tasks", "waiting for you"])
-      expect(markup).toContain(words);
-    expect(markup).not.toContain("Aufgabe");
-  });
-
-  test("an empty workspace gets three examples and still exactly one way to start blank", async () => {
-    const markup = await showList(<TasksPage permissions={ALL} />, listed([]));
-    expect(has(markup, "tasks-onboarding")).toBe(true);
-    expect(has(markup, "page-help")).toBe(true);
-    for (const template of ["invoices", "numbers", "prices"])
-      expect(has(markup, `tasks-template-${template}`)).toBe(true);
-    expect(count(markup, 'data-testid="tasks-new"')).toBe(1);
-    expect(has(markup, "tasks-filter")).toBe(false);
-    const reader = await showList(<TasksPage permissions={["task:read"]} />, listed([]));
-    expect(has(reader, "tasks-onboarding")).toBe(true);
-    expect(has(reader, "tasks-template-invoices")).toBe(false);
-    expect(has(reader, "tasks-new")).toBe(false);
-  });
-
-  test("shows a skeleton while loading and a retry when loading failed", async () => {
-    const loading = await showList(<TasksPage permissions={ALL} />, cache());
-    expect(has(loading, "tasks-skeleton-row-0")).toBe(true);
-    expect(has(loading, "tasks-onboarding")).toBe(false);
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, retryOnMount: false } },
-    });
-    await client.prefetchQuery({
-      queryKey: ["tasks", "list", ""],
-      queryFn: () => Promise.reject(new Error("offline")),
-    });
-    const failed = await showList(<TasksPage permissions={ALL} />, client);
-    expect(has(failed, "tasks-error")).toBe(true);
-    expect(has(failed, "tasks-retry")).toBe(true);
-    expect(failed).toContain(translate("de", "session.retry"));
-    expect(has(failed, "tasks-onboarding")).toBe(false);
-  });
-
-  test("a start that is due but held shows one phrase in the row instead of a date", async () => {
-    const markup = await showList(
-      <TasksPage permissions={ALL} />,
-      listed([
-        {
-          task: task({ schedule_cron: "0 7 * * *", next_start_at: "2020-01-01T07:00:00Z" }),
-          run: null,
-        },
-      ]),
-    );
-    expect(markup).toContain("fällig, wartet auf Erlaubnis");
-    expect(markup).not.toContain("2020-01-01");
-  });
-
-  test("has no cap notice and never loads without the read permission", async () => {
-    const all = await showList(<TasksPage permissions={ALL} />, listed(rows, 140));
-    expect(all).not.toContain("zuletzt geänderten");
-    const client = cache();
-    const denied = await showList(<TasksPage permissions={[]} />, client);
-    expect(has(denied, "resource-permission-alert")).toBe(true);
-    expect(
-      client
-        .getQueryCache()
-        .getAll()
-        .every((query) => query.state.fetchStatus === "idle"),
-    ).toBe(true);
+    const markup = await showList(<AgentsPage permissions={ALL} />, listed(rows), "en");
+    expect(markup).toContain("Agents");
+    expect(markup).toContain("Needs you");
   });
 });
 

@@ -12,7 +12,7 @@ describe("counted copy", () => {
   });
 
   test("a large count is written the way the language writes numbers", () => {
-    expect(translatePlural("de", "resource.connectors.summary", 1200)).toBe("1.200 Connectors");
+    expect(translatePlural("de", "resource.connectors.summary", 1200)).toBe("1.200 Konnektoren");
     expect(translatePlural("en", "resource.connectors.summary", 1200)).toBe("1,200 connectors");
   });
 

@@ -1,11 +1,11 @@
 import { FadeIn } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { ChatBubble } from "@ui/molecules/chat-bubble";
+import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import { Fragment, useEffect, useMemo } from "react";
 import type { ConversationDetail } from "@/api/client";
 import { chatMessageAnchor } from "@/app/links";
 import { useSession } from "@/app/session";
-import { CHAT_COLUMN } from "@/app/shell-header";
 import { MessageResponse } from "@/components/ai-elements/message";
 import {
   DataState,
@@ -225,6 +225,7 @@ export function ChatTranscript({
                         onChoice={submitChoice}
                         answersQuestion={answerMessageIds.has(message.id)}
                         approvalBusy={busy}
+                        busyCardId={turn.decidingId}
                         approvalError={decisionErrorFor(
                           pendingDecision?.id ??
                             pendingChoice?.id ??

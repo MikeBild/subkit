@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MarkdownEditor } from "@ui/organisms/markdown-editor";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { SelectField, TextField } from "@/components/cockpit/form-field";
-import { FormDialog, MarkdownEditor } from "@/components/cockpit/patterns";
+import { FormDialog } from "@/components/cockpit/patterns";
 import { humanizeCategory } from "@/features/workflows/model";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
@@ -113,7 +114,8 @@ export function MetadataDialog({
         value={description}
         onChange={setDescription}
         placeholder={t("catalogMeta.empty")}
-        rows={4}
+        minHeight={112}
+        defaultMode="write"
         testId="detail-metadata-description"
       />
       <SelectField

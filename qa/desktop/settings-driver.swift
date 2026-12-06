@@ -69,6 +69,7 @@ let targets = [
     Target(id: "launch-at-login",
            names: ["Launch when you log in to your computer", "Beim Anmelden am Computer starten"],
            identifiers: ["launch", "settings-launch"], roles: toggleRoles),
+    Target(id: "live-view", names: ["Open live view", "Live-Ansicht öffnen"], identifiers: ["settings-live-open"], roles: ["AXButton"]),
     Target(id: "local-capabilities", names: ["Manage", "Verwalten"], identifiers: ["settings-local-open"], roles: ["AXButton"]),
 ]
 

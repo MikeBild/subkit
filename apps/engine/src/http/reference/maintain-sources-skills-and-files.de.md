@@ -69,9 +69,9 @@ Wissen veraltet. Ein Prüfdatum erinnert dein Team daran, zu prüfen, ob eine Qu
 2. Öffne **Weitere Aktionen** und wähle **Prüfung planen**.
 3. Wähle unter **Prüfdatum** den Tag und speichere. Du liest „Prüfdatum für … gespeichert.“
 
-Ab diesem Tag steht die Quelle in der **Übersicht** unter **Braucht dich** mit dem Kennzeichen **Prüfung fällig**. Sind mehrere Quellen fällig, nennt ein Eintrag ihre Zahl, zum Beispiel „3 Wissensquellen sind zur Prüfung fällig“. Wähle den Eintrag, um die Quelle oder die Liste zu öffnen. An der Quelle zeigt **Nächste Prüfung** das Datum, nach Ablauf mit „jetzt fällig“.
+Ab diesem Tag steht die Quelle im **Eingang** mit dem Kennzeichen **Prüfung fällig**. Sind mehrere Quellen fällig, nennt ein Eintrag ihre Zahl, zum Beispiel „3 Wissensquellen sind zur Prüfung fällig“. Wähle den Eintrag, um die Quelle oder die Liste zu öffnen. An der Quelle zeigt **Nächste Prüfung** das Datum, nach Ablauf mit „jetzt fällig“.
 
-Um die Erinnerung zu entfernen, öffne den Dialog erneut und lass das Feld leer. Zum Setzen des Datums brauchst du `knowledge:write`. Den Eintrag unter **Braucht dich** sieht jede Person mit `knowledge:read`.
+Um die Erinnerung zu entfernen, öffne den Dialog erneut und lass das Feld leer. Zum Setzen des Datums brauchst du `knowledge:write`. Den Eintrag im **Eingang** sieht jede Person mit `knowledge:read`.
 
 ### Skill-Vorschläge entscheiden
 

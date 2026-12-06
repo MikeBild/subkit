@@ -1,4 +1,4 @@
-import type { Catalog, Platform, Suite } from "./catalog.ts";
+import { type Catalog, type Platform, type Suite, TIERS, type Tier } from "./catalog.ts";
 import type { Subject } from "./subject.ts";
 
 export type TriggerKind = "nightly" | "release" | "manual";
@@ -23,6 +23,45 @@ const runnableCases = (catalog: Catalog, suite: Suite): readonly string[] => {
     return state === "automated" || state === "known-failing";
   });
 };
+
+export const tierOf = (value: string): Tier => {
+  if (!(TIERS as readonly string[]).includes(value))
+    throw new Error(`Unknown tier ${value}; use one of ${TIERS.join(", ")}`);
+  return value as Tier;
+};
+
+export function journeysForTier(
+  catalog: Catalog,
+  tier: Tier,
+  only?: readonly string[],
+): readonly string[] {
+  const rank = TIERS.indexOf(tier);
+  const wanted = only?.length ? new Set(only) : null;
+  const suiteCases = new Map(
+    Object.entries(catalog.suites).map(([name, suite]) => [name, new Set(suite.cases)]),
+  );
+  const ids = catalog.journeys
+    .filter((journey) => journey.status === "automated" || journey.status === "known-failing")
+    .filter((journey) => TIERS.indexOf(journey.tier ?? "full") <= rank)
+    .filter(
+      (journey) =>
+        !wanted ||
+        wanted.has(journey.id) ||
+        [...wanted].some((entry) => suiteCases.get(entry)?.has(journey.id)),
+    )
+    .map((journey) => journey.id);
+  if (ids.length === 0)
+    throw new Error(
+      `No runnable journey has tier ${tier}${wanted ? ` among ${[...wanted].join(", ")}` : ""}`,
+    );
+  return ids;
+}
+
+export const suitesRunning = (
+  catalog: Catalog,
+  names: readonly string[],
+  ids: readonly string[],
+): string[] => names.filter((name) => catalog.suites[name]?.cases.some((id) => ids.includes(id)));
 
 export function selectSuites(catalog: Catalog, request: PlanRequest): readonly PlannedSuite[] {
   const wanted = request.only?.length ? new Set(request.only) : null;

@@ -1,9 +1,10 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import type { ApprovalCard } from "../types.ts";
-import { telegramApprovalButtons } from "./approval.ts";
 
-const messageResult = z.object({ message_id: z.number().int() });
+export function telegramWebhookSecret(token: string): string {
+  return createHmac("sha256", token).update("subkit:telegram:webhook:v1").digest("hex");
+}
+
 const update = z.object({ update_id: z.number().int().nonnegative() }).passthrough();
 export type TelegramUpdate = z.infer<typeof update>;
 
@@ -15,9 +16,7 @@ export class TelegramBotApi {
     private readonly transport: (input: string, init: RequestInit) => Promise<Response> = fetch,
   ) {
     if (!/^\d+:[A-Za-z0-9_-]+$/.test(token)) throw new Error("Invalid Telegram bot token");
-    this.webhookSecret = createHmac("sha256", token)
-      .update("subkit:telegram:webhook:v1")
-      .digest("hex");
+    this.webhookSecret = telegramWebhookSecret(token);
   }
 
   private async call<T>(
@@ -76,27 +75,5 @@ export class TelegramBotApi {
 
   deleteWebhook() {
     return this.call("deleteWebhook", {}, z.literal(true));
-  }
-
-  answerCallback(id: string) {
-    return this.call("answerCallbackQuery", { callback_query_id: id }, z.literal(true));
-  }
-
-  send(chatId: string, text: string, card?: ApprovalCard) {
-    if (!/^[1-9]\d*$/.test(chatId)) throw new Error("A private Telegram chat is required");
-    return this.call(
-      "sendMessage",
-      { chat_id: chatId, text, ...(card ? { reply_markup: telegramApprovalButtons(card) } : {}) },
-      messageResult,
-    );
-  }
-
-  edit(chatId: string, messageId: string, text: string) {
-    if (!/^[1-9]\d*$/.test(chatId)) throw new Error("A private Telegram chat is required");
-    return this.call(
-      "editMessageText",
-      { chat_id: chatId, message_id: Number(messageId), text },
-      messageResult,
-    );
   }
 }

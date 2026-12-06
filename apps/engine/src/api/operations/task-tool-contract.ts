@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { TASK_COLLECTION_STATES, TASK_STATE_DESCRIPTION } from "@shared/collection-states.ts";
 
 const Id = z.string().uuid();
 
@@ -22,8 +23,20 @@ export const ListTasksToolInput = z
       .enum(["active", "archived"])
       .optional()
       .describe("Defaults to active. Archived tasks are deleted tasks kept for their history."),
+    q: z.string().trim().min(1).max(200).optional().describe("Matches name, goal or description."),
+    state: z.enum(TASK_COLLECTION_STATES).optional().describe(TASK_STATE_DESCRIPTION),
     limit: z.number().int().min(1).max(TASK_TOOL_LIST_MAX_LIMIT).optional(),
     offset: z.number().int().min(0).optional(),
+    cursor: z
+      .string()
+      .min(1)
+      .max(2048)
+      .optional()
+      .describe("The previous result's next_cursor, passed back verbatim with the same filters."),
+    facets: z
+      .boolean()
+      .optional()
+      .describe("Also return facets: task counts per state and per category."),
   })
   .openapi("ListTasksToolInput");
 

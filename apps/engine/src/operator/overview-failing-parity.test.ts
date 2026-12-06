@@ -137,7 +137,7 @@ test("the overview tile and the decision queue report the same failing workflows
 
   const overview = await getOperationalOverview(testDb.db, tenant_id);
   expect(overview.core.failing.value).toBe(queue.length);
-  expect(overview.core.failing.drilldown.path).toBe("/cockpit");
+  expect(overview.core.failing.drilldown.path).toBe("/cockpit/intake");
   expect(overview.core.failing.severity).toBe("urgent");
 
   const failingCauses = overview.core.health.causes.filter((c) => c.kind === "failing_group");

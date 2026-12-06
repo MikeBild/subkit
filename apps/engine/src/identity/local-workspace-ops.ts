@@ -8,7 +8,7 @@ import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/client.ts";
 import { executions, taskRuns } from "../db/schema/index.ts";
 import { type LlmAccessProbe, probeLlmAccess } from "../llm/runtime/access-probe.ts";
-import { workspaceChatSetup, workspaceKeyModel } from "../llm/runtime/workspace-access.ts";
+import { workspaceAccessFor, workspaceKeyModel } from "../llm/runtime/workspace-access.ts";
 import { storeWorkspaceLlmAccess } from "../runtime-config/llm-access.ts";
 import { now } from "../utils/index.ts";
 import {
@@ -92,10 +92,11 @@ export async function storeLocalAiAccess(
 }
 
 export async function localAiStatus(db: Db, tenantId: string): Promise<LocalAiStatus> {
-  const { access, route, tools } = await workspaceChatSetup(db, {
-    id: tenantId,
-    origin: "self_hosted",
-  });
+  const { access, route, tools } = await workspaceAccessFor(
+    db,
+    { id: tenantId, origin: "self_hosted" },
+    "chat",
+  );
   const configured = access.configured && access.provider !== "mock";
   if (route || access.provider !== "openai")
     return { provider: access.provider, configured, tools };
