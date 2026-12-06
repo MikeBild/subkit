@@ -12,6 +12,12 @@ export function normalizeEngineUrl(input: string): string {
   const url = new URL(input.trim());
   if (url.protocol !== "https:" && url.protocol !== "http:")
     throw new Error("Use an HTTP or HTTPS address.");
+  const cockpit = url.pathname.match(/^(.*?)\/cockpit(?:\/|$)/);
+  if (cockpit && !url.username && !url.password) {
+    url.pathname = cockpit[1] ?? "";
+    url.search = "";
+    url.hash = "";
+  }
   if (url.username || url.password || url.search || url.hash) {
     throw new Error("The engine address cannot contain credentials, a query, or a fragment.");
   }

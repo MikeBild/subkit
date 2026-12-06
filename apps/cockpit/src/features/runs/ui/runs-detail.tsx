@@ -543,7 +543,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           <RunResultDocument
             result={runResultMarkdown(detail.data)}
             empty={
-              page
+              page && !payload
                 ? t(isLive(current.status) ? "ops.run.resultPending" : "ops.run.resultNone")
                 : undefined
             }

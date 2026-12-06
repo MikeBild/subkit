@@ -116,6 +116,28 @@ isolated("All runs › a run opens its detail", async () => {
   expect(app.text()).toContain(runDetail.result_markdown);
 });
 
+isolated("A run result › JSON output counts as a result, not as no result (F043)", async () => {
+  const app = await mount(`/runs/${RUN}`, {
+    routes: {
+      [`/v1/executions/${RUN}`]: () => ({ ...runDetail, result_markdown: null }),
+      [`/v1/executions/${RUN}/steps`]: () => ({
+        items: [
+          {
+            step_key: "list_issues",
+            kind: "request",
+            status: "succeeded",
+            output_preview: [{ number: 7, title: "Open issue" }],
+          },
+        ],
+        next_cursor: null,
+      }),
+    },
+  });
+  app.at(`/runs/${RUN}`);
+  expect(app.find("run-detail-output-view")).not.toBeNull();
+  expect(app.text()).not.toContain(de("ops.run.resultNone"));
+});
+
 isolated("A run result › the changed record opens in its source system", async () => {
   const app = await mount(`/runs/${RUN}`, {
     routes: {
