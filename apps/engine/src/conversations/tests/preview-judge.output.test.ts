@@ -350,6 +350,20 @@ describe("preview judge · helpers", () => {
       .where(eq(tenants.id, ctx.tenant_id));
     try {
       expect(await judgeOnce()).toContain("Write `reason` and every `missing` item in German");
+      const downgraded = await judgePreview({
+        goal: "List the open issues as a markdown table",
+        definition_summary: "- list_issues (request)",
+        step_artifacts: [
+          { step_id: "list_issues", kind: "request", status: "succeeded", output_preview: [] },
+        ],
+        final_output: [{ number: 7, title: "Open issue" }],
+        tenant_id: ctx.tenant_id,
+        db: ctx.testDb.db,
+      });
+      expect(downgraded.verdict).toBe("partial");
+      expect(downgraded.verdict !== "skipped" && downgraded.reason).toBe(
+        "Das Ziel verlangt eine Markdown-Tabelle, die Vorschau liefert aber ein anderes Format.",
+      );
     } finally {
       await ctx.testDb.db
         .update(tenants)

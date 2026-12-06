@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { judgeReason } from "@shared/i18n/judge-reasons.ts";
 import { DEFAULT_WORKSPACE_LANGUAGE, type WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { z } from "zod";
 import type { Executor } from "../db/client.ts";
@@ -328,7 +329,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
       });
       return {
         verdict: "partial",
-        reason: `The final output does not satisfy the declared output_schema: ${schemaMissing.join("; ")}`,
+        reason: judgeReason(language, { kind: "schema", values: schemaMissing }),
         missing: [...new Set([...verdict.missing, ...schemaMissing])].slice(0, 12),
       };
     }
@@ -358,7 +359,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
           });
           return {
             verdict: "partial",
-            reason: `The goal asks for output as a ${fmt.replace("_", " ")}, but the previewed output is not rendered in that format.`,
+            reason: judgeReason(language, { kind: "format", format: fmt }),
             missing: check.missing,
           };
         }
@@ -375,7 +376,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
         });
         return {
           verdict: "partial",
-          reason: `The goal asks for ${missingFields.join(", ")}, but ${missingFields.length === 1 ? "it is" : "they are"} absent from the previewed output.`,
+          reason: judgeReason(language, { kind: "fields", values: missingFields }),
           missing: missingFields,
         };
       }
@@ -390,7 +391,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
         });
         return {
           verdict: "partial",
-          reason: `The goal excludes ${violations.join(", ")}, but ${violations.length === 1 ? "that value appears" : "those values appear"} in the previewed output.`,
+          reason: judgeReason(language, { kind: "excluded", values: violations }),
           missing: violations,
         };
       }
