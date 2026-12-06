@@ -1,6 +1,6 @@
 import { IconButton } from "@ui/molecules/icon-button";
 import { FileText, Paperclip, SendHorizontal } from "lucide-react";
-import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { ConversationReference } from "@/api/client";
 import { chatSeedFromUrl } from "@/app/links";
 import { useSession } from "@/app/session";
@@ -58,6 +58,7 @@ export function ChatComposer({
   onOpenTray = () => {},
   onRemoveTray = () => {},
   autoSend = false,
+  tools,
 }: {
   disabled: boolean;
   status: React.ComponentProps<typeof PromptInputSubmit>["status"];
@@ -75,6 +76,7 @@ export function ChatComposer({
   onOpenTray?: (chip: TrayChip) => void;
   onRemoveTray?: (id: string) => void;
   autoSend?: boolean;
+  tools?: ReactNode;
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -287,17 +289,20 @@ export function ChatComposer({
                 }}
                 data-testid="chat-attach-input"
               />
-              <PromptInputSubmit
-                variant="outline"
-                status={status}
-                onStop={onStop}
-                disabled={streaming ? false : disabled || seedPending}
-                aria-label={t(streaming ? "chat.stop" : "chat.submit")}
-                tooltip={t(streaming ? "chat.stop" : "chat.submit")}
-                data-testid="chat-composer-submit"
-              >
-                {streaming ? undefined : <SendHorizontal className="size-4" />}
-              </PromptInputSubmit>
+              <span className="flex min-w-0 items-center justify-end gap-2">
+                {tools}
+                <PromptInputSubmit
+                  variant="outline"
+                  status={status}
+                  onStop={onStop}
+                  disabled={streaming ? false : disabled || seedPending}
+                  aria-label={t(streaming ? "chat.stop" : "chat.submit")}
+                  tooltip={t(streaming ? "chat.stop" : "chat.submit")}
+                  data-testid="chat-composer-submit"
+                >
+                  {streaming ? undefined : <SendHorizontal className="size-4" />}
+                </PromptInputSubmit>
+              </span>
             </PromptInputFooter>
           </PromptInput>
           {answerRejected ? (

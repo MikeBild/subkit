@@ -1,4 +1,5 @@
 import { Button } from "@ui/atoms/button";
+import { PAGE_FRAME } from "@ui/lib/page-frame";
 import { useI18n } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
 import { ArrowLeft } from "lucide-react";
@@ -25,7 +26,7 @@ export function DetailPage({
 }) {
   const { t } = useI18n();
   return (
-    <div data-slot="detail-page" className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 py-6">
+    <div data-slot="detail-page" className={PAGE_FRAME}>
       {onBack ? (
         <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}>
           <ArrowLeft aria-hidden />

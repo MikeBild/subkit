@@ -1,6 +1,6 @@
 import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import type { ReactNode } from "react";
-import { ApiError } from "@/api/client";
+import { ApiError, type ConversationDetail } from "@/api/client";
 import { PromptInputProvider } from "@/components/ai-elements/prompt-input";
 import { ContextHelp } from "@/components/cockpit/patterns";
 import { SECTION_HEADING } from "@/components/cockpit/patterns/section";
@@ -19,6 +19,7 @@ import { BudgetPill } from "./budget-pill";
 import { ChatComposer } from "./composer";
 import { ComposerTrayNotice } from "./tray-view";
 import { TrialNotice } from "./trial-notice";
+import { UsageMeter } from "./usage-meter";
 
 export function ChatComposerArea({
   turn,
@@ -37,6 +38,7 @@ export function ChatComposerArea({
   budget,
   starters,
   model = null,
+  usage = null,
   autoSend = false,
 }: {
   turn: ChatTurn;
@@ -55,6 +57,7 @@ export function ChatComposerArea({
   budget: "tightening" | "critical" | null;
   starters?: ReactNode;
   model?: string | null;
+  usage?: ConversationDetail["usage"] | null;
   autoSend?: boolean;
 }) {
   const { t } = useI18n();
@@ -148,20 +151,24 @@ export function ChatComposerArea({
             }}
             restoreRef={restoreComposer}
             autoSend={autoSend}
+            tools={
+              <>
+                <BudgetPill budget={budget} />
+                <UsageMeter usage={usage} />
+                {model ? (
+                  <span
+                    className="min-w-0 truncate font-mono text-xs text-muted-foreground"
+                    title={model}
+                    data-testid="chat-composer-model"
+                  >
+                    <span className="sr-only">{t("chat.composer.model")} </span>
+                    {model}
+                  </span>
+                ) : null}
+              </>
+            }
           />
         </PromptInputProvider>
-        <div className="flex flex-wrap items-center gap-2">
-          {model ? (
-            <span
-              className="mt-2 inline-flex h-6 items-center rounded-full border px-2.5 font-mono text-xs text-muted-foreground"
-              data-testid="chat-composer-model"
-            >
-              <span className="sr-only">{t("chat.composer.model")} </span>
-              {model}
-            </span>
-          ) : null}
-          <BudgetPill budget={budget} />
-        </div>
       </div>
     </div>
   );
