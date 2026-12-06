@@ -1,10 +1,11 @@
 import { Pill } from "@ui/atoms/pill";
+import { ListRowsSkeleton } from "@ui/atoms/skeleton";
 import { useI18n as useUiI18n } from "@ui/lib/ui-context";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { Timeline } from "@ui/organisms/timeline";
 import { CalendarClock, CalendarX2, Clock3, PauseCircle, Play } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/cockpit/patterns";
+import { Button, Loadable } from "@/components/cockpit/patterns";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { LiveScheduleRun } from "./LiveScheduleRun";
@@ -29,7 +30,11 @@ export function ScheduleHistory({
   const data = useScheduleOccurrences(subject);
   const items = data.items;
   if (data.pending)
-    return <div className="mt-6 h-24 animate-pulse rounded-xl bg-muted" aria-hidden />;
+    return (
+      <Loadable loading className="mt-6" skeleton={<ListRowsSkeleton rows={3} />}>
+        {null}
+      </Loadable>
+    );
   if (data.failed)
     return (
       <EmptyState

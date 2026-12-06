@@ -57,8 +57,10 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
     flattenWorkflows(workflows.data?.pages).map((workflow) => [workflow.id, workflow.name]),
   );
   const skillList = useSkills();
-  const skills = new Map(
-    (skillList.data?.items ?? []).map((skill) => [skill.slug, skill.title] as const),
+  const skills = new Map<string, string>(
+    (skillList.data?.items ?? []).flatMap((skill) =>
+      skill.slug ? [[skill.slug, skill.title] as const] : [],
+    ),
   );
   const uses = agentUses(task, { workflows: names, web: t("agc.web"), skills });
   const status = agentStatus(task);

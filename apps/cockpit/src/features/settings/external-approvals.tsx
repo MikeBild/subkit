@@ -1,7 +1,7 @@
+import { SettingsRowsSkeleton } from "@ui/atoms/skeleton";
 import { useState } from "react";
-import { Button, SectionHeading } from "@/components/cockpit/patterns";
+import { Button, Loadable, SectionHeading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
-
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
 
 type Target = Omit<Rule, "mode">;
@@ -23,10 +23,12 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [extra, setExtra] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
   if (!view)
-    return (
-      <p role="status">
-        {query.isError ? t("workspace.approvals.loadFailed") : t("workspace.approvals.loading")}
-      </p>
+    return query.isError ? (
+      <p role="status">{t("workspace.approvals.loadFailed")}</p>
+    ) : (
+      <Loadable loading skeleton={<SettingsRowsSkeleton rows={3} />}>
+        {null}
+      </Loadable>
     );
   const current = draft ?? { revision: view.revision, rules: view.rules, adopt: [] };
   const row = (label: string, target: Target) => {

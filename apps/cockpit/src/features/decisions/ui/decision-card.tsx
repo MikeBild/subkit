@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@ui/atoms/badge";
 import { Button } from "@ui/atoms/button";
+import { DetailsPanelSkeleton } from "@ui/atoms/skeleton";
 import { Textarea } from "@ui/atoms/textarea";
 import { cn } from "@ui/lib/utils";
 import type { ReactNode } from "react";
@@ -19,6 +20,7 @@ import {
   ActionMenu,
   type ActionMenuItem,
   DataState,
+  Loadable,
   measureClass,
   SectionSubheading,
   StatusBadge,
@@ -412,7 +414,9 @@ function SkillEvidenceList({
   return (
     <DetailBlock heading={t("decisions.detail.evidence")} testId={`${testId}-evidence`}>
       {evidence.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("decisions.detail.evidenceLoading")}</p>
+        <Loadable loading skeleton={<DetailsPanelSkeleton rows={2} />}>
+          {null}
+        </Loadable>
       ) : evidence.error ? (
         <DataState
           state="error"
@@ -827,9 +831,13 @@ export function DecisionCard({
           {showDiff && (
             <div className="mt-3">
               {preview.isPending ? (
-                <p className="text-sm text-muted-foreground" data-testid={`${testId}-diff-loading`}>
-                  {t("decisions.diffLoading")}
-                </p>
+                <Loadable
+                  loading
+                  testId={`${testId}-diff-loading`}
+                  skeleton={<DetailsPanelSkeleton rows={3} />}
+                >
+                  {null}
+                </Loadable>
               ) : preview.error || !preview.data ? (
                 <DataState
                   state="error"
