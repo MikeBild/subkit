@@ -161,25 +161,34 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
         }
       >
         <FlowDiagram steps={steps} label={t("wfc.flow")} />
-        <div className="flex flex-wrap items-center gap-3">
-          {task.grant_live ? (
-            <Pill tone="success">{t("agc.allowed")}</Pill>
-          ) : (
-            <>
-              <span className="text-sm font-semibold">{t("agc.allowAsk")}</span>
-              <Button
-                data-testid="agent-grant"
-                type="button"
-                size="sm"
-                disabled={!canGrant || status.kind === "paused"}
-                onClick={() => setGranting(true)}
-              >
-                {t("agc.allow")}
-              </Button>
-            </>
-          )}
-        </div>
-        <RunHistory history={taskRunBars(list, new Date())} runs={history} />
+        {task.bindings.workflow_ids.length === 0 ? (
+          <p className="text-sm" data-testid="agent-workflows-none">
+            <span className="font-semibold">{t("agc.workflows")}</span>{" "}
+            <span className="text-muted-foreground">{t("col.group.none")}</span>
+          </p>
+        ) : null}
+        <RunHistory
+          history={taskRunBars(list, new Date())}
+          runs={history}
+          status={
+            task.grant_live ? (
+              <Pill tone="success">{t("agc.allowed")}</Pill>
+            ) : (
+              <>
+                <span className="text-sm font-semibold">{t("agc.allowAsk")}</span>
+                <Button
+                  data-testid="agent-grant"
+                  type="button"
+                  size="sm"
+                  disabled={!canGrant || status.kind === "paused"}
+                  onClick={() => setGranting(true)}
+                >
+                  {t("agc.allow")}
+                </Button>
+              </>
+            )
+          }
+        />
       </DetailPage>
       {canGrant ? (
         <GrantTaskAuthority taskId={task.id} open={granting} onOpenChange={setGranting} />

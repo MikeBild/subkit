@@ -1,15 +1,27 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n-context";
-
-const LONG = 160;
 
 export function LeadText({ text, testId }: { text: string; testId?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const body = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = body.current;
+    if (!node || open) return;
+    const measure = () => setClipped(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [open]);
   return (
     <span className="flex flex-col items-start gap-0.5" data-testid={testId}>
-      <span className={open ? "break-words" : "line-clamp-2 break-words"}>{text}</span>
-      {text.length > LONG ? (
+      <span ref={body} className={open ? "break-words" : "line-clamp-2 break-words"}>
+        {text}
+      </span>
+      {clipped || open ? (
         <button
           type="button"
           aria-expanded={open}
