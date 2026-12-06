@@ -193,6 +193,18 @@ describe("gate", () => {
     ]);
   });
 
+  test("the release gate builds every desktop engine with its notices", () => {
+    const check = gateFor("release").find((c) => c.id === "desktop-notices");
+    expect(check?.profiles).toEqual(["release"]);
+    const argv = commands(check?.steps(LINUX) ?? []);
+    expect(argv.filter((line) => line.startsWith("bun scripts/engine-desktop-notices.ts"))).toEqual(
+      [
+        "bun scripts/engine-desktop-notices.ts --target darwin-arm64",
+        "bun scripts/engine-desktop-notices.ts --target windows-x64",
+      ],
+    );
+  });
+
   test("verify runs the full gate by default", () => {
     expect(commands(steps("verify", []))).toEqual(commands(steps("verify", ["full"])));
   });
