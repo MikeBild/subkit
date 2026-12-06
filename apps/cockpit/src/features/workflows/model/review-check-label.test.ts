@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { reviewCheckLabel } from "@/features/workflows/model/review-check-label";
-import { translate } from "@/lib/i18n";
+import { type TranslationKey, translate } from "@/lib/i18n";
 
 const de = (check: string) =>
   reviewCheckLabel(check, (key, values) => translate("de", key, values));
@@ -8,23 +8,46 @@ const en = (check: string) =>
   reviewCheckLabel(check, (key, values) => translate("en", key, values));
 
 describe("reviewCheckLabel turns technical review lines into readable ones", () => {
-  test.each([
-    ["list_issues · GET", "Schritt „List issues“ liest Daten", "Step “List issues” reads data"],
+  test.each<[string, TranslationKey, Record<string, string> | undefined, string]>([
+    [
+      "list_issues · GET",
+      "reviewWorkflow.check.stepReads",
+      { name: "List issues" },
+      "Step “List issues” reads data",
+    ],
     [
       "file-invoice · POST",
-      "Schritt „File invoice“ schreibt Daten",
+      "reviewWorkflow.check.stepWrites",
+      { name: "File invoice" },
       "Step “File invoice” writes data",
     ],
-    ["summarize · transform", "Schritt „Summarize“", "Step “Summarize”"],
-    ["review:preview_passed", "Probe-Run erfolgreich", "Trial run succeeded"],
+    [
+      "summarize · transform",
+      "reviewWorkflow.check.step",
+      { name: "Summarize" },
+      "Step “Summarize”",
+    ],
+    [
+      "review:preview_passed",
+      "reviewWorkflow.check.previewPassed",
+      undefined,
+      "Trial run succeeded",
+    ],
     [
       "review:schema_checked",
-      "Aufbau geprüft, ohne echten Abruf",
+      "reviewWorkflow.check.schemaChecked",
+      undefined,
       "Structure checked without a live call",
     ],
-    ["review:preview_unavailable", "Noch kein Probe-Run", "No trial run yet"],
-  ])("%s", (check, german, english) => {
-    expect(de(check)).toBe(german);
+    [
+      "review:preview_unavailable",
+      "reviewWorkflow.check.previewUnavailable",
+      undefined,
+      "No trial run yet",
+    ],
+  ])("%s", (check, key, values, english) => {
+    expect(de(check)).toBe(translate("de", key, values));
+    expect(de(check)).not.toBe(english);
     expect(en(check)).toBe(english);
   });
 

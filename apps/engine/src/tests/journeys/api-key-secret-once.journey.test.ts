@@ -32,7 +32,7 @@ describe("a key created in the chat reaches the person once and never the model 
       {
         tool: "ask_user_confirm",
         args: {
-          question: "Soll ich den API-Key „claude-desktop“ erstellen?",
+          question: "Should I create the API key “claude-desktop”?",
           kind: "generic",
           commit_intent: {
             kind: "create_api_key",
@@ -45,15 +45,13 @@ describe("a key created in the chat reaches the person once and never the model 
     ]);
     const turn = await journeyFetch(ctx, `/v1/conversations/${conversationId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ message: "Ja, erstelle mir einen API-Key für Claude Desktop" }),
+      body: JSON.stringify({ message: "Yes, create an API key for Claude Desktop" }),
     });
     const asked = (await turn.json()) as TurnBody;
     expect(asked.status).toBe("awaiting_input");
     expect(asked.pending_elicitation_id).toBeTruthy();
 
-    getMockProvider().setConversePlan(conversationId, [
-      { text: "Der Key wird dir einmal angezeigt." },
-    ]);
+    getMockProvider().setConversePlan(conversationId, [{ text: "The key is shown to you once." }]);
     const approved = await journeyFetch(
       ctx,
       `/v1/conversations/${conversationId}/elicitations/${asked.pending_elicitation_id}/respond`,
