@@ -82,7 +82,8 @@ function SingleReason({
     ...block,
     environment: other(environment),
   }));
-  const link = reason === "only_possible" ? approvalRemedyLink(approvalRemedy(blocked)) : null;
+  const link =
+    reason === "only_possible" ? approvalRemedyLink(approvalRemedy(blocked), blocked) : null;
   const why =
     reason === "only_possible"
       ? sentences(blocked).join(" ")
@@ -169,7 +170,7 @@ function GrantEnvironmentBlocked({
 }) {
   const { t } = useI18n();
   const sentences = useBlockSentences();
-  const link = approvalRemedyLink(approvalRemedy(choice.reasons));
+  const link = approvalRemedyLink(approvalRemedy(choice.reasons), choice.reasons);
   return (
     <Alert data-testid="authority-decision-blocked">
       <AlertTitle>{t("authority.decision.none.title")}</AlertTitle>

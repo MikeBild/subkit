@@ -159,7 +159,10 @@ export const authorityEn = {
     "Production: works with your real data. Needed when a schedule or a call from outside starts it.",
   "authority.decision.none.title": "Not possible yet",
   "authority.decision.unnamedConnector": "A connector",
-  "authority.decision.block.connector_missing": "{connector} does not exist in {environment}.",
+  "authority.decision.block.connector_missing":
+    "{connector} is not set up in {environment} yet. Each environment has its own connectors.",
+  "authority.decision.remedy.setUpProd": "Set up in Production",
+  "authority.decision.remedy.setUpDev": "Set up in Test",
   "authority.decision.block.connector_without_sign_in":
     "{connector} has no sign-in in {environment}.",
   "authority.decision.block.connector_needs_sign_in_again":
@@ -613,7 +616,10 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Echtbetrieb: arbeitet mit deinen echten Daten. Nötig, wenn ein Zeitplan oder ein Aufruf von außen ihn startet.",
   "authority.decision.none.title": "Noch nicht möglich",
   "authority.decision.unnamedConnector": "Ein Konnektor",
-  "authority.decision.block.connector_missing": "{connector} gibt es im {environment} nicht.",
+  "authority.decision.block.connector_missing":
+    "{connector} ist im {environment} noch nicht eingerichtet. Jede Umgebung hat eigene Konnektoren.",
+  "authority.decision.remedy.setUpProd": "Im Echtbetrieb einrichten",
+  "authority.decision.remedy.setUpDev": "Im Test einrichten",
   "authority.decision.block.connector_without_sign_in":
     "{connector} hat im {environment} keine Anmeldung.",
   "authority.decision.block.connector_needs_sign_in_again":

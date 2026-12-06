@@ -22,6 +22,7 @@ import {
   type LimitsProblem,
 } from "@/features/operations";
 import { type PairReview, pairRequestedLine } from "@/features/workflows/api/workflow-review";
+import { reviewCheckLabel } from "@/features/workflows/model/review-check-label";
 import { formatWeeklyWorkflowReviewSchedule } from "@/features/workflows/model/workflow-review-schedule";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -196,7 +197,7 @@ export function WorkflowReviewDialog({
                     </summary>
                     <ul className="mt-2 flex flex-col gap-2 rounded-md border border-border p-3 text-muted-foreground">
                       {review.checks.map((check) => (
-                        <li key={check}>{check}</li>
+                        <li key={check}>{reviewCheckLabel(check, t)}</li>
                       ))}
                     </ul>
                   </details>
