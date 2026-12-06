@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "af398d1ae466f04c5a0730b194dc2e47810d5c4d",
+  "source": "66e7e17fdc755ab4d1ebbc7af638c004e9dc5a63",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2650,11 +2650,26 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
         "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
       ]
+    },
+    {
+      "version": "v14.9.2",
+      "notes": [],
+      "highlights": [
+        "Reading from a connected service, such as a search, now runs without asking you first. Changes still wait for your approval.",
+        "In the chat you can add a service that signs in through its own login page: the assistant saves it and gives you the sign-in link right away.",
+        "While setting up a connector or workflow, the assistant does the preparatory steps in one go and only stops before changes that need your approval.",
+        "When the assistant says a tool is not available in the current step, it no longer argues with itself about it.",
+        "The same missing capability, reported again in other words, now counts towards one entry instead of creating new ones.",
+        "German replies, suggestions and titles use one word for runs everywhere.",
+        "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [],
+    "notes": [
+      "make the chat the home of the Cockpit and the desktop app (#1090)"
+    ],
     "highlights": null
   },
   "highlights": {
@@ -2911,6 +2926,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "The same missing capability, reported again in other words, now counts towards one entry instead of creating new ones.",
       "German replies, suggestions and titles use one word for runs everywhere.",
       "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
+    ],
+    "14.10.0": [
+      "The chat is now the home of SubKit: describe a job and the first answer brings a tested workflow, agent or connection you can save with one click.",
+      "A calmer layout with four main places (Chat, Inbox, Workflows, Agents), a search that jumps anywhere and a chat field on every page.",
+      "Questions in the chat stay put: typing “yes” answers the open question, older questions can no longer be clicked by mistake, and a reload picks up where you left off.",
+      "Results show up the way they are meant to be read: tables, charts, flow diagrams, documents and files, with saved secrets always masked.",
+      "Something not working? “Report a problem” fills in the details for you, and the answer from support comes back into the same conversation.",
+      "Slack and Telegram show the same approval cards as the Cockpit and reply in your workspace language.",
+      "Saving a reviewed workflow works the first time, and agents start with every AI connection you have set up."
     ]
   }
 };
