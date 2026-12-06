@@ -1,7 +1,7 @@
+import { SettingsRowsSkeleton } from "@ui/atoms/skeleton";
 import { useState } from "react";
-import { Button, SectionHeading } from "@/components/cockpit/patterns";
+import { Button, Loadable, SectionHeading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
-
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
 
 type Target = Omit<Rule, "mode">;
@@ -23,10 +23,12 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [extra, setExtra] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
   if (!view)
-    return (
-      <p role="status">
-        {query.isError ? t("workspace.approvals.loadFailed") : t("workspace.approvals.loading")}
-      </p>
+    return query.isError ? (
+      <p role="status">{t("workspace.approvals.loadFailed")}</p>
+    ) : (
+      <Loadable loading skeleton={<SettingsRowsSkeleton rows={3} />}>
+        {null}
+      </Loadable>
     );
   const current = draft ?? { revision: view.revision, rules: view.rules, adopt: [] };
   const row = (label: string, target: Target) => {
@@ -55,10 +57,13 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         ? t("workspace.approvals.inheritAllow")
         : t("workspace.approvals.inheritAsk");
     return (
-      <label key={label} className="flex items-center justify-between gap-4 border-b py-2">
-        <span className="break-all">{label}</span>
+      <label
+        key={label}
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-2"
+      >
+        <span className="min-w-0 flex-1 basis-32 break-words">{label}</span>
         <select
-          className="rounded-md border bg-background px-2 py-1 text-sm"
+          className="min-w-0 rounded-md border bg-background px-2 py-1 text-sm"
           aria-label={label}
           disabled={save.isPending}
           value={selected?.mode ?? "default"}
@@ -154,7 +159,8 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
                       <input
                         className="min-w-48 flex-1 rounded-md border bg-background px-2 py-1 text-sm"
                         aria-label={t("workspace.approvals.httpTarget")}
-                        placeholder={`POST ${c.origin ?? "https://example.com"}/…`}
+                        placeholder="POST /…"
+                        title={`POST ${c.origin ?? "https://example.com"}/…`}
                         value={manual[c.id] ?? ""}
                         onChange={(e) => setManual({ ...manual, [c.id]: e.target.value })}
                       />

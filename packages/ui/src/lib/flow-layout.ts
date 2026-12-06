@@ -13,7 +13,9 @@ export function flowColumns(
   if (width === null || width <= 0 || count <= 1) return 1;
   const slot = FLOW_ITEM_MIN[density] + FLOW_ARROW + FLOW_GAP;
   const fit = Math.floor((width + FLOW_GAP) / slot);
-  return Math.max(1, Math.min(fit, count, Math.max(1, maxColumns)));
+  const widest = Math.max(1, Math.min(fit, count, Math.max(1, maxColumns)));
+  const rows = Math.ceil(count / widest);
+  return Math.ceil(count / rows);
 }
 
 export type FlowArrow = "next" | "turn" | "down" | "end";

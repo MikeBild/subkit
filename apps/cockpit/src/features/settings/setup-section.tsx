@@ -234,11 +234,11 @@ export function SetupSectionPanel({
           <Fragment key={k}>
             {index === 1 ? ai : null}
             <div className="py-3" data-testid={`settings-question-setup-${k}`}>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <IconTile icon={SETUP_ICON[k]} size="md" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40 break-words">
                   <p className="text-sm font-medium">{t(`setup.question.${k}`)}</p>
-                  <p className="truncate text-sm" data-testid={`settings-setup-value-${k}`}>
+                  <p className="line-clamp-2 text-sm" data-testid={`settings-setup-value-${k}`}>
                     {setupValue(k, s.setup, t)}
                   </p>
                   <p

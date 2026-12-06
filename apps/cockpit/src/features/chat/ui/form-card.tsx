@@ -46,7 +46,7 @@ export function ChatFormCard({
   title?: ReactNode;
   submitLabel?: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fieldLabels: Record<string, string> = {
     linkedin: t("chat.form.linkedin"),
     period_end: t("chat.form.periodEnd"),
@@ -116,7 +116,7 @@ export function ChatFormCard({
         return (
           <Field key={field.name}>
             <FieldLabel htmlFor={`${testId}-${field.name}`}>
-              <LabelText label={formFieldLabel(field, fieldLabels)} />
+              <LabelText label={formFieldLabel(field, fieldLabels, locale)} />
               {field.required ? " *" : ""}
             </FieldLabel>
             {kind === "checkbox" ? (

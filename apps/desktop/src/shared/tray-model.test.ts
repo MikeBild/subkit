@@ -90,7 +90,7 @@ describe("tray menu", () => {
       "Schnellnotiz …",
       "-",
       "Problem melden …",
-      "Benachrichtigungen 1 Stunde pausieren",
+      "1 Stunde pausieren",
       "Einstellungen …",
       "-",
       "SubKit beenden",
@@ -101,7 +101,7 @@ describe("tray menu", () => {
       "Quick note …",
       "-",
       "Report a problem…",
-      "Pause notifications for 1 hour",
+      "Pause for 1 hour",
       "Settings…",
       "-",
       "Quit SubKit",
@@ -155,7 +155,7 @@ describe("tray menu", () => {
   test("quiet hours keep the pause item and name their end", () => {
     const menu = trayMenu({ ...base, mute: { reason: "quiet-hours", until: at(7, 0) } });
     expect(item(menu, "pause")).toMatchObject({
-      label: "Benachrichtigungen 1 Stunde pausieren",
+      label: "1 Stunde pausieren",
       sublabel: "Ruhezeit bis 07:00 Uhr",
     });
   });

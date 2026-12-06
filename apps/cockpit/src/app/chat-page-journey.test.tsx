@@ -1,4 +1,9 @@
 import { afterAll, expect, setSystemTime } from "bun:test";
+import { HANDOFF_CARD_LINES } from "@shared/i18n/handoff-card-lines.ts";
+import {
+  DECLINED_SAVE_MESSAGES,
+  DECLINED_SAVE_USAGE,
+} from "@/features/chat/model/declined-save-fixture";
 import type { Locale } from "@/lib/i18n";
 import { CONVERSATION, conversationRecord, textMessage } from "./conversation-journey-fixtures";
 import { journeys, mount } from "./journey-fixtures";
@@ -102,4 +107,87 @@ isolated("Chat page (en) › focus, groups, pin moves to Pinned, list closes", (
 
 isolated("Chat page (de) › details open and close, the composer shows the model", () =>
   detailsAndModel("de"),
+);
+
+const CONNECTOR_NAME = "sofakit-oauth-test";
+const CONNECTOR_ID = "c7777777-7777-4777-8777-777777777777";
+const DECLINED_TITLE = `OAuth connector ${CONNECTOR_NAME}`;
+
+async function declinedSave(locale: Locale) {
+  const app = await mount(`/chat/${CONVERSATION}`, {
+    locale,
+    permissions: [...BASE_PERMISSIONS, "conversation:read", "conversation:write"],
+    routes: {
+      "/v1/conversations": () => ({ items: LIST, next_cursor: null }),
+      [`/v1/conversations/${CONVERSATION}`]: () => ({
+        conversation: {
+          ...conversationRecord(DECLINED_TITLE),
+          origin_client: "mcp",
+          surface: "mcp",
+        },
+        owner: { id: USER, kind: "user", name: "Mira" },
+        created_resources: [],
+        messages: DECLINED_SAVE_MESSAGES,
+        tool_calls: [],
+        usage: DECLINED_SAVE_USAGE,
+        resume_summary: {
+          active_target: {
+            kind: "connector",
+            name: CONNECTOR_NAME,
+            slug: CONNECTOR_NAME,
+            id: CONNECTOR_ID,
+            environment: "dev",
+          },
+          stage: "connector_drafting",
+          focused_run: null,
+          live_test: null,
+          last_successful_probe: null,
+          last_successful_preview: null,
+          unsaved: false,
+          pending_approval: null,
+        },
+      }),
+      [`/v1/conversations/${CONVERSATION}/tool-policies`]: () => ({
+        policies: {},
+        eligible_no_confirm_tools: [],
+      }),
+    },
+  });
+  app.at(`/chat/${CONVERSATION}`);
+  const document = app.dom.window.document;
+  const transcript = app.find("chat-transcript")?.textContent ?? "";
+  expect(transcript).not.toContain(HANDOFF_CARD_LINES.en.confirm);
+  const groups = document.querySelectorAll("[data-cockpit-ui=chat-steps]");
+  expect(groups.length).toBe(1);
+  expect(groups[0]?.textContent).toContain(app.t("chat.steps.count.other", { count: 6 }));
+  const rows = [...document.querySelectorAll("[data-testid=chat-transcript] [id^=chat-message]")];
+  expect(rows.every((row) => (row.textContent ?? "").trim().length > 0)).toBe(true);
+  expect(app.find("chat-declined")?.textContent).toContain(app.t("chat.declined.save"));
+  expect(app.find("chat-declined-retry")?.textContent).toBe(app.t("chat.declined.retry"));
+  expect(app.find("chat-usage")?.textContent).toBe(
+    app.t("chat.usage.tokens", { amount: app.t("chat.usage.thousand", { value: "145" }) }),
+  );
+  await app.click("chat-context-toggle");
+  const details = (app.find("chat-context")?.textContent ?? "")
+    .split(CONNECTOR_NAME)
+    .join(" ")
+    .split(DECLINED_TITLE)
+    .join(" ");
+  expect(details.length).toBeGreaterThan(0);
+  expect(details).toContain(app.t("chat.resume.next.probeConnector"));
+  expect(details).not.toMatch(/\b[a-z]+_[a-z_]+\b/);
+  expect(details).not.toMatch(/\b(ok|denied|null|undefined|mcp|dev)\b/);
+  if (locale === "de")
+    expect(details).not.toMatch(
+      /\b(the|and|with|your|connector|draft|probe|target|next|origin)\b/i,
+    );
+  expect(app.missingKeys()).toEqual([]);
+}
+
+isolated("Chat page (de) › a declined MCP save merges its steps and offers a retry", () =>
+  declinedSave("de"),
+);
+
+isolated("Chat page (en) › a declined MCP save merges its steps and offers a retry", () =>
+  declinedSave("en"),
 );

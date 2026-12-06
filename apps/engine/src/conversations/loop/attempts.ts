@@ -8,18 +8,17 @@ import {
 } from "../../llm/provider-errors.ts";
 import { logger } from "../../logging/index.ts";
 import { isExpectedCancellation } from "../abort.ts";
-import { inferReplyLocale } from "../handoff-summary.ts";
 import { fallbackRetryActivity } from "../retry-activity.ts";
 import { LlmTimeoutError, providerFailureNotice } from "../turn-failure.ts";
 import { runAttempt } from "./attempt.ts";
 import { resolveConversationAttemptRoutes } from "./attempt-route.ts";
-import { appendSyntheticAssistant, recordFailedUsage } from "./shared.ts";
+import { appendSyntheticAssistant, recordFailedUsage, replyLocale } from "./shared.ts";
 import type { TurnBase, TurnEnv, TurnState } from "./types.ts";
 
 async function announceProviderFailure(env: TurnEnv, err: unknown): Promise<void> {
   const { p, signals } = env;
   if (signals.lastAssistantText || env.abort.signal.aborted) return;
-  const text = providerFailureNotice(err, p.locale ?? inferReplyLocale(env.ingestedUserMessage));
+  const text = providerFailureNotice(err, await replyLocale(p, env.ingestedUserMessage));
   if (!text) return;
   try {
     await appendSyntheticAssistant(p, env.events, signals, text, "provider_failure_notice");

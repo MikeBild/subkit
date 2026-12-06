@@ -10,7 +10,7 @@ export {
   SourcesPage,
   useLegacySearch,
 } from "./pages";
-export { allPages } from "./queries";
+export { allPages, useSkills } from "./queries";
 export {
   ChatMenu,
   ListPartialNotice,

@@ -20,7 +20,7 @@ import {
   workflowSectionFromHash,
   workflowSectionHref,
 } from "@/app/links";
-import { Section } from "@/components/cockpit/patterns";
+import { LeadText, Section } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
 import { RunOutputView } from "@/features/runs";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
@@ -211,7 +211,11 @@ export function WorkflowDetail({
     <Page kind="workspace" scroll="page" testId="workflow-detail" header={null}>
       <DetailPage
         title={workflow.name}
-        meta={workflow.description ?? undefined}
+        meta={
+          workflow.description ? (
+            <LeadText text={workflow.description} testId="workflow-description" />
+          ) : undefined
+        }
         onBack={() => void navigate({ to: "/workflows" })}
         backLabel={t("wfc.title")}
         aside={

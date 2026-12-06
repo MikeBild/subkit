@@ -165,6 +165,10 @@ const FilterQuery = z
     ts_to: z.string().datetime().optional().openapi({
       description: "Exclusive UTC upper bound. Events at this instant are excluded.",
     }),
+    q: z.string().trim().min(1).max(100).optional().openapi({
+      description:
+        "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name.",
+    }),
   })
   .openapi("AuditLogFilterQuery");
 
@@ -288,6 +292,7 @@ interface RawFilterQuery {
   correlation_id?: string | undefined;
   ts_from?: string | undefined;
   ts_to?: string | undefined;
+  q?: string | undefined;
 }
 
 function filtersFromQuery(tenant_id: string, q: RawFilterQuery): AuditQueryFilters {
@@ -317,6 +322,7 @@ function filtersFromQuery(tenant_id: string, q: RawFilterQuery): AuditQueryFilte
   if (q.correlation_id) f.correlation_id = q.correlation_id;
   if (q.ts_from) f.ts_from = new Date(q.ts_from);
   if (q.ts_to) f.ts_to = new Date(q.ts_to);
+  if (q.q) f.search = q.q;
   return f;
 }
 

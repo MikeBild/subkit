@@ -2,7 +2,7 @@ import {
   GERMAN_PRODUCT_VOCABULARY,
   TITLE_IMPERATIVE_VERBS,
 } from "@shared/i18n/conversation-prompts.ts";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { Db, Executor } from "../db/client.ts";
 import { conversationMessages, conversations } from "../db/schema/index.ts";
 import { withTenantWork } from "../execution/tenant-work.ts";
@@ -228,17 +228,19 @@ export async function readConversationTitleRequests(
             eq(conversationMessages.role, "user"),
           ),
         )
-        .orderBy(asc(conversationMessages.created_at), asc(conversationMessages.id))
+        .orderBy(desc(conversationMessages.created_at), desc(conversationMessages.id))
         .limit(TITLE_SOURCE_REQUESTS);
     });
     if (rows.some((row) => !row.supported)) return [];
-    return rows.flatMap((row) =>
-      row.confirmation
-        ? []
-        : row.text !== null
-          ? [row.text.slice(0, TITLE_SOURCE_CHARS)]
-          : titleSourceRequests([row]).map((request) => request.slice(0, TITLE_SOURCE_CHARS)),
-    );
+    return rows
+      .reverse()
+      .flatMap((row) =>
+        row.confirmation
+          ? []
+          : row.text !== null
+            ? [row.text.slice(0, TITLE_SOURCE_CHARS)]
+            : titleSourceRequests([row]).map((request) => request.slice(0, TITLE_SOURCE_CHARS)),
+      );
   });
 }
 

@@ -77,7 +77,9 @@ export function ChatContextContent({
       ? [
           {
             label: t("chat.context.target"),
-            value: localizedTarget(target?.name || target?.kind, t),
+            value: [localizedTarget(target?.name || target?.kind, t), target?.environment?.trim()]
+              .filter(Boolean)
+              .join(" · "),
             testId: "chat-context-target",
           },
         ]

@@ -1,6 +1,8 @@
+import { IconButton } from "@ui/molecules/icon-button";
 import { CHAT_COLUMN } from "@ui/templates/chat-layout";
-import type { ReactNode } from "react";
-import { ApiError } from "@/api/client";
+import { X } from "lucide-react";
+import { type ReactNode, useEffect, useReducer, useRef } from "react";
+import { ApiError, type ConversationDetail } from "@/api/client";
 import { PromptInputProvider } from "@/components/ai-elements/prompt-input";
 import { ContextHelp } from "@/components/cockpit/patterns";
 import { SECTION_HEADING } from "@/components/cockpit/patterns/section";
@@ -14,11 +16,13 @@ import {
 import { useComposerTray } from "../hooks/tray";
 import type { ChatTurn } from "../hooks/turn";
 import type { AttachmentPreview, RestoreComposer } from "../model/labels";
+import { type QueuedTurn, queueReducer, readyToSend } from "../model/queue";
 import type { ChatText } from "../model/text";
 import { BudgetPill } from "./budget-pill";
 import { ChatComposer } from "./composer";
 import { ComposerTrayNotice } from "./tray-view";
 import { TrialNotice } from "./trial-notice";
+import { UsageMeter } from "./usage-meter";
 
 export function ChatComposerArea({
   turn,
@@ -37,6 +41,7 @@ export function ChatComposerArea({
   budget,
   starters,
   model = null,
+  usage = null,
   autoSend = false,
 }: {
   turn: ChatTurn;
@@ -55,11 +60,28 @@ export function ChatComposerArea({
   budget: "tightening" | "critical" | null;
   starters?: ReactNode;
   model?: string | null;
+  usage?: ConversationDetail["usage"] | null;
   autoSend?: boolean;
 }) {
   const { t } = useI18n();
   const { sessionKey, cancel, submitTurn } = turn;
   const tray = useComposerTray(sessionKey);
+  const [queued, dispatch] = useReducer(queueReducer, null);
+  const sending = useRef<QueuedTurn | null>(null);
+  const sessionRef = useRef(sessionKey);
+  useEffect(() => {
+    if (sessionRef.current === sessionKey) return;
+    sessionRef.current = sessionKey;
+    dispatch({ type: "remove" });
+  }, [sessionKey]);
+  useEffect(() => {
+    if (!readyToSend(queued, busy) || sending.current === queued) return;
+    sending.current = queued;
+    dispatch({ type: "take" });
+    void submitTurn(queued.message, queued.references, queued.trayIds).then((sent) => {
+      if (!sent) tray.release(queued.trayIds);
+    });
+  }, [queued, busy, submitTurn, tray]);
   return (
     <div
       className="scrollbar-thin shrink-0 overflow-y-auto px-4 sm:px-8 bg-background/95 pt-3 pb-3 supports-[backdrop-filter]:backdrop-blur [scrollbar-gutter:stable]"
@@ -103,9 +125,34 @@ export function ChatComposerArea({
           onRemove={(ids) => void tray.remove(ids)}
           onDismiss={tray.dismiss}
         />
+        {queued ? (
+          <div
+            className="mb-2 flex min-w-0 items-center gap-2 rounded-xl border border-dashed px-3 py-1.5 text-sm"
+            data-testid="chat-queued"
+          >
+            <span className="min-w-0 flex-1 truncate" title={queued.message}>
+              {queued.message}
+            </span>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {t("chat.queue.pending")}
+            </span>
+            <IconButton
+              label={t("chat.queue.remove")}
+              size="icon-xs"
+              onClick={() => {
+                tray.release(queued.trayIds);
+                dispatch({ type: "remove" });
+              }}
+              data-testid="chat-queued-remove"
+            >
+              <X />
+            </IconButton>
+          </div>
+        ) : null}
         <PromptInputProvider key={sessionKey} initialInput={initialInput}>
           <ChatComposer
-            disabled={busy}
+            disabled={false}
+            queueing={busy}
             status={status}
             placeholder={
               pendingText
@@ -142,26 +189,34 @@ export function ChatComposerArea({
             onSend={async (message, references) => {
               const ids = tray.chips.map((chip) => chip.id);
               tray.hold(ids);
+              if (busy) {
+                dispatch({ type: "queue", turn: { message, references, trayIds: ids } });
+                return true;
+              }
               const sent = await submitTurn(message, references, ids);
               if (!sent) tray.release(ids);
               return sent;
             }}
             restoreRef={restoreComposer}
             autoSend={autoSend}
+            tools={
+              <>
+                <BudgetPill budget={budget} />
+                <UsageMeter usage={usage} />
+                {model ? (
+                  <span
+                    className="min-w-0 truncate font-mono text-xs text-muted-foreground"
+                    title={model}
+                    data-testid="chat-composer-model"
+                  >
+                    <span className="sr-only">{t("chat.composer.model")} </span>
+                    {model}
+                  </span>
+                ) : null}
+              </>
+            }
           />
         </PromptInputProvider>
-        <div className="flex flex-wrap items-center gap-2">
-          {model ? (
-            <span
-              className="mt-2 inline-flex h-6 items-center rounded-full border px-2.5 font-mono text-xs text-muted-foreground"
-              data-testid="chat-composer-model"
-            >
-              <span className="sr-only">{t("chat.composer.model")} </span>
-              {model}
-            </span>
-          ) : null}
-          <BudgetPill budget={budget} />
-        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { formatBytes } from "@shared/file-kinds.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ListRowsSkeleton } from "@ui/atoms/skeleton";
 import type { DataTableColumn } from "@ui/lib/table";
 import { DropZone } from "@ui/molecules/drop-zone";
 import {
@@ -39,6 +40,7 @@ import {
   type DialogError,
   dialogFailure,
   FormDialog,
+  Loadable,
   SearchInput,
   StatusBadge,
   useFileGate,
@@ -343,14 +345,16 @@ export function PackageExportChoice({
               </label>
             ))}
           </div>
+        ) : categoriesPending ? (
+          <Loadable loading skeleton={<ListRowsSkeleton rows={2} />}>
+            {null}
+          </Loadable>
         ) : (
           <p
             className="text-sm text-muted-foreground"
             data-testid="settings-packages-categories-empty"
           >
-            {categoriesPending
-              ? t("packages.export.categoriesLoading")
-              : t("packages.export.categoriesNone")}
+            {t("packages.export.categoriesNone")}
           </p>
         )}
         <p

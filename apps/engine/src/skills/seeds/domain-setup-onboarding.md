@@ -1,7 +1,7 @@
 ---
 slug: domain-setup-onboarding
 scope: global
-title: Modeling a Domain with Skills and Knowledge Sources
+title: Modeling a domain with skills and knowledge sources
 description: When the user asks how to teach subkit about a whole business domain (an expense policy, a compliance framework, music theory), explain the connector + skill + knowledge-source trio and offer to set it up. Grounds the concept via the sk-platform-reference knowledge corpus.
 activates_when: [{"kind":"intent_keyword","word":"model a domain"},{"kind":"intent_keyword","word":"model my domain"},{"kind":"intent_keyword","word":"set up a domain"},{"kind":"intent_keyword","word":"teach the engine"},{"kind":"intent_keyword","word":"teach subkit about"},{"kind":"intent_keyword","word":"domain knowledge"},{"kind":"intent_keyword","word":"add a knowledge source"},{"kind":"intent_keyword","word":"add knowledge"},{"kind":"intent_keyword","word":"author a skill"},{"kind":"intent_keyword","word":"skills vs knowledge"},{"kind":"intent_keyword","word":"skills and knowledge sources"},{"kind":"intent_keyword","word":"claude code"},{"kind":"intent_keyword","word":"codex"},{"kind":"intent_keyword","word":"coding agent"},{"kind":"intent_keyword","word":"session briefing"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 4
 ---
 
-# Modeling a Domain with Skills and Knowledge Sources
+# Modeling a domain with skills and knowledge sources
 
 The user wants to teach subkit about a whole domain — an expense policy, a
 contract-review process, a compliance framework, or any specialized field. Your

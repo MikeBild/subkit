@@ -1,10 +1,10 @@
 import { cn } from "@ui/lib/utils";
-import { Check, ChevronRight, CircleAlert, LoaderCircle } from "lucide-react";
+import { Ban, Check, ChevronRight, CircleAlert, LoaderCircle } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useI18n } from "@/lib/i18n-context";
 import { CHAT_QUIET_ROW } from "./rhythm";
 
-export type StepState = "ok" | "problem" | "running" | "neutral";
+export type StepState = "ok" | "problem" | "running" | "neutral" | "skipped";
 
 export interface StepLine {
   key: string;
@@ -19,6 +19,8 @@ export interface StepLine {
 export function StepIcon({ state }: { state: StepState }) {
   if (state === "problem")
     return <CircleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning-ink" />;
+  if (state === "skipped")
+    return <Ban aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />;
   if (state === "running")
     return (
       <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />

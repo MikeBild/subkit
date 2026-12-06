@@ -30,6 +30,13 @@ describe("flowColumns", () => {
     }
   });
 
+  test("a wrapped flow balances its rows instead of leaving one node alone", () => {
+    const slot = FLOW_ITEM_MIN.large + 28;
+    expect(flowColumns(slot * 3, 4, "large")).toBe(2);
+    expect(flowColumns(slot * 4, 5, "large")).toBe(3);
+    expect(flowColumns(slot * 4, 4, "large")).toBe(4);
+  });
+
   test("maxColumns caps the row", () => {
     expect(flowColumns(4000, 12, "compact", 4)).toBe(4);
   });

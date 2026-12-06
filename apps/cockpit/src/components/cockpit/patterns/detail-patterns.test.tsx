@@ -52,7 +52,7 @@ describe("detail header", () => {
       />,
     );
     expect(html).toContain('data-page-kind="detail"');
-    expect(html).toContain("max-w-[1280px]");
+    expect(html).not.toMatch(/max-w-\[/);
     expect(html).toContain('data-testid="detail-back"');
     expect(count(html, /data-slot="status-strip"/g)).toBe(1);
     expect(html).toContain('data-testid="file-page-tabs"');

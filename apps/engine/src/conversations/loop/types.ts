@@ -154,6 +154,7 @@ export interface Attempt {
   lastStepEnd: number;
   activeStepModel: string;
   turnRepairCount: number;
+  authoringFocusSkill?: string | null;
   capturedError: unknown;
   timeoutError: LlmTimeoutError | null;
   funded_trial: boolean;

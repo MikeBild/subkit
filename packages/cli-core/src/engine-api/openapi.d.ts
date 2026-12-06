@@ -31948,6 +31948,8 @@ export interface paths {
                     ts_from?: string;
                     /** @description Exclusive UTC upper bound. Events at this instant are excluded. */
                     ts_to?: string;
+                    /** @description Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name. */
+                    q?: string;
                     limit?: number;
                     cursor?: string;
                     /** @description Pass `true` to add `facets.kind`: entries per kind over the whole filtered set. Ignored with a cursor. */

@@ -65,7 +65,7 @@ Arbeitest du in einer anderen Zeitzone als dein Team, kannst du eine eigene hint
 
 Pausiere Benachrichtigungen eine Zeit lang, etwa während eines Termins, ohne deinen Zeitplan zu ändern.
 
-1. Öffne in SubKit Desktop das Symbol in der Menüleiste und wähle **Benachrichtigungen 1 Stunde pausieren**. Im Cockpit öffnest du **Einstellungen › Benachrichtigungen**.
+1. Öffne in SubKit Desktop das Symbol in der Menüleiste und wähle **1 Stunde pausieren**. Im Cockpit öffnest du **Einstellungen › Benachrichtigungen**.
 2. Willst du die Pause früher beenden, wähle **Benachrichtigungen fortsetzen**.
 
 Während der Pause schickt SubKit keine Push-Benachrichtigungen und zeigt keine Desktop-Banner. Der **Eingang** und seine Zahl laufen weiter. Dringendes erreicht dich trotzdem, wenn du es eingeschaltet hast. Die Pause gilt auf allen deinen Geräten zugleich: Desktop-App, Cockpit und installierte Web-App lesen denselben Stand. Eine Pause mit Ende dauert höchstens 30 Tage. **Bis zum Fortsetzen** hat kein Ende und dauert, bis du **Benachrichtigungen fortsetzen** wählst.

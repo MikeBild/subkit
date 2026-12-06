@@ -31,6 +31,7 @@ export function RunHistory({
   total,
   average,
   onShowAll,
+  status,
   className,
 }: {
   history: readonly RunOutcome[];
@@ -38,6 +39,7 @@ export function RunHistory({
   total?: number | undefined;
   average?: string | undefined;
   onShowAll?: (() => void) | undefined;
+  status?: ReactNode;
   className?: string | undefined;
 }) {
   const { t } = useI18n();
@@ -56,6 +58,14 @@ export function RunHistory({
         <Figure label={t.runs.count} value={String(count)} />
         <Figure label={t.runs.rate} value={rate === null ? "–" : `${rate} %`} />
         <Figure label={t.runs.average} value={average ?? "–"} />
+        {status ? (
+          <div
+            data-slot="run-history-status"
+            className="flex flex-wrap items-center gap-2 self-center"
+          >
+            {status}
+          </div>
+        ) : null}
         {onShowAll ? (
           <Button type="button" variant="link" size="sm" className="ml-auto" onClick={onShowAll}>
             {t.runs.showAll}

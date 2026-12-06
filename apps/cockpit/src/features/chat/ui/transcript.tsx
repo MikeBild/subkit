@@ -8,6 +8,7 @@ import { chatMessageAnchor } from "@/app/links";
 import { useSession } from "@/app/session";
 import { MessageResponse } from "@/components/ai-elements/message";
 import {
+  Button,
   DataState,
   MessageScroller,
   MessageScrollerButton,
@@ -28,8 +29,9 @@ import { runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
 import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
-import { asksPerson, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
-import { asToolPart } from "../model/tool-parts";
+import { declinedTail, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
+import { isRunContinuation } from "../model/task-run";
+import { toolNameOf } from "../model/tool-parts";
 import { groupMessageParts } from "../model/transcript";
 import { ChatActivityLine } from "./activity-line";
 import { ChatMessage } from "./message";
@@ -37,6 +39,7 @@ import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { MessageTasks } from "./message-tasks";
 import { FollowSubmittedTurn } from "./parts";
 import { CHAT_INDENT, CHAT_TURN_GAP } from "./rhythm";
+import { SecretOnceCard } from "./secret-once-card";
 
 export function ChatTranscript({
   turn,
@@ -94,6 +97,7 @@ export function ChatTranscript({
     optimistic,
     liveCalls,
     streamedDiffs,
+    secrets,
     streamedText,
     submitTurn,
     submitForm,
@@ -155,13 +159,23 @@ export function ChatTranscript({
       id: message.id,
       role: message.role,
       text: message.parts.map(textFromPart).filter(Boolean).join("\n").trim() || null,
-      asksPerson: message.parts.some((part) => {
-        const tool = asToolPart(part, pendingApprovalId);
-        return tool !== null && asksPerson(tool);
-      }),
     })),
-    Boolean(pendingDecision || pendingChoice || pendingForm || pendingText),
   );
+  const shows = messages.map(
+    (message, index) =>
+      isRunContinuation(message) ||
+      (layout[index] ?? []).some(
+        (item) =>
+          item.kind !== "group" ||
+          item.group.kind !== "part" ||
+          Boolean(textFromPart(item.group.part)?.trim()),
+      ) ||
+      (tasksByMessage.get(message.id) ?? []).length > 0,
+  );
+  const declined =
+    busy || pendingToolCallIds.size > 0 || sendPending || showOptimistic
+      ? null
+      : declinedTail(grouped);
   const spoken = messages.map((message) => ({
     role: message.role,
     spoke:
@@ -208,7 +222,7 @@ export function ChatTranscript({
             ) : (
               messages.map((message, index) => (
                 <Fragment key={message.id}>
-                  {hiddenFillers.has(message.id) ? null : (
+                  {!shows[index] ? null : (
                     <MessageScrollerItem id={chatMessageAnchor(message.id)} className="group/turn">
                       <ChatMessage
                         conversationId={activeId ?? undefined}
@@ -340,6 +354,27 @@ export function ChatTranscript({
                 />
               </MessageScrollerItem>
             ) : null}
+            {declined ? (
+              <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-declined">
+                <p className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <span>
+                    {t(
+                      toolNameOf(declined).startsWith("save_")
+                        ? "chat.declined.save"
+                        : "chat.declined.step",
+                    )}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void submitTurn(t("chat.declined.prompt"))}
+                    data-testid="chat-declined-retry"
+                  >
+                    {t("chat.declined.retry")}
+                  </Button>
+                </p>
+              </MessageScrollerItem>
+            ) : null}
             {busy ? (
               <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-live-status">
                 <ChatActivityLine
@@ -349,6 +384,11 @@ export function ChatTranscript({
                 />
               </MessageScrollerItem>
             ) : null}
+            {secrets.map((secret) => (
+              <MessageScrollerItem key={secret.id} className={CHAT_INDENT}>
+                <SecretOnceCard secret={secret} />
+              </MessageScrollerItem>
+            ))}
             {streamedDiffs.length > 0 && (
               <MessageScrollerItem className={CHAT_INDENT}>
                 <div className="grid gap-3" data-testid="chat-streamed-diffs">

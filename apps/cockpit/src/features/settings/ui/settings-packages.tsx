@@ -117,7 +117,11 @@ export function PackageInstallsTable({
       column.custom(
         "package",
         t("settings.packages.installs.column.package"),
-        (row) => <span className="break-all font-mono text-xs">{row.package_id}</span>,
+        (row) => (
+          <span className="block truncate font-mono text-xs" title={row.package_id}>
+            {row.package_id}
+          </span>
+        ),
         { width: "w-[26%]" },
       ),
       column.custom(

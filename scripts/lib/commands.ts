@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import {
   ENGINE_DESKTOP_TARGET_NAMES,
+  ENGINE_DESKTOP_TARGETS,
   selectEngineDesktopTargets,
 } from "./engine-desktop-targets.ts";
 import {
@@ -468,6 +469,17 @@ export const GATE: readonly Check[] = [
     summary: "onboarding surfaces smoke",
     profiles: [R],
     steps: () => [bun("test smoke", "tests/e2e/onboarding-surfaces.smoke.ts")],
+  },
+  {
+    id: "desktop-notices",
+    summary: "desktop engines with their third-party notices",
+    profiles: [R],
+    steps: () =>
+      ENGINE_DESKTOP_TARGETS.flatMap((target, index) =>
+        buildDesktopEngine(
+          parseArgs([...(index === 0 ? [] : ["--skip-deps"]), "--target", target.name]),
+        ),
+      ),
   },
   {
     id: "build",

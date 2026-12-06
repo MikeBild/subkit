@@ -6,9 +6,19 @@ import {
   connectorHref,
   connectorsHref,
   peopleHref,
+  settingsHref,
   workflowAutomationHref,
 } from "./links";
 import { loginHref } from "./login-href";
+
+const AI_ACCESS_CODES: ReadonlySet<string> = new Set([
+  "ai_access_missing",
+  "llm_key_required",
+  "llm_key_rejected",
+  "llm_access_not_stored",
+  "llm_provider_quota_exhausted",
+  "llm_spend_limit_reached",
+]);
 
 export function failureRemedyHref(
   kind: Exclude<FailureRemedyKind, "retry">,
@@ -33,7 +43,11 @@ export function failureRemedyHref(
         chatNewHref({ prompt, workflowId: facts.workflowId, connectorId: facts.connectorId }),
       );
     case "admin":
-      return absolute(peopleHref());
+      return absolute(
+        facts.code && AI_ACCESS_CODES.has(facts.code)
+          ? settingsHref(null, { area: "ai" })
+          : peopleHref(),
+      );
     case "new_conversation":
       return absolute(chatNewHref());
   }

@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel, type Tone } from "@ui/atoms/pill";
+import { ListRowsSkeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { useUi } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
@@ -45,7 +46,7 @@ import {
 import type { PackageKind } from "@/api/packages";
 import { type ChatReferenceSeed, chatNewHref, routerTarget } from "@/app/links";
 import { useSession } from "@/app/session";
-import { useConfirmTarget } from "@/components/cockpit/patterns";
+import { Loadable, useConfirmTarget } from "@/components/cockpit/patterns";
 import type { ActionMenuItem } from "@/components/cockpit/patterns/action-menu";
 import { Button } from "@/components/cockpit/patterns/controls";
 import { DataState } from "@/components/cockpit/patterns/data-state";
@@ -842,13 +843,9 @@ export function Loaded<T>({
 
 export function ListSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="flex flex-col gap-3">
-      <div className="h-10 w-1/3 animate-pulse rounded-md bg-muted" />
-      <div className="h-10 animate-pulse rounded-md bg-muted" />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-12 animate-pulse rounded-md bg-muted/70" />
-      ))}
-    </div>
+    <Loadable loading skeleton={<ListRowsSkeleton />}>
+      {null}
+    </Loadable>
   );
 }
 

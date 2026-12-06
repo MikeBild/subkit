@@ -137,7 +137,7 @@ export function CurrentApprovalBody({
     <div className="flex flex-col gap-3" data-testid="workflow-current-approval">
       {rows ? (
         <>
-          <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
             {rows.map((row) => (
               <div key={row.label} className="contents">
                 <span className="text-muted-foreground">{row.label}</span>

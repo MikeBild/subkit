@@ -186,7 +186,7 @@ export function PersonSheet({
         dock
         open={Boolean(user)}
         onOpenChange={(open) => !open && close()}
-        title={<span className="break-all">{user ? personNameText(user, t) : null}</span>}
+        title={<span className="break-words">{user ? personNameText(user, t) : null}</span>}
         badge={user ? <StatusBadge state={user.status} /> : null}
         menu={menu.length > 0 ? <ActionMenu items={menu} testId="people-sheet-menu" /> : null}
         testId="people-sheet"

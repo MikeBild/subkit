@@ -382,6 +382,8 @@ export const en: UiDict = {
     context: "Context",
     removeContext: "Remove context",
     placeholder: (context) => `Change or ask about “${context}” …`,
+    placeholderShort: "Change or ask …",
+    placeholderTiny: "Ask …",
   },
   report: { label: "Report a problem" },
   details: { title: "Details", close: "Close details", open: "Open details" },

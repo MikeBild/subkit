@@ -98,7 +98,7 @@ export const authorityEn = {
   "authority.scope.environment.title": "This approval only applies to {selected}",
   "authority.scope.environment.description":
     "The workflow is started automatically in {runsIn}. It stays unapproved there.",
-  "authority.scope.version.title": "You are approving a draft",
+  "authority.scope.version.title": "You are approving a new version",
   "authority.scope.version.description":
     "{active} is running. Approving applies the draft in its place.",
   "authority.scope.version.first": "No version is running yet. Approving applies this one.",
@@ -112,7 +112,7 @@ export const authorityEn = {
   "authority.suggestion.hookMinimum.other":
     "Suggested minimum for a webhook: only {count} calls arrived in the last {days} days.",
   "authority.adjustPrompt":
-    "Automatic runs of this workflow cannot be approved yet. Diagnose which steps block the approval and change exactly those steps so an approval can cover them; keep the schedule and destinations unless I ask otherwise. Check the change without live effects and save it as a draft. Do not activate or approve anything: a person approves in the dialog afterwards. If no permitted change exists, say plainly why and what works instead. If a business detail such as a sender or recipient is missing, ask one short question with clear options and a recommendation. Answer briefly, without code or tool names.",
+    "Why can’t automatic runs of this workflow be approved? Please change the blocking steps so an approval can cover them and save the change as a draft.",
   "authority.incompleteTitle": "Request details are incomplete",
   "authority.incompleteDescription":
     "Check again. If details are still missing, adjust the workflow before granting permission.",
@@ -123,7 +123,7 @@ export const authorityEn = {
   "authority.noneActive": "no version yet",
   "authority.carryOver.hint":
     "This version reaches nothing the current approval does not already cover. Applying it carries that approval over; nothing new needs approving.",
-  "authority.activatedOnly": "Draft applied. Runs are not approved yet.",
+  "authority.activatedOnly": "Version applied. Runs are not approved yet.",
   "authority.configuredConnector": "Configured connector",
   "authority.reviewExpired": "Review is no longer current",
   "authority.reviewExpiredHint": "Check again before granting permission.",
@@ -159,7 +159,10 @@ export const authorityEn = {
     "Production: works with your real data. Needed when a schedule or a call from outside starts it.",
   "authority.decision.none.title": "Not possible yet",
   "authority.decision.unnamedConnector": "A connector",
-  "authority.decision.block.connector_missing": "{connector} does not exist in {environment}.",
+  "authority.decision.block.connector_missing":
+    "{connector} is not set up in {environment} yet. Each environment has its own connectors.",
+  "authority.decision.remedy.setUpProd": "Set up in Production",
+  "authority.decision.remedy.setUpDev": "Set up in Test",
   "authority.decision.block.connector_without_sign_in":
     "{connector} has no sign-in in {environment}.",
   "authority.decision.block.connector_needs_sign_in_again":
@@ -550,7 +553,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.scope.environment.title": "Diese Freigabe gilt nur für {selected}",
   "authority.scope.environment.description":
     "Automatisch gestartet wird der Workflow in {runsIn}. Dort bleibt er ohne Freigabe.",
-  "authority.scope.version.title": "Du gibst einen Entwurf frei",
+  "authority.scope.version.title": "Du gibst eine neue Version frei",
   "authority.scope.version.description":
     "Es läuft {active}. Mit der Freigabe wird der Entwurf an seiner Stelle übernommen.",
   "authority.scope.version.first":
@@ -566,7 +569,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.suggestion.hookMinimum.other":
     "Vorschlag: Mindestwert für Webhooks – in den letzten {days} Tagen kamen nur {count} Aufrufe.",
   "authority.adjustPrompt":
-    "Automatische Runs dieses Ablaufs lassen sich noch nicht freigeben. Ermittle, welche Schritte die Freigabe blockieren, und baue genau diese Schritte so um, dass eine Freigabe sie abdecken kann; Zeitplan und Ziele bleiben, außer ich wünsche es anders. Prüfe die Änderung ohne Live-Wirkungen und speichere sie als Entwurf. Aktiviere nichts und gib nichts frei: Die Freigabe erteilt danach ein Mensch im Dialog. Ist kein zulässiger Umbau möglich, sage klar warum und was stattdessen geht. Fehlt eine fachliche Angabe wie Absender oder Empfänger, stelle eine kurze Frage mit klaren Auswahlmöglichkeiten und einer Empfehlung. Antworte knapp, ohne Code oder Tool-Namen.",
+    "Warum lassen sich automatische Runs dieses Workflows nicht freigeben? Bitte bau die blockierenden Schritte so um, dass eine Freigabe sie abdeckt, und speichere die Änderung als Entwurf.",
   "authority.incompleteTitle": "Anfragedetails fehlen",
   "authority.incompleteDescription":
     "Erneut prüfen. Fehlen weiterhin Details, den Workflow vor der Freigabe anpassen.",
@@ -577,7 +580,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.noneActive": "noch keine Version",
   "authority.carryOver.hint":
     "Diese Version erreicht nichts, was die bestehende Freigabe nicht schon abdeckt. Beim Übernehmen gilt die Freigabe weiter; neu freizugeben ist nichts.",
-  "authority.activatedOnly": "Entwurf übernommen. Runs sind noch nicht freigegeben.",
+  "authority.activatedOnly": "Version übernommen. Runs sind noch nicht freigegeben.",
   "authority.configuredConnector": "Konfigurierter Konnektor",
   "authority.reviewExpired": "Prüfung nicht mehr aktuell",
   "authority.reviewExpiredHint": "Vor der Freigabe erneut prüfen.",
@@ -613,7 +616,10 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Echtbetrieb: arbeitet mit deinen echten Daten. Nötig, wenn ein Zeitplan oder ein Aufruf von außen ihn startet.",
   "authority.decision.none.title": "Noch nicht möglich",
   "authority.decision.unnamedConnector": "Ein Konnektor",
-  "authority.decision.block.connector_missing": "{connector} gibt es im {environment} nicht.",
+  "authority.decision.block.connector_missing":
+    "{connector} ist im {environment} noch nicht eingerichtet. Jede Umgebung hat eigene Konnektoren.",
+  "authority.decision.remedy.setUpProd": "Im Echtbetrieb einrichten",
+  "authority.decision.remedy.setUpDev": "Im Test einrichten",
   "authority.decision.block.connector_without_sign_in":
     "{connector} hat im {environment} keine Anmeldung.",
   "authority.decision.block.connector_needs_sign_in_again":

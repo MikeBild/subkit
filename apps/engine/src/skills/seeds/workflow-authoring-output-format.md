@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-output-format
 scope: global
-title: Workflow Output Format Fidelity
+title: Workflow output format fidelity
 description: When the goal names an output format (markdown table, CSV, bulleted list, HTML, Slack message), render that format as the final output string instead of returning the rows behind it.
 activates_when: [{"kind":"intent_keyword","word":"markdown"},{"kind":"intent_keyword","word":"csv"},{"kind":"intent_keyword","word":"tabelle"},{"kind":"intent_keyword","word":"as a table"},{"kind":"intent_keyword","word":"bulleted"},{"kind":"intent_keyword","word":"bullet list"},{"kind":"intent_keyword","word":"aufzählung"},{"kind":"intent_keyword","word":"html"},{"kind":"intent_keyword","word":"slack message"},{"kind":"intent_keyword","word":"slack-nachricht"},{"kind":"intent_keyword","word":"output format"},{"kind":"intent_keyword","word":"ausgabeformat"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 1
 ---
 
-# Workflow Output Format Fidelity
+# Workflow output format fidelity
 
 ## Output format fidelity — emit the format the goal names, as a string
 

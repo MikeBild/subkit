@@ -1,6 +1,6 @@
 import { IconButton } from "@ui/molecules/icon-button";
 import { FileText, Paperclip, SendHorizontal } from "lucide-react";
-import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { ConversationReference } from "@/api/client";
 import { chatSeedFromUrl } from "@/app/links";
 import { useSession } from "@/app/session";
@@ -58,6 +58,8 @@ export function ChatComposer({
   onOpenTray = () => {},
   onRemoveTray = () => {},
   autoSend = false,
+  tools,
+  queueing = false,
 }: {
   disabled: boolean;
   status: React.ComponentProps<typeof PromptInputSubmit>["status"];
@@ -75,6 +77,8 @@ export function ChatComposer({
   onOpenTray?: (chip: TrayChip) => void;
   onRemoveTray?: (id: string) => void;
   autoSend?: boolean;
+  tools?: ReactNode;
+  queueing?: boolean;
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -140,11 +144,12 @@ export function ChatComposer({
   const autoSent = useRef(false);
   const autoText = controller.textInput.value;
   useEffect(() => {
-    if (!autoSend || autoSent.current || seedPending || disabled || !autoText.trim()) return;
+    if (!autoSend || autoSent.current || seedPending || disabled || queueing || !autoText.trim())
+      return;
     autoSent.current = true;
     dropSendFlag();
     submitRef.current(autoText).catch(() => undefined);
-  }, [autoSend, seedPending, disabled, autoText]);
+  }, [autoSend, seedPending, disabled, queueing, autoText]);
   const [query, setQuery] = useState<string | null>(null);
   const { candidates, isLoading } = useMentionCandidates(query, session.permissions);
   const mentions = useMentionInput({
@@ -287,17 +292,20 @@ export function ChatComposer({
                 }}
                 data-testid="chat-attach-input"
               />
-              <PromptInputSubmit
-                variant="outline"
-                status={status}
-                onStop={onStop}
-                disabled={streaming ? false : disabled || seedPending}
-                aria-label={t(streaming ? "chat.stop" : "chat.submit")}
-                tooltip={t(streaming ? "chat.stop" : "chat.submit")}
-                data-testid="chat-composer-submit"
-              >
-                {streaming ? undefined : <SendHorizontal className="size-4" />}
-              </PromptInputSubmit>
+              <span className="flex min-w-0 items-center justify-end gap-2">
+                {tools}
+                <PromptInputSubmit
+                  variant="outline"
+                  status={status}
+                  onStop={onStop}
+                  disabled={streaming ? false : disabled || seedPending}
+                  aria-label={t(streaming ? "chat.stop" : "chat.submit")}
+                  tooltip={t(streaming ? "chat.stop" : "chat.submit")}
+                  data-testid="chat-composer-submit"
+                >
+                  {streaming ? undefined : <SendHorizontal className="size-4" />}
+                </PromptInputSubmit>
+              </span>
             </PromptInputFooter>
           </PromptInput>
           {answerRejected ? (
