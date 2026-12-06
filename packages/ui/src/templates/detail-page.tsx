@@ -36,7 +36,12 @@ export function DetailPage({
       <header className="flex flex-wrap items-center gap-3">
         {lead}
         <div className="flex min-w-0 flex-col">
-          <h1 className="truncate text-2xl font-semibold leading-8 tracking-tight">{title}</h1>
+          <h1
+            className="line-clamp-2 break-words text-2xl font-semibold leading-8 tracking-tight"
+            title={title}
+          >
+            {title}
+          </h1>
           {meta ? <div className="text-xs text-muted-foreground">{meta}</div> : null}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>

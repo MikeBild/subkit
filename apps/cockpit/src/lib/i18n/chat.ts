@@ -25,7 +25,6 @@ export const chatEn = {
     "Prepare one run of this workflow. Use its saved workflow tool to show the exact result, recipients and effects for my approval in this chat. Do not send anything before that approval. Explain the result briefly without API commands or tool names.",
   "chat.activation.saved":
     "Change applied and permission saved. Automatic runs have been checked again.",
-  "chat.activation.loading": "Loading draft…",
   "chat.activation.failed": "The draft could not be loaded.",
   "chat.activation.retry": "Try again",
   "chat.activation.version": "Draft: version {version}",
@@ -567,7 +566,6 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
     "Bereite einen einzelnen Run dieses Ablaufs vor. Nutze sein gespeichertes Workflow-Werkzeug, um mir das konkrete Ergebnis, die Empfänger und Wirkungen hier im Chat zur Freigabe zu zeigen. Vor dieser Freigabe nichts senden. Erkläre das Ergebnis kurz ohne API-Befehle oder Tool-Namen.",
   "chat.activation.saved":
     "Änderung übernommen und Freigabe gespeichert. Automatische Runs wurden erneut geprüft.",
-  "chat.activation.loading": "Entwurf wird geladen…",
   "chat.activation.failed": "Der Entwurf konnte nicht geladen werden.",
   "chat.activation.retry": "Erneut versuchen",
   "chat.activation.version": "Entwurf: Version {version}",

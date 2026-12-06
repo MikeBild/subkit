@@ -98,7 +98,7 @@ export const authorityEn = {
   "authority.scope.environment.title": "This approval only applies to {selected}",
   "authority.scope.environment.description":
     "The workflow is started automatically in {runsIn}. It stays unapproved there.",
-  "authority.scope.version.title": "You are approving a draft",
+  "authority.scope.version.title": "You are approving a new version",
   "authority.scope.version.description":
     "{active} is running. Approving applies the draft in its place.",
   "authority.scope.version.first": "No version is running yet. Approving applies this one.",
@@ -123,7 +123,7 @@ export const authorityEn = {
   "authority.noneActive": "no version yet",
   "authority.carryOver.hint":
     "This version reaches nothing the current approval does not already cover. Applying it carries that approval over; nothing new needs approving.",
-  "authority.activatedOnly": "Draft applied. Runs are not approved yet.",
+  "authority.activatedOnly": "Version applied. Runs are not approved yet.",
   "authority.configuredConnector": "Configured connector",
   "authority.reviewExpired": "Review is no longer current",
   "authority.reviewExpiredHint": "Check again before granting permission.",
@@ -550,7 +550,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.scope.environment.title": "Diese Freigabe gilt nur für {selected}",
   "authority.scope.environment.description":
     "Automatisch gestartet wird der Workflow in {runsIn}. Dort bleibt er ohne Freigabe.",
-  "authority.scope.version.title": "Du gibst einen Entwurf frei",
+  "authority.scope.version.title": "Du gibst eine neue Version frei",
   "authority.scope.version.description":
     "Es läuft {active}. Mit der Freigabe wird der Entwurf an seiner Stelle übernommen.",
   "authority.scope.version.first":
@@ -577,7 +577,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.noneActive": "noch keine Version",
   "authority.carryOver.hint":
     "Diese Version erreicht nichts, was die bestehende Freigabe nicht schon abdeckt. Beim Übernehmen gilt die Freigabe weiter; neu freizugeben ist nichts.",
-  "authority.activatedOnly": "Entwurf übernommen. Runs sind noch nicht freigegeben.",
+  "authority.activatedOnly": "Version übernommen. Runs sind noch nicht freigegeben.",
   "authority.configuredConnector": "Konfigurierter Konnektor",
   "authority.reviewExpired": "Prüfung nicht mehr aktuell",
   "authority.reviewExpiredHint": "Vor der Freigabe erneut prüfen.",

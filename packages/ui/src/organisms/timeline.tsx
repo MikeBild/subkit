@@ -123,12 +123,17 @@ export function Timeline({
                     it.highlight && "border-accent ring-2 ring-accent/40",
                   )}
                 >
-                  <div className={cn("flex items-start gap-3", it.plain && "flex-row-reverse")}>
-                    <div className="min-w-0 flex-1">{it.content}</div>
+                  <div
+                    className={cn(
+                      "flex items-start gap-3",
+                      it.plain && "flex-col-reverse gap-1 sm:flex-row-reverse sm:gap-3",
+                    )}
+                  >
+                    <div className="w-full min-w-0 flex-1">{it.content}</div>
                     <time
                       className={cn(
                         "shrink-0 font-mono text-xs text-muted-foreground",
-                        it.plain && "w-11 pt-3 text-right",
+                        it.plain && "sm:w-11 sm:pt-3 sm:text-right",
                       )}
                       dateTime={it.at}
                     >

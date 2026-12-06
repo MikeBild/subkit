@@ -6,7 +6,6 @@ export const appsEn = {
     "Choose what goes into the package. You download it in the next step.",
   "packages.export.categories": "Categories",
   "packages.export.categorySearch": "Search categories",
-  "packages.export.categoriesLoading": "Loading categories …",
   "packages.export.categoriesNone": "No categories for the selected contents.",
   "packages.export.categoriesAll":
     "No category selected: everything is exported, including entries without a category.",
@@ -144,7 +143,6 @@ export const appsDe: Record<keyof typeof appsEn, string> = {
     "Wähle, was ins Paket kommt. Im nächsten Schritt lädst du es herunter.",
   "packages.export.categories": "Kategorien",
   "packages.export.categorySearch": "Kategorien durchsuchen",
-  "packages.export.categoriesLoading": "Kategorien werden geladen …",
   "packages.export.categoriesNone": "Keine Kategorien für die gewählten Inhalte.",
   "packages.export.categoriesAll":
     "Keine Kategorie gewählt: Alles kommt mit, auch Einträge ohne Kategorie.",

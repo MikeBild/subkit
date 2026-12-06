@@ -59,10 +59,14 @@ export function agentTrigger(
 
 export function agentUses(
   task: Pick<TaskView, "bindings">,
-  names: { workflows: ReadonlyMap<string, string>; web: string },
+  names: {
+    workflows: ReadonlyMap<string, string>;
+    web: string;
+    skills?: ReadonlyMap<string, string> | undefined;
+  },
 ): string[] {
   const workflows = task.bindings.workflow_ids.map((id) => names.workflows.get(id) ?? id);
-  const skills = task.bindings.skill_slugs;
+  const skills = task.bindings.skill_slugs.map((slug) => names.skills?.get(slug) ?? slug);
   return [...workflows, ...skills, ...(task.bindings.web_search ? [names.web] : [])];
 }
 

@@ -96,7 +96,7 @@ Schließt du das Fenster, läuft SubKit Desktop weiter. Das Symbol in der Menül
 | **Eingang (3)** | Öffnet deinen Eingang. Die Zahl zählt, was dich braucht; ist nichts offen, steht dort **Eingang**. |
 | **Schnellnotiz …** | Öffnet eine Notiz für deinen Eingang (⌥ Leertaste). |
 | **Problem melden …** | Öffnet eine Support-Anfrage im Chat. |
-| **Benachrichtigungen 1 Stunde pausieren** | Hält Benachrichtigungen eine Stunde zurück. Darunter steht, bis wann, zum Beispiel „Pausiert bis 15:05 Uhr“. **Benachrichtigungen fortsetzen** beendet die Pause. |
+| **1 Stunde pausieren** | Hält Benachrichtigungen eine Stunde zurück. Darunter steht, bis wann, zum Beispiel „Pausiert bis 15:05 Uhr“. **Benachrichtigungen fortsetzen** beendet die Pause. |
 | **Einstellungen …** | Öffnet die Einstellungen der App. |
 | **SubKit beenden** | Beendet die App. Danach kommen keine Benachrichtigungen mehr. |
 

@@ -1,8 +1,9 @@
+import { SettingsRowsSkeleton } from "@ui/atoms/skeleton";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { SettingsRow } from "@ui/molecules/settings-row";
 import { Bot } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Switch } from "@/components/cockpit/patterns";
+import { Loadable, Switch } from "@/components/cockpit/patterns";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
 import { RowLabel } from "./ui/settings-guided";
@@ -20,12 +21,14 @@ export function McpChangeApprovals({ tenant }: { tenant: string }) {
       anchor.current?.scrollIntoView({ block: "center" });
   }, [ready]);
   if (!control.view)
-    return (
+    return control.loadFailed ? (
       <p role="status" className="mt-6 text-sm text-muted-foreground">
-        {control.loadFailed
-          ? t("workspace.mcpChanges.loadFailed")
-          : t("workspace.approvals.loading")}
+        {t("workspace.mcpChanges.loadFailed")}
       </p>
+    ) : (
+      <Loadable loading className="mt-6" skeleton={<SettingsRowsSkeleton rows={2} />}>
+        {null}
+      </Loadable>
     );
   return (
     <div ref={anchor}>

@@ -11,7 +11,7 @@ export interface Fact {
   testId?: string;
 }
 
-const GRID = "grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-6 gap-y-2 text-sm";
+const GRID = "grid grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm";
 const LINE = "flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm [&>div>dt]:min-w-[7.5rem]";
 const BOX = "@container/facts overflow-hidden rounded-lg border text-sm";
 const ROW =

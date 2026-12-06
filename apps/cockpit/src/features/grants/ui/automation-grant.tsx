@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@ui/atoms/button";
+import { DetailsPanelSkeleton } from "@ui/atoms/skeleton";
 import { Play } from "lucide-react";
 import { apiCall } from "@/api/call";
 import { useSession } from "@/app/session";
 import type { ToolPart } from "@/components/ai-elements/tool";
+import { Loadable } from "@/components/cockpit/patterns";
 import { chatAutomationTool } from "@/features/chat";
 import { useAuthorityCarryOver } from "@/features/grants/api/automation-queries";
 import {
@@ -52,7 +54,6 @@ export function AutomationToolCard({
   onAdjust?: (workflowId: string) => void;
   onPrepareSingleRun?: (workflowId: string) => void;
 }) {
-  const { t } = useI18n();
   const automation = chatAutomationTool(tool);
   const workflowId = automation?.workflowId ?? "";
   const workflow = useAutomationWorkflow(workflowId);
@@ -71,7 +72,9 @@ export function AutomationToolCard({
           onPrepareSingleRun={onPrepareSingleRun ? () => onPrepareSingleRun(workflowId) : undefined}
         />
       ) : workflow.isPending ? (
-        <p role="status">{t("chat.activation.loading")}</p>
+        <Loadable loading skeleton={<DetailsPanelSkeleton rows={2} />}>
+          {null}
+        </Loadable>
       ) : (
         <CardUnread onRetry={() => void workflow.refetch()} />
       )}
@@ -114,7 +117,12 @@ function AutomationCardBody({
   const automation = useWorkflowAutomation(workflowId, workflow, session.permissions);
   if (automation.failed) return <CardUnread onRetry={automation.retry} />;
   const { state } = automation;
-  if (!state) return <p role="status">{t("chat.activation.loading")}</p>;
+  if (!state)
+    return (
+      <Loadable loading skeleton={<DetailsPanelSkeleton rows={2} />}>
+        {null}
+      </Loadable>
+    );
   const card = automationCard(state, workflow.webhooks_active);
   const notice =
     card.environments.length > 0
@@ -232,7 +240,12 @@ export function AutomationGrant({
       : undefined,
     conversationId,
   });
-  if (workflow.isPending) return <p role="status">{t("chat.activation.loading")}</p>;
+  if (workflow.isPending)
+    return (
+      <Loadable loading skeleton={<DetailsPanelSkeleton rows={2} />}>
+        {null}
+      </Loadable>
+    );
   if (workflow.error || !workflow.data || !versionId)
     return (
       <div role="status" className="flex flex-col gap-2">

@@ -96,7 +96,7 @@ When you close the window, SubKit Desktop keeps running. The icon in the menu ba
 | **Inbox (3)** | Opens your inbox. The number counts what needs you; with nothing open it reads **Inbox**. |
 | **Quick note …** | Opens a note for your inbox (⌥ Space). |
 | **Report a problem…** | Opens a support request in the chat. |
-| **Pause notifications for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |
+| **Pause for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |
 | **Settings…** | Opens the app’s settings. |
 | **Quit SubKit** | Quits the app. No notifications arrive after that. |
 

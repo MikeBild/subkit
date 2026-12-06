@@ -43,6 +43,7 @@ export {
 export { GroupingChoice, type GroupingOption } from "./grouping-choice";
 export { IconTile, type IconTileSize } from "./icon-tile";
 export { KpiTile } from "./kpi-tile";
+export { LeadText } from "./lead-text";
 export {
   type ListReturn,
   listReturnHref,
