@@ -41,14 +41,36 @@ env:
   REPORT_DIR: ${{ github.workspace }}/.journeys
 
 jobs:
-  prepare:
+  signed-desktop:
     if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.display_title, 'desktop-release v') &&
+      !endsWith(github.event.workflow_run.display_title, ' dry-run')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP_RELEASE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          set -euo pipefail
+          tag=${DESKTOP_RELEASE#desktop-release }
+          published=$(gh release view -R "$GITHUB_REPOSITORY" "$tag" --json assets \
+            -q '[.assets[].name] | contains(["latest-mac.yml", "subkit-desktop-mac-arm64.dmg"])' 2>/dev/null || echo false)
+          [[ "$published" == true ]] || echo "::notice title=desktop-not-published::$tag carries no signed Desktop build; no Desktop journeys start"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    needs: signed-desktop
+    if: >-
+      !cancelled() && (
       (github.event_name == 'workflow_dispatch' && inputs.mode == 'run') ||
       (github.event_name == 'issues' && github.event.issue.state_reason == 'completed' &&
        contains(github.event.issue.labels.*.name, 'found-by-qa')) ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-       startsWith(github.event.workflow_run.display_title, 'desktop-release v') &&
-       !endsWith(github.event.workflow_run.display_title, ' dry-run'))
+      (github.event_name == 'workflow_run' && needs.signed-desktop.outputs.published == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:

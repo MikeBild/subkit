@@ -14,7 +14,7 @@ flowchart LR
   B -->|merge closes issue| W
 ```
 
-A release run tests Desktop only when the release already carries the signed Desktop build. Otherwise the completed desktop-release for that tag starts the Desktop journeys.
+A release run tests Desktop only when the release already carries the signed Desktop build. Otherwise a completed desktop-release for that tag starts the Desktop journeys, once the release carries `latest-mac.yml` and the dmg; a desktop-release that published nothing starts none.
 
 ## How SoFaKit checks a change
 
