@@ -6,10 +6,10 @@ import {
 import { chatIdentities, chatWorkspaces } from "../../db/schema/index.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
-import type { ChatAdapter } from "../adapter.ts";
 import { markChatEventSeen } from "../dedup.ts";
+import type { ChannelGateway as ChatAdapter } from "../gateway.ts";
 import { runChatTurnSync } from "../sync-turn.ts";
-import type { ApprovalCard, ChatDelivery, ChatEvent, VerifiedEvent } from "../types.ts";
+import type { ChatDelivery, ChatEvent } from "../types.ts";
 
 const nextHex = createDeterministicHexFactory(0x5f2c);
 const detBytes = (n: number): Buffer => Buffer.from(nextHex(n), "hex");
@@ -17,22 +17,11 @@ const detBytes = (n: number): Buffer => Buffer.from(nextHex(n), "hex");
 class FakeGoogleAdapter implements ChatAdapter {
   readonly platform = "google_chat" as const;
   sends: ChatDelivery[] = [];
-  approvals: ApprovalCard[] = [];
-  async verify(): Promise<VerifiedEvent | null> {
-    return null;
-  }
-  async receive(ev: VerifiedEvent): Promise<ChatEvent> {
-    return ev as unknown as ChatEvent;
-  }
   async send(d: ChatDelivery) {
     this.sends.push(d);
     return { platform_message_id: `msg-${this.sends.length}` };
   }
   async update(_d: ChatDelivery, _id: string) {}
-  async sendApproval(c: ApprovalCard) {
-    this.approvals.push(c);
-    return { platform_message_id: `ap-${this.approvals.length}` };
-  }
 }
 
 const WS = "spaces/AAAA-sync-turn";
@@ -111,7 +100,7 @@ describe("runChatTurnSync", () => {
     });
     expect(res).toEqual({ deliver: "acked" });
     expect(adapter.sends.length).toBe(0);
-    expect(adapter.approvals.length).toBe(0);
+    expect(adapter.sends.some((d) => d.card !== undefined)).toBe(false);
   });
 
   test("fast finish → sync with the reply text; dispatcher sent NOTHING (single owner)", async () => {

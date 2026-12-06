@@ -23,8 +23,6 @@ import {
   RecordSheet,
   RowsSkeleton,
   Section,
-  SideOverlayLayer,
-  SideStatus,
   StatusBadge,
   StatusRail,
   StatusStrip,
@@ -32,8 +30,6 @@ import {
   statusStateWord,
   statusTone,
   TechnicalDetails,
-  useSheetDocked,
-  useSideDetailsAvailable,
 } from "@/components/cockpit/patterns";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { MISSING } from "@/components/cockpit/table-columns";
@@ -98,6 +94,7 @@ import {
   uncertainStepKeys,
 } from "../model/uncertain-write";
 import { ExternalMcpTaskInput } from "./external-mcp-task-input";
+import { RunOutputView } from "./run-output-view";
 import { RunRecordsCard } from "./run-result-card";
 import { UncertainWrite } from "./uncertain-write";
 
@@ -183,19 +180,12 @@ export function RerunAction({ run, onStarted }: { run: Execution; onStarted(id: 
 
 const isLive = runIsLive;
 
-function Layer({ page, children }: { page: boolean; children: ReactNode }) {
-  return page ? children : <SideOverlayLayer>{children}</SideOverlayLayer>;
-}
-
 export function RunDetail({ run, page = false }: { run: Execution; page?: boolean }) {
   const { t, dateTime, locale } = useI18n();
   const router = useRouter();
   const session = useSession();
   const directory = useActorDirectory(true);
   const [openStep, setOpenStep] = useState<number | null>(null);
-  const docked = useSheetDocked();
-  const sideAvailable = useSideDetailsAvailable();
-  const sideStatus = sideAvailable && docked && !page;
   const detail = useQuery({
     queryKey: ["run", run.id],
     queryFn: () => apiCall("get", "/v1/executions/{id}", { path: { id: run.id } }),
@@ -384,27 +374,6 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
       .join(" · ") || undefined;
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="run-detail-body">
-      {sideStatus ? (
-        <Layer page={page}>
-          <SideStatus
-            testId="side-run-status"
-            tone={held ? "warn" : STATUS_TONE[rail.state]}
-            rail
-            line={
-              <StatusRail
-                state={held ? "service" : rail.state}
-                steps={rail.steps}
-                label={railLine}
-                size="sm"
-                live={false}
-                {...(railTitle ? { title: railTitle } : {})}
-                testId="side-run-rail"
-              />
-            }
-            more={sentence?.plain ?? railTitle}
-          />
-        </Layer>
-      ) : null}
       {(failed || held) && sentence ? (
         <ErrorNotice
           testId="run-detail-cause"
@@ -476,7 +445,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           executionId={current.id}
           canAnswer={session.permissions.includes("execution:abort")}
         />
-      ) : sideStatus ? null : isLive(current.status) ? (
+      ) : isLive(current.status) ? (
         <StatusStrip
           tone={STATUS_TONE[rail.state]}
           rail
@@ -580,6 +549,13 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
             }
             testId="run-detail-result"
           />
+          {payload ? (
+            <RunOutputView
+              value={payload.text}
+              label={payloadLabel}
+              testId="run-detail-output-view"
+            />
+          ) : null}
           <Section label={t("runs.detail.steps")} testId="run-detail-steps">
             <RunStepChain
               steps={stepItems}
@@ -927,6 +903,11 @@ function RunStepSheet({
       <Section label={t("connectorDetail.connection.speaksAs")} testId="run-step-identities">
         <RunStepIdentityFacts snapshots={snapshots} connectorNames={names.connector} />
       </Section>
+      <RunOutputView
+        value={step.output_preview ?? step.result_preview}
+        label={t("runs.step.output")}
+        testId="run-step-output-view"
+      />
       {evidence.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="run-step-nothing">
           {t("runs.step.nothingRecorded")}

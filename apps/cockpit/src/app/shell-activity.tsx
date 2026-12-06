@@ -84,7 +84,7 @@ export function ShellActivityList({ view }: { view: ShellActivityView }) {
         <p className="text-xs text-muted-foreground">
           {t("shellActivity.attentionOnly")}{" "}
           <a
-            href={absolute("/")}
+            href={absolute("/intake")}
             className="underline underline-offset-4"
             data-testid="shell-activity-overview"
           >

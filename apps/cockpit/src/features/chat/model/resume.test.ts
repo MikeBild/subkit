@@ -83,7 +83,7 @@ describe("cockpit chat resume", () => {
       day,
     );
     expect(line).not.toContain("none");
-    expect(line).toContain("Connector");
+    expect(line).toContain("Konnektor");
   });
 
   test("carries the environment into the sentence when there is one", () => {

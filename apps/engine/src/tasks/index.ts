@@ -89,6 +89,15 @@ export {
   type TaskGrantHumanContext,
 } from "./grants.ts";
 export { taskRunConversationPrepared } from "./persistence/run-start-rows.ts";
+export {
+  listTaskCollection,
+  TASK_COLLECTION_STATES,
+  TASK_STATE_DESCRIPTION,
+  type TaskCollectionPage,
+  type TaskCollectionParams,
+  type TaskCollectionState,
+  type TaskFacets,
+} from "./persistence/task-collection.ts";
 export { recordTaskAdmissionChange } from "./service/admission.ts";
 export type {
   ContinueTaskRunParams,

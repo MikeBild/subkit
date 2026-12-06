@@ -137,8 +137,7 @@ export function StatusRail({
       )}
     >
       {view.steps.length > 0 ? (
-        <span
-          role="list"
+        <ol
           aria-label={railLabel}
           className="flex shrink-0 items-center"
           data-slot="status-rail-steps"
@@ -147,8 +146,7 @@ export function StatusRail({
             const current =
               step.state === "active" || step.state === "waiting" || step.state === "failed";
             return (
-              <span
-                role="listitem"
+              <li
                 key={`${view.offset + index}`}
                 aria-current={current ? "step" : undefined}
                 data-state={step.state}
@@ -166,10 +164,10 @@ export function StatusRail({
                 ) : null}
                 <Marker state={step.state} size={size} motion={motion} />
                 <span className="sr-only">{`${step.label}: ${stepWords[step.state]}`}</span>
-              </span>
+              </li>
             );
           })}
-        </span>
+        </ol>
       ) : (
         <Icon
           aria-hidden="true"

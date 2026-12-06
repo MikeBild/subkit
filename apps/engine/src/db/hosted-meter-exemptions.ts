@@ -44,6 +44,10 @@ const hostedTrialTurnReservation =
   "Per-turn cost ledger with an idempotency key and expiring reservation lease. Settlement and refunds must remain writable. Conversation messages account for user content.";
 
 export const HOSTED_METER_EXEMPTIONS: Readonly<Record<string, string>> = {
+  chat_sdk_state:
+    "Channel transport state of the Chat SDK (dedupe markers, locks, modal context, thread subscriptions), bounded per row by a byte check constraint and pruned on expiry: must stay writable so a tenant at its limit still gets duplicate webhooks dropped and open cards answered; message content is metered in conversation_messages.",
+  chat_card_messages:
+    "Delivery bookkeeping that ties a chat card to the channel message that shows it (ids and a short ref, each bounded by a check constraint): must stay writable so a card answered at the limit still turns resolved in every channel; the card is metered in chat_cards.",
   skill_revision_bases:
     "One version pointer per draft. The draft and its supporting resources are metered as skill content.",
   external_mcp_skill_imports:

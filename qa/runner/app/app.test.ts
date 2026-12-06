@@ -176,6 +176,21 @@ describe("runSuites", () => {
     expect(sk.calls).toEqual(["open", "receipt regression 3", "handoff 100"]);
   });
 
+  test("a selection across suites judges each suite only by its own journeys", async () => {
+    const seen: (readonly string[] | undefined)[] = [];
+    const reports = await runSuites(request({ only: ["create-key", "other-suite-journey"] }), {
+      github: null,
+      sofakit: null,
+      log: () => {},
+      execute: (_name, _suite, context) => {
+        seen.push(context.only);
+        return failingExecution([]);
+      },
+    });
+    expect(seen).toEqual([["create-key"]]);
+    expect(reports[0]?.cases.map((row) => row.id)).toEqual(["create-key"]);
+  });
+
   test("the same failure on the next night only comments and is not handed over again", async () => {
     const first = fakeGithub();
     const ports = {

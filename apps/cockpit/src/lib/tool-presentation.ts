@@ -405,6 +405,7 @@ const ACTION_TOOLS: Record<string, TranslationKey> = {
   revoke_portal_token: "tool.name.revokePortalToken",
   diagnose_latest_execution: "tool.name.diagnoseLatestExecution",
   cannot_help: "tool.name.cannotHelp",
+  report_problem: "tool.name.reportProblem",
   ask_user_text: "tool.name.askUser",
   ask_user_choice: "tool.name.askUser",
   ask_user_multi: "tool.name.askUser",

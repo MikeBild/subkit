@@ -93,7 +93,7 @@ export const authorityProposalsDe: Record<keyof typeof authorityProposalsEn, str
     "Auch mit einer vorgeschlagenen Grenze würde dieser Schritt abgelehnt, passe ihn deshalb im Chat an.",
   "authorityProposals.technical.sample": "Ziel: {sample}",
   "authorityProposals.reason.sensitive_value":
-    "Dieser Schritt schreibt ein Geheimnis in seine Adresse, verlege es im Chat in die Anmeldung des Connectors.",
+    "Dieser Schritt schreibt ein Geheimnis in seine Adresse, verlege es im Chat in die Anmeldung des Konnektors.",
   "authorityProposals.host": "Adresse: {host}",
   "authorityProposals.rewrite":
     "SubKit verschiebt außerdem die festen Angaben hinter dem Fragezeichen aus der Adresse in eigene Felder, was an der Anfrage nichts ändert.",

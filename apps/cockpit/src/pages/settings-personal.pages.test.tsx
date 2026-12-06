@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { SETTING_AREA_IDS } from "@/features/settings/model/settings-areas";
 import { render } from "@/features/settings/model/settings-fixtures";
-import { SettingsAreaFrame } from "@/features/settings/ui/settings-frame";
+import { visibleSettingsNav } from "@/features/settings/model/settings-nav";
 import { ProfileQuestions } from "@/features/settings/ui/settings-profile";
+import { SettingsNavFrame } from "@/features/settings/ui/settings-shell";
 import { WorkspaceQuestions } from "@/features/settings/ui/settings-workspace";
 
 import { settingsPersonalDe } from "@/lib/i18n/settings-personal";
@@ -37,28 +39,38 @@ function profile(overrides: Partial<Parameters<typeof ProfileQuestions>[0]> = {}
 describe("the fixed area list for a hosted owner", () => {
   const frame = (drafted: string[] = [], attention: string[] = []) =>
     render(
-      <SettingsAreaFrame
-        area="profile"
-        areas={["profile", "setup", "notifications", "rules", "workspace", "help"]}
-        expert={false}
-        drafted={new Set(drafted as never[])}
-        attention={new Set(attention as never[])}
+      <SettingsNavFrame
+        active="profile"
+        groups={visibleSettingsNav({
+          permissions: ["notification:read", "connector:read", "knowledge:read"],
+          origin: "self_service",
+          isOwner: true,
+        })}
+        drafted={new Set(SETTING_AREA_IDS.filter((id) => drafted.includes(id)))}
+        attention={new Set(SETTING_AREA_IDS.filter((id) => attention.includes(id)))}
         onNavigate={() => {}}
       >
         <span data-x="body" />
-      </SettingsAreaFrame>,
+      </SettingsNavFrame>,
     );
 
   test("lists every area it may open in the click-dummy's order and opens general", () => {
     const html = frame();
     expect(html).toContain('aria-current="page"');
     expect(html).toMatch(/aria-current="page"[^>]*data-testid="settings-area-nav-profile"/);
-    expect(html).toContain(">Allgemein<");
+    expect(html).toContain(">Profil &amp; Darstellung<");
+    expect(html).toContain(">Verbindungen<");
+    expect(html.indexOf("settings-area-nav-ai")).toBeLessThan(
+      html.indexOf("settings-area-nav-connectors"),
+    );
     expect(html.indexOf("settings-area-nav-profile")).toBeLessThan(
       html.indexOf("settings-area-nav-help"),
     );
+    expect(html).toContain('href="/cockpit/connectors"');
+    expect(html).toContain('href="/cockpit/knowledge"');
+    expect(html).not.toContain("settings-area-nav-files");
     expect(html).toContain('href="/cockpit/settings?area=workspace"');
-    for (const area of ["ai", "access", "connections", "operations"])
+    for (const area of ["access", "channels", "operations", "privacy"])
       expect(html).not.toContain(`settings-area-nav-${area}"`);
   });
 

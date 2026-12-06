@@ -33,8 +33,21 @@ export * from "./jsonata-engine.ts";
 export * from "./list.ts";
 export { buildLoopChildScope, resolveForEachCollection } from "./loop-scope.ts";
 export * from "./outcome.ts";
+export {
+  buildOutputPayload,
+  findOutputFile,
+  type OutputFile,
+  type OutputFileRef,
+  type OutputPayload,
+  type OutputSheet,
+  outputDownloadPath,
+} from "./output-payload.ts";
 export { finishWaitingMcpSteps, settleExternalMcpStep } from "./persistence/external-mcp-step.ts";
 export * from "./persistence/external-mcp-task-input.ts";
+export {
+  executionOutputPayload,
+  findExecutionOutputFile,
+} from "./persistence/output-files.ts";
 export {
   type ProductContext,
   type ProductHealth,
@@ -69,6 +82,8 @@ export {
 } from "./transactional-mail.ts";
 export * from "./types.ts";
 export {
+  completedRun,
+  createRunWorkflow,
   isBearerProductPrincipal,
   principalExecutionEnvironment,
   type RunRefusal,

@@ -682,10 +682,14 @@ async function buildSnapshot(db: Db, tenantId: string): Promise<OperationalOverv
 
 const NOT_OK_CONNECTORS_PATH = "/cockpit/connectors?health=not_ok";
 
-const ATTENTION_PATH = "/cockpit";
+const ATTENTION_PATH = "/cockpit/intake";
+
+export function cockpitReviewPath(id: string): string {
+  return `${ATTENTION_PATH}?review=${id}`;
+}
 
 function workflowReviewPath(workflowId: string): string {
-  return `/cockpit?review=workflow:${workflowId}`;
+  return cockpitReviewPath(`workflow:${workflowId}`);
 }
 
 const DECIDED_REPAIRS_PATH =

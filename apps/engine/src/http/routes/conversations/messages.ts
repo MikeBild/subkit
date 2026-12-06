@@ -194,6 +194,7 @@ export function registerMessagesRoutes(app: OpenAPIHono<AppEnv>): void {
                   details: {
                     conversation_status: "awaiting_input",
                     pending_elicitation: error.pending_elicitation,
+                    ...(error.typed_answer ? { typed_answer: error.typed_answer } : {}),
                   },
                 }),
               );
@@ -225,6 +226,7 @@ export function registerMessagesRoutes(app: OpenAPIHono<AppEnv>): void {
             details: {
               conversation_status: "awaiting_input",
               pending_elicitation: error.pending_elicitation,
+              ...(error.typed_answer ? { typed_answer: error.typed_answer } : {}),
             },
           });
         }

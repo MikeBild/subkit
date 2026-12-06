@@ -69,20 +69,20 @@ export {
 } from "./connector-view-model";
 export {
   attentionFromSearch,
-  type CardFilter,
   CONNECTOR_KINDS,
   type ConnectorAttention,
   type ConnectorCard,
+  type ConnectorCollectionLabels,
   type ConnectorKind,
   connectorCard,
+  connectorCollectionConfig,
   connectorHealth,
   connectorKind,
+  connectorSearchText,
+  connectorUsageBars,
   type Env,
-  filterCards,
-  groupCards,
   HEALTH_TONE,
   type Health,
-  isAttention,
   SIGNIN_EVENT,
   type SignInMethod,
   type SigninFinished,
@@ -93,6 +93,7 @@ export {
   type TestOutcome,
   testOutcome,
   usageBySlug,
+  usageWindowStart,
 } from "./connectors-model";
 export {
   afterCreateTab,

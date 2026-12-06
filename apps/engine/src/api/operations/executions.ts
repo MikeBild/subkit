@@ -6,8 +6,10 @@ import { KEYSET_CURSOR_PATTERN } from "../../db/keyset-cursor.ts";
 import { cancelExecutionRequest, resolveUncertainWrite } from "../../execution/control-service.ts";
 import { EXECUTION_STATUSES } from "../../execution/core/status.ts";
 import { describeExecutionEvidence } from "../../execution/evidence.ts";
+import type { OutputPayload } from "../../execution/index.ts";
 import {
   claimExternalMcpInput,
+  executionOutputPayload,
   listExternalMcpInputTasks,
   restoreExternalMcpInput,
   updateExternalMcpInputTask,
@@ -334,10 +336,14 @@ export const getExecutionOperation = defineOperation<ExecutionGetInput, Executio
   },
 });
 
-export const listExecutionStepsOperation = defineOperation<
-  { readonly id: string },
-  NonNullable<Awaited<ReturnType<typeof listVisibleExecutionSteps>>>
->({
+type VisibleStepRow = NonNullable<Awaited<ReturnType<typeof listVisibleExecutionSteps>>>[number];
+
+interface VisibleStep {
+  readonly row: VisibleStepRow;
+  readonly result: OutputPayload | null;
+}
+
+export const listExecutionStepsOperation = defineOperation<{ readonly id: string }, VisibleStep[]>({
   id: "executions.steps",
   summary: "List steps for an execution",
   permission: "execution:read",
@@ -346,8 +352,18 @@ export const listExecutionStepsOperation = defineOperation<
   async handler(scope, { id }) {
     const principal = scope.principal;
     if (!principal) return reject.unauthorized();
-    return (
-      (await listVisibleExecutionSteps(scope.db, principal, id)) ?? reject.notFound("execution")
+    const rows = await listVisibleExecutionSteps(scope.db, principal, id);
+    if (!rows) return reject.notFound("execution");
+    return Promise.all(
+      rows.map(async (row) => ({
+        row,
+        result: await executionOutputPayload(
+          scope.db,
+          scope.tenant_id,
+          id,
+          row.output_preview ?? null,
+        ),
+      })),
     );
   },
   http: {
@@ -358,7 +374,9 @@ export const listExecutionStepsOperation = defineOperation<
     response: StepListResponse,
     errors: { 404: "Not found" },
     toInput: ({ param }) => ({ id: (param as { id: string }).id }),
-    toBody: (rows) => ({ items: rows.map(serializeStep) }),
+    toBody: (steps) => ({
+      items: steps.map(({ row, result }) => ({ ...serializeStep(row), result })),
+    }),
   },
 });
 

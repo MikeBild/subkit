@@ -11,7 +11,7 @@ import {
 } from "@ui/molecules/select";
 import { FilterSheet } from "@ui/organisms/filter-sheet";
 import { SlidersHorizontal } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 
 export interface FilterSelect {
   value: string;
@@ -27,6 +27,11 @@ export function activeFilterCount(selects: readonly FilterSelect[]): number {
     (select) => select.defaultValue !== undefined && select.value !== select.defaultValue,
   ).length;
 }
+
+const filterKey = (select: FilterSelect) => select.testId ?? select.label;
+
+const draftOf = (selects: readonly FilterSelect[]): Record<string, string> =>
+  Object.fromEntries(selects.map((select) => [filterKey(select), select.value]));
 
 export const MAX_FILTER_SELECTS = 4;
 export const FilterBarLayoutContext = createContext<{
@@ -84,28 +89,29 @@ export function FilterBar({
   const display = presentation ?? layout.presentation ?? "toolbar";
   const compact = mobileOnly ?? layout.mobileOnly ?? false;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Record<string, string>>({});
   const filters = selects;
   const active = activeFilterCount(selects);
-  const keyOf = (select: FilterSelect) => select.testId ?? select.label;
-  const committed = filters.map((select) => `${keyOf(select)}=${select.value}`).join("\u0000");
-  useEffect(() => {
-    setDraft(Object.fromEntries(filters.map((select) => [keyOf(select), select.value])));
-  }, [committed]);
+  const committed = filters.map((select) => `${filterKey(select)}=${select.value}`).join("\u0000");
+  const [draft, setDraft] = useState<Record<string, string>>(() => draftOf(filters));
+  const [seen, setSeen] = useState(committed);
+  if (seen !== committed) {
+    setSeen(committed);
+    setDraft(draftOf(filters));
+  }
   const openFilters = () => {
-    setDraft(Object.fromEntries(filters.map((select) => [keyOf(select), select.value])));
+    setDraft(draftOf(filters));
     setOpen(true);
   };
   const applyFilters = () => {
     const changes: Record<string, string> = {};
     for (const select of filters) {
-      const next = draft[keyOf(select)];
-      if (next !== undefined && next !== select.value) changes[keyOf(select)] = next;
+      const next = draft[filterKey(select)];
+      if (next !== undefined && next !== select.value) changes[filterKey(select)] = next;
     }
     if (onApply && Object.keys(changes).length > 0) onApply(changes);
     else if (!onApply)
       for (const select of filters) {
-        const next = changes[keyOf(select)];
+        const next = changes[filterKey(select)];
         if (next !== undefined) select.onChange(next);
       }
     setOpen(false);
@@ -127,11 +133,12 @@ export function FilterBar({
         {segmented ? <div className="min-w-0 overflow-x-auto">{segmented}</div> : null}
         {filters.map((select) => (
           <FilterField
-            key={keyOf(select)}
+            key={filterKey(select)}
             select={{
               ...select,
-              value: draft[keyOf(select)] ?? select.value,
-              onChange: (value) => setDraft((current) => ({ ...current, [keyOf(select)]: value })),
+              value: draft[filterKey(select)] ?? select.value,
+              onChange: (value) =>
+                setDraft((current) => ({ ...current, [filterKey(select)]: value })),
             }}
           />
         ))}
@@ -233,12 +240,12 @@ export function FilterBar({
           >
             {filters.map((select) => (
               <FilterField
-                key={keyOf(select)}
+                key={filterKey(select)}
                 select={{
                   ...select,
-                  value: draft[keyOf(select)] ?? select.value,
+                  value: draft[filterKey(select)] ?? select.value,
                   onChange: (value) =>
-                    setDraft((current) => ({ ...current, [keyOf(select)]: value })),
+                    setDraft((current) => ({ ...current, [filterKey(select)]: value })),
                 }}
               />
             ))}

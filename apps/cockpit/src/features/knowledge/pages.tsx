@@ -4,7 +4,7 @@ import { useSession } from "@/app/session";
 import { Screen } from "@/components/cockpit/patterns/screen";
 import { ForbiddenState } from "@/components/failure-state";
 import { FilePage as File, FilesPage as Files } from "./files";
-import { InboxEntryPage as Entry, InboxPage as Inbox } from "./inbox";
+import { InboxEntryPage as Entry } from "./inbox";
 import { type ListScreen, legacySearch } from "./list-model";
 import {
   SkillCandidatesPage as Candidates,
@@ -59,11 +59,6 @@ function Gated({
   );
 }
 
-export const InboxPage = () => (
-  <Gated testId="knowledge-inbox" screen="inbox" permission="intake:read">
-    <Inbox />
-  </Gated>
-);
 export function InboxEntryPage() {
   const id = useResourceId();
   return (

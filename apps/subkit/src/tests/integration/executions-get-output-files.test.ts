@@ -199,7 +199,7 @@ describe("executions get output files from workflow_run links", () => {
     };
 
     expect(await executionOutputFileLines(client, execution)).toEqual([
-      `${INPUT_FID} (report.pdf, 2.0 KB) — subkit files download ${INPUT_FID}`,
+      `${INPUT_FID} (report.pdf, 2 KB) — subkit files download ${INPUT_FID}`,
     ]);
   });
 
@@ -263,7 +263,7 @@ describe("executions get output files from workflow_run links", () => {
         result: [{ $file: GENERATED_FID }, { $file: INPUT_FID }],
       };
       expect(await executionOutputFileLines(client, execution)).toEqual([
-        `${GENERATED_FID}${metadataAvailable ? " (invoice.pdf, 2.0 KB)" : ""} — subkit files download ${GENERATED_FID}`,
+        `${GENERATED_FID}${metadataAvailable ? " (invoice.pdf, 2 KB)" : ""} — subkit files download ${GENERATED_FID}`,
       ]);
     });
   }

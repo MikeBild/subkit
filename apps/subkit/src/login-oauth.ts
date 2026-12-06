@@ -62,7 +62,7 @@ const FAILED_PATH = "/sign-in-failed";
 const RESULT_GRACE_MS = 5_000;
 
 const PAGE_STYLE =
-  ":root{color-scheme:light dark;--background:#fff;--foreground:#020817;--card:#fff;--muted-foreground:#64748b;--border:#e2e8f0;--primary:#0f172a;--primary-foreground:#f8fafc;--success:#059669;--destructive:#dc2626}" +
+  ":root{color-scheme:light dark;--background:#fff;--foreground:#020817;--card:#fff;--muted-foreground:#475569;--border:#e2e8f0;--primary:#0f172a;--primary-foreground:#f8fafc;--success:#059669;--destructive:#dc2626}" +
   "@media(prefers-color-scheme:dark){:root{--background:#020817;--foreground:#f8fafc;--card:#0b1220;--muted-foreground:#94a3b8;--border:#1e293b;--primary:#f8fafc;--primary-foreground:#0f172a}}" +
   "*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--background);color:var(--foreground);font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}" +
   "main{width:100%;max-width:26rem;padding:32px 24px;border:1px solid var(--border);border-radius:12px;background:var(--card);text-align:center}" +

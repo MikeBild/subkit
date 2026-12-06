@@ -3,7 +3,6 @@ export {
   FilePage,
   FilesPage,
   InboxEntryPage,
-  InboxPage,
   SkillCandidatesPage,
   SkillPage,
   SkillsPage,
@@ -14,9 +13,8 @@ export {
 export { allPages } from "./queries";
 export {
   ChatMenu,
+  ListPartialNotice,
   ListSummary,
   NoMatch,
-  Toolbar,
-  useListState,
   usePageMenu,
 } from "./shell";

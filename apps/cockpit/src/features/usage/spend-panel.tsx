@@ -2,11 +2,11 @@ import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel, Pill } from "@ui/atoms/pill";
 import { Skeleton } from "@ui/atoms/skeleton";
 import { ErrorNotice } from "@ui/molecules/error-notice";
+import { Meter } from "@ui/molecules/meter";
 import { Gauge } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SegmentedControl } from "@/components/cockpit/patterns";
 import { Button } from "@/components/cockpit/patterns/controls";
-import { Progress } from "@/components/cockpit/patterns/meter";
 import { SectionHeading } from "@/components/cockpit/patterns/section";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
@@ -72,14 +72,21 @@ export function SpendPanelView({
           <p className="font-mono text-2xl font-semibold" data-testid="us-spend-spent">
             {usd(panel.spent)}
           </p>
-          {panel.limit !== null && panel.pct !== null && (
-            <Progress value={Math.min(100, panel.pct)} aria-label={t("us.spend")} />
+          {panel.limit === null ? (
+            <p className="text-sm text-muted-foreground" data-testid="us-spend-limit">
+              {t("setup.budget.none")}
+            </p>
+          ) : (
+            <Meter
+              meter={{
+                label: t("us.spend"),
+                value: panel.spent,
+                max: panel.limit,
+                kind: "quota",
+                format: { style: "currency", currency: "USD" },
+              }}
+            />
           )}
-          <p className="text-sm text-muted-foreground" data-testid="us-spend-limit">
-            {panel.limit === null
-              ? t("setup.budget.none")
-              : t("us.spendOf", { limit: usd(panel.limit) })}
-          </p>
           {(panel.canRaise || panel.canContinue) && (
             <div className="flex flex-wrap gap-2">
               {panel.canContinue && (

@@ -7,7 +7,7 @@ Runs the suites in `qa/journeys/catalog.json` against one subject, judges every 
 | Core | `core/` | Pure functions: catalog, plan, outcome, issue text, redaction, growth |
 | Adapters | `adapters/` | Docker, files, `gh`, SoFaKit verification API, suite processes |
 | App | `app/` | One suite end to end, publishing, growth |
-| CLI | `cli.ts` | `subject`, `env`, `plan`, `run`, `summary`, `specs`, `grow`, `labels`, `retest-target` |
+| CLI | `cli.ts` | `subject`, `env`, `plan`, `run`, `summary`, `specs`, `features`, `grow`, `labels`, `retest-target` |
 
 ## Subjects
 
@@ -16,6 +16,14 @@ Runs the suites in `qa/journeys/catalog.json` against one subject, judges every 
 - `--target vX.Y.Z` resolves the signed GitHub release.
 
 `cli.ts env --subject <dir>` prints the environment every harness reads: `QA_SUBJECT`, `QA_RELEASE_PUBLIC_KEY` and a `PATH` whose `curl` shim serves the main build's release assets.
+
+## Tiers
+
+A journey may carry `"tier": "smoke" | "regression" | "full"` in the catalog. `run --tier <tier>` and `plan --tier <tier>` select the runnable journeys of that tier or a lower one: smoke ⊂ regression ⊂ full. A journey without a tier counts as `full`, so a run without `--tier` keeps its selection. With `--only`, the tier narrows the listed journeys or suites. A tier that selects no runnable journey exits with an error. Playwright and launcher suites run only the selected journeys; a receipt suite runs all of its cases.
+
+## Feature specs
+
+`features` checks `features/*/spec.md`, `features/INDEX.md`, every proof and the coverage of `packages/ui/contract/TARGET.md`; see [`features/README.md`](../../features/README.md).
 
 ## Journey contract
 
@@ -28,6 +36,8 @@ A suite is one command in the catalog. It must:
 5. Put screenshots, logs and traces into the evidence directory, named after the journey id.
 6. Tear everything down and write `teardown.json`.
 7. Exit `77` when the environment cannot run it.
+
+A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evidence directory as its argument and the selected journey ids in `QA_ONLY`, and its reporter writes `spec-results.json` through `core/playwright-receipt.ts`.
 
 ## Outcomes
 

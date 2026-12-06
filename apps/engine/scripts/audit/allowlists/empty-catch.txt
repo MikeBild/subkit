@@ -17,8 +17,7 @@ apps/engine/src/auth/providers/mcp-oauth.ts                            1
 apps/engine/src/auth/providers/oidc-session.ts                         2
 apps/engine/src/auth/providers/oidc.ts                                 1
 apps/engine/src/auth/providers/portal-token.ts                         2
-apps/engine/src/chat/dispatcher.ts                                     4
-apps/engine/src/chat/slack/decisions/handle.ts                         1
+apps/engine/src/chat/dispatcher.ts                                     2
 apps/engine/src/composition/scheduler.ts                               1
 apps/engine/src/connectors/discovery/html-scrape.ts                    1
 apps/engine/src/connectors/discovery/llms-txt.ts                       1
@@ -39,7 +38,6 @@ apps/engine/src/conversations/core/loop.ts                             1
 apps/engine/src/conversations/declined-intent.ts                       1
 apps/engine/src/conversations/direct-invoke.ts                         1
 apps/engine/src/conversations/event-sink.ts                            1
-apps/engine/src/conversations/live-test-continuation.ts                1
 apps/engine/src/conversations/loop/review.ts                           1
 apps/engine/src/conversations/loop/spend-notice.ts                     1
 apps/engine/src/conversations/loop/step-finish.ts                      1
@@ -98,7 +96,6 @@ apps/engine/src/http/cockpit.ts                                        2
 apps/engine/src/http/middleware/cockpit-installation-stream.ts         4
 apps/engine/src/http/middleware/require-permission.ts                  2
 apps/engine/src/http/routes/ai/extract.ts                              1
-apps/engine/src/http/routes/chat.ts                                    2
 apps/engine/src/http/routes/cockpit-events.ts                          1
 apps/engine/src/http/routes/connectors/mcp.ts                          1
 apps/engine/src/http/routes/connectors/oauth.ts                        1

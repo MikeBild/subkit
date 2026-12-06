@@ -109,3 +109,33 @@ export function parseXlsxTable(
     truncated,
   };
 }
+
+export interface XlsxWorkbookSheet {
+  name: string;
+  rows: Array<Record<string, unknown>>;
+  truncated: boolean;
+}
+
+export function parseXlsxSheets(
+  buffer: Buffer,
+  options: { max_rows: number; max_sheets: number },
+): XlsxWorkbookSheet[] {
+  const names = XLSX.read(buffer, { type: "buffer", bookSheets: true }).SheetNames;
+  const wanted = names.slice(0, options.max_sheets + 1);
+  const wb = XLSX.read(buffer, {
+    type: "buffer",
+    cellDates: true,
+    sheets: wanted,
+    sheetRows: options.max_rows + 1,
+  });
+  return wanted.map((name) => {
+    const sheet = wb.Sheets[name];
+    const full = sheet?.["!fullref"] ?? sheet?.["!ref"];
+    if (!sheet || !full) return { name, rows: [], truncated: false };
+    const range = XLSX.utils.decode_range(full);
+    const rows = XLSX.utils
+      .sheet_to_json<Record<string, unknown>>(sheet, { defval: null, raw: true })
+      .slice(0, options.max_rows);
+    return { name, rows, truncated: range.e.r - range.s.r > options.max_rows };
+  });
+}

@@ -3,7 +3,7 @@ export interface OpenQuestion {
   readonly input?: unknown;
 }
 
-export type QuestionClass = "typed" | "button_only" | "secret";
+export type QuestionClass = "typed" | "authority" | "button_only" | "secret";
 
 export type TypedReply =
   | { readonly kind: "answer"; readonly output: Readonly<Record<string, unknown>> }
@@ -13,11 +13,13 @@ export type TypedReply =
 const MESSAGE: TypedReply = { kind: "message" };
 const REFUSED: TypedReply = { kind: "refused" };
 
+const LINK_KEYS = ["approval_url", "authorization_url"];
+
+const BUTTON_ONLY_KINDS: ReadonlySet<unknown> = new Set(["support_report"]);
+
 const AUTHORITY_KEYS = [
   "commit_intent",
   "approval_handle",
-  "approval_url",
-  "authorization_url",
   "effect",
   "target",
   "bound_action",
@@ -47,6 +49,23 @@ const YES = new Set([
   "allow once",
   "go",
   "do it",
+  "speichern",
+  "freigeben",
+  "save",
+  "approve",
+]);
+
+const YES_ACTION_WORDS = new Set([
+  "bitte",
+  "speichern",
+  "freigeben",
+  "erlauben",
+  "ausführen",
+  "please",
+  "save",
+  "approve",
+  "allow",
+  "run",
 ]);
 
 const NO = new Set([
@@ -80,11 +99,22 @@ function record(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
+function yesWithAction(text: string): boolean {
+  const words = text.replace(/,/gu, " ").split(" ").filter(Boolean);
+  const [first, ...rest] = words;
+  if (first === undefined || rest.length === 0) return false;
+  return (
+    (YES.has(first) || YES_ACTION_WORDS.has(first)) &&
+    rest.every((word) => YES_ACTION_WORDS.has(word))
+  );
+}
+
 export function typedYesNo(text: string): boolean | null {
   const word = normalized(text);
-  if (!word || word.length > 20) return null;
+  if (!word || word.length > 40) return null;
   if (YES.has(word)) return true;
   if (NO.has(word)) return false;
+  if (yesWithAction(word)) return true;
   return null;
 }
 
@@ -111,8 +141,8 @@ function singleFieldName(input: unknown): string | null {
   return typeof name === "string" && name.length > 0 ? name : null;
 }
 
-function grantsAuthority(input: Record<string, unknown>): boolean {
-  return AUTHORITY_KEYS.some((key) => input[key] !== undefined && input[key] !== null);
+function present(input: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.some((key) => input[key] !== undefined && input[key] !== null);
 }
 
 function plainConfirmation(input: Record<string, unknown>): boolean {
@@ -135,8 +165,10 @@ function asksForSecret(input: Record<string, unknown>): boolean {
 export function questionClass(question: OpenQuestion): QuestionClass {
   const input = record(question.input) ?? {};
   if (question.tool_name === "ask_user_form" && asksForSecret(input)) return "secret";
-  if (grantsAuthority(input)) return "button_only";
-  if (question.tool_name === "ask_user_confirm" && !plainConfirmation(input)) return "button_only";
+  if (present(input, LINK_KEYS) || BUTTON_ONLY_KINDS.has(input.kind)) return "button_only";
+  const confirm = question.tool_name === "ask_user_confirm";
+  if (present(input, AUTHORITY_KEYS)) return confirm ? "authority" : "button_only";
+  if (confirm && !plainConfirmation(input)) return "authority";
   return "typed";
 }
 
@@ -144,6 +176,10 @@ export function typedReply(question: OpenQuestion, text: string): TypedReply {
   const kind = questionClass(question);
   if (kind === "secret") return REFUSED;
   if (kind === "button_only" || !text.trim()) return MESSAGE;
+  if (kind === "authority") {
+    const confirmed = typedYesNo(text);
+    return confirmed === null ? MESSAGE : { kind: "answer", output: { confirmed } };
+  }
   switch (question.tool_name) {
     case "ask_user_text":
       return { kind: "answer", output: { text } };

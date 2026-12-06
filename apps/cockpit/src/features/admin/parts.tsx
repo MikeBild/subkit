@@ -1,15 +1,11 @@
-import type { RowData } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import {
-  type CockpitColumn,
   CollapsibleSection,
   ContextHelp,
   DataState,
-  DataTable,
   Field,
   FieldDescription,
   FieldLabel,
-  type InfiniteRows,
   Section,
   Select,
   SelectContent,
@@ -79,69 +75,6 @@ export function SectionList<T>({
       <SummaryLine text={summary} help={help} testId={`${name}-summary`} />
       {children}
     </div>
-  );
-}
-
-export function AdminTable<T extends RowData>({
-  collectionId,
-  columns,
-  data,
-  onOpen,
-  rowLabel,
-  rowActions,
-  rowActionsFit,
-  toolbar,
-  grouping,
-  groupingTabs,
-  filtered = false,
-  onReset,
-  infinite,
-}: {
-  collectionId: string;
-  columns: CockpitColumn<T>[];
-  data: T[];
-  onOpen(row: T): void;
-  rowLabel(row: T): string;
-  rowActions?: (row: T, index: number) => ReactNode;
-  rowActionsFit?: "menu";
-  toolbar?: ReactNode;
-  grouping?: { getKey(row: T): string };
-  groupingTabs?: ReactNode;
-  filtered?: boolean;
-  onReset?(): void;
-  infinite?: InfiniteRows;
-}) {
-  const { t } = useI18n();
-  return (
-    <DataTable
-      collectionId={collectionId}
-      collectionTier="embedded"
-      columns={columns}
-      data={data}
-      onOpen={onOpen}
-      rowLabel={rowLabel}
-      rowActions={rowActions}
-      rowActionsFit={rowActionsFit}
-      toolbar={toolbar}
-      grouping={grouping}
-      groupingTabs={groupingTabs}
-      emptyState={{
-        zero: { title: "" },
-        filtered: {
-          title: t("resource.noMatches"),
-          description: t("resource.broaderSearch"),
-          resetLabel: t("catalog.clearFilters"),
-          onReset: onReset ?? (() => {}),
-        },
-      }}
-      hasActiveFilters={filtered}
-      infinite={infinite}
-      sorting={[]}
-      onSortingChange={() => {}}
-      columnsLabel={t("catalog.columns")}
-      recordsLabel={t("catalog.records")}
-      actionsLabel={t("common.actions")}
-    />
   );
 }
 

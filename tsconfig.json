@@ -5,7 +5,8 @@
       "@engine/*": ["./apps/engine/src/*"],
       "@shared/*": ["./packages/shared/src/*"],
       "@cli-core/*": ["./packages/cli-core/src/*"],
-      "@chat-ui/*": ["./packages/chat-ui/src/*"]
+      "@chat-ui/*": ["./packages/chat-ui/src/*"],
+      "@catalog/*": ["./packages/chat-catalog/src/*"]
     }
   },
   "include": [
@@ -22,10 +23,15 @@
     "packages/cli-core/src/**/*.ts",
     "packages/chat-ui/src/**/*.ts",
     "packages/chat-ui/src/**/*.tsx",
+    "packages/chat-catalog/src/protocol/**/*.ts",
+    "packages/chat-catalog/src/catalog/**/*.ts",
+    "packages/chat-catalog/src/cards/**/*.ts",
+    "packages/chat-catalog/src/channels/**/*.ts",
     "drizzle.config.ts",
     "scripts/release-model-contract.ts",
     "apps/clipper/src/**/*.ts",
-    "qa/runner/**/*.ts"
+    "qa/runner/**/*.ts",
+    "qa/chat-first/**/*.ts"
   ],
   "exclude": ["node_modules", "dist", "docs"]
 }

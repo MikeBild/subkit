@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { apiCall } from "@/api/call";
 import { navigationItem } from "@/app/navigation";
@@ -6,7 +7,12 @@ import { BackLink, DetailPageLoading } from "@/components/cockpit/patterns";
 import { ForbiddenState, LoadFailed, queryView } from "@/components/failure-state";
 import { recordTitle } from "@/features/catalog";
 import { ConnectorPage, signInReturn, withoutSignInReturn } from "@/features/connectors";
-import { WorkflowPage, workflowSchedulesQuery } from "@/features/workflows";
+import {
+  opensFullWorkflowPage,
+  WorkflowDetailRoute,
+  WorkflowPage,
+  workflowSchedulesQuery,
+} from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
 
 type DetailResource = "workflows" | "connectors";
@@ -34,6 +40,30 @@ function WorkflowWithSchedules({
   if (schedules.isLoading)
     return <DetailPageLoading testId="detail-workflows-loading" back={back} purpose />;
   return children;
+}
+
+type DetailRecord = Awaited<ReturnType<typeof loadDetail>>;
+
+function WorkflowView({
+  id,
+  record,
+  back,
+  permissions,
+}: {
+  id: string;
+  record: DetailRecord;
+  back: { to: string; label: string };
+  permissions: readonly string[];
+}) {
+  const search = useRouterState({ select: (router) => router.location.searchStr });
+  const hash = useRouterState({ select: (router) => router.location.hash });
+  if ("effective_trigger" in record && !opensFullWorkflowPage({ search, hash }))
+    return <WorkflowDetailRoute workflow={record} record={record} permissions={permissions} />;
+  return (
+    <WorkflowWithSchedules back={back} id={id}>
+      <WorkflowPage id={id} record={record} title={recordTitle(record)} permissions={permissions} />
+    </WorkflowWithSchedules>
+  );
 }
 
 export function CatalogDetailPage({
@@ -88,16 +118,7 @@ export function CatalogDetailPage({
       </div>
     );
   if (resource === "workflows")
-    return (
-      <WorkflowWithSchedules back={back} id={id}>
-        <WorkflowPage
-          id={id}
-          record={record}
-          title={recordTitle(record)}
-          permissions={permissions}
-        />
-      </WorkflowWithSchedules>
-    );
+    return <WorkflowView id={id} record={record} back={back} permissions={permissions} />;
   return (
     <ConnectorPage
       id={id}

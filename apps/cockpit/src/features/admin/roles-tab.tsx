@@ -1,9 +1,9 @@
+import type { DataTableColumn } from "@ui/lib/table";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/app/session";
 import {
   Checkbox,
-  type CockpitColumn,
   DataState,
   FactList,
   Field,
@@ -14,6 +14,7 @@ import {
   Section,
   Textarea,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
@@ -27,7 +28,7 @@ import {
 import { useCreateAccessGroup, useRolePermissionToggle } from "./hooks/use-access-mutations";
 import { usePermissionCatalog } from "./hooks/use-admin-records";
 import { permissionLabel, roleName } from "./model/admin-model";
-import { AdminTable, PermissionList, SectionList } from "./parts";
+import { PermissionList, SectionList } from "./parts";
 
 function RoleSheet({ role, onClose }: { role: RoleItem | null; onClose(): void }) {
   const { t } = useI18n();
@@ -100,12 +101,11 @@ export function RolesTab({ action }: { action: ReactNode }) {
   const query = useRoles();
   const items = query.data?.items ?? [];
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const columns = useMemo<CockpitColumn<RoleItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<RoleItem>[]>(() => {
     const column = tableColumns<RoleItem>({ t, dateTime });
     return [
       column.custom(
         "name",
-        (row) => row.name,
         t("people.role"),
         (row, index) => (
           <span className="block truncate" data-testid={`roles-list-${index}-name`}>
@@ -116,7 +116,6 @@ export function RolesTab({ action }: { action: ReactNode }) {
       ),
       column.custom(
         "permissions",
-        (row) => row.permissions?.length,
         t("access.rolePermissions"),
         (row) =>
           row.permissions ? (
@@ -126,13 +125,9 @@ export function RolesTab({ action }: { action: ReactNode }) {
           ),
         { width: "w-[50%]" },
       ),
-      column.custom(
-        "member_count",
-        (row) => row.member_count,
-        t("access.members"),
-        (row) => row.member_count ?? "—",
-        { width: "w-[20%]" },
-      ),
+      column.custom("member_count", t("access.members"), (row) => row.member_count ?? "—", {
+        width: "w-[20%]",
+      }),
     ];
   }, [t, dateTime, items]);
   return (
@@ -148,7 +143,7 @@ export function RolesTab({ action }: { action: ReactNode }) {
           count: items.length,
         })}
       >
-        <AdminTable
+        <RecordTable
           collectionId="roles-list"
           columns={columns}
           data={items}

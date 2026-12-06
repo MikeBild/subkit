@@ -1,0 +1,178 @@
+import { Button } from "@ui/atoms/button";
+import { useI18n } from "@ui/lib/ui-context";
+import { cn } from "@ui/lib/utils";
+import { SearchInput } from "@ui/molecules/search-input";
+import type { ReactNode } from "react";
+
+export interface GroupedListGroup<T> {
+  id: string;
+  label: string;
+  items: readonly T[];
+}
+
+export function GroupedList<T>({
+  label,
+  groups,
+  itemKey,
+  renderItem,
+  search,
+  actions,
+  onLoadMore,
+  loadMoreLabel,
+  hiddenCount = 0,
+  showHidden = false,
+  onToggleHidden,
+  hiddenLabel,
+  empty,
+  className,
+  testId,
+}: {
+  label: string;
+  groups: readonly GroupedListGroup<T>[];
+  itemKey: (item: T) => string;
+  renderItem: (item: T) => ReactNode;
+  search?:
+    | { value: string; onChange(value: string): void; label?: string; testId?: string }
+    | undefined;
+  actions?: ReactNode;
+  onLoadMore?: (() => void) | undefined;
+  loadMoreLabel?: string | undefined;
+  hiddenCount?: number;
+  showHidden?: boolean;
+  onToggleHidden?: (() => void) | undefined;
+  hiddenLabel?: string | undefined;
+  empty?: ReactNode;
+  className?: string | undefined;
+  testId?: string | undefined;
+}) {
+  const { t } = useI18n();
+  const filled = groups.filter((group) => group.items.length > 0);
+  return (
+    <nav
+      aria-label={label}
+      data-slot="grouped-list"
+      data-testid={testId}
+      className={cn("flex min-h-0 flex-col gap-2", className)}
+    >
+      {search || actions ? (
+        <div className="flex items-center gap-2 px-2">
+          {search ? (
+            <SearchInput
+              value={search.value}
+              onChange={search.onChange}
+              label={search.label ?? t.collection.search}
+              testId={search.testId}
+            />
+          ) : null}
+          {actions}
+        </div>
+      ) : null}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-2">
+        {filled.length === 0
+          ? empty
+          : filled.map((group) => (
+              <section key={group.id} aria-labelledby={`grouped-list-${group.id}`}>
+                <h2
+                  id={`grouped-list-${group.id}`}
+                  className="px-2 pb-1 text-xs font-semibold text-muted-foreground"
+                >
+                  {group.label}
+                </h2>
+                <ul className="flex flex-col gap-0.5">
+                  {group.items.map((item) => (
+                    <li key={itemKey(item)}>{renderItem(item)}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+        {onLoadMore ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="self-start"
+            onClick={onLoadMore}
+          >
+            {loadMoreLabel ?? t.collection.olderShow}
+          </Button>
+        ) : null}
+        {(hiddenCount > 0 || showHidden) && onToggleHidden ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="self-start text-muted-foreground"
+            aria-pressed={showHidden}
+            onClick={onToggleHidden}
+            data-testid={testId ? `${testId}-toggle-hidden` : undefined}
+          >
+            {hiddenLabel ?? t.collection.hidden(hiddenCount)}
+          </Button>
+        ) : null}
+      </div>
+    </nav>
+  );
+}
+
+export function GroupedListItem({
+  title,
+  lead,
+  meta,
+  markers,
+  active = false,
+  onSelect,
+  menu,
+  testId,
+}: {
+  testId?: string | undefined;
+  title: string;
+  lead?: ReactNode;
+  meta?: string | undefined;
+  markers?: ReactNode;
+  active?: boolean;
+  onSelect(): void;
+  menu?: ReactNode;
+}) {
+  return (
+    <div
+      data-active={active || undefined}
+      className={cn(
+        "group relative flex min-w-0 items-center gap-2 rounded-control px-2 py-2 hover:bg-secondary",
+        active && "bg-secondary",
+      )}
+    >
+      <button
+        type="button"
+        aria-current={active ? "page" : undefined}
+        onClick={onSelect}
+        data-testid={testId}
+        className="flex min-w-0 flex-1 flex-col gap-1 text-left after:absolute after:inset-0 after:rounded-control focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            className="min-w-0 flex-1 truncate text-sm font-medium"
+            data-testid={testId ? `${testId}-title` : undefined}
+          >
+            {title}
+          </span>
+          {meta ? (
+            <span className="shrink-0 text-xs text-muted-foreground group-hover:text-foreground group-data-[active]:text-foreground">
+              {meta}
+            </span>
+          ) : null}
+        </span>
+        {lead || markers ? (
+          <span className="flex min-w-0 items-center gap-2">
+            {lead}
+            <span className="ml-auto flex shrink-0 items-center gap-1">{markers}</span>
+          </span>
+        ) : null}
+      </button>
+      {menu ? (
+        <span className="relative z-10 shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 group-data-[active]:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100">
+          {menu}
+        </span>
+      ) : null}
+    </div>
+  );
+}

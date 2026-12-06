@@ -102,13 +102,13 @@ export const engineSentenceDe: Record<keyof typeof engineSentenceEn, string> = {
   "engine.hold.input_required":
     "Dem Zeitplan fehlt die Eingabe für ein Pflichtfeld, deshalb warten die geplanten Runs. Trag die fehlende Eingabe nach, dann laufen sie wieder.",
   "engine.class.auth_failed":
-    "Der verbundene Dienst hat die Anmeldung abgelehnt. Verbinde den Connector neu und starte den Run noch einmal. Dieser Schritt hat nichts verändert.",
+    "Der verbundene Dienst hat die Anmeldung abgelehnt. Verbinde den Konnektor neu und starte den Run noch einmal. Dieser Schritt hat nichts verändert.",
   "engine.class.authority_mismatch":
     "Die Freigabe deckt nicht mehr ab, was dieser Run tun würde. Prüfe und erneuere die Freigabe und starte den Run noch einmal.",
   "engine.class.connector_missing":
-    "Ein Connector, den dieser Run braucht, fehlt in dieser Umgebung. Leg ihn an und starte den Run noch einmal.",
+    "Ein Konnektor, den dieser Run braucht, fehlt in dieser Umgebung. Leg ihn an und starte den Run noch einmal.",
   "engine.class.connector_unavailable":
-    "Ein Connector, den dieser Run braucht, ist ausgeschaltet oder hat keine nutzbaren Zugangsdaten. Verbinde ihn neu oder schalte ihn ein und starte den Run noch einmal.",
+    "Ein Konnektor, den dieser Run braucht, ist ausgeschaltet oder hat keine nutzbaren Zugangsdaten. Verbinde ihn neu oder schalte ihn ein und starte den Run noch einmal.",
   "engine.class.budget_exhausted":
     "Das Token-Kontingent ist aufgebraucht. Erhöhe das Limit oder warte auf den nächsten Monat.",
   "engine.class.rate_limited":
@@ -130,7 +130,7 @@ export const engineSentenceDe: Record<keyof typeof engineSentenceEn, string> = {
   "engine.code.graphql_pagination_not_read_only":
     "Blättern per Cursor braucht eine GraphQL-Abfrage, die nur liest. Entferne die Mutationen aus diesem Schritt.",
   "engine.code.data_selector_error":
-    "Die Datenauswahl eines Schritts ist fehlgeschlagen. Prüfe ihren Ausdruck gegen die Form der Connector-Antwort und versuch es noch einmal.",
+    "Die Datenauswahl eines Schritts ist fehlgeschlagen. Prüfe ihren Ausdruck gegen die Form der Konnektor-Antwort und versuch es noch einmal.",
   "engine.code.pagination_limit_reached":
     "Das Blättern hat sein eingestelltes Limit für Seiten, Einträge oder Größe erreicht, bevor der Endpunkt zu Ende war. Erhöhe das Limit oder grenze die Anfrage ein.",
   "engine.code.pagination_link_foreign":
@@ -150,9 +150,9 @@ export const engineSentenceDe: Record<keyof typeof engineSentenceEn, string> = {
   "engine.code.upstream_rate_limited":
     "Das Anfragelimit des Dienstes wird nicht vor der Frist des Schritts oder des Workflows zurückgesetzt. Versuch es noch einmal, sobald das Limit zurückgesetzt ist.",
   "engine.code.graphql_endpoint_invalid":
-    "Die GraphQL-Adresse muss ein fester Pfad auf dem eigenen Host des Connectors sein, der auf /graphql endet, zum Beispiel /graphql.",
+    "Die GraphQL-Adresse muss ein fester Pfad auf dem eigenen Host des Konnektors sein, der auf /graphql endet, zum Beispiel /graphql.",
   "engine.code.graphql_path_required":
-    "Ein GraphQL-Schritt auf einem HTTP-Connector braucht einen festen Pfad wie /graphql.",
+    "Ein GraphQL-Schritt auf einem HTTP-Konnektor braucht einen festen Pfad wie /graphql.",
   "engine.code.pagination_truncated":
     "Das Blättern hat an seinem eingestellten Limit gestoppt, das Ergebnis dieses Schritts ist deshalb unvollständig.",
   "engine.code.skipped_dependency_held":

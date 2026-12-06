@@ -49,7 +49,7 @@
       ],
       "actions": [
         "Start the approved synthetic run through the normal product UI.",
-        "Open Live view from the menu bar while the first step is running.",
+        "Open Live view from Settings while the first step is running.",
         "Use the exact localized Stop control once.",
         "Reopen the run history after the runner settles."
       ],

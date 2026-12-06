@@ -148,7 +148,7 @@ describe("a hosted workspace without its own key never reaches the operator's pr
         expect(refused.status).toBe(409);
         const body = (await refused.json()) as { code: string; message: string; hint: string };
         expect(body.code).toBe("ai_access_missing");
-        expect(body.message).toContain("no AI access yet");
+        expect(body.message).toContain("to the chat role");
         expect(body.hint).toContain("Settings → AI & models");
       });
     } finally {

@@ -2,10 +2,10 @@ import { formatBytes, previewKind } from "@shared/file-kinds.ts";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@ui/lib/utils";
 import { IconButton } from "@ui/molecules/icon-button";
+import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import { type FileText, X } from "lucide-react";
 import { useEffect } from "react";
 import { dryRunPatchCandidate, getPatchCandidatePreview } from "@/api/decisions";
-import { CHAT_COLUMN } from "@/app/shell-header";
 import {
   buttonVariants,
   DataState,

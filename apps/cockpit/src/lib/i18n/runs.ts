@@ -406,7 +406,7 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
   "run.environment.blockedDisabled": "{environment}: {connector} ist ausgeschaltet",
   "run.environment.blockedCredential": "{environment}: {connector} hat keine Anmeldung",
   "run.environment.blockedMissing": "{environment}: {connector} gibt es dort nicht",
-  "run.openConnector": "Connector öffnen",
+  "run.openConnector": "Konnektor öffnen",
   "runs.search": "Nach Workflow suchen",
   "runs.column.workflow": "Workflow",
   "runs.column.started": "Gestartet",
@@ -558,7 +558,7 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
   "runs.outcome.limit.items":
     "Der Schritt „{step}“ hat bei seinem Limit von {limit} Einträgen gestoppt. Wenn du mehr lesen willst, erhöhe max_items beim Blättern des Schritts.",
   "runs.outcome.limit.response":
-    "Der Schritt „{step}“ wurde gestoppt, weil die Antwort sein Größenlimit von {limit} überschritten hat. Für größere Antworten erhöhe max_response_bytes in den Einstellungen des Connectors.",
+    "Der Schritt „{step}“ wurde gestoppt, weil die Antwort sein Größenlimit von {limit} überschritten hat. Für größere Antworten erhöhe max_response_bytes in den Einstellungen des Konnektors.",
   "runs.outcome.limit.memory":
     "Der Schritt „{step}“ hat beim Speicherlimit von {limit} für geblätterte Ergebnisse gestoppt. Grenze die Anfrage ein oder setz ein kleineres max_items.",
   "runs.detail.preview": "Ergebnis des Probe-Runs – nicht geschrieben",

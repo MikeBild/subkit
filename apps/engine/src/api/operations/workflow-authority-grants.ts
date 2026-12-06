@@ -25,14 +25,10 @@ import {
   authorityParam,
   authorityRejection,
   authoritySchema,
+  LiveTestSchema,
   observeAuthority,
   workflowParam,
 } from "./workflow-authorities.ts";
-
-const LiveTestSchema = z.object({
-  state: z.enum(["not_requested", "blocked", "queued", "running", "succeeded", "failed"]),
-  execution_id: z.string().uuid().optional(),
-});
 
 type LiveTest = z.infer<typeof LiveTestSchema>;
 

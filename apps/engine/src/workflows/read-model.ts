@@ -19,6 +19,7 @@ export interface WorkflowListEntry {
 interface WorkflowListProjection {
   entries: WorkflowListEntry[];
   total: number;
+  next_cursor: string | null;
 }
 
 interface WorkflowCategoryBlock {
@@ -38,7 +39,7 @@ export async function loadWorkflowList(
   opts: ListWorkflowsOptions,
   db: Executor,
 ): Promise<WorkflowListProjection> {
-  const { rows, total } = await listWorkflows(tenantId, opts, db);
+  const { rows, total, next_cursor } = await listWorkflows(tenantId, opts, db);
   const [connectorRefs, bindings] = await Promise.all([
     listConnectorRefs(tenantId, db),
     loadTriggerBindings(
@@ -54,6 +55,7 @@ export async function loadWorkflowList(
       connectors: connectorRefs.get(workflow.id) ?? [],
     })),
     total,
+    next_cursor,
   };
 }
 

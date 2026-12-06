@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { InfiniteSentinel } from "@ui/molecules/infinite-sentinel";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { workflowHref } from "@/app/links";
@@ -10,7 +11,6 @@ import {
   ConfirmDialog,
   DataState,
   FactList,
-  InfiniteSentinel,
   RecordSheet,
   Section,
   StatusBadge,

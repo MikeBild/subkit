@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { type Executor, intakeItems, intakeProposals } from "../../db/index.ts";
+import { emitIntakeItemChange } from "../../pubsub/index.ts";
 import { intakeItemSources, intakeProposalSources } from "../core/intake-status.ts";
 import type { IntakeItemState, IntakeProposalStatus } from "../intake-types.ts";
 
@@ -44,7 +45,7 @@ export async function transitionIntakeItems(
 ): Promise<void> {
   const sources = intakeItemSources(transition.to);
   if (sources.length === 0 || transition.ids.length === 0) return;
-  await tx
+  const moved = await tx
     .update(intakeItems)
     .set({ ...transition.set, state: transition.to })
     .where(
@@ -53,5 +54,12 @@ export async function transitionIntakeItems(
         inArray(intakeItems.id, [...transition.ids]),
         inArray(intakeItems.state, sources),
       ),
+    )
+    .returning({ id: intakeItems.id });
+  if (moved.length > 0)
+    await emitIntakeItemChange(
+      tx,
+      transition.tenant_id,
+      moved.length === 1 ? (moved[0]?.id ?? null) : null,
     );
 }

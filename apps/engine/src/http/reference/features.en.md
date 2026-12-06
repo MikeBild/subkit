@@ -117,8 +117,8 @@ Each line says what you get and links to the chapter that explains it.
 
 | Feature | What you get | Where | More |
 | --- | --- | --- | --- |
-| Overview and Needs you | See what ran, what failed and what waits for your decision. | All | [What is SubKit?](setup.md#what-is-subkit) |
-| Find your way | Navigation, side panel, error notices with remedies and a Markdown viewer. | All | [Find your way in the Cockpit](setup.md#find-your-way-in-the-cockpit) |
+| Inbox | See approvals, questions, errors and results that wait for you. | All | [What is SubKit?](setup.md#what-is-subkit) |
+| Find your way | Rail, search, chat field, error notices with remedies and a Markdown viewer. | All | [Find your way in the Cockpit](setup.md#find-your-way-in-the-cockpit) |
 | Choose your first task | Try it with sample data and run the approved version in Test. | All | [Set SubKit up for yourself](setup.md#set-subkit-up-for-yourself) |
 | English and German | The Cockpit and this documentation come in both languages. | All | [What is SubKit?](setup.md#what-is-subkit) |
 | Branding | Give the Cockpit your company's logo and colors. | Admin | [Cockpit branding](setup.md#cockpit-branding) |

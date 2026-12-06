@@ -49,6 +49,7 @@ export class ShellPresenter {
       local: core.localWorkspace.view(),
       platform: platformCapabilities(process.platform, process.arch),
       defaultServer: DEFAULT_SERVER,
+      liveActive: core.device.liveShown(),
       report: core.report.view(),
     };
   }
@@ -75,19 +76,14 @@ export class ShellPresenter {
     this.tray?.render({
       locale,
       count,
-      approval: core.state.approval,
       connection,
       mute: core.pause.mute(),
-      update,
       quickCapture: capture,
-      launchAtLogin: { checked: core.store.data.settings.launchAtLogin, enabled: app.isPackaged },
-      liveView: core.device.liveShown(),
     });
     applyMenu(
       { locale, profiles: profileSummaries(core.store.data), update },
       {
         settings: () => core.showConnect("settings"),
-        createSkill: () => core.open("/skills/new"),
         addServer: () => core.showConnect("connect"),
         openProfile: (id) => core.profiles.activate(id),
         reportProblem: () => void core.profiles.reportProblem(),
@@ -95,7 +91,7 @@ export class ShellPresenter {
         quit: () => core.quit(),
       },
     );
-    setBadge(badgeLabel(count), t(locale, "tray.needsYou", { count }), core.windows.all());
+    setBadge(badgeLabel(count), t(locale, "tray.inbox", { count }), core.windows.all());
     const connect = core.windows.connect();
     if (connect && !connect.isDestroyed())
       connect.webContents.send(CONNECT_CHANNELS.state, this.connectState());

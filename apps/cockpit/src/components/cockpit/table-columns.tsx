@@ -1,7 +1,6 @@
-import { createColumnHelper, type RowData } from "@tanstack/react-table";
 import { Badge } from "@ui/atoms/badge";
+import type { DataTableColumn } from "@ui/lib/table";
 import type { ReactNode } from "react";
-import type { CockpitColumn, CockpitTableFeatures } from "@/components/cockpit/patterns/data-table";
 import { pluralKey } from "@/lib/i18n";
 import type { useI18n } from "@/lib/i18n-context";
 import { statusLabel } from "@/lib/status-label";
@@ -20,7 +19,6 @@ export interface Relation {
 }
 
 interface ColumnOptions {
-  sortable?: boolean;
   width?: string;
   align?: "start" | "end";
   ownsRowLink?: boolean;
@@ -29,42 +27,32 @@ interface ColumnOptions {
   priority?: "high" | "low";
 }
 
-export function tableColumns<TRow extends RowData>({
+export function tableColumns<TRow>({
   t,
   dateTime,
 }: {
   t: ReturnType<typeof useI18n>["t"];
   dateTime: ReturnType<typeof useI18n>["dateTime"];
 }) {
-  const helper = createColumnHelper<CockpitTableFeatures, TRow>();
-
   const base = (id: string, label: string, options?: ColumnOptions) => ({
     id,
     header: label,
-    enableSorting: options?.sortable ?? false,
-    meta: {
-      width: options?.width,
-      align: options?.align,
-      ownsRowLink: options?.ownsRowLink,
-      interactive: options?.interactive,
-      cardLabel: options?.cardLabel,
-      priority: options?.priority,
-    },
+    width: options?.width,
+    align: options?.align,
+    ownsRowLink: options?.ownsRowLink,
+    interactive: options?.interactive,
+    cardLabel: options?.cardLabel,
+    priority: options?.priority,
   });
 
   return {
-    helper,
-
     text(
       id: string,
       get: (row: TRow) => unknown,
       label: string,
       options?: ColumnOptions,
-    ): CockpitColumn<TRow> {
-      return helper.accessor(get, {
-        ...base(id, label, options),
-        cell: ({ getValue }) => stringValue(getValue()),
-      });
+    ): DataTableColumn<TRow> {
+      return { ...base(id, label, options), cell: (row) => stringValue(get(row)) };
     },
 
     status(
@@ -72,11 +60,11 @@ export function tableColumns<TRow extends RowData>({
       get: (row: TRow) => unknown,
       label: string,
       options?: ColumnOptions,
-    ): CockpitColumn<TRow> {
-      return helper.accessor(get, {
+    ): DataTableColumn<TRow> {
+      return {
         ...base(id, label, options),
-        cell: ({ getValue }) => {
-          const value = getValue();
+        cell: (row) => {
+          const value = get(row);
           if (value === null || value === undefined || value === "") return MISSING;
           const label = statusLabel(t, String(value));
           return (
@@ -89,7 +77,7 @@ export function tableColumns<TRow extends RowData>({
             </Badge>
           );
         },
-      });
+      };
     },
 
     date(
@@ -97,14 +85,14 @@ export function tableColumns<TRow extends RowData>({
       get: (row: TRow) => unknown,
       label: string,
       options?: ColumnOptions,
-    ): CockpitColumn<TRow> {
-      return helper.accessor(get, {
+    ): DataTableColumn<TRow> {
+      return {
         ...base(id, label, { cardLabel: true, ...options }),
-        cell: ({ getValue }) => {
-          const value = getValue();
+        cell: (row) => {
+          const value = get(row);
           return typeof value === "string" && value ? dateTime(value) : MISSING;
         },
-      });
+      };
     },
 
     link(
@@ -112,25 +100,25 @@ export function tableColumns<TRow extends RowData>({
       get: (row: TRow) => Relation | null,
       label: string,
       options?: ColumnOptions,
-    ): CockpitColumn<TRow> {
-      return helper.accessor((row): unknown => get(row)?.label ?? null, {
+    ): DataTableColumn<TRow> {
+      return {
         ...base(id, label, { ...options, interactive: true }),
-        cell: ({ row }) => {
-          const relation = get(row.original);
+        cell: (row, index) => {
+          const relation = get(row);
           if (!relation?.label) return MISSING;
           if (!relation.href) return relation.label;
           return (
             <a
               className="font-medium underline-offset-4 hover:underline"
               href={relation.href}
-              data-testid={`${id}-link-${row.index}`}
+              data-testid={`${id}-link-${index}`}
               onClick={(event) => event.stopPropagation()}
             >
               {relation.label}
             </a>
           );
         },
-      });
+      };
     },
 
     chips(
@@ -138,11 +126,11 @@ export function tableColumns<TRow extends RowData>({
       get: (row: TRow) => Relation[],
       label: string,
       options?: ColumnOptions,
-    ): CockpitColumn<TRow> {
-      return helper.accessor((row): unknown => get(row).length, {
+    ): DataTableColumn<TRow> {
+      return {
         ...base(id, label, { ...options, interactive: true }),
-        cell: ({ row }) => {
-          const relations = get(row.original);
+        cell: (row, rowIndex) => {
+          const relations = get(row);
           if (relations.length === 0) return MISSING;
           const visible = relations.slice(0, 1);
           const hidden = relations.length - visible.length;
@@ -152,10 +140,10 @@ export function tableColumns<TRow extends RowData>({
                 relation.href ? (
                   <a
                     key={relation.label}
-                    className="block max-w-full truncate rounded-md border px-1.5 py-0.5 text-xs underline-offset-4 hover:underline"
+                    className="block min-w-0 truncate rounded-md border px-1.5 py-0.5 text-xs underline-offset-4 hover:underline"
                     href={relation.href}
                     title={relation.label}
-                    data-testid={`${id}-chip-${row.index}-${index}`}
+                    data-testid={`${id}-chip-${rowIndex}-${index}`}
                     onClick={(event) => event.stopPropagation()}
                   >
                     {relation.label}
@@ -163,7 +151,7 @@ export function tableColumns<TRow extends RowData>({
                 ) : (
                   <span
                     key={relation.label}
-                    className="block max-w-full truncate rounded-md border px-1.5 py-0.5 text-xs text-muted-foreground"
+                    className="block min-w-0 truncate rounded-md border px-1.5 py-0.5 text-xs text-muted-foreground"
                     title={relation.label}
                   >
                     {relation.label}
@@ -184,20 +172,16 @@ export function tableColumns<TRow extends RowData>({
             </span>
           );
         },
-      });
+      };
     },
 
     custom(
       id: string,
-      get: (row: TRow) => unknown,
       label: string,
       render: (row: TRow, index: number) => ReactNode,
       options?: ColumnOptions,
-    ): CockpitColumn<TRow> {
-      return helper.accessor(get, {
-        ...base(id, label, options),
-        cell: ({ row }) => render(row.original, row.index),
-      });
+    ): DataTableColumn<TRow> {
+      return { ...base(id, label, options), cell: render };
     },
   };
 }

@@ -7,11 +7,23 @@ import { cn } from "@ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
-function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
+const INTERACTIVE = "a, button, input, select, textarea, [tabindex]";
+
+function focusFromAddon(event: React.MouseEvent<HTMLFieldSetElement>) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  if (!target.closest("[data-slot=input-group-addon]") || target.closest(INTERACTIVE)) return;
+  const input = event.currentTarget.querySelector("input");
+  if (!input) return;
+  event.preventDefault();
+  input.focus();
+}
+
+function InputGroup({ className, ...props }: React.ComponentProps<"fieldset">) {
   return (
-    <div
+    <fieldset
       data-slot="input-group"
-      role="group"
+      onMouseDown={focusFromAddon}
       className={cn(
         "group/input-group relative flex h-10 w-full min-w-0 items-center rounded-control shadow-sm inset-ring inset-ring-input transition-colors pointer-coarse:h-11 has-disabled:opacity-50 has-[[data-slot=input-group-control]:focus-visible]:outline-2 has-[[data-slot=input-group-control]:focus-visible]:outline-offset-2 has-[[data-slot=input-group-control]:focus-visible]:outline-ring has-[[data-slot][aria-invalid=true]]:inset-ring-destructive has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
         className,
@@ -45,14 +57,9 @@ function InputGroupAddon({
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
     <div
-      role="group"
       data-slot="input-group-addon"
       data-align={align}
       className={cn(inputGroupAddonVariants({ align }), className)}
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest("button")) return;
-        event.currentTarget.parentElement?.querySelector("input")?.focus();
-      }}
       {...props}
     />
   );

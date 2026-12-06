@@ -187,7 +187,7 @@ describe("the overview KPI cards keep every operating fact once", () => {
       const label = translate("de", `overview.operations.windowOption.${window}`);
       expect(cards.find((entry) => entry.id === "runs")?.label).toBe(`Runs · ${label}`);
       expect(cards.find((entry) => entry.id === "connectorHealth")?.label).toBe(
-        "Gesunde Connectors · Stand jetzt",
+        "Gesunde Konnektoren · Stand jetzt",
       );
     }
   });

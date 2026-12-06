@@ -15,6 +15,7 @@ import {
 import { mockProviderAllowed, modelKeyOwner } from "../../llm/runtime/model-init.ts";
 import {
   WORKSPACE_KEY_PROVIDERS,
+  workspaceAccessFor,
   workspaceAiAccess,
   workspaceKeyModel,
 } from "../../llm/runtime/workspace-access.ts";
@@ -248,7 +249,7 @@ export const setWorkspaceAiAccessOperation = defineOperation<AiAccessInput, AiAc
         );
       throw error;
     }
-    return workspaceAiAccess(tenant);
+    return (await workspaceAccessFor(scope.db, tenant, "chat")).access;
   },
   http: {
     method: "patch",

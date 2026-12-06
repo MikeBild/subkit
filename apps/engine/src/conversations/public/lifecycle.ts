@@ -68,6 +68,7 @@ export {
   type ConversationTurnRelease,
   onConversationTurnReleased,
 } from "../turn-listeners.ts";
+export { withConversationTurnLock } from "../turn-lock.ts";
 export {
   acquireConversationTurn as registerConversationAbort,
   bindConversationTurn,

@@ -30,6 +30,7 @@ import {
 export function ChatFormCard({
   form,
   busy,
+  locked = false,
   error,
   onAnswer,
   testId,
@@ -38,6 +39,7 @@ export function ChatFormCard({
 }: {
   form: ChatForm;
   busy: boolean;
+  locked?: boolean;
   error: boolean;
   onAnswer: (id: string, output: Record<string, unknown>) => void;
   testId: string;
@@ -66,6 +68,7 @@ export function ChatFormCard({
     );
   }, [form]);
   const expired = !Number.isFinite(Date.parse(form.expiresAt)) || Date.parse(form.expiresAt) <= now;
+  const inactive = busy || expired || locked;
   const output = formValues(form, values);
   const set = (name: string, value: string | boolean | string[]) =>
     setValues((current) => ({ ...current, [name]: value }));
@@ -92,7 +95,7 @@ export function ChatFormCard({
         <Button
           data-testid={`${testId}-cancel`}
           variant="outline"
-          disabled={busy || expired}
+          disabled={inactive}
           onClick={() => onAnswer(form.id, { declined: true })}
         >
           {t("chat.form.cancel")}
@@ -101,7 +104,7 @@ export function ChatFormCard({
       action={
         <Button
           data-testid={`${testId}-submit`}
-          disabled={busy || expired || output === null}
+          disabled={inactive || output === null}
           onClick={() => output && onAnswer(form.id, { values: output })}
         >
           {busy ? t("chat.decision.processing") : (submitLabel ?? t("chat.form.submit"))}
@@ -120,13 +123,13 @@ export function ChatFormCard({
               <Checkbox
                 data-testid={`${testId}-field-${fieldIndex}`}
                 id={`${testId}-${field.name}`}
-                disabled={busy || expired}
+                disabled={inactive}
                 checked={values[field.name] === true}
                 onCheckedChange={(checked) => set(field.name, checked === true)}
               />
             ) : kind === "select" ? (
               <Select
-                disabled={busy || expired}
+                disabled={inactive}
                 value={String(values[field.name] ?? "")}
                 onValueChange={(value) => set(field.name, value)}
               >
@@ -158,7 +161,7 @@ export function ChatFormCard({
                       <Checkbox
                         data-testid={`${testId}-field-${fieldIndex}-option-${optionIndex}`}
                         id={`${testId}-${field.name}-${option}`}
-                        disabled={busy || expired}
+                        disabled={inactive}
                         checked={
                           Array.isArray(values[field.name]) &&
                           (values[field.name] as string[]).includes(option)
@@ -184,7 +187,7 @@ export function ChatFormCard({
               <Textarea
                 data-testid={`${testId}-field-${fieldIndex}`}
                 id={`${testId}-${field.name}`}
-                disabled={busy || expired}
+                disabled={inactive}
                 value={String(values[field.name] ?? "")}
                 placeholder={field.placeholder}
                 onChange={(e) => set(field.name, e.target.value)}
@@ -196,7 +199,7 @@ export function ChatFormCard({
                 type="password"
                 autoComplete="new-password"
                 spellCheck={false}
-                disabled={busy || expired}
+                disabled={inactive}
                 value={String(values[field.name] ?? "")}
                 placeholder={field.placeholder}
                 onChange={(e) => set(field.name, e.target.value)}
@@ -206,7 +209,7 @@ export function ChatFormCard({
                 data-testid={`${testId}-field-${fieldIndex}`}
                 id={`${testId}-${field.name}`}
                 type={kind === "number" ? "number" : "text"}
-                disabled={busy || expired}
+                disabled={inactive}
                 value={String(values[field.name] ?? "")}
                 placeholder={field.placeholder}
                 onChange={(e) => set(field.name, e.target.value)}

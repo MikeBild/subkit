@@ -163,7 +163,7 @@ Gut zu wissen:
 | --- | --- |
 | Das Ergebnis des Runs ist mit **Ergebnis des Probe-Runs – nicht geschrieben** überschrieben | Die Version ist noch nicht freigegeben. Folge „Freigeben, worauf er zugreifen darf“. |
 | „Nicht gestartet (…): Für diesen Run gibt es keine gültige Freigabe.“ | Die Freigabe fehlt, ist abgelaufen oder aufgebraucht. Gib erneut frei oder verlängere sie. |
-| „… muss neu verbunden werden“ | Öffne den Connector unter **Connectors** und wähle **Neu anmelden**. |
+| „… muss neu verbunden werden“ | Öffne den Connector unter **Einstellungen** › **Konnektoren** und wähle **Neu anmelden**. |
 | **Du darfst diesen Workflow nicht starten.** | Bitte eine Administratorin oder einen Administrator um eine Rolle, die Workflows starten darf. |
 | Ein Schritt ist fehlgeschlagen | Öffne den Run, lies den Fehler und beschreibe ihn im selben Chat. SubKit schlägt eine Korrektur vor, die du erneut prüfst. |
 

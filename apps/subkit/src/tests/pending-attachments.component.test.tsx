@@ -44,7 +44,7 @@ describe("PendingPasteRefs (component)", () => {
       await ui.waitFor((t) => t.includes("shot.png"));
       const txt = ui.text();
       expect(txt).toContain("image/png");
-      expect(txt).toContain("2.0 KB");
+      expect(txt).toContain("2 KB");
     } finally {
       ui.unmount();
     }

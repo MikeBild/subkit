@@ -149,7 +149,7 @@ async function chatToRun(locale: Locale) {
         stage = "saved";
         return receipt(true, true);
       },
-      [`POST ${base}/elicitations/${RUN_ONCE}/respond`]: (_url, init) => {
+      [`POST ${base}/cards/${RUN_ONCE}/act`]: (_url, init) => {
         record("run", init);
         stage = "ran";
         return stream([outcome(conversationRecord(TITLE))]);
@@ -194,7 +194,7 @@ async function chatToRun(locale: Locale) {
 
   expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.singleRun.title"));
   await app.click("chat-approval-approve");
-  expect(bodies.run?.[0]).toEqual({ output: { confirmed: true } });
+  expect(bodies.run?.[0]).toEqual({ action: "answer", output: { confirmed: true } });
   expect(app.find("chat-approval")).toBeNull();
   expect(app.find("chat-live-test-result")?.textContent).toContain(
     app.t("chat.liveTest.succeeded"),

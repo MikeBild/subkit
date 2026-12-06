@@ -88,7 +88,9 @@ function Channel() {
       header={
         <PageHeader
           title="Telegram"
-          purpose={t("settings.telegram.subtitle")}
+          purpose={
+            <span title={t("settings.telegram.footer")}>{t("settings.telegram.subtitle")}</span>
+          }
           back={{ to: "/settings", label: t("nav.settings") }}
         />
       }
@@ -271,7 +273,6 @@ function Channel() {
             {t("settings.telegram.failed")}
           </p>
         )}
-        <p className="text-xs text-muted-foreground">{t("settings.telegram.footer")}</p>
       </div>
     </Page>
   );

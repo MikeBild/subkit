@@ -1,6 +1,7 @@
 import { formatBytes } from "@shared/file-kinds.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { DataTableColumn } from "@ui/lib/table";
 import { DropZone } from "@ui/molecules/drop-zone";
 import {
   CircleCheck,
@@ -35,7 +36,6 @@ import {
   type ActionMenuItem,
   Button,
   Chip,
-  type CockpitColumn,
   type DialogError,
   dialogFailure,
   FormDialog,
@@ -602,26 +602,23 @@ export function PackagePreviewView({
   const { t, dateTime } = useI18n();
   const plan = preview.plan;
   const rows = useMemo(() => sortedPlanItems(plan), [plan]);
-  const columns = useMemo<CockpitColumn<PackagePlanItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<PackagePlanItem>[]>(() => {
     const column = tableColumns<PackagePlanItem>({ t, dateTime });
     return [
       column.custom(
         "kind",
-        (item) => item.kind,
         t("settings.packages.import.column.kind"),
         (item) => t(KIND_LABEL[item.kind]),
         { width: "w-[18%]" },
       ),
       column.custom(
         "key",
-        (item) => item.key,
         t("settings.packages.import.column.key"),
         (item) => <span className="break-all font-mono text-xs">{item.key}</span>,
         { width: "w-[30%]" },
       ),
       column.custom(
         "action",
-        (item) => item.action,
         t("settings.packages.import.column.action"),
         (item) => (
           <StatusBadge
@@ -634,7 +631,6 @@ export function PackagePreviewView({
       ),
       column.custom(
         "hint",
-        (item) => item.reason ?? null,
         t("settings.packages.import.column.hint"),
         (item) => {
           const hint = planHint(item);

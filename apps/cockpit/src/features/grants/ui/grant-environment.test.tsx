@@ -174,7 +174,7 @@ describe("no possible environment", () => {
     expect(html).toContain("SubKit Support Admin gibt es im Echtbetrieb nicht.");
     expect(html).not.toContain("authority-environment");
     expect(html.match(/authority-decision-remedy/g)?.length).toBe(1);
-    expect(html).toContain("Connector öffnen");
+    expect(html).toContain("Konnektor öffnen");
     expect(html).toContain("/connectors/11111111-1111-4111-8111-111111111111");
   });
 

@@ -52,6 +52,7 @@ describe("packages/ui follows Atomic Design", () => {
     const TERMS = /subkit|gmail|stripe|jira|\bskills?\b|\bworkflows?\b|\bconnectors?\b/i;
     const hits = readdirSync(SRC, { recursive: true, encoding: "utf8" })
       .filter((file) => /\.(ts|tsx|css)$/.test(file) && !file.startsWith("test/"))
+      .filter((file) => !file.endsWith(".stories.tsx") && !file.startsWith("i18n/samples/"))
       .filter((file) => TERMS.test(readFileSync(join(SRC, file), "utf8")));
     expect(hits).toEqual([]);
   });

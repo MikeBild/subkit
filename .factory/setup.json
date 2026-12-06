@@ -4,7 +4,8 @@
     "lint": "bun run lint",
     "typecheck": "bun run typecheck",
     "journeys": "bun test qa/runner && bun qa/runner/cli.ts specs --check",
-    "invariants": "bun run verify invariants"
+    "invariants": "bun run verify invariants",
+    "specs": "bun qa/runner/cli.ts features"
   },
   "merge": "auto",
   "hunt": false,

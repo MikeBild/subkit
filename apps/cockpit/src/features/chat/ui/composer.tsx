@@ -33,6 +33,7 @@ import {
   pendingKey,
   takeAttachmentFiles,
 } from "../api/attachments";
+import { dropSendFlag } from "../hooks/chat-path";
 import type { RestoreComposer } from "../model/labels";
 import { type ChatText, composerAnswerAccepted } from "../model/text";
 import type { TrayChip } from "../model/tray-model";
@@ -56,6 +57,7 @@ export function ChatComposer({
   tray = [],
   onOpenTray = () => {},
   onRemoveTray = () => {},
+  autoSend = false,
 }: {
   disabled: boolean;
   status: React.ComponentProps<typeof PromptInputSubmit>["status"];
@@ -72,6 +74,7 @@ export function ChatComposer({
   tray?: readonly TrayChip[];
   onOpenTray?: (chip: TrayChip) => void;
   onRemoveTray?: (id: string) => void;
+  autoSend?: boolean;
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -118,6 +121,30 @@ export function ChatComposer({
       restoreRef.current = null;
     };
   }, [restoreRef, setInput]);
+  const submit = async (text: string) => {
+    if (seedPending) return;
+    const trimmed = text.trim();
+    if (!trimmed && attachments.length === 0 && tray.length === 0) return;
+    if (!composerAnswerAccepted(answer, trimmed)) {
+      setAnswerRejected(true);
+      throw new Error("answer rejected");
+    }
+    setAnswerRejected(false);
+    const sent = reconcileReferences(trimmed, references);
+    controller.textInput.clear();
+    setReferences([]);
+    if (!(await onSend(trimmed, sent))) throw new Error("request handed back");
+  };
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  const autoSent = useRef(false);
+  const autoText = controller.textInput.value;
+  useEffect(() => {
+    if (!autoSend || autoSent.current || seedPending || disabled || !autoText.trim()) return;
+    autoSent.current = true;
+    dropSendFlag();
+    submitRef.current(autoText).catch(() => undefined);
+  }, [autoSend, seedPending, disabled, autoText]);
   const [query, setQuery] = useState<string | null>(null);
   const { candidates, isLoading } = useMentionCandidates(query, session.permissions);
   const mentions = useMentionInput({
@@ -158,6 +185,14 @@ export function ChatComposer({
     });
   };
   useDirtyGuard(controller.textInput.value.trim().length > 0 || attachments.length > 0);
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || textarea.disabled) return;
+    const active = textarea.ownerDocument.activeElement;
+    if (active && active !== textarea.ownerDocument.body) return;
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    if (!coarse) textarea.focus({ preventScroll: true });
+  }, []);
   return (
     <Popover open={mentions.open} onOpenChange={(open) => !open && mentions.close()}>
       <PopoverAnchor asChild>
@@ -173,20 +208,7 @@ export function ChatComposer({
           <PromptInput
             data-testid="chat-composer"
             inputGroupClassName="h-auto gap-1.5 rounded-xl p-2 has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30"
-            onSubmit={async ({ text }) => {
-              if (seedPending) return;
-              const trimmed = text.trim();
-              if (!trimmed && attachments.length === 0 && tray.length === 0) return;
-              if (!composerAnswerAccepted(answer, trimmed)) {
-                setAnswerRejected(true);
-                throw new Error("answer rejected");
-              }
-              setAnswerRejected(false);
-              const sent = reconcileReferences(trimmed, references);
-              controller.textInput.clear();
-              setReferences([]);
-              if (!(await onSend(trimmed, sent))) throw new Error("request handed back");
-            }}
+            onSubmit={({ text }) => submit(text)}
           >
             {attachments.length > 0 || tray.length > 0 ? (
               <PromptInputHeader className="p-0" data-testid="chat-attachments">
