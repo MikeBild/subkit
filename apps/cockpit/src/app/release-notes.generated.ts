@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "66e7e17fdc755ab4d1ebbc7af638c004e9dc5a63",
+  "source": "8ad3ffcee8f50aadd01f8f89ef3630897a2a9596",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2663,13 +2663,26 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "German replies, suggestions and titles use one word for runs everywhere.",
         "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
       ]
+    },
+    {
+      "version": "v14.10.0",
+      "notes": [
+        "make the chat the home of the Cockpit and the desktop app (#1090)"
+      ],
+      "highlights": [
+        "The chat is now the home of SubKit: describe a job and the first answer brings a tested workflow, agent or connection you can save with one click.",
+        "A calmer layout with four main places (Chat, Inbox, Workflows, Agents), a search that jumps anywhere and a chat field on every page.",
+        "Questions in the chat stay put: typing “yes” answers the open question, older questions can no longer be clicked by mistake, and a reload picks up where you left off.",
+        "Results show up the way they are meant to be read: tables, charts, flow diagrams, documents and files, with saved secrets always masked.",
+        "Something not working? “Report a problem” fills in the details for you, and the answer from support comes back into the same conversation.",
+        "Slack and Telegram show the same approval cards as the Cockpit and reply in your workspace language.",
+        "Saving a reviewed workflow works the first time, and agents start with every AI connection you have set up."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "make the chat the home of the Cockpit and the desktop app (#1090)"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -2935,6 +2948,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Something not working? “Report a problem” fills in the details for you, and the answer from support comes back into the same conversation.",
       "Slack and Telegram show the same approval cards as the Cockpit and reply in your workspace language.",
       "Saving a reviewed workflow works the first time, and agents start with every AI connection you have set up."
+    ],
+    "14.10.1": [
+      "SubKit Desktop is available again: the 14.10 desktop apps for Mac and Windows ship with this release.",
+      "Every page now uses the same width and spacing, and loading looks the same everywhere, in light and dark mode.",
+      "Keep typing while SubKit works: your next message waits and is sent once the current answer is done.",
+      "The chat speaks your workspace language throughout, with readable field names and no technical codes.",
+      "Asking “show me the open issues every Monday” builds the workflow in the first answer, without saying “workflow”.",
+      "A new API key is shown once in its own card, and the AI never sees it.",
+      "The audit log has a search, and agent and workflow pages show each fact once with clear actions."
     ]
   }
 };
