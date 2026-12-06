@@ -33,7 +33,7 @@ import {
   normalizeConfirmOutput,
 } from "../tools/ask-user/interpret-confirm.ts";
 import { conversationTurnId, markConversationTurnFailed } from "../turns.ts";
-import type { TaskRunMarker } from "../types.ts";
+import type { TaskRunMarker, TurnEvent } from "../types.ts";
 import { getConversation } from "./get.ts";
 import {
   ConversationNotFoundError,
@@ -317,6 +317,7 @@ async function settleElicitation(
     set: { updated_at: new Date() },
   });
 
+  const shownOnce: TurnEvent[] = [];
   const autoPersist = await applyElicitationOutcome({
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
@@ -324,6 +325,10 @@ async function settleElicitation(
     answer_actor: p.answer_actor,
     ...(principal !== undefined ? { principal } : {}),
     ...(p.surface ? { surface: p.surface } : {}),
+    emitEvent: (event) => {
+      if (p.onEvent) p.onEvent(event);
+      else shownOnce.push(event);
+    },
     output,
     elicitation: {
       id: resolved.id,
@@ -430,7 +435,10 @@ async function settleElicitation(
       exec,
     );
   }
-  return { conversation: updated.conversation, result };
+  return {
+    conversation: updated.conversation,
+    result: shownOnce.length > 0 ? { ...result, events: [...shownOnce, ...result.events] } : result,
+  };
 }
 
 export {

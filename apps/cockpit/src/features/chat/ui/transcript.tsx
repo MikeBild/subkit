@@ -39,6 +39,7 @@ import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { MessageTasks } from "./message-tasks";
 import { FollowSubmittedTurn } from "./parts";
 import { CHAT_INDENT, CHAT_TURN_GAP } from "./rhythm";
+import { SecretOnceCard } from "./secret-once-card";
 
 export function ChatTranscript({
   turn,
@@ -96,6 +97,7 @@ export function ChatTranscript({
     optimistic,
     liveCalls,
     streamedDiffs,
+    secrets,
     streamedText,
     submitTurn,
     submitForm,
@@ -382,6 +384,11 @@ export function ChatTranscript({
                 />
               </MessageScrollerItem>
             ) : null}
+            {secrets.map((secret) => (
+              <MessageScrollerItem key={secret.id} className={CHAT_INDENT}>
+                <SecretOnceCard secret={secret} />
+              </MessageScrollerItem>
+            ))}
             {streamedDiffs.length > 0 && (
               <MessageScrollerItem className={CHAT_INDENT}>
                 <div className="grid gap-3" data-testid="chat-streamed-diffs">

@@ -67,10 +67,26 @@ export function matchesPositiveWorkflowCreationPattern(text: string, pattern: Re
   return hasUnnegatedMatch(text, pattern);
 }
 
+const WEEKDAYS_DE = "montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag";
+const WEEKDAYS_EN = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
+
+const RECURRING_REQUEST = new RegExp(
+  String.raw`(?<!\p{L})(?:jede[nrsm]?\s+(?:${WEEKDAYS_DE}|tag|morgen|abend|woche|monat|stunde|werktag)|t\u00e4glich|w\u00f6chentlich|monatlich|st\u00fcndlich|werktags|every\s+(?:${WEEKDAYS_EN}|day|week|month|hour|morning|evening|weekday)|daily|weekly|monthly|hourly)(?!\p{L})`,
+  "iu",
+);
+
+const WATCH_REQUEST =
+  /(?<!\p{L})(?:beobachte|\u00fcberwache|benachrichtige\s+mich|informiere?\s+mich|schicke?\s+mir|sende\s+mir|watch|monitor|notify\s+me|alert\s+me|send\s+me|e?mail\s+me)(?!\p{L})/iu;
+
+const TASK_OR_QUESTION =
+  /(?<!\p{L})(?:aufgaben?|tasks?|agents?|agenten|warum|wieso|weshalb|why)(?!\p{L})|\?\s*$/iu;
+
 export function matchesWorkflowAuthoringPattern(text: string): boolean {
   if (CONNECTOR_OBJECT_REJECT.test(text)) return false;
   if (ENUMERATION_PREFIX_REJECT.test(text)) return false;
-  return hasUnnegatedMatch(text, VERB_TO_NOUN) || hasUnnegatedMatch(text, NOUN_TO_VERB);
+  if (hasUnnegatedMatch(text, VERB_TO_NOUN) || hasUnnegatedMatch(text, NOUN_TO_VERB)) return true;
+  if (TASK_OR_QUESTION.test(text)) return false;
+  return hasUnnegatedMatch(text, RECURRING_REQUEST) || hasUnnegatedMatch(text, WATCH_REQUEST);
 }
 
 export function detectAuthoringIntent(message: string | null | undefined): boolean {
