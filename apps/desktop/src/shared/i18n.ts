@@ -9,8 +9,8 @@ const MESSAGES = {
   "tray.inbox": { de: "Eingang ({count})", en: "Inbox ({count})" },
   "tray.inbox.none": { de: "Eingang", en: "Inbox" },
   "tray.pause": {
-    de: "Benachrichtigungen 1 Stunde pausieren",
-    en: "Pause notifications for 1 hour",
+    de: "1 Stunde pausieren",
+    en: "Pause for 1 hour",
   },
   "tray.resume": { de: "Benachrichtigungen fortsetzen", en: "Resume notifications" },
   "tray.checkUpdates": { de: "Nach Updates suchen", en: "Check for updates" },

@@ -154,7 +154,8 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
                       <input
                         className="min-w-48 flex-1 rounded-md border bg-background px-2 py-1 text-sm"
                         aria-label={t("workspace.approvals.httpTarget")}
-                        placeholder={`POST ${c.origin ?? "https://example.com"}/…`}
+                        placeholder="POST /…"
+                        title={`POST ${c.origin ?? "https://example.com"}/…`}
                         value={manual[c.id] ?? ""}
                         onChange={(e) => setManual({ ...manual, [c.id]: e.target.value })}
                       />
