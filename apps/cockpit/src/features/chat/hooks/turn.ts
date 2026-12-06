@@ -39,6 +39,7 @@ import { applyLiveCall, type LiveCall, reduceLiveCall } from "../model/live-call
 import { nextSuggestionOf } from "../model/next-suggestion";
 import { openQuestionOf } from "../model/open-question";
 import { LIVE_POLICY_KEY, livePolicy } from "../model/policy";
+import { type SecretOnce, secretOnceOf, withSecret } from "../model/secret-once";
 import { type ConversationSelection, pinSelectionForSend } from "../model/selection";
 import {
   type ChatNavigation,
@@ -94,6 +95,7 @@ export function useChatTurn({
   const queryClient = useQueryClient();
   const [streamedText, setStreamedText] = useState("");
   const [streamedDiffs, setStreamedDiffs] = useState<StreamedDiff[]>([]);
+  const [secrets, setSecrets] = useState<SecretOnce[]>([]);
   const [liveCalls, setLiveCalls] = useState<LiveCall[]>([]);
   const [activity, setActivity] = useState<TurnActivity>(() => startActivity(Date.now()));
   const [liveTick, setLiveTick] = useState(0);
@@ -120,6 +122,7 @@ export function useChatTurn({
     sessionRef.current = nextSessionKey(sessionRef.current, navigation);
     setSessionKey(sessionRef.current);
     clearStream();
+    setSecrets([]);
     setStartedHere(beginsHere);
     setOptimistic(null);
   };
@@ -131,6 +134,7 @@ export function useChatTurn({
       sessionRef.current = nextSessionKey(sessionRef.current, "popstate");
       setSessionKey(sessionRef.current);
       clearStream();
+      setSecrets([]);
       setSuggestion(null);
       setStartedHere(next.kind === "new");
       setOptimistic(null);
@@ -163,6 +167,11 @@ export function useChatTurn({
   const onTurnEvent = (event: { type: string; [key: string]: unknown }) => {
     if (event.type === "next_suggestion") {
       setSuggestion(nextSuggestionOf(event));
+      return;
+    }
+    const secret = secretOnceOf(event);
+    if (secret) {
+      setSecrets((current) => withSecret(current, secret));
       return;
     }
     const card = cardFromEvent(event);
@@ -567,6 +576,7 @@ export function useChatTurn({
     activity,
     streamedText,
     streamedDiffs,
+    secrets,
     liveCalls,
     liveTick,
     suggestion,

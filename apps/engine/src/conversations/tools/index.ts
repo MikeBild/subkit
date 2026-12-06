@@ -114,6 +114,7 @@ export interface ToolContext {
     before: string;
     after: string;
   }) => void;
+  emitSecretOnce?: (secret: { label: string; value: string }) => void;
   elicitationBridge?: ElicitationBridge;
 }
 
