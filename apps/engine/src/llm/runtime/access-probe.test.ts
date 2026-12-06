@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APICallError } from "ai";
 import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
+import { withTestEnv } from "../../test-helpers/determinism/env.ts";
 import { probeLlmAccess, probeModel, probeVerdict } from "./access-probe.ts";
 
 function apiError(statusCode: number, message = "request failed"): APICallError {
@@ -199,11 +200,10 @@ describe("probeModel — which model the first-start check uses", () => {
 });
 
 test("bug #1051: production mock access requires an explicit opt-in", async () => {
-  const previous = process.env.NODE_ENV;
+  const environment = withTestEnv({ NODE_ENV: "production" });
   const dir = mkdtempSync(join(tmpdir(), "mock-guard-"));
   let iteration = 0;
   try {
-    process.env.NODE_ENV = "production";
     for (const allow of [undefined, "1", undefined]) {
       _resetConfigForTests();
       const configPath = join(dir, `${iteration++}.json`);
@@ -229,8 +229,7 @@ test("bug #1051: production mock access requires an explicit opt-in", async () =
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
-    if (previous === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous;
+    environment.restore();
     _resetConfigForTests();
   }
 });
