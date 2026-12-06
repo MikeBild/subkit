@@ -296,7 +296,7 @@ function AuditEntryButton({
         )}
       >
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="line-clamp-2 text-sm font-semibold leading-5 break-words">
+          <span className="line-clamp-2 hyphens-auto text-sm font-semibold leading-5 break-words">
             {auditSentence(entry, t)}
           </span>
           <span className="truncate text-xs text-muted-foreground">

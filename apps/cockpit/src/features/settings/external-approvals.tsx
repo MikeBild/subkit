@@ -57,10 +57,13 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         ? t("workspace.approvals.inheritAllow")
         : t("workspace.approvals.inheritAsk");
     return (
-      <label key={label} className="flex items-center justify-between gap-4 border-b py-2">
-        <span className="min-w-0 break-words">{label}</span>
+      <label
+        key={label}
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-2"
+      >
+        <span className="min-w-0 flex-1 basis-32 break-words">{label}</span>
         <select
-          className="rounded-md border bg-background px-2 py-1 text-sm"
+          className="max-w-full rounded-md border bg-background px-2 py-1 text-sm"
           aria-label={label}
           disabled={save.isPending}
           value={selected?.mode ?? "default"}
