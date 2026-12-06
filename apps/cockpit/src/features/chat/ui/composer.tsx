@@ -59,6 +59,7 @@ export function ChatComposer({
   onRemoveTray = () => {},
   autoSend = false,
   tools,
+  queueing = false,
 }: {
   disabled: boolean;
   status: React.ComponentProps<typeof PromptInputSubmit>["status"];
@@ -77,6 +78,7 @@ export function ChatComposer({
   onRemoveTray?: (id: string) => void;
   autoSend?: boolean;
   tools?: ReactNode;
+  queueing?: boolean;
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -142,11 +144,12 @@ export function ChatComposer({
   const autoSent = useRef(false);
   const autoText = controller.textInput.value;
   useEffect(() => {
-    if (!autoSend || autoSent.current || seedPending || disabled || !autoText.trim()) return;
+    if (!autoSend || autoSent.current || seedPending || disabled || queueing || !autoText.trim())
+      return;
     autoSent.current = true;
     dropSendFlag();
     submitRef.current(autoText).catch(() => undefined);
-  }, [autoSend, seedPending, disabled, autoText]);
+  }, [autoSend, seedPending, disabled, queueing, autoText]);
   const [query, setQuery] = useState<string | null>(null);
   const { candidates, isLoading } = useMentionCandidates(query, session.permissions);
   const mentions = useMentionInput({

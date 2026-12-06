@@ -68,11 +68,36 @@ export function initialFieldValue(field: ChatFormField): string | boolean | stri
 export function formFieldLabel(
   field: Pick<ChatFormField, "name" | "label">,
   known: Readonly<Record<string, string>>,
+  words: Readonly<Record<string, string>> = {},
+  locale: "de" | "en" = "en",
 ): CatalogLabel {
-  if (field.label && field.label !== field.name) return { text: field.label, machine: false };
+  if (field.label && field.label !== field.name && !MACHINE_KEY.test(field.label))
+    return { text: field.label, machine: false };
   const named = known[field.name];
   if (named) return { text: named, machine: false };
-  return { text: field.name, machine: true };
+  return { text: humanizeKey(field.name, words, locale), machine: false };
+}
+
+const MACHINE_KEY = /^[a-z0-9]+(?:[_.-][a-z0-9]+)+$|^[a-z]+[A-Z][A-Za-z0-9]*$/;
+
+export function humanizeKey(
+  key: string,
+  words: Readonly<Record<string, string>>,
+  locale: "de" | "en",
+): string {
+  const parts = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[\s_.-]+/)
+    .filter(Boolean)
+    .map((part) => part.toLowerCase());
+  if (parts.length === 0) return key;
+  const named = parts.map((part) => words[part] ?? part);
+  if (locale === "de")
+    return named.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("-");
+  const text = named
+    .map((part, index) => (index === 0 || part === part.toUpperCase() ? part : part.toLowerCase()))
+    .join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function formValues(

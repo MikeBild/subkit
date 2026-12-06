@@ -64,3 +64,30 @@ test("a sensitive text field is masked too and never shows a default", () => {
   expect(input(html, "form-field-0")).toContain('type="password"');
   expect(html).not.toContain("leaked-default");
 });
+
+test("field labels never show a raw key or monospace, in German and English", () => {
+  const keyed: ChatForm = {
+    ...credential,
+    intentKind: undefined,
+    fields: [
+      { name: "recipient_email", label: "recipient_email", type: "text", required: true },
+      { name: "report_date", label: "report_date", type: "text" },
+      { name: "sender_name", label: "senderName", type: "text" },
+    ],
+  };
+  for (const locale of ["de", "en"] as const) {
+    const html = render(keyed, locale);
+    const labels = [...html.matchAll(/<label[^>]*>(.*?)<\/label>/g)].map((m) => m[1] ?? "");
+    expect(labels).toHaveLength(3);
+    for (const label of labels) {
+      expect(label).not.toMatch(/[a-z]_[a-z]|[a-z][A-Z]/);
+      expect(label).not.toContain("<code");
+    }
+    expect(labels[0]?.toLowerCase()).toContain(
+      translate(locale, "chat.form.word.recipient").toLowerCase(),
+    );
+    expect(labels[0]?.toLowerCase()).toContain(
+      translate(locale, "chat.form.word.email").toLowerCase(),
+    );
+  }
+});
