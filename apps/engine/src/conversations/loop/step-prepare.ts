@@ -81,6 +81,7 @@ async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt):
     ...new Set([
       ...state.paletteSkills,
       ...parseLoadedSkills(skillRow?.loaded_skills).map((entry) => entry.slug),
+      ...(attempt.authoringFocusSkill ? [attempt.authoringFocusSkill] : []),
     ]),
   ];
   const intakeItemsNow = intakeReviewInProgress(ctx.getDraft());
