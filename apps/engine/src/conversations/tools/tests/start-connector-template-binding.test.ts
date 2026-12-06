@@ -251,6 +251,10 @@ describe("start_connector_from_description — template binding", () => {
       auth_type: "none",
     });
     expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error("expected ok result");
+    const data = started.data as BindingPayload & { next_phase?: { hint?: string } };
+    expect(data.matched_template?.credential_hints).toEqual([]);
+    expect(data.next_phase?.hint).toContain("No credential needed");
     const connector = toolCtx.base.getDraft().connector;
     expect(connector?.template_slug).toBe("github");
     expect(connector?.auth_type).toBe("none");
