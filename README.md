@@ -491,6 +491,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Start every job in the chat: the first answer brings a tested workflow, agent or connection you save with one click, and every other page is a visual second way in | 14.10.0 |
 | Add a service that signs in through its own login page right from the chat | 14.9.2 |
 | See each item that needs you with one state and the reason or next step under it | 14.9.1 |
 | Follow what runs and what waits for you at a glance, with one status rail in the chat, the runs and the top bar, and a calmer Cockpit and desktop with technical details folded away | 14.9.0 |
