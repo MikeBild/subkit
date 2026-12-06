@@ -47,6 +47,17 @@ test("engine URLs permit HTTP and HTTPS", () => {
   expect(() => normalizeEngineUrl("https://engine.example/?key=value")).toThrow();
 });
 
+test("an address copied from a Cockpit tab keeps only the engine part", () => {
+  expect(normalizeEngineUrl("https://engine.example/cockpit/chat/c-1?card=2#latest")).toBe(
+    "https://engine.example",
+  );
+  expect(normalizeEngineUrl("https://engine.example/api/cockpit/intake")).toBe(
+    "https://engine.example/api",
+  );
+  expect(normalizeEngineUrl("https://engine.example/cockpit")).toBe("https://engine.example");
+  expect(() => normalizeEngineUrl("https://key@engine.example/cockpit/chat")).toThrow();
+});
+
 test("clip paths are stable for a URL and ignore its fragment", async () => {
   const first = await clipPath("https://example.test/page?view=all#first");
   const second = await clipPath("https://example.test/page?view=all#second");

@@ -96,6 +96,22 @@ describe("edit_workflow_patch", () => {
     expect(draftRef.current.workflow?.max_llm_tokens_per_run).toBe(70_000);
   });
 
+  test("an applied patch shows the person no raw JSON diff", async () => {
+    const draftRef = { current: makeDraft() };
+    const diffs: string[] = [];
+    const result = await editWorkflowPatchTool.execute(
+      {
+        ...makeCtx(() => draftRef.current, draftRef),
+        emitDiff: ({ title }) => {
+          diffs.push(title);
+        },
+      },
+      { patches: [{ op: "add", path: "/max_llm_tokens_per_run", value: 70_000 }] },
+    );
+    expect(result.ok).toBe(true);
+    expect(diffs).toEqual([]);
+  });
+
   test("multi-op patch is applied atomically + persisted to the draft", async () => {
     const draftRef = { current: makeDraft() };
     const result = await editWorkflowPatchTool.execute(

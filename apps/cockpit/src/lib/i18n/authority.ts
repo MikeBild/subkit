@@ -112,7 +112,7 @@ export const authorityEn = {
   "authority.suggestion.hookMinimum.other":
     "Suggested minimum for a webhook: only {count} calls arrived in the last {days} days.",
   "authority.adjustPrompt":
-    "Automatic runs of this workflow cannot be approved yet. Diagnose which steps block the approval and change exactly those steps so an approval can cover them; keep the schedule and destinations unless I ask otherwise. Check the change without live effects and save it as a draft. Do not activate or approve anything: a person approves in the dialog afterwards. If no permitted change exists, say plainly why and what works instead. If a business detail such as a sender or recipient is missing, ask one short question with clear options and a recommendation. Answer briefly, without code or tool names.",
+    "Why can’t automatic runs of this workflow be approved? Please change the blocking steps so an approval can cover them and save the change as a draft.",
   "authority.incompleteTitle": "Request details are incomplete",
   "authority.incompleteDescription":
     "Check again. If details are still missing, adjust the workflow before granting permission.",
@@ -566,7 +566,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.suggestion.hookMinimum.other":
     "Vorschlag: Mindestwert für Webhooks – in den letzten {days} Tagen kamen nur {count} Aufrufe.",
   "authority.adjustPrompt":
-    "Automatische Runs dieses Ablaufs lassen sich noch nicht freigeben. Ermittle, welche Schritte die Freigabe blockieren, und baue genau diese Schritte so um, dass eine Freigabe sie abdecken kann; Zeitplan und Ziele bleiben, außer ich wünsche es anders. Prüfe die Änderung ohne Live-Wirkungen und speichere sie als Entwurf. Aktiviere nichts und gib nichts frei: Die Freigabe erteilt danach ein Mensch im Dialog. Ist kein zulässiger Umbau möglich, sage klar warum und was stattdessen geht. Fehlt eine fachliche Angabe wie Absender oder Empfänger, stelle eine kurze Frage mit klaren Auswahlmöglichkeiten und einer Empfehlung. Antworte knapp, ohne Code oder Tool-Namen.",
+    "Warum lassen sich automatische Runs dieses Workflows nicht freigeben? Bitte bau die blockierenden Schritte so um, dass eine Freigabe sie abdeckt, und speichere die Änderung als Entwurf.",
   "authority.incompleteTitle": "Anfragedetails fehlen",
   "authority.incompleteDescription":
     "Erneut prüfen. Fehlen weiterhin Details, den Workflow vor der Freigabe anpassen.",

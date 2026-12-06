@@ -541,21 +541,12 @@ export async function applyWorkflowPatchToDraft(
           }
         : (currentDraft.latest_preview ?? null);
 
-    const beforeJson = canonicalJson(workflowDraft);
     const draftForMutation =
       remappedPreview !== (currentDraft.latest_preview ?? null)
         ? { ...currentDraft, latest_preview: remappedPreview }
         : currentDraft;
     const nextDraft = withWorkflowDraft(draftForMutation, patched, "workflow_step_updated");
     await ctx.setDraft(nextDraft);
-    if (ctx.emitDiff) {
-      ctx.emitDiff({
-        title: `workflow patch · ${patches.length} ${patches.length === 1 ? "op" : "ops"}`,
-        language: "json",
-        before: beforeJson,
-        after: canonicalJson(patched),
-      });
-    }
 
     const probedConnectorSlugs = await collectProbedConnectorSlugs(
       ctx,

@@ -40,6 +40,7 @@ import {
   isFreshAuthRefusal,
   maskedLine,
   metadataOf,
+  NAME_EXAMPLE,
   needsFreshAuth,
   originsOf,
   scopeChoices,
@@ -425,7 +426,7 @@ function AddDialog({
             help={t("vault.field.nameHelp")}
             value={draft.name}
             onChange={(next) => change({ name: next })}
-            placeholder="crm-token"
+            placeholder={NAME_EXAMPLE[draft.kind]}
             error={nameError}
             required
             mono

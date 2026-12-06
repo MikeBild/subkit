@@ -121,6 +121,8 @@ test("production settings route cannot create orphan hosted secrets even at full
   expect(response.status).toBe(422);
   const body = await response.text();
   expect(body).toContain("global policy");
+  expect(body).toContain("subkit ai setup");
+  expect(body).toContain("subkit ai connections add");
   expect(body).not.toContain("private-runtime-canary");
   expect(await snapshot()).toEqual(before);
 });
