@@ -1,0 +1,61 @@
+import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+for (const mode of ["journey", "shared", "shared-ambient"] as const) {
+  test(`bug #1051: ${mode} forwards only an explicit journey mock opt-in`, async () => {
+    const dir = await mkdtemp(join(tmpdir(), "stdio-launcher-"));
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+    const binary =
+      '#!/bin/sh\nprintf "%s %s %s\\n" "$SUBKIT_DEPLOYMENT_MODE" "$NODE_ENV" "${SUBKIT_ALLOW_MOCK-unset}"\n';
+    try {
+      await mkdir(join(dir, "results"));
+      await writeFile(join(dir, "probe"), binary);
+      await writeFile(
+        join(dir, "results/release.json"),
+        JSON.stringify({
+          asset_digests: { engine_linux_x64: createHash("sha256").update(binary).digest("hex") },
+        }),
+      );
+      const script = `
+set -euo pipefail
+source qa/lib/launcher.sh
+export QA_RUNTIME="$PROBE_DIR" QA_RESULTS="$PROBE_DIR/results"
+QA_PIN_ENGINE_IMAGE=synthetic QA_PIN_TAG=synthetic QA_PIN_COMMIT=synthetic
+QA_LAUNCHER_PROJECT=synthetic QA_LAUNCHER_COMPOSE=()
+SUBKIT_BOOTSTRAP_KEY=synthetic MASTER_KEY=synthetic
+qa_database_up() { QA_DATABASE_MODE=external; QA_DATABASE_URL=postgres://synthetic; }
+qa_object_store_up() { QA_OBJECT_STORAGE_MODE=external; QA_OBJECT_STORAGE_ENV=(OBJECT_STORAGE_BACKEND=s3); }
+curl() {
+  if [[ "$1" == -fsSL ]]; then cp "$PROBE_DIR/probe" "$QA_RUNTIME/engine_linux_x64";
+  else wait "$QA_ENGINE_PID"; fi
+}
+qa_launcher_begin() { QA_JOURNEY_DIR=synthetic; }
+qa_launcher_assert_release() { :; }
+python3() { if [[ "$1" == -c ]]; then command python3 "$@"; fi; }
+node() { :; }
+source() { :; }
+${mode === "journey" ? '. qa/exploratory/second-admin-confirms-stdio-mcp-command-on-multi-user-engine/local.sh "$QA_RESULTS"' : "QA_DEPLOYMENT_MODE=server qa_launcher_start_engine"}
+cat "$QA_RUNTIME/engine.raw"
+exec 9>&-
+`;
+      const env = { ...process.env, PROBE_DIR: dir };
+      delete env.SUBKIT_ALLOW_MOCK;
+      if (mode === "shared-ambient") env.SUBKIT_ALLOW_MOCK = "1";
+      const child = Bun.spawn(["bash", "-c", script], { env, stdout: "pipe", stderr: "pipe" });
+      const [stdout, stderr, status] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+        child.exited,
+      ]);
+      expect(status, stderr).toBe(0);
+      expect(stdout.trim().split("\n").at(-1)).toBe(
+        `server production ${mode === "journey" ? "1" : "unset"}`,
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}

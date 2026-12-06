@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APICallError } from "ai";
@@ -196,4 +196,40 @@ describe("probeModel — which model the first-start check uses", () => {
     });
     expect(JSON.stringify(result)).not.toContain("Cockpit");
   });
+});
+
+test("bug #1051: production mock access requires an explicit opt-in", async () => {
+  const previous = process.env.NODE_ENV;
+  const dir = mkdtempSync(join(tmpdir(), "mock-guard-"));
+  let iteration = 0;
+  try {
+    process.env.NODE_ENV = "production";
+    for (const allow of [undefined, "1", undefined]) {
+      _resetConfigForTests();
+      await loadConfig({
+        env: {
+          DATABASE_URL: "postgres://placeholder/mock-guard",
+          NODE_ENV: "production",
+          ...(allow ? { SUBKIT_ALLOW_MOCK: allow } : {}),
+        },
+        configPathOverride: join(dir, `${iteration++}.json`),
+      });
+      const result = await probeLlmAccess({ provider: "mock", api_key: "mock" });
+      expect(result).toEqual(
+        allow
+          ? { ok: true, model: null }
+          : {
+              ok: false,
+              model: null,
+              code: "misconfigured",
+              reason: "Test responses are disabled.",
+            },
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+    _resetConfigForTests();
+  }
 });

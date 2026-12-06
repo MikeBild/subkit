@@ -3,7 +3,7 @@ import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-test("bug #1051: second-admin journey bootstraps without optional AI access", async () => {
+test("bug #1051: second-admin journey bootstraps with explicit mock AI access", async () => {
   const results = await mkdtemp(join(tmpdir(), "stdio-bootstrap-"));
   const requests: Array<{ path: string; method: string; body: unknown }> = [];
   const server = Bun.serve({
@@ -56,6 +56,8 @@ test("bug #1051: second-admin journey bootstraps without optional AI access", as
           token: "synthetic-bootstrap-key",
           admin_email: "qa-stdio-admin-a@example.test",
           tenant_name: "QA stdio confirmation",
+          llm_provider: "mock",
+          llm_api_key: "mock",
         },
       },
     ]);
