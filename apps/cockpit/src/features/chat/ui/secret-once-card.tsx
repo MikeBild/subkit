@@ -20,7 +20,7 @@ export function SecretOnceView({
       testId={`chat-secret-once-${secret.id}`}
       action={
         hidden ? null : (
-          <Button variant="outline" size="sm" onClick={onHide}>
+          <Button variant="outline" size="sm" onClick={onHide} data-testid="chat-secret-once-hide">
             {t("chat.secretOnce.done")}
           </Button>
         )

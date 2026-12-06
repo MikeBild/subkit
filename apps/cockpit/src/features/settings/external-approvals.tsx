@@ -63,7 +63,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
       >
         <span className="min-w-0 flex-1 basis-32 break-words">{label}</span>
         <select
-          className="max-w-full rounded-md border bg-background px-2 py-1 text-sm"
+          className="min-w-0 rounded-md border bg-background px-2 py-1 text-sm"
           aria-label={label}
           disabled={save.isPending}
           value={selected?.mode ?? "default"}

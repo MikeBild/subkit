@@ -109,7 +109,7 @@ describe("/v1/audit-log", () => {
         actor_type: "user",
         actor_id: srv.userId,
         action: "workflow.created" as never,
-        resource_type: "audit_test",
+        resource_type: "audit_search_test",
         resource_id: crypto.randomUUID(), // allow-random: test-only resource id
         result: "success",
         metadata: { workflow_name: "Tesla Model Y Finanzierung beobachten" },
