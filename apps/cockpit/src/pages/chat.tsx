@@ -709,6 +709,7 @@ export function ChatPage() {
             restoreComposer={restoreComposer}
             budget={budget}
             model={current?.model ?? session.ai_access?.model ?? null}
+            usage={detail.data?.usage ?? null}
             starters={
               startersVisible({
                 messages: messages.length,
@@ -720,7 +721,9 @@ export function ChatPage() {
                 <>
                   <ChatStart onPick={fillComposer} />
                   {session.permissions.includes("conversation:write") && (
-                    <SetupSample job="tickets" />
+                    <div className="mb-3 [&>*]:mt-0">
+                      <SetupSample job="tickets" />
+                    </div>
                   )}
                 </>
               ) : null

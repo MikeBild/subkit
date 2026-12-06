@@ -1,4 +1,5 @@
 import type { PageFailureSpec } from "@ui/lib/errors";
+import { PAGE_COLUMN, PAGE_GUTTER, READING_WIDTH } from "@ui/lib/page-frame";
 import { cn } from "@ui/lib/utils";
 import { ErrorState } from "@ui/molecules/error-notice";
 import type { ReactNode } from "react";
@@ -16,12 +17,9 @@ export type PageSurface =
   | "installation"
   | "audit";
 
-export function pageColumn(kind: PageKind): string {
-  if (kind === "workspace") return "w-full";
-  return kind === "settings" ? "w-full max-w-[1440px]" : "w-full max-w-[1280px]";
+export function pageColumn(): string {
+  return PAGE_COLUMN;
 }
-
-const PAGE_GUTTER = "px-4 sm:px-8";
 
 export function pageGutter(kind: PageKind): string {
   return kind === "workspace" ? "" : PAGE_GUTTER;
@@ -48,7 +46,7 @@ export function Page({
   failure?: PageFailureSpec | null;
   children: ReactNode;
 }) {
-  const column = pageColumn(kind);
+  const column = pageColumn();
   const pad = pageGutter(kind);
   const failed = usePageFailure(failure);
   return (
@@ -110,4 +108,4 @@ export function Page({
   );
 }
 
-export const READING_COLUMN = "w-full max-w-3xl";
+export const READING_COLUMN = READING_WIDTH;
