@@ -1040,7 +1040,7 @@ export function AuditTimelinePage() {
             onChange={changeQuery}
             label={t("audit.timeline.search")}
             testId="audit-search"
-            className="max-w-xs"
+            className="sm:w-80"
           />
           <FilterChips
             label={t("audit.kind.chips")}

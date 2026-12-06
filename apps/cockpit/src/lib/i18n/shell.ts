@@ -174,6 +174,8 @@ export const shellEn = {
   "pattern.saveBar.unsaved": "{count} unsaved changes",
   "pattern.saveBar.unsaved.one": "1 unsaved change",
   "pattern.help": "Explanation",
+  "pattern.more": "Show more",
+  "pattern.less": "Show less",
   "installation.install": "Install this workspace",
   "installation.installTitle": "Install {name}",
   "installation.installDescription":
@@ -409,6 +411,8 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "pattern.saveBar.unsaved": "{count} ungespeicherte Änderungen",
   "pattern.saveBar.unsaved.one": "1 ungespeicherte Änderung",
   "pattern.help": "Erklärung",
+  "pattern.more": "Mehr anzeigen",
+  "pattern.less": "Weniger anzeigen",
   "installation.install": "Arbeitsbereich installieren",
   "installation.installTitle": "Installiere {name}",
   "installation.installDescription":

@@ -1,7 +1,7 @@
 export const automationEn = {
   "schedules.held.since": "On hold since {when}",
   "schedules.held.reviewRepair": "Fix workflow",
-  "schedules.held.reviewPrepared": "Review draft",
+  "schedules.held.reviewPrepared": "Review version",
   "schedules.held.reviewGrant": "Review approval",
   "automation.fact.untilRevoked": "until revoked",
   "automation.fact.runsSoFar.one": "{count} run so far",
@@ -67,8 +67,8 @@ export const automationEn = {
   "automation.headline.grantUnnamed": "This version is not approved yet.",
   "automation.headline.repair": "Step {step} is refused.",
   "automation.headline.repairUnnamed": "A step is refused.",
-  "automation.headline.apply": "Draft {prepared} is waiting; {active} is running.",
-  "automation.headline.applyUnnamed": "A draft is waiting; {active} is running.",
+  "automation.headline.apply": "Version {prepared} is waiting; {active} is running.",
+  "automation.headline.applyUnnamed": "A new version is waiting; {active} is running.",
   "automation.headline.paused": "Schedule and webhook are paused.",
   "automation.headline.unknown": "Whether it may run could not be verified.",
   "automation.headline.invalid":
@@ -204,7 +204,7 @@ export const automationEn = {
 export const automationDe: Record<keyof typeof automationEn, string> = {
   "schedules.held.since": "Angehalten seit {when}",
   "schedules.held.reviewRepair": "Workflow korrigieren",
-  "schedules.held.reviewPrepared": "Entwurf prüfen",
+  "schedules.held.reviewPrepared": "Version prüfen",
   "schedules.held.reviewGrant": "Freigabe prüfen",
   "automation.fact.untilRevoked": "bis auf Widerruf",
   "automation.fact.runsSoFar.one": "{count} Run bisher",
@@ -272,8 +272,8 @@ export const automationDe: Record<keyof typeof automationEn, string> = {
   "automation.headline.grantUnnamed": "Diese Version ist noch nicht freigegeben.",
   "automation.headline.repair": "Schritt {step} wird abgelehnt.",
   "automation.headline.repairUnnamed": "Ein Schritt wird abgelehnt.",
-  "automation.headline.apply": "Entwurf {prepared} wartet; es läuft {active}.",
-  "automation.headline.applyUnnamed": "Ein Entwurf wartet; es läuft {active}.",
+  "automation.headline.apply": "Version {prepared} wartet; es läuft {active}.",
+  "automation.headline.applyUnnamed": "Eine neue Version wartet; es läuft {active}.",
   "automation.headline.paused": "Zeitplan und Webhook sind pausiert.",
   "automation.headline.unknown": "Ob er laufen darf, ließ sich nicht prüfen.",
   "automation.headline.invalid":

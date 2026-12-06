@@ -1,16 +1,16 @@
 import { useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { Button } from "@ui/atoms/button";
 import { Pill } from "@ui/atoms/pill";
-import { RunBars } from "@ui/atoms/run-bars";
-import { EmptyState } from "@ui/molecules/empty-state";
 import { FlowDiagram, type FlowDiagramStep } from "@ui/organisms/flow-diagram";
 import { RunHistory, type RunHistoryRun } from "@ui/organisms/run-history";
 import { DetailPage } from "@ui/templates/detail-page";
 import { useState } from "react";
 import { recordHref, taskHref } from "@/app/links";
+import { LeadText } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
 import { ForbiddenState } from "@/components/failure-state";
 import { GrantTaskAuthority } from "@/features/grants";
+import { useSkills } from "@/features/knowledge";
 import {
   agentStatus,
   agentTrigger,
@@ -56,7 +56,11 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
   const names = new Map(
     flattenWorkflows(workflows.data?.pages).map((workflow) => [workflow.id, workflow.name]),
   );
-  const uses = agentUses(task, { workflows: names, web: t("agc.web") });
+  const skillList = useSkills();
+  const skills = new Map(
+    (skillList.data?.items ?? []).map((skill) => [skill.slug, skill.title] as const),
+  );
+  const uses = agentUses(task, { workflows: names, web: t("agc.web"), skills });
   const status = agentStatus(task);
   const list = runs.data?.items ?? [];
   const words = { t, time: (at: string) => dateTime(at) };
@@ -70,19 +74,17 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
   };
   const steps: FlowDiagramStep[] = [
     { label: agentTrigger(task, t, LOCALE_TAGS[locale]), role: "trigger" },
-    {
-      label: t("agc.agent"),
-      detail: t("agc.goal", { goal: task.goal }),
-      role: "agent",
-      kind: "agent",
-    },
-    {
-      label: t("agc.uses"),
-      detail: uses.join(" · "),
-      role: "read",
-      kind: "plug",
-      uses: uses.map((label) => ({ label })),
-    },
+    { label: task.done_when, role: "agent", kind: "agent" },
+    ...(uses.length > 0
+      ? [
+          {
+            label: t("agc.uses"),
+            role: "read" as const,
+            kind: "plug" as const,
+            uses: uses.map((label) => ({ label })),
+          },
+        ]
+      : []),
     { label: t("agc.inbox"), detail: t("agc.result"), role: "write", kind: "inbox" },
   ];
   const history: RunHistoryRun[] = list.flatMap((run) => {
@@ -114,7 +116,7 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
     <Page kind="workspace" scroll="page" testId="agent-detail" header={null}>
       <DetailPage
         title={task.name}
-        meta={t("agc.goal", { goal: task.goal })}
+        meta={<LeadText text={task.goal} testId="agent-goal" />}
         onBack={() => void navigate({ to: "/tasks" })}
         backLabel={t("agc.title")}
         actions={
@@ -126,7 +128,7 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
               <Button
                 data-testid="agent-edit"
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => void navigate({ to: `${taskHref(task.id)}?edit=1` })}
               >
                 {t("agc.form")}
@@ -135,11 +137,9 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
           </>
         }
         aside={
-          <section aria-label={t("agc.workflows")} className="flex flex-col gap-2">
-            <span className="text-sm font-semibold">{t("agc.workflows")}</span>
-            {task.bindings.workflow_ids.length === 0 ? (
-              <EmptyState inline title="–" />
-            ) : (
+          task.bindings.workflow_ids.length === 0 ? undefined : (
+            <section aria-label={t("agc.workflows")} className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">{t("agc.workflows")}</span>
               <ul className="flex flex-col gap-1 text-sm">
                 {task.bindings.workflow_ids.map((workflowId) => (
                   <li key={workflowId}>
@@ -154,12 +154,12 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          )
         }
       >
         <FlowDiagram steps={steps} label={t("wfc.flow")} />
-        <div className="flex flex-wrap items-center gap-3 rounded-panel border bg-card p-4">
+        <div className="flex flex-wrap items-center gap-3">
           {task.grant_live ? (
             <Pill tone="success">{t("agc.allowed")}</Pill>
           ) : (
@@ -176,7 +176,6 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
               </Button>
             </>
           )}
-          <RunBars history={taskRunBars(list, new Date())} className="ml-auto" />
         </div>
         <RunHistory history={taskRunBars(list, new Date())} runs={history} />
       </DetailPage>

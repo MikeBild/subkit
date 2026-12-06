@@ -92,7 +92,8 @@ describe("agent detail", () => {
     });
     const markup = await showList(<AgentDetailPage id={item.id} permissions={ALL} />, client);
     expect(markup).toContain('data-slot="flow-diagram"');
-    expect(markup).toContain(t("agc.goal", { goal: item.goal }));
+    expect(markup).toContain(item.goal);
+    expect(count(markup, item.goal)).toBe(1);
     expect(markup).toContain(t("agc.allowAsk"));
     expect(markup).toContain(t("agc.allow"));
     expect(count(markup, t("agc.discuss"))).toBeGreaterThanOrEqual(2);
