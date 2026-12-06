@@ -7,3 +7,4 @@
 - Issues labelled `found-by-qa` name their journey and acceptance criteria. Read the journey in `qa/journeys/<surface>/<journey>.md` before you change code; `bun qa/runner/cli.ts run --target main --only <journey>` reproduces it.
 - Work that automates journeys changes `qa/` only. Register each journey in `qa/journeys/catalog.json`, regenerate the specs with `bun qa/runner/cli.ts specs` and keep `bun test qa/runner` green. A journey that exposes a product defect stays as `known-failing` with the defect in `reason`.
 - Write journeys, specs and acceptance criteria in English. When you touch a German journey, translate it and lower its budget in `apps/engine/scripts/audit/allowlists/german-text.txt`.
+- Factory jobs have no Docker. Run database-backed tests against the job's own PostgreSQL in `DATABASE_URL` through `bun run test <layer>` or with `LLM_PROVIDER=mock SKIP_DOCKER=1 TZ=UTC` set for a direct `bun test`.

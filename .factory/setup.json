@@ -9,7 +9,7 @@
   "merge": "auto",
   "hunt": false,
   "previewKind": "none",
-  "remoteChecks": { "workflow": "factory-verify.yml" },
+  "jobServices": { "postgres": { "env": ["DATABASE_URL", "SUBKIT_COVERAGE_OWNED_DATABASE_URL"] } },
   "resources": {
     "jobMemoryMb": 14336
   },
