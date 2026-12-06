@@ -41,6 +41,7 @@ import {
 import { CreateAction } from "@/features/workflows";
 import { humanizeCategory } from "@/features/workflows/model";
 import { categoryOfFilter } from "@/lib/catalog-collection";
+import { formatRelativeTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { plural } from "@/lib/plural";
 import { useConnectorUsage } from "./hooks/use-connector-usage";
@@ -77,7 +78,7 @@ export function ConnectorsPage() {
 }
 
 function ConnectorsScreen() {
-  const { t, dateTime } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const session = useSession();
   const can = (p: string) => session.permissions.includes(p);
@@ -174,7 +175,7 @@ function ConnectorsScreen() {
     lead: entityKindOf(c.name) ?? "plug",
     status: { label: t(`cn.health.${c.health}`), tone: HEALTH_TONE[c.health] satisfies Tone },
     bars: showUsage ? (usage.get(c.id) ?? NO_USE) : undefined,
-    meta: t("cn.lastSync", { when: dateTime(c.lastSync) }),
+    meta: t("cn.lastSync", { when: formatRelativeTime(locale, c.lastSync) }),
     action: action(c),
     onOpen: () => void navigate({ to: connectorHref(c.id) }),
   });

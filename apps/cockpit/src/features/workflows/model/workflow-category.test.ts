@@ -14,6 +14,8 @@ describe("humanizeCategory", () => {
     ["m314-2", "M314-2"],
     ["crm-sync", "CRM Sync"],
     ["Finance", "Finance"],
+    ["finanzbuchhaltung-und-controlling", "Finanzbuchhaltung und Controlling"],
+    ["and-or-reports", "And or Reports"],
     ["other", "Ohne Block"],
     ["", "Ohne Block"],
   ];

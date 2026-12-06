@@ -67,7 +67,7 @@ export function BrandingForm({
             />
             <FieldDescription className="text-xs">{t("branding.subtitleHint")}</FieldDescription>
           </Field>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 @min-[520px]/settings-panel:grid-cols-3">
             <BrandingIconUpload
               change={draft.app_icon ?? { operation: "keep" }}
               src={brandingDraftAppIcon(draft, saved)}

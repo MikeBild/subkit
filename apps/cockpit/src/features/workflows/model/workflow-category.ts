@@ -21,11 +21,38 @@ const UPPER_CASE = new Set([
   "ux",
 ]);
 
+const JOINING_WORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "auf",
+  "der",
+  "die",
+  "das",
+  "for",
+  "für",
+  "im",
+  "in",
+  "mit",
+  "of",
+  "oder",
+  "or",
+  "the",
+  "to",
+  "und",
+  "von",
+  "with",
+  "zu",
+  "zum",
+  "zur",
+]);
+
 const PROPER_NAMES: Readonly<Record<string, string>> = { subkit: "SubKit" };
 
-function humanizeWord(word: string): string {
+function humanizeWord(word: string, first: boolean): string {
   const lower = word.toLowerCase();
   if (UPPER_CASE.has(lower)) return lower.toUpperCase();
+  if (!first && JOINING_WORDS.has(lower)) return lower;
   const proper = PROPER_NAMES[lower];
   if (proper) return proper;
   return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
@@ -40,7 +67,7 @@ export function humanizeCategory(category: string, uncategorized: string): strin
     if (!word) continue;
     const separator = tokens[index - 1] ?? "";
     if (label) label += separator === "-" && /^\d/.test(word) ? "-" : " ";
-    label += humanizeWord(word);
+    label += humanizeWord(word, !label);
   }
   return label;
 }

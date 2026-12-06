@@ -56,7 +56,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         : t("workspace.approvals.inheritAsk");
     return (
       <label key={label} className="flex items-center justify-between gap-4 border-b py-2">
-        <span className="break-all">{label}</span>
+        <span className="min-w-0 break-words">{label}</span>
         <select
           className="rounded-md border bg-background px-2 py-1 text-sm"
           aria-label={label}

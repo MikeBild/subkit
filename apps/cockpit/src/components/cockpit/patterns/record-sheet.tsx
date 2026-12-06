@@ -26,7 +26,7 @@ export function sheetWidthClass(size: SheetSize): string {
 function SheetBodySkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-6 gap-y-2">
+      <div className="grid grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] gap-x-6 gap-y-2">
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="contents">
             <span className="flex h-5 items-center">
