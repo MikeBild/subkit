@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { FIELD_WORDS } from "@shared/i18n/field-titles.ts";
 import type { ConversationDetail } from "@/api/client";
-import { translate } from "@/lib/i18n";
 import {
   type ChatForm,
   chatForm,
@@ -69,20 +69,13 @@ test("a field without a label is its name, marked as one — never invented pros
     text: "Periodenende",
     machine: false,
   });
-  const de = (word: "recipient" | "email") => translate("de", `chat.form.word.${word}`);
-  const words = { recipient: de("recipient"), email: de("email") };
   expect(
-    formFieldLabel({ name: "recipient_email", label: "recipient_email" }, known, words, "de"),
-  ).toEqual({ text: `${de("recipient")}-${de("email")}`, machine: false });
+    formFieldLabel({ name: "recipient_email", label: "recipient_email" }, known, "de"),
+  ).toEqual({ text: `${FIELD_WORDS.de.recipient}-${FIELD_WORDS.de.email}`, machine: false });
   expect(
-    formFieldLabel(
-      { name: "recipient_email", label: "recipient_email" },
-      known,
-      { recipient: "Recipient", email: "Email" },
-      "en",
-    ),
+    formFieldLabel({ name: "recipient_email", label: "recipient_email" }, known, "en"),
   ).toEqual({ text: "Recipient email", machine: false });
-  expect(formFieldLabel({ name: "dueDate", label: "" }, known, {}, "en").text).toBe("Due date");
+  expect(formFieldLabel({ name: "dueDate", label: "" }, known, "en").text).toBe("Due date");
   expect(formFieldLabel({ name: "site", label: "Website" }, known)).toEqual({
     text: "Website",
     machine: false,

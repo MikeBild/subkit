@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { localConfirmationOf } from "@shared/device/confirmation.ts";
+import { titledFormInput } from "@shared/i18n/field-titles.ts";
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { auditAwait } from "../audit/audit.ts";
@@ -16,6 +17,7 @@ import {
 } from "../db/index.ts";
 import { LocalConfirmationForbiddenError } from "../devices/confirmation-errors.ts";
 import { grantsConfirmation, NOTHING_CHANGED } from "../devices/core/local-confirmation.ts";
+import { workspaceLanguage } from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
 import { APPROVAL_TTL_MS, openApprovalCoversRequest } from "../tools/approval.ts";
 import { type CONVERSATION_ABANDONED, canOpenElicitation } from "./core/conversation-status.ts";
@@ -290,8 +292,13 @@ async function openElicitation(
     .limit(1)
     .for("update");
   const admission = conversation ? canOpenElicitation(conversation.status) : { ok: true as const };
-  if (admission.ok)
-    return { ok: true, elicitation: await insertElicitation(p, protocolNative, exec) };
+  if (admission.ok) {
+    const titled =
+      p.tool_name === "ask_user_form"
+        ? { ...p, input: titledFormInput(p.input, await workspaceLanguage(p.tenant_id, exec)) }
+        : p;
+    return { ok: true, elicitation: await insertElicitation(titled, protocolNative, exec) };
+  }
   logger.info({
     module: "conversation",
     action: "elicitation.refused",

@@ -39,7 +39,9 @@ test("the German card shows status, step counts, reads and the check without con
   const html = render(run, "de");
   expect(html).toContain("Probe-Run erfolgreich");
   expect(html).toContain("Inhalte bleiben verborgen");
-  expect(html).toContain("2 ok · 0 fehlgeschlagen · 1 zurückgehalten");
+  expect(html).toContain(
+    translate("de", "chat.testRun.stepCounts", { succeeded: 2, failed: 0, held: 1 }),
+  );
   expect(html).toContain("120 Einträge, abgeschnitten");
   expect(html).toContain("bestanden");
 });
@@ -50,7 +52,7 @@ test("a failed run without checks names the failure and omits the check", () => 
     "en",
   );
   expect(html).toContain("Trial run failed");
-  expect(html).toContain("1 ok · 1 failed · 0 held back");
+  expect(html).toContain("1 done · 1 failed · 0 held back");
   expect(html).not.toContain("chat-test-run-checks");
 });
 
