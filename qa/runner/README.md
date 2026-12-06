@@ -12,6 +12,7 @@ Runs the suites in `qa/journeys/catalog.json` against one subject, judges every 
 ## Subjects
 
 - `--target main` builds the engine image, CLI binaries and Clipper archive from the checkout and signs `SHA256SUMS` with a one-time key.
+- Without Docker, as in factory jobs, `--target main` compiles the Linux engine and CLI binaries directly. Journeys that call `docker` exit `77` and report `blocked`. Launcher journeys use the database `journeys` on the PostgreSQL in `DATABASE_URL` when it runs on loopback.
 - `--target vX.Y.Z` resolves the signed GitHub release.
 
 `cli.ts env --subject <dir>` prints the environment every harness reads: `QA_SUBJECT`, `QA_RELEASE_PUBLIC_KEY` and a `PATH` whose `curl` shim serves the main build's release assets.
