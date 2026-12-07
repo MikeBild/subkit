@@ -3,7 +3,14 @@ import type { Tone } from "@ui/atoms/pill";
 import { organismsSamples } from "@ui/i18n/samples/organisms";
 import { CheckCircle2, Hand, Pencil, Plug, XCircle } from "lucide-react";
 import { expect, within } from "storybook/test";
-import { dayKey, dayLabel, Timeline, type TimelineItem, TimelineRow } from "./timeline";
+import {
+  dayKey,
+  dayLabel,
+  Timeline,
+  type TimelineItem,
+  TimelineRow,
+  TimelineSkeleton,
+} from "./timeline";
 
 const s = organismsSamples.de.timeline;
 const tones: Tone[] = ["success", "info", "danger", "neutral", "warning"];
@@ -97,4 +104,14 @@ export const PlainAccentByKind: Story = {
     await expect(canvas.getAllByRole("heading", { level: 3 })).toHaveLength(3);
     await expect(canvas.getByTestId("kind-0-open")).toBeVisible();
   },
+};
+
+export const LoadingPlain: Story = {
+  tags: ["visual"],
+  render: () => <TimelineSkeleton plain groups={2} rows={3} label="Wird geladen …" />,
+};
+
+export const LoadingFramed: Story = {
+  tags: ["visual"],
+  render: () => <TimelineSkeleton rows={3} label="Wird geladen …" />,
 };

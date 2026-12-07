@@ -3,6 +3,7 @@ import { Checkbox } from "@ui/atoms/checkbox";
 import { KindIcon } from "@ui/atoms/kind-icon";
 import { Pill, type Tone } from "@ui/atoms/pill";
 import { RunBars } from "@ui/atoms/run-bars";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
 import type { CollectionModel } from "@ui/hooks/use-collection";
 import { useHotkeys } from "@ui/hooks/use-hotkeys";
@@ -14,7 +15,6 @@ import { cn } from "@ui/lib/utils";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { FilterChips } from "@ui/molecules/filter-chips";
 import { FlowChain } from "@ui/molecules/flow-chain";
-import { type NeedsItem, NeedsStrip } from "@ui/molecules/needs-strip";
 import { SearchInput } from "@ui/molecules/search-input";
 import { SegmentedControl } from "@ui/molecules/segmented-control";
 import { ChevronRight } from "lucide-react";
@@ -27,7 +27,7 @@ export interface CollectionEntry {
   chain?: readonly FlowStep[] | undefined;
   bars?: readonly RunOutcome[] | undefined;
   lead?: EntityKind | undefined;
-  state?: { label: string; tone: Tone } | undefined;
+  state?: { label: string; tone: Tone; hint?: string | undefined } | undefined;
   status?: { label: string; tone: Tone } | undefined;
   action?: { label: string; onAction(): void } | undefined;
   onOpen?: (() => void) | undefined;
@@ -42,6 +42,109 @@ export interface CollectionBulkAction<T> {
   id: string;
   label: string;
   onAction(selected: readonly T[]): void;
+}
+
+const TILE_GRID = "grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3";
+const ROW_LIST = "divide-y overflow-hidden rounded-panel border bg-card";
+const ROW_ITEM = "relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3";
+const TILE_ITEM = "relative flex min-w-0 flex-col gap-3 rounded-panel border bg-card p-4";
+const SKELETON_ITEMS = 6;
+
+function State({ entry }: { entry: CollectionEntry }) {
+  if (!entry.state) return null;
+  const pill = <Pill tone={entry.state.tone}>{entry.state.label}</Pill>;
+  if (!entry.state.hint) return pill;
+  return (
+    <span title={entry.state.hint} className="inline-flex">
+      {pill}
+      <span className="sr-only">{entry.state.hint}</span>
+    </span>
+  );
+}
+
+function ChainSkeleton() {
+  return (
+    <span aria-hidden className="inline-flex items-center gap-0.5">
+      {[0, 1, 2, 3].map((index) => (
+        <span key={index} className="inline-flex items-center gap-0.5">
+          <Skeleton className="size-5 rounded-[5px]" />
+          {index < 3 ? <span className="size-3" /> : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export interface CollectionSkeletonShape {
+  lead?: "chain" | "icon" | undefined;
+  bars?: boolean | undefined;
+  action?: boolean | undefined;
+}
+
+const DEFAULT_SKELETON: CollectionSkeletonShape = { lead: "chain", bars: true };
+
+function LeadSkeleton({ lead }: { lead: CollectionSkeletonShape["lead"] }) {
+  if (lead === "icon") return <Skeleton className="size-8 shrink-0 rounded-full" />;
+  if (lead === "chain") return <ChainSkeleton />;
+  return null;
+}
+
+function CollectionSkeleton({
+  tiles,
+  grouped,
+  shape,
+}: {
+  tiles: boolean;
+  grouped: boolean;
+  shape: CollectionSkeletonShape;
+}) {
+  const { t } = useI18n();
+  const items = Array.from({ length: SKELETON_ITEMS }, (_, index) => index);
+  return (
+    <section
+      data-slot="collection-skeleton"
+      data-view={tiles ? "tiles" : "rows"}
+      aria-busy="true"
+      className="flex flex-col gap-2"
+    >
+      <span className="sr-only">{t.collection.loading}</span>
+      {grouped ? (
+        <span aria-hidden className="inline-flex items-center gap-1.5 px-1 py-1">
+          <span className="size-4" />
+          <Skeleton className="h-4 w-32" />
+        </span>
+      ) : null}
+      <ul aria-hidden className={tiles ? TILE_GRID : ROW_LIST}>
+        {items.map((index) =>
+          tiles ? (
+            <li key={index} className={TILE_ITEM}>
+              <span className="flex min-w-0 flex-col gap-1">
+                <Skeleton className={cn("h-5", index % 2 ? "w-1/2" : "w-2/3")} />
+                <Skeleton className="h-4 w-24" />
+              </span>
+              <LeadSkeleton lead={shape.lead} />
+              <div className="mt-auto flex items-end justify-between gap-3">
+                {shape.bars ? <Skeleton className="h-[18px] w-28" /> : <span />}
+                <Skeleton className="h-4 w-24" />
+              </div>
+              {shape.action ? <Skeleton className="h-8 w-24 rounded-control" /> : null}
+            </li>
+          ) : (
+            <li key={index} className={ROW_ITEM}>
+              <LeadSkeleton lead={shape.lead} />
+              <span className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+                <Skeleton className={cn("h-5", index % 2 ? "w-1/3" : "w-1/2")} />
+                <Skeleton className="h-4 w-24" />
+              </span>
+              {shape.bars ? <Skeleton className="h-[18px] w-28" /> : null}
+              <Skeleton className="h-4 w-24" />
+              {shape.action ? <Skeleton className="h-8 w-24 rounded-control" /> : null}
+            </li>
+          ),
+        )}
+      </ul>
+    </section>
+  );
 }
 
 function Lead({ entry }: { entry: CollectionEntry }) {
@@ -119,7 +222,8 @@ export function Collection<T>({
   views = true,
   selectable = false,
   bulkActions = [],
-  needs,
+  loading = false,
+  skeleton = DEFAULT_SKELETON,
   empty,
   footerExtra,
   loadMore,
@@ -133,7 +237,8 @@ export function Collection<T>({
   views?: boolean;
   selectable?: boolean;
   bulkActions?: readonly CollectionBulkAction<T>[];
-  needs?: { label: string; items: readonly NeedsItem[] } | undefined;
+  loading?: boolean;
+  skeleton?: CollectionSkeletonShape;
   empty?: ReactNode;
   footerExtra?: string | undefined;
   loadMore?: CollectionLoadMore | undefined;
@@ -189,9 +294,12 @@ export function Collection<T>({
       </li>
     );
   };
-  const row = (item: T) => {
+  const subOf = (view: CollectionEntry, group: string) =>
+    view.sub && !(grouped && view.sub === group) ? view.sub : undefined;
+  const row = (item: T, group: string) => {
     if (render) return custom(item, "rows");
     const view = entry(item);
+    const sub = subOf(view, group);
     const id = config.id(item);
     const checked = model.isSelected(item);
     return (
@@ -201,7 +309,7 @@ export function Collection<T>({
         data-selected={checked || undefined}
         data-active={active === id || undefined}
         className={cn(
-          "relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3",
+          ROW_ITEM,
           checked && "bg-muted",
           active === id && "ring-2 ring-ring ring-inset",
         )}
@@ -212,13 +320,11 @@ export function Collection<T>({
         <Lead entry={view} />
         <span className="flex min-w-0 flex-1 basis-48 flex-col">
           <Title entry={view} />
-          {view.sub ? (
-            <span className="truncate text-xs text-muted-foreground">{view.sub}</span>
-          ) : null}
+          {sub ? <span className="truncate text-xs text-muted-foreground">{sub}</span> : null}
         </span>
         {view.bars ? <RunBars history={view.bars} /> : null}
         <Status entry={view} />
-        {view.state ? <Pill tone={view.state.tone}>{view.state.label}</Pill> : null}
+        <State entry={view} />
         {view.meta ? (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{view.meta}</span>
         ) : null}
@@ -226,9 +332,10 @@ export function Collection<T>({
       </li>
     );
   };
-  const tile = (item: T) => {
+  const tile = (item: T, group: string) => {
     if (render) return custom(item, "tiles");
     const view = entry(item);
+    const sub = subOf(view, group);
     const id = config.id(item);
     const checked = model.isSelected(item);
     return (
@@ -238,7 +345,8 @@ export function Collection<T>({
         data-selected={checked || undefined}
         data-active={active === id || undefined}
         className={cn(
-          "relative flex min-w-0 flex-col gap-3 rounded-panel border bg-card p-4 hover:border-ring/60",
+          TILE_ITEM,
+          "hover:border-ring/60",
           checked && "border-ring ring-1 ring-ring",
           active === id && "ring-2 ring-ring",
         )}
@@ -249,12 +357,10 @@ export function Collection<T>({
           ) : null}
           <span className="flex min-w-0 flex-1 flex-col">
             <Title entry={view} />
-            {view.sub ? (
-              <span className="truncate text-xs text-muted-foreground">{view.sub}</span>
-            ) : null}
+            {sub ? <span className="truncate text-xs text-muted-foreground">{sub}</span> : null}
             {view.state ? (
               <span className="mt-2 flex">
-                <Pill tone={view.state.tone}>{view.state.label}</Pill>
+                <State entry={view} />
               </span>
             ) : null}
           </span>
@@ -281,13 +387,20 @@ export function Collection<T>({
           label={c.search}
           className="max-w-xs"
         />
-        <FilterChips
-          chips={result.chips.filter(
-            (chip, index) => index === 0 || chip.pressed || chip.count > 0,
-          )}
-          onChange={model.setFilter}
-          label={c.filters}
-        />
+        {loading ? (
+          <span aria-hidden className="flex items-center gap-2">
+            <Skeleton className="h-8 w-20 rounded-full" />
+            <Skeleton className="h-8 w-28 rounded-full" />
+          </span>
+        ) : (
+          <FilterChips
+            chips={result.chips.filter(
+              (chip, index) => index === 0 || chip.pressed || chip.count > 0,
+            )}
+            onChange={model.setFilter}
+            label={c.filters}
+          />
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {config.groupings.length > 1 ? (
             <SegmentedControl
@@ -347,82 +460,81 @@ export function Collection<T>({
           </Button>
         </div>
       ) : null}
-      {needs ? <NeedsStrip label={needs.label} items={needs.items} /> : null}
-      {result.shown.length === 0
-        ? (empty ?? (
-            <EmptyState
-              title={dirty ? c.noMatch : c.empty}
-              inline
-              action={
-                dirty ? (
+      {loading ? (
+        <CollectionSkeleton tiles={tiles} grouped={grouped} shape={skeleton} />
+      ) : result.shown.length === 0 ? (
+        (empty ?? (
+          <EmptyState
+            title={dirty ? c.noMatch : c.empty}
+            inline
+            action={
+              dirty ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => model.dispatch({ type: "reset", state: model.defaults })}
+                >
+                  {c.reset}
+                </Button>
+              ) : null
+            }
+          />
+        ))
+      ) : (
+        result.groups.map((group) => (
+          <section
+            key={group.key}
+            aria-label={grouped ? group.label : undefined}
+            className="flex flex-col gap-2"
+          >
+            {grouped ? (
+              <h2 className="text-sm font-semibold">
+                <button
+                  type="button"
+                  aria-expanded={group.open}
+                  onClick={() => model.toggleGroup(group.key)}
+                  className="inline-flex items-center gap-1.5 rounded-control px-1 py-1 hover:underline"
+                >
+                  <ChevronRight
+                    aria-hidden
+                    className={cn(
+                      "size-4 text-muted-foreground transition-transform",
+                      group.open && "rotate-90",
+                    )}
+                  />
+                  {group.label}
+                  <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                    {group.total}
+                  </span>
+                </button>
+              </h2>
+            ) : null}
+            {group.open ? (
+              <>
+                <ul className={tiles ? TILE_GRID : ROW_LIST}>
+                  {group.items.map((item) =>
+                    tiles ? tile(item, group.label) : row(item, group.label),
+                  )}
+                </ul>
+                {group.hidden > 0 || group.expanded ? (
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
-                    onClick={() => model.dispatch({ type: "reset", state: model.defaults })}
+                    variant="ghost"
+                    className="self-start"
+                    aria-expanded={group.expanded}
+                    onClick={() => model.toggleMore(group.key)}
                   >
-                    {c.reset}
+                    {group.expanded ? c.less : c.more(group.total)}
                   </Button>
-                ) : null
-              }
-            />
-          ))
-        : result.groups.map((group) => (
-            <section
-              key={group.key}
-              aria-label={grouped ? group.label : undefined}
-              className="flex flex-col gap-2"
-            >
-              {grouped ? (
-                <h2 className="text-sm font-semibold">
-                  <button
-                    type="button"
-                    aria-expanded={group.open}
-                    onClick={() => model.toggleGroup(group.key)}
-                    className="inline-flex items-center gap-1.5 rounded-control px-1 py-1 hover:underline"
-                  >
-                    <ChevronRight
-                      aria-hidden
-                      className={cn(
-                        "size-4 text-muted-foreground transition-transform",
-                        group.open && "rotate-90",
-                      )}
-                    />
-                    {group.label}
-                    <span className="text-xs font-normal tabular-nums text-muted-foreground">
-                      {group.total}
-                    </span>
-                  </button>
-                </h2>
-              ) : null}
-              {group.open ? (
-                <>
-                  <ul
-                    className={cn(
-                      tiles
-                        ? "grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3"
-                        : "divide-y overflow-hidden rounded-panel border bg-card",
-                    )}
-                  >
-                    {group.items.map((item) => (tiles ? tile(item) : row(item)))}
-                  </ul>
-                  {group.hidden > 0 || group.expanded ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="self-start"
-                      aria-expanded={group.expanded}
-                      onClick={() => model.toggleMore(group.key)}
-                    >
-                      {group.expanded ? c.less : c.more(group.total)}
-                    </Button>
-                  ) : null}
-                </>
-              ) : null}
-            </section>
-          ))}
-      {loadMore ? (
+                ) : null}
+              </>
+            ) : null}
+          </section>
+        ))
+      )}
+      {loadMore && !loading ? (
         <Button
           type="button"
           size="sm"
@@ -435,6 +547,7 @@ export function Collection<T>({
         </Button>
       ) : null}
       <p
+        hidden={loading}
         className="text-xs text-muted-foreground"
         title={
           [footerExtra, keyboard ? c.keys : undefined].filter(Boolean).join(" · ") || undefined

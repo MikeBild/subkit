@@ -30,7 +30,7 @@ export function WorkflowsPage({ permissions }: { permissions: readonly string[] 
 }
 
 function Workflows({ canReadRuns }: { canReadRuns: boolean }) {
-  const { t, tn, dateTime, locale } = useI18n();
+  const { t, dateTime, locale } = useI18n();
   const tag = LOCALE_TAGS[locale];
   const navigate = useNavigate();
   const sheets = useOpenRunSheet();
@@ -48,6 +48,11 @@ function Workflows({ canReadRuns }: { canReadRuns: boolean }) {
   const model = useUrlCollection(rows, config, { server });
   const open = (row: WorkflowRow) => void navigate({ to: recordHref("workflows", row.id) });
   const total = list.data?.pages[0]?.total;
+  const loading = list.isPending || (canReadRuns && stats.isPending);
+  const needsHint = (row: WorkflowRow) => {
+    const reason = needsReason(row.item);
+    return reason ? t(reason) : undefined;
+  };
   const entry = (row: WorkflowRow): CollectionEntry => ({
     title: row.title,
     sub: row.category,
@@ -60,18 +65,17 @@ function Workflows({ canReadRuns }: { canReadRuns: boolean }) {
         : (row.chain[0]?.label ?? t("col.onDemand")),
     state:
       row.state === "needs"
-        ? { label: t("col.failed"), tone: "danger" }
+        ? { label: t("col.failed"), tone: "danger", hint: needsHint(row) }
         : row.state === "off"
           ? { label: t("wfc.state.off"), tone: "neutral" }
           : undefined,
     onOpen: () => open(row),
   });
-  const needs = rows.filter((row) => row.state === "needs");
   return (
     <Page kind="workspace" scroll="page" testId="workflows-page" header={null}>
       <CollectionPage
         title={t("wfc.title")}
-        count={total ?? rows.length}
+        count={loading ? undefined : (total ?? rows.length)}
         primary={
           <>
             {canReadRuns ? (
@@ -114,18 +118,7 @@ function Workflows({ canReadRuns }: { canReadRuns: boolean }) {
           <Collection
             model={model}
             entry={entry}
-            needs={{
-              label: tn("col.needs", needs.length),
-              items: needs.map((row) => {
-                const reason = needsReason(row.item);
-                return {
-                  id: row.id,
-                  title: row.title,
-                  reason: reason ? t(reason) : t("col.failed"),
-                  onOpen: () => open(row),
-                };
-              }),
-            }}
+            loading={loading}
             footerExtra={t("col.newestFirst")}
             loadMore={
               list.hasNextPage

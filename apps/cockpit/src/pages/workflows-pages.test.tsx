@@ -127,10 +127,18 @@ describe("workflows page", () => {
     expect(markup).toContain("Kacheln");
   });
 
-  test("the needs strip names each failing workflow with its reason", async () => {
+  test("a failing workflow carries its reason on the state pill, without a separate strip", async () => {
     const markup = await show(<WorkflowsPage permissions={["workflow:read"]} />, listed(many));
-    expect(markup).toContain('data-slot="needs-strip"');
-    expect(markup).toContain(t("wfc.reason.failing"));
+    expect(markup).not.toContain('data-slot="needs-strip"');
+    expect(markup).toContain(`title="${t("wfc.reason.failing")}"`);
+  });
+
+  test("while loading it shows placeholder tiles instead of an empty list or a zero count", async () => {
+    const markup = await show(<WorkflowsPage permissions={["workflow:read"]} />, cache());
+    expect(markup).toContain('data-slot="collection-skeleton"');
+    expect(markup).toContain('data-view="tiles"');
+    expect(markup).not.toContain('data-slot="empty-state"');
+    expect(markup).not.toMatch(/<h1[^>]*>Workflows<span/);
   });
 
   test("shows a boundary without the read permission and speaks English", async () => {

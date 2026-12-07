@@ -132,7 +132,10 @@ const entry = (flow: Flow): CollectionEntry => ({
   meta: flow.last,
   chain: flow.steps,
   bars: flow.history,
-  state: flow.state === "failing" ? { label: S.failed, tone: "danger" } : undefined,
+  state:
+    flow.state === "failing"
+      ? { label: S.failed, tone: "danger", hint: S.lastRunFailed }
+      : undefined,
   onOpen: () => open(flow.id),
 });
 
@@ -141,14 +144,15 @@ function Harness({
   selectable = false,
   keyboard = false,
   defaultState,
+  loading = false,
 }: {
   items?: Flow[];
   selectable?: boolean;
   keyboard?: boolean;
   defaultState?: Partial<CollectionState>;
+  loading?: boolean;
 }) {
-  const model = useCollection(items, config, { defaultState });
-  const failing = items.filter((flow) => flow.state === "failing");
+  const model = useCollection(loading ? [] : items, config, { defaultState });
   return (
     <Collection
       model={model}
@@ -160,15 +164,7 @@ function Harness({
         { id: "done", label: "Erledigen", onAction: done },
         { id: "later", label: S.later, onAction: fn() },
       ]}
-      needs={{
-        label: `${failing.length} brauchen dich`,
-        items: failing.map((flow) => ({
-          id: flow.id,
-          title: flow.title,
-          reason: S.lastRunFailed,
-          onOpen: () => open(flow.id),
-        })),
-      }}
+      loading={loading}
       footerExtra={S.newestFirst}
     />
   );
@@ -186,6 +182,21 @@ type Story = StoryObj<typeof meta>;
 export const Tiles: Story = { tags: ["visual"] };
 
 export const Rows: Story = { tags: ["visual"], args: { defaultState: { view: "rows" } } };
+
+export const LoadingTiles: Story = {
+  tags: ["visual"],
+  args: { loading: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Wird geladen …")).toBeInTheDocument();
+    await expect(canvas.queryByText("Leer.")).toBeNull();
+  },
+};
+
+export const LoadingRows: Story = {
+  tags: ["visual"],
+  args: { loading: true, defaultState: { view: "rows" } },
+};
 
 export const Empty: Story = {
   args: { items: [] },

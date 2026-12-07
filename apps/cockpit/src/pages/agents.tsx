@@ -31,7 +31,7 @@ export function AgentsPage({ permissions }: { permissions: readonly string[] }) 
 }
 
 function Agents({ canReadWorkflows }: { canReadWorkflows: boolean }) {
-  const { t, tn, dateTime, locale } = useI18n();
+  const { t, dateTime, locale } = useI18n();
   const navigate = useNavigate();
   const tasks = useTasks("", true);
   const workflows = useWorkflowCollection(canReadWorkflows);
@@ -80,15 +80,16 @@ function Agents({ canReadWorkflows }: { canReadWorkflows: boolean }) {
         : {
             label: t(agentStateLabel(row.task)),
             tone: row.state === "paused" ? "neutral" : "danger",
+            hint: row.state === "needs" ? t(agentReason(row.task)) : undefined,
           },
     onOpen: () => open(row),
   });
-  const needs = rows.filter((row) => row.state === "needs");
+  const loading = tasks.isPending || runs.some((query) => query.isPending);
   return (
     <Page kind="workspace" scroll="page" testId="agents-page" header={null}>
       <CollectionPage
         title={t("agc.title")}
-        count={tasks.data?.total ?? rows.length}
+        count={loading ? undefined : (tasks.data?.total ?? rows.length)}
         primary={
           <Button
             data-testid="agents-new"
@@ -116,19 +117,7 @@ function Agents({ canReadWorkflows }: { canReadWorkflows: boolean }) {
             }
           />
         ) : (
-          <Collection
-            model={model}
-            entry={entry}
-            needs={{
-              label: tn("col.needs", needs.length),
-              items: needs.map((row) => ({
-                id: row.id,
-                title: row.title,
-                reason: t(agentReason(row.task)),
-                onOpen: () => open(row),
-              })),
-            }}
-          />
+          <Collection model={model} entry={entry} loading={loading} />
         )}
       </CollectionPage>
     </Page>

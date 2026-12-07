@@ -365,6 +365,7 @@ export const en: UiDict = {
     select: (title) => `Select ${title}`,
     empty: "Empty.",
     noMatch: "No match.",
+    loading: "Loading …",
     footer: (shown, total) => `${shown} of ${total}`,
     open: "Open",
     olderShow: "+ Older",

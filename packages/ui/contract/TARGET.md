@@ -50,9 +50,11 @@ The click dummy is the target picture for every screen: <https://claude.ai/artif
 
 - **Header:** a heading with the count, plus the primary action ("+ Neu", or "Archiv" in the Inbox).
 - **Toolbar:** a search field, filter chips with counts, grouping (by category, state or none; in the Inbox by kind, day or none), and a list/tiles toggle.
-- **"Braucht dich" strip:** sits above the list, regardless of the filter, and gives the reason for each item.
+- **Needs you:** no separate strip. The "Braucht dich" filter chip with its count and the state pill on the item mark it; the pill carries the reason as its tooltip.
 - **Groups:** collapsible, showing 6 items at first (8 in the Inbox), with "+ n" for the rest.
 - **Tile:** title, icon chain, 14-day bars and the time. The state shows only when it deviates.
+- **Sub line:** omitted when it repeats the heading of the group the item sits in.
+- **Loading:** the toolbar stays; placeholder tiles or rows in the current view, built from the same grid, padding and parts as the loaded items. No empty state, no "0" count and no footer while loading.
 - **Row:** a lead icon or chain, the title, bars, meta information and one action.
 - **Inbox:**
   - A kind icon in a coloured circle: approval (shield), question (help), error (alert), result (chart), collected (bookmark).

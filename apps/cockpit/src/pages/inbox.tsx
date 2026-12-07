@@ -181,11 +181,14 @@ function Inbox({
     onOpen: item.action ? () => act(item) : undefined,
   });
   const failed = attention.query.isError && clips.isError;
+  const loading =
+    (attention.enabled && attention.query.isPending) ||
+    (canClips && (archive ? archived.isPending : clips.isPending));
   return (
     <Page kind="workspace" scroll="page" testId="inbox-page" header={null}>
       <CollectionPage
         title={archive ? t("ibx.archive") : t("ibx.title")}
-        count={items.length}
+        count={loading ? undefined : items.length}
         primary={
           canClips ? (
             <Button
@@ -224,6 +227,8 @@ function Inbox({
             model={model}
             entry={entry}
             views={false}
+            loading={loading}
+            skeleton={{ lead: "icon", action: true }}
             selectable={!archive}
             keyboard={!archive}
             onDone={(item) => void done([item])}
