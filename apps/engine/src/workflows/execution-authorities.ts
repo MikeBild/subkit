@@ -577,6 +577,7 @@ export async function grantWorkflowAuthorityLocked(
         valid_until: until?.toISOString() ?? null,
         max_runs: maxRuns,
         open_ended: until === null && maxRuns === null,
+        ...(input.conversation_id ? { conversation_id: input.conversation_id } : {}),
         ...(origin.task_grant_id ? { task_grant_id: origin.task_grant_id } : {}),
       },
     },

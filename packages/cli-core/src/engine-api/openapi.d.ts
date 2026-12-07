@@ -25669,6 +25669,13 @@ export interface paths {
                     "application/json": {
                         expected_snapshot_digest: string;
                         save_only?: boolean;
+                        /** @description Start one run with the dry-run input right after the approval. */
+                        start_run?: boolean;
+                        /**
+                         * @description How the person confirmed: a click on the card or a typed short reply.
+                         * @enum {string}
+                         */
+                        approval_source?: "click" | "typed";
                     };
                 };
             };
@@ -44432,6 +44439,22 @@ export interface components {
                     paused?: boolean;
                 } | null;
             };
+            /** @description True when the dry run left an input the first real run can reuse. */
+            run_input_available: boolean;
+            /** @description Why an environment cannot run this workflow yet, per connector step. */
+            environment_blocks: {
+                /** @enum {string} */
+                environment: "dev" | "prod";
+                /** @enum {string} */
+                code: "connector_missing" | "connector_without_sign_in" | "connector_needs_sign_in_again" | "connector_switched_off";
+                step_id: string;
+                connector_name: string | null;
+            }[];
+            approval: {
+                required: boolean;
+                /** @enum {string} */
+                reason: "rule" | "confirmed" | "none";
+            };
             result: {
                 /** Format: uuid */
                 workflow_id: string;
@@ -44444,6 +44467,15 @@ export interface components {
                 granted: boolean;
                 /** Format: uuid */
                 pair_request_id: string | null;
+                /** @enum {string|null} */
+                approval_source: "click" | "typed" | null;
+                run: {
+                    /** @enum {string} */
+                    state: "not_requested" | "blocked" | "queued" | "running" | "succeeded" | "failed";
+                    /** Format: uuid */
+                    execution_id: string | null;
+                    reason: string | null;
+                } | null;
             } | null;
         };
         SuggestNextFeedbackResponse: {

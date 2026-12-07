@@ -5,7 +5,7 @@ import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
-import { conversationToolCalls, users } from "../../db/schema/index.ts";
+import { conversationToolCalls, users, workflowReviewReceipts } from "../../db/schema/index.ts";
 import {
   type LocalConfirmationPort,
   NO_LOCAL_CONFIRMATION_PORT,
@@ -28,6 +28,7 @@ import {
 import { checkLocalDecision, recordLocalDecision } from "../local-confirmation.ts";
 import { runLoop } from "../loop/index.ts";
 import { applyElicitationOutcome } from "../persistence/apply-outcome.ts";
+import type { AutoPersistDispatch } from "../persistence/auto-persist/index.ts";
 import { transitionConversation } from "../persistence/conversation-status.ts";
 import {
   interpretConfirmDecision,
@@ -198,6 +199,22 @@ async function settleElicitation(
       .limit(1);
     if (!answerUser) throw new ElicitationAnswerActorUnavailableError(p.answer_actor.user_id);
   }
+  if (await reviewedSaveResume(exec, p, pendingRow)) {
+    await transitionConversation(exec, {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      to: "active",
+      set: { updated_at: new Date() },
+    });
+    return continueAfterDecision(p, exec, {
+      principal,
+      run_actor_id,
+      resolved: pendingRow,
+      decided_by: decidedByFor(p.actor_id, p.tenant_id, p.principal, p.answer_actor),
+      shownOnce: [],
+      autoPersist: { dispatched: false },
+    });
+  }
   const output =
     pendingRow?.tool_name === "ask_user_confirm" ? normalizeConfirmOutput(p.output) : p.output;
   if (pendingRow && pendingRow.status === "pending") {
@@ -340,6 +357,55 @@ async function settleElicitation(
     db: exec,
   });
 
+  return continueAfterDecision(p, exec, {
+    principal,
+    run_actor_id,
+    resolved,
+    decided_by,
+    shownOnce,
+    autoPersist,
+  });
+}
+
+interface DecidedTurn {
+  principal: ResolvedPrincipal | null | undefined;
+  run_actor_id: string | null;
+  resolved: ElicitationRecord;
+  decided_by: ReturnType<typeof decidedByFor>;
+  shownOnce: TurnEvent[];
+  autoPersist: AutoPersistDispatch;
+}
+
+async function reviewedSaveResume(
+  exec: Db,
+  p: RespondElicitationParams,
+  row: ElicitationRecord,
+): Promise<boolean> {
+  if (row.status !== "resolved" || row.tool_name !== "ask_user_confirm") return false;
+  if (p.answer_actor.kind !== "human" || p.answer_actor.via !== "portal") return false;
+  const output = row.output as { receipt_id?: unknown } | null;
+  const receipt_id = typeof output?.receipt_id === "string" ? output.receipt_id : null;
+  if (!receipt_id || !p.principal) return false;
+  const [receipt] = await exec
+    .select({ prepared_by: workflowReviewReceipts.prepared_by })
+    .from(workflowReviewReceipts)
+    .where(
+      and(
+        eq(workflowReviewReceipts.tenant_id, p.tenant_id),
+        eq(workflowReviewReceipts.conversation_id, p.conversation_id),
+        eq(workflowReviewReceipts.id, receipt_id),
+        eq(workflowReviewReceipts.status, "completed"),
+      ),
+    )
+    .limit(1);
+  return receipt?.prepared_by === p.principal.id;
+}
+
+async function continueAfterDecision(
+  p: RespondElicitationParams,
+  exec: Db,
+  { principal, run_actor_id, resolved, decided_by, shownOnce, autoPersist }: DecidedTurn,
+): Promise<ConversationTurnOutcome> {
   const conv = await getConversation(p.tenant_id, p.conversation_id, exec);
   if (!conv) throw new Error("conversation not found");
   const askBeforeWriting = await askBeforeWritingFor(exec, {

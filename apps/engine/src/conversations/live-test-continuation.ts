@@ -91,7 +91,8 @@ export async function continueConversationDevLiveTest(
   const draft = await loadDraft(tenant_id, conversation_id, input.db, input.principal);
   const pending = draft.session?.live_test;
   if (
-    pending?.environment !== "dev" ||
+    !pending ||
+    (pending.environment !== "dev" && pending.environment !== "prod") ||
     pending.workflow_id !== input.workflow_id ||
     pending.input_digest !== workflowJsonDigest(pending.input) ||
     pending.state === "succeeded"

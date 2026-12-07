@@ -135,6 +135,33 @@ export async function enqueueApprovalElicitationResume(
     });
     return false;
   }
+  return enqueueElicitationResume(
+    {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      elicitation_id: p.elicitation_id,
+      approver_user_id: p.approver_user_id,
+      decision: p.decision,
+      principal: runAs,
+    },
+    db,
+    boss,
+  );
+}
+
+export async function enqueueElicitationResume(
+  p: {
+    tenant_id: string;
+    conversation_id: string;
+    elicitation_id: string;
+    approver_user_id: string | null;
+    decision: "approve" | "decline";
+    principal: ResolvedPrincipal;
+  },
+  db: Db,
+  boss: PgBoss,
+): Promise<boolean> {
+  const runAs = p.principal;
   const actor: Actor | null =
     runAs.kind === "user"
       ? actorOf(runAs)
@@ -181,7 +208,7 @@ export async function enqueueApprovalElicitationResume(
           conversation_id: p.conversation_id,
           mcp_task_id: task_id,
           actor_id,
-          ...(runAs ? { principal: runAs } : {}),
+          principal: runAs,
           kind: "respond_elicitation",
           elicitation_id: p.elicitation_id,
           answer_channel: "portal",
