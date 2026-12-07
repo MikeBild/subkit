@@ -14,7 +14,6 @@ export function withSelfHostedDriverFetchForTests<T>(
     async () => "self_hosted",
     () => {
       if (!fetchImpl) return _withDriverFetchForTests(fetchImpl, run);
-      // Application-level transport doubles see the logical HTTP host after DNS pinning.
       const transport: typeof fetch = Object.assign(
         (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
           const url = new URL(input instanceof Request ? input.url : input);
