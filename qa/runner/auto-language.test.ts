@@ -31,7 +31,7 @@ async function replay(
   ];
   const document = { documentElement: { lang: "" } };
   const navigator = { language: "en-US" };
-  let current = snapshots[0];
+  let current = snapshots[0]!;
   let tenantReads = 0;
   const nav = {
     evaluate: async (read: (el: object) => unknown) => {
