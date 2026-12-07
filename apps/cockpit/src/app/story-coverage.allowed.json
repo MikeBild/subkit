@@ -5,7 +5,6 @@
   "apps/cockpit/src/features/catalog/ui/catalog-metadata.tsx",
   "apps/cockpit/src/features/catalog/ui/metadata-dialog.tsx",
   "apps/cockpit/src/features/chat/ui/activity-line.tsx",
-  "apps/cockpit/src/features/chat/ui/approval-card.tsx",
   "apps/cockpit/src/features/chat/ui/budget-pill.tsx",
   "apps/cockpit/src/features/chat/ui/card-boundary.tsx",
   "apps/cockpit/src/features/chat/ui/choice-card.tsx",
