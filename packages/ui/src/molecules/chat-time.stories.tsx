@@ -74,12 +74,12 @@ const THREAD: readonly {
   text: "question" | "answer" | "follow" | "reply" | "long";
 }[] = [
   { at: "2026-12-04T16:40:00Z", side: "answer", text: "question" },
-  { at: "2026-12-04T16:41:00Z", side: "subkit", text: "answer" },
+  { at: "2026-12-04T16:41:00Z", side: "app", text: "answer" },
   { at: "2026-12-04T23:30:00Z", side: "answer", text: "reply" },
   { at: "2026-12-05T08:12:00Z", side: "answer", text: "question" },
   { at: "2026-12-05T08:13:00Z", side: "answer", text: "reply" },
-  { at: "2026-12-05T08:13:30Z", side: "subkit", text: "follow" },
-  { at: "2026-12-05T08:15:00Z", side: "subkit", text: "long" },
+  { at: "2026-12-05T08:13:30Z", side: "app", text: "follow" },
+  { at: "2026-12-05T08:15:00Z", side: "app", text: "long" },
 ];
 
 function Thread({ timeZone }: { timeZone: string }) {

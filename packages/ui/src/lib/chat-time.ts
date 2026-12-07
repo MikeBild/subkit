@@ -1,4 +1,4 @@
-export type ChatTimeSide = "answer" | "subkit" | "system";
+export type ChatTimeSide = string;
 
 export interface ChatTimeEntry {
   at: string;

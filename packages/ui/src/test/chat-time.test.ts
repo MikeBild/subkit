@@ -115,9 +115,9 @@ describe("chat time marks", () => {
     const marks = chatTimeMarks(
       [
         { at: "2026-12-05T10:00:00Z", side: "answer" },
-        { at: "2026-12-05T10:00:30Z", side: "subkit" },
-        { at: "2026-12-05T10:03:00Z", side: "subkit" },
-        { at: "2026-12-05T10:06:00Z", side: "subkit" },
+        { at: "2026-12-05T10:00:30Z", side: "app" },
+        { at: "2026-12-05T10:03:00Z", side: "app" },
+        { at: "2026-12-05T10:06:00Z", side: "app" },
       ],
       zone,
     );
@@ -142,9 +142,9 @@ describe("chat time marks", () => {
   test("an entry without a readable instant gets no mark and does not break the group", () => {
     const marks = chatTimeMarks(
       [
-        { at: "2026-12-05T10:00:00Z", side: "subkit" },
-        { at: "", side: "subkit" },
-        { at: "2026-12-05T10:01:00Z", side: "subkit" },
+        { at: "2026-12-05T10:00:00Z", side: "app" },
+        { at: "", side: "app" },
+        { at: "2026-12-05T10:01:00Z", side: "app" },
       ],
       zone,
     );
