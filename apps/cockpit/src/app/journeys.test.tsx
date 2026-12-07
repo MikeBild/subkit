@@ -62,9 +62,7 @@ isolated("Inbox › an entry opens for review", async () => {
 isolated("a workflow that needs a fix › the repair view names the blocked step", async () => {
   const app = await mount("/workflows");
   app.at("/workflows");
-  const needs = app.dom.window.document.querySelector('[data-slot="needs-strip"] button');
-  expect(needs?.textContent).toContain(workflow.name);
-  if (needs) await app.clickElement(needs);
+  await app.clickText(workflow.name);
   app.at(`/workflows/${WORKFLOW}`);
   expect(app.find("workflow-diagnosis")?.textContent).toContain("send");
 });

@@ -16,6 +16,7 @@ import {
   StatusBadge,
   useConfirmTarget,
 } from "@/components/cockpit/patterns";
+import { FactListSkeleton } from "@/components/cockpit/patterns/fact-list";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { AppSettingsDialog } from "./app-settings-dialog";
@@ -286,6 +287,7 @@ export function AppSheet({ appId, onClose }: { appId: string | null; onClose(): 
         badge={app ? <ReadinessBadge app={app} testId="apps-sheet-readiness" /> : null}
         menu={menu.length > 0 ? <ActionMenu items={menu} testId="apps-sheet-menu" /> : null}
         loading={appId !== null && detail.isPending}
+        skeleton={<AppSheetSkeleton />}
         testId="apps-sheet"
         closeTestId="apps-sheet-close"
       >
@@ -477,6 +479,28 @@ export function AppSheet({ appId, onClose }: { appId: string | null; onClose(): 
           />
         </>
       ) : null}
+    </>
+  );
+}
+
+const APP_SHEET_SECTIONS = [
+  ["apps.section.settings", 4],
+  ["apps.section.signIn", 2],
+  ["apps.section.workflows", 2],
+  ["apps.section.users", 2],
+  ["apps.section.budget", 5],
+  ["apps.section.checks", 3],
+] as const;
+
+export function AppSheetSkeleton() {
+  const { t } = useI18n();
+  return (
+    <>
+      {APP_SHEET_SECTIONS.map(([label, rows]) => (
+        <Section key={label} label={t(label)}>
+          <FactListSkeleton rows={rows} />
+        </Section>
+      ))}
     </>
   );
 }

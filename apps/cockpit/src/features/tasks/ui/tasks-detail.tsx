@@ -5,7 +5,7 @@ import { cn } from "@ui/lib/utils";
 import { ProgressRing } from "@ui/molecules/charts";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { StepGraph } from "@ui/organisms/step-graph";
-import { Timeline, TimelineRow } from "@ui/organisms/timeline";
+import { Timeline, TimelineRow, TimelineSkeleton } from "@ui/organisms/timeline";
 import { CircleHelp, ListChecks, type LucideIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ import {
   KpiTile,
   type PageTab,
   SectionHeading,
+  SummaryLine,
   TabBody,
   useConfirmTarget,
 } from "@/components/cockpit/patterns";
@@ -406,7 +407,17 @@ function HistoryTab({ taskId }: { taskId: string }) {
   const { t, tn, dateTime, locale } = useI18n();
   const query = useTaskHistory(taskId, true);
   const view = queryView(query, (data) => data.items.length === 0);
-  if (view === "loading") return <DataState state="loading" testId="task-history-loading" />;
+  if (view === "loading")
+    return (
+      <TabBody summary={<SummaryLine text="" loading />}>
+        <TimelineSkeleton
+          rows={3}
+          heading={false}
+          label={t("platform.inProgress")}
+          testId="task-history-loading"
+        />
+      </TabBody>
+    );
   if (view === "error")
     return (
       <DataState
@@ -926,6 +937,7 @@ export function TaskPage({ permissions }: { permissions: readonly string[] }) {
       <DetailPageLoading
         testId="detail-tasks-loading"
         back={{ to: TASKS_PATH, label: t("nav.tasks") }}
+        tabs
       />
     );
   if (view === "error" || !query.data)

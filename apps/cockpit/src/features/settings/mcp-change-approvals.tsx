@@ -1,6 +1,5 @@
-import { SettingsRowsSkeleton } from "@ui/atoms/skeleton";
 import { ErrorNotice } from "@ui/molecules/error-notice";
-import { SettingsRow } from "@ui/molecules/settings-row";
+import { SettingsRow, SettingsRowSkeleton } from "@ui/molecules/settings-row";
 import { Bot } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Loadable, Switch } from "@/components/cockpit/patterns";
@@ -26,7 +25,7 @@ export function McpChangeApprovals({ tenant }: { tenant: string }) {
         {t("workspace.mcpChanges.loadFailed")}
       </p>
     ) : (
-      <Loadable loading className="mt-6" skeleton={<SettingsRowsSkeleton rows={2} />}>
+      <Loadable loading className="mt-6" skeleton={<SettingsRowSkeleton icon />}>
         {null}
       </Loadable>
     );

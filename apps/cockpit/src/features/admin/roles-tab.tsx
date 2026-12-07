@@ -1,3 +1,4 @@
+import { Skeleton } from "@ui/atoms/skeleton";
 import type { DataTableColumn } from "@ui/lib/table";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -28,7 +29,7 @@ import {
 import { useCreateAccessGroup, useRolePermissionToggle } from "./hooks/use-access-mutations";
 import { usePermissionCatalog } from "./hooks/use-admin-records";
 import { permissionLabel, roleName } from "./model/admin-model";
-import { PermissionList, SectionList } from "./parts";
+import { PermissionList, PermissionListSkeleton, SectionList } from "./parts";
 
 function RoleSheet({ role, onClose }: { role: RoleItem | null; onClose(): void }) {
   const { t } = useI18n();
@@ -60,7 +61,23 @@ function RoleSheet({ role, onClose }: { role: RoleItem | null; onClose(): void }
         ]}
       />
       <Section label={t("access.permissions")}>
-        {editable ? (
+        {editable && permissions.isPending ? (
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            testId="role-permissions-loading"
+            skeleton={
+              <div className="flex flex-col gap-2">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <div key={index} className="flex min-h-10 items-center gap-3">
+                    <Skeleton className="size-4 rounded-sm" />
+                    <Skeleton className={index % 2 ? "h-4 w-36" : "h-4 w-48"} />
+                  </div>
+                ))}
+              </div>
+            }
+          />
+        ) : editable ? (
           <div className="flex flex-col gap-2" data-testid="role-permissions-list">
             {(permissions.data?.items ?? []).map((permission, index) => (
               <label
@@ -89,7 +106,12 @@ function RoleSheet({ role, onClose }: { role: RoleItem | null; onClose(): void }
         ) : detail.error ? (
           <p className="text-sm text-muted-foreground">{t("people.sheet.unreadable")}</p>
         ) : (
-          <DataState state="loading" />
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            testId="role-permissions-loading"
+            skeleton={<PermissionListSkeleton rows={6} />}
+          />
         )}
       </Section>
     </RecordSheet>
@@ -146,6 +168,7 @@ export function RolesTab({ action }: { action: ReactNode }) {
         <RecordTable
           collectionId="roles-list"
           columns={columns}
+          pending={query.isPending}
           data={items}
           onOpen={(row) => setOpenedId(row.id)}
           rowLabel={(row) => t("roles.openRow", { name: roleName(row.name, items, t).text })}

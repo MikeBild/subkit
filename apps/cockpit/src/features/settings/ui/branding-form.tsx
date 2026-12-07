@@ -1,3 +1,4 @@
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { Check, Image as ImageIcon, Upload } from "lucide-react";
 import { useRef } from "react";
@@ -27,6 +28,81 @@ import { useI18n } from "@/lib/i18n-context";
 import { BrandingIconUpload } from "./branding-icon-upload";
 import { BrandingLogo } from "./branding-logo";
 
+const FORM = "flex flex-col gap-5";
+const WORDMARK_GROUP = "gap-4 p-4";
+const UPLOAD_GRID = "grid grid-cols-1 gap-4 @min-[520px]/settings-panel:grid-cols-3";
+const UPLOAD_BOX = "min-h-24 w-full rounded-lg border border-dashed bg-background px-4 py-3";
+const PALETTE_GRID =
+  "grid w-full grid-cols-1 items-stretch gap-3 @min-[420px]/settings-panel:grid-cols-3";
+const PALETTE_TILE = "rounded-lg border p-3";
+const PREVIEW_BOX = "rounded-xl border p-3";
+const PREVIEW_GRID = "grid grid-cols-1 gap-3 @min-[600px]/settings-panel:grid-cols-[1fr_1fr_180px]";
+const PREVIEW_TILE = "flex h-64 min-w-0 flex-col rounded-lg border bg-background p-2";
+
+export function BrandingFormSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div aria-hidden className={FORM} data-slot="branding-form-skeleton">
+      <div className="rounded-xl border">
+        <div className={cn("flex flex-col", WORDMARK_GROUP)}>
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-9 w-full rounded-lg" />
+            <Skeleton className="h-3 w-64" />
+          </div>
+          <div className={UPLOAD_GRID}>
+            {[0, 1, 2].map((index) => (
+              <div key={index} className={cn(UPLOAD_BOX, "flex flex-col items-center gap-1.5")}>
+                <Skeleton className="size-6" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="-mt-2 h-3 w-56" />
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-medium">{t("branding.palette")}</p>
+        <div className={PALETTE_GRID}>
+          {[0, 1, 2].map((index) => (
+            <div key={index} className={cn(PALETTE_TILE, "flex flex-col")}>
+              <Skeleton className="h-5 w-20" />
+              <Skeleton className="mt-3 mb-2 h-5 w-full rounded-sm" />
+              <Skeleton className="h-4 w-3/4" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <section>
+        <div className="mb-2">
+          <SectionHeading>{t("branding.preview")}</SectionHeading>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("branding.previewHint")}</p>
+        </div>
+        <div className={PREVIEW_BOX}>
+          <div className={PREVIEW_GRID}>
+            {[0, 1, 2].map((index) => (
+              <div key={index} className={PREVIEW_TILE}>
+                <div className="flex items-center gap-2 border-b pb-2">
+                  <Skeleton className="size-8 rounded-md" />
+                  <span className="flex flex-col gap-1">
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-3 w-14" />
+                  </span>
+                </div>
+                <div className="mt-2 grid gap-1">
+                  <Skeleton className="h-7 w-full" />
+                  <Skeleton className="h-7 w-full" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function BrandingForm({
   draft,
   saved,
@@ -44,12 +120,12 @@ export function BrandingForm({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-5">
+    <div className={FORM}>
       <FieldSet className="block rounded-xl border">
         <FieldLegend className="mb-0 ml-4 px-1" variant="label">
           {t("branding.wordmark")}
         </FieldLegend>
-        <FieldGroup className="gap-4 p-4">
+        <FieldGroup className={WORDMARK_GROUP}>
           <Field className="gap-1.5">
             <FieldLabel htmlFor="branding-subtitle" className="gap-1">
               {t("branding.subtitle")}{" "}
@@ -67,7 +143,7 @@ export function BrandingForm({
             />
             <FieldDescription className="text-xs">{t("branding.subtitleHint")}</FieldDescription>
           </Field>
-          <div className="grid grid-cols-1 gap-4 @min-[520px]/settings-panel:grid-cols-3">
+          <div className={UPLOAD_GRID}>
             <BrandingIconUpload
               change={draft.app_icon ?? { operation: "keep" }}
               src={brandingDraftAppIcon(draft, saved)}
@@ -104,7 +180,7 @@ export function BrandingForm({
           }}
           disabled={disabled}
           aria-label={t("branding.palette")}
-          className="grid w-full grid-cols-1 items-stretch gap-3 @min-[420px]/settings-panel:grid-cols-3"
+          className={PALETTE_GRID}
           spacing={3}
         >
           {BRANDING_PALETTES.map((palette) => (
@@ -218,11 +294,8 @@ function BrandingPreview({ draft, saved }: { draft: TenantBrandingUpdate; saved:
         <SectionHeading id="branding-preview-title">{t("branding.preview")}</SectionHeading>
         <p className="mt-0.5 text-xs text-muted-foreground">{t("branding.previewHint")}</p>
       </div>
-      <div className="rounded-xl border p-3">
-        <div
-          className="grid grid-cols-1 gap-3 @min-[600px]/settings-panel:grid-cols-[1fr_1fr_180px]"
-          data-testid="branding-preview"
-        >
+      <div className={PREVIEW_BOX}>
+        <div className={PREVIEW_GRID} data-testid="branding-preview">
           {(["light", "dark", "mobile"] as const).map((kind) => {
             const theme = kind === "light" ? "light" : "dark";
             const src = brandingPreviewLogo(draft, saved, theme);
@@ -231,7 +304,7 @@ function BrandingPreview({ draft, saved }: { draft: TenantBrandingUpdate; saved:
                 key={kind}
                 data-preview-theme={theme}
                 data-brand-palette={draft.palette ?? "standard"}
-                className="flex h-64 min-w-0 flex-col rounded-lg border bg-background p-2 text-foreground"
+                className={cn(PREVIEW_TILE, "text-foreground")}
               >
                 {kind === "mobile" ? (
                   <p className="mb-2 text-xs text-muted-foreground">{t("branding.mobile")}</p>

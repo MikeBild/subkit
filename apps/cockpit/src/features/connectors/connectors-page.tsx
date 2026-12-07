@@ -2,7 +2,6 @@ import { brokerProviderNames, brokerProviderSlugs } from "@shared/broker-provide
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import type { Tone } from "@ui/atoms/pill";
-import { PageSkeleton } from "@ui/atoms/skeleton";
 import { entityKindOf } from "@ui/lib/flow-vocabulary";
 import { RUN_DAYS, type RunOutcome } from "@ui/lib/run-history";
 import { EmptyState } from "@ui/molecules/empty-state";
@@ -226,7 +225,12 @@ function ConnectorsScreen() {
             primary={{ label: t("kn.retry"), onClick: () => void connectors.refetch() }}
           />
         ) : (
-          <PageSkeleton shape="list" />
+          <Collection
+            model={model}
+            entry={entry}
+            loading
+            skeleton={{ lead: "icon", bars: showUsage, action: true }}
+          />
         )
       ) : cards.length === 0 ? (
         can("connector:write") ? (

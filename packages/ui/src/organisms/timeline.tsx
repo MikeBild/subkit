@@ -1,4 +1,5 @@
 import type { Tone } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { useUi } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
@@ -46,6 +47,77 @@ const ACCENT: Record<Tone, string> = {
   danger: "bg-destructive/10 text-destructive-ink",
   neutral: "bg-muted text-muted-foreground",
 };
+const GROUP_HEADING = "mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const LIST =
+  "relative space-y-3 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-px before:bg-border";
+const ITEM = "relative flex gap-4";
+const NODE = "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full";
+const FRAME = "rounded-xl border bg-card p-4";
+const ROW = "flex items-start gap-3";
+const PLAIN_ROW = "flex-col-reverse gap-1 sm:flex-row-reverse sm:gap-3";
+const TIME = "shrink-0 font-mono text-xs text-muted-foreground";
+const PLAIN_TIME = "sm:w-11 sm:pt-3 sm:text-right";
+
+export function TimelineSkeleton({
+  groups = 1,
+  rows = 4,
+  plain = false,
+  boxed = false,
+  heading = true,
+  label,
+  testId,
+}: {
+  groups?: number;
+  rows?: number;
+  plain?: boolean;
+  boxed?: boolean;
+  heading?: boolean;
+  label: string;
+  testId?: string | undefined;
+}) {
+  return (
+    <div
+      className="space-y-6"
+      data-slot="timeline-skeleton"
+      data-testid={testId}
+      aria-busy="true"
+      role="status"
+    >
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: groups }, (_, group) => (
+        <section key={group} aria-hidden>
+          {heading ? <Skeleton className={cn(GROUP_HEADING, "h-3 w-28")} /> : null}
+          <ol className={LIST}>
+            {Array.from({ length: rows }, (_, row) => (
+              <li key={row} className={ITEM}>
+                <span className={cn(NODE, "bg-background")}>
+                  <Skeleton className="size-8 rounded-full" />
+                </span>
+                <div className={cn("min-w-0 flex-1", !plain && FRAME)}>
+                  <div className={cn(ROW, plain && PLAIN_ROW)}>
+                    <div
+                      className={cn(
+                        "flex w-full min-w-0 flex-1 flex-col gap-1",
+                        plain && boxed && "rounded-panel border bg-card px-3 py-2.5",
+                      )}
+                    >
+                      <Skeleton className={cn("h-5", row % 2 ? "w-1/4" : "w-1/3")} />
+                      <Skeleton className="h-4 w-56 max-w-full" />
+                    </div>
+                    <span className={cn(TIME, plain && PLAIN_TIME)}>
+                      <Skeleton className="h-4 w-10" />
+                    </span>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function Timeline({
   items,
   lang,
@@ -80,26 +152,17 @@ export function Timeline({
     <div className="space-y-6" data-slot="timeline" data-testid={testId}>
       {groups.map((g) => (
         <section key={g.key}>
-          {g.label ? (
-            <Heading className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {g.label}
-            </Heading>
-          ) : null}
-          <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-px before:bg-border">
+          {g.label ? <Heading className={GROUP_HEADING}>{g.label}</Heading> : null}
+          <ol className={LIST}>
             {g.items.map((it) => (
               <li
                 key={it.id}
                 data-testid={it.testId}
                 ref={it.ref}
                 tabIndex={it.highlight ? -1 : undefined}
-                className="relative flex gap-4"
+                className={ITEM}
               >
-                <span
-                  className={cn(
-                    "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full",
-                    it.accent ? ACCENT[it.accent] : "border bg-background",
-                  )}
-                >
+                <span className={cn(NODE, it.accent ? ACCENT[it.accent] : "border bg-background")}>
                   {it.icon ? (
                     <it.icon
                       className={cn("size-4", !it.accent && "text-muted-foreground")}
@@ -119,24 +182,13 @@ export function Timeline({
                 <div
                   className={cn(
                     "min-w-0 flex-1",
-                    !it.plain && "rounded-xl border bg-card p-4",
+                    !it.plain && FRAME,
                     it.highlight && "border-accent ring-2 ring-accent/40",
                   )}
                 >
-                  <div
-                    className={cn(
-                      "flex items-start gap-3",
-                      it.plain && "flex-col-reverse gap-1 sm:flex-row-reverse sm:gap-3",
-                    )}
-                  >
+                  <div className={cn(ROW, it.plain && PLAIN_ROW)}>
                     <div className="w-full min-w-0 flex-1">{it.content}</div>
-                    <time
-                      className={cn(
-                        "shrink-0 font-mono text-xs text-muted-foreground",
-                        it.plain && "sm:w-11 sm:pt-3 sm:text-right",
-                      )}
-                      dateTime={it.at}
-                    >
+                    <time className={cn(TIME, it.plain && PLAIN_TIME)} dateTime={it.at}>
                       {time(it.at)}
                     </time>
                   </div>

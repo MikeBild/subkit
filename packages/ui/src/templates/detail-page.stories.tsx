@@ -5,7 +5,7 @@ import { de } from "@ui/i18n/de";
 import { deSamples as S } from "@ui/i18n/samples";
 import { FlowDiagram } from "@ui/organisms/flow-diagram";
 import { expect, fn, userEvent, within } from "storybook/test";
-import { DetailPage } from "./detail-page";
+import { DetailAsideSkeleton, DetailPage, DetailPageSkeleton } from "./detail-page";
 
 const meta = {
   title: "Templates/DetailPage",
@@ -44,3 +44,20 @@ export const Default: Story = {
   },
 };
 export const WithoutAside: Story = { args: { aside: undefined } };
+export const Loading: Story = {
+  tags: ["visual"],
+  render: (args) => (
+    <DetailPageSkeleton
+      label={de.collection.loading}
+      onBack={args.onBack}
+      actions={2}
+      aside={<DetailAsideSkeleton />}
+    />
+  ),
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    await userEvent.click(canvas.getByRole("button", { name: de.shell.back }));
+    await expect(args.onBack).toHaveBeenCalled();
+  },
+};

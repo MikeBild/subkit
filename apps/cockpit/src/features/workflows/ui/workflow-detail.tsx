@@ -1,12 +1,14 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Button } from "@ui/atoms/button";
+import { Skeleton } from "@ui/atoms/skeleton";
 import type { FlowStep } from "@ui/lib/flow-vocabulary";
+import { cn } from "@ui/lib/utils";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { DetailsPanel } from "@ui/organisms/details-panel";
 import { FlowDiagram, type FlowDiagramStep } from "@ui/organisms/flow-diagram";
 import { RunHistory, type RunHistoryRun } from "@ui/organisms/run-history";
-import { DetailPage } from "@ui/templates/detail-page";
+import { DetailAsideSkeleton, DetailPage, DetailPageSkeleton } from "@ui/templates/detail-page";
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { apiCall } from "@/api/call";
@@ -20,7 +22,7 @@ import {
   workflowSectionFromHash,
   workflowSectionHref,
 } from "@/app/links";
-import { LeadText, Section } from "@/components/cockpit/patterns";
+import { LeadText, Section, StatusStrip } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
 import { RunOutputView } from "@/features/runs";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
@@ -100,19 +102,85 @@ function AuthorityLines({ environments }: { environments: Authority }) {
   );
 }
 
+const VERSION_LIST = "flex min-w-0 flex-wrap items-center gap-2";
+const VERSION_ITEM = "flex min-w-0 items-center gap-2";
+const VERSION_CHIP = "rounded-control border bg-card px-2 py-1";
+const FLOW_NODE =
+  "flex min-w-0 flex-1 flex-col gap-2 self-stretch overflow-hidden rounded-panel border bg-card p-3";
+const SECTION = "flex min-w-0 flex-col gap-2";
+const RESULT_LABEL = "text-sm font-semibold";
+
+function VersionChainSkeleton() {
+  return (
+    <ol aria-hidden className={VERSION_LIST} data-testid="workflow-versions-loading">
+      {["w-10", "w-12"].map((width, index) => (
+        <li key={index} className={VERSION_ITEM}>
+          {index > 0 ? <ChevronRight aria-hidden className="size-4 text-muted-foreground" /> : null}
+          <span className={VERSION_CHIP}>
+            <Skeleton className={cn("h-5", width)} />
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function WorkflowFlowSkeleton({ steps = 3 }: { steps?: number }) {
+  return (
+    <ol
+      aria-hidden
+      className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]"
+      data-slot="flow-diagram-skeleton"
+    >
+      {Array.from({ length: steps }, (_, index) => (
+        <li key={index} className="flex min-w-0 gap-2">
+          <div className={FLOW_NODE}>
+            <div className="flex min-w-0 items-center gap-2">
+              <Skeleton className="size-6 rounded-full" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+            <Skeleton className={cn("h-5", index % 2 ? "w-1/2" : "w-3/4")} />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ResultSkeleton({ label }: { label: string }) {
+  return (
+    <>
+      <span className={RESULT_LABEL}>{label}</span>
+      <div
+        aria-hidden
+        className="flex flex-col gap-2 rounded-panel border bg-card p-4"
+        data-testid="workflow-result-loading"
+      >
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+      </div>
+    </>
+  );
+}
+
 function VersionChain({
   versions,
+  loading,
 }: {
   versions: readonly { id: string; version: number; note?: string | null }[];
+  loading: boolean;
 }) {
   const { t } = useI18n();
+  if (loading) return <VersionChainSkeleton />;
   if (versions.length === 0) return <span className="text-muted-foreground">–</span>;
   return (
-    <ol className="flex min-w-0 flex-wrap items-center gap-2">
+    <ol className={VERSION_LIST}>
       {versions.map((version, index) => (
-        <li key={version.id} className="flex min-w-0 items-center gap-2">
+        <li key={version.id} className={VERSION_ITEM}>
           {index > 0 ? <ChevronRight aria-hidden className="size-4 text-muted-foreground" /> : null}
-          <span className="rounded-control border bg-card px-2 py-1">
+          <span className={VERSION_CHIP}>
             <span className="font-semibold">{t("wfc.version", { n: version.version })}</span>
             {version.note ? <span className="text-muted-foreground"> · {version.note}</span> : null}
           </span>
@@ -188,6 +256,10 @@ export function WorkflowDetail({
       stat: step.id ? averages.get(step.id) : undefined,
     };
   });
+  const resultPending =
+    runs.isPending ||
+    steps.some((query) => query.isPending) ||
+    (latest !== undefined && latestDetail.isPending);
   const latestIndex = latest ? finished.indexOf(latest) : -1;
   const latestSteps = latestIndex >= 0 && latestIndex < AVERAGE_RUNS ? stepLists[latestIndex] : [];
   const result = latestResultValue({
@@ -231,7 +303,7 @@ export function WorkflowDetail({
               {
                 id: "versions",
                 title: t("wfc.versions"),
-                content: <VersionChain versions={versionList} />,
+                content: <VersionChain versions={versionList} loading={versions.isPending} />,
               },
               {
                 id: "environment",
@@ -293,7 +365,7 @@ export function WorkflowDetail({
         }
       >
         {status}
-        <section aria-label={t("wfc.flow")} className="flex min-w-0 flex-col gap-2">
+        <section aria-label={t("wfc.flow")} className={SECTION}>
           <FlowDiagram steps={diagram} label={t("wfc.flow")} />
         </section>
         <div id={workflowSectionAnchor("history")} className="scroll-mt-4">
@@ -303,12 +375,20 @@ export function WorkflowDetail({
             total={runs.data?.total}
             average={average === null ? undefined : formatDuration(average)}
             onShowAll={canReadRuns ? () => sheets.all({ workflowId: id }) : undefined}
+            loading={runs.isPending || stats.isPending}
+            loadingLabel={t("platform.inProgress")}
           />
         </div>
-        <section aria-label={t("wfc.result")} className="flex min-w-0 flex-col gap-2">
-          {result === null ? (
+        <section
+          aria-label={t("wfc.result")}
+          aria-busy={resultPending || undefined}
+          className={SECTION}
+        >
+          {resultPending ? (
+            <ResultSkeleton label={t("wfc.result")} />
+          ) : result === null ? (
             <>
-              <span className="text-sm font-semibold">{t("wfc.result")}</span>
+              <span className={RESULT_LABEL}>{t("wfc.result")}</span>
               <EmptyState inline title={t("wfc.noResult")} />
             </>
           ) : (
@@ -317,6 +397,35 @@ export function WorkflowDetail({
         </section>
         {children}
       </DetailPage>
+    </Page>
+  );
+}
+
+export function WorkflowDetailSkeleton({
+  testId = "workflow-detail-loading",
+}: {
+  testId?: string;
+}) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  return (
+    <Page kind="workspace" scroll="page" testId={testId} header={null}>
+      <DetailPageSkeleton
+        label={t("platform.inProgress")}
+        onBack={() => void navigate({ to: "/workflows" })}
+        backLabel={t("wfc.title")}
+        actions={3}
+        aside={<DetailAsideSkeleton sections={4} />}
+      >
+        <StatusStrip tone="info" line="" loading />
+        <section className={SECTION}>
+          <WorkflowFlowSkeleton />
+        </section>
+        <RunHistory history={[]} runs={[]} loading loadingLabel={t("platform.inProgress")} />
+        <section className={SECTION}>
+          <ResultSkeleton label={t("wfc.result")} />
+        </section>
+      </DetailPageSkeleton>
     </Page>
   );
 }

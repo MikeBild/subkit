@@ -10,7 +10,7 @@ Target: Collections: Inbox, Workflows, Agents
 
 ## Acceptance criteria
 
-- AC-1: The agents collection shows each agent as a tile with its flow chain, 14-day bars and time. Proof: test apps/cockpit/src/pages/tasks-pages.test.tsx#shows each agent as a tile with its chain, bars and a needs strip with the reason
+- AC-1: The agents collection shows each agent as a tile with its flow chain, 14-day bars and time. Proof: test apps/cockpit/src/pages/tasks-pages.test.tsx#shows each agent as a tile with its chain, bars and the reason on its state pill
 - AC-2: The detail shows the flow trigger, agent with its goal, the service icons it uses and its result, plus the 14-day bars. Proof: test apps/cockpit/src/pages/tasks-pages.test.tsx#shows trigger, goal, uses and inbox
 - AC-3: The detail offers "Start on its own? Allow", and allowing it shows the agent as allowed to start on its own. Proof: test apps/cockpit/src/pages/tasks-pages.test.tsx#asks to allow starting alone; test apps/cockpit/src/pages/tasks-pages.test.tsx#an allowed agent shows that it starts on its own
 - AC-4: A failed agent run offers "Discuss in chat", and after the repair the next run is shown as successful. Proof: journey chat-first-03-agent-failed-run-repaired-in-chat

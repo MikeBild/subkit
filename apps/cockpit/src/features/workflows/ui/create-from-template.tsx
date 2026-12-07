@@ -1,6 +1,8 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { Zap } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +15,6 @@ import {
   type DialogError,
   dialogFailure,
   FactList,
-  RowsSkeleton,
   SearchInput,
   StatusBadge,
   TemplateCard,
@@ -155,6 +156,29 @@ function useBindingService(): (
   };
 }
 
+const SOLUTION_CARD = "flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-4";
+
+function SolutionGridSkeleton({ count }: { count: number }) {
+  const { t } = useI18n();
+  return (
+    <div role="status" aria-busy="true" data-testid="create-solution-loading">
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      <div aria-hidden>
+        <TemplateGrid>
+          {Array.from({ length: Math.min(count, 6) }, (_, index) => (
+            <div key={index} className={SOLUTION_CARD} data-slot="template-card-skeleton">
+              <Skeleton className="size-7 rounded-md" />
+              <Skeleton className={cn("h-5", index % 2 ? "w-1/2" : "w-2/3")} />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="mt-auto h-4 w-24" />
+            </div>
+          ))}
+        </TemplateGrid>
+      </div>
+    </div>
+  );
+}
+
 export function SolutionGallery({
   entries,
   pending,
@@ -173,7 +197,7 @@ export function SolutionGallery({
   const { t, locale } = useI18n();
   const serviceOf = useBindingService();
   const tag = LOCALE_TAGS[locale];
-  if (pending) return <RowsSkeleton count={3} testId="create-solution-loading" />;
+  if (pending) return <SolutionGridSkeleton count={limit ?? 3} />;
   if (failed)
     return (
       <DataState

@@ -1,4 +1,3 @@
-import { Skeleton } from "@ui/atoms/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -8,9 +7,10 @@ import {
   DialogTitle,
 } from "@ui/organisms/dialog";
 import { dialogWidthClass } from "@ui/organisms/dialog-frame";
-import { MarkdownEditor } from "@ui/organisms/markdown-editor";
+import { MarkdownEditor, MarkdownEditorSkeleton } from "@ui/organisms/markdown-editor";
 import { useState } from "react";
 import { Button } from "@/components/cockpit/patterns/controls";
+import { DataState } from "@/components/cockpit/patterns/data-state";
 import { useI18n } from "@/lib/i18n-context";
 import { useFileText } from "../hooks/use-file-text";
 import { useMarkdownRefs } from "../queries";
@@ -81,7 +81,12 @@ export function FileTextDialog({
               {t("kn.files.textLoadFailed")}
             </p>
           ) : content.isPending ? (
-            <Skeleton className="h-60 w-full" />
+            <DataState
+              state="loading"
+              line={t("platform.inProgress")}
+              skeleton={<MarkdownEditorSkeleton />}
+              testId="kn-files-text-loading"
+            />
           ) : (
             <MarkdownEditor
               id="kn-files-text"

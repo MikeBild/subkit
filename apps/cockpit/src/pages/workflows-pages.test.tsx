@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { de as uiDe } from "@ui/i18n/de";
 import type { ReactElement } from "react";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
-import { WorkflowDetail, workflowServerCounts } from "@/features/workflows";
+import { WorkflowDetail, WorkflowDetailSkeleton, workflowServerCounts } from "@/features/workflows";
 import { workflowCollectionKeys } from "@/features/workflows/api/workflow-collection";
 import {
   runStatsByWorkflow,
@@ -127,10 +128,18 @@ describe("workflows page", () => {
     expect(markup).toContain("Kacheln");
   });
 
-  test("the needs strip names each failing workflow with its reason", async () => {
+  test("a failing workflow carries its reason on the state pill, without a separate strip", async () => {
     const markup = await show(<WorkflowsPage permissions={["workflow:read"]} />, listed(many));
-    expect(markup).toContain('data-slot="needs-strip"');
-    expect(markup).toContain(t("wfc.reason.failing"));
+    expect(markup).not.toContain('data-slot="needs-strip"');
+    expect(markup).toContain(`title="${t("wfc.reason.failing")}"`);
+  });
+
+  test("while loading it shows placeholder tiles instead of an empty list or a zero count", async () => {
+    const markup = await show(<WorkflowsPage permissions={["workflow:read"]} />, cache());
+    expect(markup).toContain('data-slot="collection-skeleton"');
+    expect(markup).toContain('data-view="tiles"');
+    expect(markup).not.toContain('data-slot="empty-state"');
+    expect(markup).not.toMatch(/<h1[^>]*>Workflows<span/);
   });
 
   test("shows a boundary without the read permission and speaks English", async () => {
@@ -172,6 +181,30 @@ describe("workflow detail", () => {
     expect(markup).toContain(t("wfc.run"));
     expect(markup).toContain(t("wfc.change"));
     expect(markup).toContain("v1");
+  });
+
+  test("pending runs, stats and versions show placeholders, never no result, 0 or an empty chain", async () => {
+    const client = cache();
+    const item = workflow();
+    const markup = await show(<WorkflowDetail workflow={item} canWrite canRun />, client);
+    expect(markup).toContain('data-slot="run-history"');
+    expect(markup).toContain('data-testid="workflow-result-loading"');
+    expect(markup).toContain('data-testid="workflow-versions-loading"');
+    expect(markup).not.toContain(t("wfc.noResult"));
+    expect(markup).not.toContain(uiDe.runs.empty);
+    expect(markup).not.toMatch(/tabular-nums">0</);
+  });
+
+  test("the loading detail page keeps the header, flow, history, result and details aside", async () => {
+    const markup = await show(<WorkflowDetailSkeleton />, cache());
+    expect(markup).toContain('data-testid="workflow-detail-loading"');
+    expect(markup).toContain('data-slot="detail-page-skeleton"');
+    expect(markup).toContain("lg:grid-cols-[1fr_20rem]");
+    expect(markup).toContain('data-slot="detail-aside-skeleton"');
+    expect(markup).toContain('data-slot="flow-diagram-skeleton"');
+    expect(markup).toContain('data-slot="run-history"');
+    expect(markup).toContain(t("wfc.title"));
+    expect(markup).not.toContain(t("wfc.noResult"));
   });
 });
 

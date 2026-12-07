@@ -97,6 +97,38 @@ async function detailsAndModel(locale: Locale) {
   expect(app.missingKeys()).toEqual([]);
 }
 
+async function pendingConversation(locale: Locale) {
+  const app = await mount(`/chat/${CONVERSATION}`, {
+    locale,
+    permissions: [...BASE_PERMISSIONS, "conversation:read", "conversation:write"],
+    routes: {
+      "/v1/conversations": () => ({ items: LIST, next_cursor: null }),
+      [`/v1/conversations/${CONVERSATION}`]: () => new Promise<never>(() => {}),
+    },
+  });
+  app.at(`/chat/${CONVERSATION}`);
+  const loading = app.find("chat-loading");
+  expect(loading).not.toBeNull();
+  expect(loading?.getAttribute("aria-busy")).toBe("true");
+  expect(loading?.firstElementChild?.textContent).toBe(app.t("platform.inProgress"));
+  expect(
+    loading?.querySelector("[data-slot=chat-transcript-skeleton]")?.getAttribute("aria-hidden"),
+  ).toBe("true");
+  expect(loading?.querySelector("[data-slot=chat-transcript-skeleton]")).not.toBeNull();
+  expect(loading?.querySelectorAll(".rounded-xl.px-4.py-3").length).toBe(4);
+  expect(loading?.querySelectorAll(".justify-end").length).toBe(2);
+  expect(app.find("chat-empty")).toBeNull();
+  expect(app.missingKeys()).toEqual([]);
+}
+
+isolated("Chat page (de) › an opening conversation shows chat bubbles, not the empty prompt", () =>
+  pendingConversation("de"),
+);
+
+isolated("Chat page (en) › an opening conversation shows chat bubbles, not the empty prompt", () =>
+  pendingConversation("en"),
+);
+
 isolated("Chat page (de) › focus, groups, pin moves to Angeheftet, list closes", () =>
   groupsAndPin("de"),
 );

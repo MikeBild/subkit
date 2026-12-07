@@ -58,7 +58,7 @@ export const Skel = {
 export function PageSkeleton({
   shape,
 }: {
-  shape: "list" | "detail" | "overview" | "chat" | "chart" | "tiles" | "timeline" | "settings";
+  shape: "list" | "detail" | "overview" | "chat" | "chart" | "settings";
 }) {
   return (
     <div role="status" aria-busy="true">
@@ -113,8 +113,6 @@ export function PageSkeleton({
         </>
       )}
       {shape === "chat" && <TranscriptSkeleton />}
-      {shape === "tiles" && <TilesSkeleton />}
-      {shape === "timeline" && <TimelineSkeleton />}
       {shape === "settings" && <SettingsRowsSkeleton />}
     </div>
   );
@@ -127,36 +125,6 @@ export function ListRowsSkeleton({ rows = 6 }: { rows?: number }) {
         <Skel.Row key={i} />
       ))}
     </div>
-  );
-}
-
-export function TilesSkeleton({ tiles = 6 }: { tiles?: number }) {
-  return (
-    <div
-      aria-hidden
-      data-slot="tiles-skeleton"
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
-    >
-      {Array.from({ length: tiles }, (_, i) => (
-        <Skel.Card key={i} />
-      ))}
-    </div>
-  );
-}
-
-export function TimelineSkeleton({ rows = 6 }: { rows?: number }) {
-  return (
-    <ol aria-hidden data-slot="timeline-skeleton" className="flex flex-col gap-4">
-      {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="flex items-start gap-3">
-          <Skel.Circle className="mt-0.5 size-6" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <Skel.Line className={i % 2 ? "w-1/2" : "w-2/3"} />
-            <Skel.Line className="h-3 w-24" />
-          </div>
-        </li>
-      ))}
-    </ol>
   );
 }
 

@@ -13,7 +13,7 @@ import {
   RecordSheet,
   useMessageScroller,
 } from "@/components/cockpit/patterns";
-import { DiffCard } from "@/features/workflows";
+import { DiffCard, DiffCardSkeleton } from "@/features/workflows";
 import { formatDateTime, LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { WorkflowResultLink } from "@/lib/tool-presentation";
@@ -63,9 +63,7 @@ export function PatchProposalDiff({
 
   if (preview.isPending)
     return (
-      <p className="text-sm text-muted-foreground" data-testid={`${testId}-loading`}>
-        {t("decisions.diffLoading")}
-      </p>
+      <DiffCardSkeleton embedded label={t("decisions.diffLoading")} testId={`${testId}-loading`} />
     );
   if (preview.error || !preview.data)
     return (

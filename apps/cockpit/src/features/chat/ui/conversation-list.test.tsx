@@ -54,6 +54,14 @@ describe("loading", () => {
     expect(html).toContain('data-testid="conversation-list-loading"');
     expect(html).not.toContain('data-testid="conversation-list-empty"');
   });
+
+  test("the placeholder matches the grouped list: a group heading over two-line items", () => {
+    const html = render(0, false, [], new Set(), true);
+    expect(html).toContain('data-slot="grouped-list-skeleton"');
+    expect(html).toContain("rounded-control px-2 py-1.5");
+    expect(html).toContain("px-2 pb-1 text-xs font-semibold text-muted-foreground");
+    expect(html).not.toContain("px-2 py-2");
+  });
 });
 
 describe("hidden conversations", () => {

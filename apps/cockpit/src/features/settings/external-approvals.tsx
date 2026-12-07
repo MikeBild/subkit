@@ -1,10 +1,37 @@
-import { SettingsRowsSkeleton } from "@ui/atoms/skeleton";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { useState } from "react";
 import { Button, Loadable, SectionHeading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
 
 type Target = Omit<Rule, "mode">;
+
+const PANEL = "mt-6 flex flex-col gap-3";
+const HELP = "text-sm text-muted-foreground";
+const SEARCH = "w-full rounded-md border bg-background px-3 py-2 text-sm";
+const RULE_ROW = "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-2";
+const RULE_SELECT = "min-w-0 rounded-md border bg-background px-2 py-1 text-sm";
+
+export function ExternalApprovalsSkeleton({ rows = 4 }: { rows?: number }) {
+  const { t } = useI18n();
+  return (
+    <section className={PANEL} data-slot="external-approvals-skeleton">
+      <SectionHeading>{t("workspace.approvals.title")}</SectionHeading>
+      <p className={HELP}>{t("workspace.approvals.help")}</p>
+      <div aria-hidden className={SEARCH}>
+        <Skeleton className="h-5 w-48" />
+      </div>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} aria-hidden className={RULE_ROW}>
+          <Skeleton className={index % 2 ? "h-5 w-24" : "h-5 w-36"} />
+          <div className={RULE_SELECT}>
+            <Skeleton className="h-5 w-28" />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 export function ExternalApprovals({ tenant }: { tenant: string }) {
   const { t } = useI18n();
@@ -26,7 +53,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     return query.isError ? (
       <p role="status">{t("workspace.approvals.loadFailed")}</p>
     ) : (
-      <Loadable loading skeleton={<SettingsRowsSkeleton rows={3} />}>
+      <Loadable loading skeleton={<ExternalApprovalsSkeleton />}>
         {null}
       </Loadable>
     );
@@ -57,13 +84,10 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         ? t("workspace.approvals.inheritAllow")
         : t("workspace.approvals.inheritAsk");
     return (
-      <label
-        key={label}
-        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-2"
-      >
+      <label key={label} className={RULE_ROW}>
         <span className="min-w-0 flex-1 basis-32 break-words">{label}</span>
         <select
-          className="min-w-0 rounded-md border bg-background px-2 py-1 text-sm"
+          className={RULE_SELECT}
           aria-label={label}
           disabled={save.isPending}
           value={selected?.mode ?? "default"}
@@ -82,11 +106,11 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     );
   };
   return (
-    <section className="mt-6 flex flex-col gap-3">
+    <section className={PANEL}>
       <SectionHeading>{t("workspace.approvals.title")}</SectionHeading>
-      <p className="text-sm text-muted-foreground">{t("workspace.approvals.help")}</p>
+      <p className={HELP}>{t("workspace.approvals.help")}</p>
       <input
-        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+        className={SEARCH}
         type="search"
         aria-label={t("workspace.approvals.search")}
         placeholder={t("workspace.approvals.searchPlaceholder")}

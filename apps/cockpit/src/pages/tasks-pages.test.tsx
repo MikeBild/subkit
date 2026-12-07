@@ -75,6 +75,8 @@ function listed(rows: { task: TaskView; run: TaskRun | null }[], total = rows.le
     items: rows.map((row) => ({ ...row.task, latest_run: latestRun(row.run) })),
     total,
   });
+  for (const row of rows)
+    client.setQueryData(["task-runs", row.task.id, "list", "bars"], { items: [], total: 0 });
   return client;
 }
 
@@ -137,7 +139,7 @@ describe("agents collection", () => {
     },
   ];
 
-  test("shows each agent as a tile with its chain, bars and a needs strip with the reason", async () => {
+  test("shows each agent as a tile with its chain, bars and the reason on its state pill", async () => {
     const now = new Date("2026-12-05T10:00:00.000Z");
     setSystemTime(now);
     const client = listed(rows);
@@ -152,8 +154,7 @@ describe("agents collection", () => {
     expect(markup).toContain("Agenten");
     expect(count(markup, 'data-slot="flow-chain"')).toBe(3);
     expect(count(markup, 'data-slot="run-bars"')).toBe(3);
-    expect(markup).toContain('data-slot="needs-strip"');
-    expect(markup).toContain("2 brauchen dich");
+    expect(markup).not.toContain('data-slot="needs-strip"');
     expect(markup).toContain("wartet auf deine Erlaubnis");
     expect(markup).toContain("letzter Run fehlgeschlagen");
     expect(markup).toContain("Pausiert");

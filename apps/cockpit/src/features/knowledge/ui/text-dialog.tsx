@@ -7,15 +7,15 @@ import {
   DialogTitle,
 } from "@ui/organisms/dialog";
 import { dialogWidthClass } from "@ui/organisms/dialog-frame";
-import { MarkdownEditor } from "@ui/organisms/markdown-editor";
+import { MarkdownEditor, MarkdownEditorSkeleton } from "@ui/organisms/markdown-editor";
 import { useState } from "react";
 import { Button, Input, Label } from "@/components/cockpit/patterns/controls";
+import { DataState } from "@/components/cockpit/patterns/data-state";
 import { contentSaveBody } from "@/features/knowledge/api/knowledge-source-request";
 import { useI18n } from "@/lib/i18n-context";
 import { type KnowledgeSource, useSourceContent } from "../hooks/use-source";
 import { useSaveSourceText } from "../hooks/use-source-edits";
 import { useMarkdownRefs } from "../queries";
-import { ListSkeleton } from "../shell";
 
 export function TextDialog({
   open,
@@ -68,7 +68,12 @@ export function TextDialog({
           {doc ? (
             <MarkdownEditor id="src-body" value={value} onChange={setBody} refs={refs} />
           ) : (
-            <ListSkeleton />
+            <DataState
+              state="loading"
+              line={t("platform.inProgress")}
+              skeleton={<MarkdownEditorSkeleton />}
+              testId="src-body-loading"
+            />
           )}
           <div>
             <Label htmlFor="src-note">{t("kn.sources.why")}</Label>

@@ -3,7 +3,7 @@ import { Button } from "@ui/atoms/button";
 import { Pill } from "@ui/atoms/pill";
 import { FlowDiagram, type FlowDiagramStep } from "@ui/organisms/flow-diagram";
 import { RunHistory, type RunHistoryRun } from "@ui/organisms/run-history";
-import { DetailPage } from "@ui/templates/detail-page";
+import { DetailPage, DetailPageSkeleton } from "@ui/templates/detail-page";
 import { useState } from "react";
 import { recordHref, taskHref } from "@/app/links";
 import { LeadText } from "@/components/cockpit/patterns";
@@ -24,7 +24,11 @@ import {
   useTask,
   useTaskRuns,
 } from "@/features/tasks";
-import { flattenWorkflows, useWorkflowCollection } from "@/features/workflows";
+import {
+  flattenWorkflows,
+  useWorkflowCollection,
+  WorkflowFlowSkeleton,
+} from "@/features/workflows";
 import { LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -44,8 +48,27 @@ export function AgentDetailPage({
 }) {
   const task = useTask(id, permissions.includes("task:read"));
   if (!permissions.includes("task:read")) return <ForbiddenState />;
+  if (task.isPending) return <AgentDetailSkeleton canWrite={permissions.includes("task:write")} />;
   if (!task.data) return null;
   return <AgentDetail task={task.data} permissions={permissions} />;
+}
+
+function AgentDetailSkeleton({ canWrite }: { canWrite: boolean }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  return (
+    <Page kind="workspace" scroll="page" testId="agent-detail-loading" header={null}>
+      <DetailPageSkeleton
+        label={t("platform.inProgress")}
+        onBack={() => void navigate({ to: "/tasks" })}
+        backLabel={t("agc.title")}
+        actions={canWrite ? 2 : 1}
+      >
+        <WorkflowFlowSkeleton steps={4} />
+        <RunHistory history={[]} runs={[]} loading loadingLabel={t("platform.inProgress")} />
+      </DetailPageSkeleton>
+    </Page>
+  );
 }
 
 function AgentDetail({ task, permissions }: { task: TaskView; permissions: readonly string[] }) {
@@ -175,6 +198,8 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
         <RunHistory
           history={taskRunBars(list, new Date())}
           runs={history}
+          loading={runs.isPending}
+          loadingLabel={t("platform.inProgress")}
           status={
             task.grant_live ? (
               <Pill tone="success">{t("agc.allowed")}</Pill>

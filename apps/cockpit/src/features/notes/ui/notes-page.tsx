@@ -21,14 +21,16 @@ import {
 } from "@/features/notes/hooks/use-notes";
 import { useNotesText } from "@/features/notes/hooks/use-notes-text";
 import { groupByStatus, NOTES_PATH, type NoteAction, noteHref } from "@/features/notes/model/notes";
+import { useI18n } from "@/lib/i18n-context";
 import { NoteEditDialog } from "./note-edit-dialog";
 import { NoteSheet } from "./note-sheet";
-import { NotesList } from "./notes-list";
+import { NotesList, NotesListSkeleton } from "./notes-list";
 
 type Filter = "active" | "archived";
 
 export function NotesPage() {
   const nt = useNotesText();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { permissions } = useSession();
   const { resourceId } = useParams({ strict: false }) as { resourceId?: string };
@@ -97,7 +99,12 @@ export function NotesPage() {
           testId="notes-filter"
         />
         {list.isPending ? (
-          <DataState state="loading" testId="notes-loading" />
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            testId="notes-loading"
+            skeleton={<NotesListSkeleton />}
+          />
         ) : list.isError ? (
           <DataState
             state="error"

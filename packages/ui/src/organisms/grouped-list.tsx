@@ -1,8 +1,16 @@
 import { Button } from "@ui/atoms/button";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { useI18n } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
 import { SearchInput } from "@ui/molecules/search-input";
 import type { ReactNode } from "react";
+
+const GROUP_HEADING = "px-2 pb-1 text-xs font-semibold text-muted-foreground";
+const GROUP_ITEMS = "flex flex-col gap-0.5";
+const ITEM = "group relative flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5";
+const ITEM_BODY = "flex min-w-0 flex-1 flex-col gap-0.5";
+const ITEM_TITLE_ROW = "flex min-w-0 items-center gap-2";
+const SKELETON_GROUPS = [2, 3] as const;
 
 export interface GroupedListGroup<T> {
   id: string;
@@ -73,13 +81,10 @@ export function GroupedList<T>({
           ? empty
           : filled.map((group) => (
               <section key={group.id} aria-labelledby={`grouped-list-${group.id}`}>
-                <h2
-                  id={`grouped-list-${group.id}`}
-                  className="px-2 pb-1 text-xs font-semibold text-muted-foreground"
-                >
+                <h2 id={`grouped-list-${group.id}`} className={GROUP_HEADING}>
                   {group.label}
                 </h2>
-                <ul className="flex flex-col gap-0.5">
+                <ul className={GROUP_ITEMS}>
                   {group.items.map((item) => (
                     <li key={itemKey(item)}>{renderItem(item)}</li>
                   ))}
@@ -137,19 +142,19 @@ export function GroupedListItem({
   return (
     <div
       data-active={active || undefined}
-      className={cn(
-        "group relative flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 hover:bg-secondary",
-        active && "bg-secondary",
-      )}
+      className={cn(ITEM, "hover:bg-secondary", active && "bg-secondary")}
     >
       <button
         type="button"
         aria-current={active ? "page" : undefined}
         onClick={onSelect}
         data-testid={testId}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 text-left after:absolute after:inset-0 after:rounded-control focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+        className={cn(
+          ITEM_BODY,
+          "text-left after:absolute after:inset-0 after:rounded-control focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring",
+        )}
       >
-        <span className="flex min-w-0 items-center gap-2">
+        <span className={ITEM_TITLE_ROW}>
           <span
             className="min-w-0 flex-1 truncate text-sm font-medium"
             data-testid={testId ? `${testId}-title` : undefined}
@@ -176,6 +181,40 @@ export function GroupedListItem({
           {menu}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+export function GroupedListSkeleton({
+  groups = SKELETON_GROUPS,
+  testId,
+}: {
+  groups?: readonly number[];
+  testId?: string | undefined;
+}) {
+  return (
+    <div aria-hidden data-slot="grouped-list-skeleton" data-testid={testId} className="contents">
+      {groups.map((count, group) => (
+        <div key={group}>
+          <div className={cn(GROUP_HEADING, "flex h-5 items-center")}>
+            <Skeleton className="h-3 w-16" />
+          </div>
+          <div className={GROUP_ITEMS}>
+            {Array.from({ length: count }, (_, index) => (
+              <div key={index} className={ITEM}>
+                <div className={ITEM_BODY}>
+                  <span className={ITEM_TITLE_ROW}>
+                    <span className="flex h-5 min-w-0 flex-1 items-center">
+                      <Skeleton className={cn("h-3.5", index % 2 ? "w-2/3" : "w-4/5")} />
+                    </span>
+                    <Skeleton className="h-3 w-8" />
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

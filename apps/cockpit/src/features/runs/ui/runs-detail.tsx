@@ -1,6 +1,7 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { STATUS_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ErrorNotice } from "@ui/molecules/error-notice";
@@ -21,7 +22,6 @@ import {
   type Fact,
   FactList,
   RecordSheet,
-  RowsSkeleton,
   Section,
   StatusBadge,
   StatusRail,
@@ -179,6 +179,74 @@ export function RerunAction({ run, onStarted }: { run: Execution; onStarted(id: 
 }
 
 const isLive = runIsLive;
+
+const RUN_BODY = "flex min-w-0 flex-col gap-6";
+const STEP_CHAIN =
+  "relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[9px] before:w-px before:bg-border";
+const PANEL = "rounded-xl border bg-card p-6";
+const LOADING_STEPS = 3;
+
+function RunStepsSkeleton({ page }: { page: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className={RUN_BODY}
+      data-testid="run-detail-loading"
+      data-slot="run-steps-skeleton"
+    >
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      {page ? (
+        <div aria-hidden className={PANEL}>
+          <div className="flex flex-wrap gap-6">
+            {Array.from({ length: LOADING_STEPS }, (_, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <Skeleton className="size-8 rounded-full" />
+                <Skeleton className="h-4 w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div aria-hidden className={PANEL}>
+        <div className="mb-3 flex items-center gap-3">
+          <Skeleton className="size-8 rounded-lg" />
+          <Skeleton className="h-5 w-24" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      </div>
+      <div aria-hidden className="flex flex-col gap-3">
+        <Skeleton className="h-6 w-24" />
+        <ol className={STEP_CHAIN}>
+          {Array.from({ length: LOADING_STEPS }, (_, index) => (
+            <li key={index} className="relative flex w-full items-start gap-3 pb-3">
+              <Skeleton className="relative z-10 mt-0.5 size-5 shrink-0 rounded-full" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className={cn("h-5", index % 2 ? "w-1/3" : "w-1/2")} />
+                <Skeleton className="h-4 w-32" />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+export function RunDetailSkeleton() {
+  return (
+    <div className={RUN_BODY} data-slot="run-detail-skeleton">
+      <StatusStrip tone="info" line="" loading />
+      <SummaryLine text="" loading />
+      <FactList items={[]} loading={1} />
+      <RunStepsSkeleton page />
+    </div>
+  );
+}
 
 export function RunDetail({ run, page = false }: { run: Execution; page?: boolean }) {
   const { t, dateTime, locale } = useI18n();
@@ -373,7 +441,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
       .filter(Boolean)
       .join(" · ") || undefined;
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-testid="run-detail-body">
+    <div className={RUN_BODY} data-testid="run-detail-body">
       {(failed || held) && sentence ? (
         <ErrorNotice
           testId="run-detail-cause"
@@ -521,7 +589,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           testId="run-detail-error-state"
         />
       ) : steps.isPending ? (
-        <RowsSkeleton count={2} testId="run-detail-loading" />
+        <RunStepsSkeleton page={page} />
       ) : (
         <>
           {page ? (
@@ -742,10 +810,7 @@ function RunStepChain({
   if (steps.length === 0)
     return <p className="text-sm text-muted-foreground">{t("runs.detail.noSteps")}</p>;
   return (
-    <ol
-      className="relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[9px] before:w-px before:bg-border"
-      data-testid="run-detail-step-chain"
-    >
+    <ol className={STEP_CHAIN} data-testid="run-detail-step-chain">
       {steps.map((item, index) => {
         const held = stepWasHeld(item);
         const tone = held ? "warn" : statusTone(item.status);

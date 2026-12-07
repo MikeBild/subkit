@@ -27,18 +27,12 @@ import {
 import { useSession } from "@/app/session";
 import { hideAttentionEntry, restoreAttentionEntry, useAttention } from "@/app/use-attention";
 import { useReviewDecisions } from "@/app/use-decisions";
-import {
-  ActionButton,
-  DataState,
-  RecordSheet,
-  RowsSkeleton,
-  SummaryLine,
-} from "@/components/cockpit/patterns";
+import { ActionButton, DataState, RecordSheet, SummaryLine } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
 import { useUrlCollection } from "@/components/cockpit/use-url-collection";
 import { ForbiddenState } from "@/components/failure-state";
 import type { DecisionItem } from "@/features/decisions";
-import { DecisionCard, InboundHookReviewCard } from "@/features/decisions";
+import { DecisionCard, DecisionCardSkeleton, InboundHookReviewCard } from "@/features/decisions";
 import {
   attentionInboxItem,
   attentionKey,
@@ -181,11 +175,14 @@ function Inbox({
     onOpen: item.action ? () => act(item) : undefined,
   });
   const failed = attention.query.isError && clips.isError;
+  const loading =
+    (attention.enabled && attention.query.isPending) ||
+    (canClips && (archive ? archived.isPending : clips.isPending));
   return (
     <Page kind="workspace" scroll="page" testId="inbox-page" header={null}>
       <CollectionPage
         title={archive ? t("ibx.archive") : t("ibx.title")}
-        count={items.length}
+        count={loading ? undefined : items.length}
         primary={
           canClips ? (
             <Button
@@ -224,6 +221,8 @@ function Inbox({
             model={model}
             entry={entry}
             views={false}
+            loading={loading}
+            skeleton={{ lead: "icon", action: true }}
             selectable={!archive}
             keyboard={!archive}
             onDone={(item) => void done([item])}
@@ -380,6 +379,8 @@ function InboxReviewSheet({
   );
 }
 
+const REVIEW_STACK = "flex flex-col gap-4";
+
 function ReviewBody({
   id,
   item,
@@ -519,7 +520,19 @@ function ReviewBody({
         />
       </div>
     );
-  if (review.isPending && !review.failed) return <RowsSkeleton count={2} />;
+  if (review.isPending && !review.failed)
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className={REVIEW_STACK}
+        data-testid="attention-review-loading"
+      >
+        <span className="sr-only">{t("platform.inProgress")}</span>
+        <DecisionCardSkeleton />
+        <DecisionCardSkeleton />
+      </div>
+    );
   if (review.failed)
     return (
       <DataState
@@ -531,7 +544,7 @@ function ReviewBody({
     );
 
   return (
-    <div className="flex flex-col gap-4" data-testid="attention-review-body" data-sk-slot="queue">
+    <div className={REVIEW_STACK} data-testid="attention-review-body" data-sk-slot="queue">
       {held.map((schedule) => (
         <ScheduleReviewCard key={schedule.id} schedule={schedule} />
       ))}

@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -23,6 +25,35 @@ import { type ConnectorWizardStart, CreateConnectorDialog } from "./create-conne
 import { ServiceIcon } from "./service-icon";
 
 const SEARCH_RESULTS = 12;
+const SKELETON_CARDS = 8;
+
+function ServiceCardsSkeleton() {
+  return (
+    <TemplateGrid wide>
+      {Array.from({ length: SKELETON_CARDS }, (_, index) => (
+        <div
+          key={index}
+          aria-hidden
+          className="flex min-w-0 flex-row items-start gap-3 rounded-lg border bg-background p-4"
+          data-slot="template-card-skeleton"
+        >
+          <Skeleton className="size-8 shrink-0 rounded-md" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex h-5 items-center">
+              <Skeleton className={cn("h-3.5", index % 2 ? "w-20" : "w-28")} />
+            </span>
+            <span className="flex h-4 items-center">
+              <Skeleton className="h-3 w-full" />
+            </span>
+            <span className="flex h-4 items-center">
+              <Skeleton className="h-3 w-2/3" />
+            </span>
+          </span>
+        </div>
+      ))}
+    </TemplateGrid>
+  );
+}
 
 export function ConnectorOnboarding({ canChat }: { canChat: boolean }) {
   const { t } = useI18n();
@@ -63,7 +94,12 @@ export function ConnectorOnboarding({ canChat }: { canChat: boolean }) {
             onRetry={() => void templates.refetch()}
           />
         ) : templates.isPending ? (
-          <DataState state="loading" />
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            skeleton={<ServiceCardsSkeleton />}
+            testId="connector-onboarding-loading"
+          />
         ) : shown.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("connectorOnboarding.noMatch", { search: needle })}

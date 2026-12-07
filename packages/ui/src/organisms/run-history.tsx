@@ -1,5 +1,6 @@
 import { Button } from "@ui/atoms/button";
 import { RunBars } from "@ui/atoms/run-bars";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { type RunOutcome, summarizeRuns } from "@ui/lib/run-history";
 import { useI18n } from "@ui/lib/ui-context";
@@ -16,12 +17,43 @@ export interface RunHistoryRun {
   onOpen?: (() => void) | undefined;
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+const FRAME = "flex min-w-0 flex-col gap-4 rounded-panel border bg-card p-4";
+const FIGURES = "flex flex-wrap items-end gap-x-8 gap-y-3";
+const RUN_LIST = "flex flex-col divide-y";
+const RUN_ROW = "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2";
+const LOADING_RUNS = 3;
+
+function Figure({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="flex min-w-0 flex-col">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-lg font-semibold tabular-nums">{value}</span>
+      {value === null ? (
+        <span className="flex h-7 items-center">
+          <Skeleton className="h-5 w-12" />
+        </span>
+      ) : (
+        <span className="text-lg font-semibold tabular-nums">{value}</span>
+      )}
     </div>
+  );
+}
+
+function RunHistoryLoading({ label }: { label: string }) {
+  return (
+    <>
+      <span className="sr-only">{label}</span>
+      <Skeleton aria-hidden className="h-14 w-full max-w-md" />
+      <ul aria-hidden className={RUN_LIST}>
+        {Array.from({ length: LOADING_RUNS }, (_, index) => (
+          <li key={index} className={RUN_ROW}>
+            <Skeleton className="size-2 rounded-full" />
+            <Skeleton className={cn("h-5", index % 2 ? "w-28" : "w-36")} />
+            <span className="flex-1" />
+            <Skeleton className="h-4 w-10" />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -32,6 +64,8 @@ export function RunHistory({
   average,
   onShowAll,
   status,
+  loading = false,
+  loadingLabel,
   className,
 }: {
   history: readonly RunOutcome[];
@@ -40,6 +74,8 @@ export function RunHistory({
   average?: string | undefined;
   onShowAll?: (() => void) | undefined;
   status?: ReactNode;
+  loading?: boolean;
+  loadingLabel?: string | undefined;
   className?: string | undefined;
 }) {
   const { t } = useI18n();
@@ -52,12 +88,13 @@ export function RunHistory({
     <section
       aria-label={t.runs.title}
       data-slot="run-history"
-      className={cn("flex min-w-0 flex-col gap-4 rounded-panel border bg-card p-4", className)}
+      aria-busy={loading || undefined}
+      className={cn(FRAME, className)}
     >
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-        <Figure label={t.runs.count} value={String(count)} />
-        <Figure label={t.runs.rate} value={rate === null ? "–" : `${rate} %`} />
-        <Figure label={t.runs.average} value={average ?? "–"} />
+      <div className={FIGURES}>
+        <Figure label={t.runs.count} value={loading ? null : String(count)} />
+        <Figure label={t.runs.rate} value={loading ? null : rate === null ? "–" : `${rate} %`} />
+        <Figure label={t.runs.average} value={loading ? null : (average ?? "–")} />
         {status ? (
           <div
             data-slot="run-history-status"
@@ -72,13 +109,17 @@ export function RunHistory({
           </Button>
         ) : null}
       </div>
-      <RunBars history={history} size="large" />
-      {runs.length === 0 ? (
+      {loading ? (
+        <RunHistoryLoading label={loadingLabel ?? t.collection.loading} />
+      ) : (
+        <RunBars history={history} size="large" />
+      )}
+      {loading ? null : runs.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t.runs.empty}</p>
       ) : (
-        <ul aria-label={t.runs.recent} className="flex flex-col divide-y">
+        <ul aria-label={t.runs.recent} className={RUN_LIST}>
           {runs.map((run) => (
-            <li key={run.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <li key={run.id} className={RUN_ROW}>
               <StatusDot tone={run.outcome === "success" ? "success" : "danger"} />
               <span className="sr-only">{t.runs.outcome[run.outcome]}</span>
               {run.onOpen ? (

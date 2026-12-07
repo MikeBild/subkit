@@ -10,7 +10,7 @@ import { SOURCE_KIND_KEY, SOURCE_STATUS_KEY } from "@/features/knowledge/model/s
 import { humanizeCategory } from "@/features/workflows/model";
 import { useI18n } from "@/lib/i18n-context";
 import { plural } from "@/lib/plural";
-import { useRel } from "../shell";
+import { KNOWLEDGE_LIST_SKELETON, useRel } from "../shell";
 
 const SOURCE_ENTITY = {
   url: "web",
@@ -23,9 +23,11 @@ const SOURCE_ENTITY = {
 export function SourcesList({
   model,
   onOpen,
+  loading = false,
 }: {
   model: CollectionModel<SourceView>;
   onOpen: (id: string) => void;
+  loading?: boolean;
 }) {
   const { t } = useI18n();
   const rel = useRel();
@@ -44,5 +46,13 @@ export function SourcesList({
     meta: rel(x.ingested),
     onOpen: () => onOpen(x.id),
   });
-  return <Collection model={model} entry={entry} views={false} />;
+  return (
+    <Collection
+      model={model}
+      entry={entry}
+      views={false}
+      loading={loading}
+      skeleton={KNOWLEDGE_LIST_SKELETON}
+    />
+  );
 }

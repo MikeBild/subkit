@@ -77,7 +77,6 @@ import {
   waitsForPerson,
 } from "@/features/chat";
 import { supportScreenshotAvailable } from "@/features/feedback";
-import { SetupSample } from "@/features/setup";
 import { budgetPressure, budgetSummary } from "@/features/usage/model";
 import { LinkedPaymentApproval } from "@/features/vault";
 import { formatDateTime } from "@/lib/i18n";
@@ -321,6 +320,7 @@ export function ChatPage() {
     rowOutcome: activeRow?.outcome,
   });
   const conversationFailed = Boolean(activeId) && queryView(detail, () => false) === "error";
+  const conversationLoading = Boolean(activeId) && queryView(detail, () => false) === "loading";
   const runStrip = Boolean(run?.taskRunId && activeId && !conversationFailed);
   const chrome = conversationChrome({ runStrip, contextOpen: detailsOpen });
   const badge = !chrome.headerBadge
@@ -642,6 +642,7 @@ export function ChatPage() {
             messages={messages}
             conversationFailed={conversationFailed}
             conversationMissing={conversationMissing}
+            conversationLoading={conversationLoading}
             onRetryLoad={() => void detail.refetch()}
             startEmpty={selection.kind === "new" && Boolean(initialPrompt)}
             showOptimistic={showOptimistic}
@@ -719,14 +720,7 @@ export function ChatPage() {
                 failed: conversationFailed,
                 seeded: selection.kind === "new" && Boolean(initialPrompt),
               }) ? (
-                <>
-                  <ChatStart onPick={fillComposer} />
-                  {session.permissions.includes("conversation:write") && (
-                    <div className="mb-3 [&>*]:mt-0">
-                      <SetupSample job="tickets" />
-                    </div>
-                  )}
-                </>
+                <ChatStart onPick={fillComposer} />
               ) : null
             }
           />

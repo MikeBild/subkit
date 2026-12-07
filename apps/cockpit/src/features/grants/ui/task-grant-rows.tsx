@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pill } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import {
   BookOpen,
@@ -14,7 +15,6 @@ import { useState } from "react";
 import { apiCall } from "@/api/call";
 import { absolute, workflowHref, workflowSectionHref } from "@/app/links";
 import { useSession } from "@/app/session";
-import { RowsSkeleton } from "@/components/cockpit/patterns";
 import {
   useConnectorCommands,
   useConnectorNames,
@@ -33,6 +33,8 @@ import {
   type WorkflowStanding,
 } from "../model/task-grant-model";
 import { GrantEffectReview } from "./grant-effect-review";
+
+const PROBLEM_LIST = "flex flex-col gap-0.5 text-xs";
 
 const VERB_ICONS: Record<TaskGrantRow["verb"], LucideIcon> = {
   read: BookOpen,
@@ -226,6 +228,24 @@ function WorkflowStandingRow({
   );
 }
 
+const ROW_LIST = "flex min-w-0 flex-col divide-y rounded-md border";
+
+export function TaskGrantRowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <ul aria-hidden className={ROW_LIST} data-slot="task-grant-rows-skeleton">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className={ROW}>
+          <span className={VERB}>
+            <Skeleton className="size-4 rounded-sm" />
+            <Skeleton className="h-4 w-14" />
+          </span>
+          <Skeleton className={cn("h-5", index % 2 ? "w-1/3" : "w-1/2")} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function TaskGrantRows({
   rows,
   mode,
@@ -245,11 +265,7 @@ export function TaskGrantRows({
       </p>
     );
   return (
-    <ul
-      aria-label={t("taskGrant.list")}
-      className="flex min-w-0 flex-col divide-y rounded-md border"
-      data-testid={testId}
-    >
+    <ul aria-label={t("taskGrant.list")} className={ROW_LIST} data-testid={testId}>
       {rows.map((row, index) =>
         row.kind === "workflow" ? (
           mode === "review" ? (
@@ -309,11 +325,20 @@ function StepReasons({
       }),
   });
   if (preview.isPending && preview.fetchStatus !== "idle")
-    return <RowsSkeleton count={1} testId={`task-grant-steps-loading-${index}`} />;
+    return (
+      <div role="status" aria-busy="true" data-testid={`task-grant-steps-loading-${index}`}>
+        <span className="sr-only">{t("platform.inProgress")}</span>
+        <ul aria-hidden className={PROBLEM_LIST}>
+          <li className="flex h-4 items-center">
+            <Skeleton className="h-3 w-2/3" />
+          </li>
+        </ul>
+      </div>
+    );
   const problems = authorityProblems(preview.data, t);
   if (problems.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-0.5 text-xs" data-testid={`task-grant-steps-${index}`}>
+    <ul className={PROBLEM_LIST} data-testid={`task-grant-steps-${index}`}>
       {problems.map((problem) => (
         <li key={problem}>{problem}</li>
       ))}

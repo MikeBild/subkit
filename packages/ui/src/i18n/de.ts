@@ -386,6 +386,7 @@ export const de = {
     select: (title: string) => `${title} auswählen`,
     empty: "Leer.",
     noMatch: "Kein Treffer.",
+    loading: "Wird geladen …",
     footer: (shown: number, total: number) => `${shown} von ${total}`,
     open: "Öffnen",
     olderShow: "+ Ältere",

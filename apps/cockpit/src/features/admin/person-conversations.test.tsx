@@ -47,3 +47,19 @@ test("a foreign private conversation shows that it exists and can be deleted, no
   expect(html).toContain(translate("de", "people.conversations.help"));
   expect(markup("en")).toContain(translate("en", "chat.visibility.hiddenTitle"));
 });
+
+test("while the list loads the rows keep their shape and no empty line shows", () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, enabled: false } },
+  });
+  const html = render(
+    <QueryClientProvider client={client}>
+      <PersonConversations personId="miriam" name="Miriam Schulz" />
+    </QueryClientProvider>,
+    "de",
+  );
+  expect(html).toContain('data-testid="people-conversations-loading"');
+  expect(html).toContain('data-slot="person-conversations-skeleton"');
+  expect(html).toContain("flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm");
+  expect(html).not.toContain("people-conversations-empty");
+});

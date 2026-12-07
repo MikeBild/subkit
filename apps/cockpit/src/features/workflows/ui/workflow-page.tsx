@@ -28,6 +28,7 @@ import {
   ConfirmDialog,
   DataState,
   DetailPage,
+  DetailPageLoading,
   type Fact,
   FactList,
   type PageTab,
@@ -306,6 +307,19 @@ function connectorEnvironment(
     records.find((record) => record.id === id) as { environment?: unknown } | undefined
   )?.environment;
   return isConnectorEnvironment(environment) ? environment : null;
+}
+
+export function WorkflowPageLoading({ testId }: { testId: string }) {
+  const { t } = useI18n();
+  return (
+    <DetailPageLoading
+      testId={testId}
+      back={{ to: "/workflows", label: t("nav.workflows") }}
+      purpose
+      purposeLines={1}
+      tabs
+    />
+  );
 }
 
 export function WorkflowPage({

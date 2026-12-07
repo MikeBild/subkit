@@ -8,12 +8,16 @@ import { canOnItem } from "../model/vault";
 import { type VaultEntry, vaultCollectionConfig } from "../model/view";
 import { revealVault } from "../reveal";
 
+const VAULT_SKELETON = { lead: "icon", bars: false, action: true } as const;
+
 export function VaultCollection({
   entries,
   permissions,
   onOpen,
   reveal = revealVault,
+  loading = false,
 }: {
+  loading?: boolean;
   entries: readonly VaultEntry[];
   permissions: readonly string[];
   onOpen(entry: VaultEntry): void;
@@ -25,9 +29,11 @@ export function VaultCollection({
   const config = useMemo(() => vaultCollectionConfig(t, kindLabel), [t, kindLabel]);
   const model = useCollection(entries, config);
   return (
-    <div data-testid="vault-list">
+    <div data-testid={loading ? "vault-loading" : "vault-list"}>
       <Collection
         model={model}
+        loading={loading}
+        skeleton={VAULT_SKELETON}
         entry={(entry) => ({ title: entry.view.name })}
         render={(entry, view) => (
           <VaultItemCard

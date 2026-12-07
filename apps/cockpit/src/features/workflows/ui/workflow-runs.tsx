@@ -3,17 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { STATUS_PILL_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { InfiniteSentinel } from "@ui/molecules/infinite-sentinel";
-import { Timeline, type TimelineItem, TimelineRow } from "@ui/organisms/timeline";
+import { Timeline, type TimelineItem, TimelineRow, TimelineSkeleton } from "@ui/organisms/timeline";
 import { type ReactNode, useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
 import { useActorDirectory } from "@/app/actor-directory";
-import {
-  DataState,
-  FilterBar,
-  RowsSkeleton,
-  statusTone,
-  TabBody,
-} from "@/components/cockpit/patterns";
+import { DataState, FilterBar, statusTone, TabBody } from "@/components/cockpit/patterns";
 import { DurationBars, durationBars } from "@/features/operations";
 import {
   failedStatusesFor,
@@ -267,7 +261,11 @@ export function WorkflowRuns({
             testId="workflow-runs-error"
           />
         ) : query.isPending ? (
-          <RowsSkeleton count={3} testId="workflow-runs-loading" />
+          <TimelineSkeleton
+            rows={3}
+            label={t("platform.inProgress")}
+            testId="workflow-runs-loading"
+          />
         ) : rows.length === 0 ? (
           <DataState
             state="empty"

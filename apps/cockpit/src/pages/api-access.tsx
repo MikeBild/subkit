@@ -127,7 +127,8 @@ export function ApiAccessPage() {
       {t("apiKeys.create")}
     </Button>
   ) : null;
-  const action = active === "keys" && (keys.data?.items.length ?? 0) > 0 ? createKey : null;
+  const action =
+    active === "keys" && (keys.isPending || (keys.data?.items.length ?? 0) > 0) ? createKey : null;
 
   const content: Record<ApiAccessSection, ReactNode> = {
     keys: (

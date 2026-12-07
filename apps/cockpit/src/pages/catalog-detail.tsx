@@ -10,7 +10,9 @@ import { ConnectorPage, signInReturn, withoutSignInReturn } from "@/features/con
 import {
   opensFullWorkflowPage,
   WorkflowDetailRoute,
+  WorkflowDetailSkeleton,
   WorkflowPage,
+  WorkflowPageLoading,
   workflowSchedulesQuery,
 } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
@@ -27,19 +29,20 @@ const PERMISSIONS: Record<DetailResource, { read: string; write: string }> = {
   connectors: { read: "connector:read", write: "connector:write" },
 };
 
-function WorkflowWithSchedules({
-  id,
-  back,
-  children,
-}: {
-  id: string;
-  back: { to: string; label: string };
-  children: ReactNode;
-}) {
+function WorkflowWithSchedules({ id, children }: { id: string; children: ReactNode }) {
   const schedules = useQuery({ ...workflowSchedulesQuery(id), retry: false });
-  if (schedules.isLoading)
-    return <DetailPageLoading testId="detail-workflows-loading" back={back} purpose />;
+  if (schedules.isLoading) return <WorkflowPageLoading testId="detail-workflows-loading" />;
   return children;
+}
+
+function WorkflowLoading() {
+  const search = useRouterState({ select: (router) => router.location.searchStr });
+  const hash = useRouterState({ select: (router) => router.location.hash });
+  return opensFullWorkflowPage({ search, hash }) ? (
+    <WorkflowPageLoading testId="detail-workflows-loading" />
+  ) : (
+    <WorkflowDetailSkeleton testId="detail-workflows-loading" />
+  );
 }
 
 type DetailRecord = Awaited<ReturnType<typeof loadDetail>>;
@@ -47,12 +50,10 @@ type DetailRecord = Awaited<ReturnType<typeof loadDetail>>;
 function WorkflowView({
   id,
   record,
-  back,
   permissions,
 }: {
   id: string;
   record: DetailRecord;
-  back: { to: string; label: string };
   permissions: readonly string[];
 }) {
   const search = useRouterState({ select: (router) => router.location.searchStr });
@@ -60,7 +61,7 @@ function WorkflowView({
   if ("effective_trigger" in record && !opensFullWorkflowPage({ search, hash }))
     return <WorkflowDetailRoute workflow={record} record={record} permissions={permissions} />;
   return (
-    <WorkflowWithSchedules back={back} id={id}>
+    <WorkflowWithSchedules id={id}>
       <WorkflowPage id={id} record={record} title={recordTitle(record)} permissions={permissions} />
     </WorkflowWithSchedules>
   );
@@ -103,6 +104,7 @@ export function CatalogDetailPage({
       </div>
     );
   const view = queryView(query, () => false);
+  if (view === "loading" && resource === "workflows") return <WorkflowLoading />;
   if (view === "loading")
     return <DetailPageLoading testId={`detail-${resource}-loading`} back={back} purpose />;
   if (view === "error" || !record)
@@ -118,7 +120,7 @@ export function CatalogDetailPage({
       </div>
     );
   if (resource === "workflows")
-    return <WorkflowView id={id} record={record} back={back} permissions={permissions} />;
+    return <WorkflowView id={id} record={record} permissions={permissions} />;
   return (
     <ConnectorPage
       id={id}

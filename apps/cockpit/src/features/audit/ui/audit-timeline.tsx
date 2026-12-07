@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { DetailsPanelSkeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { TechDetail } from "@ui/molecules/error-notice";
 import { FilterChips } from "@ui/molecules/filter-chips";
 import { SearchInput } from "@ui/molecules/search-input";
-import { Timeline } from "@ui/organisms/timeline";
+import { Timeline, TimelineSkeleton } from "@ui/organisms/timeline";
 import {
   Check,
   ChevronDown,
@@ -34,7 +35,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Skeleton,
   TopPageHeader,
 } from "@/components/cockpit/patterns";
 import { Receipt } from "@/components/cockpit/receipt";
@@ -191,25 +191,16 @@ function objectName(
     ? `${name} · ${auditResourceLabel(entry.resource_type, t).text}`
     : name;
 }
-function TimelineSkeleton() {
+function AuditSkeleton({ rows = 4 }: { rows?: number }) {
   const { t } = useI18n();
   return (
-    <div
-      className="relative ml-14 border-l-2 border-border pl-7"
-      data-testid="audit-timeline-skeleton"
-      aria-busy="true"
-    >
-      <span className="sr-only">{t("platform.inProgress")}</span>
-      <Skeleton className="mb-7 h-4 w-44" />
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="relative mb-6 rounded-lg border p-4">
-          <span className="absolute -left-[39px] top-6 size-4 rounded-full border-4 border-background bg-border" />
-          <Skeleton className="mb-3 h-3 w-20" />
-          <Skeleton className="mb-3 h-4 w-2/3" />
-          <Skeleton className="h-3 w-1/2" />
-        </div>
-      ))}
-    </div>
+    <TimelineSkeleton
+      plain
+      boxed
+      rows={rows}
+      label={t("platform.inProgress")}
+      testId="audit-timeline-skeleton"
+    />
   );
 }
 interface GroupNames {
@@ -450,7 +441,7 @@ function AuditDetail({
   ];
   return (
     <div className="flex flex-col gap-5" data-testid="audit-detail-facts">
-      {detail.isPending && <TimelineSkeleton />}
+      {detail.isPending && <DetailsPanelSkeleton rows={3} />}
       {detail.error && (
         <DataState
           state="error"
@@ -1125,7 +1116,7 @@ export function AuditTimelinePage() {
               {t("audit.timeline.invalidCorrelationId")}
             </p>
           ) : list.query.isPending ? (
-            <TimelineSkeleton />
+            <AuditSkeleton />
           ) : list.query.isError && rows.length === 0 ? (
             <DataState
               state="error"
@@ -1191,7 +1182,11 @@ export function AuditTimelinePage() {
           )}
           {list.infinite.hasNextPage && (
             <div ref={sentinelRef} className="py-6 text-center">
-              {list.infinite.isFetchingNextPage && <TimelineSkeleton />}
+              {list.infinite.isFetchingNextPage && (
+                <div className="text-left">
+                  <AuditSkeleton rows={2} />
+                </div>
+              )}
               {list.query.isFetchNextPageError && (
                 <p role="alert" className="mb-2 text-xs text-destructive">
                   {t("audit.timeline.moreFailed")}

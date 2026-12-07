@@ -63,7 +63,7 @@ import {
   sessionSnapshot,
 } from "./model/intake-model";
 import { KEYS, useProposals, useRefreshKnowledge } from "./queries";
-import { ChatMenu, DetailShell, ListSkeleton, Loaded, useRel } from "./shell";
+import { ChatMenu, DetailShell, DetailShellSkeleton, Loaded, useRel } from "./shell";
 
 export const ORIGIN_ICON: Record<Origin, LucideIcon> = {
   browser: Globe,
@@ -100,9 +100,8 @@ export function useIntakeCategories() {
 export function InboxEntryPage({ id }: { id: string }) {
   const item = useQuery({ queryKey: KEYS.entry(id), queryFn: () => getIntakeClip(id) });
   const proposals = useProposals();
-  if (!item.data && !item.isError) return <ListSkeleton />;
   return (
-    <Loaded query={item}>
+    <Loaded query={item} skeleton={<DetailShellSkeleton />}>
       {(clip) => <EntryDetail key={clip.id} clip={clip} proposals={proposals.data?.items ?? []} />}
     </Loaded>
   );

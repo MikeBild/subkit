@@ -248,6 +248,7 @@ export function GrantsTab({ action }: { action: ReactNode }) {
         <RecordTable
           collectionId="grants-list"
           columns={columns}
+          pending={query.isPending}
           data={items}
           onOpen={(row) => setOpenedId(row.id)}
           rowLabel={(row) =>

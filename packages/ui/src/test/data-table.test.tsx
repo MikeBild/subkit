@@ -100,6 +100,19 @@ describe("DataTable", () => {
     expect(html).toContain('data-loading-phase="reserve"');
   });
 
+  test("the phone loading cards sit in the same bordered list as the loaded cards", () => {
+    const loading = new JSDOM(table({ pending: true })).window.document;
+    const loaded = new JSDOM(table()).window.document;
+    const frame = (doc: Document) =>
+      doc
+        .querySelector('[data-testid="t-mobile"] > div')
+        ?.className.split(" ")
+        .slice(0, 4)
+        .join(" ");
+    expect(frame(loading)).toBe("grid divide-y rounded-lg border");
+    expect(frame(loading)).toBe(frame(loaded));
+  });
+
   test("cards when narrow, low-priority columns only when wide", () => {
     expect(priorityClass("low")).toBe("hidden @4xl:table-cell");
     expect(priorityClass("high")).toBeUndefined();

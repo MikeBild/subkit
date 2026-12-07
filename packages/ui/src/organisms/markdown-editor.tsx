@@ -1,5 +1,6 @@
 import { Button } from "@ui/atoms/button";
 import { Input } from "@ui/atoms/input";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { applyFormat, type Edit, type Fmt, insertText, refToken } from "@ui/lib/markdown";
 import { matches } from "@ui/lib/search";
 import { useI18n } from "@ui/lib/ui-context";
@@ -30,6 +31,20 @@ import { MarkdownDocument } from "./markdown-document";
 
 export type MarkdownEditorMode = "write" | "split" | "preview";
 export const MARKDOWN_EDITOR_MODES = ["write", "split", "preview"] as const;
+
+const FRAME =
+  "@container min-w-0 overflow-hidden rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring/40";
+const TOOLBAR = "flex flex-wrap items-center gap-2 border-b px-2 py-1";
+const TOOL_GROUP = "flex flex-wrap items-center gap-1";
+const TOOL_BUTTON =
+  "inline-flex size-8 items-center justify-center rounded-control text-muted-foreground hover:bg-secondary hover:text-foreground";
+const MODE_SWITCH = "m-0 ml-auto inline-flex h-8 min-w-0 rounded-control border p-0.5 text-xs";
+const BODY = "grid min-w-0";
+const SPLIT = "@2xl:grid-cols-2 [&>*+*]:border-t @2xl:[&>*+*]:border-t-0 @2xl:[&>*+*]:border-l";
+const PANE = "min-w-0 p-4";
+const FOOTER =
+  "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-4 py-2 text-xs text-muted-foreground";
+const SKELETON_LINES = ["w-1/2", "w-full", "w-11/12", "w-4/5", "w-full", "w-2/3"] as const;
 export type MarkdownTool = Fmt | "quote";
 
 const TOOLS: readonly (readonly [MarkdownTool, LucideIcon])[] = [
@@ -265,7 +280,7 @@ export function MarkdownEditor({
       data-slot="markdown-preview"
       data-testid={`${testId}-rendered`}
       aria-label={previewLabel ?? e.modes.preview}
-      className="min-w-0 overflow-auto p-4 text-sm"
+      className={cn(PANE, "overflow-auto text-sm")}
       style={{ minHeight }}
     >
       {value.trim() ? (
@@ -282,16 +297,9 @@ export function MarkdownEditor({
       data-mode={mode}
       data-testid={testId}
       aria-invalid={invalid || undefined}
-      className={cn(
-        "@container min-w-0 overflow-hidden rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring/40",
-        invalid && "border-destructive",
-        disabled && "opacity-50",
-      )}
+      className={cn(FRAME, invalid && "border-destructive", disabled && "opacity-50")}
     >
-      <div
-        className="flex flex-wrap items-center gap-2 border-b px-2 py-1"
-        data-slot="markdown-toolbar"
-      >
+      <div className={TOOLBAR} data-slot="markdown-toolbar">
         <Popover
           open={pick}
           onOpenChange={(open) => {
@@ -300,11 +308,7 @@ export function MarkdownEditor({
           }}
         >
           <PopoverAnchor asChild>
-            <div
-              role="toolbar"
-              aria-label={e.toolbar}
-              className="flex flex-wrap items-center gap-1"
-            >
+            <div role="toolbar" aria-label={e.toolbar} className={TOOL_GROUP}>
               {TOOLS.map(([tool, Icon]) => (
                 <button
                   key={tool}
@@ -321,7 +325,7 @@ export function MarkdownEditor({
                   data-testid={`${testId}-${tool}`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => format(tool)}
-                  className="inline-flex size-8 items-center justify-center rounded-control text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  className={TOOL_BUTTON}
                 >
                   <Icon className="size-4" aria-hidden />
                 </button>
@@ -335,7 +339,7 @@ export function MarkdownEditor({
                 data-testid={`${testId}-reference`}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={openPicker}
-                className="inline-flex size-8 items-center justify-center rounded-control text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className={TOOL_BUTTON}
               >
                 <AtSign className="size-4" aria-hidden />
               </button>
@@ -381,10 +385,7 @@ export function MarkdownEditor({
             </div>
           </PopoverContent>
         </Popover>
-        <fieldset
-          aria-label={e.view}
-          className="m-0 ml-auto inline-flex h-8 min-w-0 rounded-control border p-0.5 text-xs"
-        >
+        <fieldset aria-label={e.view} className={MODE_SWITCH}>
           {MARKDOWN_EDITOR_MODES.map((option) => (
             <button
               key={option}
@@ -404,13 +405,7 @@ export function MarkdownEditor({
           ))}
         </fieldset>
       </div>
-      <div
-        className={cn(
-          "grid min-w-0",
-          mode === "split" &&
-            "@2xl:grid-cols-2 [&>*+*]:border-t @2xl:[&>*+*]:border-t-0 @2xl:[&>*+*]:border-l",
-        )}
-      >
+      <div className={cn(BODY, mode === "split" && SPLIT)}>
         {editing ? (
           <Surface
             handle={handle}
@@ -428,10 +423,7 @@ export function MarkdownEditor({
         ) : null}
         {previewing ? preview : null}
       </div>
-      <div
-        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-4 py-2 text-xs text-muted-foreground"
-        data-slot="markdown-footer"
-      >
+      <div className={FOOTER} data-slot="markdown-footer">
         <span>{refs?.hint ?? hint ?? e.footer}</span>
         <span className="ml-auto shrink-0 tabular-nums">
           {e.words(wordCount(value))} · {e.chars(value.length)}
@@ -441,6 +433,54 @@ export function MarkdownEditor({
             {saving ? e.saving : e.save}
           </Button>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function MarkdownEditorSkeleton({
+  minHeight = 240,
+  mode = "split",
+  testId,
+}: {
+  minHeight?: number | undefined;
+  mode?: MarkdownEditorMode | undefined;
+  testId?: string | undefined;
+}) {
+  const lines = SKELETON_LINES.map((width, index) => (
+    <Skeleton key={index} className={cn("my-0.5 h-4", width)} />
+  ));
+  return (
+    <div aria-hidden data-slot="markdown-editor-skeleton" data-testid={testId} className={FRAME}>
+      <div className={TOOLBAR}>
+        <div className={TOOL_GROUP}>
+          {[...TOOLS, null].map((_, index) => (
+            <span key={index} className={TOOL_BUTTON}>
+              <Skeleton className="size-4" />
+            </span>
+          ))}
+        </div>
+        <span className={cn(MODE_SWITCH, "items-center gap-1 px-1")}>
+          {MARKDOWN_EDITOR_MODES.map((option) => (
+            <Skeleton key={option} className="h-4 w-10" />
+          ))}
+        </span>
+      </div>
+      <div className={cn(BODY, mode === "split" && SPLIT)}>
+        {mode !== "preview" ? (
+          <div className={cn(PANE, "flex flex-col")} style={{ minHeight }}>
+            {lines}
+          </div>
+        ) : null}
+        {mode !== "write" ? (
+          <div className={cn(PANE, "flex flex-col")} style={{ minHeight }}>
+            {lines}
+          </div>
+        ) : null}
+      </div>
+      <div className={FOOTER}>
+        <Skeleton className="my-0.5 h-3 w-48" />
+        <Skeleton className="my-0.5 ml-auto h-3 w-24" />
       </div>
     </div>
   );

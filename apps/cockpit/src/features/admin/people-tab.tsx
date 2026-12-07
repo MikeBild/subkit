@@ -164,6 +164,7 @@ export function PeopleTab({ action }: { action: ReactNode }) {
         <RecordTable
           collectionId="people-list"
           columns={columns}
+          pending={people.view.isPending}
           data={shown}
           grouping={
             groupMode === "all"

@@ -87,8 +87,10 @@ import {
   ChatMenu,
   ConfirmDelete,
   DetailShell,
+  DetailShellSkeleton,
   GroupedTable,
-  ListSkeleton,
+  GroupedTableSkeleton,
+  KNOWLEDGE_LIST_SKELETON,
   ListSummary,
   Loaded,
   NameCell,
@@ -239,6 +241,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
             testId="kn-skills-summary"
             kind="skill"
             loaded={query.data}
+            pending={!query.data}
             parts={[plural(t, "kn.skills.count", model.result.shown.length)]}
           />
         }
@@ -292,9 +295,15 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
             ))}
         </OnboardingCard>
       )}
-      <Loaded query={query}>
-        {() => (views.length > 0 ? <Collection model={model} entry={entry} views={false} /> : null)}
-      </Loaded>
+      {!query.data || views.length > 0 ? (
+        <Collection
+          model={model}
+          entry={entry}
+          views={false}
+          loading={!query.data}
+          skeleton={KNOWLEDGE_LIST_SKELETON}
+        />
+      ) : null}
       {menu.dialogs}
       <SkillEditor
         key={templateKey ?? "blank"}
@@ -329,6 +338,13 @@ export function SkillCandidatesPage() {
   const rows = candidateRows(open, decided);
   const chosen = rows.filter((r) => selected.has(r.candidate.id) && selectableCandidate(r));
   const hidden = t("tool.referenceHiddenInline");
+  const candidateHead = [
+    "",
+    t("kn.skills.cand.candidate"),
+    t("kn.skills.cand.excerpt"),
+    t("kn.skills.cand.source"),
+    t("kn.col.status"),
+  ];
   const settle = (result: DecisionSummary) => {
     setDecided((d) => withDecisions(d, rows, result));
     setSelected(new Set());
@@ -459,17 +475,11 @@ export function SkillCandidatesPage() {
           )}
         </section>
       )}
-      <Loaded query={query}>
+      <Loaded query={query} skeleton={<GroupedTableSkeleton head={candidateHead} name={1} />}>
         {() =>
           rows.length ? (
             <GroupedTable
-              head={[
-                "",
-                t("kn.skills.cand.candidate"),
-                t("kn.skills.cand.excerpt"),
-                t("kn.skills.cand.source"),
-                t("kn.col.status"),
-              ]}
+              head={candidateHead}
               groups={[["", rows]]}
               row={(r) => {
                 const x = r.candidate;
@@ -781,8 +791,11 @@ export function SkillPage({ id }: { id: string }) {
     queryKey: KEYS.skill(id),
     queryFn: () => apiCall("get", "/v1/skills/{id}", { path: { id } }),
   });
-  if (!query.data && !query.isError) return <ListSkeleton />;
-  return <Loaded query={query}>{(skill) => <SkillDetail key={skill.id} skill={skill} />}</Loaded>;
+  return (
+    <Loaded query={query} skeleton={<DetailShellSkeleton />}>
+      {(skill) => <SkillDetail key={skill.id} skill={skill} />}
+    </Loaded>
+  );
 }
 
 function SkillDetail({ skill }: { skill: Skill }) {

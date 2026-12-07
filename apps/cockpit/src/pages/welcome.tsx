@@ -1,3 +1,5 @@
+import { Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { ApiError } from "@/api/client";
 import { absolute } from "@/app/links";
@@ -91,8 +93,48 @@ export function WelcomePage() {
       busy
       testId="welcome-loading"
     >
-      <DataState state="loading" testId="welcome-loading-rows" />
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="welcome-loading-rows"
+        skeleton={<WelcomeFormSkeleton />}
+      />
     </StandalonePage>
+  );
+}
+
+const WELCOME_FORM = "flex flex-col gap-8";
+const WELCOME_GROUP = "flex flex-col gap-5";
+
+export function FieldSkeleton({ className }: { className?: string }) {
+  return (
+    <div aria-hidden className={cn("flex flex-col gap-2", className)} data-slot="field-skeleton">
+      <Skeleton className="h-3.5 w-28" />
+      <Skeleton className="h-10 w-full rounded-control" />
+      <span className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-56" />
+      </span>
+    </div>
+  );
+}
+
+export function WelcomeFormSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div className={WELCOME_FORM} data-slot="welcome-form-skeleton">
+      <section className={WELCOME_GROUP}>
+        <div className="flex flex-col gap-1">
+          <SectionHeading>{t("welcome.group.you")}</SectionHeading>
+        </div>
+        <FieldSkeleton />
+        <FieldSkeleton />
+        <FieldSkeleton />
+      </section>
+      <Skeleton className="h-10 w-full rounded-control sm:w-40" />
+      <span aria-hidden className="flex h-4 items-center">
+        <Skeleton className="h-3 w-64" />
+      </span>
+    </div>
   );
 }
 
@@ -136,7 +178,7 @@ export function WelcomeForm({
     errors.timezone ?? (place === "timezone" ? ("welcome.timezoneError" as const) : undefined);
   return (
     <form
-      className="flex flex-col gap-8"
+      className={WELCOME_FORM}
       data-testid="welcome-form"
       onSubmit={(event) => {
         event.preventDefault();
@@ -262,7 +304,7 @@ function WelcomeGroup({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-5" data-testid={testId}>
+    <section className={WELCOME_GROUP} data-testid={testId}>
       <div className="flex flex-col gap-1">
         <SectionHeading>{title}</SectionHeading>
         {lead ? <p className="text-sm leading-5 text-muted-foreground">{lead}</p> : null}

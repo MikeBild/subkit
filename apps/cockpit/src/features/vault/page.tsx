@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Pill } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { CollectionPage } from "@ui/templates/collection-page";
 import { Eye, KeyRound, Plus, Upload } from "lucide-react";
@@ -80,7 +81,7 @@ import { EnvironmentChip } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
 import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { VaultActivityList, VaultRevealed } from "./detail-parts";
+import { VaultActivityList, VaultActivitySkeleton, VaultRevealed } from "./detail-parts";
 import { useVaultInventory } from "./hooks/use-vault-inventory";
 import { ImportDialog } from "./import-dialog";
 import {
@@ -664,7 +665,12 @@ function VaultSheet({
           onOpenConnector={(id) => void navigate({ to: connectorHref(id) })}
           activity={
             activity.isPending ? (
-              <DataState state="loading" testId="vault-activity-loading" />
+              <DataState
+                state="loading"
+                line={t("platform.inProgress")}
+                testId="vault-activity-loading"
+                skeleton={<VaultActivitySkeleton />}
+              />
             ) : activity.isError ? (
               <DataState
                 state="error"
@@ -766,17 +772,21 @@ export function VaultArea() {
             clearPaymentLink();
           }}
         />
-        <SegmentedControl
-          label={t("vault.filter.label")}
-          value={scope}
-          onValueChange={(next) => setScope(next as OverviewItem["scope"])}
-          options={scopeOptions.map((value) => ({
-            value,
-            label: t(scopeLabel(value)),
-            testId: `vault-filter-${value}`,
-          }))}
-          testId="vault-filter"
-        />
+        {overview.isPending ? (
+          <Skeleton className="h-10 w-72 rounded-control" testId="vault-filter-loading" />
+        ) : (
+          <SegmentedControl
+            label={t("vault.filter.label")}
+            value={scope}
+            onValueChange={(next) => setScope(next as OverviewItem["scope"])}
+            options={scopeOptions.map((value) => ({
+              value,
+              label: t(scopeLabel(value)),
+              testId: `vault-filter-${value}`,
+            }))}
+            testId="vault-filter"
+          />
+        )}
         {overview.isError && (
           <DataState
             state="error"
@@ -796,7 +806,13 @@ export function VaultArea() {
           />
         )}
         {empty && (items.isPending || overview.isPending) ? (
-          <DataState state="loading" testId="vault-loading" />
+          <VaultCollection
+            key={`${scope}-loading`}
+            entries={[]}
+            loading
+            permissions={permissions}
+            onOpen={() => {}}
+          />
         ) : empty && (items.isError || overview.isError) ? null : empty && scope !== "instance" ? (
           <VaultEmpty
             scope={scope}
