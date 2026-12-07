@@ -14,7 +14,7 @@ Target: Principles; Chat
 - AC-1: `useCardState` returns the card state from `GET /v1/conversations/{id}/cards` as a `LoadState`, and a card in state "superseded" shows no enabled button. Proof: journey chat-first-04-superseded-card-not-clickable
 - AC-2: A click on a card action sends exactly one `POST /v1/conversations/{id}/cards/{card_id}/act`, and a double click shows one effect. Proof: journey chat-first-04-double-click-has-one-effect
 - AC-3: A reload in the middle of a turn shows the open card again with its question, and answering it saves the workflow. Proof: journey chat-first-04-reload-mid-turn-resumes-card
-- AC-4: The final-run card offers "Save and run now" as its main action and "Only save" as the alternative, and no modal dialog opens from the chat (#1170). Proof: journey chat-first-01-first-turn-github-starter-saved-and-run
+- AC-4: The final-run card offers "Save and run now" as its one main action, "Only save" and "Not now" as the alternatives and no separate "Turn on in production" button, and no modal dialog opens from the chat (#1170, #1174). Proof: journey chat-first-01-first-turn-github-starter-saved-and-run
 - AC-5: The final-run card shows the environment, the effects as reads and writes, the schedule and the public connectors that move to production before the confirmation (#1170). Proof: journey chat-first-19-public-connector-promoted-with-the-final-run
 - AC-6: An internal action such as "Try again" is sent as an action event and never appears as a user message in the transcript.
 - AC-7: The card reducer has a unit test for every transition between open, fulfilled, superseded, expired and cancelled.
@@ -29,7 +29,7 @@ Target: Principles; Chat
 - A card answered in Slack shows as resolved in the Cockpit within 5 seconds of the stream event.
 - With the stream disconnected, card buttons are disabled and the card shows the reconnect state.
 - After an inline OAuth sign-in the chat continues by itself; the person types nothing to resume.
-- "Turn on in production" without a run shows no second run card; target 14.11.1, see UI-24.
+- Turning a workflow on without a run (workflow page or API) shows no second run card; target 14.11.1, see UI-24.
 
 ## Out of scope
 

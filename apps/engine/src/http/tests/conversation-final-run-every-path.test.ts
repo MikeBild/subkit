@@ -132,7 +132,11 @@ async function pending(conversation_id: string) {
 
 async function toolOutputs(conversation_id: string) {
   return srv.db
-    .select({ tool: conversationToolCalls.tool, output: conversationToolCalls.output })
+    .select({
+      tool: conversationToolCalls.tool,
+      output: conversationToolCalls.output,
+      outcome: conversationToolCalls.outcome,
+    })
     .from(conversationToolCalls)
     .where(eq(conversationToolCalls.conversation_id, conversation_id))
     .orderBy(asc(conversationToolCalls.created_at));
@@ -238,6 +242,13 @@ describe("one final-run card finishes a chat creation on every path", () => {
         expect(JSON.stringify(outputs)).not.toContain("workflow_automation_review");
         const connectorSave = outputs.find((call) => call.tool === "save_connector_draft");
         expect(connectorSave?.output).toMatchObject({ already_persisted: true });
+        const redirected = outputs.filter((call) => call.tool === "run_workflow");
+        if (!askBeforeWriting) expect(redirected.length).toBeGreaterThan(0);
+        for (const call of redirected) {
+          expect(call.outcome).toBe("ok");
+          expect(call.output).toMatchObject({ status: "final_run_card_follows" });
+          expect(call.output).not.toHaveProperty("error_code");
+        }
 
         const done = await clickMainAction(c.conversation_id, card.id, c.headers);
         expect(done.status, JSON.stringify(done.body)).toBe(200);
@@ -273,7 +284,7 @@ describe("one final-run card finishes a chat creation on every path", () => {
       expect(JSON.stringify(outputs)).not.toContain("workflow_automation_review");
       expect(
         outputs.find((call) => call.tool === "review_workflow_automation")?.output,
-      ).toMatchObject({ error_code: "final_run_card_follows" });
+      ).toMatchObject({ status: "final_run_card_follows" });
     } finally {
       await cleanSlug();
     }

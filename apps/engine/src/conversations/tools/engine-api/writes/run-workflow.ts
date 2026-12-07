@@ -33,7 +33,7 @@ import { runWorkflowTargetRef } from "../../sdk-wrap/invoke/run-coverage.ts";
 import { buildRawStepResults } from "../../step-results.ts";
 import { loadWorkflowInputFile, WorkflowInputFileSchema } from "../../workflow-file-input.ts";
 import { structuredInputFields, workflowInputSlot } from "../../workflow-input-normalize.ts";
-import { activationRequiredRefusal } from "./activation-required.ts";
+import { activationRequiredRefusal, finalRunCardInstead } from "./activation-required.ts";
 import { detectRepairLoop } from "./repair-loop-history.ts";
 import { describeRunWorkflowError } from "./run-workflow-error.ts";
 
@@ -183,16 +183,16 @@ export const runWorkflowTool: ConversationTool = {
       !wf.current_version_id ||
       (bound?.persistence_kind === "draft" && bound.version_id !== wf.current_version_id)
     ) {
+      const versions = {
+        workflow_id: workflowId,
+        draft_version_id: bound?.version_id ?? wf.draft_version_id ?? null,
+        current_version_id: wf.current_version_id ?? null,
+      };
+      const finalCard = await finalRunCardInstead(ctx, versions);
+      if (finalCard) return { ok: true, data: finalCard };
       return {
         ok: false,
-        data: withStatus(
-          await activationRequiredRefusal(ctx, {
-            workflow_id: workflowId,
-            draft_version_id: bound?.version_id ?? wf.draft_version_id ?? null,
-            current_version_id: wf.current_version_id ?? null,
-          }),
-          "failed",
-        ),
+        data: withStatus(await activationRequiredRefusal(ctx, versions), "failed"),
       };
     }
     const inputContract = resolveWorkflowInputContract(wf.definition as WorkflowDef);

@@ -151,7 +151,7 @@ async function chatToRun(locale: Locale) {
         receipt(record("review", init).activate === true, false),
       [`POST ${base}/workflow-reviews/${RECEIPT}/finalize`]: (_url, init) => {
         record("finalize", init);
-        stage = "saved";
+        stage = "ran";
         return receipt(true, true);
       },
       [`POST ${base}/cards/${RUN_ONCE}/act`]: (_url, init) => {
@@ -182,11 +182,12 @@ async function chatToRun(locale: Locale) {
   expect(app.seen).toContain(`POST ${base}/workflow-reviews`);
   expect(app.dom.window.document.querySelector('[role="dialog"]')).toBeNull();
   expect(app.find("chat-approval-run-now")?.textContent).toBe(app.t("finalRun.runNow"));
-  expect(app.find("chat-approval-turn-on")?.textContent).toBe(app.t("finalRun.turnOnProd"));
+  expect(app.find("chat-approval-turn-on")).toBeNull();
+  expect(app.find("chat-approval-decline")?.textContent).toBe(app.t("finalRun.notNow"));
   expect(app.find("chat-approval-environment")?.textContent).toBe(app.t("run.environment.prod"));
   expect(app.find("chat-approval-effects")?.textContent).toContain("@gmail");
   expect(app.missingKeys()).toEqual([]);
-  await app.click("chat-approval-turn-on");
+  await app.click("chat-approval-run-now");
   expect(bodies.review?.at(-1)).toMatchObject({
     elicitation_id: SAVE,
     activate: true,
@@ -195,12 +196,10 @@ async function chatToRun(locale: Locale) {
   expect(bodies.finalize?.[0]).toEqual({
     expected_snapshot_digest: DIGEST,
     approval_source: "click",
+    start_run: true,
   });
-
-  expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.singleRun.title"));
-  await app.click("chat-approval-approve");
-  expect(bodies.run?.[0]).toEqual({ action: "answer", output: { confirmed: true } });
   expect(app.find("chat-approval")).toBeNull();
+  expect(bodies.run).toBeUndefined();
   expect(app.find("chat-live-test-result")?.textContent).toContain(
     app.t("chat.liveTest.succeeded"),
   );
@@ -346,6 +345,71 @@ isolated(
     );
     expect(app.find("chat-approval-run-now")?.textContent).toBe(app.t("finalRun.runNow"));
     expect(app.dom.window.document.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.missingKeys()).toEqual([]);
+  },
+);
+
+const FINAL_CARD_CALL = "a9999999-9999-4999-8999-999999999999";
+
+isolated(
+  "Chat › a run call that leads to the final card is a quiet step, not a problem",
+  async () => {
+    const base = `/v1/conversations/${CONVERSATION}`;
+    const follows = {
+      ok: true,
+      data: {
+        status: "final_run_card_follows",
+        user_action: "final_run_card",
+        workflow_id: WORKFLOW,
+        draft_version_id: null,
+        current_version_id: null,
+      },
+    };
+    const app = await mount(`/chat/${CONVERSATION}`, {
+      permissions: [...BASE_PERMISSIONS, "conversation:read"],
+      routes: {
+        "/v1/conversations": () => ({ items: [conversationRecord(TITLE)], next_cursor: null }),
+        [base]: () => ({
+          ...detail("draft"),
+          messages: [
+            textMessage("m1", "user", PROMPT),
+            {
+              id: "m2",
+              role: "assistant",
+              parts: [
+                {
+                  type: "dynamic-tool",
+                  toolName: "run_workflow",
+                  toolCallId: FINAL_CARD_CALL,
+                  state: "output-available",
+                  input: { workflow: workflow.slug },
+                  output: follows,
+                },
+                { type: "text", text: "The trial worked." },
+              ],
+              model: null,
+              created_at: NOW,
+            },
+          ],
+          created_resources: [
+            { kind: "workflow", id: WORKFLOW, name: workflow.name, slug: workflow.slug },
+          ],
+          tool_calls: [
+            toolCall(FINAL_CARD_CALL, "run_workflow", follows),
+            confirmCall(SAVE_CALL, SAVE_QUESTION, "save_workflow_draft"),
+          ],
+        }),
+        [`${base}/tool-policies`]: () => ({ policies: {}, eligible_no_confirm_tools: [] }),
+        [`POST ${base}/workflow-reviews`]: () => receipt(false, false),
+        [`/v1/workflows/${WORKFLOW}`]: () => workflow,
+      },
+    });
+    expect(app.text()).toContain(app.t("tool.name.runWorkflow.finalCard"));
+    expect(app.text()).not.toContain(app.t("chat.steps.problems.one"));
+    expect(app.text()).not.toContain(app.t("tool.name.runWorkflow.refused"));
+    expect(app.dom.window.document.querySelectorAll('[data-testid="chat-approval"]')).toHaveLength(
+      1,
+    );
     expect(app.missingKeys()).toEqual([]);
   },
 );

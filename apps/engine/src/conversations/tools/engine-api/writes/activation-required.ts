@@ -3,6 +3,24 @@ import type { ToolContext } from "../../index.ts";
 import { resolveConversationPrincipal } from "../../permission-gate.ts";
 import { buildAutomationReview } from "../../review-workflow-automation.ts";
 
+export async function finalRunCardInstead(
+  ctx: ToolContext,
+  versions: {
+    workflow_id: string;
+    draft_version_id: string | null;
+    current_version_id: string | null;
+  },
+): Promise<Record<string, unknown> | null> {
+  const follows = finalRunCardFollows({
+    surface: ctx.surface,
+    principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
+    draft: ctx.getDraft(),
+    workflow_id: versions.workflow_id,
+    active: versions.current_version_id !== null,
+  });
+  return follows ? { ...FINAL_RUN_CARD_FOLLOWS, ...versions } : null;
+}
+
 export async function activationRequiredRefusal(
   ctx: ToolContext,
   versions: {
@@ -11,16 +29,6 @@ export async function activationRequiredRefusal(
     current_version_id: string | null;
   },
 ): Promise<Record<string, unknown>> {
-  if (
-    finalRunCardFollows({
-      surface: ctx.surface,
-      principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
-      draft: ctx.getDraft(),
-      workflow_id: versions.workflow_id,
-      active: versions.current_version_id !== null,
-    })
-  )
-    return { ...FINAL_RUN_CARD_FOLLOWS, ...versions };
   const review = await buildAutomationReview(ctx, versions.workflow_id);
   const where =
     review?.presentation === "automation_readiness_card"

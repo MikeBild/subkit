@@ -297,10 +297,11 @@ test("a typed ja without an open final card is not an approval", async () => {
     [],
   );
   const receipts = await srv.db
-    .select({ id: workflowReviewReceipts.id })
+    .select({ status: workflowReviewReceipts.status })
     .from(workflowReviewReceipts)
     .where(eq(workflowReviewReceipts.conversation_id, conversation_id));
-  expect(receipts).toHaveLength(0);
+  expect(receipts.filter((receipt) => receipt.status === "completed")).toHaveLength(0);
+  expect(await pendingCards(conversation_id)).toHaveLength(1);
 });
 
 test("a matching workspace rule confirms the final card right after it opens", async () => {

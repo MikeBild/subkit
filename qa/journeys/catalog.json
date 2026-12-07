@@ -36012,7 +36012,7 @@
       "severity": "critical",
       "criteria": [
         "Each scheduled run of the confirmed version creates one execution and one fixture write without a card or an Inbox approval",
-        "A workflow confirmed with “Turn on in production” shows no second run card, and its next scheduled run executes (target 14.11.1)",
+        "A workflow turned on without a run shows no second run card, and its next scheduled run executes (target 14.11.1)",
         "The version that adds a second write target shows one final-run card, and the second path receives no request until it is confirmed"
       ],
       "reason": "Needs #1170; no second run card after turning on is target 14.11.1"

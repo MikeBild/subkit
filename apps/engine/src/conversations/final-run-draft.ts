@@ -41,7 +41,7 @@ export function finalRunCardFollows(p: {
 }
 
 export const FINAL_RUN_CARD_FOLLOWS = {
-  error_code: "final_run_card_follows",
+  status: "final_run_card_follows",
   user_action: "final_run_card",
   message:
     "This workflow was built in this chat and is not on yet. After your reply the engine shows its one final card: one click saves it, turns it on in production and runs it once. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.",

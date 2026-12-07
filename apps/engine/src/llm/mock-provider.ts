@@ -443,6 +443,8 @@ export function cannedOpenMeteoBerlinPlan(baseUrl = OPEN_METEO_BASE_URL): Conver
     },
   };
   return [
+    { tool: "get_engine_status", args: {} },
+    { tool: "list_connectors", args: {} },
     connectorStart,
     connectorStart,
     { tool: "validate_connector_draft", args: {} },
@@ -526,6 +528,31 @@ export function cannedConnectorWorkflowPlan(baseUrl: string): ConverseMockStep[]
     { tool: "probe_connector_draft", args: { method: "GET", path: "/health" } },
     { tool: "inspect_connector_draft", args: {} },
     { tool: "save_connector_draft", args: {} },
+    { tool: "switch_authoring_focus", args: { focus: "workflow" } },
+    {
+      tool: "edit_workflow_patch",
+      args: {
+        patches: [
+          { op: "replace", path: "/name", value: "engine-health-check" },
+          { op: "add", path: "/slug", value: "engine-health-check" },
+          {
+            op: "add",
+            path: "/description",
+            value: "Checks the local subkit engine health endpoint.",
+          },
+          {
+            op: "add",
+            path: "/steps/-",
+            value: {
+              id: "health",
+              kind: "request",
+              method: "GET",
+              url: `${baseUrl}/health`,
+            },
+          },
+        ],
+      },
+    },
     {
       tool: "edit_workflow_patch",
       args: {
