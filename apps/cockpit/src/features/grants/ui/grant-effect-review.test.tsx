@@ -124,7 +124,7 @@ test("risk reads as a word next to each row in German", () => {
   expect(html).toContain("1 neu");
   expect(html).toContain("Neu: schreibt an GitHub");
   expect(html).toContain("Beliebige issue");
-  expect(html).toContain("Werte wie Datum oder Commit entstehen zur Laufzeit.");
+  expect(html).toContain("Was genau gesendet wird, entsteht erst beim Run.");
 });
 
 test("the same review in English names the effects without raw digests", () => {
@@ -146,7 +146,12 @@ test("problems show as an open error row; loading shows a skeleton", () => {
   expect(render("en", { problems: ["Step fetch is missing a target."] })).toContain(
     'data-testid="authority-review-problems"',
   );
-  expect(render("en", { loading: true })).toContain('data-testid="authority-review-loading"');
+  const loading = render("en", { loading: true });
+  expect(loading).toContain('data-testid="authority-review-loading"');
+  expect(loading).toContain('data-slot="grant-effect-review-skeleton"');
+  expect(loading).toContain("rounded-xl border bg-secondary p-6");
+  expect(loading).toContain('aria-busy="true"');
+  expect(loading).not.toContain('data-slot="rows-skeleton"');
 });
 
 test("a comparison with a running version that was never approved says so", () => {

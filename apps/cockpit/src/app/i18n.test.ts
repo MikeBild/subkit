@@ -68,7 +68,7 @@ describe("cockpit i18n", () => {
   });
 
   test("localizes known statuses and safely labels future values", () => {
-    expect(statusLabel((key) => translate("de", key), "awaiting_input")).toBe("Wartet auf Eingabe");
+    expect(statusLabel((key) => translate("de", key), "awaiting_input")).toBe("Wartet auf dich");
     expect(statusLabel((key) => translate("en", key), "future_state")).toBe("Unknown");
   });
 
@@ -137,18 +137,6 @@ describe("cockpit i18n", () => {
       "access.roleDescription.metricsScraper",
       "access.roleDescription.portalTokenUser",
     ] as const) {
-      expect(translate("en", key)).not.toBe("Unknown");
-      expect(translate("de", key)).not.toBe("Unbekannt");
-    }
-  });
-
-  test("the repair-rate tooltip names every status the engine counts as decided", () => {
-    expect(translate("en", "operational.metric.repairs.tooltip")).toContain("superseded");
-    expect(translate("de", "operational.metric.repairs.tooltip")).toContain("überholte");
-  });
-
-  test("an undetermined health state or value is not called Unbekannt (§2)", () => {
-    for (const key of ["operational.health.unknown", "operational.value.unknown"] as const) {
       expect(translate("en", key)).not.toBe("Unknown");
       expect(translate("de", key)).not.toBe("Unbekannt");
     }

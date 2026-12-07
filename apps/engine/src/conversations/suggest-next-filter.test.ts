@@ -18,6 +18,27 @@ describe("filterSuggestion", () => {
     }
   });
 
+  test("passes German short answers", () => {
+    for (const w of ["ja", "Nein", "weiter", "okay", "passt"]) {
+      expect(filterSuggestion(w)).toBeNull();
+    }
+  });
+
+  test("rejects suggestions carrying an identifier, a marker or a slug", () => {
+    expect(filterSuggestion("approve job run in 3bb3420d-af6a-4953-b221-924e5805691d")).toBe(
+      "has_identifier",
+    );
+    expect(filterSuggestion("open [conv:926d87ab-74cb-4473-acb1-c3b4d28ff42b] again")).toBe(
+      "has_identifier",
+    );
+    expect(filterSuggestion("approve the task_run_approval")).toBe("has_identifier");
+    expect(filterSuggestion("run monthly-sales-report now")).toBe("has_identifier");
+  });
+
+  test("a single hyphen is a word, not a slug", () => {
+    expect(filterSuggestion("plan the follow-up call")).toBeNull();
+  });
+
   test("rejects empty / whitespace-only input", () => {
     expect(filterSuggestion("")).toBe("empty");
     expect(filterSuggestion("   ")).toBe("empty");
@@ -111,5 +132,41 @@ describe("filterSuggestion", () => {
   test("does not over-filter free-form suggestions that start with a list verb", () => {
     expect(filterSuggestion("show me the diff")).toBeNull();
     expect(filterSuggestion("list of changes")).toBeNull();
+  });
+
+  test("drops suggestions to store or note a secret, in German and English", () => {
+    for (const s of [
+      "Notiere alternative Zugangsdaten",
+      "Speichere das Passwort",
+      "Merk dir das Kennwort",
+      "Schreib die Zugangsdaten auf",
+      "Halte den API-Key fest",
+      "Save the API key",
+      "Store my password in notes",
+      "Write down the credentials",
+      "Remember the access token",
+      "Keep the client secret",
+    ]) {
+      expect(filterSuggestion(s)).toBe("secret_storage");
+    }
+  });
+
+  test("drops a suggestion that carries a literal secret", () => {
+    expect(filterSuggestion("use ghp_abcdefghijklmnopqrstuvwxyz0123456789 now")).toBe(
+      "secret_storage",
+    );
+  });
+
+  test("keeps legitimate suggestions that only mention credentials", () => {
+    for (const s of [
+      "Passwort \u00e4ndern",
+      "Set up the Gmail connector",
+      "list my credentials",
+      "rotate the API key",
+      "save the workflow",
+      "Notiere die Schritte f\u00fcr morgen",
+    ]) {
+      expect(filterSuggestion(s)).toBeNull();
+    }
   });
 });

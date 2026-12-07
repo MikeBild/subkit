@@ -6,9 +6,21 @@ export {
   type PendingAttachment,
   takeAttachmentFiles,
 } from "./api/attachments";
+export { useCardState } from "./hooks/card-state";
 export { selectionFromPath, setChatPath } from "./hooks/chat-path";
+export { useConversation, useConversationList } from "./hooks/conversation";
 export { useChatLookups } from "./hooks/lookups";
+export { useChatPanels } from "./hooks/panels";
+export { usePinnedConversations } from "./hooks/pins";
 export { useChatQuestions } from "./hooks/questions";
+export {
+  chatReachable,
+  openSupport,
+  openSupportForm,
+  supportStore,
+  useSendSupport,
+  useSupportDraft,
+} from "./hooks/support";
 export {
   COMPOSER_TRAY_KEY,
   type ComposerTray,
@@ -16,7 +28,6 @@ export {
   useComposerTray,
 } from "./hooks/tray";
 export { useChatTurn } from "./hooks/turn";
-export { useChatWorkspace } from "./hooks/workspace";
 export { conversationRefreshInterval, waitsForPerson } from "./model/approval";
 export { chatAutomationTool } from "./model/automation-tool";
 export {
@@ -24,6 +35,8 @@ export {
   bubbleSide,
   previousSides,
 } from "./model/bubble-model";
+export { cardStackOf, stackMessagesOf } from "./model/card-stack";
+export { composerHintFor } from "./model/composer-hint";
 export type { ChatForm } from "./model/form";
 export {
   type AttachmentPreview,
@@ -36,6 +49,7 @@ export {
   type RestoreComposer,
   type StreamedDiff,
 } from "./model/labels";
+export { openQuestionOf } from "./model/open-question";
 export {
   type ConversationPlaybook,
   type PlaybookAction,
@@ -45,9 +59,11 @@ export {
 } from "./model/playbook";
 export { ruleName } from "./model/policy";
 export { resumeNextAction, resumeSummaryLine } from "./model/resume";
+export { conversationChrome } from "./model/run-chrome";
 export { activeConversationId, type ConversationSelection } from "./model/selection";
 export { budgetPill, chatHeaderTitle, optimisticVisible } from "./model/session";
 export { startersVisible } from "./model/start-model";
+export type { SupportPrefill } from "./model/support";
 export { type RunMarker, runMarker, runPlaybook } from "./model/task-run";
 export { questionExcerpt } from "./model/text";
 export {
@@ -62,20 +78,27 @@ export {
   type ConversationVisibility,
   conversationVisibility,
 } from "./model/visibility";
+export { ChatCardStack } from "./ui/card-stack";
 export { ChatComposer } from "./ui/composer";
 export { ChatComposerArea } from "./ui/composer-area";
 export { ChatContextContent } from "./ui/context-content";
-export { ChatContextDock, ChatContextSheet, useContextDock } from "./ui/context-dock";
 export { ConversationDialogs, useConversationDialogs } from "./ui/conversation-dialogs";
-export { ConversationHead, TurnErrors } from "./ui/conversation-head";
+export {
+  CHAT_DETAILS_ID,
+  CHAT_LIST_ID,
+  ConversationHead,
+  TurnErrors,
+} from "./ui/conversation-head";
+export { ConversationList } from "./ui/conversation-list";
 export { ConversationsAbout } from "./ui/conversations-about";
 export { ChatFormCard } from "./ui/form-card";
-export { ChatListPanel } from "./ui/list-panel";
 export { ChatMessage } from "./ui/message";
 export { AttachmentPreviewSheet, FollowSubmittedTurn, ReadingColumn } from "./ui/parts";
-export { ChatPlaybookSummary } from "./ui/playbook-panel";
+export { ChatPlaybookLine } from "./ui/playbook-panel";
 export { QuestionDock } from "./ui/question-dock";
+export { CHAT_INDENT } from "./ui/rhythm";
 export { ChatStart } from "./ui/start";
+export { SupportCard } from "./ui/support-card";
 export { TaskRunLine, useRunOfConversation } from "./ui/task-run-line";
 export { ChatTranscript } from "./ui/transcript";
 export { ComposerTrayChips, ComposerTrayNotice } from "./ui/tray-view";

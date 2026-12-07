@@ -6,22 +6,13 @@ const MESSAGES = {
   "app.version": { de: "SubKit Desktop {version}", en: "SubKit Desktop {version}" },
 
   "tray.open": { de: "SubKit öffnen", en: "Open SubKit" },
-  "tray.needsYou": { de: "Braucht dich ({count})", en: "Needs you ({count})" },
-  "tray.needsYou.none": { de: "Nichts braucht dich gerade", en: "Nothing needs you right now" },
-  "tray.approval.payment": {
-    de: "Zahlung freigeben ({count})",
-    en: "Approve payment ({count})",
-  },
-  "tray.approval.sign_in": {
-    de: "Anmeldung bestätigen ({count})",
-    en: "Confirm sign-in ({count})",
-  },
+  "tray.inbox": { de: "Eingang ({count})", en: "Inbox ({count})" },
+  "tray.inbox.none": { de: "Eingang", en: "Inbox" },
   "tray.pause": {
-    de: "Benachrichtigungen 1 Stunde pausieren",
-    en: "Pause notifications for 1 hour",
+    de: "1 Stunde pausieren",
+    en: "Pause for 1 hour",
   },
   "tray.resume": { de: "Benachrichtigungen fortsetzen", en: "Resume notifications" },
-  "tray.launchAtLogin": { de: "Beim Anmelden starten", en: "Launch at login" },
   "tray.checkUpdates": { de: "Nach Updates suchen", en: "Check for updates" },
   "tray.quit": { de: "SubKit beenden", en: "Quit SubKit" },
   "tray.status.offline": { de: "Keine Verbindung zum Server", en: "No connection to the server" },
@@ -38,20 +29,19 @@ const MESSAGES = {
   "menu.servers": { de: "Server", en: "Servers" },
   "menu.addServer": { de: "Server hinzufügen …", en: "Add server…" },
   "menu.edit": { de: "Bearbeiten", en: "Edit" },
-  "menu.createSkill": { de: "Anleitung erstellen", en: "Create skill" },
   "menu.view": { de: "Darstellung", en: "View" },
   "menu.window": { de: "Fenster", en: "Window" },
   "menu.help": { de: "Hilfe", en: "Help" },
   "menu.reload": { de: "Neu laden", en: "Reload" },
-  "menu.reportProblem": { de: "Fehler melden …", en: "Report a problem…" },
+  "menu.reportProblem": { de: "Problem melden …", en: "Report a problem…" },
 
   "report.title": { de: "Fehler melden", en: "Report a problem" },
   "report.lead": {
-    de: "Beschreib kurz, was passiert ist. Die Meldung geht an {host}.",
+    de: "Beschreibe kurz, was passiert ist. Die Meldung geht an {host}.",
     en: "Briefly describe what happened. The report goes to {host}.",
   },
   "report.lead.signedIn": {
-    de: "Beschreib kurz, was passiert ist. Die Meldung geht mit deiner Anmeldung an {host}.",
+    de: "Beschreibe kurz, was passiert ist. Die Meldung geht mit deiner Anmeldung an {host}.",
     en: "Briefly describe what happened. The report goes to {host} under your sign-in.",
   },
   "report.description": { de: "Was ist passiert?", en: "What happened?" },
@@ -70,14 +60,14 @@ const MESSAGES = {
   },
   "report.preview": { de: "Was die Diagnose enthält", en: "What the diagnostics contain" },
   "report.preview.more": {
-    de: "Dazu Signatur, Status von Engine und Runner und Berechtigungen.",
-    en: "Plus the signature, engine and runner status, and permissions.",
+    de: "Dazu Signatur, Status von SubKit-Dienst und Runner sowie Berechtigungen.",
+    en: "Plus the signature, the status of the SubKit service and runner, and permissions.",
   },
   "report.fact.app": { de: "App-Version", en: "App version" },
   "report.fact.system": { de: "Betriebssystem", en: "Operating system" },
   "report.fact.server": { de: "Server-Version", en: "Server version" },
   "report.fact.errors": { de: "Fehler und Abstürze", en: "Errors and crashes" },
-  "report.fact.log": { de: "Log-Zeilen", en: "Log lines" },
+  "report.fact.log": { de: "Protokollzeilen", en: "Log lines" },
   "report.send": { de: "Senden", en: "Send" },
   "report.sending": { de: "Wird gesendet …", en: "Sending…" },
   "report.retry": { de: "Noch einmal senden", en: "Send again" },
@@ -86,61 +76,61 @@ const MESSAGES = {
   "report.copy": { de: "Diagnose kopieren", en: "Copy diagnostics" },
   "report.save": { de: "Als Datei speichern …", en: "Save as file…" },
   "report.reference": { de: "Meldungs-ID", en: "Report ID" },
-  "report.trace": { de: "Trace-ID", en: "Trace ID" },
+  "report.trace": { de: "Referenz", en: "Reference" },
   "report.sent": { de: "Danke, deine Meldung ist angekommen.", en: "Thanks, your report arrived." },
   "report.sent.detail": {
-    de: "Wer {host} betreibt, findet sie im Eingang. Nenn bei Rückfragen die Meldungs-ID.",
+    de: "Wer {host} betreibt, findet sie im Eingang. Nenne bei Rückfragen die Meldungs-ID.",
     en: "Whoever runs {host} finds it in the inbox. Mention the report ID if they ask.",
   },
   "report.no_server": { de: "Noch kein Server verbunden.", en: "No server connected yet." },
   "report.no_server.detail": {
-    de: "Kopier die Diagnose oder speichere sie als Datei und schick sie an die Person, die deinen Server betreibt.",
-    en: "Copy the diagnostics or save them as a file and send them to the person who runs your server.",
+    de: "Schick die Diagnose als Kopie oder Datei an die Person, die deinen Server betreibt.",
+    en: "Send the diagnostics as a copy or a file to the person who runs your server.",
   },
   "report.rate_limited": {
     de: "Gerade gehen zu viele Meldungen ein.",
     en: "Too many reports are coming in right now.",
   },
   "report.rate_limited.detail": {
-    de: "Versuch es in ein paar Minuten noch einmal oder kopier die Diagnose.",
-    en: "Try again in a few minutes or copy the diagnostics.",
+    de: "Versuch es in ein paar Minuten noch einmal.",
+    en: "Try again in a few minutes.",
   },
   "report.rate_limited.until": {
-    de: "Versuch es ab {time} Uhr noch einmal oder kopier die Diagnose.",
-    en: "Try again after {time} or copy the diagnostics.",
+    de: "Versuch es ab {time} Uhr noch einmal.",
+    en: "Try again after {time}.",
   },
   "report.refused": {
     de: "Der Server hat die Meldung nicht angenommen.",
     en: "The server didn’t accept the report.",
   },
   "report.refused.detail": {
-    de: "Lass die Diagnose weg und versuch es noch einmal, oder speichere sie als Datei und schick sie an die Person, die deinen Server betreibt.",
-    en: "Leave out the diagnostics and try again, or save them as a file and send them to the person who runs your server.",
+    de: "Versuch es ohne Diagnose noch einmal.",
+    en: "Try again without the diagnostics.",
   },
   "report.unavailable": {
     de: "Dieser Server nimmt keine Meldungen ohne Anmeldung an.",
     en: "This server takes no reports without sign-in.",
   },
   "report.unavailable.detail": {
-    de: "Melde dich an und versuch es noch einmal, oder kopier die Diagnose und schick sie an die Person, die deinen Server betreibt.",
-    en: "Sign in and try again, or copy the diagnostics and send them to the person who runs your server.",
+    de: "Melde dich an und versuch es noch einmal.",
+    en: "Sign in and try again.",
   },
   "report.offline": { de: "{host} ist nicht erreichbar.", en: "{host} can’t be reached." },
   "report.offline.detail": {
-    de: "Prüf deine Verbindung und versuch es noch einmal, oder kopier die Diagnose.",
-    en: "Check your connection and try again, or copy the diagnostics.",
+    de: "Prüfe deine Verbindung und versuch es noch einmal.",
+    en: "Check your connection and try again.",
   },
   "report.failed": { de: "Die Meldung wurde nicht gesendet.", en: "The report wasn’t sent." },
   "report.failed.detail": {
-    de: "Versuch es noch einmal oder kopier die Diagnose. Nenn bei Rückfragen die Trace-ID.",
-    en: "Try again or copy the diagnostics. Mention the trace ID if anyone asks.",
+    de: "Versuch es noch einmal. Nenne bei Rückfragen die Referenz.",
+    en: "Try again. Mention the reference if anyone asks.",
   },
 
   "updates.title": { de: "Updates", en: "Updates" },
   "updates.ready.title": { de: "Update bereit", en: "Update ready" },
   "updates.ready.body": {
-    de: "SubKit Desktop {version} ist geladen. Starte neu, um das Update zu installieren, oder es wird beim nächsten Beenden installiert.",
-    en: "SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the next time you quit.",
+    de: "Version {version} wird installiert, sobald du SubKit neu startest oder beendest.",
+    en: "Version {version} installs when you restart or quit SubKit.",
   },
   "updates.restart": { de: "Jetzt neu starten", en: "Restart now" },
   "updates.later": { de: "Später", en: "Later" },
@@ -174,16 +164,16 @@ const MESSAGES = {
     en: "Installing version {version}. SubKit restarts shortly.",
   },
   "updates.state.failed.check": {
-    de: "Die Suche nach Updates ist fehlgeschlagen. Prüf deine Internetverbindung und versuch es noch einmal.",
-    en: "Checking for updates failed. Check your internet connection and try again.",
+    de: "Updates ließen sich nicht abrufen. Prüfe deine Internetverbindung.",
+    en: "Couldn’t look for updates. Check your internet connection.",
   },
   "updates.state.failed.download": {
     de: "Das Update ließ sich nicht laden. Versuch es noch einmal.",
     en: "The update could not be downloaded. Try again.",
   },
   "updates.state.failed.unverified": {
-    de: "Das Update ließ sich nicht prüfen und wurde nicht installiert. Deine Version bleibt unverändert, versuch es später noch einmal.",
-    en: "The update could not be verified and was not installed. Your version stays as it is; try again later.",
+    de: "Das Update ließ sich nicht prüfen und wurde nicht installiert. Versuch es später noch einmal.",
+    en: "The update couldn’t be verified and wasn’t installed. Try again later.",
   },
   "updates.menu.downloading": {
     de: "Update wird geladen: {percent} %",
@@ -211,7 +201,7 @@ const MESSAGES = {
     en: "A decision is waiting for you",
   },
   "notify.do.review": {
-    de: "Prüf die Änderung und entscheide.",
+    de: "Prüfe die Änderung und entscheide.",
     en: "Review the change and decide.",
   },
   "notify.do.answer": { de: "Antworte, damit es weitergeht.", en: "Answer so it can continue." },
@@ -230,20 +220,20 @@ const MESSAGES = {
     en: "This workflow needs your approval before it can run.",
   },
   "notify.reason.execution_authority_expired": {
-    de: "Die Freigabe für diesen Workflow ist abgelaufen. Gib ihn erneut frei, damit er wieder läuft.",
-    en: "The approval for this workflow has expired. Approve it again to let it run.",
+    de: "Die Freigabe für diesen Workflow ist abgelaufen.",
+    en: "The approval for this workflow has expired.",
   },
   "notify.reason.execution_authority_exhausted": {
-    de: "Die freigegebene Anzahl an Runs ist aufgebraucht. Gib ihn erneut frei, damit er wieder läuft.",
-    en: "The approved number of runs is used up. Approve it again to let it run.",
+    de: "Die freigegebenen Runs sind aufgebraucht.",
+    en: "The approved runs are used up.",
   },
   "notify.reason.execution_authority_revoked": {
-    de: "Die Freigabe für diesen Workflow wurde widerrufen. Gib ihn erneut frei, damit er wieder läuft.",
-    en: "The approval for this workflow was revoked. Approve it again to let it run.",
+    de: "Die Freigabe für diesen Workflow wurde widerrufen.",
+    en: "The approval for this workflow was revoked.",
   },
   "notify.reason.execution_authority_changed": {
-    de: "Der Workflow wurde seit der Freigabe geändert. Prüfe die neue Version und gib sie frei.",
-    en: "The workflow changed since it was approved. Review and approve the new version.",
+    de: "Der Workflow wurde seit der Freigabe geändert.",
+    en: "The workflow changed since it was approved.",
   },
   "notify.reason.input_required": {
     de: "Dieser Run wartet auf eine Angabe von dir.",
@@ -286,15 +276,15 @@ const MESSAGES = {
     en: "The connected service asks for a new sign-in.",
   },
   "notify.reason.needs_update": {
-    de: "Der Connector braucht eine Aktualisierung.",
+    de: "Der Konnektor braucht eine Aktualisierung.",
     en: "The connector needs an update.",
   },
   "notify.reason.degraded": {
-    de: "Der Connector antwortet nur eingeschränkt.",
-    en: "The connector answers only in part.",
+    de: "Der Konnektor funktioniert nur teilweise.",
+    en: "The connector only partly works.",
   },
   "notify.reason.unhealthy": {
-    de: "Der Connector antwortet nicht.",
+    de: "Der Konnektor antwortet nicht.",
     en: "The connector does not answer.",
   },
   "notify.reason.refresh_refused": {
@@ -310,12 +300,12 @@ const MESSAGES = {
     en: "The sign-in expired.",
   },
   "notify.reason.secret_unreadable": {
-    de: "Ein gespeichertes Geheimnis ist nicht mehr lesbar.",
-    en: "A stored secret can no longer be read.",
+    de: "Gespeicherte Zugangsdaten lassen sich nicht mehr lesen.",
+    en: "Stored credentials can no longer be read.",
   },
   "notify.reason.secret_prepared": {
-    de: "Ein vorbereitetes Geheimnis wartet auf deine Bestätigung.",
-    en: "A prepared secret is waiting for your confirmation.",
+    de: "Vorbereitete Zugangsdaten warten auf deine Bestätigung.",
+    en: "Prepared credentials are waiting for your confirmation.",
   },
   "notify.reason.skills_proposed": {
     de: "Neue Skills sind vorgeschlagen.",
@@ -346,8 +336,8 @@ const MESSAGES = {
     en: "The AI access is missing.",
   },
   "notify.reason.model_tools_missing": {
-    de: "Das lokale Modell kann keine Werkzeuge aufrufen.",
-    en: "The local model can’t call tools.",
+    de: "Das lokale Modell kann keine Aktionen ausführen.",
+    en: "The local model can’t carry out actions.",
   },
   "notify.reason.risk_critical": {
     de: "Ein Risiko ist kritisch geworden.",
@@ -399,17 +389,17 @@ const MESSAGES = {
   },
   "notify.vault.payment.title": { de: "Zahlung freigeben", en: "Approve payment" },
   "notify.vault.payment.body": {
-    de: "Ein Browser-Schritt möchte auf {site} mit deiner Karte bezahlen. Prüf Shop, Betrag und Karte und gib die CVV im Cockpit ein.",
-    en: "A browser step wants to pay on {site} with your card. Check shop, amount and card, then enter the CVV in the Cockpit.",
+    de: "Zahlung auf {site} mit deiner Karte. Prüfe sie und gib die CVV im Cockpit ein.",
+    en: "Payment on {site} with your card. Check it and enter the CVV in the Cockpit.",
   },
   "notify.vault.payment.bodyAmount": {
-    de: "Ein Browser-Schritt möchte auf {site} {amount} mit deiner Karte bezahlen. Prüf Shop, Betrag und Karte und gib die CVV im Cockpit ein.",
-    en: "A browser step wants to pay {amount} on {site} with your card. Check shop, amount and card, then enter the CVV in the Cockpit.",
+    de: "{amount} auf {site} mit deiner Karte. Prüfe die Zahlung und gib die CVV im Cockpit ein.",
+    en: "{amount} on {site} with your card. Check the payment and enter the CVV in the Cockpit.",
   },
   "notify.vault.signIn.title": { de: "Anmeldung bestätigen", en: "Confirm sign-in" },
   "notify.vault.signIn.body": {
-    de: "Ein Browser-Schritt möchte dich mit einem Tresor-Eintrag auf {site} anmelden. Bestätige es im Cockpit.",
-    en: "A browser step wants to sign you in on {site} with a vault entry. Confirm it in the Cockpit.",
+    de: "Anmeldung auf {site} mit einem Tresor-Eintrag. Bestätige sie im Cockpit.",
+    en: "Sign-in on {site} with a vault entry. Confirm it in the Cockpit.",
   },
   "notify.vault.aSite": { de: "einer Website", en: "a website" },
   "notify.reason.morning_brief_offer": {
@@ -563,7 +553,7 @@ const MESSAGES = {
   "slot.ok": { de: "Verbunden", en: "Connected" },
   "slot.unreachable": { de: "Server nicht erreichbar", en: "Server not reachable" },
   "slot.unreachable.help": {
-    de: "Unter dieser Adresse kam keine Antwort. Prüf die Adresse und deine Internetverbindung.",
+    de: "Unter dieser Adresse kam keine Antwort. Prüfe die Adresse und deine Internetverbindung.",
     en: "No answer came from this address. Check the address and your internet connection.",
   },
   "slot.not-subkit": { de: "Kein SubKit-Server", en: "Not a SubKit server" },
@@ -576,7 +566,7 @@ const MESSAGES = {
     en: "Version {version} isn’t supported",
   },
   "notice.server-too-old.body": {
-    de: "Diese App braucht {needs} oder neuer. Geändert wurde nichts.",
+    de: "Diese App braucht {needs} oder neuer. Nichts wurde geändert.",
     en: "This app needs {needs} or later. Nothing was changed.",
   },
   "notice.ask": { de: "Administrator fragen", en: "Ask an administrator" },
@@ -608,10 +598,10 @@ const MESSAGES = {
   "chip.version": { de: "Version {version}", en: "Version {version}" },
 
   "err.retry": { de: "Erneut versuchen", en: "Try again" },
-  "err.tech": { de: "Technische Einzelheit", en: "Technical detail" },
+  "err.tech": { de: "Technische Angaben", en: "Technical details" },
   "err.copy": { de: "Kopieren", en: "Copy" },
   "err.copied": { de: "Kopiert", en: "Copied" },
-  "err.code": { de: "Code", en: "Code" },
+  "err.code": { de: "Fehlercode", en: "Error code" },
   "err.url": { de: "Adresse", en: "Address" },
   "err.app": { de: "App-Version", en: "App version" },
   "err.needs": { de: "Benötigt", en: "Needs" },
@@ -639,8 +629,8 @@ const MESSAGES = {
   "signin.cancel": { de: "Abbrechen", en: "Cancel" },
   "signin.doneTitle": { de: "Gerät registriert", en: "Device registered" },
   "signin.doneLead": {
-    de: "Dieses Gerät ist jetzt registriert. Du kannst es jederzeit in den Einstellungen abmelden.",
-    en: "This device is now registered. You can sign it out at any time in the settings.",
+    de: "Du kannst es jederzeit in den Einstellungen abmelden.",
+    en: "You can sign it out at any time in the settings.",
   },
   "signin.device": { de: "Gerätename", en: "Device name" },
   "signin.status": { de: "Status", en: "Status" },
@@ -668,10 +658,7 @@ const MESSAGES = {
   },
 
   "relogin.title": { de: "Sitzung abgelaufen", en: "Session expired" },
-  "relogin.body": {
-    de: "Melde dich neu an, deine Einstellungen bleiben.",
-    en: "Sign in again; your settings are kept.",
-  },
+  "relogin.body": { de: "Deine Einstellungen bleiben erhalten.", en: "Your settings are kept." },
   "relogin.button": { de: "Neu anmelden", en: "Sign in again" },
   "relogin.other": { de: "Anderen Server verbinden", en: "Connect another server" },
 
@@ -704,8 +691,8 @@ const MESSAGES = {
     en: "Should your bug reports include diagnostics?",
   },
   "firstRun.diagnostics.body": {
-    de: "Dann hängt SubKit an jeden Fehlerbericht, den du sendest, einen Diagnosebericht an. Geheimnisse, Adressen und Pfade werden vorher entfernt.",
-    en: "Then SubKit attaches a diagnostics report to every bug report you send. Secrets, addresses and paths are removed first.",
+    de: "SubKit entfernt vorher Zugangsdaten, Adressen und Pfade.",
+    en: "SubKit removes credentials, addresses and paths first.",
   },
   "firstRun.diagnostics.share": { de: "Diagnosedaten anhängen", en: "Attach diagnostics" },
   "perm.test.title": { de: "Benachrichtigungen sind an", en: "Notifications are on" },
@@ -716,8 +703,8 @@ const MESSAGES = {
   "strip.revoked": { de: "Abgemeldet von {host}", en: "Signed out of {host}" },
   "strip.revoked.action": { de: "Neu anmelden", en: "Sign in again" },
   "strip.revoked.body": {
-    de: "Der Server hat dieses Gerät abgemeldet. Melde dich neu an, deine Einstellungen bleiben.",
-    en: "The server signed this device out. Sign in again; your settings are kept.",
+    de: "Dieses Gerät wurde abgemeldet. Deine Einstellungen bleiben erhalten.",
+    en: "This device was signed out. Your settings are kept.",
   },
   "strip.offline": { de: "{host} ist offline", en: "{host} is offline" },
 
@@ -742,12 +729,12 @@ const MESSAGES = {
   "permissions.name.accessibility": { de: "Bedienungshilfen", en: "Accessibility" },
   "permissions.name.screen": { de: "Bildschirmaufnahme", en: "Screen Recording" },
   "permissions.why.accessibility": {
-    de: "Mit dieser Berechtigung liest und bedient SubKit Knöpfe und Felder in den Apps, die du erlaubt hast.",
-    en: "With this permission, SubKit reads and uses buttons and fields in the apps you have allowed.",
+    de: "Damit liest und bedient SubKit Knöpfe und Felder in den Apps, die du erlaubst.",
+    en: "Lets SubKit read and use buttons and fields in the apps you allow.",
   },
   "permissions.why.screen": {
-    de: "Mit dieser Berechtigung macht SubKit Bildschirmfotos des App-Fensters, auf denen Passwortfelder geschwärzt sind.",
-    en: "With this permission, SubKit takes screenshots of the app window with password fields blacked out.",
+    de: "Damit macht SubKit Bildschirmfotos des App-Fensters, Passwortfelder sind geschwärzt.",
+    en: "Lets SubKit take screenshots of the app window, with password fields blacked out.",
   },
   "permissions.granted": { de: "Erteilt", en: "Granted" },
   "permissions.missing": { de: "Fehlt", en: "Missing" },
@@ -778,6 +765,11 @@ const MESSAGES = {
   "settings.quiet.to": { de: "Bis", en: "To" },
   "settings.language": { de: "Sprache", en: "Language" },
   "settings.language.system": { de: "Wie das System", en: "Same as system" },
+  "settings.liveView.open": { de: "Live-Ansicht öffnen", en: "Open live view" },
+  "settings.liveView.hint": {
+    de: "Solange SubKit auf deinem Mac arbeitet",
+    en: "While SubKit works on your Mac",
+  },
   "settings.back": { de: "Zurück", en: "Back" },
   "settings.open": { de: "Einstellungen", en: "Settings" },
 
@@ -787,8 +779,8 @@ const MESSAGES = {
     en: "Only on a Mac with Apple Silicon",
   },
   "local.macOnly.body": {
-    de: "Dateien in erlaubten Ordnern, erlaubte Websites und erlaubte Apps kann SubKit vorerst nur auf einem Mac mit Apple Silicon nutzen. Auf diesem Computer greift SubKit nicht auf deine Dateien, Websites oder Apps zu.",
-    en: "SubKit can use files in allowed folders, allowed websites and allowed apps only on a Mac with Apple Silicon for now. On this computer SubKit does not reach your files, websites or apps.",
+    de: "Auf diesem Computer greift SubKit nicht auf deine Dateien, Websites oder Apps zu.",
+    en: "On this computer, SubKit doesn’t access your files, websites or apps.",
   },
   "local.manage": { de: "Verwalten", en: "Manage" },
   "local.toggle": {
@@ -826,15 +818,15 @@ const MESSAGES = {
     en: "No entries yet. Add the first one below.",
   },
   "local.origin": { de: "Website", en: "Website" },
-  "local.origin.placeholder": { de: "https://host:port", en: "https://host:port" },
+  "local.origin.placeholder": { de: "https://example.com", en: "https://example.com" },
   "local.origin.error": {
-    de: "Gib nur eine Origin ein, z. B. https://host:port oder http://192.168.1.20 – ohne Pfad, Anmeldung, Abfrage oder Fragment.",
-    en: "Enter only an origin, e.g. https://host:port or http://192.168.1.20 – without a path, credentials, query or fragment.",
+    de: "Gib nur die Adresse der Website ein, z. B. https://example.com – ohne Pfad.",
+    en: "Enter only the website address, e.g. https://example.com – without a path.",
   },
   "local.add": { de: "Hinzufügen", en: "Add" },
   "local.folder.error": {
-    de: "Diesen Ordner kann SubKit nicht freigeben. Wähle einen Unterordner – keine ganzen Laufwerke, keine System- oder versteckten Ordner und nicht deinen ganzen Benutzerordner.",
-    en: "SubKit can’t allow this folder. Choose a subfolder – not a whole disk, a system or hidden folder, or your entire home folder.",
+    de: "Wähle einen Unterordner. Laufwerke, System- und Benutzerordner kann SubKit nicht freigeben.",
+    en: "Choose a subfolder. SubKit can’t allow disks, system folders or your home folder.",
   },
   "local.folder.error.tooMany": {
     de: "Hier sind schon 200 Einträge. Entferne einen, dann wähle neu.",
@@ -864,7 +856,7 @@ const MESSAGES = {
     en: "Local allowances not loaded",
   },
   "local.error.body": {
-    de: "Die Erlaubnisse auf diesem Mac sind gerade nicht verfügbar. Geändert wurde nichts.",
+    de: "Die Erlaubnisse auf diesem Mac sind gerade nicht verfügbar. Nichts wurde geändert.",
     en: "Allowances on this Mac are currently unavailable. Nothing was changed.",
   },
   "local.blockedApp.subkit": { de: "SubKit", en: "SubKit" },
@@ -889,8 +881,8 @@ const MESSAGES = {
   "workspace.choice.server": { de: "Mit einem Server verbinden", en: "Connect to a server" },
   "workspace.choice.local": { de: "Nur auf diesem Mac", en: "Only on this Mac" },
   "workspace.local.macOnly": {
-    de: "Ein Workspace nur auf diesem Computer ist vorerst nur auf einem Mac mit Apple Silicon verfügbar.",
-    en: "A workspace only on this computer is available only on a Mac with Apple Silicon for now.",
+    de: "Ein Arbeitsbereich nur auf diesem Computer braucht vorerst einen Mac mit Apple Silicon.",
+    en: "A workspace only on this computer needs a Mac with Apple Silicon for now.",
   },
   "workspace.workspace": { de: "Auf diesem Mac", en: "On this Mac" },
   "workspace.step.folder": { de: "Datenordner", en: "Data folder" },
@@ -898,13 +890,13 @@ const MESSAGES = {
   "workspace.step.ai": { de: "KI-Zugang", en: "AI access" },
   "workspace.step.setting": { de: "Einrichten", en: "Setting up" },
   "workspace.starting": { de: "Lokaler Arbeitsbereich startet", en: "Local workspace is starting" },
-  "workspace.phase.database": { de: "Datenbank", en: "Database" },
-  "workspace.phase.engine": { de: "Engine", en: "Engine" },
+  "workspace.phase.database": { de: "Datenspeicher", en: "Data store" },
+  "workspace.phase.engine": { de: "SubKit-Dienst", en: "SubKit service" },
   "workspace.phase.workspace": { de: "Arbeitsbereich", en: "Workspace" },
   "workspace.chooseFolder": { de: "Anderen Ordner wählen …", en: "Choose another folder…" },
   "workspace.folderError": {
-    de: "Hier kann die Datenbank nicht laufen. Wähle einen Ordner auf diesem Mac, der nicht synchronisiert wird.",
-    en: "The database can’t run here. Choose a folder on this Mac that isn’t synced.",
+    de: "Wähle einen Ordner auf diesem Mac, der nicht synchronisiert wird.",
+    en: "Choose a folder on this Mac that isn’t synced.",
   },
   "workspace.name": { de: "Dein Name", en: "Your name" },
   "workspace.providerKey": { de: "Anbieter-Schlüssel", en: "Provider key" },
@@ -916,7 +908,7 @@ const MESSAGES = {
     en: "The key is stored encrypted in your local workspace.",
   },
   "workspace.keyError": {
-    de: "Der Anbieter hat den Schlüssel nicht angenommen. Prüf ihn und versuch es noch einmal.",
+    de: "Der Anbieter hat den Schlüssel nicht angenommen. Prüfe ihn und versuch es noch einmal.",
     en: "The provider didn’t accept the key. Check it and try again.",
   },
   "workspace.noServers": {
@@ -943,56 +935,40 @@ const MESSAGES = {
     en: "The server couldn’t answer a chat request. Start it with a chat model and check the address.",
   },
   "workspace.providerError": {
-    de: "Der Anbieter konnte die Testanfrage nicht beantworten. Prüfe den Zugang und versuche es erneut.",
+    de: "Der Anbieter konnte die Testanfrage nicht beantworten. Prüfe den Zugang und versuch es noch einmal.",
     en: "The provider couldn’t answer the test request. Check your access and try again.",
   },
   "workspace.originError": {
-    de: "Gib die Adresse des Modell-Servers auf diesem Mac ein, etwa http://localhost:11434, ohne Pfad.",
-    en: "Enter the address of the model server on this Mac, such as http://localhost:11434, without a path.",
+    de: "Gib die Adresse des Modell-Servers auf diesem Mac ein, etwa http://localhost:11434.",
+    en: "Enter the address of the model server on this Mac, such as http://localhost:11434.",
   },
   "startup.title": { de: "SubKit startet nicht", en: "SubKit doesn’t start" },
-  "startup.openLogs": { de: "Log-Ordner öffnen", en: "Open log folder" },
-  "startup.logs": { de: "Log-Ordner: {folder}", en: "Log folder: {folder}" },
-  "startup.port.title": { de: "Der Port ist belegt", en: "The port is in use" },
+  "startup.openLogs": { de: "Protokolle öffnen", en: "Open logs" },
+  "startup.logs": { de: "Protokollordner: {folder}", en: "Log folder: {folder}" },
   "startup.port.next": {
-    de: "Beende das andere Programm, das den Port nutzt, und starte SubKit neu.",
-    en: "Quit the other program that uses the port, then restart SubKit.",
-  },
-  "startup.database.title": {
-    de: "Die Datenbank startet nicht",
-    en: "The database doesn’t start",
+    de: "Beende das andere Programm und öffne SubKit noch einmal.",
+    en: "Quit the other app, then open SubKit again.",
   },
   "startup.database.next": {
-    de: "Starte deinen Computer neu und öffne SubKit noch einmal. Hilft das nicht, kopier die Diagnose und schick sie an den SubKit-Support.",
-    en: "Restart your computer and open SubKit again. If that doesn’t help, copy the diagnostics and send them to SubKit support.",
+    de: "Starte den Computer neu und öffne SubKit noch einmal.",
+    en: "Restart your computer and open SubKit again.",
   },
-  "startup.engine.title": { de: "Die Engine startet nicht", en: "The engine doesn’t start" },
+  "startup.engine.title": {
+    de: "Der SubKit-Dienst startet nicht",
+    en: "The SubKit service doesn’t start",
+  },
   "startup.engine.next": {
-    de: "Öffne SubKit noch einmal. Hilft das nicht, kopier die Diagnose und schick sie an den SubKit-Support.",
-    en: "Open SubKit again. If that doesn’t help, copy the diagnostics and send them to SubKit support.",
+    de: "Öffne SubKit noch einmal. Hilft das nicht, schick die Diagnose an den SubKit-Support.",
+    en: "Open SubKit again. If that doesn’t help, send the diagnostics to SubKit support.",
   },
-  "startup.version.title": {
-    de: "Deine Daten stammen aus einer neueren Version",
-    en: "Your data comes from a newer version",
-  },
-  "startup.version.next": {
-    de: "Installier die neueste Version von SubKit. Deine Daten bleiben unverändert.",
-    en: "Install the latest version of SubKit. Your data stays unchanged.",
-  },
-  "startup.disk.title": { de: "Nicht genug Speicherplatz", en: "Not enough disk space" },
   "startup.disk.next": {
-    de: "Gib Speicher auf diesem Computer frei und öffne SubKit dann noch einmal.",
+    de: "Gib Speicher auf diesem Computer frei und öffne SubKit noch einmal.",
     en: "Free up space on this computer, then open SubKit again.",
   },
-  "startup.permission.title": {
-    de: "Kein Zugriff auf den Datenordner",
-    en: "No access to the data folder",
-  },
   "startup.permission.next": {
-    de: "Prüf die Zugriffsrechte des Datenordners und öffne SubKit dann noch einmal.",
+    de: "Prüfe die Zugriffsrechte des Datenordners und öffne SubKit noch einmal.",
     en: "Check the access rights of the data folder, then open SubKit again.",
   },
-  "startup.folder.title": { de: "Datenordner nicht geeignet", en: "Data folder not suitable" },
   "startup.folder.next": {
     de: "Wähle einen lokalen Ordner, der nicht in der Cloud synchronisiert wird.",
     en: "Choose a local folder that isn’t synced to the cloud.",
@@ -1002,13 +978,8 @@ const MESSAGES = {
     en: "The window doesn’t open",
   },
   "startup.window.next": {
-    de: "Installier SubKit neu. Hilft das nicht, kopier die Diagnose und schick sie an den SubKit-Support.",
-    en: "Reinstall SubKit. If that doesn’t help, copy the diagnostics and send them to SubKit support.",
-  },
-  "startup.app.title": { de: "SubKit startet nicht", en: "SubKit doesn’t start" },
-  "startup.app.next": {
-    de: "Öffne SubKit noch einmal. Hilft das nicht, kopier die Diagnose und schick sie an den SubKit-Support.",
-    en: "Open SubKit again. If that doesn’t help, copy the diagnostics and send them to SubKit support.",
+    de: "Installiere SubKit neu. Hilft das nicht, schick die Diagnose an den SubKit-Support.",
+    en: "Reinstall SubKit. If that doesn’t help, send the diagnostics to SubKit support.",
   },
 
   "workspace.private": { de: "Nur auf diesem Mac", en: "Only on this Mac" },
@@ -1017,26 +988,32 @@ const MESSAGES = {
     en: "Runs while the app is open and the Mac is awake. Backed up before every update.",
   },
   "workspace.done": { de: "Fertig", en: "Done" },
-  "workspace.err.port.title": { de: "Port ist belegt", en: "Port is busy" },
-  "workspace.err.port.body": {
-    de: "Die Engine konnte nicht starten. Nichts wurde geändert.",
-    en: "The engine couldn’t start. Nothing was changed.",
+  "workspace.err.port.title": {
+    de: "Ein anderes Programm war im Weg",
+    en: "Another app got in the way",
   },
-  "workspace.err.port.action": { de: "Anderen Port verwenden", en: "Use another port" },
+  "workspace.err.port.body": {
+    de: "Beende das andere Programm und versuch es noch einmal. Nichts wurde geändert.",
+    en: "Quit the other app, then try again. Nothing was changed.",
+  },
+  "workspace.err.port.action": { de: "Noch einmal starten", en: "Start again" },
   "workspace.err.disk.title": { de: "Nicht genug Speicherplatz", en: "Not enough disk space" },
   "workspace.err.disk.body": {
-    de: "Gib Speicher auf diesem Mac frei und versuch es dann noch einmal. Nichts wurde geändert.",
+    de: "Gib Speicher auf diesem Mac frei und versuch es noch einmal. Nichts wurde geändert.",
     en: "Free up space on this Mac, then try again. Nothing was changed.",
   },
   "workspace.err.permission.title": {
-    de: "Kein Zugriff auf den Ordner",
-    en: "No access to the folder",
+    de: "Kein Zugriff auf den Datenordner",
+    en: "No access to the data folder",
   },
   "workspace.err.permission.body": {
-    de: "SubKit darf in diesem Ordner nicht schreiben. Wähle einen anderen Ordner. Nichts wurde geändert.",
-    en: "SubKit can’t write to this folder. Choose another folder. Nothing was changed.",
+    de: "SubKit darf in diesem Ordner nicht schreiben. Wähle einen anderen. Nichts wurde geändert.",
+    en: "SubKit can’t write to this folder. Choose another one. Nothing was changed.",
   },
-  "workspace.err.folder.title": { de: "Ordner nicht geeignet", en: "Folder not suitable" },
+  "workspace.err.folder.title": {
+    de: "Datenordner nicht geeignet",
+    en: "Data folder not suitable",
+  },
   "workspace.err.setup.title": {
     de: "Der Arbeitsbereich konnte nicht eingerichtet werden",
     en: "The workspace could not be set up",
@@ -1050,19 +1027,19 @@ const MESSAGES = {
     en: "Try setting up the workspace again.",
   },
   "workspace.err.database.title": {
-    de: "Die Datenbank startet nicht",
-    en: "The database doesn’t start",
+    de: "Der Datenspeicher startet nicht",
+    en: "The data store doesn’t start",
   },
   "workspace.err.database.body": {
-    de: "Nichts wurde geändert. Versuch es noch einmal. Hilft das nicht, kopier die Diagnose für den SubKit-Support.",
-    en: "Nothing was changed. Try again. If that doesn’t help, copy the diagnostics for SubKit support.",
+    de: "Versuch es noch einmal oder schick die Diagnose an den SubKit-Support. Nichts wurde geändert.",
+    en: "Try again or send the diagnostics to SubKit support. Nothing was changed.",
   },
   "workspace.err.version.title": {
     de: "Deine Daten stammen aus einer neueren Version",
     en: "Your data comes from a newer version",
   },
   "workspace.err.version.body": {
-    de: "Installier die neueste Version von SubKit. Deine Daten bleiben unverändert.",
+    de: "Installiere die neueste Version von SubKit. Deine Daten bleiben unverändert.",
     en: "Install the latest version of SubKit. Your data stays unchanged.",
   },
   "workspace.err.keyRejected.title": { de: "Schlüssel nicht angenommen", en: "Key not accepted" },
@@ -1071,13 +1048,13 @@ const MESSAGES = {
     en: "Backup not restored",
   },
   "workspace.err.restore.body": {
-    de: "Die Sicherung konnte nicht gelesen werden. Nichts wurde geändert.",
+    de: "Die Sicherung ließ sich nicht lesen. Nichts wurde geändert.",
     en: "The backup couldn’t be read. Nothing was changed.",
   },
   "workspace.err.move.title": { de: "Export nicht möglich", en: "Export failed" },
   "workspace.err.move.body": {
-    de: "Das Bundle konnte nicht geschrieben werden. Nichts wurde geändert.",
-    en: "The bundle couldn’t be written. Nothing was changed.",
+    de: "Der Export ließ sich nicht speichern. Nichts wurde geändert.",
+    en: "The export couldn’t be saved. Nothing was changed.",
   },
   "workspace.section": { de: "Lokaler Arbeitsbereich", en: "Local workspace" },
   "workspace.size": { de: "{n} MB", en: "{n} MB" },
@@ -1097,8 +1074,8 @@ const MESSAGES = {
     en: "Restore backup “{name}”?",
   },
   "workspace.restoreBody": {
-    de: "Der lokale Arbeitsbereich wird durch diese Sicherung ersetzt. Neuere Änderungen gehen verloren. Erlaubte Ordner bleiben erhalten.",
-    en: "The local workspace will be replaced by this backup. Newer changes will be lost. Allowed folders stay.",
+    de: "Der Arbeitsbereich wird ersetzt, neuere Änderungen gehen verloren. Erlaubte Ordner bleiben.",
+    en: "The workspace is replaced and newer changes are lost. Allowed folders stay.",
   },
   "workspace.noBackups": { de: "Noch keine Sicherungen", en: "No backups yet" },
   "workspace.move": { de: "Auf einen Server umziehen", en: "Move to a server" },
@@ -1106,7 +1083,7 @@ const MESSAGES = {
     de: "Dieser Mac bleibt als Gerät mit seinen erlaubten Ordnern verbunden. Freigaben musst du erneuern.",
     en: "This Mac stays connected as a device with its allowed folders. You renew approvals.",
   },
-  "workspace.export": { de: "Bundle exportieren", en: "Export bundle" },
+  "workspace.export": { de: "Arbeitsbereich exportieren", en: "Export workspace" },
   "workspace.exported": { de: "Gespeichert unter {path}", en: "Saved to {path}" },
   "workspace.import": {
     de: "In deinen Server-Arbeitsbereich importieren",
@@ -1121,12 +1098,12 @@ const MESSAGES = {
   "workspace.later": { de: "Später einrichten", en: "Set up later" },
   "workspace.openAtLogin": { de: "Bei der Anmeldung öffnen", en: "Open at login" },
   "workspace.modelTools.title": {
-    de: "Modell kann keine Werkzeuge aufrufen",
-    en: "Model can’t call tools",
+    de: "Modell kann keine Aktionen ausführen",
+    en: "Model can’t carry out actions",
   },
   "workspace.modelTools.body": {
-    de: "Du kannst mit diesem Modell chatten. Für Aktionen und Workflow-Entwürfe wähle in den Einstellungen ein Modell mit Werkzeugaufrufen.",
-    en: "You can chat with this model. For actions and workflow design, choose a model with tool support in Settings.",
+    de: "Chatten klappt. Für Aktionen und Workflow-Entwürfe wähle in den Einstellungen ein anderes Modell.",
+    en: "Chat works. For actions and workflow drafts, choose another model in Settings.",
   },
   "workspace.aiMissing.title": { de: "KI-Zugang fehlt", en: "AI access missing" },
   "workspace.aiMissing.body": {
@@ -1135,12 +1112,12 @@ const MESSAGES = {
   },
   "workspace.moved.title": { de: "Arbeitsbereich ist umgezogen", en: "Workspace has moved" },
   "workspace.moved.body": {
-    de: "Er läuft jetzt auf {server}. Auf diesem Mac läuft nichts mehr, die lokalen Daten bleiben bis zum Entfernen erhalten.",
-    en: "It now runs on {server}. Nothing runs on this Mac anymore; the local data stays until you remove it.",
+    de: "Er läuft jetzt auf {server}. Die lokalen Daten bleiben, bis du sie entfernst.",
+    en: "It now runs on {server}. The local data stays until you remove it.",
   },
   "workspace.moveConfirm": {
-    de: "SubKit exportiert den Arbeitsbereich für {server} und stoppt ihn auf diesem Mac. Danach meldest du dich beim Server an.",
-    en: "SubKit exports the workspace for {server} and stops it on this Mac. Then you sign in to the server.",
+    de: "SubKit exportiert den Arbeitsbereich für {server} und stoppt ihn auf diesem Mac.",
+    en: "SubKit exports the workspace for {server} and stops it on this Mac.",
   },
   "workspace.moved.action": { de: "Beim Server anmelden", en: "Sign in to the server" },
   "workspace.moveNow": { de: "Jetzt umziehen", en: "Move now" },
@@ -1154,8 +1131,8 @@ const MESSAGES = {
     en: "Remove all local data in “{folder}”?",
   },
   "workspace.removeAll.body": {
-    de: "Die Engine stoppt und die Daten kommen in den Papierkorb. Workflows, Runs und Sicherungen auf diesem Mac sind danach weg.",
-    en: "The engine stops and the data moves to the Trash. Workflows, runs and backups on this Mac are gone afterwards.",
+    de: "Die Daten kommen in den Papierkorb. Workflows, Runs und Sicherungen auf diesem Mac sind danach weg.",
+    en: "The data moves to the Trash. Workflows, runs and backups on this Mac are gone afterwards.",
   },
   "workspace.removeAll.action": { de: "Daten entfernen", en: "Remove data" },
   "workspace.update.title": { de: "Runs sind noch aktiv", en: "Runs are still active" },
@@ -1170,7 +1147,6 @@ const MESSAGES = {
   "tray.paused": { de: "Pausiert bis zum Fortsetzen", en: "Paused until resumed" },
   "tray.quiet": { de: "Ruhezeit", en: "Quiet hours" },
   "tray.quickCapture": { de: "Schnellnotiz …", en: "Quick note …" },
-  "tray.liveView": { de: "Live-Ansicht öffnen", en: "Open live view" },
 
   "status.offline.title": { de: "Server offline", en: "Server offline" },
   "status.offline.body": {
@@ -1218,11 +1194,14 @@ const MESSAGES = {
   "drop.lead.many": { de: "{count} Dateien sind angekommen.", en: "{count} files have arrived." },
   "drop.via.window": { de: "In das Fenster gezogen", en: "Dragged into the window" },
   "drop.via.dock": { de: "Auf das Dock-Symbol gezogen", en: "Dragged onto the dock icon" },
-  "drop.via.tray": { de: "Auf das Tray-Symbol gezogen", en: "Dragged onto the tray icon" },
+  "drop.via.tray": {
+    de: "Auf das Menüleisten-Symbol gezogen",
+    en: "Dragged onto the menu bar icon",
+  },
   "drop.choice.file": { de: "Als Datei ablegen", en: "Store as file" },
   "drop.choice.file.hint": {
-    de: "Unter Dateien, mit @attachment:-Verweis",
-    en: "Under Files, with an @attachment: reference",
+    de: "Unter Dateien, für Workflows und Chat abrufbar",
+    en: "In Files, ready for workflows and chat",
   },
   "drop.choice.source": { de: "Als Quelle einlesen", en: "Ingest as source" },
   "drop.choice.source.hint": {
@@ -1292,15 +1271,21 @@ const MESSAGES = {
     en: "Stopped. Later steps won’t run.",
   },
   "live.status.lost": { de: "Gerät nicht erreichbar", en: "Device unavailable" },
-  "live.status.finished": { de: "Fertig", en: "Finished" },
-  "live.result.queued": { de: "Nicht ausgeführt", en: "Not run" },
+  "live.status.finished": { de: "Fertig", en: "Done" },
+  "live.result.queued": { de: "Bereitet vor", en: "Preparing" },
   "live.result.running": { de: "Läuft", en: "Running" },
-  "live.result.done": { de: "Erledigt", en: "Done" },
+  "live.result.done": { de: "Fertig", en: "Done" },
   "live.result.waiting": { de: "Wartet auf dich", en: "Waiting for you" },
   "live.result.refused": { de: "Abgelehnt", en: "Refused" },
   "live.result.failed": { de: "Fehlgeschlagen", en: "Failed" },
   "live.result.stopped": { de: "Gestoppt", en: "Stopped" },
   "live.result.notRun": { de: "Nicht ausgeführt", en: "Not run" },
+  "live.rail.label": { de: "Fortschritt", en: "Progress" },
+  "live.rail.step.done": { de: "erledigt", en: "done" },
+  "live.rail.step.active": { de: "aktuell", en: "current" },
+  "live.rail.step.pending": { de: "folgt", en: "next" },
+  "live.rail.step.failed": { de: "fehlgeschlagen", en: "failed" },
+  "live.rail.step.waiting": { de: "wartet", en: "waiting" },
   "live.action.open": { de: "Öffnen", en: "Open" },
   "live.action.fill": { de: "Ausfüllen", en: "Fill in" },
   "live.action.press": { de: "Drücken", en: "Press" },
@@ -1362,3 +1347,7 @@ export function clockLabel(locale: Locale, at: Date): string {
     hour12: locale !== "de",
   }).format(at);
 }
+
+export const RETIRED_GERMAN_WORDINGS = ["Geändert wurde nichts"] as const;
+
+export const SHORTENED_GERMAN_IMPERATIVE = /\b(?:[Kk]opier|Prüf|Installier|Beschreib|Nenn) /;

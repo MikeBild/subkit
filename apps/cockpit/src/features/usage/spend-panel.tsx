@@ -2,15 +2,17 @@ import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel, Pill } from "@ui/atoms/pill";
 import { Skeleton } from "@ui/atoms/skeleton";
 import { ErrorNotice } from "@ui/molecules/error-notice";
+import { Meter } from "@ui/molecules/meter";
 import { Gauge } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SegmentedControl } from "@/components/cockpit/patterns";
 import { Button } from "@/components/cockpit/patterns/controls";
-import { Progress } from "@/components/cockpit/patterns/meter";
 import { SectionHeading } from "@/components/cockpit/patterns/section";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
 import type { SpendIntent, SpendPanel } from "./spend-model";
+
+const SPEND_BODY = "flex flex-col gap-3";
 
 export function SpendPanelView({
   panel,
@@ -47,7 +49,7 @@ export function SpendPanelView({
     <Panel className="flex flex-col">
       <div className="mb-4 flex items-center gap-3">
         <IconTile icon={Gauge} size="sm" />
-        <SectionHeading className="flex-1 font-semibold">{t("us.spend")}</SectionHeading>
+        <SectionHeading className="flex-1">{t("us.spend")}</SectionHeading>
         {panel && (
           <span data-testid="us-spend-state" data-state={panel.state}>
             <Pill tone={panel.tone}>{t(`us.spendState.${panel.state}`)}</Pill>
@@ -55,10 +57,16 @@ export function SpendPanelView({
         )}
       </div>
       {loading ? (
-        <div className="flex flex-col gap-3" data-testid="us-spend-loading">
+        <div role="status" aria-busy="true" className={SPEND_BODY} data-testid="us-spend-loading">
+          <span className="sr-only">{t("platform.inProgress")}</span>
           <Skeleton className="h-8 w-28" />
-          <Skeleton className="h-2 w-full" />
-          <Skeleton className="h-4 w-20" />
+          <div aria-hidden className="flex min-w-0 flex-col gap-1.5" data-slot="meter-skeleton">
+            <div className="flex h-4 items-center justify-between gap-3">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-2 w-full rounded-full" />
+          </div>
         </div>
       ) : failed ? (
         <ErrorNotice
@@ -68,18 +76,25 @@ export function SpendPanelView({
           primary={{ label: t("kn.retry"), onClick: onRetry }}
         />
       ) : panel ? (
-        <div className="flex flex-col gap-3" data-testid="us-spend">
+        <div className={SPEND_BODY} data-testid="us-spend">
           <p className="font-mono text-2xl font-semibold" data-testid="us-spend-spent">
             {usd(panel.spent)}
           </p>
-          {panel.limit !== null && panel.pct !== null && (
-            <Progress value={Math.min(100, panel.pct)} aria-label={t("us.spend")} />
+          {panel.limit === null ? (
+            <p className="text-sm text-muted-foreground" data-testid="us-spend-limit">
+              {t("setup.budget.none")}
+            </p>
+          ) : (
+            <Meter
+              meter={{
+                label: t("us.spend"),
+                value: panel.spent,
+                max: panel.limit,
+                kind: "quota",
+                format: { style: "currency", currency: "USD" },
+              }}
+            />
           )}
-          <p className="text-sm text-muted-foreground" data-testid="us-spend-limit">
-            {panel.limit === null
-              ? t("setup.budget.none")
-              : t("us.spendOf", { limit: usd(panel.limit) })}
-          </p>
           {(panel.canRaise || panel.canContinue) && (
             <div className="flex flex-wrap gap-2">
               {panel.canContinue && (

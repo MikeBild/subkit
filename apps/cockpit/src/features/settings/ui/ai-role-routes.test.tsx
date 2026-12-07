@@ -14,7 +14,16 @@ mock.module("@/app/session", () => ({
     return value;
   },
 }));
-const { AiRoleRoutes, PilotNotice, roleOptions, testedModels } = await import("./ai-role-routes");
+const {
+  AiRoleRoutes,
+  PilotNotice,
+  errorMessage,
+  modelsForRole,
+  roleGroups,
+  roleOptions,
+  testedModels,
+} = await import("./ai-role-routes");
+const { ApiError } = await import("@/api/client");
 
 const TENANT_ID = "00000000-0000-4000-8000-000000000010";
 const CONNECTIONS_KEY = ["admin", "settings", "ai-connections", TENANT_ID];
@@ -142,6 +151,57 @@ describe("AI role routes", () => {
     expect(html).toContain(aiRoleCopy.de.pilotStatus.missing_price);
     expect(render(createElement(PilotNotice, { status: "ready", locale: "en" }))).toContain(
       "On: New workspaces use this model.",
+    );
+  });
+});
+
+describe("the model list for a role", () => {
+  const models = ["claude-opus-5-5", "text-embedding-3-small", "whisper-1", "gpt-5"];
+
+  test("offers only models that can serve the chosen role", () => {
+    expect(modelsForRole("chat", "openai", models)).toEqual(["claude-opus-5-5", "gpt-5"]);
+    expect(modelsForRole("embeddings", "openai", models)).toEqual(["text-embedding-3-small"]);
+    expect(modelsForRole("transcription", "openai", models)).toEqual(["whisper-1"]);
+    expect(modelsForRole("embeddings", "anthropic", ["claude-opus-5-5"])).toEqual([]);
+  });
+
+  test("keeps unknown models of a custom server for a special role", () => {
+    expect(modelsForRole("embeddings", "openai_compatible", ["bge-m3", "claude-opus-5-5"])).toEqual(
+      ["bge-m3"],
+    );
+  });
+});
+
+describe("roles grouped by model type", () => {
+  test("lists language-model roles first, then embeddings and transcription", () => {
+    expect(roleGroups(roleOptions(false))).toEqual([
+      { capability: "chat", roles: ["chat", "authoring", "judge", "background", "summarize"] },
+      { capability: "embeddings", roles: ["embeddings"] },
+      { capability: "transcription", roles: ["transcription"] },
+    ]);
+  });
+
+  test("the role select names the model type the chosen role needs", () => {
+    expect(markup()).toContain(aiRoleCopy.de.capabilityLine(aiRoleCopy.de.capability.chat));
+  });
+
+  test("an engine refusal for a model without the capability names role and type", () => {
+    const refused = new ApiError(
+      422,
+      { code: "ai_role_capability_missing", message: "The chosen model cannot serve" },
+      null,
+    );
+    expect(errorMessage(refused, "de", "save", "embeddings")).toBe(
+      aiRoleCopy.de.capabilityMissing(
+        aiRoleCopy.de.roles.embeddings,
+        aiRoleCopy.de.capability.embeddings,
+      ),
+    );
+    expect(errorMessage(refused, "en", "save", "transcription")).toBe(
+      "“Transcription” needs a model of type Speech to text. Pick a model that fits.",
+    );
+    expect(errorMessage(new ApiError(409, { message: "Policy" }, null), "en", "save")).toBe(
+      "Policy",
     );
   });
 });

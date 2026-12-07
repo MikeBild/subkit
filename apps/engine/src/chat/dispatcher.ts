@@ -1,8 +1,8 @@
 import { typedReply } from "@shared/typed-reply.ts";
 import { and, eq, like } from "drizzle-orm";
-import { auditAwait } from "../audit/audit.ts";
-import { AuditAction } from "../audit/types.ts";
-import { principalOrigin } from "../auth/origin.ts";
+import { AuditAction, auditAwait } from "../audit/index.ts";
+import { principalOrigin } from "../auth/index.ts";
+import type { TurnEvent } from "../conversations/public/authoring.ts";
 import {
   appendUserMessage,
   createConversation,
@@ -11,7 +11,10 @@ import {
   runConversationTurn,
   type TurnFailure,
 } from "../conversations/public/authoring.ts";
-import { PendingElicitationBlockedError } from "../conversations/public/elicitation.ts";
+import {
+  currentCard,
+  PendingElicitationBlockedError,
+} from "../conversations/public/elicitation.ts";
 import {
   assertConversationWriter,
   conversationTurnId,
@@ -20,43 +23,52 @@ import {
   unregisterConversationAbort,
 } from "../conversations/public/lifecycle.ts";
 import type { RunLoopResult } from "../conversations/types.ts";
-import type { Db } from "../db/client.ts";
-import { withSystemScope } from "../db/index.ts";
-import { chatIdentities, chatSessions, chatWorkspaces } from "../db/schema/index.ts";
+import type { Db } from "../db/index.ts";
+import { chatIdentities, chatSessions, chatWorkspaces, withSystemScope } from "../db/index.ts";
 import { errorFields, log, logger } from "../logging/index.ts";
-import { tryAcquire } from "../notifications/rate-limit.ts";
-import { recordChatDelivery } from "../observability/instrumentation.ts";
+import { tryAcquire } from "../notifications/index.ts";
+import { recordChatDelivery } from "../observability/index.ts";
 import { instrument } from "../observability/runtime-telemetry.ts";
 import { recordUsageEvent } from "../stats/index.ts";
-import { now } from "../utils/clock.ts";
-import type { ChatAdapter } from "./adapter.ts";
-import { mapToolNameToKind } from "./api.ts";
-import { formatChatText } from "./format/outbound-format.ts";
+import { now } from "../utils/index.ts";
+import { cockpitConversationLink, cockpitHomeLink } from "./adapters/chat-sdk/factory.ts";
+import { supports } from "./adapters/chat-sdk/features.ts";
+import { TurnStream } from "./adapters/chat-sdk/stream.ts";
+import { answerCard, type CardAnswerCopy, decodeCardInteraction } from "./card-answers.ts";
+import {
+  attachChannelFiles,
+  type ChannelFileScope,
+  downloadChannelFiles,
+  postResultFiles,
+  resultFiles,
+  withFileReferences,
+} from "./channel-files.ts";
+import {
+  commandStyle,
+  parseChatCommand,
+  runPrompt,
+  statusSummary,
+  supportPrompt,
+} from "./commands.ts";
+import { tenantLanguage } from "./decisions/persistence/subject.ts";
+import type { Acknowledgement, ChannelGateway } from "./gateway.ts";
 import { HostedChatOwnershipRequired, requiresHostedChatOwnership } from "./hosted-ownership.ts";
+import { CHANNEL_NOTICES, type ChannelNotices } from "./i18n/channel-notices.ts";
 import { intakeReviewHandoff } from "./intake-handoff.ts";
+import { rememberCardMessage } from "./persistence/card-messages.ts";
 import { resolveChatPrincipal } from "./principal.ts";
 import { chatThreadVisibility } from "./thread-visibility.ts";
+import { acknowledge, keepTyping } from "./turn-feedback.ts";
 
 export type { DispatchOutcome, HandleChatEventOpts } from "./dispatcher-types.ts";
 
+import { withConversationTurnLock } from "../conversations/public/lifecycle.ts";
 import type { DispatchOutcome, HandleChatEventOpts } from "./dispatcher-types.ts";
-import {
-  answerChatElicitation,
-  classifyChatElicitError,
-  routeChatInteraction,
-} from "./elicit-routing.ts";
-import { withConversationTurnLock } from "./turn-lock.ts";
-import {
-  type ApprovalCard,
-  CHAT_RATES,
-  type ChatElicitation,
-  type ChatEvent,
-  type ChatPlatform,
-} from "./types.ts";
+import { CHAT_RATES, type ChatEvent, type ChatPlatform } from "./types.ts";
 
 export interface DispatcherDeps {
   db: Db;
-  adapter: ChatAdapter;
+  adapter: ChannelGateway;
 }
 
 interface ChatUsageContext {
@@ -93,9 +105,9 @@ function consumeInteractiveSlot(
 }
 
 async function sendTracked(
-  adapter: ChatAdapter,
+  adapter: ChannelGateway,
   platform: string,
-  delivery: Parameters<ChatAdapter["send"]>[0],
+  delivery: Parameters<ChannelGateway["send"]>[0],
   opts: SendOptions = {},
 ): Promise<{ platform_message_id: string }> {
   const platformRate = CHAT_RATES[platform as ChatPlatform]?.per_minute;
@@ -125,10 +137,7 @@ async function sendTracked(
       return { platform_message_id: "rate_limited" };
     }
   }
-  const outgoing =
-    delivery.text != null && delivery.text !== ""
-      ? { ...delivery, text: formatChatText(platform as ChatPlatform, delivery.text) }
-      : delivery;
+  const outgoing = delivery;
   try {
     const out = await instrument({
       module: "chat",
@@ -158,58 +167,18 @@ async function sendTracked(
 }
 
 export async function deliver(
-  adapter: ChatAdapter,
-  delivery: Parameters<ChatAdapter["send"]>[0],
+  adapter: ChannelGateway,
+  delivery: Parameters<ChannelGateway["send"]>[0],
 ): Promise<{ platform_message_id: string }> {
   return await sendTracked(adapter, adapter.platform, delivery, { skipRateLimit: true });
 }
 
 export async function deliverChatReply(
-  adapter: ChatAdapter,
+  adapter: ChannelGateway,
   platform: string,
-  delivery: Parameters<ChatAdapter["send"]>[0],
+  delivery: Parameters<ChannelGateway["send"]>[0],
 ): Promise<{ platform_message_id: string }> {
   return await sendTracked(adapter, platform, delivery);
-}
-
-function parseSlashCommand(
-  text: string,
-):
-  | { verb: "chat"; prompt: string }
-  | { verb: "run"; workflow: string; args: Record<string, string> }
-  | { verb: "help"; topic?: string }
-  | { verb: "new" }
-  | null {
-  const trimmed = text.trim();
-  const stripped = trimmed.replace(/^<@[A-Za-z0-9]+>\s*/, "");
-  const parts = stripped.split(/\s+/);
-  let head = parts[0];
-  if (head === "/subkit" || head === "subkit") {
-    parts.shift();
-    head = parts[0];
-  }
-  if (head === "/new" || head === "/reset" || head === "new" || head === "reset") {
-    return { verb: "new" };
-  }
-  if (head === "chat") {
-    parts.shift();
-    return { verb: "chat", prompt: parts.join(" ").trim() };
-  }
-  if (head === "run") {
-    parts.shift();
-    const workflow = parts.shift() ?? "";
-    const args: Record<string, string> = {};
-    for (const p of parts) {
-      const eq2 = p.indexOf("=");
-      if (eq2 > 0) args[p.slice(0, eq2)] = p.slice(eq2 + 1);
-    }
-    return { verb: "run", workflow, args };
-  }
-  if (head === "help") {
-    parts.shift();
-    return { verb: "help", ...(parts[0] ? { topic: parts[0] } : {}) };
-  }
-  return null;
 }
 
 export function extractAssistantText(outcome: RunLoopResult): string | null {
@@ -263,6 +232,7 @@ export async function handleChatEvent(
       fields: { platform: ev.platform, workspace_id: ev.workspace_id },
       fn: () => handleChatEventImpl(deps, ev, opts, usage),
     });
+    await settleReceipt(deps, ev, usage.tenantId, outcome.turn_failed ? "failed" : "done");
     if (usage.tenantId) {
       const durationMs = now() - startedAt;
       recordUsageEvent(deps.db, {
@@ -322,8 +292,18 @@ export async function handleChatEvent(
         responseMode: opts.replyDelivery === "capture" ? "sync" : "async",
       });
     }
+    await settleReceipt(deps, ev, usage.tenantId, "failed");
     throw err;
   }
+}
+
+async function settleReceipt(
+  deps: DispatcherDeps,
+  ev: ChatEvent,
+  tenant_id: string | null,
+  state: Acknowledgement,
+): Promise<void> {
+  await acknowledge(deps.adapter, replyTarget(ev, tenant_id ?? ""), ev.message_id, state);
 }
 
 async function answerTypedReply(args: {
@@ -334,65 +314,38 @@ async function answerTypedReply(args: {
   conversation_id: string;
   prompt: string;
   pending: { id: string; tool_name: string; summary: string; input?: unknown };
+  copy: CardAnswerCopy;
 }): Promise<RunLoopResult | null> {
   const { deps, ev, tenant_id, user_id, conversation_id, prompt, pending } = args;
   const reply = typedReply(pending, prompt);
-  const kind = mapToolNameToKind(pending.tool_name);
   const notify = (text: string) =>
     sendTracked(deps.adapter, ev.platform, {
       tenant_id,
       workspace_id: ev.workspace_id,
       channel_id: ev.channel_id,
       ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
-      kind: "message",
+      kind: "ephemeral",
+      user_id: ev.user_id,
       text,
     });
   if (reply.kind === "refused") {
-    await notify(
-      "The form above asks for a secret. Enter it in the form; a chat message never carries it and was not stored.",
-    ).catch(() => {});
+    await notify(args.copy.notices.secretInChat).catch(() => {});
     return null;
   }
-  if (reply.kind !== "answer" || kind === null) return null;
-  try {
-    const answered = await answerChatElicitation(deps.db, {
+  if (reply.kind !== "answer") return null;
+  const answered = await answerCard(
+    deps.db,
+    {
       tenant_id,
-      conversation_id,
-      elicitation_id: pending.id,
       user_id,
-      kind,
-      output: reply.output,
-    });
-    return answered.kind === "answered" ? answered.result : null;
-  } catch (err) {
-    const classified = classifyChatElicitError(err);
-    if (classified.kind === "rethrow") throw err;
-    if (classified.kind === "validation" || classified.kind === "surface_unsupported") {
-      await notify(classified.user_text).catch(() => {});
-      return null;
-    }
-    if (classified.kind === "already_resolved") {
-      return null;
-    }
-    if (classified.kind === "actor_mismatch") {
-      await notify(`${classified.user_text} Type \`/new\` to start your own.`).catch(() => {});
-    }
-    await auditAwait(
-      {
-        tenant_id,
-        actor_type: "user",
-        actor_id: user_id,
-        action: AuditAction.CHAT_MESSAGE_DENIED,
-        resource_type: "conversation_elicitation",
-        resource_id: pending.id,
-        result: "denied",
-        reason: classified.audit_reason,
-        metadata: { conversation_id, kind },
-      },
-      deps.db,
-    );
-    return null;
-  }
+      conversation_id,
+      card_id: pending.id,
+      request: { action: "answer", output: reply.output },
+    },
+    notify,
+    args.copy,
+  );
+  return answered.kind === "answered" ? answered.result : null;
 }
 
 async function handleChatEventImpl(
@@ -499,6 +452,7 @@ async function handleChatEventImpl(
         channel_id: ev.channel_id,
         ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
         kind: "ephemeral",
+        user_id: ev.user_id,
         text:
           "Your chat account isn't linked to a subkit user. Ask a tenant admin " +
           "to link it via `POST /v1/chat/identities`.",
@@ -547,29 +501,69 @@ async function handleChatEventImpl(
     db,
   );
 
+  const target = replyTarget(ev, tenant_id);
+  const locale = await withSystemScope(db, "chat notice locale", (tx) =>
+    tenantLanguage(tx, tenant_id),
+  );
+  const notices = CHANNEL_NOTICES[locale];
+  const privately = (text: string) =>
+    sendTracked(adapter, ev.platform, { ...target, kind: "ephemeral", user_id: ev.user_id, text });
+
+  const tellClosed = () =>
+    privately(notices.cardClosed).catch((error: unknown) =>
+      logger.debug({
+        module: "chat",
+        action: "interaction.closed_notice_failed",
+        msg: "could not tell the person that the card is closed",
+        platform: ev.platform,
+        tenant_id,
+        ...errorFields(error),
+      }),
+    );
+
   if (ev.kind === "interaction" && ev.interaction) {
-    return await routeChatInteraction({
-      ev,
-      tenant_id,
-      user_id,
-      db,
-      notify: async (text) => {
-        await sendTracked(deps.adapter, ev.platform, {
-          tenant_id,
-          workspace_id: ev.workspace_id,
-          channel_id: ev.channel_id,
-          ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
-          kind: "message",
-          text,
-        });
-      },
+    const decoded = await decodeCardInteraction(
+      { db, tenant_id, workspace_row_id: workspace.id },
+      ev.interaction,
+    );
+    if (!decoded) {
+      if (ev.interaction.value) await tellClosed();
+      return { status: "ignored" };
+    }
+    const answered = await answerCard(db, { tenant_id, user_id, ...decoded }, privately, {
+      notices,
+      style: commandStyle(ev.platform),
     });
+    if (answered.kind === "settled") await tellClosed();
+    if (answered.kind !== "answered")
+      return { status: "ignored", conversation_id: decoded.conversation_id };
+    const confirmed = decoded.request.output?.confirmed;
+    const delivered = await deliverTurn(
+      deps,
+      ev,
+      { tenant_id, workspace_row_id: workspace.id, user_id, notices },
+      decoded.conversation_id,
+      { outcome: answered.result },
+      opts,
+      null,
+    );
+    return {
+      ...delivered,
+      status:
+        confirmed === true
+          ? "approved"
+          : confirmed === false || decoded.request.action === "cancel"
+            ? "rejected"
+            : "ok",
+    };
   }
 
   const rawText = ev.text ?? "";
-  const parsed = parseSlashCommand(rawText);
+  const parsed = parseChatCommand(rawText);
+  const style = commandStyle(ev.platform);
+  const chatPrincipal = await resolveChatPrincipal(db, tenant_id, user_id);
 
-  if (parsed && parsed.verb === "new") {
+  if (parsed?.verb === "new") {
     const threadKey = ev.thread_id ?? `${ev.channel_id}:root`;
     await db
       .delete(chatSessions)
@@ -580,51 +574,60 @@ async function handleChatEventImpl(
           eq(chatSessions.thread_id, threadKey),
         ),
       );
-    await sendTracked(adapter, ev.platform, {
-      tenant_id,
-      workspace_id: ev.workspace_id,
-      channel_id: ev.channel_id,
-      ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
-      kind: "ephemeral",
-      text: "Conversation reset — the next message starts a fresh turn.",
-    });
+    await privately(notices.reset);
+    return { status: "ok" };
+  }
+
+  if (parsed?.verb === "status") {
+    const summary = await statusSummary(
+      db,
+      chatPrincipal,
+      (more) => notices.statusMore(more, cockpitHomeLink()),
+      locale,
+    );
+    await privately(summary);
     return { status: "ok" };
   }
 
   let prompt: string | null = null;
-  if (parsed && parsed.verb === "chat") {
+  if (parsed?.verb === "chat") {
     prompt = parsed.prompt;
-  } else if (ev.kind === "mention") {
-    prompt = rawText.replace(/^<@[A-Za-z0-9]+>\s*/, "").trim();
-  } else if (parsed && parsed.verb === "run") {
+  } else if (parsed?.verb === "run") {
     if (!parsed.workflow) {
-      await sendTracked(adapter, ev.platform, {
-        tenant_id,
-        workspace_id: ev.workspace_id,
-        channel_id: ev.channel_id,
-        ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
-        kind: "ephemeral",
-        text: "Usage: `/subkit run <workflow-slug-or-id> [k=v ...]`",
-      });
+      await privately(notices.runUsage(style));
       return { status: "help" };
     }
-    const argText = Object.entries(parsed.args)
-      .map(([k, v]) => `${k}=${v}`)
-      .join(" ");
-    prompt = `run ${parsed.workflow}${argText ? ` with ${argText}` : ""}`;
+    prompt = runPrompt(parsed);
+  } else if (parsed?.verb === "support") {
+    if (!parsed.problem) {
+      await privately(notices.supportUsage(style));
+      return { status: "help" };
+    }
+    prompt = supportPrompt(parsed.problem);
+  } else if (parsed === null && ev.kind === "mention") {
+    prompt = rawText.replace(/^<@[A-Za-z0-9]+>\s*/, "").trim();
   }
 
-  if (!prompt) {
-    await sendTracked(adapter, ev.platform, {
-      tenant_id,
-      workspace_id: ev.workspace_id,
-      channel_id: ev.channel_id,
-      ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
-      kind: "ephemeral",
-      text: "Hi — I can run a saved workflow, look up executions, connectors, or knowledge, and answer questions about your subkit setup. Just tell me what you need.",
-    });
+  const fileScope: ChannelFileScope = {
+    gateway: adapter,
+    link: { db, tenant_id, principal: chatPrincipal, request_source: "chat" },
+    notices,
+    notify: privately,
+  };
+  const downloaded =
+    prompt !== null && ev.attachments?.length
+      ? await downloadChannelFiles(fileScope, ev.attachments)
+      : [];
+
+  if (!prompt && downloaded.length === 0) {
+    await privately(notices.help(style));
     return { status: "help" };
   }
+  const typed = prompt ?? "";
+  const withFiles = async (conversation_id: string) => {
+    const references = await attachChannelFiles(fileScope, conversation_id, downloaded);
+    return withFileReferences(typed, references) || downloaded.map((file) => file.name).join("\n");
+  };
 
   const threadKey = ev.thread_id ?? `${ev.channel_id}:root`;
   const [existing] = await db
@@ -639,50 +642,147 @@ async function handleChatEventImpl(
     )
     .limit(1);
 
-  const chatPrincipal = await resolveChatPrincipal(db, tenant_id, user_id);
-
-  let conversation_id: string;
-  let turn: ChannelTurn;
   const visibility = chatThreadVisibility(ev);
-  if (existing) {
-    conversation_id = existing.conversation_id;
-    if (visibility === "team") await shareChannelThread(db, tenant_id, conversation_id);
-    try {
+  const workspace_row_id = workspace.id;
+  const stopTyping = keepTyping(adapter, target);
+  try {
+    const delivered = await converse();
+    return delivered.failed ? { ...delivered.outcome, turn_failed: true } : delivered.outcome;
+  } finally {
+    stopTyping();
+  }
+
+  async function converse(): Promise<{ outcome: DispatchOutcome; failed: boolean }> {
+    let conversation_id: string;
+    let turn: ChannelTurn;
+    const stream =
+      opts.replyDelivery !== "capture" && adapter.stream && supports(adapter.features, "streaming")
+        ? new TurnStream()
+        : null;
+    const streaming =
+      stream && adapter.stream
+        ? adapter.stream(target, stream).catch((error: unknown) => {
+            logger.warn({
+              module: "chat",
+              action: "outbound.stream_failed",
+              msg: "streaming the turn failed; the reply is posted at the end",
+              platform: ev.platform,
+              ...errorFields(error),
+            });
+            return null;
+          })
+        : null;
+    const finishStream = async () => {
+      stream?.close();
+      return (await streaming) !== null && (stream?.text.trim().length ?? 0) > 0;
+    };
+    let created: Awaited<ReturnType<typeof createConversation>> | null = null;
+    if (existing) {
+      conversation_id = existing.conversation_id;
+      if (visibility === "team") await shareChannelThread(db, tenant_id, conversation_id);
+    } else {
+      created = await createConversation(
+        {
+          tenant_id,
+          actor_id: user_id,
+          principal: chatPrincipal,
+          ...(downloaded.length === 0 ? { initial_message: typed } : {}),
+          origin_client: principalOrigin(chatPrincipal) ?? `chat:${ev.platform}`,
+          surface: "chat",
+          visibility,
+        },
+        db,
+      );
+      conversation_id = created.conversation.id;
+      await db.insert(chatSessions).values({
+        tenant_id,
+        workspace_id: workspace_row_id,
+        thread_id: threadKey,
+        conversation_id,
+      });
+    }
+    if (!created || downloaded.length > 0) {
+      try {
+        turn = await runTurnForChannel(() =>
+          withConversationTurnLock(tenant_id, conversation_id, async () => {
+            await assertConversationWriter(db, {
+              tenant_id,
+              conversation_id,
+              actor_id: user_id,
+              principal: chatPrincipal,
+              write_via: "chat_thread",
+            });
+            const message = downloaded.length > 0 ? await withFiles(conversation_id) : typed;
+            const turnAbortCtrl = await registerConversationAbort(tenant_id, conversation_id, db);
+            try {
+              const appended = await appendUserMessage(
+                {
+                  tenant_id,
+                  conversation_id,
+                  actor_id: user_id,
+                  principal: chatPrincipal,
+                  message,
+                  write_via: "chat_thread",
+                  turn_id: conversationTurnId(turnAbortCtrl),
+                },
+                db,
+              );
+              const result = await runConversationTurn(
+                {
+                  tenant_id,
+                  conversation_id,
+                  actor_id: user_id,
+                  principal: chatPrincipal,
+                  user_message: appended.message,
+                  write_via: "chat_thread",
+                  answer_actor: humanChatAnswer(chatPrincipal),
+                  user_memory: appended.user_memory,
+                  turn_abort_ctrl: turnAbortCtrl,
+                  surface: "chat",
+                  ...(stream ? { onEvent: (event: TurnEvent) => stream.push(event) } : {}),
+                },
+                db,
+              );
+              return result.result;
+            } finally {
+              await unregisterConversationAbort(tenant_id, conversation_id, turnAbortCtrl);
+            }
+          }),
+        );
+      } catch (err) {
+        if (!(err instanceof PendingElicitationBlockedError)) throw err;
+        await finishStream();
+        const resumed = await answerTypedReply({
+          deps,
+          ev,
+          tenant_id,
+          user_id,
+          conversation_id,
+          prompt: typed,
+          pending: err.pending_elicitation,
+          copy: { notices, style },
+        });
+        if (resumed === null) return { outcome: { status: "ok", conversation_id }, failed: false };
+        turn = { outcome: resumed };
+      }
+    } else {
+      const fresh = created;
       turn = await runTurnForChannel(() =>
         withConversationTurnLock(tenant_id, conversation_id, async () => {
-          await assertConversationWriter(db, {
-            tenant_id,
-            conversation_id,
-            actor_id: user_id,
-            principal: chatPrincipal,
-            write_via: "chat_thread",
-          });
           const turnAbortCtrl = await registerConversationAbort(tenant_id, conversation_id, db);
           try {
-            const appended = await appendUserMessage(
-              {
-                tenant_id,
-                conversation_id,
-                actor_id: user_id,
-                principal: chatPrincipal,
-                message: prompt,
-                write_via: "chat_thread",
-                turn_id: conversationTurnId(turnAbortCtrl),
-              },
-              db,
-            );
             const result = await runConversationTurn(
               {
                 tenant_id,
                 conversation_id,
                 actor_id: user_id,
                 principal: chatPrincipal,
-                user_message: appended.message,
-                write_via: "chat_thread",
+                user_message: fresh.initial_message ?? "",
                 answer_actor: humanChatAnswer(chatPrincipal),
-                user_memory: appended.user_memory,
+                user_memory: fresh.user_memory,
                 turn_abort_ctrl: turnAbortCtrl,
                 surface: "chat",
+                ...(stream ? { onEvent: (event: TurnEvent) => stream.push(event) } : {}),
               },
               db,
             );
@@ -692,66 +792,84 @@ async function handleChatEventImpl(
           }
         }),
       );
-    } catch (err) {
-      if (!(err instanceof PendingElicitationBlockedError)) throw err;
-      const resumed = await answerTypedReply({
-        deps,
-        ev,
-        tenant_id,
-        user_id,
-        conversation_id,
-        prompt,
-        pending: err.pending_elicitation,
-      });
-      if (resumed === null) return { status: "ok", conversation_id };
-      turn = { outcome: resumed };
     }
-  } else {
-    const created = await createConversation(
-      {
-        tenant_id,
-        actor_id: user_id,
-        principal: chatPrincipal,
-        initial_message: prompt,
-        origin_client: principalOrigin(chatPrincipal) ?? `chat:${ev.platform}`,
-        surface: "chat",
-        visibility,
-      },
-      db,
-    );
-    conversation_id = created.conversation.id;
-    await db.insert(chatSessions).values({
-      tenant_id,
-      workspace_id: workspace.id,
-      thread_id: threadKey,
-      conversation_id,
-    });
-    turn = await runTurnForChannel(() =>
-      withConversationTurnLock(tenant_id, conversation_id, async () => {
-        const turnAbortCtrl = await registerConversationAbort(tenant_id, conversation_id, db);
-        try {
-          const result = await runConversationTurn(
-            {
-              tenant_id,
-              conversation_id,
-              actor_id: user_id,
-              principal: chatPrincipal,
-              user_message: created.initial_message ?? "",
-              answer_actor: humanChatAnswer(chatPrincipal),
-              user_memory: created.user_memory,
-              turn_abort_ctrl: turnAbortCtrl,
-              surface: "chat",
-            },
-            db,
-          );
-          return result.result;
-        } finally {
-          await unregisterConversationAbort(tenant_id, conversation_id, turnAbortCtrl);
-        }
-      }),
-    );
-  }
 
+    const streamed = await finishStream();
+    const outcome = await deliverTurn(
+      deps,
+      ev,
+      { tenant_id, workspace_row_id, user_id, notices },
+      conversation_id,
+      turn,
+      opts,
+      streamed ? stream : null,
+    );
+    return { outcome, failed: "failure" in turn };
+  }
+}
+
+function replyTarget(ev: ChatEvent, tenant_id: string) {
+  return {
+    tenant_id,
+    workspace_id: ev.workspace_id,
+    channel_id: ev.channel_id,
+    ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
+  };
+}
+
+interface DeliveryScope {
+  readonly tenant_id: string;
+  readonly workspace_row_id: string;
+  readonly user_id: string;
+  readonly notices: ChannelNotices;
+}
+
+async function deliverResultFiles(
+  deps: DispatcherDeps,
+  ev: ChatEvent,
+  scope: DeliveryScope,
+  conversation_id: string,
+  outcome: RunLoopResult,
+): Promise<void> {
+  const files = resultFiles(outcome);
+  if (files.length === 0) return;
+  const { db, adapter } = deps;
+  const target = replyTarget(ev, scope.tenant_id);
+  const principal = await resolveChatPrincipal(db, scope.tenant_id, scope.user_id);
+  await postResultFiles(
+    {
+      gateway: adapter,
+      notices: scope.notices,
+      link: { db, tenant_id: scope.tenant_id, principal, request_source: "chat" },
+    },
+    target,
+    files,
+    (text) => sendTracked(adapter, ev.platform, { ...target, kind: "message", text }),
+    cockpitConversationLink(conversation_id),
+  ).catch((error: unknown) =>
+    logger.warn({
+      module: "chat",
+      action: "outbound.result_files_failed",
+      msg: "result files could not be posted to the channel",
+      platform: ev.platform,
+      tenant_id: scope.tenant_id,
+      conversation_id,
+      ...errorFields(error),
+    }),
+  );
+}
+
+async function deliverTurn(
+  deps: DispatcherDeps,
+  ev: ChatEvent,
+  scope: DeliveryScope,
+  conversation_id: string,
+  turn: ChannelTurn,
+  opts: HandleChatEventOpts,
+  streamed: TurnStream | null,
+): Promise<DispatchOutcome> {
+  const { db, adapter } = deps;
+  const { tenant_id } = scope;
   if ("failure" in turn) {
     logger.warn({
       module: "chat",
@@ -762,96 +880,50 @@ async function handleChatEventImpl(
       failure_code: turn.failure.code,
       ...(turn.failure.timeout ? { timeout_phase: turn.failure.timeout.phase } : {}),
     });
-    if (opts.replyDelivery === "capture") {
+    if (opts.replyDelivery === "capture")
       return {
         status: "ok",
         conversation_id,
         approval_sent: false,
         reply_text: turn.failure.message,
       };
-    }
     await sendTracked(adapter, ev.platform, {
-      tenant_id,
-      workspace_id: ev.workspace_id,
-      channel_id: ev.channel_id,
-      ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
+      ...replyTarget(ev, tenant_id),
       kind: "message",
       text: turn.failure.message,
     });
     return { status: "ok", conversation_id, approval_sent: false, reply_text: null };
   }
   const outcome = turn.outcome;
-
   let approval_sent = false;
   let captured_reply_text: string | null = null;
   if (outcome.status === "awaiting_input" && outcome.pending_elicitation_id) {
-    const elicitEvent = outcome.events.find(
-      (e): e is Extract<typeof e, { type: "elicit_request" }> => e.type === "elicit_request",
-    );
-    const summary = elicitEvent?.summary ?? "Input required";
-    const toolName = elicitEvent?.tool_name ?? "ask_user_confirm";
-    const kind = mapToolNameToKind(toolName);
-
-    const supportsNative =
-      kind !== null &&
-      adapter.capabilities?.interactive?.includes(kind) === true &&
-      typeof adapter.renderElicitation === "function";
-
-    if (supportsNative) {
-      const input = (elicitEvent?.input as Record<string, unknown> | undefined) ?? {};
-      const elicitation: ChatElicitation = {
-        id: outcome.pending_elicitation_id,
-        conversation_id,
-        kind,
-        summary,
-      };
-      if (typeof input.body === "string") elicitation.body = input.body;
-      if (Array.isArray(input.options))
-        elicitation.options = input.options as NonNullable<ChatElicitation["options"]>;
-      if (Array.isArray(input.fields))
-        elicitation.fields = input.fields as NonNullable<ChatElicitation["fields"]>;
-      const renderElicitation = adapter.renderElicitation;
-      if (!renderElicitation)
-        throw new Error("dispatcher: renderElicitation gone after capability check");
-      consumeInteractiveSlot(ev.platform, {
-        tenant_id,
-        workspace_id: ev.workspace_id,
-        channel_id: ev.channel_id,
-      });
-      try {
-        await renderElicitation.call(adapter, elicitation, {
+    const card = await currentCard(db, {
+      tenant_id,
+      conversation_id,
+      card_id: outcome.pending_elicitation_id,
+    });
+    consumeInteractiveSlot(ev.platform, replyTarget(ev, tenant_id));
+    try {
+      if (card && adapter.postCard) {
+        const posted = await adapter.postCard(replyTarget(ev, tenant_id), card);
+        await rememberCardMessage(db, {
           tenant_id,
-          workspace_id: ev.workspace_id,
-          channel_id: ev.channel_id,
-          ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
+          card_id: card.id,
+          workspace_row_id: scope.workspace_row_id,
+          thread_id: posted.thread_id ?? ev.channel_id,
+          message_id: posted.platform_message_id,
         });
-        recordChatDelivery({ platform: ev.platform, status: "delivered" });
-      } catch (err) {
-        recordChatDelivery({ platform: ev.platform, status: "failed" });
-        throw err;
-      }
-    } else {
-      const card: ApprovalCard = {
-        tenant_id,
-        workspace_id: ev.workspace_id,
-        channel_id: ev.channel_id,
-        ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
-        conversation_id,
-        approval_id: outcome.pending_elicitation_id,
-        summary,
-      };
-      consumeInteractiveSlot(ev.platform, {
-        tenant_id,
-        workspace_id: ev.workspace_id,
-        channel_id: ev.channel_id,
-      });
-      try {
-        await adapter.sendApproval(card);
-        recordChatDelivery({ platform: ev.platform, status: "delivered" });
-      } catch (err) {
-        recordChatDelivery({ platform: ev.platform, status: "failed" });
-        throw err;
-      }
+      } else
+        await adapter.send({
+          ...replyTarget(ev, tenant_id),
+          kind: "message",
+          text: card?.question ?? card?.summary ?? scope.notices.inputRequired,
+        });
+      recordChatDelivery({ platform: ev.platform, status: "delivered" });
+    } catch (err) {
+      recordChatDelivery({ platform: ev.platform, status: "failed" });
+      throw err;
     }
     approval_sent = true;
   } else {
@@ -868,23 +940,28 @@ async function handleChatEventImpl(
       });
     }
     const baseReply =
-      extracted ?? (outcome.status === "committed" ? "Committed." : "Still thinking on this…");
-    const handoff = intakeReviewHandoff(outcome, conversation_id);
-    const replyText = handoff ? `${baseReply}\n\n${handoff}` : baseReply;
+      extracted ??
+      (outcome.status === "committed" ? scope.notices.committed : scope.notices.thinking);
+    const handoff = intakeReviewHandoff(outcome, conversation_id, undefined, scope.notices);
     if (opts.replyDelivery === "capture") {
-      captured_reply_text = replyText;
+      captured_reply_text = handoff ? `${baseReply}\n\n${handoff}` : baseReply;
+    } else if (streamed) {
+      if (handoff)
+        await sendTracked(adapter, ev.platform, {
+          ...replyTarget(ev, tenant_id),
+          kind: "message",
+          text: handoff,
+        });
     } else {
       await sendTracked(adapter, ev.platform, {
-        tenant_id,
-        workspace_id: ev.workspace_id,
-        channel_id: ev.channel_id,
-        ...(ev.thread_id ? { thread_id: ev.thread_id } : {}),
+        ...replyTarget(ev, tenant_id),
         kind: "message",
-        text: replyText,
+        text: handoff ? `${baseReply}\n\n${handoff}` : baseReply,
       });
     }
+    if (opts.replyDelivery !== "capture")
+      await deliverResultFiles(deps, ev, scope, conversation_id, outcome);
   }
-
   return {
     status: "ok",
     conversation_id,

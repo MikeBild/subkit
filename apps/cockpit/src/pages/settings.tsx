@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
+import { SettingsRowSkeleton } from "@ui/molecules/settings-row";
 import { RotateCw } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -33,6 +35,7 @@ import {
   AiPage,
   AiRoleRoutes,
   AreaList,
+  AreaListSkeleton,
   applySettingsPatch,
   areaStatus,
   changedSettings,
@@ -66,14 +69,15 @@ import {
   restartOfferAfterSave,
   restartSaveNote,
   type ScopedArea,
+  SETTINGS_NAV_LABEL,
   type SettingAreaId,
   type SettingDraftScope,
   SettingField,
   type SettingItem,
-  SettingsAreaFrame,
   SettingsAttentionLine,
   type SettingsFilter,
   type SettingsLevel,
+  SettingsNavFrame,
   SettingsReadOnlyNotice,
   type SettingsResponse,
   SettingsRestartDialog,
@@ -83,7 +87,6 @@ import {
   SettingsSectionNav,
   SettingsSummary,
   SetupSection,
-  StartLayoutRows,
   scopedAreaOf,
   settingAreaOf,
   settingDraftError,
@@ -98,6 +101,7 @@ import {
   settingsLevelFromUrl,
   settingsPatches,
   settingsReadQuery,
+  settingsRedirect,
   settingsSaveFailure,
   settingsSaveReason,
   settingsViewFromUrl,
@@ -109,14 +113,13 @@ import {
   useNotificationActions,
   useRestartOffer,
   useSettingsDrafts,
-  visibleSettingAreas,
+  visibleSettingsNav,
   WorkspaceAiArea,
   WorkspaceArea,
   workspaceAiEditable,
   workspaceAiStatus,
 } from "@/features/settings";
 import { SpendSettings } from "@/features/usage";
-import { VaultArea } from "@/features/vault";
 import { PreparedChanges } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
@@ -156,9 +159,7 @@ function NotificationRules() {
   const { t } = useI18n();
   return (
     <section className="grid gap-3" data-testid="settings-notification-rules">
-      <SectionHeading className="text-base font-semibold">
-        {t("settings.question.notifications.rules")}
-      </SectionHeading>
+      <SectionHeading>{t("settings.question.notifications.rules")}</SectionHeading>
       <NotificationsBlock />
     </section>
   );
@@ -187,11 +188,15 @@ export function SettingsPage() {
   const workspaceAi = workspaceAiEditable(access);
   const desktop = useDesktopSettings();
   const onDesktop = desktop !== null;
-  const areas = useMemo(() => visibleSettingAreas(access, onDesktop), [access, onDesktop]);
+  const navGroups = useMemo(() => visibleSettingsNav(access, onDesktop), [access, onDesktop]);
   const level = useMemo<SettingsLevel>(
     () => openSettingsLevel(settingsLevelFromUrl(searchStr), access, onDesktop),
     [searchStr, access, onDesktop],
   );
+  const moved = settingsRedirect(searchStr);
+  useEffect(() => {
+    if (moved) router.history.replace(absolute(moved));
+  }, [moved, router]);
   const canWrite = engine === "write";
   const canReadEngine = engineShown && permissions.includes("settings:read:global");
   const [personal, setPersonal] = useState<PersonalDrafts>({});
@@ -488,14 +493,12 @@ export function SettingsPage() {
       : []),
   ]);
   const frame = (area: SettingAreaId, children: ReactNode) => (
-    <SettingsAreaFrame
-      area={area}
-      areas={areas}
-      expert={engineShown}
-      drafted={drafted}
-      attention={marked}
-      onNavigate={navigate}
-    >
+    <div className={AREA_FRAME} data-testid="settings-area-frame">
+      {area === "operations" ? (
+        <p className="text-xs text-muted-foreground" data-testid="settings-area-audience">
+          {t("settings.area.operations.audience")}
+        </p>
+      ) : null}
       {area === "notifications" ? (
         <Notifications
           terminal={engineShown ? { tenant: session.tenant.id, canWrite } : null}
@@ -504,20 +507,20 @@ export function SettingsPage() {
       ) : (
         children
       )}
-    </SettingsAreaFrame>
+    </div>
   );
   const all = level.kind === "all";
   const header = all ? (
     <PageHeader
       title={t("settings.all.title")}
       back={{ to: settingsHref(), label: t("settings.level.simple") }}
-      purpose={`${t("settings.all.purpose")} ${t("settings.all.hint")}`}
+      purpose={t("settings.all.purpose")}
     />
   ) : (
-    <TopPageHeader title={t("nav.settings")} />
+    <TopPageHeader title={t(SETTINGS_NAV_LABEL[level.area])} testId="settings-area-title" />
   );
 
-  return (
+  const page = (
     <Page kind="settings" scroll="page" testId="admin-settings" header={header}>
       <div className={cn("grid gap-4 pb-20", !all && "pt-6")} data-testid="settings-system">
         {canReadEngine && (level.kind === "all" || !personalArea) ? (
@@ -535,7 +538,6 @@ export function SettingsPage() {
               extra={
                 <>
                   <LaunchAtLoginRow control={desktop} />
-                  <StartLayoutRows />
                   <SaveNotesSwitch />
                 </>
               }
@@ -551,18 +553,15 @@ export function SettingsPage() {
             <>
               <DevicesArea />
               <LocalDevicesQuestion />
+              {desktop ? <UpdatesPanel control={desktop} /> : null}
             </>,
           )
-        ) : personalArea === "updates" && desktop ? (
-          frame("updates", <UpdatesPanel control={desktop} />)
-        ) : personalArea === "privacy" && desktop ? (
+        ) : level.kind === "area" && level.area === "privacy" && desktop && !engineShown ? (
           frame("privacy", <PrivacyPanel control={desktop} />)
         ) : personalArea === "help" ? (
           frame("help", <HelpArea />)
         ) : personalArea === "rules" ? (
           frame("rules", <RulesArea />)
-        ) : personalArea === "vault" ? (
-          frame("vault", <VaultArea />)
         ) : personalArea === "usage" ? (
           frame("usage", <SpendSettings />)
         ) : personalArea === "workspace" ? (
@@ -636,7 +635,20 @@ export function SettingsPage() {
         ) : !engineShown ? (
           frame("notifications", <NotificationRules />)
         ) : view === "loading" ? (
-          <DataState state="loading" testId="settings-loading" />
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            testId="settings-loading"
+            skeleton={
+              level.kind === "all" ? (
+                <AllSettingsSkeleton />
+              ) : (
+                <div className={AREA_FRAME}>
+                  <AreaListSkeleton area={level.area} />
+                </div>
+              )
+            }
+          />
         ) : view === "error" ? (
           <LoadFailed
             title={t("resource.loadFailed", {
@@ -668,6 +680,7 @@ export function SettingsPage() {
           frame(
             level.area,
             <>
+              {level.area === "privacy" && desktop ? <PrivacyPanel control={desktop} /> : null}
               <SettingsReadOnlyNotice canWrite={canWrite} ask />
               <GuidedArea
                 key={`${level.area}-${formKey}`}
@@ -733,6 +746,20 @@ export function SettingsPage() {
       ) : null}
     </Page>
   );
+  if (level.kind !== "area") return page;
+  return (
+    <SettingsNavFrame
+      fill
+      active={level.area}
+      groups={navGroups}
+      expert={engineShown}
+      drafted={drafted}
+      attention={marked}
+      onNavigate={navigate}
+    >
+      {page}
+    </SettingsNavFrame>
+  );
 }
 
 function WorkspaceRoles() {
@@ -786,6 +813,50 @@ function GuidedArea({
   if (area === "operations")
     return <AreaList area="operations" ctx={ctx} before={restart} after={<PackagesSettings />} />;
   return <AreaList area={area} ctx={ctx} />;
+}
+
+const AREA_FRAME = "flex min-w-0 flex-col gap-4";
+const ALL_SETTINGS = "flex flex-col gap-4";
+const ALL_GRID =
+  "grid grid-cols-[minmax(0,1fr)] gap-6 @min-[720px]/settings:grid-cols-[200px_minmax(0,1fr)]";
+
+function AllSettingsSkeleton() {
+  return (
+    <div aria-hidden className={ALL_SETTINGS} data-slot="settings-all-skeleton">
+      <div className="flex flex-col gap-4">
+        <span className="flex h-5 w-72 items-center">
+          <Skeleton className="h-4 w-full" />
+        </span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-3">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-10 w-48 rounded-control" />
+        </div>
+      </div>
+      <div className="@container/settings grid gap-5">
+        <div className={ALL_GRID}>
+          <div className="hidden flex-col gap-1 @min-[720px]/settings:flex">
+            {Array.from({ length: 8 }, (_, index) => (
+              <Skeleton key={index} className={index % 3 ? "h-7 w-32" : "h-7 w-40"} />
+            ))}
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <Skeleton className="h-10 w-full rounded-control @min-[720px]/settings:hidden" />
+            <Skeleton className="h-6 w-40" />
+            <div className="@container/settings-panel overflow-hidden rounded-lg border">
+              {Array.from({ length: 5 }, (_, index) => (
+                <SettingsRowSkeleton
+                  key={index}
+                  control="select"
+                  className="border-t px-4 py-2.5 first:border-t-0"
+                  controlClassName="w-full @min-[560px]/settings-panel:w-80"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function AllSettings({
@@ -915,7 +986,7 @@ function AllSettings({
     allItems.filter((item) => settingSectionOf(item.path) === section);
 
   return (
-    <div className="flex flex-col gap-4" data-testid="settings-all">
+    <div className={ALL_SETTINGS} data-testid="settings-all">
       <SettingsSummary
         total={allItems.length}
         changed={changedCount}
@@ -938,7 +1009,7 @@ function AllSettings({
             {t("settings.leafMissing", { path: leaf })}
           </p>
         ) : null}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @min-[720px]/settings:grid-cols-[200px_minmax(0,1fr)]">
+        <div className={ALL_GRID}>
           <div
             className="hidden min-w-0 self-start overflow-x-hidden @min-[720px]/settings:sticky @min-[720px]/settings:top-0 @min-[720px]/settings:block @min-[720px]/settings:max-h-[calc(100dvh-7rem)] @min-[720px]/settings:overflow-y-auto"
             data-testid="settings-section-list"

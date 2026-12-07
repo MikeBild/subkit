@@ -443,6 +443,21 @@ describe("GET /v1/oauth/callback", () => {
       provider_error_description: "Code [redacted] has expired",
     });
     expect(JSON.stringify(logs)).not.toContain(code);
+    const [audit] = await server.db
+      .select({ metadata: auditLog.metadata })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.tenant_id, server.tenantId),
+          eq(auditLog.action, "connector.oauth.callback_failed"),
+          sql`${auditLog.metadata}->>'provider_error' is not null`,
+        ),
+      );
+    expect(audit?.metadata).toMatchObject({
+      reason: "token_exchange_failed",
+      provider_error: "invalid_grant: Code [redacted] has expired",
+    });
+    expect(JSON.stringify(audit)).not.toContain(code);
   });
 
   test("state replay: second callback with the same state returns the not-found page", async () => {

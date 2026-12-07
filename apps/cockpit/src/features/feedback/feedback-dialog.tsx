@@ -1,14 +1,14 @@
 import { classifyOutcome, type OfflineIdentity } from "@shared/offline-queue.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUi } from "@ui/lib/ui-context";
+import { cn } from "@ui/lib/utils";
 import { ErrorNotice, FieldError } from "@ui/molecules/error-notice";
 import { IconButton } from "@ui/molecules/icon-button";
 import { ChevronDown, Paperclip, Send, X } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { submitFeedback } from "@/api/feedback";
 import { connectivity } from "@/app/connectivity";
-import { useLiveStatus } from "@/app/live-events";
 import { useSession } from "@/app/session";
 import {
   Button,
@@ -17,7 +17,9 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  dialogWidthClass,
   FactList,
+  measureClass,
   Textarea,
 } from "@/components/cockpit/patterns";
 import {
@@ -25,9 +27,6 @@ import {
   attachmentProblem,
   base64OfDataUrl,
   buildFeedbackBody,
-  buildFeedbackDiagnostics,
-  clientKindOf,
-  desktopFacts,
   diagnosticsAttachment,
   FEEDBACK_ACCEPT,
   FEEDBACK_KINDS,
@@ -42,24 +41,16 @@ import {
   needsUncleanedWarning,
   screenshotHint,
 } from "@/features/feedback/model/feedback";
-import { runsInstalled } from "@/features/pwa";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
 import { writeSearchParam } from "@/lib/use-search-param-state";
-import { feedbackBridge, within } from "./desktop-bridge";
 import type { FailedReport } from "./failed-model";
 import { FailedReports } from "./failed-reports";
 import { feedbackQueue } from "./queue";
+import { useDiagnostics } from "./report";
 import { feedbackStore, openFeedback, useFeedbackState } from "./store";
 
-const DIAGNOSTICS_TIMEOUT_MS = 3000;
-
 type FileProblem = AttachmentProblem | "read";
-
-function browserPlatform(): string | null {
-  const data = (navigator as { userAgentData?: { platform?: string } }).userAgentData;
-  return data?.platform || navigator.platform || null;
-}
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -68,32 +59,6 @@ function readFile(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error("read failed"));
     reader.readAsDataURL(file);
   });
-}
-
-function useDiagnostics(route: string): () => Promise<FeedbackDiagnostics> {
-  const session = useSession();
-  const { status, serverVersion } = useLiveStatus();
-  const { t } = useI18n();
-  const removed = t("feedback.removed");
-  return useCallback(async () => {
-    const bridge = feedbackBridge();
-    const facts = bridge
-      ? desktopFacts(await within(bridge.diagnostics(), DIAGNOSTICS_TIMEOUT_MS, null))
-      : null;
-    return buildFeedbackDiagnostics({
-      clientKind: clientKindOf({
-        desktop: bridge !== null,
-        standalone: runsInstalled(),
-      }),
-      appVersion: facts?.appVersion ?? session.version,
-      platform: facts?.platform ?? browserPlatform(),
-      serverVersion: serverVersion ?? session.version,
-      connection: status,
-      route,
-      errors: [...(facts?.errors ?? []), ...feedbackStore().errors(), ...connectivity.log()],
-      removed,
-    });
-  }, [session.version, serverVersion, status, route, removed]);
 }
 
 function DiagnosticsPreview({ diagnostics }: { diagnostics: FeedbackDiagnostics | null }) {
@@ -246,7 +211,7 @@ function FeedbackDialog({
     >
       <DialogContent
         closeLabel={t("common.close")}
-        className="max-h-[90dvh] overflow-y-auto sm:max-w-[720px]"
+        className={cn("max-h-[90dvh] overflow-y-auto", dialogWidthClass("wide"))}
         data-testid="feedback"
       >
         <div className="flex flex-col gap-2">
@@ -309,7 +274,10 @@ function FeedbackDialog({
           {draft.files.map((file, index) => (
             <span
               key={file.id}
-              className="inline-flex max-w-full items-center gap-1 rounded-md border px-2 text-xs"
+              className={cn(
+                measureClass("fill"),
+                "inline-flex items-center gap-1 rounded-md border px-2 text-xs",
+              )}
               data-testid={`feedback-file-${index}`}
             >
               <span className="truncate">{file.name}</span>
@@ -514,7 +482,30 @@ function useQueuedFeedback(): {
   return { identity, waiting, unsent };
 }
 
-export function FeedbackHost({ pathname, search }: { pathname: string; search: string }) {
+const openFeedbackDialog = () => openFeedback();
+
+export function useFeedbackRequests(search: string, onRequested: () => void): void {
+  useEffect(() => {
+    const asked = [search, window.location.search].some(
+      (query) => new URLSearchParams(query).get(FEEDBACK_SEARCH_PARAM) === "1",
+    );
+    if (!asked) return;
+    writeSearchParam(FEEDBACK_SEARCH_PARAM, null, "");
+    onRequested();
+  }, [search, onRequested]);
+
+  useEffect(() => feedbackStore().onRequested(onRequested), [onRequested]);
+}
+
+export function FeedbackHost({
+  pathname,
+  search,
+  onRequested = openFeedbackDialog,
+}: {
+  pathname: string;
+  search: string;
+  onRequested?: () => void;
+}) {
   const client = useQueryClient();
   const queued = useQueuedFeedback();
 
@@ -539,16 +530,7 @@ export function FeedbackHost({ pathname, search }: { pathname: string; search: s
     };
   }, [client]);
 
-  useEffect(() => {
-    const asked = [search, window.location.search].some(
-      (query) => new URLSearchParams(query).get(FEEDBACK_SEARCH_PARAM) === "1",
-    );
-    if (!asked) return;
-    writeSearchParam(FEEDBACK_SEARCH_PARAM, null, "");
-    openFeedback();
-  }, [search]);
-
-  useEffect(() => feedbackStore().onRequested(() => openFeedback()), []);
+  useFeedbackRequests(search, onRequested);
 
   return (
     <FeedbackDialog

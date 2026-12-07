@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@ui/atoms/skeleton";
+import { PAGE_FRAME } from "@ui/lib/page-frame";
+import { cn } from "@ui/lib/utils";
 import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import {
   ApiError,
@@ -139,7 +141,7 @@ export function SessionSkeleton({ label }: { label: string }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col" data-skeleton="content">
         <div className="h-12 shrink-0 border-b md:hidden" />
-        <div className="flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-8">
+        <div className={cn(PAGE_FRAME, "gap-6")}>
           <Skeleton className="h-8 w-48" />
           <div className="flex flex-col gap-1">
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (

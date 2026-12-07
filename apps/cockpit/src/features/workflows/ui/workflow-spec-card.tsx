@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
@@ -113,12 +115,19 @@ export function WorkflowSpecCard({
       aside={
         query.isSuccess ? (
           <StatusBadge state={badge.state} label={t(badge.key)} testId="workflow-spec-state" />
+        ) : query.isPending ? (
+          <Skeleton className="h-5 w-20 rounded-full" />
         ) : null
       }
       testId="workflow-spec"
     >
       {query.isPending ? (
-        <DataState state="loading" line={t("workflowSpec.title")} />
+        <DataState
+          state="loading"
+          line={t("workflowSpec.title")}
+          skeleton={<SpecCardSkeleton canWrite={canWrite} />}
+          testId="workflow-spec-loading"
+        />
       ) : query.isError || !draft ? (
         <DataState
           state="error"
@@ -127,7 +136,7 @@ export function WorkflowSpecCard({
           testId="workflow-spec-error"
         />
       ) : (
-        <div className="flex min-w-0 flex-col gap-3 rounded-lg border p-3.5">
+        <div className={SPEC_CARD}>
           <SpecFacts spec={spec} />
           {conflict ? (
             <div
@@ -147,7 +156,7 @@ export function WorkflowSpecCard({
               </ActionButton>
             </div>
           ) : canWrite ? (
-            <div className="flex flex-wrap gap-2">
+            <div className={SPEC_ACTIONS}>
               <ActionButton onClick={() => setEditing(true)} testId="workflow-spec-edit">
                 {t("workflowSpec.edit")}
               </ActionButton>
@@ -173,6 +182,34 @@ export function WorkflowSpecCard({
         </div>
       )}
     </Section>
+  );
+}
+
+const SPEC_CARD = "flex min-w-0 flex-col gap-3 rounded-lg border p-3.5";
+const SPEC_ACTIONS = "flex flex-wrap gap-2";
+const SPEC_FACTS = 5;
+
+function SpecCardSkeleton({ canWrite }: { canWrite: boolean }) {
+  return (
+    <div aria-hidden className={SPEC_CARD} data-slot="workflow-spec-skeleton">
+      <div className="flex flex-col gap-3">
+        {Array.from({ length: SPEC_FACTS }, (_, index) => (
+          <div key={index}>
+            <span className="flex h-4 items-center">
+              <Skeleton className="h-3 w-20" />
+            </span>
+            <span className="mt-1 flex h-5 items-center">
+              <Skeleton className={cn("h-3.5", index % 2 ? "w-1/3" : "w-2/3")} />
+            </span>
+          </div>
+        ))}
+      </div>
+      {canWrite ? (
+        <div className={SPEC_ACTIONS}>
+          <Skeleton className="h-10 w-28 rounded-control" />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

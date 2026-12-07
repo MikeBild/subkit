@@ -54,8 +54,8 @@ const CASES: ReadonlyArray<{
     en: "The task “Rechnungen nachfassen” is waiting for your answer.",
     actionDe: "Antworten",
     actionEn: "Answer",
-    shortDe: "Wartet auf deine Antwort",
-    badgeDe: "Wartet auf Antwort",
+    shortDe: translate("de", "overview.short.awaiting_answer"),
+    badgeDe: "Wartet auf dich",
   },
   {
     entry: task("task_result_ready", "review", "task:run"),
@@ -63,7 +63,7 @@ const CASES: ReadonlyArray<{
     en: "The task “Rechnungen nachfassen” has a result ready.",
     actionDe: "Ergebnis prüfen",
     actionEn: "Review result",
-    shortDe: "Ergebnis liegt vor",
+    shortDe: "Im Chat ansehen",
     badgeDe: "Ergebnis liegt vor",
   },
   {
@@ -90,7 +90,7 @@ const CASES: ReadonlyArray<{
     en: "The task “Rechnungen nachfassen” will soon lose its standing permission.",
     actionDe: "Erneuern",
     actionEn: "Renew",
-    shortDe: "Die Dauererlaubnis endet bald",
+    shortDe: translate("de", "overview.short.task_grant_expiring"),
     badgeDe: "Erlaubnis läuft ab",
   },
   {
@@ -99,7 +99,7 @@ const CASES: ReadonlyArray<{
     en: "The task “Rechnungen nachfassen” failed.",
     actionDe: "Ansehen",
     actionEn: "View",
-    shortDe: "Der letzte Run ist fehlgeschlagen",
+    shortDe: translate("de", "overview.short.task_run_failed"),
     badgeDe: "Fehlgeschlagen",
   },
   {
@@ -110,7 +110,7 @@ const CASES: ReadonlyArray<{
     en: "The task “Rechnungen nachfassen” was paused automatically because the person it belongs to has left.",
     actionDe: "Fortsetzen",
     actionEn: "Resume",
-    shortDe: "Automatisch pausiert, die Person fehlt",
+    shortDe: translate("de", "overview.short.task_owner_unavailable"),
     badgeDe: "Automatisch pausiert",
   },
 ];

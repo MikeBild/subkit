@@ -72,18 +72,15 @@ const STAGE_KEYS: Partial<Record<string, TranslationKey>> = {
 function resumeTarget(target: ResumeTargetLike | null | undefined, t: Translate): string {
   const kind = target?.kind?.toLowerCase() ?? "none";
   const name = target?.name?.trim();
-  const named =
-    kind === "connector"
+  return kind === "connector"
+    ? name && name.toLowerCase() !== "none"
+      ? t("chat.resume.target.connector", { name })
+      : t("chat.resume.target.connectorUnnamed")
+    : kind === "workflow"
       ? name && name.toLowerCase() !== "none"
-        ? t("chat.resume.target.connector", { name })
-        : t("chat.resume.target.connectorUnnamed")
-      : kind === "workflow"
-        ? name && name.toLowerCase() !== "none"
-          ? t("chat.resume.target.workflow", { name })
-          : t("chat.resume.target.workflowUnnamed")
-        : t("chat.resume.target.none");
-  const environment = target?.environment?.trim();
-  return environment ? t("chat.resume.target.environment", { target: named, environment }) : named;
+        ? t("chat.resume.target.workflow", { name })
+        : t("chat.resume.target.workflowUnnamed")
+      : t("chat.resume.target.none");
 }
 
 export function resumeSummaryLine(

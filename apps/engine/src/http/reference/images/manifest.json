@@ -47,14 +47,6 @@
     "sha256": "85684f500db644aa645abbd4c1b1e9e76bb90e40dfbff422c1810ccd1c18b472",
     "build": "10.6.0"
   },
-  "intro-overview.de.webp": {
-    "sha256": "a382fc3f1d4896b3921c2e7cc1d7159832aefc4236490a309e9c6c266ea56e97",
-    "build": "12.1.4"
-  },
-  "intro-overview.en.webp": {
-    "sha256": "f859011b93675b7075c62d3bbff6377e5e89c8e18a1ac71382e826e4eb3c32ff",
-    "build": "12.1.4"
-  },
   "web-clipper-api-key.de.webp": {
     "sha256": "7da68070ff4624c631effa67ef77824cf0423ddffd22bb7035b1026a37b333f4",
     "build": "10.6.0"

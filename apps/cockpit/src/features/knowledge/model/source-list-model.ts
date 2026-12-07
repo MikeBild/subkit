@@ -1,11 +1,4 @@
-import {
-  type CreatedBy,
-  createdByMatches,
-  type SortOrder,
-  sortRows,
-  sortValueOf,
-} from "../list-model";
-import { matches, type SourceKindView, type SourceStatus, type SourceView } from "./knowledge";
+import type { SourceKindView, SourceStatus, SourceView } from "./knowledge";
 
 export const SOURCE_KIND_KEY = {
   url: "kn.sources.kind.url",
@@ -30,52 +23,32 @@ export const SOURCE_PROMPTS = [
 
 export const SOURCE_STARTERS = ["handbook", "product", "faq", "api", "prices"] as const;
 
-const SOURCE_SORT: Record<string, (x: SourceView) => string | number> = {
-  name: (x) => x.name,
-  status: (x) => x.status,
-  kind: (x) => x.kind,
-  sections: (x) => x.sections,
-  ingested: (x) => x.ingested,
-};
-
-export interface SourceFilter {
-  category: string;
-  createdBy: CreatedBy;
-  q: string;
-  sort: { key: string; order: SortOrder };
-}
-
-export function visibleSources(
-  views: readonly SourceView[],
-  filter: SourceFilter,
-  kindLabel: (kind: SourceKindView) => string,
-): SourceView[] {
-  return sortRows(
-    views.filter(
-      (x) =>
-        (filter.category === "all" || x.category === filter.category) &&
-        createdByMatches(x.describedBy, filter.createdBy) &&
-        matches(filter.q, x.name, x.url, kindLabel(x.kind), x.category),
-    ),
-    sortValueOf(SOURCE_SORT, filter.sort.key),
-    filter.sort.order,
-  );
-}
-
 export interface SourceGroupLabels {
   category: (category: string) => string;
   status: (status: SourceStatus) => string;
   kind: (kind: SourceKindView) => string;
+  groupCategory: string;
+  groupStatus: string;
+  groupKind: string;
 }
 
-export function sourceGroupKey(
-  group: string,
-  labels: SourceGroupLabels,
-): ((x: SourceView) => string) | null {
-  if (group === "category") return (x) => labels.category(x.category);
-  if (group === "status") return (x) => labels.status(x.status);
-  if (group === "kind") return (x) => labels.kind(x.kind);
-  return null;
+export function sourceGroupings(labels: SourceGroupLabels) {
+  return [
+    {
+      id: "category",
+      label: labels.groupCategory,
+      key: (x: SourceView) => labels.category(x.category),
+    },
+    { id: "status", label: labels.groupStatus, key: (x: SourceView) => labels.status(x.status) },
+    { id: "kind", label: labels.groupKind, key: (x: SourceView) => labels.kind(x.kind) },
+  ];
+}
+
+export function sourceSearchWords(
+  x: SourceView,
+  kindLabel: (kind: SourceKindView) => string,
+): string[] {
+  return [x.url ?? "", kindLabel(x.kind)].filter(Boolean);
 }
 
 export function sectionTotal(items: readonly SourceView[]): number {

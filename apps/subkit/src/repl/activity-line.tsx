@@ -34,12 +34,14 @@ function useThrottledActivity(current: ActivityState | null, delayMs = 250): Act
 }
 
 const PHASE_GLYPH: Record<ActivityState["phase"], string> = {
+  preparing: "…",
   tool: "▶",
   composing: "↻",
   idle: "·",
 };
 
 const PHASE_COLOR: Record<ActivityState["phase"], "cyan" | "yellow" | "gray"> = {
+  preparing: "gray",
   tool: "cyan",
   composing: "yellow",
   idle: "gray",

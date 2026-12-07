@@ -589,6 +589,7 @@ export function ConnectorPage({
             id={id}
             headerNames={credential.data?.header_names ?? []}
             speaksAs={credential.data?.speaks_as}
+            providerCode={failedSignIn?.code ?? null}
           />
         }
         strip={{

@@ -2,6 +2,7 @@ import { clipboard, dialog, shell } from "electron";
 import { t } from "../shared/i18n.ts";
 import type { CheckResult } from "../shared/ipc.ts";
 import { completeStep } from "../shared/onboarding.ts";
+import { reportRoute, SUPPORT_HREF } from "../shared/problem-report.ts";
 import {
   activeProfile,
   findProfile,
@@ -206,12 +207,10 @@ export class ProfileFlow {
   async reportProblem(): Promise<void> {
     const { core } = this;
     const profile = activeProfile(core.store.data);
-    if (
-      isSignedIn(profile) &&
-      profile.feedbackPath &&
-      (await core.windows.requestFeedback(profile.id))
-    )
+    if (profile && reportRoute(profile, core.state.connection) === "chat") {
+      if (!(await core.windows.requestFeedback(profile.id))) core.open(SUPPORT_HREF);
       return;
+    }
     await core.report.open().catch((error) => core.record("report", error));
   }
 }

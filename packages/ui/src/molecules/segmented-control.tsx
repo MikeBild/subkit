@@ -48,7 +48,9 @@ export function SegmentedControl({
   useLayoutEffect(() => {
     const box = root.current;
     if (!box || box.scrollWidth <= box.clientWidth) return;
-    const selected = box.querySelector<HTMLElement>('[data-state="on"]');
+    const selected = Array.from(box.querySelectorAll<HTMLElement>("[data-segment]")).find(
+      (item) => item.dataset.segment === value,
+    );
     if (!selected) return;
     const outer = box.getBoundingClientRect();
     const inner = selected.getBoundingClientRect();
@@ -82,9 +84,10 @@ export function SegmentedControl({
         <ToggleGroupItem
           key={option.value}
           value={option.value}
+          data-segment={option.value}
           data-testid={option.testId}
           className={cn(
-            "rounded-sm border-0 bg-transparent px-3 shadow-none text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground disabled:cursor-not-allowed",
+            "rounded-sm border-0 bg-transparent px-3 shadow-none text-sm font-medium text-foreground/75 hover:bg-transparent hover:text-foreground disabled:cursor-not-allowed",
             wrap
               ? "h-auto min-h-8 w-full min-w-0 shrink py-1 text-center leading-4 whitespace-normal [overflow-wrap:anywhere] pointer-coarse:min-h-[38px]"
               : "h-8 shrink-0 whitespace-nowrap pointer-coarse:h-9",

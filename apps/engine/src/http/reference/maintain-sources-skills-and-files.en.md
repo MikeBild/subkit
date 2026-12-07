@@ -69,9 +69,9 @@ Knowledge goes out of date. A review date reminds your team to check that a sour
 2. Open **More actions** and choose **Plan a review**.
 3. Under **Review date**, pick the day and save. You read “Review date saved for ….”
 
-From that day on, the source appears on the **Overview** under **Needs you** with the label **Review due**. If several sources are due, one entry names their number, for example “3 knowledge sources are due for a review”. Select the entry to open the source or the list. On the source, **Next review** shows the date, with “due now” once it has passed.
+From that day on, the source appears in the **Inbox** with the label **Review due**. If several sources are due, one entry names their number, for example “3 knowledge sources are due for a review”. Select the entry to open the source or the list. On the source, **Next review** shows the date, with “due now” once it has passed.
 
-To remove the reminder, open the dialog again and leave the field empty. Setting the date needs `knowledge:write`. The entry under **Needs you** appears for everyone with `knowledge:read`.
+To remove the reminder, open the dialog again and leave the field empty. Setting the date needs `knowledge:write`. The entry in the **Inbox** appears for everyone with `knowledge:read`.
 
 ### Decide skill proposals
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 umask 077
 suite=$1
 output=$2
@@ -119,7 +120,7 @@ start() {
       mkfifo -m 600 "$input"
       exec 9<>"$input"
     else
-      local access=subkit s3_secret=subkit-object-local-only
+      local access=subkit s3_secret
       if [[ -n "${QA_MOVE_PG_ROOT:-}" ]]; then
         source qa/desktop/oidc-object-store/probe.sh
         source qa/desktop/oidc-object-store/rustfs.sh
@@ -145,6 +146,7 @@ services:
 YAML
         compose "$label" up -d --wait --wait-timeout 120 object-store
         compose "$label" run --rm --no-deps object-store-init
+        s3_secret=$(qa_compose_object_store_secret compose "$label")
       fi
       storage=(OBJECT_STORAGE_BACKEND=s3 "OBJECT_STORAGE_ENDPOINT=http://127.0.0.1:$s3_port"
         OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit OBJECT_STORAGE_PATH_STYLE=true
@@ -195,6 +197,7 @@ services:
 YAML
     compose "$label" up -d --wait --wait-timeout 180 postgres object-store
     compose "$label" run --rm --no-deps object-store-init
+    s3_secret=$(qa_compose_object_store_secret compose "$label")
     local operator_dir="$QA_RUNTIME/$label" bootstrap password master
     mkdir -p "$operator_dir"/{config,home,state}
     bootstrap=$(sed -n 's/^SUBKIT_BOOTSTRAP_KEY=//p' "$QA_RUNTIME/$label.env")
@@ -207,7 +210,7 @@ YAML
         DATABASE_URL="postgres://subkit:$password@127.0.0.1:$db_port/subkit" \
         MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock \
         OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-        OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+        OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
         "$QA_RUNTIME/engine_linux_x64"
     ) >"$QA_RUNTIME/$label.engine.log" 2>&1 &
     local pid=$!

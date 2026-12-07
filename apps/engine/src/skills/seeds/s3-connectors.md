@@ -1,7 +1,7 @@
 ---
 slug: s3-connectors
 scope: global
-title: S3 And MinIO Connectors
+title: S3 and MinIO connectors
 description: Driver specifics for the S3-compatible object store — put, get, list, head, delete, plus content_type / metadata / parse_as.
 activates_when: [{"kind":"connector_driver","driver":"s3"}]
 side_effects: write
@@ -12,7 +12,7 @@ audience: [driver:s3]
 version: 9
 ---
 
-# S3 And MinIO Connectors
+# S3 and MinIO connectors
 
 The `s3` driver talks to any S3-compatible object store: AWS S3, MinIO,
 Cloudflare R2, DigitalOcean Spaces. Same connector config, same step shape.

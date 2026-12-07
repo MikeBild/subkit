@@ -357,5 +357,78 @@
       }
     ],
     "qualification": "The platform package ships no license file; its package metadata declares MIT and the v1.1.1 upstream license is included. Legal distribution approval remains separate."
+  },
+  {
+    "name": "@fontsource-variable/inter",
+    "version": "5.3.0",
+    "license": "OFL-1.1",
+    "files": [
+      {
+        "path": "inter__OFL.txt",
+        "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345",
+        "source": "https://github.com/rsms/inter/blob/master/LICENSE.txt"
+      }
+    ],
+    "qualification": "Font files bundled with the Cockpit from packages/ui/src/styles/fonts."
+  },
+  {
+    "name": "@googleapis/chat",
+    "version": "44.7.0",
+    "qualification": "The package ships no license text. Apache-2.0 text from the upstream repository at the release tag chat-v44.7.0; the declared license is Apache-2.0. Legal distribution approval remains separate.",
+    "files": [
+      {
+        "path": "@googleapis__chat__LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "source": "https://github.com/googleapis/google-api-nodejs-client/blob/chat-v44.7.0/LICENSE"
+      }
+    ]
+  },
+  {
+    "name": "@googleapis/workspaceevents",
+    "version": "9.2.0",
+    "qualification": "The package ships no license text. Apache-2.0 text from the upstream repository at the release tag workspaceevents-v9.2.0; the declared license is Apache-2.0. Legal distribution approval remains separate.",
+    "files": [
+      {
+        "path": "@googleapis__workspaceevents__LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "source": "https://github.com/googleapis/google-api-nodejs-client/blob/workspaceevents-v9.2.0/LICENSE"
+      }
+    ]
+  },
+  {
+    "name": "@slack/socket-mode",
+    "version": "2.0.7",
+    "qualification": "License text from the upstream repository at the release tag @slack/socket-mode@2.0.7, identical to the LICENSE the package ships; the declared license is MIT. Legal distribution approval remains separate.",
+    "files": [
+      {
+        "path": "@slack__socket-mode__LICENSE.txt",
+        "sha256": "3f09a5ab0f8c178fd227a5d5386e53f6350c2a536f6d462e36e69830bb615b8e",
+        "source": "https://github.com/slackapi/node-slack-sdk/blob/@slack/socket-mode@2.0.7/packages/socket-mode/LICENSE"
+      }
+    ]
+  },
+  {
+    "name": "agent-base",
+    "version": "6.0.2",
+    "qualification": "The package ships no license text. Canonical MIT text from the SPDX License List with the holder named by the package.json author field (Nathan Rajlich); the declared license is MIT. Legal distribution approval remains separate.",
+    "files": [
+      {
+        "path": "agent-base-6.0.2__MIT.txt",
+        "sha256": "c3d55e4fbbc7aecbaa96db09ea27247813c7bbd683d9ed4686613db743338afa",
+        "source": "https://spdx.org/licenses/MIT.html"
+      }
+    ]
+  },
+  {
+    "name": "https-proxy-agent",
+    "version": "5.0.1",
+    "qualification": "The package ships no license text. Canonical MIT text from the SPDX License List with the holder named by the package.json author field (Nathan Rajlich); the declared license is MIT. Legal distribution approval remains separate.",
+    "files": [
+      {
+        "path": "https-proxy-agent-5.0.1__MIT.txt",
+        "sha256": "c3d55e4fbbc7aecbaa96db09ea27247813c7bbd683d9ed4686613db743338afa",
+        "source": "https://spdx.org/licenses/MIT.html"
+      }
+    ]
   }
 ]

@@ -181,7 +181,10 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
         soleOidc.length === 1
       ) {
         const state = await signLoginState({ redirect_to: ACCOUNT_CONTINUATION_DESTINATION });
-        const target = new URL("/v1/identity/login/start", c.req.url);
+        const target = new URL(
+          "/v1/identity/login/start",
+          getConfig().server.public_base_url || c.req.url,
+        );
         target.searchParams.set("provider", soleOidc[0]!.id);
         target.searchParams.set("login_state", state);
         return c.redirect(target.toString(), 302);

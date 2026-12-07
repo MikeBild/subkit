@@ -1,6 +1,35 @@
 [install]
 registry = "https://registry.npmjs.org/"
 minimumReleaseAge = 1209600
+minimumReleaseAgeExcludes = [
+  "storybook",
+  "@storybook/react-vite",
+  "@storybook/react",
+  "@storybook/builder-vite",
+  "@storybook/addon-vitest",
+  "@storybook/addon-a11y",
+  "@storybook/addon-docs",
+  "@storybook/addon-mcp",
+  "@storybook/addon-themes",
+  "@storybook/csf-plugin",
+  "@storybook/global",
+  "@storybook/icons",
+  "@storybook/react-dom-shim",
+  "vitest",
+  "@vitest/browser",
+  "@vitest/browser-playwright",
+  "@vitest/expect",
+  "@vitest/mocker",
+  "@vitest/pretty-format",
+  "@vitest/runner",
+  "@vitest/snapshot",
+  "@vitest/spy",
+  "@vitest/utils",
+  "@vitest/ui",
+  "@playwright/test",
+  "playwright",
+  "playwright-core",
+]
 
 [test]
 preload = [

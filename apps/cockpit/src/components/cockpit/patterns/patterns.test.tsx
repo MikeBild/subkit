@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Badge } from "@ui/atoms/badge";
+import { PAGE_GUTTER } from "@ui/lib/page-frame";
 import { uiDicts } from "@ui/lib/ui-context";
 import { SearchInput } from "@ui/molecules/search-input";
 import { revealScrollLeft, SegmentedControl } from "@ui/molecules/segmented-control";
@@ -20,34 +21,29 @@ import {
   KpiTile,
 } from "./kpi-tile";
 import { Page, READING_COLUMN } from "./page";
-import { PageHeader, TopPageHeader } from "./page-header";
 import { searchWithTab, tabFromSearch } from "./page-tabs";
 import { sheetWidthClass } from "./record-sheet";
-import { CollapsibleSection, Section } from "./section";
-import { TileSkeleton } from "./skeleton";
+import { CollapsibleSection, SECTION_HEADING, Section, SectionHeading } from "./section";
+import { KpiTileSkeleton } from "./skeleton";
 import { StatusBadge, statusTone } from "./status-badge";
 import { StatusStrip } from "./status-strip";
 import { SummaryLine, SummaryParts } from "./summary-line";
-import { render, renderInRouter } from "./test-utils";
+import { render } from "./test-utils";
 
 const count = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].length;
 
 describe("P1 Page", () => {
-  test("lists and records share one width and start at the page gutter, left-aligned", () => {
-    for (const [kind, width] of [
-      ["list", "max-w-[1280px]"],
-      ["settings", "max-w-[1440px]"],
-      ["detail", "max-w-[1280px]"],
-    ] as const) {
+  test("every page kind uses the full width with one shared gutter", () => {
+    for (const kind of ["list", "settings", "detail"] as const) {
       const html = render(
         <Page kind={kind} scroll="page" testId="p" header={<div>head</div>}>
           body
         </Page>,
       );
       expect(html).toContain(`data-page-kind="${kind}"`);
-      expect(count(html, new RegExp(width.replace(/[[\]]/g, "\\$&"), "g"))).toBe(2);
+      expect(html).not.toMatch(/max-w-\[/);
       expect(count(html, /mx-auto/g)).toBe(0);
-      expect(html).toContain("px-4 sm:px-8");
+      expect(html).toContain(PAGE_GUTTER);
       expect(html).toContain('data-sk-slot="scroll-region"');
     }
     expect(READING_COLUMN).not.toContain("mx-auto");
@@ -60,8 +56,10 @@ describe("P1 Page", () => {
       </Page>,
     );
     expect(html).toContain("w-full");
-    expect(count(html, /px-4 sm:px-8/g)).toBe(1);
-    expect(html).toMatch(/class="shrink-0 px-4 sm:px-8"><div class="w-full"><div>head<\/div>/);
+    expect(html.split(PAGE_GUTTER).length - 1).toBe(1);
+    expect(html).toContain(
+      `class="shrink-0 ${PAGE_GUTTER}"><div class="w-full min-w-0"><div>head</div>`,
+    );
     expect(html).not.toContain("mx-auto");
   });
 
@@ -74,77 +72,6 @@ describe("P1 Page", () => {
     expect(html).not.toContain('data-sk-slot="scroll-region"');
     expect(html).toContain('data-sk-slot="filters"');
     expect(html).toContain('data-testid="p"');
-  });
-});
-
-describe("P2 PageHeader", () => {
-  test("renders the one h1, its actions right, and no toggle it does not own", async () => {
-    const html = await renderInRouter(
-      <PageHeader
-        title="Workflows"
-        badge={<span data-x="badge" />}
-        purpose="Wozu"
-        action={
-          <button type="button" data-testid="x">
-            Ausführen
-          </button>
-        }
-        menu={<span data-x="menu" />}
-      />,
-    );
-    expect(count(html, /<h1/g)).toBe(1);
-    expect(html).toContain('data-slot="page-actions"');
-    expect(html).toContain('data-slot="page-purpose"');
-    expect(html).not.toContain("sidebar-trigger");
-    expect(html).not.toContain('data-testid="detail-back"');
-  });
-
-  test("a record's page carries the back link to its list, never its own name", async () => {
-    const html = await renderInRouter(
-      <PageHeader title="account-notify" back={{ to: "/workflows", label: "Workflows" }} />,
-    );
-    expect(html).toContain('data-testid="detail-back"');
-    expect(html).toContain('data-slot="page-back"');
-    expect(html).toMatch(/href="\/cockpit\/workflows"/);
-    expect(count(html, />account-notify</g)).toBe(1);
-  });
-
-  test("an eyebrow names the area above the h1 and is no heading itself", async () => {
-    const html = await renderInRouter(<PageHeader eyebrow="Wissen" title="Quellen" />);
-    expect(html).toContain('data-slot="page-eyebrow"');
-    expect(html.indexOf("Wissen")).toBeLessThan(html.indexOf("<h1"));
-    expect(count(html, /<h[1-6]/g)).toBe(1);
-  });
-});
-
-describe("P2 TopPageHeader", () => {
-  test("names the menu item only for screen readers and puts summary left, actions right", async () => {
-    const html = await renderInRouter(
-      <TopPageHeader
-        title="Workflows"
-        summary={<span data-x="summary">17 Workflows</span>}
-        help="Wozu"
-        action={
-          <button type="button" data-testid="x">
-            Erstellen
-          </button>
-        }
-      />,
-    );
-    expect(count(html, /<h1/g)).toBe(1);
-    expect(html).toContain('<h1 class="sr-only">Workflows</h1>');
-    expect(html.indexOf('data-slot="page-summary"')).toBeLessThan(
-      html.indexOf('data-slot="page-actions"'),
-    );
-    expect(html).toContain('data-testid="page-help"');
-    expect(html).not.toContain('data-slot="page-purpose"');
-    expect(html).not.toContain('data-slot="page-title-row"');
-  });
-
-  test("without summary or actions it renders only the hidden h1", async () => {
-    const html = await renderInRouter(<TopPageHeader title="Einstellungen" />);
-    expect(count(html, /<h[1-6]/g)).toBe(1);
-    expect(html).not.toContain('data-slot="page-header-grid"');
   });
 });
 
@@ -243,10 +170,19 @@ describe("P9 FactList", () => {
 });
 
 describe("P10 Section", () => {
-  test("the label is small and muted, never an h2 look", () => {
+  test("every section heading uses the one section role (Calm UI R2)", () => {
     const html = render(<Section label="Eingabe">x</Section>);
-    expect(html).toContain('class="text-xs font-medium text-muted-foreground"');
+    expect(html).toContain(`class="${SECTION_HEADING}"`);
     expect(render(<Section>x</Section>)).not.toContain("<h2");
+    const collapsible = render(
+      <CollapsibleSection label="Technische Angaben">x</CollapsibleSection>,
+    );
+    expect(collapsible).toContain(`<h2 class="${SECTION_HEADING}"`);
+  });
+
+  test("a heading merges its caller's layout classes and keeps the role", () => {
+    const html = render(<SectionHeading className="mb-3 flex-1">Verlauf</SectionHeading>);
+    expect(html).toContain(`class="${SECTION_HEADING} mb-3 flex-1"`);
   });
 
   test("a collapsed section names itself and its count", () => {
@@ -298,8 +234,15 @@ describe("P11 StatusBadge", () => {
 
   test("tones", () => {
     expect(statusTone("succeeded")).toBe("ok");
-    expect(statusTone("RUNNING")).toBe("warn");
-    expect(statusTone("needs_reauth")).toBe("error");
+    expect(statusTone("RUNNING")).toBe("info");
+    expect(statusTone("queued")).toBe("info");
+    expect(statusTone("pending")).toBe("info");
+    expect(statusTone("awaiting_input")).toBe("accent");
+    expect(statusTone("result_ready")).toBe("accent");
+    expect(statusTone("waiting_for_device")).toBe("warn");
+    expect(statusTone("aborted")).toBe("neutral");
+    expect(statusTone("cancelled")).toBe("neutral");
+    expect(statusTone("needs_reauth")).toBe("accent");
     expect(statusTone("denied")).toBe("error");
     expect(statusTone("draft")).toBe("neutral");
   });
@@ -557,7 +500,7 @@ describe("SearchInput", () => {
 describe("KPI tile placeholder", () => {
   test("the loading tile keeps the box, rows and responsive heights of the real tile", () => {
     const real = render(<KpiTile label="Runs" value="12" detail="+2 against last week" />);
-    const placeholder = render(<TileSkeleton />);
+    const placeholder = render(<KpiTileSkeleton />);
     const classes = (html: string) =>
       [...html.matchAll(/<(?:div|p)[^>]*class="([^"]*)"/g)].map((match) => match[1]);
     const [realBox, ...realRows] = classes(real);

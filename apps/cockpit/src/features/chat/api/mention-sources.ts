@@ -242,6 +242,7 @@ export function useMentionCandidates(
 export function useSeedMentionReferences(seeds: readonly ChatReferenceSeed[]): {
   references: ConversationReference[];
   isBlocked: boolean;
+  failed: boolean;
   retry: () => void;
 } {
   const uniqueSeeds = useMemo(
@@ -262,6 +263,9 @@ export function useSeedMentionReferences(seeds: readonly ChatReferenceSeed[]): {
     isBlocked:
       uniqueSeeds.length > 0 &&
       (query.isPending || query.isError || query.data?.length !== uniqueSeeds.length),
+    failed:
+      uniqueSeeds.length > 0 &&
+      (query.isError || (query.isSuccess && query.data.length !== uniqueSeeds.length)),
     retry: () => void query.refetch(),
   };
 }

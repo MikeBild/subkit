@@ -12,10 +12,7 @@ import {
 
 const isolated = journeys(import.meta.path);
 const runningStep = (step: string) => de("ops.sched.live.step", { step });
-const readingIssues = de("chat.activity.step.readsResource", {
-  resource: "Issues",
-  connector: "Tracker",
-});
+const readingIssues = de("status.phase.stepOpen", { step: 1, name: "Tracker" });
 
 const CONNECTOR = "77777777-7777-4777-8777-777777777777";
 const LIVE_RUN = "88888888-8888-4888-8888-888888888888";
@@ -61,15 +58,16 @@ isolated("Chat › the activity line follows the steps of a running turn", async
   const app = await mount("/chat?prompt=Open%20issues", { routes: chatRoutes(turn) });
   await app.click("chat-composer-submit");
   const line = () => app.find("chat-activity-line");
+  const label = () => app.find("chat-activity-label")?.textContent;
   expect(line()?.getAttribute("role")).toBe("status");
   expect(line()?.getAttribute("aria-live")).toBe("polite");
-  expect(line()?.textContent).toBe(de("chat.activity.model"));
-  expect(app.find("chat-activity-indicator")?.dataset.motion).toBe("full");
+  expect(label()).toBe(de("status.phase.context"));
+  expect(app.find("chat-activity-indicator")?.dataset.state).toBe("preparing");
 
   turn.push("conversation_started", { conversation: { id: CONVERSATION } });
   turn.push("tool_call_start", readIssues("call-1"));
   await app.settle();
-  expect(line()?.textContent).toBe(readingIssues);
+  expect(label()).toBe(readingIssues);
   expect(line()?.dataset.phase).toBe("tool");
 
   turn.push("tool_result", {
@@ -88,9 +86,14 @@ isolated("Chat › the activity line follows the steps of a running turn", async
     retry: { attempt: 1, of: 4 },
   });
   await app.settle();
-  expect(line()?.textContent).toBe(
-    de("chat.activity.retry", { step: readingIssues, attempt: 1, of: 4 }),
+  expect(label()).toBe(
+    de("status.phase.retry", {
+      phase: de("status.phase.stepOpen", { step: 2, name: "Tracker" }),
+      attempt: 1,
+      of: 4,
+    }),
   );
+  expect(app.find("chat-activity-indicator")?.dataset.state).toBe("service");
   expect(app.find("chat-activity-idle")).toBeNull();
 
   clock.advance(3 * 60_000);
@@ -105,7 +108,7 @@ isolated("Chat › the activity line follows the steps of a running turn", async
     output: { ok: true },
   });
   await app.settle();
-  expect(line()?.textContent).toBe(de("chat.activity.model"));
+  expect(label()).toBe(de("status.phase.thinking"));
 
   const toggle = app.find("chat-activity-history-toggle");
   const history = app.find("chat-activity-history");
@@ -124,7 +127,8 @@ isolated("Chat › the activity line follows the steps of a running turn", async
 
   turn.push("text_delta", { type: "text_delta", text: "Three open issues." });
   await app.settle();
-  expect(line()?.textContent).toBe(de("chat.activity.responding"));
+  expect(line()).toBeNull();
+  expect(app.find("chat-answer")).not.toBeNull();
 });
 
 isolated("Chat › reduced motion keeps the activity indicator still", async () => {
@@ -132,9 +136,12 @@ isolated("Chat › reduced motion keeps the activity indicator still", async () 
   const app = await mount("/chat?prompt=Hello", { routes: chatRoutes(turn), reducedMotion: true });
   await app.click("chat-composer-submit");
   const indicator = app.find("chat-activity-indicator");
-  expect(indicator?.dataset.motion).toBe("reduced");
-  expect(indicator?.querySelector(".animate-ping, .animate-spin")).toBeNull();
-  expect(indicator?.getAttribute("aria-hidden")).toBe("true");
+  expect(indicator?.querySelector(".animate-ping, .animate-spin, .animate-pulse")).toBeNull();
+  expect(indicator?.innerHTML).not.toMatch(/(?<!motion-safe:)animate-(spin|pulse|ping)/);
+  for (const marker of indicator?.querySelectorAll("[data-slot=status-rail-steps] > * > span") ??
+    [])
+    if (!marker.classList.contains("sr-only"))
+      expect(marker.getAttribute("aria-hidden")).toBe("true");
 });
 
 const liveRun = {

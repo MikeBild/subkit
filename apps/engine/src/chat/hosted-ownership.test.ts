@@ -17,9 +17,9 @@ import {
 import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.ts";
 import { FROZEN_NOW } from "../test-helpers/determinism/clock.ts";
 import { seedTenant } from "../test-helpers/seed.ts";
-import type { ChatAdapter } from "./adapter.ts";
 import { handleChatEvent } from "./dispatcher.ts";
 import { ensureDmAutoRegistration } from "./dm-autoregister.ts";
+import type { ChannelGateway as ChatAdapter } from "./gateway.ts";
 import {
   assertChatWorkspaceOwnershipAvailable,
   HostedChatOwnershipRequired,
@@ -129,22 +129,12 @@ test("historical installed hosted workspaces cannot dispatch or send before owne
   let calls = 0;
   const adapter: ChatAdapter = {
     platform: "google_chat",
-    async verify() {
-      return null;
-    },
-    async receive() {
-      return event();
-    },
     async send() {
       calls++;
       return { platform_message_id: "unexpected" };
     },
     async update() {
       calls++;
-    },
-    async sendApproval() {
-      calls++;
-      return { platform_message_id: "unexpected" };
     },
   };
   const result = await handleChatEvent({ db: ctx.db, adapter }, event());

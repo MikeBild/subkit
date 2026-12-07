@@ -3,6 +3,7 @@ import type { Db } from "../../../db/client.ts";
 import type { AnswerActor } from "../../answer-actor.ts";
 import type { CommitIntent } from "../../tools/ask-user/commit-intent.ts";
 import type { ToolContext, ToolResult } from "../../tools/index.ts";
+import type { TurnEvent } from "../../types.ts";
 import type { SyntheticToolResult } from "./synthetic.ts";
 
 export interface AutoPersistInput {
@@ -19,6 +20,7 @@ export interface AutoPersistInput {
     tool_call_id?: string | null;
   };
   surface?: "sk_headless" | "sk_interactive" | "mcp" | "web" | "chat";
+  emitEvent?: (event: TurnEvent) => void;
   db: Db;
 }
 

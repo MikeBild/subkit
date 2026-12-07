@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { MarkdownEditor } from "@ui/organisms/markdown-editor";
 import {
   CalendarClock,
   Hand,
@@ -24,7 +25,6 @@ import {
   Field,
   FieldLabel,
   FormDialog,
-  MarkdownEditor,
   WizardProgress,
 } from "@/components/cockpit/patterns";
 import { CreateConnectorDialog } from "@/features/connectors";
@@ -392,7 +392,8 @@ function useManualWorkflow(
             value={purpose}
             onChange={setPurpose}
             placeholder={t("create.workflow.purposePlaceholder")}
-            rows={4}
+            minHeight={112}
+            defaultMode="write"
             testId="create-workflow-purpose"
           />
         </Field>

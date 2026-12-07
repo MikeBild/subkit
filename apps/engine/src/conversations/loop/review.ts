@@ -12,11 +12,10 @@ import {
   type ReviewArtifact,
   reviewArtifact,
 } from "../core/loop.ts";
-import { inferReplyLocale } from "../handoff-summary.ts";
 import { checkSourceFaithful, keepResolvableCitations } from "../source-faithful.ts";
 import { getTool } from "../tools/index.ts";
 import { abstentionDecision } from "./abstention-gate.ts";
-import { askUserText } from "./shared.ts";
+import { askUserText, replyLocale } from "./shared.ts";
 import type { TurnEnv, TurnState } from "./types.ts";
 
 type FaithfulVerdict = Awaited<ReturnType<typeof checkSourceFaithful>>;
@@ -100,7 +99,7 @@ async function raiseAbstention(
     faithfulness: faithfulnessAbstains && faithfulVerdict ? faithfulVerdict : null,
     critic: criticVerdict,
     criticFailedChecks,
-    locale: p.locale ?? inferReplyLocale(env.ingestedUserMessage),
+    locale: await replyLocale(p, env.ingestedUserMessage),
   });
   try {
     const opening = await askUserText(p, {

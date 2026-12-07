@@ -66,6 +66,7 @@ export function liveStream() {
         { status: 200, headers: { "content-type": "text/event-stream" } },
       ),
     push: (event: string, data: unknown, id?: string) => write(frame(event, data, id)),
+    close: () => controller?.close(),
   };
 }
 

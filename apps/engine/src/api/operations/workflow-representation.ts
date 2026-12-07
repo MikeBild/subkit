@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { WORKFLOW_COLLECTION_STATES } from "@shared/collection-states.ts";
 import { WORKFLOW_OPERATING_STATUSES } from "@shared/workflow-operating-status.ts";
 import type { Executor } from "../../db/client.ts";
 import {
@@ -17,6 +18,7 @@ import {
 } from "../../workflows/recipe-origin.ts";
 import { TriggerSchema, type WorkflowDef } from "../../workflows/types.ts";
 import { CatalogSourceSchema } from "../catalog-metadata.ts";
+import { CountRecordSchema, NextCursorSchema, stateFacetSchema } from "../collection-facets.ts";
 import { type Rejection, reject } from "./index.ts";
 
 export const WorkflowSchema = z
@@ -122,6 +124,14 @@ export const WorkflowListResponse = z
     items: z.array(WorkflowListItemSchema),
     total: z.number().int().nonnegative(),
     categories: z.array(z.object({ category: z.string(), count: z.number().int().nonnegative() })),
+    next_cursor: NextCursorSchema,
+    facets: z
+      .object({
+        state: stateFacetSchema(WORKFLOW_COLLECTION_STATES),
+        category: CountRecordSchema,
+      })
+      .optional()
+      .describe("Present only with facets=true."),
   })
   .openapi("WorkflowListResponse");
 

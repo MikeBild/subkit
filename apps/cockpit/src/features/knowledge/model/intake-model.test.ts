@@ -220,7 +220,7 @@ describe("collected sessions and confirmation targets", () => {
         de,
         "Orders API",
       ),
-    ).toBe("Neuer Skill „Paging“ · betrieb · nur für Connector Orders API");
+    ).toBe("Neuer Skill „Paging“ · betrieb · nur für Konnektor Orders API");
     expect(newSkillLine(replacingSkill, de)).toBeNull();
     expect(changedSkillLine("replace", { title: "Alte Regel", version: 2 }, undefined, de)).toBe(
       "Ersetzt Alte Regel (v2)",

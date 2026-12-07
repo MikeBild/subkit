@@ -29,14 +29,37 @@ export function stepSentence(t: Translate, step: ActivityStep, names: ActivityNa
   return backgroundLabel(t, step.tool, true);
 }
 
-export function activitySentence(t: Translate, line: ActivityLine, names: ActivityNames): string {
+export function stepName(t: Translate, step: ActivityStep, names: ActivityNames): string {
+  const label = toolLabel(step.tool);
+  if (label.kind === "workflow") return names.workflowName(label.slug) ?? label.slug;
+  const connector = step.connectorId ? names.connectorName(step.connectorId) : null;
+  return connector ?? backgroundLabel(t, step.tool, true);
+}
+
+export function activitySentence(
+  t: Translate,
+  line: ActivityLine,
+  names: ActivityNames,
+  stepNumber = 1,
+): string {
   const head =
-    line.now.kind === "tool"
-      ? stepSentence(t, line.now.step, names)
-      : t(line.now.kind === "writing" ? "chat.activity.responding" : "chat.activity.model");
-  if (!line.retry) return head;
-  return t("chat.activity.retry", {
-    step: head,
+    line.now.kind === "preparing"
+      ? t("status.phase.context")
+      : line.now.kind === "tool"
+        ? t("status.phase.stepOpen", {
+            step: String(stepNumber),
+            name: stepName(t, line.now.step, names),
+          })
+        : line.now.kind === "writing"
+          ? t("status.phase.writing")
+          : line.now.kind === "review"
+            ? t("status.phase.review")
+            : line.fallback
+              ? t("status.phase.fallback")
+              : t("status.phase.thinking");
+  if (!line.retry || line.fallback) return head;
+  return t("status.phase.retry", {
+    phase: head,
     attempt: String(line.retry.attempt),
     of: String(line.retry.of),
   });

@@ -1,6 +1,8 @@
 import { z } from "@hono/zod-openapi";
+import { INTAKE_ITEM_STATES } from "@shared/collection-states.ts";
 import { INTAKE_FILE_BODY_MAX_CHARS } from "../../knowledge/index.ts";
 import { CategorySchema } from "../catalog-metadata.ts";
+import { CountRecordSchema, NextCursorSchema, stateFacetSchema } from "../collection-facets.ts";
 import {
   CapturedAtInputSchema,
   IntakeAttachmentSchema,
@@ -205,6 +207,15 @@ export const RejectProposalSchema = z
 export const ListItemsResponse = z.object({
   items: z.array(ItemSchema),
   total: z.number().int().nonnegative(),
+  next_cursor: NextCursorSchema,
+  facets: z
+    .object({
+      state: stateFacetSchema(INTAKE_ITEM_STATES),
+      category: CountRecordSchema,
+      source: CountRecordSchema.describe("Items per source host, e.g. `heise.de`."),
+    })
+    .optional()
+    .describe("Present only with facets=true."),
 });
 const MentionItemSchema = z.object({
   id: z.string().uuid(),

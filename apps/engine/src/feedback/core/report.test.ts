@@ -44,6 +44,33 @@ describe("feedbackBody", () => {
     );
   });
 
+  test("lists the support context a chat attaches before the report facts", () => {
+    expect(
+      feedbackBody({
+        report_id: "r-3",
+        kind: "bug",
+        message: "The weekly report stops",
+        redactions: 0,
+        diagnostics: null,
+        files: [],
+        context: { conversation_id: "c-1", error_code: "connector_timeout" },
+      }),
+    ).toBe(
+      [
+        "The weekly report stops",
+        "",
+        "## Context",
+        "- conversation_id: c-1",
+        "- error_code: connector_timeout",
+        "",
+        "## Report",
+        "- Kind: bug",
+        "- Report id: r-3",
+        "- Removed before storing: 0",
+      ].join("\n"),
+    );
+  });
+
   test("renders message, report facts, diagnostics and attachments", () => {
     const body = feedbackBody({
       report_id: "r-1",

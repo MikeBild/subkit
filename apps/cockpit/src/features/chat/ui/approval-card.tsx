@@ -33,6 +33,7 @@ import { ApprovalBinding } from "./policy";
 export function ChatApprovalCard({
   approval,
   busy,
+  locked = false,
   error,
   onDecision,
   testId,
@@ -40,6 +41,7 @@ export function ChatApprovalCard({
 }: {
   approval: ChatApproval;
   busy: boolean;
+  locked?: boolean;
   error: boolean;
   onDecision: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   testId: string;
@@ -121,8 +123,10 @@ export function ChatApprovalCard({
         rows={rows}
         quote={binding?.because ?? undefined}
         busy={busy}
-        approveDisabled={expired || (approval.oauth === "complete" && !approval.authorizationUrl)}
-        declineDisabled={expired}
+        approveDisabled={
+          locked || expired || (approval.oauth === "complete" && !approval.authorizationUrl)
+        }
+        declineDisabled={locked || expired}
         showPending={pending}
         onDecision={(allow) =>
           allow && paymentId
@@ -173,7 +177,7 @@ export function ChatApprovalCard({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={busy || expired}
+                disabled={busy || locked || expired}
                 onClick={() => onDecision(approval.id, false)}
                 data-testid={`${testId}-decline`}
               >
@@ -217,7 +221,7 @@ export function ChatApprovalCard({
           <ChangeReview
             changes={promptReviewChanges(changes)}
             review={changeReview}
-            disabled={busy || expired}
+            disabled={busy || locked || expired}
             testId={`${testId}-changes`}
           />
         ) : null}

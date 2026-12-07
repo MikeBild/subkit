@@ -3,6 +3,7 @@ import type { SubkitLlmMessage, SubkitLlmUsage } from "../llm/runtime/base-types
 import { assembleSuggestionPrompt, type RecentMessage } from "../llm/runtime/suggestion-prompt.ts";
 import { logger } from "../logging/index.ts";
 import { recordLlmTokens, recordSuggestNextOutcome } from "../observability/instrumentation.ts";
+import { inferReplyLocale, type ReplyLocale } from "./handoff-summary.ts";
 import { filterSuggestion } from "./suggest-next-filter.ts";
 import { type LoadedSkillHint, type ParsedOffer, parseOffer } from "./suggest-next-offer-parse.ts";
 
@@ -46,6 +47,7 @@ interface SuggestNextParams {
   recent_messages: ReadonlyArray<RecentMessage>;
   last_assistant_text: string;
   loaded_skills?: ReadonlyArray<LoadedSkillHint>;
+  locale?: ReplyLocale;
   client_suppress?: boolean;
   budget_guard?: SuggestNextBudgetGuard;
   model_invoker?: SuggestNextModelInvoker;
@@ -53,6 +55,15 @@ interface SuggestNextParams {
 }
 
 const MIN_HISTORY_FOR_MODEL_CALL = 2;
+
+export function suggestionLocale(
+  locale: ReplyLocale | undefined,
+  recent: ReadonlyArray<RecentMessage>,
+): ReplyLocale {
+  if (locale) return locale;
+  const lastUser = recent.findLast((message) => message.role === "user");
+  return inferReplyLocale(lastUser?.text);
+}
 
 function endsWithCtaQuestion(text: string): boolean {
   const trimmed = text.trimEnd();
@@ -80,11 +91,12 @@ export async function suggestNextMessage(params: SuggestNextParams): Promise<Sug
     return { suggestion: null, reason: "early-conversation", kind: null };
   }
 
+  const locale = suggestionLocale(params.locale, params.recent_messages);
   const offer = parseOffer({
     assistant_text: params.last_assistant_text,
     ...(params.loaded_skills ? { loaded_skills: params.loaded_skills } : {}),
   });
-  if (offer) {
+  if (offer && offerFitsLocale(offer, locale)) {
     return finalizeOfferResult(params, offer);
   }
 
@@ -131,6 +143,7 @@ export async function suggestNextMessage(params: SuggestNextParams): Promise<Sug
 
   const prompt = assembleSuggestionPrompt({
     recent_messages: params.recent_messages,
+    locale,
   });
 
   let modelResult: SuggestNextModelResult;
@@ -244,6 +257,10 @@ async function recordSuggestUsage(
       error: err instanceof Error ? err.message : String(err),
     });
   }
+}
+
+function offerFitsLocale(offer: ParsedOffer, locale: ReplyLocale): boolean {
+  return offer.kind === "slash" || locale === "en";
 }
 
 function finalizeOfferResult(params: SuggestNextParams, offer: ParsedOffer): SuggestNextResult {

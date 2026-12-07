@@ -1,86 +1,101 @@
 import { IconButton } from "@ui/molecules/icon-button";
-import { BookOpen, PanelRight } from "lucide-react";
+import { BookOpen, PanelLeftClose, PanelLeftOpen, PanelRight, SquarePen } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { absolute } from "@/app/links";
 import { ActionMenu, Button, StatusBadge, StatusStrip } from "@/components/cockpit/patterns";
 import { ModelErrorNotice } from "@/components/cockpit/patterns/model-error-notice";
 import { useI18n } from "@/lib/i18n-context";
 import type { ChatTurn } from "../hooks/turn";
-import { chatContextControlsTarget } from "../hooks/workspace";
 import type { ConversationVisibility } from "../model/visibility";
 import { ReadingColumn } from "./parts";
 import { VisibilityBadge } from "./visibility-badge";
+
+export const CHAT_LIST_ID = "chat-conversation-list";
+export const CHAT_DETAILS_ID = "chat-details";
 
 export function ConversationHead({
   headerText,
   badge,
   listOpen,
   onToggleList,
+  onNew,
   playbook,
-  contextToggle,
-  contextOpen,
-  setContextOpen,
+  detailsOpen,
+  onToggleDetails,
   hasConversation,
   menuItems,
   visibility = null,
+  summary = null,
 }: {
+  summary?: string | null;
   headerText: string;
   badge: { label: string; state: string } | null;
   listOpen: boolean;
   onToggleList: () => void;
+  onNew: () => void;
   playbook: boolean;
-  contextToggle: React.RefObject<HTMLButtonElement | null>;
-  contextOpen: boolean;
-  setContextOpen: (open: boolean) => void;
+  detailsOpen: boolean;
+  onToggleDetails: () => void;
   hasConversation: boolean;
   menuItems: Parameters<typeof ActionMenu>[0]["items"];
   visibility?: ConversationVisibility | null;
 }) {
   const { t } = useI18n();
   return (
-    <div className="py-3 md:pt-6 md:pb-0" data-testid="chat-conversation-head">
-      <div className="flex min-h-10 items-center gap-2">
+    <div className="flex min-w-0 flex-1 items-center gap-1.5" data-testid="chat-conversation-head">
+      <IconButton
+        label={t(listOpen ? "chat.list.close" : "chat.list.open")}
+        aria-expanded={listOpen}
+        onClick={onToggleList}
+        data-testid="conversation-list-trigger"
+      >
+        {listOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+      </IconButton>
+      {listOpen ? null : (
+        <IconButton label={t("chat.new")} onClick={onNew} data-testid="chat-bar-new">
+          <SquarePen />
+        </IconButton>
+      )}
+      <span className="ml-1 flex min-w-0 flex-1 flex-col">
         <span
-          className="min-w-0 flex-1 truncate text-sm font-semibold"
+          className="truncate text-sm font-semibold"
           data-testid="chat-title"
           title={headerText}
         >
           {headerText}
         </span>
-        {hasConversation && badge ? (
-          <span className="hidden sm:inline-flex">
-            <StatusBadge state={badge.state} label={badge.label} testId="chat-status" />
+        {summary ? (
+          <span
+            className="truncate text-xs text-muted-foreground"
+            title={summary}
+            data-testid="chat-summary"
+          >
+            {summary}
           </span>
         ) : null}
-        {hasConversation && visibility ? (
-          <span className="hidden sm:inline-flex">
-            <VisibilityBadge visibility={visibility} />
-          </span>
-        ) : null}
-        <Button
-          variant="ghost"
-          className="md:hidden"
-          aria-expanded={listOpen}
-          aria-controls="chat-conversation-list"
-          onClick={onToggleList}
-          data-testid="conversation-list-trigger"
-        >
-          {t("chat.conversations")}
-        </Button>
-        <IconButton
-          label={t(playbook ? "chat.playbook.title" : "chat.toggleContext")}
-          size="icon"
-          ref={contextToggle}
-          data-testid="chat-context-toggle"
-          aria-expanded={contextOpen}
-          aria-controls={chatContextControlsTarget(contextOpen, hasConversation)}
-          disabled={!hasConversation}
-          onClick={() => setContextOpen(!contextOpen)}
-        >
-          {playbook ? <BookOpen /> : <PanelRight />}
-        </IconButton>
-        {menuItems.length > 0 ? <ActionMenu items={menuItems} testId="chat-menu" /> : null}
-      </div>
+      </span>
+      {hasConversation && badge ? (
+        <span className="hidden sm:inline-flex">
+          <StatusBadge state={badge.state} label={badge.label} testId="chat-status" />
+        </span>
+      ) : null}
+      {hasConversation && visibility ? (
+        <span className="hidden sm:inline-flex">
+          <VisibilityBadge visibility={visibility} />
+        </span>
+      ) : null}
+      <IconButton
+        label={t(playbook ? "chat.playbook.title" : "chat.details.toggle")}
+        data-testid="chat-context-toggle"
+        aria-expanded={detailsOpen}
+        disabled={!hasConversation}
+        onClick={onToggleDetails}
+      >
+        {playbook ? <BookOpen /> : <PanelRight />}
+      </IconButton>
+      {menuItems.length > 0 ? (
+        <ActionMenu items={menuItems} alwaysMenu quiet testId="chat-menu" />
+      ) : null}
     </div>
   );
 }
@@ -127,7 +142,7 @@ export function TurnErrors({
   );
   return (
     <>
-      {(send.error || turnFailure) && (
+      {(send.error || turnFailure) && !(blocked && questionOpen) && (
         <ReadingColumn className="pb-3">
           {failureCause && !blocked ? (
             <ModelErrorNotice
@@ -139,7 +154,7 @@ export function TurnErrors({
             />
           ) : (
             <StatusStrip
-              tone="error"
+              tone={blocked ? "accent" : "error"}
               testId="chat-error"
               line={
                 blocked

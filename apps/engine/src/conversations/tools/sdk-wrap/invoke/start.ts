@@ -2,6 +2,7 @@ import { log } from "../../../../logging/index.ts";
 import { stampMcpTaskProgress } from "../../../../mcp/tasks/store.ts";
 import { appendMessage, insertToolCall } from "../../../persistence/index.ts";
 import { toolRetry } from "../../../retry-activity.ts";
+import { secretOnceEvent } from "../../../streaming.ts";
 import { computeLineDiff } from "../../../text-line-diff.ts";
 import type { ToolContext } from "../../index.ts";
 import { redactToolArgsForPersist } from "../redact-tool-args.ts";
@@ -42,6 +43,9 @@ function perCallContext(
         if (hunks.length === 0) return;
         events.push({ type: "diff", title, language, hunks });
       } catch {}
+    },
+    emitSecretOnce: ({ label, value }) => {
+      events.push(secretOnceEvent(toolCallId, label, value));
     },
   };
 }

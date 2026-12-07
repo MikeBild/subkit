@@ -1,16 +1,15 @@
+import type { CardElement } from "chat";
 import {
   absoluteLink,
   heldTaskRun,
   type PendingDecisionCard,
-  pendingDecisionBlocks,
-  type SlackBlock,
+  pendingDecisionCard,
   safeCockpitPath,
-  slackDecisionText,
   tenantLanguage,
 } from "../chat/index.ts";
+import { type SlackDecisionCopy, slackDecisionCopy } from "../chat/public/decision-copy.ts";
 import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/index.ts";
-import type { SlackDecisionCopy } from "../http/index.ts";
 import type { NotificationEvent } from "./matcher.ts";
 
 const CARD_EVENTS = new Set([
@@ -101,12 +100,12 @@ export async function slackDecisionBlocks(
   db: Db,
   event: NotificationEvent,
   publicBaseUrl: string = configuredBaseUrl(),
-): Promise<SlackBlock[] | null> {
+): Promise<CardElement | null> {
   if (!CARD_EVENTS.has(event.type)) return null;
-  const copy = await slackDecisionText(await tenantLanguage(db, event.tenant_id));
+  const copy = slackDecisionCopy(await tenantLanguage(db, event.tenant_id));
   const facts = await cardFacts(db, event, copy);
   if (!facts) return null;
-  return pendingDecisionBlocks({
+  return pendingDecisionCard({
     ...facts,
     copy,
     link: absoluteLink(publicBaseUrl, facts.cockpit_path),

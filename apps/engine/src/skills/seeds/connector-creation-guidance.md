@@ -1,7 +1,7 @@
 ---
 slug: connector-creation-guidance
 scope: global
-title: Connector Creation Guidance
+title: Connector creation guidance
 description: Authoring contract for creating a NEW connector in a conversation. Covers the discover-before-probe loop, the masked-form credential path, the inline auto-save on a green `probe_connector_draft`, the OAuth2 form-submit auto-persist, and the structured `next_best_actions` error envelope. Loaded on creation-intent keywords only — not on every mention of `api` or `http`. Driver-level detail still lives in the per-protocol skills (`http-connectors`, `graphql-connectors`, `postgres-connectors`, `s3-connectors`); the `mcp` driver — an external MCP server, which is a connector and not a separate entity — is covered here.
 activates_when: [{"kind":"intent_keyword","word":"create connector"},{"kind":"intent_keyword","word":"new connector"},{"kind":"intent_keyword","word":"add connector"},{"kind":"intent_keyword","word":"add integration"},{"kind":"intent_keyword","word":"new integration"},{"kind":"intent_keyword","word":"set up integration"},{"kind":"intent_keyword","word":"configure connector"},{"kind":"intent_keyword","word":"start connector"},{"kind":"intent_keyword","word":"start_connector_from_description"},{"kind":"intent_keyword","word":"start_connector_from_template"},{"kind":"intent_keyword","word":"wire up"},{"kind":"intent_keyword","word":"hook up"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 15
 ---
 
-# Connector Creation Guidance
+# Connector creation guidance
 
 You are authoring a connector with the operator. Subkit's domain has exactly
 two first-class entities: **connector** and **workflow**. Connectors are
@@ -35,7 +35,7 @@ save_workflow  ◄──  author_workflow  ◄──  test_connector  ◄──�
 |---|---|---|
 | 1. find_connector | `find_connector` (also implicit in `start_connector_from_description` when `base_url` is given) | none — short-circuits with `reused_existing` when a saved connector matches |
 | 2. create_connector_draft | `start_connector_from_description` / `start_connector_from_template` / `import_connector_from_spec` | `connector_inspected`, then `connector_validated` |
-| 3. authenticate_connector | • `auth_type=bearer/header/query/basic/aws_sigv4`: `ask_user_form(type=password,sensitive=true)` — credential lands on the draft only, persistence happens at probe time<br>• `auth_type=oauth2`: `ask_user_form` carries `commit_intent: save_connector` so the harness saves the draft on submit, then `authenticate_oauth` runs against the persisted row | `connector_authenticated` |
+| 3. authenticate_connector | • `auth_type=bearer/header/query/basic/aws_sigv4`: `ask_user_form(type=password,sensitive=true)` — credential lands on the draft only, persistence happens at probe time<br>• HTTP `auth_type=oauth2`: `ask_user_form` carries `commit_intent: save_connector` so the harness saves the draft on submit, then `authenticate_oauth` runs against the persisted row | `connector_authenticated` |
 | 4. test_connector | `probe_connector_draft` | `connector_probed` AND (on green probe) `connector_persisted` — the probe tool calls `saveConnectorAtomic` inline; no separate save call |
 | 5. author_workflow | `author_workflow` (one call generates + evaluates the complete draft — the grounded pipeline builder). `edit_workflow_patch` is THE editor for targeted findings (path fix, repaired expression, limit change) afterwards | `workflow_inspected` → `workflow_validated` → `workflow_previewed` |
 | 6. save_workflow | `dry_run_workflow` (holds writes; auto-commits on a clean preview with a passing judge verdict) | `workflow_previewed` AND (on green, judged preview) `workflow_persisted` |
@@ -126,7 +126,7 @@ For bearer / header / query / basic / aws_sigv4 (the common case):
 5. call_connector({ connector_id, method, path })      # iterate / paginate / sample
 ```
 
-For OAuth2 (one extra phase before the probe):
+For HTTP OAuth2 (one extra phase before the probe):
 
 ```
 3. ask_user_form({ commit_intent: "save_connector",
@@ -139,11 +139,12 @@ For OAuth2 (one extra phase before the probe):
 6. call_connector(…)
 ```
 
-**There is no separate `save_connector_draft` call on either happy path.** A
+**HTTP connectors need no separate `save_connector_draft` call on either happy path.** A
 green probe completes the persistence transaction inline (audit reason
 `auto_persist_on_green_probe`); for OAuth2 the form-submit completes it
 (audit reason `auto_persist_on_confirmation`). `save_connector_draft` is
-diagnostic re-issue only — covered in its own section below.
+also the required save step for MCP interactive OAuth, and otherwise a
+diagnostic re-issue — covered in its own section below.
 
 ## discover_connector_endpoints — read this before probing
 
@@ -432,9 +433,12 @@ saves the connector like any other draft. `POST /v1/connectors` and
 **Interactive OAuth (`auth_type: "oauth2"`, `config.mcp.auth.kind: "oauth2"`).**
 The server signs the person in through its own authorization server, so there
 is no credential before the browser sign-in. Do not ask for one and do not
-treat the 401 of a probe as a blocker: save the draft, and it is persisted in
-the state `needs_sign_in` (the save result carries `sign_in`). Then call
-`request_connector_reauth` for the one-time sign-in link.
+treat the 401 of a probe as a blocker: after inspection and validation, call
+`save_connector_draft` with the usual approval. This tool remains available
+in connector draft stages. The connector is persisted in
+the state `needs_sign_in` (the save result carries `sign_in`). Hand the person
+the `sign_in.start` link, or call `request_connector_reauth` for a one-time
+sign-in link. Never call `authenticate_oauth` for an MCP connector.
 
 - Dynamic client registration needs nothing from the person: the sign-in
   registers the client once (as a public PKCE client when the server allows

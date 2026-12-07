@@ -1,6 +1,8 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { STATUS_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { Check, ChevronRight, Minus, X } from "lucide-react";
@@ -12,7 +14,6 @@ import { useActorDirectory } from "@/app/actor-directory";
 import { actorDirectoryName } from "@/app/actor-directory-model";
 import { absolute, runHref, workflowHref } from "@/app/links";
 import { useSession } from "@/app/session";
-import { technicalFactsPlace } from "@/app/side-panel-model";
 import { useNameIndex } from "@/app/use-decisions";
 import {
   ActionButton,
@@ -21,19 +22,14 @@ import {
   type Fact,
   FactList,
   RecordSheet,
-  RowsSkeleton,
   Section,
-  SideDetails,
-  SideOverlayLayer,
-  SideSection,
-  SideStatus,
   StatusBadge,
+  StatusRail,
   StatusStrip,
   SummaryLine,
+  statusStateWord,
   statusTone,
   TechnicalDetails,
-  useSheetDocked,
-  useSideDetailsAvailable,
 } from "@/components/cockpit/patterns";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { MISSING } from "@/components/cockpit/table-columns";
@@ -60,6 +56,7 @@ import { LabelText } from "@/lib/machine-label";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { remedyFor } from "@/lib/remedy";
 import { statusLabel } from "@/lib/status-label";
+import type { BadgeTone } from "@/lib/status-tone";
 import {
   payloadEvidence,
   runDurationMs,
@@ -70,6 +67,7 @@ import {
   stoppingStep,
   truncatedSteps,
 } from "../model/run-outcome";
+import { runIsLive, runRail } from "../model/run-rail";
 import {
   formatRunDuration,
   isExecutionRecord,
@@ -96,6 +94,7 @@ import {
   uncertainStepKeys,
 } from "../model/uncertain-write";
 import { ExternalMcpTaskInput } from "./external-mcp-task-input";
+import { RunOutputView } from "./run-output-view";
 import { RunRecordsCard } from "./run-result-card";
 import { UncertainWrite } from "./uncertain-write";
 
@@ -179,12 +178,74 @@ export function RerunAction({ run, onStarted }: { run: Execution; onStarted(id: 
   );
 }
 
-function isLive(status: string): boolean {
-  return status === "running" || status === "queued";
+const isLive = runIsLive;
+
+const RUN_BODY = "flex min-w-0 flex-col gap-6";
+const STEP_CHAIN =
+  "relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[9px] before:w-px before:bg-border";
+const PANEL = "rounded-xl border bg-card p-6";
+const LOADING_STEPS = 3;
+
+function RunStepsSkeleton({ page }: { page: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className={RUN_BODY}
+      data-testid="run-detail-loading"
+      data-slot="run-steps-skeleton"
+    >
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      {page ? (
+        <div aria-hidden className={PANEL}>
+          <div className="flex flex-wrap gap-6">
+            {Array.from({ length: LOADING_STEPS }, (_, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <Skeleton className="size-8 rounded-full" />
+                <Skeleton className="h-4 w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div aria-hidden className={PANEL}>
+        <div className="mb-3 flex items-center gap-3">
+          <Skeleton className="size-8 rounded-lg" />
+          <Skeleton className="h-5 w-24" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      </div>
+      <div aria-hidden className="flex flex-col gap-3">
+        <Skeleton className="h-6 w-24" />
+        <ol className={STEP_CHAIN}>
+          {Array.from({ length: LOADING_STEPS }, (_, index) => (
+            <li key={index} className="relative flex w-full items-start gap-3 pb-3">
+              <Skeleton className="relative z-10 mt-0.5 size-5 shrink-0 rounded-full" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className={cn("h-5", index % 2 ? "w-1/3" : "w-1/2")} />
+                <Skeleton className="h-4 w-32" />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
 }
 
-function Layer({ page, children }: { page: boolean; children: ReactNode }) {
-  return page ? children : <SideOverlayLayer>{children}</SideOverlayLayer>;
+export function RunDetailSkeleton() {
+  return (
+    <div className={RUN_BODY} data-slot="run-detail-skeleton">
+      <StatusStrip tone="info" line="" loading />
+      <SummaryLine text="" loading />
+      <FactList items={[]} loading={1} />
+      <RunStepsSkeleton page />
+    </div>
+  );
 }
 
 export function RunDetail({ run, page = false }: { run: Execution; page?: boolean }) {
@@ -193,12 +254,6 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   const session = useSession();
   const directory = useActorDirectory(true);
   const [openStep, setOpenStep] = useState<number | null>(null);
-  const docked = useSheetDocked();
-  const side =
-    technicalFactsPlace({
-      sidePanel: useSideDetailsAvailable(),
-      presentation: page ? "page" : docked ? "docked" : "modal",
-    }) === "details";
   const detail = useQuery({
     queryKey: ["run", run.id],
     queryFn: () => apiCall("get", "/v1/executions/{id}", { path: { id: run.id } }),
@@ -354,28 +409,39 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   const caller = runCaller(current, directory, t);
   const stepNames = useNameIndex(session.permissions, true);
   const step = openStep === null ? null : (stepItems[openStep] ?? null);
+  const plannedSteps = (outcome as { planned_steps?: number | null } | null)?.planned_steps;
+  const rail = runRail({
+    status: current.status,
+    steps: stepItems,
+    planned: plannedSteps,
+    nameOf: (index) => {
+      const item = stepItems[index];
+      if (!item) return t("workflowFlow.stepNumber", { number: index + 1 });
+      const connector = stepConnectorId(item);
+      return (connector ? stepNames.connector.get(connector) : null) ?? t(kindOf(item));
+    },
+  });
+  const stateWord = held ? verdict.label : statusStateWord(t, rail.state);
+  const railLine = rail.current
+    ? rail.state === "failed"
+      ? t("status.phase.stepFailed", {
+          state: stateWord,
+          step: rail.current.number,
+          total: rail.current.total,
+          name: rail.current.name,
+        })
+      : `${stateWord} · ${t("status.phase.step", {
+          step: rail.current.number,
+          total: rail.current.total,
+          name: rail.current.name,
+        })}`
+    : stateWord;
+  const railTitle =
+    [current.started_at ? dateTime(current.started_at) : null, duration]
+      .filter(Boolean)
+      .join(" · ") || undefined;
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-testid="run-detail-body">
-      {side && !page ? (
-        <Layer page={page}>
-          <SideStatus
-            testId="side-run-status"
-            tone={
-              failed || held
-                ? held || verdict.tone !== "critical"
-                  ? "warn"
-                  : "error"
-                : isLive(current.status)
-                  ? "info"
-                  : "ok"
-            }
-            line={[verdict.label, sentence?.plain ?? null].filter(Boolean).join(" · ")}
-            more={[current.started_at ? dateTime(current.started_at) : null, duration]
-              .filter(Boolean)
-              .join(" · ")}
-          />
-        </Layer>
-      ) : null}
+    <div className={RUN_BODY} data-testid="run-detail-body">
       {(failed || held) && sentence ? (
         <ErrorNotice
           testId="run-detail-cause"
@@ -449,31 +515,35 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
         />
       ) : isLive(current.status) ? (
         <StatusStrip
-          tone="info"
+          tone={STATUS_TONE[rail.state]}
+          rail
           testId="run-detail-progress"
           line={
-            <>
-              <span className="font-medium">{verdict.label}</span>
-              {" · "}
-              {typeof (outcome as { planned_steps?: number | null } | null)?.planned_steps ===
-                "number" &&
-              Number((outcome as { planned_steps?: number }).planned_steps) >= stepItems.length
-                ? t("runs.strip.runningTotal", {
-                    step: Math.max(1, stepItems.length),
-                    total: Number((outcome as { planned_steps?: number }).planned_steps),
-                  })
-                : t("runs.strip.running", { step: String(Math.max(1, stepItems.length)) })}
-            </>
+            <StatusRail
+              state={rail.state}
+              steps={rail.steps}
+              label={railLine}
+              live={false}
+              {...(railTitle ? { title: railTitle } : {})}
+              testId="run-detail-rail"
+            />
           }
         />
       ) : (
         <StatusStrip
-          tone="ok"
+          tone={STATUS_TONE[rail.state]}
+          rail
           testId="run-detail-done"
           line={
-            <>
-              <span className="font-medium">{verdict.label}</span>
-              {" · "}
+            <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+              <StatusRail
+                state={rail.state}
+                steps={rail.steps}
+                label={stateWord}
+                live={false}
+                {...(railTitle ? { title: railTitle } : {})}
+                testId="run-detail-rail"
+              />
               <span data-testid="run-detail-outcome">
                 {sentence && outcome?.output_contract === "violated" ? (
                   <OutcomeText sentence={sentence} />
@@ -484,7 +554,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
                   })
                 )}
               </span>
-            </>
+            </span>
           }
         />
       )}
@@ -519,7 +589,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           testId="run-detail-error-state"
         />
       ) : steps.isPending ? (
-        <RowsSkeleton count={2} testId="run-detail-loading" />
+        <RunStepsSkeleton page={page} />
       ) : (
         <>
           {page ? (
@@ -541,12 +611,19 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           <RunResultDocument
             result={runResultMarkdown(detail.data)}
             empty={
-              page
+              page && !payload
                 ? t(isLive(current.status) ? "ops.run.resultPending" : "ops.run.resultNone")
                 : undefined
             }
             testId="run-detail-result"
           />
+          {payload ? (
+            <RunOutputView
+              value={payload.text}
+              label={payloadLabel}
+              testId="run-detail-output-view"
+            />
+          ) : null}
           <Section label={t("runs.detail.steps")} testId="run-detail-steps">
             <RunStepChain
               steps={stepItems}
@@ -658,64 +735,27 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
                     : []),
                 ])}
             />
-            {side ? (
-              <Layer page={page}>
-                <SideDetails>
-                  <SideSection title={t("sidePanel.details.technical")} testId="side-run-technical">
-                    <FactList items={facts} testId="run-detail-facts" />
-                    {errorEvidence && failing ? (
-                      <Copyable>
-                        <CodeBlock
-                          label={t("runs.detail.errorOfStep", { step: failing.step_key })}
-                          code={hideTechnicalIdentifiers(
-                            errorEvidence,
-                            t("tool.referenceHiddenInline"),
-                          )}
-                          testId="run-detail-error"
-                        />
-                      </Copyable>
-                    ) : null}
-                    {payload ? (
-                      <Copyable>
-                        <CodeBlock
-                          label={payloadLabel}
-                          code={hideTechnicalIdentifiers(
-                            payload.text,
-                            t("tool.referenceHiddenInline"),
-                          )}
-                          testId="run-detail-result"
-                        />
-                      </Copyable>
-                    ) : null}
-                  </SideSection>
-                </SideDetails>
-              </Layer>
-            ) : (
-              <TechnicalDetails testId="run-detail-technical">
-                <FactList items={facts} testId="run-detail-facts" />
-                {errorEvidence && failing ? (
-                  <Copyable>
-                    <CodeBlock
-                      label={t("runs.detail.errorOfStep", { step: failing.step_key })}
-                      code={hideTechnicalIdentifiers(
-                        errorEvidence,
-                        t("tool.referenceHiddenInline"),
-                      )}
-                      testId="run-detail-error"
-                    />
-                  </Copyable>
-                ) : null}
-                {payload ? (
-                  <Copyable>
-                    <CodeBlock
-                      label={payloadLabel}
-                      code={hideTechnicalIdentifiers(payload.text, t("tool.referenceHiddenInline"))}
-                      testId="run-detail-result"
-                    />
-                  </Copyable>
-                ) : null}
-              </TechnicalDetails>
-            )}
+            <TechnicalDetails testId="run-detail-technical">
+              <FactList items={facts} testId="run-detail-facts" />
+              {errorEvidence && failing ? (
+                <Copyable>
+                  <CodeBlock
+                    label={t("runs.detail.errorOfStep", { step: failing.step_key })}
+                    code={hideTechnicalIdentifiers(errorEvidence, t("tool.referenceHiddenInline"))}
+                    testId="run-detail-error"
+                  />
+                </Copyable>
+              ) : null}
+              {payload ? (
+                <Copyable>
+                  <CodeBlock
+                    label={payloadLabel}
+                    code={hideTechnicalIdentifiers(payload.text, t("tool.referenceHiddenInline"))}
+                    testId="run-detail-result"
+                  />
+                </Copyable>
+              ) : null}
+            </TechnicalDetails>
           </div>
         </>
       )}
@@ -723,8 +763,10 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   );
 }
 
-const STEP_MARK: Record<"ok" | "warn" | "error" | "neutral", string> = {
+const STEP_MARK: Record<BadgeTone, string> = {
   ok: "bg-success/10 text-success-ink",
+  info: "bg-accent/10 text-info-ink",
+  accent: "bg-accent text-accent-foreground",
   warn: "bg-warning/10 text-warning-ink",
   error: "bg-destructive/10 text-destructive-ink",
   neutral: "bg-muted text-muted-foreground",
@@ -768,10 +810,7 @@ function RunStepChain({
   if (steps.length === 0)
     return <p className="text-sm text-muted-foreground">{t("runs.detail.noSteps")}</p>;
   return (
-    <ol
-      className="relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[9px] before:w-px before:bg-border"
-      data-testid="run-detail-step-chain"
-    >
+    <ol className={STEP_CHAIN} data-testid="run-detail-step-chain">
       {steps.map((item, index) => {
         const held = stepWasHeld(item);
         const tone = held ? "warn" : statusTone(item.status);
@@ -929,6 +968,11 @@ function RunStepSheet({
       <Section label={t("connectorDetail.connection.speaksAs")} testId="run-step-identities">
         <RunStepIdentityFacts snapshots={snapshots} connectorNames={names.connector} />
       </Section>
+      <RunOutputView
+        value={step.output_preview ?? step.result_preview}
+        label={t("runs.step.output")}
+        testId="run-step-output-view"
+      />
       {evidence.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="run-step-nothing">
           {t("runs.step.nothingRecorded")}

@@ -1,4 +1,31 @@
 export {
+  type CardRef,
+  cardsOf,
+  currentCard,
+  type PreparedCardAct,
+  prepareCardAct,
+  releaseCardAct,
+  settleCardAct,
+} from "../cards/act.ts";
+export {
+  announceCardSettled,
+  type CardActInput,
+  type CardActRequest,
+  type CardActRun,
+  type CardActStart,
+  type CardSettledListener,
+  onCardSettled,
+  startCardAct,
+} from "../cards/act-flow.ts";
+export { CARD_ACTIONS, type CardAction } from "../cards/model.ts";
+export type { CardView } from "../cards/persistence/store.ts";
+export {
+  replyToSupportRequest,
+  SupportRefusedError,
+  sendSupportCard,
+} from "../cards/support.ts";
+export { SupportRelayError } from "../cards/support-relay.ts";
+export {
   reissueExpiredDraftCredentialSetup,
   validateDraftCredentialSetup,
 } from "../draft-credential-setup.ts";

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { connectors } from "../../../db/schema/index.ts";
 import {
   cockpitSession,
   connectorId,
@@ -43,5 +44,40 @@ describe("POST /v1/connectors/{id}/oauth/start records where the flow began", ()
     expect(res.status).toBe(200);
     const { state } = (await res.json()) as { state: string };
     expect(await originOf(state)).toBe("cli");
+  });
+});
+
+describe("POST /v1/connectors/{id}/oauth/start refuses a confidential client without a secret", () => {
+  test("no state is issued and the error names the missing secret", async () => {
+    const [row] = await server.db
+      .insert(connectors)
+      .values({
+        tenant_id: server.tenantId,
+        slug: "mock-oauth-no-secret",
+        display_name: "Mock OAuth without secret",
+        driver: "http",
+        environment: "dev",
+        auth_type: "oauth2",
+        base_url: "https://mock-oauth.test",
+        config: {
+          oauth: {
+            issuer_url: "https://accounts.example.test",
+            authorization_endpoint: "https://accounts.example.test/authorize",
+            token_endpoint: "https://accounts.example.test/token",
+            client_id: "public-id-only",
+            scope: "read",
+            use_pkce: false,
+          },
+        },
+      })
+      .returning();
+    if (!row) throw new Error("seed connector failed");
+    const res = await fetch(`${server.baseUrl}/v1/connectors/${row.id}/oauth/start`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${server.apiKey}` },
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code?: string; error?: { code?: string } };
+    expect(body.code ?? body.error?.code).toBe("oauth_client_secret_missing");
   });
 });

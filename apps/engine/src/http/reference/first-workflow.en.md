@@ -117,7 +117,7 @@ For those steps, select **Fix it in the chat**: SubKit changes exactly those ste
 ### Start the workflow
 
 1. On the workflow page, select **Start**.
-2. Fill in the form if the workflow asks for inputs. You only type JSON under **Enter as JSON**.
+2. Fill in the form if the workflow asks for inputs. To type all inputs at once, use **All inputs as text**.
 3. Select **Start** to confirm. The dialog says **Starts a run of the approved version.**
    Without an approval, the button reads **Start a trial run**.
 
@@ -163,7 +163,7 @@ Good to know:
 | --- | --- |
 | The run result is headed **Trial run result — not written** | The version has no approval yet. Follow "Approve what it may access". |
 | "Not started (…): no valid approval covers this run." | The approval is missing, expired or used up. Approve again or extend it. |
-| "… must be reconnected" | Open the connector under **Connectors** and select **Sign in again**. |
+| "… must be reconnected" | Open the connector under **Settings** › **Connectors** and select **Sign in again**. |
 | **You may not start this workflow.** | Ask your administrator for a role that may run workflows. |
 | A step failed | Open the run, read the error and describe it in the same chat. SubKit suggests a fix that you review again. |
 

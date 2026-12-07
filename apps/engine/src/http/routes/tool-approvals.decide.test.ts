@@ -15,6 +15,7 @@ import {
   setupToolApprovals,
   signIn,
 } from "../tests/tool-approvals-fixtures.ts";
+import { approvalCopy } from "./tool-approval-copy.ts";
 
 setupToolApprovals();
 
@@ -120,7 +121,7 @@ describe("POST /v1/tool-approvals/decide", () => {
   }
 
   for (const locale of ["de", "en"] as const) {
-    test(`expiry after opening keeps token submission neutral in ${locale}`, async () => {
+    test(`expiry after opening keeps token submission neutral and tells expired from unknown links in ${locale}`, async () => {
       const { approval_id, approval_url } = await seedApproval();
       const opened = await fetch(approval_url, {
         headers: { cookie: browserCookie, "accept-language": locale },
@@ -162,7 +163,13 @@ describe("POST /v1/tool-approvals/decide", () => {
       );
       expect(expiredGet.status).toBe(400);
       expect(unknownGet.status).toBe(400);
-      expect(await expiredGet.text()).toBe(await unknownGet.text());
+      const copy = approvalCopy(locale);
+      const expiredHtml = await expiredGet.text();
+      const unknownHtml = await unknownGet.text();
+      expect(expiredHtml).toContain(copy.deadTitle);
+      expect(expiredHtml).not.toContain(copy.unknownLinkTitle);
+      expect(unknownHtml).toContain(copy.unknownLinkTitle);
+      expect(unknownHtml).not.toContain(copy.deadTitle);
       const row = await approvalRow(approval_id);
       expect(row?.granted_at).toBeNull();
       expect(row?.declined_at).toBeNull();

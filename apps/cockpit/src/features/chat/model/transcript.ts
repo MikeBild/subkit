@@ -2,7 +2,7 @@ import type { ToolPart } from "@/components/ai-elements/tool";
 import { toolTier } from "@/lib/tool-presentation";
 import { asToolPart, toolNameOf, withToolResult } from "./tool-parts";
 
-type TranscriptGroup =
+export type TranscriptGroup =
   | { kind: "part"; part: unknown; index: number }
   | { kind: "tool"; tool: ToolPart; index: number }
   | { kind: "background"; tools: readonly ToolPart[]; index: number };

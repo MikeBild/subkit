@@ -49,15 +49,16 @@ export interface NotificationDialogState {
   checked: boolean;
   disabled: boolean;
   note: "hint" | "denied" | "handledByApp";
+  error?: TranslationKey | null;
 }
 
 export function notificationDialogState(input: NotificationDialogInput): NotificationDialogState {
-  const bell = input.installed || input.supported;
+  const bell = input.installed || input.supported || input.handledByApp;
+  if (input.handledByApp && input.subscribed !== true)
+    return { bell, checked: false, disabled: true, note: "handledByApp" };
   if (!input.supported) return { bell, checked: false, disabled: true, note: "hint" };
   if (input.permission === "denied")
     return { bell, checked: false, disabled: true, note: "denied" };
-  if (input.handledByApp && input.subscribed !== true)
-    return { bell, checked: false, disabled: true, note: "handledByApp" };
   if (input.subscribed === null) return { bell, checked: false, disabled: true, note: "hint" };
   return {
     bell,
@@ -192,11 +193,13 @@ export function useDeviceNotifications(active: boolean) {
     refreshPushSubscription,
   } = useInstallation();
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<TranslationKey | null>(null);
   const [permission, setPermission] = useState(notificationPermission);
   useEffect(() => {
     if (!active) return;
     setPermission(notificationPermission());
-    void refreshPushSubscription().catch(() => reportFailure(t("common.actionFailed")));
+    setError(null);
+    void refreshPushSubscription().catch(() => setError("installation.notificationsLoadFailed"));
   }, [active, refreshPushSubscription, t]);
   const state = notificationDialogState({
     installed: available,
@@ -207,18 +210,36 @@ export function useDeviceNotifications(active: boolean) {
     handledByApp,
   });
   const toggle = async (checked: boolean) => {
+    if (state.disabled) return;
     setPending(true);
+    setError(null);
     try {
-      if (checked) await enablePush();
-      else await disablePush();
-    } catch {
-      reportFailure(t("common.actionFailed"));
+      if (checked) {
+        if (!(await enablePush())) setError("installation.notificationsPermissionFailed");
+      } else await disablePush();
+    } catch (error) {
+      setError(notificationFailureKey(error));
     } finally {
       setPermission(notificationPermission());
       setPending(false);
     }
   };
-  return { state, toggle };
+  return { state: { ...state, error }, toggle };
+}
+
+export function notificationFailureKey(error: unknown): TranslationKey {
+  if (error instanceof Error) {
+    if (error.name === "NotAllowedError") return "installation.notificationsPermissionFailed";
+    if (error.message.includes("worker_unavailable"))
+      return "installation.notificationsWorkerFailed";
+    if (
+      error.message.startsWith("push_service_unavailable") ||
+      error.name === "AbortError" ||
+      error.name === "NotSupportedError"
+    )
+      return "installation.notificationsServiceFailed";
+  }
+  return "installation.notificationsSaveFailed";
 }
 
 export function DeviceNotificationSwitch({
@@ -244,14 +265,21 @@ export function DeviceNotificationSwitch({
             </p>
           )}
         </div>
-        <Switch
-          checked={state.checked}
-          disabled={state.disabled}
-          onCheckedChange={onToggle}
-          aria-label={label}
-          data-testid="device-notifications-switch"
-        />
+        {state.note !== "handledByApp" && (
+          <Switch
+            checked={state.checked}
+            disabled={state.disabled}
+            onCheckedChange={onToggle}
+            aria-label={label}
+            data-testid="device-notifications-switch"
+          />
+        )}
       </div>
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(state.error)}
+        </p>
+      )}
       {state.note === "denied" ? (
         <p className="flex gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
           <Bell className="size-4 shrink-0" />
@@ -305,10 +333,10 @@ export function NotificationBellIcon({ fresh }: { fresh: AttentionFresh | null }
 export function InstallationNotificationControl() {
   const { t } = useI18n();
   const session = useSession();
-  const { available, capabilities } = useInstallation();
+  const { available, capabilities, handledByApp } = useInstallation();
   const fresh = useAttentionFresh(session);
   const [open, setOpen] = useState(false);
-  if (!available && !capabilities.push) return null;
+  if (!available && !capabilities.push && !handledByApp) return null;
   return (
     <>
       <IconButton

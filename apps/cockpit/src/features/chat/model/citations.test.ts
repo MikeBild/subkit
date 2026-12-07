@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { answerSources } from "./citations";
+import { answerSources, sourceDisplay } from "./citations";
 
 describe("answerSources", () => {
   test("a message without citations has no sources", () => {
@@ -21,7 +21,7 @@ describe("answerSources", () => {
     ]);
   });
 
-  test("a source that was read in full and a loaded skill link to their pages", () => {
+  test("a source that was read in full links to its page; a loaded skill is not a source", () => {
     const { shown } = answerSources({
       citations: [
         { source_type: "knowledge_chunk", id: "c1", source_name: "Runbook" },
@@ -31,7 +31,6 @@ describe("answerSources", () => {
     });
     expect(shown).toEqual([
       { key: "knowledge:runbook", kind: "knowledge", label: "Runbook", path: "/knowledge/ks%201" },
-      { key: "skill:refunds", kind: "skill", label: "Refunds", path: "/skills/sk-1" },
     ]);
   });
 
@@ -67,5 +66,28 @@ describe("answerSources", () => {
     const { shown, more } = answerSources({ citations });
     expect(shown).toHaveLength(5);
     expect(more).toBe(3);
+  });
+});
+
+describe("sourceDisplay", () => {
+  test("a web address shows only its host name and links to the address", () => {
+    expect(
+      sourceDisplay({
+        key: "docs:x",
+        kind: "docs",
+        label: "https://www.api-dashboard.example.com/docs/rest?x=1",
+        path: null,
+      }),
+    ).toEqual({
+      text: "api-dashboard.example.com",
+      href: "https://www.api-dashboard.example.com/docs/rest?x=1",
+      external: true,
+    });
+  });
+
+  test("a titled source keeps its title and its own page", () => {
+    expect(
+      sourceDisplay({ key: "k", kind: "knowledge", label: "Runbook", path: "/knowledge/ks" }),
+    ).toEqual({ text: "Runbook", href: "/knowledge/ks", external: false });
   });
 });

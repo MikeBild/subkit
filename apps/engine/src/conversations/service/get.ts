@@ -13,7 +13,11 @@ import { stripFileSentinelsForDisplay } from "../../files/sentinel.ts";
 import { loadDraft } from "../draft.ts";
 import { type ToolCallPolicyView, toolCallPolicyView } from "../instruction-cover/view.ts";
 import { readPlaybook } from "../playbook.ts";
-import { resolvedChoiceAnswer, resolvedTextAnswer } from "../prose-question-answer.ts";
+import {
+  resolvedChoiceAnswer,
+  resolvedMultiAnswer,
+  resolvedTextAnswer,
+} from "../prose-question-answer.ts";
 import { buildResumeSummary, shouldShowResumeSummary } from "../resume.ts";
 import { interpretConfirmDecision } from "../tools/ask-user/interpret-confirm.ts";
 import type {
@@ -47,6 +51,15 @@ function approvedCallOutcome(
 
 function historySafeToolPayload(tool: string, value: unknown): unknown {
   return tool === "inspect_playbook" || tool === "update_playbook" ? { redacted: true } : value;
+}
+
+const CHOICE_TOOLS = new Set(["ask_user_choice", "ask_user_multi"]);
+const ANSWERED_QUESTION_TOOLS = new Set(["ask_user_text", "ask_user_choice", "ask_user_multi"]);
+
+function answerTranscriptText(
+  answer: Parameters<typeof resolvedChoiceAnswer>[0] & { tool_name: string },
+): string | null {
+  return resolvedTextAnswer(answer) ?? resolvedChoiceAnswer(answer) ?? resolvedMultiAnswer(answer);
 }
 
 function policyField(confirmation_data: unknown): { policy?: ToolCallPolicyView } {
@@ -106,6 +119,7 @@ export async function getConversation(
             inArray(conversationElicitations.tool_name, [
               "ask_user_confirm",
               "ask_user_choice",
+              "ask_user_multi",
               "ask_user_form",
             ]),
           ),
@@ -113,11 +127,14 @@ export async function getConversation(
       ),
     );
   const textAnswers = answeredElicitations.filter(
-    (answer) => answer.tool_name === "ask_user_text" || answer.tool_name === "ask_user_choice",
+    (answer) =>
+      answer.tool_name === "ask_user_text" ||
+      answer.tool_name === "ask_user_choice" ||
+      (answer.tool_name === "ask_user_multi" && answer.status === "resolved"),
   );
   const closedChoices = new Map(
     answeredElicitations.flatMap((answer) =>
-      answer.tool_name === "ask_user_choice" && answer.tool_call_id && answer.status !== "resolved"
+      CHOICE_TOOLS.has(answer.tool_name) && answer.tool_call_id && answer.status !== "resolved"
         ? [[answer.tool_call_id, answer] as const]
         : [],
     ),
@@ -165,7 +182,7 @@ export async function getConversation(
   const transcriptMessages = [
     ...msgs,
     ...textAnswers.flatMap((answer) => {
-      const text = resolvedTextAnswer(answer) ?? resolvedChoiceAnswer(answer);
+      const text = answerTranscriptText(answer);
       return text === null
         ? []
         : [
@@ -182,7 +199,8 @@ export async function getConversation(
   ].sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
   const answeredTextCalls = new Map(
     textAnswers.flatMap((answer) =>
-      answer.tool_call_id && (resolvedTextAnswer(answer) ?? resolvedChoiceAnswer(answer)) !== null
+      answer.tool_call_id &&
+      (answer.tool_name === "ask_user_multi" || answerTranscriptText(answer) !== null)
         ? [[answer.tool_call_id, answer.id] as const]
         : [],
     ),
@@ -268,8 +286,7 @@ export async function getConversation(
                 ((c.outcome === "pending" || c.outcome === null) &&
                   closedForms.get(c.id)?.status !== "resolved"))
             ? { status: closedForms.get(c.id)?.status, elicitation_id: closedForms.get(c.id)?.id }
-            : (c.tool === "ask_user_text" || c.tool === "ask_user_choice") &&
-                answeredTextCalls.has(c.id)
+            : ANSWERED_QUESTION_TOOLS.has(c.tool) && answeredTextCalls.has(c.id)
               ? { status: "resolved", elicitation_id: answeredTextCalls.get(c.id) }
               : closedChoices.has(c.id)
                 ? {
@@ -302,8 +319,7 @@ export async function getConversation(
             ? closedForms.get(c.id)?.status === "resolved"
               ? "ok"
               : "denied"
-            : (c.tool === "ask_user_text" || c.tool === "ask_user_choice") &&
-                answeredTextCalls.has(c.id)
+            : ANSWERED_QUESTION_TOOLS.has(c.tool) && answeredTextCalls.has(c.id)
               ? "ok"
               : closedChoices.has(c.id)
                 ? "denied"

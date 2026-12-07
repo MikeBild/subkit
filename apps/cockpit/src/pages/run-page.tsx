@@ -12,6 +12,7 @@ import {
   isStoppableRun,
   RerunAction,
   RunDetail,
+  RunDetailSkeleton,
   runCauseLinks,
   runName,
   StopRunAction,
@@ -48,7 +49,18 @@ export function RunPage() {
         />
       </DetailPage>
     );
-  if (!run) return <DetailPageLoading testId="run-page-loading" back={back} purpose />;
+  if (!run)
+    return (
+      <DetailPageLoading
+        testId="run-page-loading"
+        back={back}
+        title={t("ops.run.page")}
+        strip={false}
+        badge={false}
+      >
+        <RunDetailSkeleton />
+      </DetailPageLoading>
+    );
 
   const canRerun =
     session.permissions.includes("workflow:run") &&

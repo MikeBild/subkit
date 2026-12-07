@@ -1,14 +1,14 @@
-import { BubbleSkeleton, FadeIn } from "@ui/atoms/skeleton";
-import { useLoadingPhase } from "@ui/lib/loading-phase";
+import { FadeIn, Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { ChatBubble } from "@ui/molecules/chat-bubble";
+import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import { Fragment, useEffect, useMemo } from "react";
 import type { ConversationDetail } from "@/api/client";
 import { chatMessageAnchor } from "@/app/links";
 import { useSession } from "@/app/session";
-import { CHAT_COLUMN } from "@/app/shell-header";
 import { MessageResponse } from "@/components/ai-elements/message";
 import {
-  CodeBlock,
+  Button,
   DataState,
   MessageScroller,
   MessageScrollerButton,
@@ -24,13 +24,22 @@ import type { ChatLookups } from "../hooks/lookups";
 import type { ChatQuestions } from "../hooks/questions";
 import type { ChatTurn } from "../hooks/turn";
 import { answerPhase, bubbleContinues, bubbleSide, previousSides } from "../model/bubble-model";
-import { actionLabel, NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
-import { elapsedMs } from "../model/live-calls";
+import { NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
+import { runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
+import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
+import { declinedTail, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
+import { isRunContinuation } from "../model/task-run";
+import { toolNameOf } from "../model/tool-parts";
+import { groupMessageParts } from "../model/transcript";
+import { ChatActivityLine } from "./activity-line";
 import { ChatMessage } from "./message";
+import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { MessageTasks } from "./message-tasks";
 import { FollowSubmittedTurn } from "./parts";
+import { CHAT_INDENT, CHAT_TURN_GAP } from "./rhythm";
+import { SecretOnceCard } from "./secret-once-card";
 
 export function ChatTranscript({
   turn,
@@ -40,6 +49,7 @@ export function ChatTranscript({
   messages,
   conversationFailed,
   conversationMissing,
+  conversationLoading,
   onRetryLoad,
   startEmpty,
   showOptimistic,
@@ -57,6 +67,7 @@ export function ChatTranscript({
   messages: ConversationDetail["messages"];
   conversationFailed: boolean;
   conversationMissing: boolean;
+  conversationLoading: boolean;
   onRetryLoad: () => void;
   startEmpty: boolean;
   showOptimistic: boolean;
@@ -87,8 +98,8 @@ export function ChatTranscript({
     sendPending,
     optimistic,
     liveCalls,
-    liveTick,
     streamedDiffs,
+    secrets,
     streamedText,
     submitTurn,
     submitForm,
@@ -106,12 +117,82 @@ export function ChatTranscript({
     latestPreviewCallId,
     savedPreviews,
   } = lookups;
+  const pendingToolCallIds = new Set(
+    [pendingDecision, pendingChoice, pendingForm, pendingText]
+      .map((question) => question?.toolCallId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const pendingApprovalId =
+    pendingDecision?.toolCallId ??
+    pendingChoice?.toolCallId ??
+    pendingForm?.toolCallId ??
+    pendingText?.toolCallId ??
+    null;
+  const grouped = messages.map((message) => ({
+    id: message.id,
+    role: message.role,
+    groups: groupMessageParts(message.parts, pendingApprovalId),
+  }));
+  const runApprovals = runApprovalAnchors(
+    grouped.flatMap((message) =>
+      message.groups.flatMap((group) =>
+        group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
+      ),
+    ),
+  );
+  const runApprovalCalls = new Set(runApprovals.keys());
+  const folded = foldTranscript(grouped, (tool) =>
+    toolRole(tool, {
+      pendingToolCallIds,
+      liveReviews: liveReviewCalls,
+      origin: window.location.origin,
+      runApprovals: runApprovalCalls,
+    }),
+  );
+  const lastUser = messages.reduce(
+    (found, message, index) => (message.role === "user" ? index : found),
+    -1,
+  );
+  const layout = folded.map((items, index) =>
+    busy && index > lastUser ? items.filter((item) => item.kind !== "steps") : items,
+  );
+  const hiddenFillers = hiddenHandoffFillers(
+    messages.map((message) => ({
+      id: message.id,
+      role: message.role,
+      text: message.parts.map(textFromPart).filter(Boolean).join("\n").trim() || null,
+    })),
+  );
+  const shows = messages.map(
+    (message, index) =>
+      isRunContinuation(message) ||
+      (layout[index] ?? []).some(
+        (item) =>
+          item.kind !== "group" ||
+          item.group.kind !== "part" ||
+          Boolean(textFromPart(item.group.part)?.trim()),
+      ) ||
+      (tasksByMessage.get(message.id) ?? []).length > 0,
+  );
+  const declined =
+    busy || pendingToolCallIds.size > 0 || sendPending || showOptimistic
+      ? null
+      : declinedTail(grouped);
   const spoken = messages.map((message) => ({
     role: message.role,
-    spoke: message.parts.some((part) => Boolean(textFromPart(part)?.trim())),
+    spoke:
+      !hiddenFillers.has(message.id) &&
+      message.parts.some((part) => Boolean(textFromPart(part)?.trim())),
   }));
   const above = previousSides(spoken);
-  const answer = answerPhase({ sendPending, streamedText, liveCalls: liveCalls.length });
+  const lastAnswer = spoken.reduce(
+    (found, entry, index) => (entry.role === "assistant" && entry.spoke ? index : found),
+    -1,
+  );
+  const answer = answerPhase({
+    streamedText,
+    openCalls: liveCalls.filter((call) => !call.done).length,
+  });
   const lastRole = messages.at(-1)?.role;
   const streamContinues =
     !showOptimistic &&
@@ -126,13 +207,21 @@ export function ChatTranscript({
           className="px-4 py-6 sm:px-8"
           style={{ scrollbarGutter: "stable" }}
         >
-          <MessageScrollerContent className={CHAT_COLUMN}>
+          <MessageScrollerContent className={cn(CHAT_COLUMN, CHAT_TURN_GAP)}>
             {conversationFailed ? (
               <DataState
                 state="error"
                 line={t(conversationMissing ? "chat.notFound" : "chat.loadFailed")}
                 onRetry={conversationMissing ? undefined : onRetryLoad}
                 testId="chat-load-failed"
+              />
+            ) : conversationLoading && !sendPending && !showOptimistic ? (
+              <DataState
+                state="loading"
+                line={t("platform.inProgress")}
+                skeleton={<ChatTranscriptSkeleton />}
+                className={cn("flex flex-col", CHAT_TURN_GAP)}
+                testId="chat-loading"
               />
             ) : messages.length === 0 && !sendPending && !showOptimistic ? (
               <div className="flex flex-1 py-6" data-testid="chat-empty">
@@ -143,106 +232,111 @@ export function ChatTranscript({
             ) : (
               messages.map((message, index) => (
                 <Fragment key={message.id}>
-                  <MessageScrollerItem id={chatMessageAnchor(message.id)}>
-                    <ChatMessage
-                      conversationId={activeId ?? undefined}
-                      message={message}
-                      messageIndex={index}
-                      continued={bubbleContinues(above[index] ?? null, bubbleSide(message.role))}
-                      pendingApprovalId={
-                        pendingDecision?.toolCallId ??
-                        pendingChoice?.toolCallId ??
-                        pendingForm?.toolCallId ??
-                        pendingText?.toolCallId ??
-                        null
-                      }
-                      approval={pendingDecision}
-                      choice={pendingChoice}
-                      form={pendingForm}
-                      text={pendingText}
-                      onForm={submitForm}
-                      onChoice={submitChoice}
-                      answersQuestion={answerMessageIds.has(message.id)}
-                      approvalBusy={busy}
-                      approvalError={decisionErrorFor(
-                        pendingDecision?.id ??
-                          pendingChoice?.id ??
-                          pendingForm?.id ??
-                          pendingText?.id,
-                      )}
-                      onApproval={submitApproval}
-                      nameFor={nameFor}
-                      workflowNameFor={workflowNameFor}
-                      attachmentFor={attachmentFor}
-                      onOpenFile={openStoredFile}
-                      liveReviews={liveReviewCalls}
-                      onAutomationAdjust={(workflowId) =>
-                        void submitTurn(t("authority.adjustPrompt"), [
-                          {
-                            type: "workflow",
-                            id: workflowId,
-                            label: t("chat.singleRun.thisWorkflow"),
-                          },
-                        ])
-                      }
-                      onAutomationSingleRun={(workflowId) =>
-                        void submitTurn(t("chat.activation.singlePrompt"), [
-                          {
-                            type: "workflow",
-                            id: workflowId,
-                            label: t("chat.singleRun.thisWorkflow"),
-                          },
-                        ])
-                      }
-                      latestPreviewCallId={latestPreviewCallId}
-                      savedPreviews={savedPreviews}
-                      onInstruction={(instruction) =>
-                        void submitTurn(instruction.message, instruction.references)
-                      }
-                      onReauth={(action) =>
-                        void submitTurn(t("chat.reauth.prompt"), [
-                          {
-                            type: "connector",
-                            id: action.connectorId,
-                            label: action.label || t("chat.reauth.title"),
-                          },
-                        ])
-                      }
-                      onDecision={(toolCallId, approved) =>
-                        decide.mutate({
-                          toolCallId,
-                          approved,
-                          conversationId: activeId ?? "",
-                          operation: beginOperation(),
-                        })
-                      }
-                    />
-                    <MessageTasks
-                      {...(!busy &&
-                      !pendingDecision &&
-                      !pendingForm &&
-                      !pendingChoice &&
-                      !pendingText &&
-                      permissions.includes("skill:write") &&
-                      message.role === "assistant" &&
-                      spoken[index]?.spoke
-                        ? {
-                            onCreateSkill: () => {
-                              const selected = message.parts
-                                .map(textFromPart)
-                                .filter(Boolean)
-                                .join("\n\n");
-                              void submitTurn(
-                                `${t("kn.skills.fromAnswerPrompt")}\n\n${selected}`,
-                                [],
-                              );
+                  {!shows[index] ? null : (
+                    <MessageScrollerItem
+                      id={chatMessageAnchor(message.id)}
+                      className="group/turn relative"
+                    >
+                      <ChatMessage
+                        conversationId={activeId ?? undefined}
+                        message={message}
+                        messageIndex={index}
+                        items={layout[index]}
+                        continued={bubbleContinues(above[index] ?? null, bubbleSide(message.role))}
+                        pendingApprovalId={pendingApprovalId}
+                        approval={pendingDecision}
+                        choice={pendingChoice}
+                        form={pendingForm}
+                        text={pendingText}
+                        onForm={submitForm}
+                        onChoice={submitChoice}
+                        answersQuestion={answerMessageIds.has(message.id)}
+                        approvalBusy={busy}
+                        busyCardId={turn.decidingId}
+                        approvalError={decisionErrorFor(
+                          pendingDecision?.id ??
+                            pendingChoice?.id ??
+                            pendingForm?.id ??
+                            pendingText?.id,
+                        )}
+                        onApproval={submitApproval}
+                        nameFor={nameFor}
+                        workflowNameFor={workflowNameFor}
+                        attachmentFor={attachmentFor}
+                        onOpenFile={openStoredFile}
+                        liveReviews={liveReviewCalls}
+                        runApprovalFor={(callId) => runApprovals.get(callId) ?? null}
+                        onAutomationAdjust={(workflowId) =>
+                          void submitTurn(t("authority.adjustPrompt"), [
+                            {
+                              type: "workflow",
+                              id: workflowId,
+                              label: t("chat.singleRun.thisWorkflow"),
                             },
-                          }
-                        : {})}
-                      tasks={tasksByMessage.get(message.id) ?? []}
-                      testId={`chat-message-${index}-tasks`}
-                    />
-                  </MessageScrollerItem>
+                          ])
+                        }
+                        onAutomationSingleRun={(workflowId) =>
+                          void submitTurn(t("chat.activation.singlePrompt"), [
+                            {
+                              type: "workflow",
+                              id: workflowId,
+                              label: t("chat.singleRun.thisWorkflow"),
+                            },
+                          ])
+                        }
+                        latestPreviewCallId={latestPreviewCallId}
+                        savedPreviews={savedPreviews}
+                        onInstruction={(instruction) =>
+                          void submitTurn(instruction.message, instruction.references)
+                        }
+                        onReauth={(action) =>
+                          void submitTurn(t("chat.reauth.prompt"), [
+                            {
+                              type: "connector",
+                              id: action.connectorId,
+                              label: action.label || t("chat.reauth.title"),
+                            },
+                          ])
+                        }
+                        onDecision={(toolCallId, approved) =>
+                          decide.mutate({
+                            toolCallId,
+                            approved,
+                            conversationId: activeId ?? "",
+                            operation: beginOperation(),
+                          })
+                        }
+                      />
+                      <MessageTasks
+                        {...(!busy &&
+                        !pendingDecision &&
+                        !pendingForm &&
+                        !pendingChoice &&
+                        !pendingText &&
+                        permissions.includes("skill:write") &&
+                        message.role === "assistant" &&
+                        spoken[index]?.spoke
+                          ? {
+                              onCreateSkill: () => {
+                                const selected = message.parts
+                                  .map(textFromPart)
+                                  .filter(Boolean)
+                                  .join("\n\n");
+                                void submitTurn(
+                                  skillFromAnswerPrompt(t, {
+                                    text: selected,
+                                    latest: index === lastAnswer,
+                                  }),
+                                  [],
+                                );
+                              },
+                            }
+                          : {})}
+                        tasks={tasksByMessage.get(message.id) ?? []}
+                        testId={`chat-message-${index}-tasks`}
+                      />
+                    </MessageScrollerItem>
+                  )}
                   {index === playbookPlacement.inlineIndex ? playbookSummary : null}
                 </Fragment>
               ))
@@ -273,42 +367,43 @@ export function ChatTranscript({
                 />
               </MessageScrollerItem>
             ) : null}
-            {liveCalls.length > 0 && (
-              <MessageScrollerItem>
-                <div className="grid gap-1" data-testid="chat-live-calls" data-tick={liveTick}>
-                  {liveCalls.map((call, index) => {
-                    const running = elapsedMs(call, Date.now());
-                    return (
-                      <div
-                        key={call.callId}
-                        className="flex flex-wrap items-baseline gap-2 text-xs text-muted-foreground"
-                        data-action-scope="live-call"
-                        data-testid={`chat-live-call-${index}`}
-                      >
-                        <span className="font-medium">
-                          {call.toolName ? actionLabel(t, call.toolName) : t("tool.action")}
-                        </span>
-                        {call.logTail && (
-                          <details className="min-w-0 w-full">
-                            <summary>{t("chat.activity.details")}</summary>
-                            <CodeBlock code={call.logTail} />
-                          </details>
-                        )}
-                        {running !== null && (
-                          <span className="tabular-nums">
-                            {t("overview.recent.duration", {
-                              seconds: String(Math.round(running / 1000)),
-                            })}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+            {declined ? (
+              <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-declined">
+                <p className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <span>
+                    {t(
+                      toolNameOf(declined).startsWith("save_")
+                        ? "chat.declined.save"
+                        : "chat.declined.step",
+                    )}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void submitTurn(t("chat.declined.prompt"))}
+                    data-testid="chat-declined-retry"
+                  >
+                    {t("chat.declined.retry")}
+                  </Button>
+                </p>
               </MessageScrollerItem>
-            )}
+            ) : null}
+            {busy ? (
+              <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-live-status">
+                <ChatActivityLine
+                  activity={turn.activity}
+                  workflowNameFor={workflowNameFor}
+                  answerStreaming={answer === "streaming"}
+                />
+              </MessageScrollerItem>
+            ) : null}
+            {secrets.map((secret) => (
+              <MessageScrollerItem key={secret.id} className={CHAT_INDENT}>
+                <SecretOnceCard secret={secret} />
+              </MessageScrollerItem>
+            ))}
             {streamedDiffs.length > 0 && (
-              <MessageScrollerItem>
+              <MessageScrollerItem className={CHAT_INDENT}>
                 <div className="grid gap-3" data-testid="chat-streamed-diffs">
                   {streamedDiffs.map((diff, index) => (
                     <DiffCard
@@ -326,7 +421,7 @@ export function ChatTranscript({
             {answer !== "none" && (
               <MessageScrollerItem data-testid="chat-answer">
                 <ChatBubble continued={streamContinues}>
-                  <AnswerBody text={streamedText} waiting={answer === "waiting"} />
+                  <AnswerBody text={streamedText} />
                   {answer === "streaming" ? (
                     <span
                       aria-hidden="true"
@@ -351,13 +446,34 @@ export function ChatTranscript({
   );
 }
 
-function AnswerBody({ text, waiting }: { text: string; waiting: boolean }) {
-  const phase = useLoadingPhase(waiting);
-  if (phase === "reserve") return <div aria-hidden="true" className="h-[68px] w-64" />;
-  if (phase === "skeleton") return <BubbleSkeleton />;
+function AnswerBody({ text }: { text: string }) {
   return (
     <FadeIn>
-      <MessageResponse>{text}</MessageResponse>
+      <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>{text}</MessageResponse>
     </FadeIn>
+  );
+}
+
+const SKELETON_TURNS = [
+  { answer: true, lines: ["w-40"] },
+  { answer: false, lines: ["w-96", "w-80", "w-56"] },
+  { answer: true, lines: ["w-56", "w-32"] },
+  { answer: false, lines: ["w-96", "w-72"] },
+] as const;
+
+export function ChatTranscriptSkeleton() {
+  return (
+    <div aria-hidden data-slot="chat-transcript-skeleton" className="contents">
+      {SKELETON_TURNS.map((turn, index) => (
+        <ChatBubble key={index} answer={turn.answer} className="flex flex-col overflow-hidden">
+          {turn.lines.map((width) => (
+            <Skeleton
+              key={width}
+              className={cn("my-0.5 h-4 shrink", width, turn.answer && "bg-accent-foreground/20")}
+            />
+          ))}
+        </ChatBubble>
+      ))}
+    </div>
   );
 }

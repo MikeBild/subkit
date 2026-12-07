@@ -1,10 +1,11 @@
 import { ErrorNotice } from "@ui/molecules/error-notice";
-import { SettingsRow } from "@ui/molecules/settings-row";
+import { SettingsRow, SettingsRowSkeleton } from "@ui/molecules/settings-row";
 import { Bot } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Switch } from "@/components/cockpit/patterns";
+import { Loadable, Switch } from "@/components/cockpit/patterns";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
+import { RowLabel } from "./ui/settings-guided";
 import { useMcpChangeApprovals } from "./use-mcp-change-approvals";
 
 export const MCP_CHANGES_ANCHOR = "mcp-change-approvals";
@@ -19,12 +20,14 @@ export function McpChangeApprovals({ tenant }: { tenant: string }) {
       anchor.current?.scrollIntoView({ block: "center" });
   }, [ready]);
   if (!control.view)
-    return (
+    return control.loadFailed ? (
       <p role="status" className="mt-6 text-sm text-muted-foreground">
-        {control.loadFailed
-          ? t("workspace.mcpChanges.loadFailed")
-          : t("workspace.approvals.loading")}
+        {t("workspace.mcpChanges.loadFailed")}
       </p>
+    ) : (
+      <Loadable loading className="mt-6" skeleton={<SettingsRowSkeleton icon />}>
+        {null}
+      </Loadable>
     );
   return (
     <div ref={anchor}>
@@ -59,16 +62,21 @@ export function McpChangeApprovalsPanel({
       <SettingsRow
         id={id}
         icon={Bot}
-        label={t("workspace.mcpChanges.label")}
-        hint={
-          <>
-            <span className="block">{t("workspace.mcpChanges.covers")}</span>
-            <span className="mt-1 block">{t("workspace.mcpChanges.alwaysAsks")}</span>
-            <span className="mt-1 block">
-              {t(on ? "workspace.mcpChanges.on" : "workspace.mcpChanges.off")}
-            </span>
-          </>
+        rawLabel
+        label={
+          <RowLabel
+            id={id}
+            label={t("workspace.mcpChanges.label")}
+            help={
+              <>
+                <span className="block">{t("workspace.mcpChanges.covers")}</span>
+                <span className="mt-1 block">{t("workspace.mcpChanges.alwaysAsks")}</span>
+              </>
+            }
+            testId="settings-mcp-changes"
+          />
         }
+        hint={t(on ? "workspace.mcpChanges.on" : "workspace.mcpChanges.off")}
         testId="settings-mcp-changes"
         below={
           error ? (

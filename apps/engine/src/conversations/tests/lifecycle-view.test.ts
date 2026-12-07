@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { TITLE_IMPERATIVE_VERBS } from "@shared/i18n/conversation-prompts.ts";
 import {
   deriveConversationOutcome,
   STALE_AFTER_DAYS,
@@ -168,6 +169,16 @@ describe("automatic title", () => {
     expect(prompt).toContain("- Ja");
     expect(prompt).not.toContain("Assistant:");
     expect(prompt).toContain("Reply with the title only");
+  });
+  test("buildTitlePrompt asks for the person's language, whatever language the requests use", () => {
+    const requests = ["Repair the failing invoice export"];
+    const german = buildTitlePrompt(requests, "de");
+    expect(german).toContain("in German (Deutsch), even when the requests are written in English");
+    expect(german).toContain(TITLE_IMPERATIVE_VERBS.de);
+    expect(german).not.toContain("Build, Run, Check");
+    const english = buildTitlePrompt(["Repariere den Rechnungsexport"], "en");
+    expect(english).toContain("in English, even when the requests are written in another language");
+    expect(english).toContain("Build, Run, Check, Repair");
   });
   test("the title source is the person's requests, without recorded approval decisions", () => {
     expect(

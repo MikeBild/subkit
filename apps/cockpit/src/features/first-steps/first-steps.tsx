@@ -55,9 +55,7 @@ export function FirstSteps({
     >
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <SectionHeading id={`${testId}-title`} className="font-semibold">
-            {t("onboarding.checklist.title")}
-          </SectionHeading>
+          <SectionHeading id={`${testId}-title`}>{t("onboarding.checklist.title")}</SectionHeading>
           <p className="mt-1 text-xs tabular-nums text-muted-foreground">
             {t("onboarding.checklist.progress", { done: d.done, total: d.total })}
           </p>

@@ -12,10 +12,7 @@ export const PERSONAL_AREA_IDS = [
   "setup",
   "people",
   "devices",
-  "updates",
-  "privacy",
   "rules",
-  "vault",
   "usage",
   "workspace",
   "help",
@@ -25,31 +22,35 @@ export type PersonalAreaId = (typeof PERSONAL_AREA_IDS)[number];
 export const ENGINE_AREA_IDS = [
   "ai",
   "access",
-  "connections",
+  "channels",
   "notifications",
   "operations",
+  "privacy",
 ] as const;
 export type EngineAreaId = (typeof ENGINE_AREA_IDS)[number];
 
 export const SETTING_AREA_IDS = [
-  "profile",
   "ai",
-  "setup",
-  "people",
+  "channels",
+  "profile",
   "notifications",
   "devices",
-  "updates",
-  "privacy",
+  "people",
   "rules",
-  "vault",
   "usage",
   "workspace",
+  "setup",
   "access",
-  "connections",
+  "privacy",
   "operations",
   "help",
 ] as const satisfies readonly (PersonalAreaId | EngineAreaId)[];
 export type SettingAreaId = (typeof SETTING_AREA_IDS)[number];
+
+export const SETTING_AREA_ALIASES = {
+  connections: "channels",
+  updates: "devices",
+} as const satisfies Record<string, SettingAreaId>;
 
 export function isPersonalArea(area: SettingAreaId): area is PersonalAreaId {
   return (PERSONAL_AREA_IDS as readonly string[]).includes(area);
@@ -58,9 +59,10 @@ export function isPersonalArea(area: SettingAreaId): area is PersonalAreaId {
 export const SETTING_AREAS: readonly { id: EngineAreaId; sections: readonly string[] }[] = [
   { id: "ai", sections: ["llm", "tokens"] },
   { id: "access", sections: ["auth", "products", "mcp", "egress", "spec"] },
-  { id: "connections", sections: ["connectors", "platform", "storage"] },
+  { id: "channels", sections: ["connectors", "platform"] },
   { id: "notifications", sections: ["notifications"] },
   { id: "operations", sections: ["deployment"] },
+  { id: "privacy", sections: ["storage"] },
 ];
 
 export interface SettingNavGroup {
@@ -91,7 +93,21 @@ export function cockpitSettings<T extends { path: string }>(items: readonly T[])
 }
 
 function isSettingArea(value: string | null | undefined): value is SettingAreaId {
-  return SETTING_AREA_IDS.includes(value as SettingAreaId);
+  return SETTING_AREA_IDS.some((area) => area === value);
+}
+
+function aliasedArea(value: string | null): SettingAreaId | null {
+  if (isSettingArea(value)) return value;
+  if (value === "connections" || value === "updates") return SETTING_AREA_ALIASES[value];
+  return null;
+}
+
+export function settingsRedirect(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (params.get("area") !== "vault") return null;
+  params.delete("area");
+  const rest = params.toString();
+  return rest ? `/vault?${rest}` : "/vault";
 }
 
 function settingAreaOfSection(section: string): EngineAreaId {
@@ -110,8 +126,8 @@ export const FIRST_SETTINGS_LEVEL: SettingsLevel = { kind: "area", area: "profil
 
 export function settingsLevelFromUrl(search: string): SettingsLevel {
   const params = new URLSearchParams(search);
-  const area = params.get("area");
-  if (isSettingArea(area)) return { kind: "area", area };
+  const area = aliasedArea(params.get("area"));
+  if (area) return { kind: "area", area };
   const view = settingsViewFromUrl(search);
   if (
     view.leaf ||
@@ -154,12 +170,11 @@ export function workspaceAiEditable(access: SettingsAccess): boolean {
 export function visibleSettingAreas(access: SettingsAccess, desktop = false): SettingAreaId[] {
   const engine = engineSettingsAccess(access) !== "none";
   return SETTING_AREA_IDS.filter((area) => {
-    if (area === "updates" || area === "privacy") return desktop;
+    if (area === "privacy") return desktop || engine;
     if (
       area === "profile" ||
       area === "setup" ||
       area === "rules" ||
-      area === "vault" ||
       area === "devices" ||
       area === "help"
     )
@@ -266,6 +281,12 @@ export function areaStatus(area: EngineAreaId, facts: AreaFacts): AreaStatus | n
   }
   return null;
 }
+
+export const CONNECTOR_SETTING_PATHS = [
+  "connectors.http.max_response_bytes",
+  "connectors.web_scraper.runtime.respect_robots",
+  "connectors.mcp.remote_tool_call_timeout_ms",
+] as const;
 
 const CHAT_PLATFORMS: readonly { id: string; secret: string; name: string }[] = [
   { id: "slack", secret: "platform.slack.signing_secret", name: "Slack" },

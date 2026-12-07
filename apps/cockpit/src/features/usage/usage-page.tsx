@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel } from "@ui/atoms/pill";
-import { PageSkeleton } from "@ui/atoms/skeleton";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { useUi } from "@ui/lib/ui-context";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ui/molecules/tabs";
@@ -43,6 +43,27 @@ import { SpendPanelView } from "./spend-panel";
 import { useSpend } from "./use-spend";
 
 type UsageDialog = "currency" | "export" | null;
+
+const OVERVIEW_GRID = "grid gap-4 min-[1180px]:grid-cols-[minmax(0,1fr)_280px]";
+const PANEL_HEAD = "mb-4 flex items-center gap-3";
+const CHART = "h-48";
+const TOTALS = "mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm";
+
+function ChartPanelHeadSkeleton({ legend = false }: { legend?: boolean }) {
+  return (
+    <div aria-hidden className={`${PANEL_HEAD} flex-wrap`}>
+      <Skeleton className="size-7 rounded-lg" />
+      <Skeleton className="h-6 w-40" />
+      {legend ? (
+        <span className="ml-auto flex gap-4">
+          {AREAS.map((k) => (
+            <Skeleton key={k} className="h-4 w-14" />
+          ))}
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 function replaceSearch(search: string) {
   window.history.replaceState(
@@ -151,6 +172,20 @@ function UsageScreen() {
   const data = (view?.days ?? []).map((d) => ({ ...d, day: dayLabel.format(d.at) }));
   const axisTick = axisNumber(locale === "de" ? "de-DE" : "en-US");
   const perDay = t(view?.measure === "tokens" ? "us.perDayTokens" : "us.perDay");
+  const spendView = (
+    <SpendPanelView
+      panel={readOnlySpendPanel(spendPanel(spend.spend))}
+      loading={spend.loading}
+      failed={spend.failed}
+      onRetry={spend.retry}
+      usd={spendMoney}
+      intent={null}
+      saving={false}
+      saveError={null}
+      onRaise={() => {}}
+      onContinue={() => {}}
+    />
+  );
   return (
     <Screen testId="usage-page">
       <TopPageHeader
@@ -203,17 +238,39 @@ function UsageScreen() {
                 primary={{ label: t("kn.retry"), onClick: () => void stats.refetch() }}
               />
             ) : (
-              <PageSkeleton shape="chart" />
+              <div
+                role="status"
+                aria-busy="true"
+                className="flex flex-col"
+                data-testid="usage-overview-loading"
+              >
+                <span className="sr-only">{t("platform.inProgress")}</span>
+                <div className={OVERVIEW_GRID}>
+                  <Panel>
+                    <ChartPanelHeadSkeleton />
+                    <Skeleton className={CHART} />
+                    <div aria-hidden className={TOTALS}>
+                      <Skeleton className="h-5 w-28" />
+                      <Skeleton className="h-5 w-28" />
+                    </div>
+                  </Panel>
+                  {spendView}
+                </div>
+                <Panel className="mt-4">
+                  <ChartPanelHeadSkeleton legend />
+                  <Skeleton className={CHART} />
+                </Panel>
+              </div>
             )
           ) : (
             <>
-              <div className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,1fr)_280px]">
+              <div className={OVERVIEW_GRID}>
                 <Panel>
-                  <div className="mb-4 flex items-center gap-3">
+                  <div className={PANEL_HEAD}>
                     <IconTile icon={Coins} size="sm" />
-                    <SectionHeading className="font-semibold">{perDay}</SectionHeading>
+                    <SectionHeading>{perDay}</SectionHeading>
                   </div>
-                  <div className="h-48" role="img" aria-label={perDay}>
+                  <div className={CHART} role="img" aria-label={perDay}>
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                         <CartesianGrid vertical={false} stroke="var(--color-border)" />
@@ -244,7 +301,7 @@ function UsageScreen() {
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                  <div className={TOTALS}>
                     <span>
                       {t("us.total")}: <span className="font-mono">{value(view.total)}</span>
                     </span>
@@ -253,23 +310,12 @@ function UsageScreen() {
                     </span>
                   </div>
                 </Panel>
-                <SpendPanelView
-                  panel={readOnlySpendPanel(spendPanel(spend.spend))}
-                  loading={spend.loading}
-                  failed={spend.failed}
-                  onRetry={spend.retry}
-                  usd={spendMoney}
-                  intent={null}
-                  saving={false}
-                  saveError={null}
-                  onRaise={() => {}}
-                  onContinue={() => {}}
-                />
+                {spendView}
               </div>
               <Panel className="mt-4">
-                <div className="mb-4 flex flex-wrap items-center gap-3">
+                <div className={`${PANEL_HEAD} flex-wrap`}>
                   <IconTile icon={Coins} size="sm" />
-                  <SectionHeading className="flex-1 font-semibold">{t("us.byArea")}</SectionHeading>
+                  <SectionHeading className="flex-1">{t("us.byArea")}</SectionHeading>
                   <ul className="flex flex-wrap gap-4 text-xs">
                     {AREAS.map((k) => (
                       <li key={k} className="flex items-center gap-2">
@@ -283,7 +329,7 @@ function UsageScreen() {
                     ))}
                   </ul>
                 </div>
-                <div className="h-48" role="img" aria-label={t("us.byArea")}>
+                <div className={CHART} role="img" aria-label={t("us.byArea")}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                       <CartesianGrid vertical={false} stroke="var(--color-border)" />

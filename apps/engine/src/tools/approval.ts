@@ -35,7 +35,7 @@ import type { ConfirmReason, ToolSurface } from "./types.ts";
 
 export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
 
-export const APPROVAL_CLAIM_WINDOW_MS = 10 * 60 * 1000;
+export const APPROVAL_CLAIM_WINDOW_MS = 60 * 60 * 1000;
 
 export type ApprovalVia = "mcp" | "chat" | "fast_path" | "api";
 
@@ -382,7 +382,7 @@ async function decideApproval(
               granted_at: sql`now()`,
               granted_by_user_id,
               granted_via: via,
-              expires_at: sql`now() + make_interval(secs => ${APPROVAL_CLAIM_WINDOW_MS / 1000})`,
+              expires_at: sql`greatest(${toolApprovals.expires_at}, now() + make_interval(secs => ${APPROVAL_CLAIM_WINDOW_MS / 1000}))`,
             }
           : { declined_at: sql`now()` },
       )
@@ -872,6 +872,14 @@ function environmentMismatch(
   };
 }
 
+function expiredMessage(approval_id: string, granted_at: Date | null, expires_at: Date): string {
+  const window = `${APPROVAL_CLAIM_WINDOW_MS / 60_000} minutes`;
+  const granted = granted_at
+    ? `It was granted at ${granted_at.toISOString()} and stayed valid until ${expires_at.toISOString()}; a granted approval runs within ${window} of the grant or until the request expires, whichever is later.`
+    : `It was not granted before ${expires_at.toISOString()}.`;
+  return `Confirmation ${approval_id} expired. ${granted} Re-issue the call to obtain a fresh confirmation.`;
+}
+
 async function classifyClaimMiss(
   executor: ScopedTx,
   principal: ResolvedPrincipal,
@@ -888,6 +896,8 @@ async function classifyClaimMiss(
       declined: sql<boolean>`${toolApprovals.declined_at} IS NOT NULL`,
       consumed: sql<boolean>`${toolApprovals.consumed_at} IS NOT NULL`,
       expired: sql<boolean>`${toolApprovals.expires_at} <= now()`,
+      granted_at: toolApprovals.granted_at,
+      expires_at: toolApprovals.expires_at,
     })
     .from(toolApprovals)
     .where(
@@ -925,7 +935,7 @@ async function classifyClaimMiss(
     return {
       ok: false,
       code: "confirmation_expired",
-      message: `Confirmation ${approval_id} expired. Re-issue the call to obtain a fresh confirmation.`,
+      message: expiredMessage(approval_id, row.granted_at, row.expires_at),
     };
   }
   if (row.declined) {

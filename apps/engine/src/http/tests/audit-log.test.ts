@@ -102,6 +102,32 @@ describe("/v1/audit-log", () => {
     for (const row of body.items) expect(row.action).toBe("workflow.created");
   });
 
+  test("q matches recorded names case-insensitively and treats wildcards literally", async () => {
+    const named = await auditAwait(
+      {
+        tenant_id: srv.tenantId,
+        actor_type: "user",
+        actor_id: srv.userId,
+        action: "workflow.created" as never,
+        resource_type: "audit_search_test",
+        resource_id: crypto.randomUUID(), // allow-random: test-only resource id
+        result: "success",
+        metadata: { workflow_name: "Tesla Model Y Finanzierung beobachten" },
+      },
+      srv.db,
+    );
+    const search = async (q: string) => {
+      const res = await fetch(`${srv.baseUrl}/v1/audit-log?q=${encodeURIComponent(q)}`, {
+        headers: adminHeaders(srv.apiKey),
+      });
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { items: Array<{ id: string }> }).items.map((r) => r.id);
+    };
+    expect(await search("model y finanzierung")).toContain(named.id);
+    expect(await search("%")).not.toContain(named.id);
+    expect(await search("model_y")).not.toContain(named.id);
+  });
+
   test("resource type groups filter list and export identically before pagination", async () => {
     const filter = new URLSearchParams({
       resource_types: " audit_test , absent_resource ",

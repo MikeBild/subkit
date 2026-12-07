@@ -9903,6 +9903,18 @@
                   "failed"
                 ]
               },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "queue_unavailable",
+                  "conversation_forbidden",
+                  "execution_suppressed",
+                  "version_not_current",
+                  "run_rejected",
+                  "enqueue_failed",
+                  "run_failed"
+                ]
+              },
               "execution_id": {
                 "type": "string",
                 "format": "uuid"
@@ -25624,12 +25636,64 @@
                 "count"
               ]
             }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor for the next page; null on the last page."
+          },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "needs": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "on": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "off": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "all",
+                  "needs",
+                  "on",
+                  "off"
+                ]
+              },
+              "category": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "state",
+              "category"
+            ],
+            "description": "Present only with facets=true."
           }
         },
         "required": [
           "items",
           "total",
-          "categories"
+          "categories",
+          "next_cursor"
         ]
       },
       "WorkflowListItem": {
@@ -28619,6 +28683,87 @@
             ]
           },
           "output_preview": {},
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mime": {
+                "type": "string",
+                "maxLength": 120,
+                "description": "Content type when known."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "data": {
+                "description": "Inline JSON value, or text for text formats."
+              },
+              "sheets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "rows"
+                  ]
+                },
+                "maxItems": 32,
+                "description": "XLS and XLSX output parsed into at most 32 sheets of at most 200 rows."
+              },
+              "file": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Same-origin download path of the output file."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "url",
+                  "name"
+                ],
+                "description": "Reference for binary output instead of inline data."
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "True when sheets beyond 32 were dropped."
+              }
+            },
+            "description": "The step output as a typed result: mime, inline data, parsed sheets or a file reference. Null when the step has no output."
+          },
           "error": {},
           "request_meta": {},
           "credential_snapshots": {
@@ -45134,6 +45279,264 @@
           }
         }
       },
+      "SupportReplyResponse": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/ChatCard"
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "card",
+          "message_id"
+        ]
+      },
+      "ChatCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "choice",
+              "multi",
+              "text",
+              "form",
+              "support",
+              "status"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "fulfilled",
+              "superseded",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool_call_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "elicitation_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "parent_message_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answer": {},
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "acting": {
+            "type": "boolean",
+            "description": "True while an accepted click is still being carried out."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "kind",
+          "state",
+          "question",
+          "summary",
+          "tool_name",
+          "tool_call_id",
+          "elicitation_id",
+          "parent_message_id",
+          "input",
+          "payload",
+          "action",
+          "reason",
+          "superseded_by",
+          "acting",
+          "expires_at",
+          "resolved_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "SupportReplyBody": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "answered"
+            ],
+            "description": "Moves the request forward; a status never moves back."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000,
+            "description": "The reply, delivered as a message in the conversation the request came from."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ChatCardList": {
+        "type": "object",
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatCard"
+            }
+          }
+        },
+        "required": [
+          "cards"
+        ]
+      },
+      "ActChatCardResponse": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/ChatCard"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when the same action was already accepted; nothing ran a second time."
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConversationRunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "card",
+          "replayed",
+          "outcome"
+        ]
+      },
+      "ActChatCardBody": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "answer",
+              "cancel",
+              "send",
+              "dismiss"
+            ],
+            "description": "answer and cancel resolve a question card; send and dismiss decide a support card."
+          },
+          "output": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The answer, shaped like the originating ask_user_* output."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
       "DeleteConversationResponse": {
         "type": "object",
         "properties": {
@@ -53939,6 +54342,18 @@
               "string",
               "null"
             ]
+          },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "$ref": "#/components/schemas/AuditKindFacet"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "Present only with facets=true on the first page: entries per kind over the whole filtered set."
           }
         },
         "required": [
@@ -54166,6 +54581,17 @@
           "action": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "approval",
+              "run",
+              "change",
+              "created",
+              "error",
+              "access"
+            ]
+          },
           "resource_type": {
             "type": "string"
           },
@@ -54269,6 +54695,7 @@
           "changed_fields",
           "changes",
           "action",
+          "kind",
           "resource_type",
           "resource_id",
           "resource_name",
@@ -54281,6 +54708,48 @@
           "reason_redacted",
           "details",
           "metadata"
+        ]
+      },
+      "AuditKindFacet": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "approval": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "run": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "change": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "access": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "all",
+          "approval",
+          "run",
+          "change",
+          "created",
+          "error",
+          "access"
         ]
       },
       "DiagnosticsErrorListResponse": {
@@ -58769,7 +59238,7 @@
             }
           },
           "422": {
-            "description": "The hosted trial role takes one target",
+            "description": "The hosted trial role takes one target, or a model lacks the role's capability",
             "content": {
               "application/json": {
                 "schema": {
@@ -70108,6 +70577,18 @@
                             "failed"
                           ]
                         },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "queue_unavailable",
+                            "conversation_forbidden",
+                            "execution_suppressed",
+                            "version_not_current",
+                            "run_rejected",
+                            "enqueue_failed",
+                            "run_failed"
+                          ]
+                        },
                         "execution_id": {
                           "type": "string",
                           "format": "uuid"
@@ -72270,6 +72751,47 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored."
+            },
+            "required": false,
+            "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs",
+                "on",
+                "off"
+              ],
+              "description": "Coarse state derived from operating_status and the effective trigger. `needs`: failing, waiting_approval, waiting_connector, repair_required or unapproved. `on`: active with an active schedule or webhook. `off`: stopped, disabled, unknown, or active but only started on demand (request trigger) or with a paused, held or unbound trigger."
+            },
+            "required": false,
+            "description": "Coarse state derived from operating_status and the effective trigger. `needs`: failing, waiting_approval, waiting_connector, repair_required or unapproved. `on`: active with an active schedule or webhook. `off`: stopped, disabled, unknown, or active but only started on demand (request trigger) or with a paused, held or unbound trigger.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter.",
+            "name": "facets",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "draft",
                 "active",
@@ -73665,6 +74187,62 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/outputs/{file_id}/download": {
+      "get": {
+        "tags": [
+          "executions"
+        ],
+        "summary": "Download a file a run produced as output",
+        "description": "Streams a file that a step of this run stored as output, with its content type and a Content-Disposition filename. Needs the same access as reading the run; sensitive runs do not serve output files.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/FileId"
+            },
+            "required": true,
+            "name": "file_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run or output file not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -80873,10 +81451,27 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200
+              "maxLength": 200,
+              "description": "Matches name, goal or description."
             },
             "required": false,
+            "description": "Matches name, goal or description.",
             "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs",
+                "on",
+                "paused"
+              ],
+              "description": "Coarse state, in this precedence. `paused`: the task is paused. `needs`: the latest run failed, waits for an answer or approval, or has a result to confirm, or the next start is held for a missing or expired permission grant or missing AI access. `on`: every other active task."
+            },
+            "required": false,
+            "description": "Coarse state, in this precedence. `paused`: the task is paused. `needs`: the latest run failed, waits for an answer or approval, or has a result to confirm, or the next start is held for a missing or expired permission grant or missing AI access. `on`: every other active task.",
+            "name": "state",
             "in": "query"
           },
           {
@@ -80925,6 +81520,32 @@
             "required": false,
             "name": "offset",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored."
+            },
+            "required": false,
+            "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter.",
+            "name": "facets",
+            "in": "query"
           }
         ],
         "responses": {
@@ -80940,12 +81561,64 @@
                     {
                       "type": "object",
                       "properties": {
+                        "next_cursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Cursor for the next page; null on the last page."
+                        },
                         "total": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "facets": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "object",
+                              "properties": {
+                                "all": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "needs": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "on": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "paused": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "all",
+                                "needs",
+                                "on",
+                                "paused"
+                              ]
+                            },
+                            "category": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "category"
+                          ],
+                          "description": "Present only with facets=true."
                         }
                       },
                       "required": [
+                        "next_cursor",
                         "total"
                       ]
                     }
@@ -82257,6 +82930,18 @@
         "parameters": [
           {
             "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Matches title, text, note or source address."
+            },
+            "required": false,
+            "description": "Matches title, text, note or source address.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
               "$ref": "#/components/schemas/CatalogCategory"
             },
             "required": false,
@@ -82276,6 +82961,56 @@
             },
             "required": false,
             "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Host of the clip's source address, lowercased and without a leading `www.` (e.g. `heise.de`). Items without a source address have no source."
+            },
+            "required": false,
+            "description": "Host of the clip's source address, lowercased and without a leading `www.` (e.g. `heise.de`). Items without a source address have no source.",
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "description": "Page size. Without limit and cursor every matching item is returned."
+            },
+            "required": false,
+            "description": "Page size. Without limit and cursor every matching item is returned.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored."
+            },
+            "required": false,
+            "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter.",
+            "name": "facets",
             "in": "query"
           },
           {
@@ -82311,11 +83046,77 @@
                     "total": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Cursor for the next page; null on the last page."
+                    },
+                    "facets": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "object",
+                          "properties": {
+                            "all": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "collected": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reviewing": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "admitted": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "discarded": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "all",
+                            "collected",
+                            "reviewing",
+                            "admitted",
+                            "discarded"
+                          ]
+                        },
+                        "category": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "source": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "description": "Items per source host, e.g. `heise.de`."
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "category",
+                        "source"
+                      ],
+                      "description": "Present only with facets=true."
                     }
                   },
                   "required": [
                     "items",
-                    "total"
+                    "total",
+                    "next_cursor"
                   ]
                 }
               }
@@ -86948,6 +87749,201 @@
         }
       }
     },
+    "/v1/support/requests/{intake_item_id}/replies": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Answer a support request sent from a chat and move its status forward",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "intake_item_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportReplyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportReplyResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No support request from a chat has this intake item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/cards": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "List the cards of a conversation with their server state",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatCardList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/cards/{card_id}/act": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Act on an open card; repeating the same action replays the result",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "card_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActChatCardBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActChatCardResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card is no longer open (card_already_answered, card_superseded, card_expired, card_cancelled), another click on it is still running (card_busy), or a response is already running for this conversation. details.card carries the current card.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The card does not offer this action (card_action_unsupported) or the answer failed validation (elicitation_validation_failed); the card stays open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The support request could not reach the central support through the installed subkit-support workflows (support_relay_failed, support_relay_refused); the card stays open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/conversations/{id}/cancel": {
       "post": {
         "tags": [
@@ -87801,7 +88797,7 @@
             }
           },
           "409": {
-            "description": "Stale or unavailable review",
+            "description": "Stale review (workflow_review_stale): prepare it again",
             "content": {
               "application/json": {
                 "schema": {
@@ -87811,7 +88807,7 @@
             }
           },
           "410": {
-            "description": "Review expired",
+            "description": "Review expired, or the save confirmation was superseded (review_elicitation_unavailable)",
             "content": {
               "application/json": {
                 "schema": {
@@ -87821,7 +88817,7 @@
             }
           },
           "422": {
-            "description": "Review blocked",
+            "description": "Review blocked; the message names the reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -87981,7 +88977,7 @@
             }
           },
           "409": {
-            "description": "Stale review",
+            "description": "Stale review (workflow_review_stale): prepare it again",
             "content": {
               "application/json": {
                 "schema": {
@@ -88001,7 +88997,7 @@
             }
           },
           "422": {
-            "description": "Review blocked",
+            "description": "Review blocked; the message names the reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -95067,6 +96063,18 @@
           },
           {
             "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name."
+            },
+            "required": false,
+            "description": "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 500
@@ -95084,6 +96092,20 @@
             },
             "required": false,
             "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets.kind`: entries per kind over the whole filtered set. Ignored with a cursor."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets.kind`: entries per kind over the whole filtered set. Ignored with a cursor.",
+            "name": "facets",
             "in": "query"
           }
         ],

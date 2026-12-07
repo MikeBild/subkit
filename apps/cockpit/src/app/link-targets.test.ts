@@ -80,14 +80,15 @@ test("every address a link builder produces resolves to one of the cockpit's pag
     );
 });
 
-test("Übersicht and its review sheet resolve to the start page, spelled as the engine spells them", () => {
+test("the review sheet lives in the inbox, spelled as the engine spells it; old start-page links still resolve", () => {
   const id = "018f4b4a-6d33-7b3a-9c2d-123456789abc";
   const review = links.attentionHref({ review: `workflow:${id}` });
   expect(resolves(review)).toBe(true);
   expect(resolves(links.attentionHref())).toBe(true);
-  expect(links.absolute(review)).toBe(`/cockpit?review=workflow:${id}`);
-  expect(links.routerPath(`/cockpit?review=workflow:${id}`)).toBe(review);
-  expect(links.absolute(links.attentionHref())).toBe("/cockpit");
+  expect(links.absolute(review)).toBe(`/cockpit/intake?review=workflow:${id}`);
+  expect(links.routerPath(`/cockpit/intake?review=workflow:${id}`)).toBe(review);
+  expect(links.absolute(links.attentionHref())).toBe("/cockpit/intake");
+  expect(resolves(links.routerPath(`/cockpit?review=workflow:${id}`))).toBe(true);
 });
 
 const ENGINE_SRC = join(import.meta.dir, "..", "..", "..", "engine", "src");

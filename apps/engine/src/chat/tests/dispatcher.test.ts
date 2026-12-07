@@ -18,6 +18,7 @@ import { attachInlineForTest } from "../../files/test-helpers.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { handleChatEvent } from "../dispatcher.ts";
+import { cardRef } from "../persistence/card-messages.ts";
 import type { ChatEvent } from "../types.ts";
 import { ctx, detBytes, FakeSlackAdapter, setupChatDispatcher } from "./dispatcher-fixtures.ts";
 
@@ -163,8 +164,9 @@ describe("chat dispatcher", () => {
     expect(r1.status).toBe("ok");
     expect(r1.approval_sent).toBe(true);
     expect(adapter.approvals.length).toBe(1);
-    const card = adapter.approvals[0];
-    if (!card) throw new Error("no card");
+    const posted = adapter.approvals[0];
+    if (!posted) throw new Error("no card");
+    const card = posted.card;
 
     const pendingConversation = await ctx.testDb.db
       .select()
@@ -181,7 +183,7 @@ describe("chat dispatcher", () => {
       ...(mention.thread_id ? { thread_id: mention.thread_id } : {}),
       user_id: "U_ALICE",
       kind: "interaction",
-      interaction: { action_id: `approve:${card.approval_id}`, value: card.conversation_id },
+      interaction: { action_id: "approve", value: cardRef(card.id) },
       raw: {},
     };
     const r2 = await handleChatEvent({ db: ctx.testDb.db, adapter }, interaction);
@@ -341,7 +343,7 @@ describe("chat dispatcher", () => {
     expect(emptyOut.status).toBe("help");
     const welcome = adapter.sends[adapter.sends.length - 1]?.text ?? "";
     expect(welcome).not.toContain("Usage");
-    expect(welcome.toLowerCase()).toContain("run a saved workflow");
+    expect(welcome).toContain("`/subkit run <workflow> [key=value …]` runs a workflow");
     expect(welcome).toContain("subkit");
     expect(emptyOut.conversation_id).toBeUndefined();
     const execsAfter = (

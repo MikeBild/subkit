@@ -83,9 +83,10 @@ describe("the section list", () => {
     expect(nav.map((group) => group.id)).toEqual([
       "ai",
       "access",
-      "connections",
+      "channels",
       "notifications",
       "operations",
+      "privacy",
     ]);
     expect(nav.flatMap((group) => group.sections).sort()).toEqual([...COCKPIT_SECTIONS].sort());
   });

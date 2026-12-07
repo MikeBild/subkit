@@ -299,3 +299,20 @@ describe("browser tab push lifecycle", () => {
     expect(workers.log).toEqual(["getRegistration:/cockpit/"]);
   });
 });
+
+test("bug #1044: worker registration failure names the worker stage", async () => {
+  await expect(
+    enableBrowserPush({
+      container: {
+        register: async () => {
+          throw new Error("offline");
+        },
+      },
+      pathname: "/cockpit/",
+      requestPermission: async () => "granted",
+      prepare: async () => ({ public_key: currentKey }),
+      save: async () => {},
+      device: () => null,
+    }),
+  ).rejects.toThrow("push_worker_unavailable");
+});

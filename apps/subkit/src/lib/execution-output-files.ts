@@ -1,3 +1,4 @@
+import { formatBytes } from "@shared/file-kinds.ts";
 import type { EngineClient, FileWire } from "../engine-client.ts";
 import { collectFileRefs } from "../utils/file-ref.ts";
 
@@ -6,16 +7,7 @@ type ExecutionLike = { id: string; input?: unknown };
 const MAX_LINKED_FILE_PAGES = 20;
 
 function humanBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "—";
-  if (bytes < 1024) return `${Math.round(bytes)} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex++;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unitIndex]}`;
+  return Number.isFinite(bytes) && bytes >= 0 ? formatBytes(bytes, "en") : "—";
 }
 
 export function outputFileIds(

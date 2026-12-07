@@ -66,7 +66,7 @@ export function ModelBadges({ model, t }: { model: AiSetupModel; t: T }) {
       {badges.map((badge) => (
         <span
           key={badge}
-          className="rounded-full border px-1.5 py-px text-[11px] leading-4 text-muted-foreground"
+          className="rounded-full border px-1.5 py-px text-xs text-muted-foreground"
         >
           {badge}
         </span>

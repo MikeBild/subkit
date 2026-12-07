@@ -76,7 +76,7 @@ function ProviderCard({
           {inUse ? null : (
             <ConfirmDialog
               title={t("aiSetup.providers.removeConfirm", { name: connection.name })}
-              consequence={t("aiSetup.providers.removeConfirm", { name: connection.name })}
+              consequence={t("aiSetup.providers.removeConsequence")}
               confirmLabel={t("aiSetup.providers.remove")}
               destructive
               pending={remove.isPending}
@@ -112,7 +112,7 @@ function ProvidersSection({ setup, canWrite }: { setup: AiSetup | undefined; can
   return (
     <Question
       title={t("aiSetup.providers.title")}
-      help={items.length ? undefined : t("aiSetup.providers.empty")}
+      note={items.length ? undefined : t("aiSetup.providers.empty")}
       testId="ai-setup-providers"
       aside={
         canWrite && items.length && !form ? (
@@ -201,7 +201,16 @@ function ModelSection({
   return (
     <Question
       title={t("aiSetup.model.title")}
-      help={waiting ? t("aiSetup.model.waiting") : t("aiSetup.model.help")}
+      note={waiting ? t("aiSetup.model.waiting") : undefined}
+      help={
+        waiting ? undefined : (
+          <>
+            {t("aiSetup.model.help")}
+            {million ? <span className="mt-1 block">{million}</span> : null}
+            <span className="mt-1 block">{t("aiSetup.tokens.explain")}</span>
+          </>
+        )
+      }
       testId="ai-setup-model"
       aside={
         waiting ? null : (
@@ -235,7 +244,6 @@ function ModelSection({
           label={t("aiSetup.model.title")}
         />
       )}
-      {million ? <p className="text-xs text-muted-foreground">{million}</p> : null}
       {(setup?.connections ?? [])
         .filter((connection) => connection.status === "unsupported")
         .map((connection) => (
@@ -258,9 +266,6 @@ function ModelSection({
           {t("aiSetup.model.saved")}
         </p>
       ) : null}
-      <CollapsibleSection label={t("aiSetup.tokens.what")} testId="ai-setup-tokens">
-        <p className="text-sm text-muted-foreground">{t("aiSetup.tokens.explain")}</p>
-      </CollapsibleSection>
     </Question>
   );
 }
@@ -328,14 +333,13 @@ export function AiPage({
   const setup = useAiSetup();
   return (
     <div className="grid gap-5" data-testid="ai-setup">
-      <p className="text-sm text-muted-foreground">{t("aiSetup.intro")}</p>
       <ProvidersSection setup={setup.data} canWrite={canWrite} />
       <ModelSection setup={setup.data} canWrite={canWrite} priceAction={priceAction} />
       <FallbackSection setup={setup.data} canWrite={canWrite} />
       {budget ? (
         <Question
           title={t("aiSetup.budget.title")}
-          help={t("aiSetup.budget.help")}
+          note={t("aiSetup.budget.help")}
           testId="ai-setup-budget"
         >
           {budget}
@@ -343,8 +347,7 @@ export function AiPage({
       ) : null}
       {advanced ? (
         <CollapsibleSection label={t("aiSetup.advanced")} testId="ai-setup-advanced">
-          <p className="text-sm text-muted-foreground">{t("aiSetup.advanced.help")}</p>
-          <div className="mt-4 grid gap-5">{advanced}</div>
+          <div className="grid gap-5">{advanced}</div>
         </CollapsibleSection>
       ) : null}
     </div>
@@ -392,7 +395,6 @@ export function AiSetupRow() {
           <p className="truncate text-sm" data-testid="settings-setup-value-ai">
             {parts.join(" · ")}
           </p>
-          <p className="text-xs text-muted-foreground">{t("aiSetup.row.hint")}</p>
         </div>
         <Button asChild size="sm" variant="outline">
           <a

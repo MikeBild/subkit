@@ -158,7 +158,7 @@ describe("an external tool call is a WRITE", () => {
 
 describe("for_each: one step, one call per item", () => {
   test("a read fans out, and the results still come back in item order", async () => {
-    remote.rendezvous = 3;
+    remote.readRendezvous = 3;
     const result = await runDef("mcp-for-each-read", [
       { id: "targets", kind: "transform", language: "javascript", expression: ITEMS },
       {

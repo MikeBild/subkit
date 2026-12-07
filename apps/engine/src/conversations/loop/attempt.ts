@@ -9,6 +9,7 @@ import {
 import { isReasoningModel } from "../../llm/runtime/ai-sdk-model.ts";
 import {
   type CacheBlocks,
+  openaiPromptCacheBreakpointSupported,
   promptCacheKeyFor,
   promptCacheSupported,
   splitPromptIntoBlocks,
@@ -49,6 +50,7 @@ import { type ConversationTool, listTools } from "../tools/index.ts";
 import { taskRunAllowsWebSearch, taskRunMarkerOf } from "../tools/sdk-wrap/task-run-guard.ts";
 import { LlmTimeoutError, timeoutPhaseOf } from "../turn-failure.ts";
 import { assertConversationTurn } from "../turns.ts";
+import { authoringFocusRepair, authoringFocusSkill } from "./authoring-focus-repair.ts";
 import { MAX_REPAIRS_PER_TURN, resolveLanguageModel } from "./model-resolver.ts";
 import { finishAttemptStep } from "./step-finish.ts";
 import { prepareAttemptStep } from "./step-prepare.ts";
@@ -163,11 +165,17 @@ function attemptProviderOptions(
   return {};
 }
 
+function cacheBreakpointsOf(cacheSupported: boolean, openaiBreakpoint: boolean): string[] {
+  if (cacheSupported) return ["system", "history"];
+  return openaiBreakpoint ? ["system"] : [];
+}
+
 function logPromptPrefix(
   env: TurnEnv,
   attempt: Attempt,
   cacheBlocks: CacheBlocks,
   cacheSupported: boolean,
+  openaiBreakpoint: boolean,
 ): void {
   const toolNames = Object.keys(attempt.turnTools);
   logger.info({
@@ -183,7 +191,7 @@ function logPromptPrefix(
     volatile_tokens: cacheBlocks.token_counts.volatile,
     tool_palette_hash: toolPaletteHash(toolNames),
     tool_count: toolNames.length,
-    cache_breakpoints: cacheSupported ? ["system", "history"] : [],
+    cache_breakpoints: cacheBreakpointsOf(cacheSupported, openaiBreakpoint),
     prompt_cache_key: !cacheSupported && attempt.provider === "openai",
   });
 }
@@ -247,7 +255,12 @@ async function streamAttempt(
   const cacheBlocks = timePhase("converse.split_cache_blocks", () =>
     splitPromptIntoBlocks(env.prompt, "converse"),
   );
-  const systemMessages = toSystemMessages(cacheBlocks, { enabled: cacheSupported, ttl: "1h" });
+  const openaiBreakpoint = openaiPromptCacheBreakpointSupported(provider, modelId);
+  const systemMessages = toSystemMessages(cacheBlocks, {
+    enabled: cacheSupported,
+    ttl: "1h",
+    openaiBreakpoint,
+  });
   const attemptMessages = withHistoryCacheBreakpoint(historyMessages, {
     enabled: cacheSupported,
     ttl: "1h",
@@ -300,7 +313,7 @@ async function streamAttempt(
     : { ...env.tools };
   const turnTools = target.funded_trial ? fundedInitialTools(unscopedTurnTools) : unscopedTurnTools;
   attempt.turnTools = turnTools;
-  logPromptPrefix(env, attempt, cacheBlocks, cacheSupported);
+  logPromptPrefix(env, attempt, cacheBlocks, cacheSupported, openaiBreakpoint);
   const result = streamText({
     model: resolvedModel,
     instructions: systemMessages,
@@ -318,6 +331,21 @@ async function streamAttempt(
     ...attemptProviderOptions(env, provider, cacheSupported, turnStageReadOnly),
     experimental_repairToolCall: ({ toolCall, tools: callTools, error, messages, system }) => {
       if (textOnly || target.funded_trial) return Promise.resolve(null);
+      const focusRepair = attempt.authoringFocusSkill
+        ? null
+        : authoringFocusRepair(toolCall, callTools);
+      if (focusRepair) {
+        attempt.authoringFocusSkill = authoringFocusSkill(focusRepair);
+        logger.info({
+          module: "llm",
+          action: "repair_tool_call.authoring_focus_opened",
+          msg: "model called a locked authoring tool — opening the authoring focus so the next step offers it",
+          conversation_id: p.conversation_id,
+          tool: toolCall.toolName,
+        });
+        recordConversationRepair({ kind: "repaired" });
+        return Promise.resolve(focusRepair);
+      }
       if (attempt.turnRepairCount >= MAX_REPAIRS_PER_TURN) {
         recordConversationRepair({ kind: "capped" });
         logger.warn({

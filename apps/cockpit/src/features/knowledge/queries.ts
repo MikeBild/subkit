@@ -83,7 +83,7 @@ export function useMarkdownRefs(): MarkdownRefs {
   const sources = useSources();
   return {
     search: t("kn.refs.search"),
-    hint: t("kn.refs.hint"),
+    hint: t("markdown.hint"),
     groups: [
       {
         prefix: "attachment",

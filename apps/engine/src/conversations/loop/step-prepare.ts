@@ -81,6 +81,7 @@ async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt):
     ...new Set([
       ...state.paletteSkills,
       ...parseLoadedSkills(skillRow?.loaded_skills).map((entry) => entry.slug),
+      ...(attempt.authoringFocusSkill ? [attempt.authoringFocusSkill] : []),
     ]),
   ];
   const intakeItemsNow = intakeReviewInProgress(ctx.getDraft());
@@ -219,6 +220,7 @@ export function prepareAttemptStep(
       provider: attempt.provider,
       toolsByName: attempt.toolsByName,
       paletteToolNames: Object.keys(env.tools),
+      stepToolNames: env.forceNoTools ? [] : Object.keys(attempt.turnTools),
       signals: stepRouterSignals,
       turnThinkingEnabled: attempt.thinkingThisTurn,
       forcedTool: env.preferredTool,
@@ -233,6 +235,7 @@ export function prepareAttemptStep(
       env.forceNoTools,
       unlocked,
     );
+    env.ctx.stepToolNames = new Set(activeTools ?? Object.keys(attempt.turnTools));
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};
     if (activeTools !== undefined) result.activeTools = activeTools;
     if (!decision) {

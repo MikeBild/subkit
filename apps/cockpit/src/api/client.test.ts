@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import {
+  engineTypedAnswer,
   logout,
   respondToChatApproval,
   respondToChatChoice,
@@ -161,8 +162,8 @@ describe("answering pending conversation questions", () => {
     });
     expect(calls).toEqual([
       {
-        path: "/v1/conversations/conversation-1/elicitations/question-1/respond",
-        body: { output: { text: "ja, aber nur vorbereiten" } },
+        path: "/v1/conversations/conversation-1/cards/question-1/act",
+        body: { action: "answer", output: { text: "ja, aber nur vorbereiten" } },
       },
     ]);
   });
@@ -195,8 +196,8 @@ describe("answering pending conversation questions", () => {
     });
     expect(calls).toEqual([
       {
-        path: "/v1/conversations/conversation-1/elicitations/question-1/respond",
-        body: { output: { confirmed: true } },
+        path: "/v1/conversations/conversation-1/cards/question-1/act",
+        body: { action: "answer", output: { confirmed: true } },
       },
     ]);
   });
@@ -220,7 +221,30 @@ describe("answering pending conversation questions", () => {
     ]);
   });
 
-  test("a typed yes never approves a confirmation that lets an action run", async () => {
+  test("a typed yes answers the one open confirmation that lets an action run", async () => {
+    const calls: { path: string; body: unknown }[] = [];
+    globalThis.fetch = mock(async (path: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
+      return outcomeResponse();
+    }) as unknown as typeof fetch;
+    await sendConversationTurn({
+      conversationId: "conversation-1",
+      message: "ja, speichern",
+      pendingElicitation: {
+        ...question,
+        tool_name: "ask_user_confirm",
+        input: { question: "Save?", commit_intent: { kind: "save_workflow_draft" } },
+      },
+    });
+    expect(calls).toEqual([
+      {
+        path: "/v1/conversations/conversation-1/cards/question-1/act",
+        body: { action: "answer", output: { confirmed: true } },
+      },
+    ]);
+  });
+
+  test("a typed yes never approves a confirmation that needs its link", async () => {
     const calls: { path: string; body: unknown }[] = [];
     globalThis.fetch = mock(async (path: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
@@ -232,7 +256,7 @@ describe("answering pending conversation questions", () => {
       pendingElicitation: {
         ...question,
         tool_name: "ask_user_confirm",
-        input: { question: "Allow once?", commit_intent: { kind: "execute_confirmed_tool_call" } },
+        input: { question: "Allow once?", approval_url: "https://subkit.example/approve/1" },
       },
     });
     expect(calls).toEqual([
@@ -279,8 +303,8 @@ describe("answering pending conversation questions", () => {
     });
     expect(calls).toEqual([
       {
-        path: "/v1/conversations/conversation-1/elicitations/question-1/respond",
-        body: { output: { value: "tomorrow" } },
+        path: "/v1/conversations/conversation-1/cards/question-1/act",
+        body: { action: "answer", output: { value: "tomorrow" } },
       },
     ]);
   });
@@ -332,8 +356,8 @@ for (const confirmed of [true, false]) {
     await respondToChatApproval("conversation/1", "elicitation/2", confirmed, event);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(path).toBe("/v1/conversations/conversation%2F1/elicitations/elicitation%2F2/respond");
-    expect(JSON.parse(String(init.body))).toEqual({ output: { confirmed } });
+    expect(path).toBe("/v1/conversations/conversation%2F1/cards/elicitation%2F2/act");
+    expect(JSON.parse(String(init.body))).toEqual({ action: "answer", output: { confirmed } });
     expect(event).toHaveBeenCalled();
   });
 }
@@ -362,13 +386,11 @@ test("choice submits exactly the declared value to the canonical request route",
   await respondToChatChoice("conversation-1", "request-1", { kind: "dismiss" });
   expect(fetchMock).toHaveBeenCalledTimes(3);
   const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
-  expect(fetchMock.mock.calls[0]?.[0]).toBe(
-    "/v1/conversations/conversation-1/elicitations/request-1/respond",
-  );
+  expect(fetchMock.mock.calls[0]?.[0]).toBe("/v1/conversations/conversation-1/cards/request-1/act");
   expect(bodies).toEqual([
-    { output: { value: "dryrun" } },
-    { output: { values: ["a", "b"] } },
-    { output: null, status: "cancelled" },
+    { action: "answer", output: { value: "dryrun" } },
+    { action: "answer", output: { values: ["a", "b"] } },
+    { action: "cancel" },
   ]);
 });
 
@@ -380,12 +402,14 @@ test("form submission and cancellation use the exact pending elicitation endpoin
   await respondToChatForm("conversation/1", "form/1", { values: { days: 7, include: false } });
   await respondToChatForm("conversation/1", "form/1", { declined: true });
   expect(fetchMock.mock.calls[0]?.[0]).toBe(
-    "/v1/conversations/conversation%2F1/elicitations/form%2F1/respond",
+    "/v1/conversations/conversation%2F1/cards/form%2F1/act",
   );
   expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+    action: "answer",
     output: { values: { days: 7, include: false } },
   });
   expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+    action: "answer",
     output: { declined: true },
   });
 });
@@ -439,5 +463,62 @@ describe("logout", () => {
 
     await expect(logout()).rejects.toMatchObject({ status: 403 });
     expect(attempts).toBe(1);
+  });
+});
+
+describe("card act route", () => {
+  const blockedWithAnswer = (id: string) =>
+    new Response(
+      `event: error\ndata: ${JSON.stringify({
+        code: "pending_elicitation_blocked",
+        message: "resolve the pending dialog",
+        details: { pending_elicitation: { id }, typed_answer: { confirmed: true } },
+      })}\n\n`,
+      { headers: { "content-type": "text/event-stream" } },
+    );
+
+  test("the engine's typed answer for the shown question goes through the act route", async () => {
+    const calls: { path: string; body: unknown }[] = [];
+    globalThis.fetch = mock(async (path: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
+      return calls.length === 1 ? blockedWithAnswer("question-1") : outcomeResponse(path);
+    }) as unknown as typeof fetch;
+    await sendConversationTurn({
+      conversationId: "conversation-1",
+      message: "passt",
+      pendingElicitation: { id: "question-1", tool_name: "ask_user_confirm" },
+    });
+    expect(calls[1]).toEqual({
+      path: "/v1/conversations/conversation-1/cards/question-1/act",
+      body: { action: "answer", output: { confirmed: true } },
+    });
+  });
+
+  test("a typed answer for a question the reader never saw is not applied", async () => {
+    globalThis.fetch = mock(async () => blockedWithAnswer("other")) as unknown as typeof fetch;
+    await expect(
+      sendConversationTurn({ conversationId: "conversation-1", message: "passt" }),
+    ).rejects.toMatchObject({ code: "pending_elicitation_blocked" });
+    expect(engineTypedAnswer(new Error("x"), "other")).toBeNull();
+  });
+
+  test("a replayed or refused click surfaces as a card conflict", async () => {
+    globalThis.fetch = mock(async () =>
+      Response.json({ card: { state: "fulfilled" }, replayed: true, outcome: null }),
+    ) as unknown as typeof fetch;
+    await expect(respondToChatApproval("c", "e", true)).rejects.toMatchObject({
+      status: 409,
+      code: "card_already_answered",
+    });
+    globalThis.fetch = mock(
+      async () =>
+        new Response(
+          `event: data_part\ndata: ${JSON.stringify({ type: "data_part", data_type: "card", payload: { state: "superseded" } })}\n\n`,
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    ) as unknown as typeof fetch;
+    await expect(respondToChatApproval("c", "e", true)).rejects.toMatchObject({
+      code: "card_superseded",
+    });
   });
 });

@@ -17,28 +17,19 @@ import {
   createDeterministicHexFactory,
   createDeterministicUuidFactory,
 } from "../../test-helpers/determinism/ids.ts";
-import type { ChatAdapter } from "../adapter.ts";
 import { handleChatEvent } from "../dispatcher.ts";
-import type { ApprovalCard, ChatDelivery, ChatEvent, VerifiedEvent } from "../types.ts";
+import type { ChannelGateway as ChatAdapter } from "../gateway.ts";
+import type { ChatDelivery } from "../types.ts";
 
 const nextHex = createDeterministicHexFactory(0x61a6_1e);
 const nextId = createDeterministicUuidFactory(0x61a6_1e);
 
 class FakeGoogleAdapter implements ChatAdapter {
   readonly platform = "google_chat" as const;
-  async verify(): Promise<VerifiedEvent | null> {
-    return null;
-  }
-  async receive(event: VerifiedEvent): Promise<ChatEvent> {
-    return event as ChatEvent;
-  }
   async send(_delivery: ChatDelivery) {
     return { platform_message_id: "google-message" };
   }
   async update(_delivery: ChatDelivery, _platformMessageId: string) {}
-  async sendApproval(_card: ApprovalCard) {
-    return { platform_message_id: "google-approval" };
-  }
 }
 
 let ctx: ConversationTestCtx;

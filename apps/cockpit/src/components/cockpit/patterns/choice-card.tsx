@@ -70,7 +70,7 @@ export function ChoiceCards({
           </span>
           <span
             id={`${id}-${index}-d`}
-            className={cn("text-[13px] leading-[18px] text-muted-foreground", item.lineClassName)}
+            className={cn("text-sm text-muted-foreground", item.lineClassName)}
           >
             {item.line}
           </span>

@@ -24,6 +24,6 @@ export {
   skillDecision,
 } from "./model/decisions-model";
 export { heldForWorkflow, reviewDecisionItems } from "./model/review-decisions";
-export { DecisionCard } from "./ui/decision-card";
+export { DecisionCard, DecisionCardSkeleton } from "./ui/decision-card";
 export { InboundHookReviewCard } from "./ui/inbound-hook-review-card";
 export { SkillProposalSheet } from "./ui/skill-proposal-sheet";
