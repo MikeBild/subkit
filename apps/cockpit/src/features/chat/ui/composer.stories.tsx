@@ -77,11 +77,9 @@ const meta = {
     <SessionContext.Provider value={SESSION}>
       <StoryHarness locale={context.globals.locale === "en" ? "en" : "de"} seed={[]}>
         {() => (
-          <div className="max-w-xl">
-            <PromptInputProvider>
-              <ChatComposer {...args} />
-            </PromptInputProvider>
-          </div>
+          <PromptInputProvider>
+            <ChatComposer {...args} />
+          </PromptInputProvider>
         )}
       </StoryHarness>
     </SessionContext.Provider>
