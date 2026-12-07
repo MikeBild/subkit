@@ -278,3 +278,88 @@ describe("connector environment mismatch — asked before the switch", () => {
     });
   });
 });
+
+describe("connector environment mismatch — held preview on a production-only connector", () => {
+  async function prodOnly(slug: string, auth_type: "none" | "header") {
+    const [row] = await ctx.testDb.db
+      .insert(connectors)
+      .values({
+        tenant_id: ctx.tenantId,
+        slug,
+        display_name: slug,
+        driver: "http",
+        environment: "prod",
+        auth_type,
+        base_url: mock.baseUrl,
+        config: {},
+      })
+      .returning();
+    if (!row) throw new Error("connector fixture missing");
+    return row.id;
+  }
+
+  function writeStep(connector_id: string, extra: Record<string, unknown> = {}) {
+    return {
+      kind: "request",
+      id: "post_thing",
+      method: "POST",
+      connector_id,
+      path: "/things",
+      body: { name: "x" },
+      max_retries: 0,
+      ...extra,
+    };
+  }
+
+  function devRun(steps: unknown[], hold_writes: boolean) {
+    return runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "draft", definition: { name: "preview", steps } },
+      input: null,
+      options: { execution_mode: "dev", hold_writes },
+    });
+  }
+
+  test("a held write on a public production-only connector is held, not refused, and never sent", async () => {
+    const connector_id = await prodOnly("public-prod-only", "none");
+    upstreamHits = 0;
+    const result = await devRun([writeStep(connector_id)], true);
+    expect(result.status).not.toBe("failed");
+    expect(JSON.stringify(result.steps)).not.toContain("connector_environment_mismatch");
+    expect(upstreamHits).toBe(0);
+  });
+
+  test("a held fan-out write on a public production-only connector is held too", async () => {
+    const connector_id = await prodOnly("public-prod-only-fan-out", "none");
+    upstreamHits = 0;
+    const result = await devRun(
+      [
+        { id: "items", kind: "transform", language: "javascript", expression: "return [1, 2];" },
+        writeStep(connector_id, { for_each: "(sourceData) => sourceData.items.data" }),
+      ],
+      true,
+    );
+    expect(result.status).not.toBe("failed");
+    expect(JSON.stringify(result.steps)).not.toContain("connector_environment_mismatch");
+    expect(upstreamHits).toBe(0);
+  });
+
+  test("a dev write that is not held is still refused on a public production-only connector", async () => {
+    const connector_id = await prodOnly("public-prod-only-live", "none");
+    upstreamHits = 0;
+    const result = await devRun([writeStep(connector_id)], false);
+    expect(result.status).toBe("failed");
+    expect(result.error?.code).toBe("connector_environment_mismatch");
+    expect(upstreamHits).toBe(0);
+  });
+
+  test("a held write on a production-only connector with a secret is still refused", async () => {
+    const connector_id = await prodOnly("secret-prod-only", "header");
+    upstreamHits = 0;
+    const result = await devRun([writeStep(connector_id)], true);
+    expect(result.status).toBe("failed");
+    expect(result.error?.code).toBe("connector_environment_mismatch");
+    expect(upstreamHits).toBe(0);
+  });
+});
