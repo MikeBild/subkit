@@ -245,6 +245,7 @@ export const AUTHORITY_ERROR_STATUSES: Record<string, RejectionStatus> = {
   device_approval_elsewhere: 403,
   device_unavailable: 409,
   device_binding_multiple: 409,
+  connector_promotion_failed: 409,
 };
 
 export function authorityRejection(error: unknown): Rejection {
