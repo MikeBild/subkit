@@ -9,7 +9,7 @@ audience: operator
 
 Öffne mit `docker compose logs engine` das Startprotokoll. Beim ersten Start steht dort hinter `Open` ein persönlicher Einrichtungslink, der 15 Minuten gültig ist. Wer ihn besitzt, kann den ersten Arbeitsbereich einrichten. Öffne den Link auf dem Rechner, auf dem SubKit läuft, oder über die HTTPS-Adresse deiner Instanz.
 
-Gib den Namen des Arbeitsbereichs, deine Admin-E-Mail und ein Passwort mit mindestens zwölf Zeichen ein. Im Arbeitsbereich kannst du das Beispiel mit Testdaten ausführen. Für deinen ersten freien KI-Auftrag verbindest du einen Anbieter unter **Einstellungen → KI & Modelle**.
+Gib den Namen des Arbeitsbereichs, deine Admin-E-Mail und ein Passwort mit mindestens zwölf Zeichen ein. Bis dein Arbeitsbereich einen KI-Anbieter verbindet oder einen Workflow speichert, bietet dir der leere Chat **Mit Beispieldaten ausprobieren** an: Ein Beispiel-Workflow läuft dann mit erfundenen Tickets, ganz ohne KI-Schlüssel. Für deinen ersten freien KI-Auftrag verbindest du einen Anbieter unter **Einstellungen → KI & Modelle**.
 
 Mit „Schlüssel sichern“ lädst du den Tresorschlüssel als Datei herunter. Bewahre sie getrennt vom Server an einem geschützten Ort auf. Zusammen mit der Datenbanksicherung ermöglicht sie das Entschlüsseln der gespeicherten Geheimnisse. Nach der Einrichtung bist du im Cockpit angemeldet und kannst die erste Aufgabe ausprobieren. Später wählst du **Mit E-Mail und Passwort anmelden** und gibst den Arbeitsbereich, deine Admin-E-Mail und dieses Passwort ein.
 
