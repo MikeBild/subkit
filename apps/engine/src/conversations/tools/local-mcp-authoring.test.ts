@@ -140,14 +140,14 @@ describe("start_connector_from_description — local MCP servers", () => {
   test("optional discovered schemes stay hints and the draft stays auth none", async () => {
     const spy = spyOn(discoveryModule, "discoverConnectorEndpoints").mockResolvedValue({
       ...NO_DISCOVERY,
-      source_url: "https://api.open-meteo.com/openapi.json",
+      source_url: "https://api.acme-stock.example/openapi.json",
       auth_schemes: [{ name: "apiKey", type: "apiKey", location: "header", required: false }],
     });
     try {
       const h = harness();
       const result = await startConnectorFromDescriptionTool.execute(h.context, {
-        name: "Open Meteo Forecast",
-        base_url: "https://api.open-meteo.com",
+        name: "Acme Stock Levels",
+        base_url: "https://api.acme-stock.example",
       });
       expect(h.draft().connector?.auth_type).toBe("none");
       expect(dataOf(result).optional_auth_schemes).toEqual([

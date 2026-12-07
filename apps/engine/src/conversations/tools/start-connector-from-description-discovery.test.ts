@@ -12,7 +12,7 @@ import { startConnectorFromDescriptionTool } from "./start-connector-from-descri
 let ctx: TestDb;
 let tenant_id: string;
 
-const UNTEMPLATED_BASE_URL = "https://api.open-meteo.com";
+const UNTEMPLATED_BASE_URL = "https://api.acme-stock.example";
 
 const BEARER_RESULT: DiscoveryResult = {
   source_url: `${UNTEMPLATED_BASE_URL}/openapi.json`,
@@ -70,8 +70,8 @@ function makeCtx(): Captured {
 }
 
 const ARGS = {
-  name: "Open Meteo Forecast",
-  description: "tomorrow's forecast for Berlin, no api key",
+  name: "Acme Stock Levels",
+  description: "today's stock levels per warehouse, no api key",
   base_url: UNTEMPLATED_BASE_URL,
   environment: "dev" as const,
 };
@@ -79,7 +79,7 @@ const ARGS = {
 describe("start_connector_from_description — discovery is best-effort", () => {
   test("an unreachable host still yields a connector draft", async () => {
     const spy = spyOn(discoveryModule, "discoverConnectorEndpoints").mockRejectedValue(
-      new DiscoveryError("fetch_failed", "getaddrinfo ENOTFOUND api.open-meteo.com"),
+      new DiscoveryError("fetch_failed", "getaddrinfo ENOTFOUND api.acme-stock.example"),
     );
     try {
       const captured = makeCtx();
@@ -90,7 +90,7 @@ describe("start_connector_from_description — discovery is best-effort", () => 
 
       const data = (result as { ok: true; data: Record<string, unknown> }).data;
       const connector = data.connector as { slug: string; base_url?: string; auth_type: string };
-      expect(connector.slug).toBe("open-meteo-forecast");
+      expect(connector.slug).toBe("acme-stock-levels");
 
       expect(data.recognized_auth).toBeUndefined();
 

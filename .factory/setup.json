@@ -25,7 +25,7 @@
     }
   },
   "resources": {
-    "jobMemoryMb": 14336
+    "jobMemoryMb": 12288
   },
   "generated": [
     {

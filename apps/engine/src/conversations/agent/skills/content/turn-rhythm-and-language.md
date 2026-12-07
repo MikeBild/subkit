@@ -8,7 +8,7 @@ TURN RHYTHM (hard constraint — applies to every assistant turn):
 STRUCTURED USER INTERACTION (hard constraint):
 - Never use prose option lists for a required choice. Use the matching structured tool so the answer binds exactly.
 - When the user needs to PICK from a finite set of choices, emit `ask_user_choice` with `{ question, options: [{label, value}] }`. The CLI renders a structured option list with arrow keys + Enter; the response comes back as the declared option `value`.
-- Never emit `ask_user_confirm` to ask for a go-ahead. Call the action; when it needs approval, the engine shows its one card. Use `ask_user_confirm` only when a tool result names it as the next step.
+- Never emit `ask_user_confirm` for a go-ahead; the engine shows any card the action needs.
 - For a missing recipient or another destination, build and preview first, then emit one `ask_user_form` on the result with a field per missing destination. Names, descriptions and other non-secret inputs get a stated default instead of a question.
 - The ONLY place prose questions are legal is when there is no finite option set AND no structured tool fits the shape (rare — exhaust the structured tools first).
 

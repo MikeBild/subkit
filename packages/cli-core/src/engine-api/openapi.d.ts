@@ -40407,6 +40407,8 @@ export interface components {
                 capabilities: components["schemas"]["ConnectorTemplateCapabilitiesOutput"];
                 /** @default [] */
                 example_paths: string[];
+                /** @default [] */
+                documented_endpoints: components["schemas"]["ConnectorTemplateDocumentedEndpointOutput"][];
                 operator_quirks?: components["schemas"]["OperatorQuirks"];
                 /** @default [] */
                 recipes: components["schemas"]["ConnectorTemplateRecipeOutput"][];
@@ -40624,6 +40626,46 @@ export interface components {
             burst_size: number;
             recommended_backoff_ms: number;
         } | null;
+        ConnectorTemplateDocumentedEndpoint: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            path: string;
+            summary: string;
+            /** @default [] */
+            params?: {
+                name: string;
+                /** @enum {string} */
+                in: "path" | "query" | "header" | "cookie" | "body";
+                /** @default false */
+                required?: boolean;
+                /** @default null */
+                type?: string | null;
+            }[];
+            /** @default {} */
+            example_query?: {
+                [key: string]: string;
+            };
+        };
+        ConnectorTemplateDocumentedEndpointOutput: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            path: string;
+            summary: string;
+            /** @default [] */
+            params: {
+                name: string;
+                /** @enum {string} */
+                in: "path" | "query" | "header" | "cookie" | "body";
+                /** @default false */
+                required: boolean;
+                /** @default null */
+                type: string | null;
+            }[];
+            /** @default {} */
+            example_query: {
+                [key: string]: string;
+            };
+        };
         /** @default {} */
         OperatorQuirks: {
             auth?: string;
@@ -40806,6 +40848,8 @@ export interface components {
             capabilities: components["schemas"]["ConnectorTemplateCapabilitiesOutput"];
             /** @default [] */
             example_paths: string[];
+            /** @default [] */
+            documented_endpoints: components["schemas"]["ConnectorTemplateDocumentedEndpointOutput"][];
             operator_quirks?: components["schemas"]["OperatorQuirks"];
             /** @default [] */
             recipes: components["schemas"]["ConnectorTemplateRecipeOutput"][];
@@ -40874,6 +40918,8 @@ export interface components {
             capabilities: components["schemas"]["ConnectorTemplateCapabilities"];
             /** @default [] */
             example_paths?: string[];
+            /** @default [] */
+            documented_endpoints?: components["schemas"]["ConnectorTemplateDocumentedEndpoint"][];
             operator_quirks?: components["schemas"]["OperatorQuirks"];
             /** @default [] */
             recipes?: components["schemas"]["ConnectorTemplateRecipe"][];
@@ -41440,7 +41486,7 @@ export interface components {
             text_corpus?: string | null;
         };
         /** @enum {string} */
-        DiscoveryStrategyName: "openapi-direct" | "graphql-introspect" | "postgres-introspect" | "swagger-ui-scrape" | "llms-txt" | "html-scrape" | "playwright-crawl";
+        DiscoveryStrategyName: "openapi-direct" | "graphql-introspect" | "postgres-introspect" | "swagger-ui-scrape" | "llms-txt" | "html-scrape" | "playwright-crawl" | "template-documented";
         DiscoveredAuthScheme: {
             name: string;
             /** @enum {string} */
