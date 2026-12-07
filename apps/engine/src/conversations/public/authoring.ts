@@ -83,4 +83,4 @@ import { importConnectorFromSpecInputSchema } from "../tools/import-connector-fr
 
 export type ConversationSkillScope = Parameters<typeof setConversationLoadedSkills>[1];
 export type ConversationLoadedSkills = Parameters<typeof setConversationLoadedSkills>[2];
-export { answerTypedFinalRun, type TypedFinalRun } from "../final-run-confirm.ts";
+export { answerTypedFinalRun, finalRunFollowUp, type TypedFinalRun } from "../final-run-confirm.ts";

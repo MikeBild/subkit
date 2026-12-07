@@ -1,3 +1,4 @@
+export { pairApprovalRequired } from "./approval-policy.ts";
 export { askBeforeWritingFor } from "./ask-before-writing.ts";
 export * from "./browser-memberships.ts";
 export * from "./cockpit-installations.ts";

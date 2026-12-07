@@ -1,3 +1,5 @@
+import { FINAL_RUN_SAVE_ONLY } from "./i18n/final-run-pick.ts";
+
 export interface OpenQuestion {
   readonly tool_name: string;
   readonly input?: unknown;
@@ -129,35 +131,12 @@ function yesWithAction(text: string): boolean {
   );
 }
 
-const SAVE_ONLY = new Set([
-  "nur speichern",
-  "erstmal nur speichern",
-  "erst mal nur speichern",
-  "bitte nur speichern",
-  "ja nur speichern",
-  "ja aber nur speichern",
-  "nur sichern",
-  "speichern ohne ausführen",
-  "speichern aber nicht ausführen",
-  "nicht ausführen nur speichern",
-  "only save",
-  "just save",
-  "save only",
-  "just save it",
-  "only save it",
-  "yes only save",
-  "yes just save",
-  "save but don't run",
-  "save without running",
-  "save it but don't run it",
-]);
-
 export type FinalRunReply = "run" | "save";
 
 export function finalRunReply(text: string): FinalRunReply | null {
   const said = normalized(text).replace(/,/gu, "").replace(/’/gu, "'");
   if (!said || said.length > 60) return null;
-  if (SAVE_ONLY.has(said)) return "save";
+  if (FINAL_RUN_SAVE_ONLY.has(said)) return "save";
   return typedYesNo(text) === true ? "run" : null;
 }
 

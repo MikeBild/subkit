@@ -8,6 +8,7 @@ export {
 export {
   assessAuthorityEnvironments,
   describeAuthorityEnvironments,
+  draftConnectorPromotions,
   recommendAuthorityEnvironment,
   reviewAuthorityEnvironments,
 } from "./authority-environments.ts";

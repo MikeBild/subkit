@@ -1,22 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { finalRunReply, questionClass, typedReply, typedYesNo } from "./typed-reply.ts";
-
-describe("a typed reply to the one final-run card", () => {
-  test("a short yes takes the card's default action", () => {
-    for (const text of ["ja", "Ja!", "mach", "los", "passt", "yes", "go ahead"])
-      expect(finalRunReply(text)).toBe("run");
-  });
-
-  test("a no-run instruction only saves", () => {
-    for (const text of ["nur speichern", "Ja, aber nur speichern.", "only save", "Save only"])
-      expect(finalRunReply(text)).toBe("save");
-  });
-
-  test("anything else is no decision", () => {
-    for (const text of ["nein", "was macht der?", "speichern und an Ada schicken", ""])
-      expect(finalRunReply(text)).toBeNull();
-  });
-});
+import { questionClass, typedReply, typedYesNo } from "./typed-reply.ts";
 
 const confirm = { tool_name: "ask_user_confirm", input: { question: "Send the reminder?" } };
 const choice = {

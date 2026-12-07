@@ -12,7 +12,8 @@ import {
   workflowReviewReceipts,
   workflows,
 } from "../db/schema/index.ts";
-import { pairApprovalRequired } from "../identity/approval-policy.ts";
+import { draftApprovalDecision, workflowApprovalDecision } from "../execution/index.ts";
+import { boundaryEffectsOf, pairApprovalRequired } from "../identity/index.ts";
 import { personalDefaultEnvironment } from "../identity/setup-preferences.ts";
 import { invalidateTenantState } from "../operator/index.ts";
 import { can } from "../rbac/evaluator.ts";
@@ -37,23 +38,19 @@ import {
 import {
   FinalizeWorkflowReviewSchema,
   PrepareWorkflowReviewSchema,
-  type ReviewConfirmationSource,
   type WorkflowReviewReceipt,
-  WorkflowReviewReceiptSchema,
 } from "../workflows/review-receipt.ts";
+
 import { readReviewTriggerState } from "../workflows/review-triggers.ts";
-import {
-  declaredEffectsOf,
-  type HumanApprovalDecision,
-} from "./approval-rules/core/human-approval.ts";
-import { markRuleUsed } from "./approval-rules/store.ts";
+import { recordWorkspaceRuleApproval } from "./confirmation.ts";
 import { appendSnapshot, loadDraft } from "./draft.ts";
 import { resolveElicitation } from "./elicitations.ts";
 import { commitWorkflowAtomic, workflowDefFromDraft } from "./persistence/commit-workflow.ts";
+import { confirmedBoundaries } from "./persistence/confirmed-boundaries.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
-import { requiresHumanApproval } from "./persistence/human-approval.ts";
 import {
   completedRun,
+  connectorsToPromote,
   environmentBlocks,
   type FinalizedReview,
   type FinalizeFollowUp,
@@ -61,6 +58,12 @@ import {
   isRecord,
   reviewedRunInput,
 } from "./persistence/workflow-review-run.ts";
+import {
+  type ConfirmedReviewInput,
+  type ReviewSession,
+  receiptView,
+  sameRuleCover,
+} from "./persistence/workflow-review-view.ts";
 import {
   assertConversationWriter,
   readTaskRunScope,
@@ -165,54 +168,6 @@ function isPendingWorkflowSave(input: unknown): boolean {
     !Array.isArray(intent) &&
     (intent as { kind?: unknown }).kind === "save_workflow_draft"
   );
-}
-
-function receiptView(row: typeof workflowReviewReceipts.$inferSelect): WorkflowReviewReceipt {
-  const s = row.snapshot as Record<string, unknown>;
-  return WorkflowReviewReceiptSchema.parse({
-    receipt_id: row.id,
-    status: row.status,
-    snapshot_digest: row.snapshot_digest,
-    expires_at: row.expires_at.toISOString(),
-    workflow_name: s.workflow_name,
-    workflow_slug: s.workflow_slug,
-    reviewed_version_number: s.reviewed_version_number,
-    environment: s.environment,
-    description: s.description,
-    checks: s.checks,
-    effects: s.effects,
-    affected_triggers: s.affected_triggers,
-    actions: s.actions,
-    suggested_actions: s.suggested_actions,
-    run_input_available: isRecord(s.run_input),
-    environment_blocks: Array.isArray(s.environment_blocks) ? s.environment_blocks : [],
-    approval: isRecord(s.approval) ? s.approval : { required: true, reason: "none" },
-    result:
-      row.status === "completed" && row.workflow_id
-        ? {
-            workflow_id: row.workflow_id,
-            authority_id: row.authority_id,
-            schedule_id: row.schedule_id,
-            saved: true,
-            activated: row.authority_id !== null,
-            granted: row.authority_id !== null,
-            pair_request_id: typeof s.pair_request_id === "string" ? s.pair_request_id : null,
-            approval_source:
-              s.approval_source === "click" ||
-              s.approval_source === "typed" ||
-              s.approval_source === "rule"
-                ? s.approval_source
-                : null,
-            approval_rule:
-              isRecord(s.approval_rule) &&
-              typeof s.approval_rule.id === "string" &&
-              typeof s.approval_rule.name === "string"
-                ? { id: s.approval_rule.id, name: s.approval_rule.name }
-                : null,
-            run: isRecord(s.run) ? s.run : null,
-          }
-        : null,
-  });
 }
 
 async function refuseInTaskRun(
@@ -380,13 +335,21 @@ export async function prepareWorkflowReview(
           tx,
         )
       ).eligible_for_repeated_runs;
-    const approval: HumanApprovalDecision = await requiresHumanApproval(tx, {
+    const approvalEnvironment = input.grant?.environment ?? "prod";
+    const approval = await draftApprovalDecision(tx, {
       tenant_id: p.tenant_id,
-      user_id: p.principal.kind === "user" ? p.principal.id : null,
       workflow_id: saved?.id ?? null,
-      workflow_slug: typeof workflow.slug === "string" ? workflow.slug : (saved?.slug ?? null),
-      environment: input.grant?.environment ?? "prod",
-      effects: declaredEffectsOf(manifest.manifest) ?? [],
+      definition: saved_definition,
+      execution_environment: approvalEnvironment,
+      principal: p.principal,
+      boundary: {
+        effects: boundaryEffectsOf(manifest.manifest) ?? [],
+        confirmed: await confirmedBoundaries(tx, {
+          tenant_id: p.tenant_id,
+          workflow_id: saved?.id ?? null,
+          environment: approvalEnvironment,
+        }),
+      },
     });
     const snapshot = {
       elicitation_id: elicitation.id,
@@ -436,10 +399,12 @@ export async function prepareWorkflowReview(
       expected_draft_version_id: saved?.draft_version_id ?? null,
       run_input: reviewedRunInput(source as DraftDocument),
       environment_blocks: await environmentBlocks(tx, p.tenant_id, saved_definition),
+      public_connectors_to_promote: await connectorsToPromote(tx, p.tenant_id, saved_definition),
       approval: {
-        required: approval.required,
+        required: approval.reason !== "rule" && approval.reason !== "confirmed",
         reason: approval.reason,
-        ...(approval.rule_id ? { rule_id: approval.rule_id } : {}),
+        ...(approval.rule_ids ? { rule_ids: [...approval.rule_ids] } : {}),
+        ...(approval.revision !== undefined ? { revision: approval.revision } : {}),
       },
     };
     const snapshot_digest = workflowJsonDigest(snapshot);
@@ -539,31 +504,6 @@ export async function getWorkflowReview(
   if (!permission.allow)
     fail("authority_permission_denied", "workflow:write permission is required");
   return receiptView(receipt);
-}
-
-export interface ReviewSession {
-  session_id: string;
-  tenant_id: string;
-  user_id: string;
-}
-
-export function principalReviewSession(
-  principal: ResolvedPrincipal | null | undefined,
-): ReviewSession | null {
-  if (principal?.kind !== "user" || typeof principal.session_id !== "string") return null;
-  return {
-    session_id: principal.session_id,
-    tenant_id: principal.tenant_id,
-    user_id: principal.id,
-  };
-}
-
-export interface ConfirmedReviewInput {
-  expected_snapshot_digest: string;
-  save_only?: boolean | undefined;
-  start_run?: boolean | undefined;
-  approval_source: ReviewConfirmationSource;
-  approval_rule?: { id: string; name: string } | null;
 }
 
 export async function finalizeWorkflowReview(
@@ -799,18 +739,22 @@ export async function finalizeConfirmedReview(
       if (workflowReviewBoundaryDigest(manifest.manifest) !== snapshot.manifest_digest)
         fail("workflow_review_stale", "the saved effects differ from the reviewed effects");
       if (approval_rule) {
-        const decision = await requiresHumanApproval(tx, {
+        const decision = await workflowApprovalDecision(tx, {
           tenant_id: p.tenant_id,
-          user_id: p.principal.id,
           workflow_id,
-          workflow_slug: typeof snapshot.workflow_slug === "string" ? snapshot.workflow_slug : null,
-          environment: actions.grant?.environment ?? "prod",
-          effects: declaredEffectsOf(manifest.manifest) ?? [],
+          workflow_version_id,
+          execution_environment: actions.grant?.environment ?? "prod",
+          principal: p.principal,
         });
-        if (decision.reason !== "rule" || decision.rule_id !== approval_rule.id)
+        if (decision.reason !== "rule" || !sameRuleCover(decision, approval_rule))
           fail("workflow_review_forbidden", "the workspace rule no longer covers this run");
-        if (!(await markRuleUsed(tx, p.tenant_id, approval_rule.id)))
-          fail("workflow_review_forbidden", "the workspace rule reached its limit");
+        await recordWorkspaceRuleApproval(tx as unknown as Db, {
+          tenant_id: p.tenant_id,
+          principal: p.principal,
+          tool: "save_workflow_draft",
+          conversation_id: p.conversation_id,
+          cover: { rule_ids: approval_rule.ids, revision: approval_rule.revision, workflow_id },
+        });
       }
       let pair_request_id: string | null = null;
       const pair =
@@ -872,7 +816,7 @@ export async function finalizeConfirmedReview(
           {
             tool_pins: "compared",
             approval_source,
-            approval_rule_id: approval_rule?.id ?? null,
+            approval_rule_ids: approval_rule?.ids ?? null,
           },
         );
         authority_id = granted.id;
@@ -976,7 +920,12 @@ export async function finalizeConfirmedReview(
             pair_request_id,
             saved_only: input.save_only === true,
             approval_source,
-            ...(approval_rule ? { approval_rule_id: approval_rule.id } : {}),
+            ...(approval_rule
+              ? {
+                  approval_rule_ids: approval_rule.ids,
+                  approval_rule_revision: approval_rule.revision,
+                }
+              : {}),
             approval_reason: isRecord(snapshot.approval) ? snapshot.approval.reason : "none",
             run_requested,
           },

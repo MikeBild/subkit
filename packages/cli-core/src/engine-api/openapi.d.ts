@@ -44457,10 +44457,22 @@ export interface components {
                 step_id: string;
                 connector_name: string | null;
             }[];
+            /**
+             * @description Public connectors that move from test to production when this run is confirmed.
+             * @default []
+             */
+            public_connectors_to_promote: {
+                /** Format: uuid */
+                connector_id: string;
+                slug: string;
+                display_name: string;
+            }[];
             approval: {
                 required: boolean;
                 /** @enum {string} */
-                reason: "rule" | "confirmed" | "none";
+                reason: "rule" | "confirmed" | "read_only" | "none";
+                rule_ids?: string[];
+                revision?: number;
             };
             result: {
                 /** Format: uuid */
@@ -44474,8 +44486,17 @@ export interface components {
                 granted: boolean;
                 /** Format: uuid */
                 pair_request_id: string | null;
-                /** @enum {string|null} */
-                approval_source: "click" | "typed" | null;
+                /**
+                 * @description How the final run was confirmed: a click, a typed short reply or a rule.
+                 * @enum {string|null}
+                 */
+                approval_source: "click" | "typed" | "rule" | null;
+                /** @description The workspace rule that confirmed the final run instead of the person. */
+                approval_rule?: {
+                    ids: string[];
+                    revision: number;
+                    name: string;
+                } | null;
                 run: {
                     /** @enum {string} */
                     state: "not_requested" | "blocked" | "queued" | "running" | "succeeded" | "failed";

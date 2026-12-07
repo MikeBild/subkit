@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
-import { scopeHash } from "../../conversations/approval-rules/scope.ts";
 import {
   createEmptyDraftDocument,
   withLatestPreview,
@@ -13,8 +12,8 @@ import {
   conversationElicitations,
   conversations,
   executions,
+  externalApprovalPolicies,
   mcpTasks,
-  toolApprovalRules,
   workflowExecutionAuthorities,
   workflowReviewReceipts,
   workflows,
@@ -48,7 +47,14 @@ afterAll(async () => {
 const DRY_RUN_INPUT = { day: "tomorrow", city: "Berlin" };
 const SAVE_CARD = { question: "Save and run?", commit_intent: { kind: "save_workflow_draft" } };
 
-async function conversationWithDraft(slug: string, status: "active" | "awaiting_input") {
+const TRANSFORM = [{ id: "result", kind: "transform", expression: "return { ok: true };" }];
+const SEND_URL = "https://api.lieferdienst-berlin.de/v1/send";
+
+async function conversationWithDraft(
+  slug: string,
+  status: "active" | "awaiting_input",
+  steps: Array<Record<string, unknown>> = TRANSFORM,
+) {
   const [conversation] = await srv.db
     .insert(conversations)
     .values({ tenant_id: srv.tenantId, owner_id: srv.userId, status })
@@ -63,7 +69,7 @@ async function conversationWithDraft(slug: string, status: "active" | "awaiting_
         workflow: {
           name: slug,
           slug,
-          steps: [{ id: "result", kind: "transform", expression: "return { ok: true };" }],
+          steps,
         },
       }),
       { ok: true, summary: "dry run passed", input: DRY_RUN_INPUT },
@@ -259,35 +265,23 @@ test("a typed ja without an open final card is not an approval", async () => {
 
 test("a matching workspace rule confirms the final card right after it opens", async () => {
   const headers = await browserSessionHeaders(srv, srv.userId);
-  const slug = "rule-confirmed-weather";
-  const scope = {
-    tool: "run_workflow",
-    target: slug,
-    account: null,
-    recipients: [],
-    verb: "run",
-  };
-  const [rule] = await srv.db
-    .insert(toolApprovalRules)
-    .values({
-      tenant_id: srv.tenantId,
-      user_id: srv.userId,
-      tool: "run_workflow",
-      scope,
-      scope_hash: scopeHash(scope),
-      state: "active",
-      source_quote: "Wetter-Workflows darfst du immer ausführen",
-      expires_at: new Date(Date.now() + 24 * 60 * 60_000), // allow-wall-clock: rule window fixture
-    })
-    .returning({ id: toolApprovalRules.id });
-  if (!rule) throw new Error("rule fixture missing");
-  const conversation_id = await conversationWithDraft(slug, "active");
+  const slug = "rule-confirmed-delivery";
+  await srv.db.delete(externalApprovalPolicies);
+  await srv.db.insert(externalApprovalPolicies).values({
+    tenant_id: srv.tenantId,
+    revision: 3,
+    rules: [{ area: "http", connector_id: null, operation: `POST ${SEND_URL}`, mode: "allow" }],
+    adopted: [],
+  });
+  const conversation_id = await conversationWithDraft(slug, "active", [
+    { id: "send", kind: "request", method: "POST", url: SEND_URL, body: {} },
+  ]);
   getMockProvider().setConversePlan(conversation_id, [
-    { tool: "ask_user_confirm", args: SAVE_CARD },
+    { tool: "save_workflow_draft", args: {} },
     { text: "Gespeichert." },
   ]);
 
-  const reply = await say(conversation_id, "Mach den Wetter-Workflow fertig.", headers);
+  const reply = await say(conversation_id, "Mach den Versand-Workflow fertig.", headers);
 
   expect(reply.status, JSON.stringify(reply.body)).toBe(200);
   const workflow = await savedWorkflow(slug);
@@ -296,21 +290,37 @@ test("a matching workspace rule confirms the final card right after it opens", a
   const effects = await effectsOf(workflow.id, conversation_id);
   expect(effects.authorities).toHaveLength(1);
   expect(effects.runs).toHaveLength(1);
+  expect(effects.resumes).toHaveLength(0);
+  expect(JSON.stringify(reply.body.events)).toContain("Gespeichert.");
+  const ruleIds = [`http|*|POST ${SEND_URL}`];
   const [completed] = await audited(
     "workflow.review_completed",
     "conversation_id",
     conversation_id,
   );
-  expect(completed).toMatchObject({ approval_source: "rule", approval_rule_id: rule.id });
+  expect(completed).toMatchObject({
+    approval_source: "rule",
+    approval_rule_ids: ruleIds,
+    approval_rule_revision: 3,
+  });
   const granted = await audited("workflow.authority_granted", "conversation_id", conversation_id);
-  expect(granted[0]).toMatchObject({ approval_source: "rule", approval_rule_id: rule.id });
+  expect(granted[0]).toMatchObject({ approval_source: "rule", approval_rule_ids: ruleIds });
+  const used = await audited(
+    "workspace.external_approval_used",
+    "conversation_id",
+    conversation_id,
+  );
+  expect(used).toEqual([
+    expect.objectContaining({ approval_kind: "rule", rule_ids: ruleIds, revision: 3 }),
+  ]);
   const [receipt] = await srv.db
     .select({ snapshot: workflowReviewReceipts.snapshot })
     .from(workflowReviewReceipts)
     .where(eq(workflowReviewReceipts.conversation_id, conversation_id));
   expect(receipt?.snapshot).toMatchObject({
     approval_source: "rule",
-    approval_rule: { id: rule.id, name: "Wetter-Workflows darfst du immer ausführen" },
+    approval_rule: { ids: ruleIds, revision: 3, name: `POST ${SEND_URL}` },
   });
   expect(await pendingCards(conversation_id)).toHaveLength(0);
+  await srv.db.delete(externalApprovalPolicies);
 });

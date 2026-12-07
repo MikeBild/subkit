@@ -284,6 +284,8 @@ export const workflowReviewEn = {
   "finalRun.retry": "Try again",
   "finalRun.confirmedByRule": "Confirmed by rule “{name}”.",
   "finalRun.confirmedTyped": "Confirmed by your reply in the chat.",
+  "finalRun.promotes.one": "Moves 1 public Connector to production: {names}",
+  "finalRun.promotes.other": "Moves {count} public Connectors to production: {names}",
 } as const;
 
 export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
@@ -584,4 +586,7 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
   "finalRun.retry": "Erneut versuchen",
   "finalRun.confirmedByRule": "Durch die Regel „{name}“ bestätigt.",
   "finalRun.confirmedTyped": "Durch deine Antwort im Chat bestätigt.",
+  "finalRun.promotes.one": "Übernimmt 1 öffentlichen Konnektor in den Echtbetrieb: {names}",
+  "finalRun.promotes.other":
+    "Übernimmt {count} öffentliche Konnektoren in den Echtbetrieb: {names}",
 };

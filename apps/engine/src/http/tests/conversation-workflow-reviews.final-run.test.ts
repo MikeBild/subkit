@@ -182,7 +182,7 @@ test("one click after the dry run saves, turns on in production, runs and resume
   const receipt = await prepareTurnOn(headers, card);
   expect(receipt.suggested_actions.grant?.environment).toBe("prod");
   expect(receipt.run_input_available).toBe(true);
-  expect(receipt.approval).toEqual({ required: true, reason: "none" });
+  expect(receipt.approval).toEqual({ required: true, reason: "read_only" });
 
   const done = await finalize(headers, card.conversationId, receipt, {
     start_run: true,
@@ -284,7 +284,7 @@ test("run now without a dry-run input is refused before anything is saved", asyn
   expect(saved).toHaveLength(0);
 });
 
-test("production that is not possible yet names the reason and offers test instead", async () => {
+test("a public test-only connector moves to production with the final run instead of blocking it", async () => {
   const [connector] = await srv.db
     .insert(connectors)
     .values({
@@ -320,13 +320,11 @@ test("production that is not possible yet names the reason and offers test inste
   expect(prepared.status, JSON.stringify(prepared.body)).toBe(201);
   const receipt = prepared.body as unknown as Receipt & {
     environment_blocks: Array<{ environment: string; code: string; connector_name: string | null }>;
+    public_connectors_to_promote: Array<{ connector_id: string; display_name: string }>;
   };
-  expect(receipt.suggested_actions.grant?.environment).toBe("dev");
-  expect(receipt.environment_blocks).toContainEqual(
-    expect.objectContaining({
-      environment: "prod",
-      code: "connector_missing",
-      connector_name: "Open-Meteo",
-    }),
-  );
+  expect(receipt.suggested_actions.grant?.environment).toBe("prod");
+  expect(receipt.environment_blocks).toEqual([]);
+  expect(receipt.public_connectors_to_promote).toEqual([
+    expect.objectContaining({ connector_id: connector.id, display_name: "Open-Meteo" }),
+  ]);
 });

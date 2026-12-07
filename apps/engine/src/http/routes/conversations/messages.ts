@@ -12,6 +12,7 @@ import {
   appendUserMessage,
   type ConversationTurnOutcome,
   describeTurnFailure,
+  finalRunFollowUp,
   humanChatAnswer,
   runConversationTurn,
   serializeEvent,
@@ -29,10 +30,7 @@ import {
   registerConversationAbort,
   unregisterConversationAbort,
 } from "../../../conversations/public/lifecycle.ts";
-import type { FinalizeFollowUp } from "../../../conversations/public/tool-contract.ts";
 import { logger } from "../../../logging/index.ts";
-import { enqueueElicitationResume } from "../../../queue/approval-resume.ts";
-import { getBoss } from "../../../queue/boss.ts";
 import { HttpError } from "../../errors.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import type { AppEnv } from "../../openapi.ts";
@@ -124,14 +122,6 @@ const uploadRoute = createRoute({
   },
 });
 
-function runningBoss() {
-  try {
-    return getBoss();
-  } catch {
-    return undefined;
-  }
-}
-
 export function registerMessagesRoutes(app: OpenAPIHono<AppEnv>): void {
   app.openapi(appendRoute, async (c) => {
     const principal = requireAuth(c);
@@ -144,11 +134,7 @@ export function registerMessagesRoutes(app: OpenAPIHono<AppEnv>): void {
       actor_id: principal.id,
       principal,
     });
-    const boss = c.get("boss") ?? runningBoss();
-    const followUp: FinalizeFollowUp = {
-      boss,
-      ...(boss ? { resume: (request) => enqueueElicitationResume(request, db, boss) } : {}),
-    };
+    const followUp = await finalRunFollowUp(db, c.get("boss"));
     const typed = await answerTypedFinalRun(
       {
         tenant_id: principal.tenant_id,

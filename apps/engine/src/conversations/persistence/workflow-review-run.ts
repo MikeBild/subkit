@@ -9,6 +9,7 @@ import {
 } from "../../db/index.ts";
 import {
   assessAuthorityEnvironments,
+  draftConnectorPromotions,
   type WorkflowReviewReceipt,
   workflowJsonDigest,
 } from "../../workflows/index.ts";
@@ -43,6 +44,16 @@ export async function environmentBlocks(tx: Executor, tenant_id: string, definit
             step_id: reason.step_id,
             connector_name: reason.connector_name,
           })),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function connectorsToPromote(tx: Executor, tenant_id: string, definition: unknown) {
+  try {
+    return (await draftConnectorPromotions(tx, tenant_id, definition)).map(
+      ({ connector_id, slug, display_name }) => ({ connector_id, slug, display_name }),
     );
   } catch {
     return [];

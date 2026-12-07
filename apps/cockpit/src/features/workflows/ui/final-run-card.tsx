@@ -57,7 +57,7 @@ export function FinalRunCardView({
   onRetry: () => void;
   testId: string;
 }) {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const options = receipt ? finalRunOptions(receipt) : null;
   const outcome = state === "done" && receipt ? finalRunOutcome(receipt) : null;
   const acting = state === "acting";
@@ -65,6 +65,7 @@ export function FinalRunCardView({
   const environmentLabel = (environment: "dev" | "prod") =>
     t(environment === "prod" ? "run.environment.prod" : "run.environment.dev");
   const schedule = receipt?.suggested_actions.schedule ?? null;
+  const promotions = receipt?.public_connectors_to_promote ?? [];
   const blockReason = options?.prodBlocks[0];
   const outcomeLine = outcome
     ? outcome.kind === "saved"
@@ -210,6 +211,13 @@ export function FinalRunCardView({
                   ))}
                 </ul>
               </div>
+            ) : null}
+            {promotions.length > 0 && options?.environment === "prod" ? (
+              <p data-testid={`${testId}-promotes`}>
+                {tn("finalRun.promotes", promotions.length, {
+                  names: promotions.map((connector) => connector.display_name).join(", "),
+                })}
+              </p>
             ) : null}
             {schedule ? (
               <p data-testid={`${testId}-schedule`}>

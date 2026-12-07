@@ -1,21 +1,22 @@
 import { FINAL_RUN_PICK_COPY, FINAL_RUN_PICK_KIND } from "@shared/i18n/final-run-pick.ts";
 import { type FinalRunReply, finalRunReply } from "@shared/typed-reply.ts";
-import { and, eq } from "drizzle-orm";
-import type { ResolvedPrincipal } from "../auth/types.ts";
-import type { Db } from "../db/client.ts";
-import { conversationElicitations, toolApprovalRules } from "../db/schema/index.ts";
-import { pairApprovalRequired } from "../identity/approval-policy.ts";
+import type { PgBoss } from "pg-boss";
+import type { ResolvedPrincipal } from "../auth/index.ts";
+import type { Db } from "../db/index.ts";
+import { pairApprovalRequired } from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
-import type { WorkflowReviewReceipt } from "../workflows/review-receipt.ts";
+import type { WorkflowReviewReceipt } from "../workflows/index.ts";
 import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
-import { transitionConversation } from "./persistence/conversation-status.ts";
-import { appendMessage, insertToolCall, updateToolCallOutput } from "./persistence/index.ts";
+import { connectorNames, insertFinalRunPick } from "./persistence/final-run-store.ts";
 import type { FinalizeFollowUp } from "./persistence/workflow-review-run.ts";
+import {
+  type ApprovalRuleCover,
+  principalReviewSession,
+} from "./persistence/workflow-review-view.ts";
 import { readTaskRunScope } from "./service/task-run-access.ts";
 import {
   finalizeConfirmedReview,
   prepareWorkflowReview,
-  principalReviewSession,
   WorkflowReviewError,
 } from "./workflow-review.ts";
 
@@ -64,7 +65,7 @@ export interface FinalRunConfirmation {
   principal: ResolvedPrincipal;
   reply: FinalRunReply;
   source: "typed" | "rule";
-  rule?: { id: string; name: string } | null;
+  rule?: ApprovalRuleCover | null;
 }
 
 export async function confirmFinalRunCard(
@@ -147,46 +148,12 @@ async function askWhichCard(
     reply,
     options: open.map((card) => ({ value: card.id, label: card.summary })),
   };
-  return db.transaction(async (tx) => {
-    const messageId = await appendMessage(tx, p.tenant_id, p.conversation_id, "assistant", {
-      text: copy.question,
-      fast_path: true,
-    });
-    const toolCallId = await insertToolCall(tx, {
-      tenant_id: p.tenant_id,
-      conversation_id: p.conversation_id,
-      parent_message_id: messageId,
-      tool: "ask_user_choice",
-      input,
-      approval_required: false,
-    });
-    const [pick] = await tx
-      .insert(conversationElicitations)
-      .values({
-        tenant_id: p.tenant_id,
-        conversation_id: p.conversation_id,
-        tool_call_id: toolCallId,
-        parent_message_id: messageId,
-        tool_name: "ask_user_choice",
-        summary: copy.summary,
-        input,
-        status: "pending",
-      })
-      .returning({ id: conversationElicitations.id });
-    if (!pick) throw new Error("final-run pick insert returned no row");
-    await updateToolCallOutput(
-      tx,
-      toolCallId,
-      { status: "awaiting_input", elicitation_id: pick.id },
-      "pending",
-    );
-    await transitionConversation(tx, {
-      tenant_id: p.tenant_id,
-      conversation_id: p.conversation_id,
-      to: "awaiting_input",
-      set: { updated_at: new Date() },
-    });
-    return pick.id;
+  return insertFinalRunPick(db, {
+    tenant_id: p.tenant_id,
+    conversation_id: p.conversation_id,
+    question: copy.question,
+    summary: copy.summary,
+    input,
   });
 }
 
@@ -312,34 +279,35 @@ async function coveringRuleName(
   db: Db,
   tenant_id: string,
   receipt: WorkflowReviewReceipt,
-): Promise<{ id: string; name: string } | null> {
-  const rule_id = receipt.approval.rule_id;
-  if (!rule_id) return null;
-  const [rule] = await db
-    .select({
-      id: toolApprovalRules.id,
-      scope: toolApprovalRules.scope,
-      quote: toolApprovalRules.source_quote,
+): Promise<ApprovalRuleCover | null> {
+  const ids = receipt.approval.rule_ids ?? [];
+  const revision = receipt.approval.revision;
+  if (ids.length === 0 || revision === undefined) return null;
+  const connectorIds = ids
+    .map((id) => id.split("|")[1])
+    .filter((id): id is string => !!id && id !== "*");
+  const named = await connectorNames(db, tenant_id, connectorIds);
+  const name = ids
+    .map((id) => {
+      const [area = "", connector = "*", operation = "*"] = id.split("|");
+      if (operation !== "*") return operation;
+      return named.find((row) => row.id === connector)?.name ?? area;
     })
-    .from(toolApprovalRules)
-    .where(and(eq(toolApprovalRules.tenant_id, tenant_id), eq(toolApprovalRules.id, rule_id)))
-    .limit(1);
-  if (!rule) return null;
-  return { id: rule.id, name: rule.quote ?? rule.scope.target ?? rule.scope.tool };
+    .join(", ");
+  return { ids, revision, name };
 }
 
-export async function finalRunFollowUp(db: Db): Promise<FinalizeFollowUp> {
-  const [{ getBoss }, { enqueueElicitationResume }] = await Promise.all([
-    import("../queue/boss.ts"),
-    import("../queue/approval-resume.ts"),
-  ]);
-  const boss = (() => {
-    try {
-      return getBoss();
-    } catch {
-      return undefined;
-    }
-  })();
+export async function finalRunFollowUp(db: Db, given?: PgBoss): Promise<FinalizeFollowUp> {
+  const { getBoss, enqueueElicitationResume } = await import("../queue/index.ts");
+  const boss =
+    given ??
+    (() => {
+      try {
+        return getBoss();
+      } catch {
+        return undefined;
+      }
+    })();
   if (!boss) return { boss: undefined };
   return { boss, resume: (request) => enqueueElicitationResume(request, db, boss) };
 }

@@ -45,6 +45,7 @@ function receipt(overrides: Partial<FinalRunReceipt> = {}): FinalRunReceipt {
     suggested_actions: { activate: false, grant, schedule: null },
     run_input_available: true,
     environment_blocks: [],
+    public_connectors_to_promote: [],
     approval: { required: true, reason: "none" },
     result: null,
     ...overrides,
@@ -227,18 +228,33 @@ describe("final run model", () => {
         granted: true,
         pair_request_id: null,
         approval_source: "rule",
-        approval_rule: {
-          id: "00000000-0000-4000-8000-000000000005",
-          name: "Wetter-Workflows immer",
-        },
+        approval_rule: { ids: ["http|*|*"], revision: 2, name: "Weather workflows always" },
         run: { state: "queued", execution_id: null, reason: null },
       },
     });
     expect(render("done", confirmed, "de").text).toContain(
-      "Durch die Regel „Wetter-Workflows immer“ bestätigt.",
+      de["finalRun.confirmedByRule"].replace("{name}", "Weather workflows always"),
     );
     expect(render("done", confirmed, "en").text).toContain(
-      "Confirmed by rule “Wetter-Workflows immer”.",
+      "Confirmed by rule “Weather workflows always”.",
+    );
+  });
+
+  test("open: the card names the public connectors that move to production", () => {
+    const open = receipt({
+      public_connectors_to_promote: [
+        {
+          connector_id: "00000000-0000-4000-8000-000000000006",
+          slug: "open-meteo",
+          display_name: "Open-Meteo",
+        },
+      ],
+    });
+    expect(render("ready", open, "de").text).toContain(
+      de["finalRun.promotes.one"].replace("{names}", "Open-Meteo"),
+    );
+    expect(render("ready", open, "en").text).toContain(
+      "Moves 1 public Connector to production: Open-Meteo",
     );
   });
 });

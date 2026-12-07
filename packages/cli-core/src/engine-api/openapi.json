@@ -46788,6 +46788,31 @@
             },
             "description": "Why an environment cannot run this workflow yet, per connector step."
           },
+          "public_connectors_to_promote": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connector_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "connector_id",
+                "slug",
+                "display_name"
+              ]
+            },
+            "default": [],
+            "description": "Public connectors that move from test to production when this run is confirmed."
+          },
           "approval": {
             "type": "object",
             "properties": {
@@ -46799,8 +46824,18 @@
                 "enum": [
                   "rule",
                   "confirmed",
+                  "read_only",
                   "none"
                 ]
+              },
+              "rule_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "revision": {
+                "type": "integer"
               }
             },
             "required": [
@@ -46856,8 +46891,36 @@
                 "enum": [
                   "click",
                   "typed",
+                  "rule",
                   null
-                ]
+                ],
+                "description": "How the final run was confirmed: a click, a typed short reply or a rule."
+              },
+              "approval_rule": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ids",
+                  "revision",
+                  "name"
+                ],
+                "description": "The workspace rule that confirmed the final run instead of the person."
               },
               "run": {
                 "type": [
@@ -46928,7 +46991,8 @@
           "run_input_available",
           "environment_blocks",
           "approval",
-          "result"
+          "result",
+          "public_connectors_to_promote"
         ]
       },
       "SuggestNextFeedbackResponse": {

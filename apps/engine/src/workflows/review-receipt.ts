@@ -95,10 +95,21 @@ export const WorkflowReviewReceiptSchema = z
         }),
       )
       .describe("Why an environment cannot run this workflow yet, per connector step."),
+    public_connectors_to_promote: z
+      .array(
+        z.object({
+          connector_id: z.string().uuid(),
+          slug: z.string(),
+          display_name: z.string(),
+        }),
+      )
+      .default([])
+      .describe("Public connectors that move from test to production when this run is confirmed."),
     approval: z.object({
       required: z.boolean(),
-      reason: z.enum(["rule", "confirmed", "none"]),
-      rule_id: z.string().uuid().optional(),
+      reason: z.enum(["rule", "confirmed", "read_only", "none"]),
+      rule_ids: z.array(z.string()).optional(),
+      revision: z.number().int().optional(),
     }),
     result: z
       .object({
@@ -114,7 +125,7 @@ export const WorkflowReviewReceiptSchema = z
           .nullable()
           .describe("How the final run was confirmed: a click, a typed short reply or a rule."),
         approval_rule: z
-          .object({ id: z.string().uuid(), name: z.string() })
+          .object({ ids: z.array(z.string()), revision: z.number().int(), name: z.string() })
           .nullable()
           .optional()
           .describe("The workspace rule that confirmed the final run instead of the person."),
