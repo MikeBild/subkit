@@ -75,3 +75,9 @@ export function fullTimestamp(locale: Locale, iso: string): string {
     timeStyle: "long",
   }).format(at);
 }
+
+export function environmentLabelKey(environment: unknown): TranslationKey | null {
+  if (environment === "prod") return "authority.production";
+  if (environment === "dev") return "authority.development";
+  return null;
+}

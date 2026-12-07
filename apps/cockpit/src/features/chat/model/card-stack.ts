@@ -106,6 +106,7 @@ export function cardStackOf(
   const support: ServerSupportItem[] = [];
   const closed: ClosedCardItem[] = [];
   for (const entry of entries) {
+    if (entry.card.kind === "result") continue;
     const delivery = supportDelivery(entry.card);
     const visibleSupport =
       delivery !== null && (entry.card.state === "open" || entry.card.kind === "status");

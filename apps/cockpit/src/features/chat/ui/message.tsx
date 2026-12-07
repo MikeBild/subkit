@@ -638,6 +638,7 @@ export function ChatMessage({
           <ChatRunResultCard
             executionId={liveRunId}
             testId={`chat-message-${messageIndex}-tool-${partIndex}-result`}
+            onFix={() => onInstruction({ message: t("remedy.chatPrompt"), references: [] })}
           />
         ) : null}
         {preview ? (

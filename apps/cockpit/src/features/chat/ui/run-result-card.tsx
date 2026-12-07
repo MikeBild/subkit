@@ -1,7 +1,9 @@
 import { fromExecution } from "@ui/lib/status-vocabulary";
+import { Button } from "@/components/cockpit/patterns";
 import { runResultMarkdown } from "@/features/operations";
 import {
   CompactResult,
+  environmentLabelKey,
   formatRunDuration,
   RunLink,
   RunMetaLine,
@@ -14,6 +16,7 @@ import { useChatRunResult } from "../hooks/run-result";
 
 interface RunDetailLike {
   status?: unknown;
+  execution_environment?: unknown;
   workflow_name?: unknown;
   started_at?: string | null;
   finished_at?: string | null;
@@ -24,16 +27,20 @@ export function ChatRunResultView({
   detail,
   output = null,
   testId,
+  onFix,
 }: {
   executionId: string;
   detail: unknown;
   output?: string | null;
   testId: string;
+  onFix?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
   if (detail === null || typeof detail !== "object") return null;
   const run = detail as RunDetailLike;
   const status = typeof run.status === "string" ? run.status : "unknown";
+  const state = fromExecution(status) ?? "stopped";
+  const environment = environmentLabelKey(run.execution_environment);
   const ms = runDurationMs({
     started_at: run.started_at ?? null,
     finished_at: run.finished_at ?? null,
@@ -52,16 +59,26 @@ export function ChatRunResultView({
       title={name}
       line={
         <RunMetaLine
-          state={fromExecution(status) ?? "stopped"}
+          state={state}
           startedAt={run.started_at}
-          parts={[ms === null ? null : formatRunDuration(locale, ms)]}
+          parts={[
+            ms === null ? null : formatRunDuration(locale, ms),
+            environment ? t(environment) : null,
+          ]}
           testId={`${testId}-meta`}
         />
       }
     >
       {value ? <CompactResult value={value} testId={`${testId}-output`} /> : null}
       <RunRecordButtons detail={detail} testId={testId} />
-      <RunLink executionId={executionId} testId={`${testId}-run`} />
+      <div className="flex flex-wrap items-center gap-3">
+        {state === "failed" && onFix ? (
+          <Button type="button" size="sm" data-testid={`${testId}-fix`} onClick={onFix}>
+            {t("remedy.chat")}
+          </Button>
+        ) : null}
+        <RunLink executionId={executionId} testId={`${testId}-run`} />
+      </div>
     </RunResultPanel>
   );
 }
@@ -69,9 +86,11 @@ export function ChatRunResultView({
 export function ChatRunResultCard({
   executionId,
   testId,
+  onFix,
 }: {
   executionId: string;
   testId: string;
+  onFix?: (() => void) | undefined;
 }) {
   const result = useChatRunResult(executionId);
   if (!result) return null;
@@ -81,6 +100,7 @@ export function ChatRunResultCard({
       detail={result.detail}
       output={result.output}
       testId={testId}
+      onFix={onFix}
     />
   );
 }

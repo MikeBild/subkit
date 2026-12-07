@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { translate } from "@/lib/i18n";
 import {
+  environmentLabelKey,
   fullTimestamp,
   runStepRole,
   stepEnd,
@@ -59,4 +60,11 @@ test("the full timestamp names the weekday and the time zone", () => {
   expect(text).toContain("Montag");
   expect(text).toContain("2026");
   expect(fullTimestamp("en", "not a date")).toBe("not a date");
+});
+
+test("the environment of a run maps to its label", () => {
+  expect(environmentLabelKey("prod")).toBe("authority.production");
+  expect(environmentLabelKey("dev")).toBe("authority.development");
+  expect(environmentLabelKey(undefined)).toBeNull();
+  expect(environmentLabelKey("staging")).toBeNull();
 });

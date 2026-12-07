@@ -61,7 +61,12 @@ import {
   truncatedSteps,
 } from "../model/run-outcome";
 import { runIsLive, runRail } from "../model/run-rail";
-import { runStepRole, stepsOpenByDefault, stepsSummary } from "../model/run-result-view";
+import {
+  environmentLabelKey,
+  runStepRole,
+  stepsOpenByDefault,
+  stepsSummary,
+} from "../model/run-result-view";
 import {
   formatRunDuration,
   isExecutionRecord,
@@ -256,18 +261,16 @@ export function RunHeaderMeta({ run }: { run: Execution }) {
   const directory = useActorDirectory(true);
   const caller = runCaller(run, directory, t);
   const ms = runDurationMs(run);
-  const environment = (run as Execution & { execution_environment?: string }).execution_environment;
+  const environment = environmentLabelKey(
+    (run as Execution & { execution_environment?: string }).execution_environment,
+  );
   return (
     <RunMetaLine
       state={fromExecution(run.status) ?? "stopped"}
       startedAt={run.started_at}
       parts={[
         ms === null ? null : formatRunDuration(locale, ms),
-        environment === "prod"
-          ? t("authority.production")
-          : environment === "dev"
-            ? t("authority.development")
-            : null,
+        environment ? t(environment) : null,
         caller.who,
       ]}
       testId="run-detail-meta"

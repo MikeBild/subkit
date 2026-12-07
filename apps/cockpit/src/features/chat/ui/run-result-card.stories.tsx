@@ -1,6 +1,6 @@
 import { RESULT_SAMPLES } from "@catalog/cards/result-samples.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { withI18n } from "@/lib/story-i18n";
 import { ChatPreviewResultView, ChatRunResultView } from "./run-result-card";
 
@@ -65,11 +65,34 @@ export const Table: Story = {
 
 export const Failed: Story = {
   args: {
-    detail: { ...detail, status: "failed", workflow_name: "Meine offenen Jira-Tickets" },
+    detail: {
+      ...detail,
+      status: "failed",
+      workflow_name: "Meine offenen Jira-Tickets",
+      execution_environment: "prod",
+    },
     output: null,
+    onFix: fn(),
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvasElement.querySelector("[data-state=failed]")).not.toBeNull();
+    await expect(canvas.getByText("Echtbetrieb")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Im Chat beheben" }));
+    await expect(args.onFix).toHaveBeenCalledOnce();
+  },
+};
+
+export const Running: Story = {
+  args: {
+    detail: { ...detail, status: "running", finished_at: null, execution_environment: "dev" },
+    output: null,
+    onFix: fn(),
   },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector("[data-state=failed]")).not.toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Test")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Im Chat beheben" })).toBeNull();
   },
 };
 

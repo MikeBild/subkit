@@ -44114,7 +44114,7 @@ export interface components {
             /** Format: uuid */
             conversation_id: string;
             /** @enum {string} */
-            kind: "confirm" | "choice" | "multi" | "text" | "form" | "support" | "status";
+            kind: "confirm" | "choice" | "multi" | "text" | "form" | "support" | "status" | "result";
             /** @enum {string} */
             state: "open" | "fulfilled" | "superseded" | "expired" | "cancelled";
             question: string | null;

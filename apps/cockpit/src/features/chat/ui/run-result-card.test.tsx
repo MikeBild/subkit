@@ -100,3 +100,26 @@ test("only a live workflow run hands its execution to the card", () => {
   expect(liveRunExecutionId({ data: { execution_id: "run-7", hold_writes: true } })).toBeNull();
   expect(liveRunExecutionId({ ok: false, error: "permission_denied" })).toBeNull();
 });
+
+test("a chat run names its environment next to the duration", () => {
+  const de = render("de", { ...detail, record_links: [], execution_environment: "prod" });
+  expect(de).toContain(translate("de", "authority.production"));
+  const en = render("en", { ...detail, record_links: [], execution_environment: "dev" });
+  expect(en).toContain(translate("en", "authority.development"));
+});
+
+test("a failed chat run offers to fix it in the chat; a successful one does not", () => {
+  const failed = { ...detail, status: "failed", record_links: [] };
+  const withFix = wrap(
+    "de",
+    <ChatRunResultView executionId="run-7" detail={failed} testId="t" onFix={() => undefined} />,
+  );
+  expect(withFix).toContain('data-testid="t-fix"');
+  expect(withFix).toContain(translate("de", "remedy.chat"));
+  const succeeded = wrap(
+    "de",
+    <ChatRunResultView executionId="run-7" detail={detail} testId="t" onFix={() => undefined} />,
+  );
+  expect(succeeded).not.toContain('data-testid="t-fix"');
+  expect(render("de", failed)).not.toContain('data-testid="t-fix"');
+});
