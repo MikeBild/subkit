@@ -13,7 +13,7 @@ export type TypedReply =
 const MESSAGE: TypedReply = { kind: "message" };
 const REFUSED: TypedReply = { kind: "refused" };
 
-const LINK_KEYS = ["authorization_url"];
+const LINK_KEYS = ["approval_url", "authorization_url"];
 
 const BUTTON_ONLY_KINDS: ReadonlySet<unknown> = new Set(["support_report"]);
 

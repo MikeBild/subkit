@@ -18,6 +18,7 @@ export {
   reservationEstimateSeconds,
   settledAudioSeconds,
 } from "./core/transcription-reservation.ts";
+export { detectFalseToolAbsence, type FalseToolAbsence } from "./critic/tool-absence.ts";
 export * from "./errors.ts";
 export { LlmAccessMissing, WORKSPACE_AI_ACCESS_MISSING } from "./errors.ts";
 export { runExtractFlow } from "./flows/extract.ts";

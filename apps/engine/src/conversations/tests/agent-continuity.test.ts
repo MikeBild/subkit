@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { TOOL_ABSENCE_SAMPLES_DE } from "@shared/i18n/tool-absence-phrases.ts";
 import { eq } from "drizzle-orm";
 import { conversations, workflows, workflowVersions } from "../../db/schema/index.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { createEmptyDraftDocument } from "../authoring-state/index.ts";
 import type { TurnEvent } from "../types.ts";
 import {
@@ -10,6 +12,8 @@ import {
   createConversationTestCtx,
   respondElicitationForTest,
 } from "./setup.ts";
+
+const nextUuid = createDeterministicUuidFactory(0x4c_0471);
 
 let ctx: ConversationTestCtx;
 
@@ -30,7 +34,7 @@ async function weatherWorkflow(): Promise<{ workflow_id: string; v2: string }> {
     .insert(workflows)
     .values({
       tenant_id: ctx.tenant_id,
-      slug: `berlin-weather-${crypto.randomUUID().slice(0, 8)}`,
+      slug: `berlin-weather-${nextUuid().slice(0, 8)}`,
       name: "Berlin weather",
       lifecycle: "active",
     })
@@ -96,7 +100,7 @@ test("after an approval card resolves, the turn reads the authoritative workflow
       tenant_id: ctx.tenant_id,
       conversation_id: conversationId,
       actor_id: ctx.user_id,
-      message: "Bitte kümmere dich um den Berlin-Wetter-Workflow.",
+      message: TOOL_ABSENCE_SAMPLES_DE.careForWorkflow,
     },
     ctx.testDb.db,
   );
@@ -125,9 +129,9 @@ test("after an approval card resolves, the turn reads the authoritative workflow
 test("a reply that calls an available capability unavailable is retried in the same turn", async () => {
   const conversationId = await newConversation();
   getMockProvider().setConversePlan(conversationId, [
-    { text: "Das Ausführen von Workflows ist in dieser Unterhaltung leider nicht verfügbar." },
+    { text: TOOL_ABSENCE_SAMPLES_DE.runUnavailable },
     { tool: "list_workflows", args: {} },
-    { text: "Doch: ich kann Workflows hier ausführen." },
+    { text: TOOL_ABSENCE_SAMPLES_DE.runAfterAll },
   ]);
   const outcome = await appendMessageWithTurn(
     {

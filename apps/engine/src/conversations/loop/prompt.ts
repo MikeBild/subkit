@@ -18,13 +18,16 @@ import {
 } from "../core/loop.ts";
 import { RUN_VERB_RE } from "../intent-patterns.ts";
 import { buildUserContentParts } from "../persistence/index.ts";
+import {
+  renderWorkflowStateContext,
+  WORKFLOW_STATE_HEADING,
+} from "../persistence/workflow-state-context.ts";
 import { PLAYBOOK_GUIDANCE, readPlaybook } from "../playbook.ts";
 import { lockedToolsBySkill } from "../tools/authoring-palette.ts";
 import {
   TASK_RUN_UNTRUSTED_CONTENT_NOTE,
   taskRunMarkerOf,
 } from "../tools/sdk-wrap/task-run-guard.ts";
-import { renderWorkflowStateContext, WORKFLOW_STATE_HEADING } from "../workflow-state-context.ts";
 import { renderAuthoringContextBlock } from "./authoring-context-block.ts";
 import { appendVolatileSystemContext } from "./shared.ts";
 import type {

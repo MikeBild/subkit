@@ -1,11 +1,11 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
-import type { Db } from "../db/client.ts";
 import {
+  type Db,
   executions,
   workflowExecutionAuthorities,
   workflows,
   workflowVersions,
-} from "../db/schema/index.ts";
+} from "../../db/index.ts";
 
 export const WORKFLOW_STATE_HEADING = "CURRENT WORKFLOW STATE";
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { TOOL_ABSENCE_SAMPLES_DE } from "@shared/i18n/tool-absence-phrases.ts";
 import { detectToolHallucinatedAbsence } from "../tool-not-available-guard.ts";
 
 const PALETTE = new Set([
@@ -92,8 +93,7 @@ describe("detectToolHallucinatedAbsence", () => {
 
   it("fires on a German capability claim that names no tool", () => {
     const v = detectToolHallucinatedAbsence({
-      assistantText:
-        "Ich kann hier nicht weitermachen, weil die Funktion zum Anlegen des Connectors in dieser Unterhaltung gerade nicht verfügbar ist.",
+      assistantText: TOOL_ABSENCE_SAMPLES_DE.connectorFunctionMissing,
       palette: new Set(["start_connector_from_description", "probe_connector_draft"]),
     });
     expect(v.hallucinated).toBe(true);
@@ -111,7 +111,7 @@ describe("detectToolHallucinatedAbsence", () => {
 
   it("stays quiet when the capability's tools are not in the palette", () => {
     const v = detectToolHallucinatedAbsence({
-      assistantText: "Das Anlegen von Connectors steht mir hier nicht zur Verfügung.",
+      assistantText: TOOL_ABSENCE_SAMPLES_DE.connectorNotProvided,
       palette: new Set(["list_workflows"]),
     });
     expect(v.hallucinated).toBe(false);
@@ -119,8 +119,7 @@ describe("detectToolHallucinatedAbsence", () => {
 
   it("stays quiet when an upstream service is unavailable", () => {
     const v = detectToolHallucinatedAbsence({
-      assistantText:
-        "Der Wetterdienst ist gerade nicht verfügbar; der Connector antwortet mit 503.",
+      assistantText: TOOL_ABSENCE_SAMPLES_DE.serviceDown,
       palette: new Set(["start_connector_from_description", "run_workflow"]),
     });
     expect(v.hallucinated).toBe(false);

@@ -1,5 +1,5 @@
 import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
-import type { CreationKind } from "../../llm/runtime/creation-deliverable.ts";
+import type { CreationKind } from "../../llm/index.ts";
 import { REVIEW_DECISIONS } from "../../llm/runtime/step-router.ts";
 import {
   detectAuthoringIntent,

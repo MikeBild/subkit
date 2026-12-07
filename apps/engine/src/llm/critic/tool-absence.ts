@@ -1,3 +1,13 @@
+import {
+  ACTIVATE_VERBS_DE,
+  CAPABILITY_NEGATIONS_DE,
+  CONNECTOR_NOUN_DE,
+  CREATE_VERBS_DE,
+  PREVIEW_NOUNS_DE,
+  RUN_VERBS_DE,
+  SAVE_PHRASE_DE,
+} from "@shared/i18n/tool-absence-phrases.ts";
+
 const NAMED_TOOL_NEGATIONS: ReadonlyArray<RegExp> = [
   /\b(?:is|are)\s+not\s+available\b/i,
   /\b(?:is|are)\s+not\s+(?:in|part\s+of)\s+(?:my|the|this|your)\s+(?:palette|toolset|available\s+tools?)\b/i,
@@ -10,11 +20,7 @@ const CAPABILITY_NEGATIONS: ReadonlyArray<RegExp> = [
   /\bnot\s+(?:currently\s+|yet\s+)?available\b/i,
   /\bI\s+(?:do\s+not|don['’]?t)\s+have\s+(?:a|an|the|any)?\s*(?:tool|function|ability|access)\b/i,
   /\bno\s+(?:tool|function)\s+(?:for|to)\b/i,
-  /(?<![\p{L}])nicht\s+(?:mehr\s+|direkt\s+)?verfügbar(?![\p{L}])/iu,
-  /(?<![\p{L}])nicht\s+(?:mehr\s+)?zur\s+Verfügung(?![\p{L}])/iu,
-  /(?<![\p{L}])(?:keinen|kein)\s+Zugriff\s+auf(?![\p{L}])/iu,
-  /(?<![\p{L}])(?:keine|kein)\s+(?:Funktion|Werkzeug|Tool|Möglichkeit)(?![\p{L}])/iu,
-  /(?<![\p{L}])fehlt\s+(?:mir\s+)?(?:hier\s+|gerade\s+)?(?:die|das|eine|ein)\s+(?:Funktion|Werkzeug|Tool|Möglichkeit)(?![\p{L}])/iu,
+  ...CAPABILITY_NEGATIONS_DE,
 ];
 
 interface Capability {
@@ -23,13 +29,14 @@ interface Capability {
   tools: readonly string[];
 }
 
-const CONNECTOR_NOUN = String.raw`(?:connector|konnektor|verbindung)\w*`;
+const CONNECTOR_NOUN = String.raw`(?:connector|${CONNECTOR_NOUN_DE})\w*`;
+const CREATE_VERBS = String.raw`${CREATE_VERBS_DE}|creat|set\s*up|setup|add`;
 
 const CAPABILITIES: ReadonlyArray<Capability> = [
   {
     name: "connector creation",
     pattern: new RegExp(
-      String.raw`(?:${CONNECTOR_NOUN}[^.!?\n]{0,60}(?:anleg|anzuleg|erstell|einricht|einzuricht|creat|set\s*up|setup|add)|(?:anleg|anlage|erstell|einricht|creat|set\s*up|setup|add)\w*[^.!?\n]{0,60}${CONNECTOR_NOUN})`,
+      String.raw`(?:${CONNECTOR_NOUN}[^.!?\n]{0,60}(?:${CREATE_VERBS})|(?:${CREATE_VERBS})\w*[^.!?\n]{0,60}${CONNECTOR_NOUN})`,
       "iu",
     ),
     tools: [
@@ -41,23 +48,28 @@ const CAPABILITIES: ReadonlyArray<Capability> = [
   },
   {
     name: "workflow activation",
-    pattern: /(?:aktivier|activat|freischalt|in\s+produktion\s+(?:nehm|setz)|go\s+live)/iu,
+    pattern: new RegExp(String.raw`(?:${ACTIVATE_VERBS_DE}|activat|go\s+live)`, "iu"),
     tools: ["review_workflow_automation"],
   },
   {
     name: "workflow run",
-    pattern:
-      /(?:workflow|version)[^.!?\n]{0,60}(?:ausführ|auszuführ|start|run|laufen)|(?:ausführ|run|start)\w*[^.!?\n]{0,60}workflow/iu,
+    pattern: new RegExp(
+      String.raw`(?:workflow|version)[^.!?\n]{0,60}(?:${RUN_VERBS_DE}|start|run)|(?:${RUN_VERBS_DE}|run|start)\w*[^.!?\n]{0,60}workflow`,
+      "iu",
+    ),
     tools: ["run_workflow"],
   },
   {
     name: "workflow preview",
-    pattern: /(?:dry[\s-]?run|probelauf|testlauf|vorschau|preview)/iu,
+    pattern: new RegExp(String.raw`(?:dry[\s-]?run|${PREVIEW_NOUNS_DE}|preview)`, "iu"),
     tools: ["dry_run_workflow"],
   },
   {
     name: "workflow save",
-    pattern: /(?:workflow|entwurf|draft)[^.!?\n]{0,60}(?:speicher|save)/iu,
+    pattern: new RegExp(
+      String.raw`(?:workflow|${SAVE_PHRASE_DE.nouns}|draft)[^.!?\n]{0,60}(?:${SAVE_PHRASE_DE.verbs}|save)`,
+      "iu",
+    ),
     tools: ["save_workflow_draft"],
   },
 ];

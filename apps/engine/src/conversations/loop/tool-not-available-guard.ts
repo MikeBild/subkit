@@ -1,4 +1,4 @@
-import { detectFalseToolAbsence } from "../../llm/critic/tool-absence.ts";
+import { detectFalseToolAbsence } from "../../llm/index.ts";
 
 export interface ToolHallucinatedAbsenceVerdict {
   hallucinated: boolean;

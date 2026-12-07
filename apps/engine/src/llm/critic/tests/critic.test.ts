@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { TOOL_ABSENCE_SAMPLES_DE } from "@shared/i18n/tool-absence-phrases.ts";
 import { runCritic, summarizeToolResult } from "../index.ts";
 
 describe("save_workflow_draft rubric", () => {
@@ -438,8 +439,7 @@ describe("chat rubric schema", () => {
 });
 
 describe("critic — false claims that a capability is unavailable", () => {
-  const claim =
-    "Ich kann nicht weitermachen: die Funktion zum Anlegen des Connectors ist in dieser Unterhaltung gerade nicht verfügbar.";
+  const claim = TOOL_ABSENCE_SAMPLES_DE.connectorFunctionMissing;
 
   it("fails a reply that denies a capability whose tool is in the turn's palette", async () => {
     const v = await runCritic({

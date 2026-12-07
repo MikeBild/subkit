@@ -116,26 +116,15 @@ describe("a typed yes answers the one open approval card", () => {
       expect(typedReply(question, text)).toEqual({ kind: "message" });
   });
 
-  test("a sign-in link is answered with its button only", () => {
-    const question = {
-      tool_name: "ask_user_confirm",
-      input: { question: "Sign in again?", authorization_url: "https://id.example/authorize" },
-    };
-    expect(questionClass(question)).toBe("button_only");
-    expect(typedReply(question, "ja")).toEqual({ kind: "message" });
-  });
-
-  test("a typed yes answers the single open approval card that also carries a link", () => {
-    const question = {
-      tool_name: "ask_user_confirm",
-      input: { question: "Allow once?", approval_url: "https://subkit.example/approve/1" },
-    };
-    expect(questionClass(question)).toBe("authority");
-    for (const text of ["freigegeben", "na los", "ja"])
-      expect(typedReply(question, text), text).toEqual({
-        kind: "answer",
-        output: { confirmed: true },
-      });
+  test("an approval that needs a link is answered with its buttons only", () => {
+    for (const input of [
+      { question: "Allow once?", approval_url: "https://subkit.example/approve/1" },
+      { question: "Sign in again?", authorization_url: "https://id.example/authorize" },
+    ]) {
+      const question = { tool_name: "ask_user_confirm", input };
+      expect(questionClass(question)).toBe("button_only");
+      expect(typedReply(question, "ja")).toEqual({ kind: "message" });
+    }
   });
 
   test("a support request is sent with its button only, never by a typed yes", () => {
