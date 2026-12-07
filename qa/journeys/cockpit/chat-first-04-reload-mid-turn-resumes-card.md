@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** The list-users request was just sent and the turn is running.  
 **When:** Reload the page while the turn is still running, then approve the card.  
 **Read back through:** Cockpit and independent HTTP readback  
-**Status:** automated, known to fail · suite `chat-first` · F006: the card resumes after the reload, but saving it ends in the stale-review message (reviewWorkflow.stale)
+**Status:** automated · suite `chat-first`
 
 **Then (acceptance criteria):**
 

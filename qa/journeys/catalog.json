@@ -35369,7 +35369,7 @@
         "path": "qa/chat-first/chat-robustness.journey.ts",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "A reply arrives for the typed “ja”",
@@ -35377,8 +35377,7 @@
         "No new approval is pending"
       ],
       "suite": "chat-first",
-      "severity": "major",
-      "reason": "F006: saving through the card ends in the stale-review message (reviewWorkflow.stale), so the precondition is never reached"
+      "severity": "major"
     },
     {
       "id": "chat-first-04-double-click-has-one-effect",
@@ -35394,7 +35393,7 @@
         "path": "qa/chat-first/chat-robustness.journey.ts",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "Exactly one list-users workflow exists after the double click",
@@ -35402,8 +35401,7 @@
         "No approval stays pending"
       ],
       "suite": "chat-first",
-      "severity": "major",
-      "reason": "F006: “Save draft” ends in the stale-review message (reviewWorkflow.stale) and saves nothing"
+      "severity": "major"
     },
     {
       "id": "chat-first-04-reload-mid-turn-resumes-card",
@@ -35419,7 +35417,7 @@
         "path": "qa/chat-first/chat-robustness.journey.ts",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "The reload keeps the conversation URL",
@@ -35427,8 +35425,7 @@
         "Approving the card after the reload saves exactly one draft"
       ],
       "suite": "chat-first",
-      "severity": "major",
-      "reason": "F006: the card resumes after the reload, but saving it ends in the stale-review message (reviewWorkflow.stale)"
+      "severity": "major"
     },
     {
       "id": "chat-first-04-superseded-card-not-clickable",

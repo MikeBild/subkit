@@ -87,6 +87,5 @@ export async function saveThroughCard(page: Page, journey: Journey, id: string):
       await expect.poll(() => pendingApproval(journey.person, id)).toBeNull();
       return "One list-users workflow saved, pending approval cleared";
     },
-    { shows: "F006" },
   );
 }
