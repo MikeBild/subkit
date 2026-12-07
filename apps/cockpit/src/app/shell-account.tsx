@@ -21,6 +21,7 @@ import { absolute } from "./links";
 import { useLiveStatus } from "./live-events";
 import { LIVE_LABEL } from "./live-indicator";
 import { useSession } from "./session";
+import { principalName } from "./session-context";
 import { reportProblem } from "./ui-provider";
 
 const PAUSE_OPTION: Readonly<Record<NotificationPause, PauseOption>> = {
@@ -52,11 +53,7 @@ export function ShellAccount() {
   const { status } = useLiveStatus();
   const [signingOut, setSigningOut] = useState(false);
   const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
-  const identity =
-    session.principal.display_name?.trim() ||
-    session.principal.email ||
-    session.principal.role_name ||
-    t("common.member");
+  const identity = principalName(session.principal, t("common.member"));
   const entries = accountMenu({
     installOffered: installOffered({
       installed: runsInstalled(),

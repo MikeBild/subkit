@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@ui/atoms/avatar";
+import { Avatar, AvatarFallback, initialsOf } from "@ui/atoms/avatar";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { type UiLang, useI18n } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
@@ -6,6 +6,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@ui/molecules/popover";
 import { SegmentedControl } from "@ui/molecules/segmented-control";
 import { Loader2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+
+export { initialsOf };
 
 export type AccountTheme = "light" | "dark" | "system";
 export type AccountLanguage = "auto" | UiLang;
@@ -28,14 +30,6 @@ export const PAUSE_TEST_IDS = {
   morning: "account-pause-tomorrow",
   open: "account-pause-resumed",
 } as const satisfies Record<NotificationPause, string>;
-
-export const initialsOf = (name: string) =>
-  name
-    .split(/[@\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase())
-    .join("") || "SK";
 
 const ROW =
   "flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left text-sm hover:bg-secondary focus-visible:bg-secondary disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";

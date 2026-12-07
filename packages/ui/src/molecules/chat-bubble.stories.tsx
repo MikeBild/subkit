@@ -22,17 +22,54 @@ export const FromApp: Story = {
   },
 };
 
-export const Answer: Story = { args: { answer: true, children: s.question } };
+export const Answer: Story = {
+  args: { answer: true, author: s.author, children: s.question },
+  play: async ({ canvasElement }) => {
+    const author = canvasElement.querySelector('[data-slot="chat-bubble-author"]');
+    await expect(author).toHaveTextContent("MK");
+    await expect(author).toHaveAttribute("aria-hidden", "true");
+  },
+};
+
+export const AnswerWithoutName: Story = { args: { answer: true, children: s.question } };
+
+export const AnswerContinued: Story = {
+  render: () => (
+    <>
+      <ChatBubble answer author={s.author}>
+        {s.question}
+      </ChatBubble>
+      <ChatBubble answer continued author={s.author}>
+        {s.reply}
+      </ChatBubble>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-slot="chat-bubble-author"]')).toHaveLength(
+      1,
+    );
+    await expect(canvasElement.querySelectorAll('[data-slot="chat-bubble-gutter"]')).toHaveLength(
+      1,
+    );
+  },
+};
 
 export const LongText: Story = { args: { children: s.long } };
 
 export const Thread: Story = {
   render: () => (
     <>
-      <ChatBubble answer>{s.question}</ChatBubble>
+      <ChatBubble answer author={s.author}>
+        {s.question}
+      </ChatBubble>
       <ChatBubble>{s.answer}</ChatBubble>
       <ChatBubble continued>{s.follow}</ChatBubble>
-      <ChatBubble answer>{s.reply}</ChatBubble>
+      <ChatBubble answer author={s.author}>
+        {s.reply}
+      </ChatBubble>
+      <ChatBubble answer continued author={s.author}>
+        {s.question}
+      </ChatBubble>
     </>
   ),
 };
