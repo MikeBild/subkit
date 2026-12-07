@@ -40,6 +40,7 @@ const receipt = (overrides: Partial<FinalRunReceipt> = {}): FinalRunReceipt => (
   },
   run_input_available: true,
   environment_blocks: [],
+  public_connectors_to_promote: [],
   approval: { required: true, reason: "none" },
   result: null,
   ...overrides,
