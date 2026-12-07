@@ -243,6 +243,46 @@ test("a typed ja with two open cards asks once which one and saves nothing", asy
   );
 });
 
+test("picking the card after a typed ja confirms that card as the person who picked it", async () => {
+  const headers = await browserSessionHeaders(srv, srv.userId);
+  const slug = "typed-picked-card-weather";
+  const conversation_id = await conversationWithDraft(slug, "awaiting_input");
+  const first = await openCard(conversation_id, "Save the weather workflow");
+  const second = await openCard(conversation_id, "Save the weather workflow again");
+  await say(conversation_id, "ja", headers);
+  const [choice] = (await pendingCards(conversation_id)).filter(
+    (row) => row.tool_name === "ask_user_choice",
+  );
+  if (!choice) throw new Error("the typed ja asked nothing");
+
+  const response = await app.request(
+    `/v1/conversations/${conversation_id}/elicitations/${choice.id}/respond`,
+    { method: "POST", headers, body: JSON.stringify({ output: { value: first } }) },
+  );
+
+  expect(response.status, await response.clone().text()).toBe(200);
+  const workflow = await savedWorkflow(slug);
+  if (!workflow) throw new Error("the picked card saved nothing");
+  expect(workflow.lifecycle).toBe("active");
+  const effects = await effectsOf(workflow.id, conversation_id);
+  expect(effects.authorities).toHaveLength(1);
+  expect(effects.runs).toHaveLength(1);
+  const [completed] = await audited(
+    "workflow.review_completed",
+    "conversation_id",
+    conversation_id,
+  );
+  expect(completed).toMatchObject({ approval_source: "typed", run_requested: true });
+  const [picked] = await srv.db
+    .select()
+    .from(conversationElicitations)
+    .where(eq(conversationElicitations.id, choice.id));
+  expect(picked?.status).toBe("resolved");
+  expect(picked?.decided_by).toBe(srv.userId);
+  expect(picked?.decided_by_kind).toBe("user");
+  expect((await pendingCards(conversation_id)).map((row) => row.id)).toEqual([second]);
+});
+
 test("a typed ja without an open final card is not an approval", async () => {
   const headers = await browserSessionHeaders(srv, srv.userId);
   const slug = "typed-no-card-weather";

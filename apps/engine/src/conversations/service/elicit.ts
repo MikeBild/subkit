@@ -217,7 +217,7 @@ async function settleElicitation(
       autoPersist: { dispatched: false },
     });
   }
-  const picked = await settleFinalRunPick(p, exec, pendingRow, principal);
+  const picked = run_as || taskRun ? null : await settleFinalRunPick(p, exec, pendingRow);
   if (picked) return picked;
   const output =
     pendingRow?.tool_name === "ask_user_confirm" ? normalizeConfirmOutput(p.output) : p.output;
@@ -375,10 +375,10 @@ async function settleFinalRunPick(
   p: RespondElicitationParams,
   exec: Db,
   row: ElicitationRecord,
-  principal: ResolvedPrincipal | null | undefined,
 ): Promise<ConversationTurnOutcome | null> {
   if (row.status !== "pending" || !isFinalRunPick(row) || p.resolution_status === "cancelled")
     return null;
+  const principal = p.principal;
   if (p.answer_actor.kind !== "human" || !principal) return null;
   const value = (p.output as { value?: unknown } | null)?.value;
   if (typeof value !== "string") return null;
