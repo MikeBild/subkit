@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-669 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
+670 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -673,3 +673,4 @@
 | [chat-reauth-card-is-the-only-sign-in-link](chat-reauth-card-is-the-only-sign-in-link.md) | Reconnect a connector from the chat with one clear action | spec only |
 | [connector-oauth-start-refuses-missing-client-secret](connector-oauth-start-refuses-missing-client-secret.md) | Learn why a connector cannot sign in before leaving SubKit | spec only |
 | [account-sign-out-asks-for-credentials-again](account-sign-out-asks-for-credentials-again.md) | Sign out so that the next person must sign in | spec only |
+| [chat-first-turn-builds-previews-and-shows-output](chat-first-turn-builds-previews-and-shows-output.md) | Get a working workflow with its real output in the first answer | spec only |
