@@ -10,7 +10,6 @@
   "apps/cockpit/src/features/chat/ui/card-boundary.tsx",
   "apps/cockpit/src/features/chat/ui/choice-card.tsx",
   "apps/cockpit/src/features/chat/ui/composer-area.tsx",
-  "apps/cockpit/src/features/chat/ui/composer.tsx",
   "apps/cockpit/src/features/chat/ui/context-content.tsx",
   "apps/cockpit/src/features/chat/ui/conversation-dialogs.tsx",
   "apps/cockpit/src/features/chat/ui/conversations-about.tsx",

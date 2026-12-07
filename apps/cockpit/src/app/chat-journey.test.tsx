@@ -226,3 +226,36 @@ isolated("Chat (de) › describe › draft › review › approve the environmen
 isolated("Chat (en) › describe › draft › review › approve the environment › run › audit", () =>
   chatToRun("en"),
 );
+
+isolated("Chat › ↑ recalls my previous messages and ↓ restores the draft", async () => {
+  const base = `/v1/conversations/${CONVERSATION}`;
+  const app = await mount(`/chat/${CONVERSATION}`, {
+    permissions: [...BASE_PERMISSIONS, "conversation:read"],
+    routes: {
+      "/v1/conversations": () => ({ items: [conversationRecord(TITLE)], next_cursor: null }),
+      [base]: () => ({
+        ...detail("ran"),
+        messages: [
+          textMessage("m1", "user", "First question"),
+          textMessage("m2", "assistant", "First answer"),
+          textMessage("m3", "user", "Second question"),
+        ],
+      }),
+      [`${base}/tool-policies`]: () => ({ policies: {}, eligible_no_confirm_tools: [] }),
+      [`/v1/executions/${RUN}`]: () => runDetail,
+    },
+  });
+  const input = () => app.find("chat-composer-input") as HTMLTextAreaElement | null;
+  await app.fill("chat-composer-input", "half typed");
+  await app.key("chat-composer-input", "ArrowUp");
+  expect(input()?.value).toBe("Second question");
+  await app.key("chat-composer-input", "ArrowUp");
+  expect(input()?.value).toBe("First question");
+  await app.key("chat-composer-input", "ArrowDown");
+  await app.key("chat-composer-input", "ArrowDown");
+  expect(input()?.value).toBe("half typed");
+  await app.key("chat-composer-input", "ArrowUp");
+  await app.key("chat-composer-input", "Escape");
+  expect(input()?.value).toBe("half typed");
+  expect(input()?.getAttribute("aria-keyshortcuts")).toBe("ArrowUp");
+});
