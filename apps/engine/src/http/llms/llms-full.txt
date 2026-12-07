@@ -9317,6 +9317,7 @@ LLM configuration
 | ---- | ---- | ------- | ----- | --------- | --------------- | ----------- |
 | `llm.allow_mock` | boolean | `false` | global | no | no | Allow explicitly configured test responses in production |
 | `llm.api_key` | string | `""` | tenant | yes | no | Primary LLM API key |
+| `llm.chunk_timeout_ms` | json | `{}` | tenant | no | no | Longest silence in milliseconds between two parts of a model answer, by AI connection ID. Without an entry, hosted providers get 180000 and local model servers 1800000. |
 | `llm.connection_policy` | json | `{}` | tenant | no | no | Allowed named AI connections and required workspace gateway. |
 | `llm.context_1m` | boolean | `false` | tenant | no | no | Enable 1M context window where supported |
 | `llm.cost_center` | string | `""` | tenant | no | no | Workspace cost center sent to a configured AI gateway. |

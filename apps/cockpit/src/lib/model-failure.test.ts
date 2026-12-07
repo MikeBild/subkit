@@ -89,6 +89,21 @@ describe("model failure cause", () => {
     });
   });
 
+  test("a model that went silent mid-answer names the silence, not a timeout", () => {
+    expect(
+      modelFailureCause("llm_timeout", null, null, { timeout_ms: 180_000, phase: "chunk" }),
+    ).toMatchObject({
+      kind: "provider_timeout",
+      timeoutSeconds: 180,
+      sentence: "chat.cause.provider_stalled",
+      next: "modelFailure.next.retrySoon",
+    });
+    expect(
+      modelFailureCause("llm_timeout", null, null, { timeout_ms: 120_000, phase: "first_chunk" })
+        ?.sentence,
+    ).toBe("chat.cause.provider_timeout");
+  });
+
   test("other failures are not model failures", () => {
     expect(modelFailureCause("internal")).toBeNull();
     expect(modelFailureCause("llm_quota_exhausted")).toBeNull();
