@@ -42816,6 +42816,11 @@ export interface components {
             /** @enum {string} */
             origin: "note";
             attachment?: components["schemas"]["IntakeAttachment"];
+            /**
+             * @description Present when the note was collected as an independent note: it is never merged into a similar item and no similar item is merged into it.
+             * @enum {boolean}
+             */
+            independent?: true;
         } | {
             title: string;
             source_author?: string;
@@ -42868,6 +42873,8 @@ export interface components {
             body: string;
             note?: string;
             original_snapshot?: components["schemas"]["IntakeOriginalSnapshot"];
+            /** @description Collect a note on its own: it is never merged into a similar open item and no similar item is merged into it. Only for notes without source_url. */
+            independent_note?: boolean;
         };
         IntakeOriginalSnapshot: {
             title?: string;

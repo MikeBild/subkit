@@ -39915,6 +39915,13 @@
               },
               "attachment": {
                 "$ref": "#/components/schemas/IntakeAttachment"
+              },
+              "independent": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "Present when the note was collected as an independent note: it is never merged into a similar item and no similar item is merged into it."
               }
             },
             "required": [
@@ -40102,6 +40109,10 @@
           },
           "original_snapshot": {
             "$ref": "#/components/schemas/IntakeOriginalSnapshot"
+          },
+          "independent_note": {
+            "type": "boolean",
+            "description": "Collect a note on its own: it is never merged into a similar open item and no similar item is merged into it. Only for notes without source_url."
           }
         },
         "required": [
