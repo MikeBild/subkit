@@ -19,7 +19,7 @@ export function withSelfHostedDriverFetchForTests<T>(
           const url = new URL(input instanceof Request ? input.url : input);
           const host = new Headers(init?.headers).get("host");
           if (host) url.host = host;
-          return fetchImpl(url, init);
+          return fetchImpl(url.href, init);
         },
         { preconnect: () => {} },
       );
