@@ -1,0 +1,107 @@
+import { describe, expect, test } from "bun:test";
+import type { ExternalApprovalRule } from "../../db/index.ts";
+import {
+  approvalRuleId,
+  type DeclaredEffect,
+  matchApprovalRule,
+  requiresHumanApproval,
+} from "./approval-rule-match.ts";
+
+const GITHUB = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const SEND: DeclaredEffect = {
+  area: "http",
+  connector_id: GITHUB,
+  operation: "POST https://api.github.com/issues",
+  write: true,
+};
+const READ: DeclaredEffect = {
+  ...SEND,
+  operation: "GET https://api.github.com/issues",
+  write: false,
+};
+const allow = (rule: Omit<ExternalApprovalRule, "mode">): ExternalApprovalRule => ({
+  ...rule,
+  mode: "allow",
+});
+
+describe("matchApprovalRule", () => {
+  test("an allow rule on the exact operation covers the write and names itself", () => {
+    const rule = allow({ area: "http", connector_id: GITHUB, operation: SEND.operation });
+    expect(matchApprovalRule({ revision: 4, rules: [rule] }, [READ, SEND])).toEqual({
+      covered: true,
+      rule_ids: [approvalRuleId(rule)],
+      revision: 4,
+    });
+  });
+
+  test("the most specific rule wins: an ask on the operation beats an allow on the connector", () => {
+    const rules: ExternalApprovalRule[] = [
+      allow({ area: "http", connector_id: GITHUB, operation: null }),
+      { area: "http", connector_id: GITHUB, operation: SEND.operation, mode: "ask" },
+    ];
+    expect(matchApprovalRule({ revision: 1, rules }, [SEND])).toEqual({
+      covered: false,
+      reason: "ask_rule",
+    });
+  });
+
+  test("one uncovered write, an undeclared effect or no write at all is no match", () => {
+    const rules = [allow({ area: "http", connector_id: GITHUB, operation: SEND.operation })];
+    const other = { ...SEND, operation: "DELETE https://api.github.com/issues/1" };
+    expect(matchApprovalRule({ revision: 1, rules }, [SEND, other])).toMatchObject({
+      reason: "uncovered_write",
+    });
+    expect(matchApprovalRule({ revision: 1, rules }, [SEND, null])).toMatchObject({
+      reason: "undeclared_effect",
+    });
+    expect(matchApprovalRule({ revision: 1, rules }, [READ])).toMatchObject({
+      reason: "no_writes",
+    });
+  });
+
+  test("a workspace allow default covers every declared write", () => {
+    const rule = allow({ area: "workspace", connector_id: null, operation: null });
+    expect(matchApprovalRule({ revision: 2, rules: [rule] }, [SEND])).toEqual({
+      covered: true,
+      rule_ids: ["workspace|*|*"],
+      revision: 2,
+    });
+  });
+});
+
+describe("requiresHumanApproval", () => {
+  const policy = {
+    revision: 1,
+    rules: [allow({ area: "http", connector_id: GITHUB, operation: null })],
+  };
+
+  test("a matching rule approves, read-only needs none, anything else asks", () => {
+    expect(requiresHumanApproval({ effects: [SEND], policy, personal_ask_first: false })).toEqual({
+      required: false,
+      reason: "rule",
+      rule_ids: [`http|${GITHUB}|*`],
+      revision: 1,
+    });
+    expect(
+      requiresHumanApproval({
+        effects: [READ],
+        policy: { revision: 1, rules: [] },
+        personal_ask_first: false,
+      }),
+    ).toEqual({ required: false, reason: "read_only" });
+    expect(
+      requiresHumanApproval({
+        effects: [SEND],
+        policy: { revision: 1, rules: [] },
+        personal_ask_first: false,
+      }),
+    ).toEqual({ required: true, reason: "none" });
+  });
+
+  test("the person's own explicit ask-first choice wins over an allow rule", () => {
+    expect(requiresHumanApproval({ effects: [SEND], policy, personal_ask_first: true })).toEqual({
+      required: true,
+      reason: "none",
+    });
+  });
+});
