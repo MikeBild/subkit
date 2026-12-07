@@ -45,6 +45,7 @@ export function ChatComposerArea({
   usage = null,
   autoSend = false,
   sent,
+  keepHistory = true,
 }: {
   turn: ChatTurn;
   activeId: string | null;
@@ -65,6 +66,7 @@ export function ChatComposerArea({
   usage?: ConversationDetail["usage"] | null;
   autoSend?: boolean;
   sent?: readonly HistoryEntry[];
+  keepHistory?: boolean;
 }) {
   const { t } = useI18n();
   const { sessionKey, cancel, submitTurn } = turn;
@@ -203,6 +205,7 @@ export function ChatComposerArea({
             restoreRef={restoreComposer}
             autoSend={autoSend}
             sent={sent}
+            keepHistory={keepHistory}
             tools={
               <>
                 <BudgetPill budget={budget} />

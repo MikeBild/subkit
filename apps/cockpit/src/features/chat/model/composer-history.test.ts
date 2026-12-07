@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { historyStorageKey, sentEntries } from "./composer-history";
+import { historyPaused, historyStorageKey, sentEntries } from "./composer-history";
 
 const ME = "p-me";
 const at = (minute: number) => `2026-12-05T09:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -48,4 +48,15 @@ describe("composer history from the transcript", () => {
     expect(historyStorageKey("t1", "p1")).not.toBe(historyStorageKey("t2", "p1"));
     expect(historyStorageKey("t1", "p1")).not.toBe(historyStorageKey("t1", "p2"));
   });
+});
+
+test("a pending form that asks for a secret pauses the history", () => {
+  expect(historyPaused(null)).toBe(false);
+  expect(historyPaused({ fields: [{ name: "host", label: "Host", type: "text" }] })).toBe(false);
+  expect(historyPaused({ fields: [{ name: "token", label: "Token", type: "password" }] })).toBe(
+    true,
+  );
+  expect(
+    historyPaused({ fields: [{ name: "key", label: "Key", type: "text", sensitive: true }] }),
+  ).toBe(true);
 });

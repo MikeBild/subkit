@@ -66,6 +66,7 @@ export function ChatComposer({
   tools,
   queueing = false,
   sent = NO_SENT,
+  keepHistory = true,
 }: {
   disabled: boolean;
   status: React.ComponentProps<typeof PromptInputSubmit>["status"];
@@ -86,6 +87,7 @@ export function ChatComposer({
   tools?: ReactNode;
   queueing?: boolean;
   sent?: readonly HistoryEntry[];
+  keepHistory?: boolean;
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -142,7 +144,7 @@ export function ChatComposer({
     }
     setAnswerRejected(false);
     const picked = reconcileReferences(trimmed, references);
-    const remembered = answer === null;
+    const remembered = answer === null && keepHistory;
     if (remembered) history.remember(trimmed);
     controller.textInput.clear();
     setReferences([]);

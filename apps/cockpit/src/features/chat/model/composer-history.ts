@@ -1,5 +1,6 @@
 import type { HistoryEntry } from "@ui/lib/input-history";
 import type { UiMessage } from "@/api/client";
+import { type ChatForm, isSecretField } from "./form";
 import { textFromPart } from "./labels";
 import { isRunContinuation } from "./task-run";
 
@@ -27,4 +28,8 @@ export function sentEntries(
     const at = Date.parse(message.created_at);
     return [{ text, at: Number.isFinite(at) ? at : 0 }];
   });
+}
+
+export function historyPaused(form: Pick<ChatForm, "fields"> | null): boolean {
+  return form?.fields.some(isSecretField) ?? false;
 }

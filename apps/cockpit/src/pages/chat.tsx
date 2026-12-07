@@ -38,6 +38,7 @@ import {
   conversationChrome,
   conversationFailureKind,
   conversationVisibility,
+  historyPaused,
   openSupport,
   openSupportForm,
   optimisticVisible,
@@ -719,6 +720,7 @@ export function ChatPage() {
             model={current?.model ?? session.ai_access?.model ?? null}
             usage={detail.data?.usage ?? null}
             sent={sent}
+            keepHistory={!historyPaused(pendingForm)}
             starters={
               startersVisible({
                 messages: messages.length,

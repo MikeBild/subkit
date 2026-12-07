@@ -37,7 +37,7 @@ export {
 } from "./model/bubble-model";
 export { cardStackOf, stackMessagesOf } from "./model/card-stack";
 export { composerHintFor } from "./model/composer-hint";
-export { sentEntries } from "./model/composer-history";
+export { historyPaused, sentEntries } from "./model/composer-history";
 export type { ChatForm } from "./model/form";
 export {
   type AttachmentPreview,
