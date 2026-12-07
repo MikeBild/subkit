@@ -1,5 +1,25 @@
+import { FINAL_RUN_CARD_FOLLOWS, finalRunCardFollows } from "../../../final-run-draft.ts";
 import type { ToolContext } from "../../index.ts";
+import { resolveConversationPrincipal } from "../../permission-gate.ts";
 import { buildAutomationReview } from "../../review-workflow-automation.ts";
+
+export async function finalRunCardInstead(
+  ctx: ToolContext,
+  versions: {
+    workflow_id: string;
+    draft_version_id: string | null;
+    current_version_id: string | null;
+  },
+): Promise<Record<string, unknown> | null> {
+  const follows = finalRunCardFollows({
+    surface: ctx.surface,
+    principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
+    draft: ctx.getDraft(),
+    workflow_id: versions.workflow_id,
+    active: versions.current_version_id !== null,
+  });
+  return follows ? { ...FINAL_RUN_CARD_FOLLOWS, ...versions } : null;
+}
 
 export async function activationRequiredRefusal(
   ctx: ToolContext,

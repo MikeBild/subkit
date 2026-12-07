@@ -26,7 +26,14 @@ export { runGenerateFlow } from "./flows/generate.ts";
 export type { PatchProposal } from "./flows/repair.ts";
 export { PatchProposalSchema, runRepairFlow } from "./flows/repair.ts";
 export { runSummarizeFlow } from "./flows/summarize.ts";
-export { getMockProvider, resetMockProvider } from "./mock-provider.ts";
+export {
+  cannedConnectorWorkflowPlan,
+  cannedListPrivateGithubReposPlan,
+  cannedListUsersPlan,
+  cannedOpenMeteoBerlinPlan,
+  getMockProvider,
+  resetMockProvider,
+} from "./mock-provider.ts";
 export {
   CATALOG_MODEL_PROVIDERS,
   type CatalogModelEntry,

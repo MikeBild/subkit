@@ -111,3 +111,9 @@ test("only the newest review of a workflow is a live card", () => {
     [other, "other"],
   ]);
 });
+
+test("a workflow created in this chat never gets the automation card; its final-run card finishes it", () => {
+  const review = part({ ok: true, data });
+  expect(liveAutomationReviews([review])).toEqual(new Map([[id, "review"]]));
+  expect(liveAutomationReviews([review], new Set([id])).size).toBe(0);
+});

@@ -17,7 +17,7 @@ import {
 } from "../persistence/save-connector.ts";
 import { readConversationTargets } from "../service/tool-state.ts";
 import { auditActorFromToolContext } from "./audit-actor.ts";
-import type { ConversationTool, ToolResult } from "./index.ts";
+import type { ConversationTool, ToolContext, ToolResult } from "./index.ts";
 import { buildConnectorUsage } from "./usage-guidance.ts";
 
 const bearerCredentialInput = z.object({
@@ -109,6 +109,12 @@ export const saveConnectorDraftTool: ConversationTool = {
   category: "tenant_write",
   authoring_resource: "connector",
   requires_draft: true,
+  async precheck(ctx, rawArgs) {
+    const parsed = inputSchema.safeParse(rawArgs);
+    if (!parsed.success || parsed.data.force_save) return { ok: true };
+    const unchanged = await alreadyPersisted(ctx, parsed.data.environment, parsed.data.credential);
+    return unchanged ? { ok: false, result: unchanged } : { ok: true };
+  },
   async execute(ctx, rawArgs): Promise<ToolResult> {
     const args = inputSchema.parse(rawArgs);
     logger.info({
@@ -144,6 +150,8 @@ export const saveConnectorDraftTool: ConversationTool = {
     if (existingSavedId) {
       const existing = await getConnector(ctx.tenant_id, existingSavedId, ctx.db);
       if (existing) {
+        const unchanged = await alreadyPersisted(ctx, args.environment, supplied);
+        if (unchanged) return unchanged;
         const credentialMatches = await existingCredentialMatches({
           tenant_id: ctx.tenant_id,
           connector_id: existing.id,
@@ -153,39 +161,6 @@ export const saveConnectorDraftTool: ConversationTool = {
         });
         const fieldPatch = connectorFieldPatch(connector, existing);
         const fieldsChanged = Object.keys(fieldPatch).length > 0;
-        if (credentialMatches && !fieldsChanged) {
-          logger.info({
-            module: "conversation_tool",
-            action: "save_connector_draft.already_persisted",
-            tenant_id: ctx.tenant_id,
-            conversation_id: ctx.conversation_id,
-            connector_id: existing.id,
-          });
-          const usage = buildConnectorUsage({
-            id: existing.id,
-            slug: existing.slug,
-            display_name: existing.display_name,
-            environment: existing.environment,
-            driver: existing.driver,
-          });
-          return {
-            ok: true,
-            data: {
-              already_persisted: true,
-              connector_id: existing.id,
-              connector: {
-                id: existing.id,
-                slug: existing.slug,
-                display_name: existing.display_name,
-                environment: existing.environment,
-                driver: existing.driver,
-              },
-              usage,
-              next_best_actions: ["inspect_connector", "list_connectors"],
-              next_prompt: usage.follow_up,
-            },
-          };
-        }
         const reissueKind = !credentialMatches ? "credential_rotated" : "field_edit";
         const result = await saveConnectorAtomic({
           ctx,
@@ -356,6 +331,58 @@ export const saveConnectorDraftTool: ConversationTool = {
     };
   },
 };
+
+async function alreadyPersisted(
+  ctx: ToolContext,
+  environment: "dev" | "prod",
+  supplied: Credential | undefined,
+): Promise<ToolResult | null> {
+  const connector = ctx.getDraft().connector;
+  const savedId = connector?.saved_connector_id ?? null;
+  if (!savedId) return null;
+  const existing = await getConnector(ctx.tenant_id, savedId, ctx.db);
+  if (!existing) return null;
+  const credentialMatches = await existingCredentialMatches({
+    tenant_id: ctx.tenant_id,
+    connector_id: existing.id,
+    environment,
+    supplied,
+    db: ctx.db as Db,
+  });
+  if (!credentialMatches || Object.keys(connectorFieldPatch(connector, existing)).length > 0)
+    return null;
+  logger.info({
+    module: "conversation_tool",
+    action: "save_connector_draft.already_persisted",
+    tenant_id: ctx.tenant_id,
+    conversation_id: ctx.conversation_id,
+    connector_id: existing.id,
+  });
+  const usage = buildConnectorUsage({
+    id: existing.id,
+    slug: existing.slug,
+    display_name: existing.display_name,
+    environment: existing.environment,
+    driver: existing.driver,
+  });
+  return {
+    ok: true,
+    data: {
+      already_persisted: true,
+      connector_id: existing.id,
+      connector: {
+        id: existing.id,
+        slug: existing.slug,
+        display_name: existing.display_name,
+        environment: existing.environment,
+        driver: existing.driver,
+      },
+      usage,
+      next_best_actions: ["inspect_connector", "list_connectors"],
+      next_prompt: usage.follow_up,
+    },
+  };
+}
 
 async function existingCredentialMatches(p: {
   tenant_id: string;

@@ -12,5 +12,5 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Then (acceptance criteria):**
 
 1. Each scheduled run of the confirmed version creates one execution and one fixture write without a card or an Inbox approval
-2. A workflow confirmed with “Turn on in production” shows no second run card, and its next scheduled run executes (target 14.11.1)
+2. A workflow turned on without a run shows no second run card, and its next scheduled run executes (target 14.11.1)
 3. The version that adds a second write target shows one final-run card, and the second path receives no request until it is confirmed

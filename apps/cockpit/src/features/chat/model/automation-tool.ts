@@ -62,11 +62,15 @@ export function chatAutomationTool(tool: ToolPart) {
   return { workflowId: data.workflow_id, environments };
 }
 
-export function liveAutomationReviews(tools: Iterable<ToolPart>): Map<string, string> {
+export function liveAutomationReviews(
+  tools: Iterable<ToolPart>,
+  createdHere: ReadonlySet<string> = new Set(),
+): Map<string, string> {
   const live = new Map<string, string>();
   for (const tool of tools) {
     const review = chatAutomationTool(tool);
-    if (review && review.environments.length > 0) live.set(review.workflowId, tool.toolCallId);
+    if (review && review.environments.length > 0 && !createdHere.has(review.workflowId))
+      live.set(review.workflowId, tool.toolCallId);
   }
   return live;
 }

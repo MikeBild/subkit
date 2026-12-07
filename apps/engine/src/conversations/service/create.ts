@@ -10,8 +10,6 @@ import { hostedQuotaError } from "../../db/hosted-quota-errors.ts";
 import { conversations } from "../../db/schema/index.ts";
 import { retryTransient } from "../../db/transient.ts";
 import { getIntakeItem } from "../../knowledge/intake.ts";
-import { getMockProvider } from "../../llm/mock-provider.ts";
-import { detectConfiguredProvider } from "../../llm/runtime/model-init.ts";
 import { log } from "../../logging/index.ts";
 import { sampleWorkflow } from "../../onboarding/index.ts";
 import { can } from "../../rbac/evaluator.ts";
@@ -36,6 +34,7 @@ import type {
   LatestExecutionSummary,
   TaskRunMarker,
 } from "../types.ts";
+import { applyCannedMockPlan } from "./mock-plans.ts";
 import { rowToRecord } from "./shared.ts";
 
 export interface CreateConversationParams {
@@ -281,29 +280,13 @@ export async function createConversation(
   });
   for (const record of created.records) record();
 
-  if (p.initial_message && detectConfiguredProvider({ tenantId: p.tenant_id }) === "mock") {
-    const msg = p.initial_message;
-    if (/open.?meteo|berlin.*weather|tomorrow.*forecast/i.test(msg)) {
-      const { cannedOpenMeteoBerlinPlan } = await import("../../llm/mock-provider.ts");
-      getMockProvider().setConversePlan(row.id, cannedOpenMeteoBerlinPlan());
-    } else if (
-      /subkit engine onboarding|guided connector workflow|connect the subkit engine/i.test(msg)
-    ) {
-      const { cannedConnectorWorkflowPlan } = await import("../../llm/mock-provider.ts");
-      const { getConfig } = await import("../../config/loader.ts");
-      const baseUrl = getConfig().server.public_base_url || "http://127.0.0.1:8080";
-      getMockProvider().setConversePlan(row.id, cannedConnectorWorkflowPlan(baseUrl));
-    } else if (/list.*users/i.test(msg)) {
-      const { cannedListUsersPlan } = await import("../../llm/mock-provider.ts");
-      getMockProvider().setConversePlan(row.id, cannedListUsersPlan(p.connector_id ?? undefined));
-    } else if (/workflow.*(github|git\s*hub).*(private|priv)?.*repos?/i.test(msg)) {
-      const { cannedListPrivateGithubReposPlan } = await import("../../llm/mock-provider.ts");
-      getMockProvider().setConversePlan(
-        row.id,
-        cannedListPrivateGithubReposPlan(p.connector_id ?? undefined),
-      );
-    }
-  }
+  if (p.initial_message)
+    await applyCannedMockPlan({
+      tenant_id: p.tenant_id,
+      conversation_id: row.id,
+      message: p.initial_message,
+      connector_id: p.connector_id ?? null,
+    });
 
   let initialMessage: string | null = null;
   let initialMessageId: string | null = null;
