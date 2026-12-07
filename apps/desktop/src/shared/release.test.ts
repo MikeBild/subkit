@@ -364,7 +364,7 @@ describe("desktop release workflow", () => {
     expect(condition).toContain("needs.resolve.outputs.dry_run != 'true'");
     expect(condition).not.toContain("needs.publish.result");
     expect(condition).not.toContain("DESKTOP_RELEASE_AUTO");
-    expect(condition).not.toContain("workflow_run.conclusion");
+    expect(condition).toContain("github.event.workflow_run.conclusion == 'success'");
     expect(condition).toContain("!inputs.unsigned_dry_run");
     const script = promote?.steps.map((step) => step.run ?? "").join("\n") ?? "";
     expect(script).toContain('gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest');
