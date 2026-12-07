@@ -7,6 +7,7 @@ import {
 import { detectUserIntent } from "../intent-detector.ts";
 import type { TurnEvent } from "../types.ts";
 import { detectAgentAuthoringIntent, detectConnectorCreationIntent } from "./authoring-intent.ts";
+import { refusedAsEarlyDestinationQuestion } from "./stop-conditions.ts";
 
 export function creationKind(text: string | null | undefined): CreationKind | null {
   if (!text?.trim()) return null;
@@ -47,7 +48,11 @@ export function creationUnfinished(input: {
   if (kind === null || input.pendingElicitation || input.committed || input.stopped) return false;
   if (input.outputCut) return false;
   if (!input.paletteTools.includes(CREATION_REQUIRED_TOOL[kind])) return false;
-  const tools = input.events.flatMap((event) => (event.type === "tool_result" ? [event.tool] : []));
+  const tools = input.events.flatMap((event) =>
+    event.type === "tool_result" && !refusedAsEarlyDestinationQuestion(event.output)
+      ? [event.tool]
+      : [],
+  );
   if (tools.length >= input.budget) return false;
   return !creationDelivered(kind, tools);
 }

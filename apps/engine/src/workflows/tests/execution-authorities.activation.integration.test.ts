@@ -394,3 +394,48 @@ for (const expired of ["absolute", "idle"] as const) {
     ).toHaveLength(0);
   });
 }
+
+test("activating a scheduled workflow whose recipient is not set is refused with a clear message", async () => {
+  const f = await fixture({
+    trigger: {
+      kind: "schedule",
+      cron: "0 7 * * *",
+      timezone: "Europe/Berlin",
+      execution_mode: "dev",
+    },
+    input_schema: {
+      type: "object",
+      properties: { recipient: { type: "string", format: "email" } },
+    },
+    steps: [
+      {
+        id: "send",
+        kind: "request",
+        method: "POST",
+        url: "https://example.test/messages",
+        body: { recipient: "${input.recipient}" },
+      },
+    ],
+  });
+  await ctx.db
+    .update(workflows)
+    .set({ draft_version_id: f.version.id })
+    .where(and(eq(workflows.tenant_id, f.workflow.tenant_id), eq(workflows.id, f.workflow.id)));
+  const input = { ...f.input, activation: { expected_current_version_id: null } };
+  const refused = await grantWorkflowAuthority(f.workflow.id, input, f.context).then(
+    () => null,
+    (error: unknown) => error as { code?: string; message?: string },
+  );
+  expect(refused?.code).toBe("workflow_destination_missing");
+  expect(refused?.message).toContain("`recipient`");
+  const [row] = await ctx.db
+    .select()
+    .from(workflows)
+    .where(and(eq(workflows.tenant_id, f.workflow.tenant_id), eq(workflows.id, f.workflow.id)));
+  expect(row).toMatchObject({ current_version_id: null, lifecycle: "draft" });
+  const schedules = await ctx.db
+    .select()
+    .from(workflowsSchedules)
+    .where(eq(workflowsSchedules.workflow_id, f.workflow.id));
+  expect(schedules).toHaveLength(0);
+});

@@ -108,7 +108,12 @@ export {
 export { reportBoundariesFromManifest } from "./report-delivery-proposal.ts";
 export type { RequestBoundary } from "./request-boundary.ts";
 export * from "./review-receipt.ts";
-export { normalizeWorkflowRunInput } from "./run-input.ts";
+export {
+  describeUnsetWriteInputs,
+  normalizeWorkflowRunInput,
+  type UnsetWriteInput,
+  unsetWriteInputs,
+} from "./run-input.ts";
 export { annotateRuntime } from "./runtime-annotation.ts";
 export * from "./service.ts";
 export * from "./stored-definition.ts";

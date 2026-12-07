@@ -53,11 +53,18 @@ describe("converse base prompt — authoring focus blocks", () => {
     expect(prompt.content).toContain("Editing a description is never a reason to run or preview");
   });
 
-  it("asks only for a missing destination before author_workflow and never substitutes a placeholder", async () => {
+  it("builds and previews first and asks for a missing destination on the result, never with a placeholder", async () => {
     const prompt = await basePromptFor("converse", "sk_interactive");
     expect(prompt.content).toContain("BUSINESS DIALOGUE");
+    expect(prompt.content).not.toContain("BEFORE author_workflow");
     expect(prompt.content).toContain(
-      "ask for every missing destination in ONE ask_user_text/ask_user_form BEFORE author_workflow",
+      "do not ask before building: model each missing destination as a workflow input without a default",
+    );
+    expect(prompt.content).toContain(
+      "ask for every missing destination in ONE ask_user_form on that result",
+    );
+    expect(prompt.content).toContain(
+      "Ask before building only for a missing secret or login; ask for a missing destination on the result",
     );
     expect(prompt.content).not.toContain("AND the data source");
     expect(prompt.content).toContain(
