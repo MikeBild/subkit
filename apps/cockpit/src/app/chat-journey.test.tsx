@@ -164,6 +164,14 @@ async function chatToRun(locale: Locale) {
   expect(bodies.start?.[0]).toMatchObject({ initial_message: PROMPT });
   app.at(`/chat/${CONVERSATION}`);
   expect(app.text()).toContain(PROMPT);
+  expect(app.find("chat-message-0-day")?.querySelector("time")?.getAttribute("datetime")).toBe(
+    "2026-11-23",
+  );
+  const asked = app.find("chat-message-0-time")?.querySelector("time");
+  expect(asked?.getAttribute("datetime")).toBe(NOW);
+  expect(asked?.textContent?.replace(/\s/g, " ")).toBe(locale === "de" ? "11:00" : "11:00 AM");
+  expect(asked?.getAttribute("title")).toContain(locale === "de" ? "MEZ" : "GMT+1");
+  expect(app.find("chat-message-1-time")).not.toBeNull();
 
   expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.decision.saveTitle"));
   expect(app.find("chat-approval-approve")?.textContent).toBe(app.t("reviewWorkflow.open"));

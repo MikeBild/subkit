@@ -1,9 +1,13 @@
 import { FadeIn, Skeleton } from "@ui/atoms/skeleton";
+import type { ChatTimeMark } from "@ui/lib/chat-time";
+import { useUi } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
 import { ChatBubble } from "@ui/molecules/chat-bubble";
+import { ChatDaySeparator, ChatTime } from "@ui/molecules/chat-time";
 import { CHAT_COLUMN } from "@ui/templates/chat-layout";
-import { Fragment, useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ConversationDetail } from "@/api/client";
+import { useDisplayTimeZone } from "@/app/display-time-zone";
 import { chatMessageAnchor } from "@/app/links";
 import { useSession } from "@/app/session";
 import { MessageResponse } from "@/components/ai-elements/message";
@@ -23,7 +27,13 @@ import { useI18n } from "@/lib/i18n-context";
 import type { ChatLookups } from "../hooks/lookups";
 import type { ChatQuestions } from "../hooks/questions";
 import type { ChatTurn } from "../hooks/turn";
-import { answerPhase, bubbleContinues, bubbleSide, previousSides } from "../model/bubble-model";
+import {
+  answerPhase,
+  type BubbleSide,
+  bubbleContinues,
+  bubbleSide,
+  previousSides,
+} from "../model/bubble-model";
 import { NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
 import { runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
@@ -31,6 +41,7 @@ import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
 import { declinedTail, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
+import { transcriptTimeMarks } from "../model/timestamps";
 import { toolNameOf } from "../model/tool-parts";
 import { groupMessageParts } from "../model/transcript";
 import { ChatActivityLine } from "./activity-line";
@@ -80,6 +91,8 @@ export function ChatTranscript({
   dock: React.ReactNode;
 }) {
   const { t } = useI18n();
+  const { now } = useUi();
+  const timeZone = useDisplayTimeZone();
   const { permissions } = useSession();
   const sourceTasks = useConversationTasks(activeId, permissions.includes("task:read"));
   const tasksByMessage = useMemo(
@@ -194,6 +207,23 @@ export function ChatTranscript({
     streamedText,
     openCalls: liveCalls.filter((call) => !call.done).length,
   });
+  const live = answer !== "none";
+  const [liveAt, setLiveAt] = useState<string | null>(null);
+  useEffect(() => {
+    setLiveAt(live ? new Date(now()).toISOString() : null);
+  }, [live, now]);
+  const timeMarks = transcriptTimeMarks(
+    [
+      ...messages.map((message, index) => ({
+        at: message.created_at,
+        role: message.role,
+        shown: Boolean(shows[index]),
+      })),
+      { at: optimistic?.sentAt, role: "user", shown: Boolean(showOptimistic && optimistic) },
+      { at: liveAt, role: "assistant", shown: live },
+    ],
+    timeZone,
+  );
   const lastRole = messages.at(-1)?.role;
   const streamContinues =
     !showOptimistic &&
@@ -238,6 +268,13 @@ export function ChatTranscript({
                       id={chatMessageAnchor(message.id)}
                       className="group/turn relative"
                     >
+                      <TimeHead
+                        mark={timeMarks[index]}
+                        at={message.created_at}
+                        side={bubbleSide(message.role)}
+                        timeZone={timeZone}
+                        testId={`chat-message-${index}`}
+                      />
                       <ChatMessage
                         conversationId={activeId ?? undefined}
                         message={message}
@@ -344,6 +381,13 @@ export function ChatTranscript({
             )}
             {showOptimistic && optimistic ? (
               <MessageScrollerItem key="optimistic" data-testid="chat-pending-message">
+                <TimeHead
+                  mark={timeMarks[messages.length]}
+                  at={optimistic.sentAt}
+                  side="answer"
+                  timeZone={timeZone}
+                  testId="chat-pending-message"
+                />
                 <ChatMessage
                   conversationId={activeId ?? undefined}
                   message={optimisticUiMessage(optimistic)}
@@ -419,8 +463,15 @@ export function ChatTranscript({
                 </div>
               </MessageScrollerItem>
             )}
-            {answer !== "none" && (
+            {live && (
               <MessageScrollerItem data-testid="chat-answer">
+                <TimeHead
+                  mark={timeMarks[messages.length + 1]}
+                  at={liveAt}
+                  side="subkit"
+                  timeZone={timeZone}
+                  testId="chat-answer"
+                />
                 <ChatBubble continued={streamContinues}>
                   <AnswerBody text={streamedText} />
                   {answer === "streaming" ? (
@@ -444,6 +495,37 @@ export function ChatTranscript({
         />
       </MessageScroller>
     </MessageScrollerProvider>
+  );
+}
+
+function TimeHead({
+  mark,
+  at,
+  side,
+  timeZone,
+  testId,
+}: {
+  mark: ChatTimeMark | undefined;
+  at: string | null | undefined;
+  side: BubbleSide;
+  timeZone: string;
+  testId: string;
+}) {
+  if (!at || !mark || (!mark.day && !mark.time)) return null;
+  return (
+    <>
+      {mark.day ? (
+        <ChatDaySeparator at={at} timeZone={timeZone} className="mb-4" testId={`${testId}-day`} />
+      ) : null}
+      {mark.time ? (
+        <ChatTime
+          at={at}
+          timeZone={timeZone}
+          align={side === "answer" ? "end" : "start"}
+          testId={`${testId}-time`}
+        />
+      ) : null}
+    </>
   );
 }
 

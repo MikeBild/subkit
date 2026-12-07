@@ -450,6 +450,7 @@ export const de = {
     failed: "Wechsel fehlgeschlagen",
   },
   viz,
+  chatTime: { today: "Heute", yesterday: "Gestern" },
   shell: {
     search: "Suchen oder springen …",
     searchLabel: "Suchen oder springen (⌘K)",

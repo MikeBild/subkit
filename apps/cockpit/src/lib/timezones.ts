@@ -1,3 +1,12 @@
+import { validTimeZone } from "@ui/lib/chat-time";
+
+export function displayTimeZone(
+  preferred: readonly (string | null | undefined)[],
+  fallback: string = browserTimeZone(),
+): string {
+  return preferred.find(validTimeZone) ?? (validTimeZone(fallback) ? fallback : "UTC");
+}
+
 export function browserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
