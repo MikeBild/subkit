@@ -54,3 +54,14 @@ test("missing descriptor version cannot pass as a displayed version", async () =
   await expect(checkStamp(undefined, "undefined", "v14.9.1")).rejects.toThrow();
   await expect(checkStamp("", "", "v14.9.1")).rejects.toThrow();
 });
+
+for (const tag of [
+  "v14.9.2",
+  "v14.9.1-rc.2",
+  "v14.9.2-main.6c5381c40f9c",
+  "v14.9.1-main.invalid",
+]) {
+  test(`bug #1022: rejects descriptor mismatch with artifact ${tag} even when the footer agrees`, async () => {
+    await expect(checkStamp("14.9.1", "14.9.1", tag)).rejects.toThrow();
+  });
+}
