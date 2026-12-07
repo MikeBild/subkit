@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-512 journeys, 163 automated. Generated from `qa/journeys/catalog.json`.
+513 journeys, 163 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -516,3 +516,4 @@
 | [workspace-admin-snoozes-and-restores-an-entry-in-step](workspace-admin-snoozes-and-restores-an-entry-in-step.md) | Declared by launcher-workspace-admin-snoozes-and-restores-an-entry-in-step | automated |
 | [workspace-scoped-setting-write-requires-explicit-tenant](workspace-scoped-setting-write-requires-explicit-tenant.md) | Require the workspace target for a scoped overlay write | spec only |
 | [chat-first-09-role-without-capability-refused](chat-first-09-role-without-capability-refused.md) | A role assignment without the capability is refused | spec only |
+| [connector-oauth-refused-exchange-names-provider-reason](connector-oauth-refused-exchange-names-provider-reason.md) | Find out why a provider refused the sign-in | spec only |

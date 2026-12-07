@@ -262,6 +262,34 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
     expect(url.searchParams.get("grant")).toStartWith("skog_");
   });
 
+  test("in the Cockpit the card carries the link and the model is told not to repeat it", async () => {
+    await setConfigKey("server.public_base_url", "https://engine.test");
+    const connector_id = await seedMcpServer("rr-web-card");
+
+    const result = await requestConnectorReauthTool.execute(makeToolContext(ctx.user_id, "web"), {
+      connector_id,
+    });
+
+    expect(result.ok).toBe(true);
+    const data = result.data as { reauth_url: string; instructions: string };
+    expect(data.reauth_url).toContain(`/v1/connectors/${connector_id}/mcp/authorize`);
+    expect(data.instructions).toContain("card");
+    expect(data.instructions).not.toContain("Present this URL");
+  });
+
+  test("outside the Cockpit the model still presents the bare link", async () => {
+    await setConfigKey("server.public_base_url", "https://engine.test");
+    const connector_id = await seedMcpServer("rr-cli-link");
+
+    const result = await requestConnectorReauthTool.execute(
+      makeToolContext(ctx.user_id, "sk_interactive"),
+      { connector_id },
+    );
+
+    const data = (result as { data: { instructions: string } }).data;
+    expect(data.instructions).toContain("Present this URL");
+  });
+
   test("over MCP the paused elicitation carries the same mcp/authorize link", async () => {
     await setConfigKey("server.public_base_url", "https://engine.test");
     const connector_id = await seedMcpServer("rr-mcp-server-mcp");
