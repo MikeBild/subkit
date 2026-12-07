@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ExternalApprovalRule } from "../../db/index.ts";
 import {
   approvalRuleId,
+  boundaryEffectsOf,
   type DeclaredEffect,
   effectsWithin,
   matchApprovalRule,
@@ -140,5 +141,76 @@ describe("a version against the effects a person already confirmed", () => {
   test("effects compare without step ids", () => {
     expect(effectsWithin([{ ...write, step_id: "z" }], [write])).toBe(true);
     expect(effectsWithin([{ ...write, target: "https://other.test" }], [write])).toBe(false);
+  });
+
+  test("no declared effects fall within any confirmed boundary", () => {
+    expect(
+      requiresHumanApproval({
+        effects: [SEND],
+        policy,
+        personal_ask_first: false,
+        boundary: { effects: [], confirmed: [{ authority_id: "a2", effects: [] }] },
+      }),
+    ).toEqual({ required: false, reason: "confirmed", authority_id: "a2" });
+  });
+
+  test("the first covering boundary wins", () => {
+    expect(
+      requiresHumanApproval({
+        effects: [SEND],
+        policy,
+        personal_ask_first: false,
+        boundary: {
+          effects: [write],
+          confirmed: [
+            { authority_id: "a1", effects: [read] },
+            { authority_id: "a2", effects: [write] },
+          ],
+        },
+      }).authority_id,
+    ).toBe("a2");
+  });
+});
+
+describe("effectsWithin", () => {
+  test("key order, tenant ids and undefined fields do not matter", () => {
+    expect(
+      effectsWithin(
+        [{ target: "t", effect: "read", tenant_id: "x", extra: undefined }],
+        [{ effect: "read", target: "t" }],
+      ),
+    ).toBe(true);
+  });
+
+  test("nested values compare by content", () => {
+    const nested = { effect: "write", scope: { fields: ["b", "a"], limit: null } };
+    expect(
+      effectsWithin([nested], [{ ...nested, scope: { limit: null, fields: ["b", "a"] } }]),
+    ).toBe(true);
+    expect(
+      effectsWithin([nested], [{ ...nested, scope: { fields: ["a", "b"], limit: null } }]),
+    ).toBe(false);
+  });
+
+  test("an undefined list entry reads as null", () => {
+    expect(effectsWithin([{ values: [undefined] }], [{ values: [null] }])).toBe(true);
+  });
+});
+
+describe("boundaryEffectsOf", () => {
+  const read = { step_id: "a", effect: "read", target: "https://api.test/x" };
+  const write = { step_id: "b", effect: "write", target: "https://api.test/y" };
+
+  test("reads the object entries of the manifest effects", () => {
+    expect(boundaryEffectsOf({ effects: [read, null, "x", [write], write] })).toEqual([
+      read,
+      write,
+    ]);
+  });
+
+  test("returns null without an effects list", () => {
+    expect(boundaryEffectsOf(null)).toBeNull();
+    expect(boundaryEffectsOf({})).toBeNull();
+    expect(boundaryEffectsOf({ effects: "none" })).toBeNull();
   });
 });
