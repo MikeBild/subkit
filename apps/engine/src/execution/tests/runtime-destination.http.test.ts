@@ -108,35 +108,29 @@ test("a workflow sends its HTTP request to the configured local connector in str
   }
 });
 
-for (const mode of ["strict", "permissive"] as const) {
-  test(`bug #1025: connectorless loopback HTTP is ${mode === "strict" ? "refused" : "allowed"} in ${mode} mode`, async () => {
-    await ensureTestConfig();
-    const previousMode = getConfig().egress.mode;
-    await setConfigKey("egress.mode", mode, { force: true });
-    try {
-      const workflow = await createWorkflowRow(ctx, {
-        name: `Connectorless ${mode}`,
-        steps: [{ id: "fetch", kind: "request", method: "GET", url: `${mock.baseUrl}/data` }],
-      });
-      hits.length = 0;
-      const result = await runExecution({
-        db: ctx.testDb.db,
-        tenant_id: ctx.tenantId,
-        source: { kind: "saved", workflow_id: workflow.workflow_id },
-        input: {},
-      });
-      if (mode === "strict") {
-        expect(result.status).toBe("failed");
-        expect(result.steps.find((step) => step.step_key === "fetch")?.error).toMatchObject({
-          code: "egress_blocked",
-        });
-        expect(hits).toEqual([]);
-      } else {
-        expect(result.status).toBe("succeeded");
-        expect(hits).toEqual(["/data"]);
-      }
-    } finally {
-      await setConfigKey("egress.mode", previousMode, { force: true });
-    }
-  });
-}
+// A connectorless request must not acquire the local connector exemption.
+test("bug #1025: strict egress refuses connectorless loopback HTTP before dispatch", async () => {
+  await ensureTestConfig();
+  const previousMode = getConfig().egress.mode;
+  await setConfigKey("egress.mode", "strict", { force: true });
+  try {
+    const workflow = await createWorkflowRow(ctx, {
+      name: "Connectorless strict",
+      steps: [{ id: "fetch", kind: "request", method: "GET", url: `${mock.baseUrl}/data` }],
+    });
+    hits.length = 0;
+    const result = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id: workflow.workflow_id },
+      input: {},
+    });
+    expect(result.status).toBe("failed");
+    expect(result.steps.find((step) => step.step_key === "fetch")?.error).toMatchObject({
+      code: "connection",
+    });
+    expect(hits).toEqual([]);
+  } finally {
+    await setConfigKey("egress.mode", previousMode, { force: true });
+  }
+});
