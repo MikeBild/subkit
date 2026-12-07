@@ -1,3 +1,4 @@
+import { SETUP_JOBS, STARTER_DEMO_SLUGS, setupJobSlug } from "@shared/setup-jobs.ts";
 import { categoryMentionToken } from "@/features/chat/model/mentions";
 import type { Translate } from "@/lib/i18n";
 
@@ -37,6 +38,27 @@ export function startersVisible(chat: {
   seeded: boolean;
 }): boolean {
   return chat.messages === 0 && !chat.sending && !chat.optimistic && !chat.failed && !chat.seeded;
+}
+
+const SAMPLE_SLUGS: ReadonlySet<string> = new Set(SETUP_JOBS.map(setupJobSlug));
+const STARTER_SLUGS: ReadonlySet<string> = new Set([...SAMPLE_SLUGS, ...STARTER_DEMO_SLUGS]);
+
+export const SAMPLE_ENTRY_WORKFLOW_LIMIT = STARTER_SLUGS.size + 1;
+
+export interface SampleEntryFacts {
+  canWrite: boolean;
+  ownProvider: boolean;
+  conversations: number;
+  workflows: { total: number; slugs: readonly string[] } | null;
+}
+
+export function sampleEntryVisible(facts: SampleEntryFacts): boolean {
+  const { workflows } = facts;
+  if (!facts.canWrite || !workflows) return false;
+  if (workflows.total !== workflows.slugs.length) return false;
+  if (!workflows.slugs.every((slug) => STARTER_SLUGS.has(slug))) return false;
+  if (!facts.ownProvider) return true;
+  return facts.conversations === 0 && workflows.slugs.some((slug) => SAMPLE_SLUGS.has(slug));
 }
 
 export function starterChips<Starter>(

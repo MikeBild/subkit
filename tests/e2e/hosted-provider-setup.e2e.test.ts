@@ -41,15 +41,14 @@ test("a hosted owner opens the first composer and previews sample data without c
     expect(await page.locator('input[name="apiKey"]').count()).toBe(0);
     await page.getByTestId("welcome-submit").click();
     await page.waitForURL("**/cockpit/chat/new");
-    await page.getByTestId("chat-composer-input").waitFor();
-    await page.goto(`${ctx.baseUrl}/cockpit/chat/new?setup=1&job=tickets`);
-    await page.getByTestId("setup-page").waitFor();
-    await page.getByTestId("setup-sample").click();
+    await page.getByTestId("chat-composer-input").fill("Summarize my open tickets.");
+    await page.getByRole("button", { name: "Mit Beispieldaten ausprobieren" }).click();
     await page.getByTestId("setup-sample-result").getByText("DEMO-12").waitFor();
     expect(await page.locator('input[name="apiKey"]').count()).toBe(0);
     expect(provider.calls).toHaveLength(0);
-    await page.goto(`${ctx.baseUrl}/cockpit/chat/new`);
-    await page.getByTestId("chat-composer-input").fill("Summarize my open tickets.");
+    expect(await page.getByTestId("chat-composer-input").inputValue()).toBe(
+      "Summarize my open tickets.",
+    );
     await page.getByTestId("chat-composer-submit").click();
     await page.getByText("Model answered.", { exact: true }).first().waitFor();
     expect(new URL(page.url()).pathname).toMatch(/^\/cockpit\/chat\/[a-f\d-]+$/i);

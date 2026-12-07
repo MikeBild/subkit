@@ -487,7 +487,7 @@ Keep the PostgreSQL 18 volume and the protected dumps until the upgraded install
 
 Run `docker compose logs engine` and open the setup link printed after `Open` on first start. Anyone with this link can create the first workspace. It is valid for 15 minutes. Open it on the machine running SubKit or use the HTTPS address of your instance.
 
-Enter the workspace name, your admin email and a password of at least twelve characters. Run the example with sample data in your workspace. To ask your own AI question, connect a provider under **Settings → AI & models**.
+Enter the workspace name, your admin email and a password of at least twelve characters. Until your workspace connects an AI provider or saves a workflow, the empty chat offers **Try it with sample data**: a sample workflow runs on fictional tickets without an AI key. To ask your own AI question, connect a provider under **Settings → AI & models**.
 
 Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task. To sign in again later, select **Sign in with email and password** and enter the workspace, your admin email and this password.
 
