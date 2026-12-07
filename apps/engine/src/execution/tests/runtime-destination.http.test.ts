@@ -133,3 +133,26 @@ test("bug #1025: strict egress refuses connectorless loopback HTTP before dispat
     await setConfigKey("egress.mode", previousMode, { force: true });
   }
 });
+
+test("bug #1025: permissive egress preserves connectorless loopback HTTP", async () => {
+  await ensureTestConfig();
+  const previousMode = getConfig().egress.mode;
+  await setConfigKey("egress.mode", "permissive", { force: true });
+  try {
+    const workflow = await createWorkflowRow(ctx, {
+      name: "Connectorless permissive",
+      steps: [{ id: "fetch", kind: "request", method: "GET", url: `${mock.baseUrl}/data` }],
+    });
+    hits.length = 0;
+    const result = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id: workflow.workflow_id },
+      input: {},
+    });
+    expect(result.status).toBe("succeeded");
+    expect(hits).toEqual(["/data"]);
+  } finally {
+    await setConfigKey("egress.mode", previousMode, { force: true });
+  }
+});
