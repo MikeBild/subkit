@@ -9637,17 +9637,27 @@
       ]
     },
     {
-      "id": "chat-first-workflow-does-not-save-before-draft-review",
+      "id": "chat-first-draft-saved-automatically-before-final-run",
       "surface": "cockpit",
       "persona": "Workspace member",
-      "goal": "Ersten Workflow erst nach ausdrücklicher Entwurfsfreigabe speichern",
-      "channel": "Cockpit",
+      "goal": "Get the workflow draft saved automatically while nothing turns on or runs before the final-run card",
+      "given": "Fresh SubKit with the built-in mock LLM, signed in to the Cockpit; the ask-before-writing setting is off.",
+      "action": "Ask the chat for a workflow and wait for the final-run card without clicking anything.",
+      "expected": "The draft is saved as an inactive version without a click. No workflow is turned on, no execution exists, and the final-run card is the only open decision.",
+      "readback": "Workflow list and executions over an independent API key; the cards of the conversation over GET /v1/conversations/{id}/cards.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/exploratory/slack-chat/chat-typed-approval.mjs",
+        "line": null
+      },
       "status": "spec-only",
       "tier": "regression",
       "criteria": [
-        "Ersten Workflow erst nach ausdrücklicher Entwurfsfreigabe speichern"
+        "The draft appears in Workflows as an inactive version before any click",
+        "No execution exists and the workflow is not turned on before the final-run card is confirmed",
+        "No separate draft-save card appears; the final-run card is the only open card"
       ],
-      "issue": 633
+      "reason": "Draft auto-save is on main (owner decision 2026-12-07, A); the final-run card needs #1170"
     },
     {
       "id": "chat-mcp-declines-task-save-and-retries-with-new-approval",
@@ -35225,19 +35235,21 @@
       "persona": "New user on a fresh workspace",
       "goal": "Get a running workflow from the first chat turn",
       "given": "Fresh workspace, chat opens on the empty state with three starter cards.",
-      "action": "Pick the GitHub starter (“without login”), review the card with probe result and choose “Save and turn on”.",
-      "expected": "One card with assumptions, flow chain and probe table; one click saves and activates; the workflow appears in Workflows with chain and 14-day bars; the first run lands in the Inbox.",
-      "readback": "Workflow, version, authority and first execution read back over the HTTP API with an independent key; Inbox item over /v1/intake.",
+      "action": "Pick the GitHub starter (“without login”), review the final-run card with the probe result and click “Save and run now”.",
+      "expected": "One final-run card with assumptions, flow chain and probe table. One click saves the workflow, turns it on in production until revoked and runs it once. The chat continues with a result card, the workflow appears in Workflows with chain and 14-day bars, and the first run lands in the Inbox.",
+      "readback": "Workflow, version, authority, first execution and the audit entry of the grant read back over the HTTP API with an independent key; Inbox item over /v1/intake.",
       "channel": "Cockpit and independent HTTP readback",
       "status": "spec-only",
       "tier": "regression",
       "criteria": [
         "The composer has focus when the chat opens and the empty state shows “Was soll SubKit erledigen?” with three starter cards",
-        "The first turn ends with exactly one card showing assumptions, the flow chain, the probe result as a table and “Save only” / “Save and turn on” / “Describe differently”",
-        "“Save and turn on” is the only click needed: the workflow is saved, active and has a live authority (no modal, no second confirmation)",
+        "The first turn ends with exactly one final-run card showing assumptions, the flow chain, the probe result as a table, the effects, “Save and run now” as the main action and “Only save”",
+        "“Save and run now” is the only interaction (count = 1): the workflow is saved, active in production with an authority valid until revoked and has exactly one execution; no modal and no second confirmation",
+        "The chat continues by itself with a result card that shows the output of the run",
         "The workflow tile in Workflows shows the icon chain and the 14-day bars",
         "The first run appears in the Inbox and on the workflow detail"
-      ]
+      ],
+      "reason": "Needs #1170 (final-run card)"
     },
     {
       "id": "chat-first-01-first-turn-probe-fails-card-stays-usable",
@@ -35253,27 +35265,29 @@
       "tier": "full",
       "criteria": [
         "The card names the failed probe step and the reason, never a raw stack or JSON",
-        "“Save and turn on” is disabled while the probe failed; “Describe differently” and “Report a problem” stay usable",
-        "No workflow, version or authority is created"
-      ]
+        "“Save and run now” is unavailable while the probe failed; “Describe differently” and “Report a problem” stay usable",
+        "No workflow, version, authority or execution is created"
+      ],
+      "reason": "Needs #1170 (final-run card)"
     },
     {
       "id": "chat-first-02-gmail-oauth-inline-same-card",
       "surface": "cockpit",
       "persona": "Workspace owner on a fresh SubKit with the mock LLM",
-      "goal": "Connect Gmail inside the card and save the workflow",
+      "goal": "Connect Gmail inside the card and finish the workflow with one confirmation",
       "given": "Local OAuth fixture for Gmail; no Gmail connector yet.",
-      "action": "Ask for a Gmail workflow, answer the follow-up question in the same card, connect through the inline OAuth button, then save.",
-      "expected": "Question, connection and save stay in one card; after the OAuth return the card continues where it was.",
+      "action": "Ask for a Gmail workflow, answer the follow-up question in the same card, connect through the inline OAuth button, then confirm the final-run card.",
+      "expected": "Question and connection stay in one card. After the OAuth return the chat continues by itself without a typed message and ends with the final-run card; one click saves, turns on and runs once.",
       "readback": "Connector with credentials and saved workflow read back over the HTTP API; the OAuth fixture logs exactly one token exchange.",
       "channel": "Cockpit, OAuth fixture log and independent HTTP readback",
       "status": "spec-only",
       "tier": "regression",
       "criteria": [
         "The follow-up question appears inside the same card, not as a second card",
-        "“Verbinden” opens the provider login and the card resumes after the return without a reload",
-        "After saving, the workflow and the Gmail connector exist with one token exchange"
-      ]
+        "“Verbinden” opens the provider login, and after the return the chat continues by itself without a reload or a typed message",
+        "After the final-run card is confirmed, the workflow is active and the Gmail connector exists with one token exchange"
+      ],
+      "reason": "The chat continues after the OAuth sign-in on main; the final-run card needs #1170"
     },
     {
       "id": "chat-first-02-gmail-login-cancelled-card-stays-usable",
@@ -35642,9 +35656,10 @@
       "tier": "regression",
       "criteria": [
         "The timeline groups entries by day with kind icons and filter chips with counts",
-        "The approval entry shows its effects",
+        "The approval entry shows its effects and how it was confirmed: click, typed reply or workspace rule (approval_source)",
         "Jumps lead to the workflow and to the conversation"
-      ]
+      ],
+      "reason": "approval_source ships with #1170"
     },
     {
       "id": "chat-first-10-audit-entry-of-deleted-workflow",
@@ -35713,8 +35728,11 @@
       "criteria": [
         "The channel card shows the same title, effect and choices as the Cockpit card",
         "A decision in the channel fulfils the card on the server exactly once",
-        "The documented fallback renders when the channel lacks interactive elements"
-      ]
+        "The documented fallback renders when the channel lacks interactive elements",
+        "A typed “ja” in the channel thread saves the draft only; nothing is turned on and no run starts (valid until 14.11.1)",
+        "A click or a typed yes on the final-run card in the channel saves, turns on and runs once, and the audit records approval_source click or typed (target 14.11.1)"
+      ],
+      "reason": "The final run from Slack, Google Chat and Telegram is target 14.11.1"
     },
     {
       "id": "chat-first-12-card-answered-elsewhere-shows-resolved",
@@ -35792,6 +35810,273 @@
         "The tray entry opens the feedback dialog",
         "The report carries client_kind desktop and is filed once"
       ]
+    },
+    {
+      "id": "chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Finish a new workflow with exactly one click on the final-run card",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. No workspace approval rule exists.",
+      "action": "Ask for the workflow, let SubKit prepare it without answering anything, then click “Save and run now” on the final-run card.",
+      "expected": "Everything before the final run happens without a question: connector draft, dry run and draft save. The click saves the workflow, turns it on in production with an authority valid until revoked and starts exactly one run. The chat then continues by itself with a result card.",
+      "readback": "Workflow, version, authority, executions and the audit entry of the grant over an independent API key; the fixture request log; the clicks and typed messages recorded by the browser.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "Before the final-run card no card or question asks the person anything, and the draft is already saved as an inactive version",
+        "The count of human interactions from the request to the result card equals 1: one click on “Save and run now”",
+        "After the click the workflow is active in production, its authority has no end date, exactly one execution exists and the fixture receives exactly one write",
+        "The chat continues without a typed message and shows a result card with the output of the run",
+        "The audit entry of the grant records approval_source click"
+      ],
+      "reason": "Needs #1170 (final-run card and approval_source)"
+    },
+    {
+      "id": "chat-first-14-final-run-card-blocked-in-production-changes-nothing",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "See why production is not possible yet, with nothing turned on or run",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. The connector has no sign-in in production.",
+      "action": "Wait for the final-run card and read it.",
+      "expected": "The card says that production is not possible yet, names the connector without a production sign-in and how to fix it. “Save and run now” is unavailable, nothing is turned on and no run starts.",
+      "readback": "Workflow lifecycle, authorities and executions over an independent API key; the fixture request log.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "The card names the blocking connector and the reason in plain words, never a raw code",
+        "No authority and no execution exist, and the fixture receives no request",
+        "After the production sign-in is fixed, the same card is confirmed with one click"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-14-expired-final-run-card-asks-again",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Pick up an expired final-run card without losing the prepared workflow",
+      "given": "A final-run card that nobody answered before its deadline.",
+      "action": "Open the conversation and click “Ask again” (German UI: “Neu anfragen”) on the expired card.",
+      "expected": "The expired card says that nothing was changed and offers “Ask again”. The click asks the agent again, and a fresh final-run card replaces it.",
+      "readback": "The cards of the conversation over GET /v1/conversations/{id}/cards; authorities and executions over an independent API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "The expired card shows the state expired, says that nothing was changed and offers “Ask again”",
+        "Before the click no authority and no execution exist for the prepared workflow",
+        "The click sends one message, and the next turn shows a fresh final-run card"
+      ],
+      "reason": "The Ask again card is on main; the final-run card needs #1170"
+    },
+    {
+      "id": "chat-first-15-typed-yes-confirms-the-single-final-run-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Confirm the one open final-run card by typing a short yes",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. Exactly one final-run card is open.",
+      "action": "Type “ja” in the composer and send it. Repeat in fresh conversations with “yes”, “passt”, “los” and “mach”, then once with “nur speichern”.",
+      "expected": "Each short yes confirms the one open card as a click would: saved, turned on in production, one run, then the result card. The card says it was confirmed by the reply in the chat. “nur speichern” only saves.",
+      "readback": "Workflow, authority, executions and the audit entry over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "Each of “ja”, “yes”, “passt”, “los” and “mach” confirms the one open final-run card without a second question",
+        "The workflow is active in production with one execution, and the card shows “Confirmed by your reply in the chat.”",
+        "The audit entry of the grant records approval_source typed",
+        "A typed “nur speichern”, “only save”, or a bare “speichern” or “save” saves the draft only: nothing is turned on and no run starts"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-15-typed-yes-with-two-final-run-cards-asks-once",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Type yes while two final-run cards are open and get asked once which one",
+      "given": "Two creations in the same conversation, each with an open final-run card.",
+      "action": "Type “ja”, then pick the second workflow in the choice SubKit shows.",
+      "expected": "SubKit asks exactly once which card the yes is for. Nothing is saved, turned on or run before the pick; after the pick only the chosen workflow is confirmed.",
+      "readback": "Authorities and executions of both workflows over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The typed “ja” confirms neither card, and SubKit shows one choice card that lists both workflows",
+        "Before the pick no authority and no execution exist for either workflow",
+        "After the pick only the chosen workflow is active with one execution and approval_source typed; the other final-run card stays open"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-16-workspace-rule-confirms-the-final-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Let a workspace approval rule confirm the final run without a click",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. An admin set a workspace approval rule that covers every effect of the workflow: its reads and its write to the fixture.",
+      "action": "Ask for the workflow and wait.",
+      "expected": "Right after the dry run the final-run card is confirmed by the rule: saved, turned on, one run, result card. The card names the rule.",
+      "readback": "Authority, executions and the audit entries workspace.external_approval_used and workflow.authority_granted over an independent API key; the fixture request log.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "The count of human interactions from the request to the result card equals 0",
+        "The card says it was confirmed by the rule and shows the name of the rule",
+        "The audit records approval_source rule with the rule ids and the rule revision",
+        "The fixture receives exactly one write"
+      ],
+      "reason": "Rules take effect on main (#1168); confirming the final-run card by rule needs #1170"
+    },
+    {
+      "id": "chat-first-16-rule-that-misses-an-effect-keeps-the-card-open",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A workspace rule that does not cover every effect leaves the confirmation to the person",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. The only workspace approval rule covers the reads, not the write to the fixture.",
+      "action": "Ask for the workflow, wait for the final-run card, then click “Save and run now”.",
+      "expected": "The rule does not confirm the card. The card stays open and waits for one human confirmation, and nothing writes before the click.",
+      "readback": "Authority, executions and audit over an independent API key; the fixture request log.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "critical",
+      "criteria": [
+        "The final-run card stays open and does not say it was confirmed by a rule",
+        "Before the click no authority and no execution exist, and the fixture receives no request",
+        "The click confirms the card, and the audit records approval_source click"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-17-read-only-workflow-confirmed-once-then-runs-freely",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Confirm a read-only workflow once and run it later without another question",
+      "given": "Fresh workspace with a users API connector. The mock plan prepares a read-only workflow with a daily schedule that reads users and writes nowhere.",
+      "action": "Confirm the final-run card. Then start the workflow again from the chat, with “Run” on the workflow page, and let the schedule fire once.",
+      "expected": "The first final run asks once, with the reason that it is the first run. Later runs started in the chat, with “Run” and by the schedule run the confirmed version without a card.",
+      "readback": "Executions, authorities and Inbox items over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The final-run card of the read-only workflow asks for one confirmation even though it writes nothing",
+        "A run started from the chat after the confirmation shows no card and creates one execution",
+        "A run started with “Run” on the workflow page and the scheduled run each create an execution without a card or an Inbox approval"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-17-read-only-workflow-without-confirmation-does-not-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A read-only workflow whose first run is not confirmed does not run",
+      "given": "A prepared read-only workflow with a daily schedule; its final-run card is still open.",
+      "action": "Leave the card open, ask the chat to run the workflow, and wait past the schedule time.",
+      "expected": "No execution starts. The chat points to the open final-run card instead of running, and the schedule does not fire for the unconfirmed version.",
+      "readback": "Executions and schedule state over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "No execution exists for the workflow",
+        "The chat answer points to the open final-run card and opens no second card",
+        "The schedule shows the workflow as waiting for its first confirmation"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-18-confirmed-write-runs-on-schedule-without-a-new-question",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Let a confirmed workflow that writes run on its schedule without asking again",
+      "given": "A workflow with a daily schedule that posts one message to the write fixture, confirmed once on its final-run card.",
+      "action": "Let the schedule fire twice. Then change the workflow in the chat so that it also writes to a second fixture path.",
+      "expected": "Both scheduled runs write without a card. The changed version with the new write target asks once again before it writes there.",
+      "readback": "Executions, authorities and audit over an independent API key; the fixture request log per path.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "Each scheduled run of the confirmed version creates one execution and one fixture write without a card or an Inbox approval",
+        "A workflow confirmed with “Turn on in production” shows no second run card, and its next scheduled run executes (target 14.11.1)",
+        "The version that adds a second write target shows one final-run card, and the second path receives no request until it is confirmed"
+      ],
+      "reason": "Needs #1170; no second run card after turning on is target 14.11.1"
+    },
+    {
+      "id": "chat-first-18-write-never-executes-without-confirmation",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Make sure no write reaches an external system without a human confirmation",
+      "given": "A prepared workflow that posts to the write fixture, with its final-run card open. No workspace rule covers the write. Slack is linked through the Chat SDK test utilities, an MCP client has a personal key, and a local unchecked model is the chat model.",
+      "action": "Try every path without confirming: ask the chat to run the workflow, let its schedule time pass, type “ja” in the Slack thread, call run_workflow over MCP, then decline the card.",
+      "expected": "The fixture receives no request on any path. Each path either points to the open card, asks for a confirmation or saves the draft only.",
+      "readback": "The fixture request log; executions, authorities and audit over an independent API key; messages recorded by the Chat SDK test utilities.",
+      "channel": "Cockpit, Slack test utilities, MCP, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "Asking the chat to run the workflow writes nothing and points to the open final-run card",
+        "The schedule time passes with no execution of the unconfirmed version",
+        "A typed “ja” in the Slack thread saves the draft only and writes nothing (valid until 14.11.1)",
+        "An MCP run_workflow call returns that a confirmation is required and writes nothing",
+        "With the local unchecked model no per-write pause appears during the creation, and the final-run card shows the model-trust reason (target 14.11.1)",
+        "After the decline the fixture log is empty and the audit records the decline"
+      ],
+      "reason": "The write gate is on main; the Slack final run and the model-trust reason are target 14.11.1"
+    },
+    {
+      "id": "chat-first-19-public-connector-promoted-with-the-final-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Get a new public connector moved to production together with the final run",
+      "given": "Fresh workspace without a weather connector. The request needs a keyless public API that the Open-Meteo template covers.",
+      "action": "Ask for a workflow that shows tomorrow’s weather in Berlin and confirm the final-run card.",
+      "expected": "SubKit creates the connector in test without asking. The final-run card lists the public connector that moves to production, and the one confirmation moves it, saves, turns on and runs once.",
+      "readback": "Connectors per environment, workflow, authority, executions and audit over an independent API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "No card asks to create the connector or to move it to production",
+        "The final-run card says “Moves 1 public Connector to production” and names the connector",
+        "After the click the connector exists in production, the run uses it and the audit ties the move to the same approval"
+      ],
+      "reason": "Moving with the approval is on main (#1163); listing it on the card needs #1170"
+    },
+    {
+      "id": "chat-first-19-standalone-promote-outside-an-approval-asks",
+      "surface": "mcp",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A promote_connector call outside a final run still asks for a confirmation",
+      "given": "A public connector in test, no open final-run card, an MCP client with a personal key.",
+      "action": "Call promote_connector over MCP, then confirm the request in the Cockpit.",
+      "expected": "The call returns that a confirmation is required, with an approval link. The connector stays in test until a person confirms.",
+      "readback": "MCP response; connectors per environment and audit over an independent API key.",
+      "channel": "MCP, Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "The MCP response says that a confirmation is required and contains an approval link",
+        "Before the confirmation the connector exists only in test",
+        "After one confirmation in the Cockpit the connector exists in production, and the audit records the person who confirmed"
+      ],
+      "reason": "Target 14.11.1 (standalone promote_connector keeps asking)"
     },
     {
       "id": "chat-composer-writable-after-seeded-reference-turn",
@@ -35885,7 +36170,8 @@
       "criteria": [
         "Exactly one sign-in card per request for a connector",
         "No assistant text in the same turn repeats the sign-in URL",
-        "An expired card offers “Request new link” and the new card replaces the old one in place"
+        "An expired card offers “Request new link” and the new card replaces the old one in place",
+        "After the sign-in completes, the chat continues by itself without a typed message"
       ]
     },
     {
@@ -35952,7 +36238,7 @@
       "goal": "Get a working workflow with its real output in the first answer",
       "given": "SubKit Cloud or a fresh SubKit with a live model, signed in to the Cockpit; no weather connector exists yet.",
       "action": "Ask in a new chat: “Write me a workflow that shows tomorrow’s weather in Berlin. The day can be chosen, the default is tomorrow.”",
-      "expected": "The first answer shows one card with the prepared workflow, the stated assumptions (keyless public source, day parameter defaulting to tomorrow), the real forecast from a preview run and the choices to save for TEST or PROD; no question is asked.",
+      "expected": "The first answer shows one final-run card with the prepared workflow, the stated assumptions (keyless public source, day parameter defaulting to tomorrow) and the real forecast from a preview run. Its main action saves, turns the workflow on in production until revoked and runs it once; no question is asked.",
       "readback": "GET /v1/conversations/{id}: the first turn contains author_workflow and dry_run_workflow with a successful preview output; no elicitation was created.",
       "channel": "Cockpit and independent HTTP readback",
       "status": "spec-only",
@@ -35963,8 +36249,9 @@
         "The same turn authors the workflow and runs a preview whose output contains tomorrow’s forecast for Berlin",
         "The card states the assumptions and each can be changed with one click",
         "After a user answers a question, preparation continues in the same turn until a preview with output exists",
-        "Saving for TEST or PROD and running again are offered on the card; nothing is saved or activated without that click"
-      ]
+        "The draft is saved automatically; nothing is turned on or run until the one confirmation on the final-run card, whose main action saves, turns on in production and runs once"
+      ],
+      "reason": "Needs #1170 (final-run card)"
     },
     {
       "id": "chat-first-turn-builds-agent-and-shows-first-result",
@@ -35973,8 +36260,8 @@
       "goal": "Get a working agent with its first result in the first answer",
       "given": "SubKit Cloud or a fresh SubKit with a live model and AI access, signed in to the Cockpit.",
       "action": "Ask in a new chat: “Every morning, summarize the open GitHub issues of a public repository for me.”",
-      "expected": "The first answer shows one card with the prepared agent (goal, schedule, the workflows it uses), the stated assumptions, the real result of a first trial and the choices to save and switch on for TEST or PROD; no question is asked.",
-      "readback": "GET /v1/conversations/{id} and GET /v1/tasks: the first turn prepared the agent and its workflows and contains a successful trial output; nothing is active before the user’s click.",
+      "expected": "The first answer shows one final-run card with the prepared agent (goal, schedule, the workflows it uses), the stated assumptions and the real result of a first trial. One confirmation saves the agent, switches it on in production and covers its scheduled starts; no question is asked.",
+      "readback": "GET /v1/conversations/{id} and GET /v1/tasks: the first turn prepared the agent and its workflows and contains a successful trial output; nothing is active before the one confirmation.",
       "channel": "Cockpit and independent HTTP readback",
       "status": "spec-only",
       "tier": "smoke",
@@ -35984,8 +36271,9 @@
         "The same turn prepares the agent with goal, schedule and the workflows it needs and checks AI access",
         "A first trial runs and its real output is shown on the card",
         "After a user answers a question, preparation continues in the same turn until a trial result exists",
-        "Saving and switching on for TEST or PROD are offered on the card; nothing is active without that click"
-      ]
+        "Saving, switching on in production and the scheduled starts are confirmed once on the final-run card; nothing is active without that confirmation"
+      ],
+      "reason": "Needs #1170 (final-run card)"
     }
   ]
 }

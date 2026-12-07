@@ -1,6 +1,6 @@
 # UI-2: Typed yes completes the single open card
 
-A typed "ja" answers the one open card, also for save and authority cards, instead of starting a new round with the agent. This resolves the customer bugs F024 and F029, where "ja, speichern" had no effect and every card showed a processing state at once.
+A typed "ja" answers the one open card, also for save and authority cards, instead of starting a new round with the agent. This resolves the customer bugs F024 and F029, where "ja, speichern" had no effect and every card showed a processing state at once. Since the approval model of 2026-12-07 a typed yes ("ja", "yes", "passt", "los", "mach") on the one open final-run card is the one confirmation of a creation, like a click; UI-24 holds those criteria.
 
 Target: Principles; Chat
 
@@ -23,12 +23,13 @@ Target: Principles; Chat
 
 ## Edge cases
 
-- With two open cards a typed "ja" answers neither and reaches the agent as a message.
+- With two open cards a typed "ja" answers neither. With two open final-run cards SubKit asks once which card is meant, and the pick confirms only that card (#1170).
+- A typed "nur speichern" or "only save", and a bare "speichern" or "save", only save the draft: nothing is turned on and no run starts (#1170).
 - A form that asks for a secret refuses typed text, so the secret is never stored as a message.
 
 ## Out of scope
 
-- Typed answers in channels other than the Cockpit chat.
+- A typed yes that confirms the final run in Slack, Google Chat, Telegram, MCP and the CLI. Until 14.11.1 a typed yes there only saves the draft; see UI-24.
 
 ## Open questions
 

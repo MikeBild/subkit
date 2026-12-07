@@ -1,6 +1,6 @@
 # Features
 
-Next free ID: UI-24
+Next free ID: UI-25
 
 Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec ready, In progress, Built, Done.
 
@@ -31,3 +31,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-21 | Vault and Audit pages | Spec ready | features/UI-21-vault-and-audit-pages |
 | UI-22 | Settings in the order of the click dummy | Spec ready | features/UI-22-settings-pages |
 | UI-23 | Desktop tray and windows | Spec ready | features/UI-23-desktop-tray-and-windows |
+| UI-24 | One confirmation at the final run | Spec ready | features/UI-24-one-confirmation-at-final-run |
