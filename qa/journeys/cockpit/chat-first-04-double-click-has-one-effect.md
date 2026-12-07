@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** The list-users card is open.  
 **When:** Open “Review” and double-click “Save draft”.  
 **Read back through:** Cockpit, browser network and independent HTTP readback  
-**Status:** automated, known to fail · suite `chat-first` · F006: “Save draft” ends in the stale-review message (reviewWorkflow.stale) and saves nothing
+**Status:** automated · suite `chat-first`
 
 **Then (acceptance criteria):**
 

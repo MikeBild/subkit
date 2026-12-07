@@ -8,6 +8,7 @@ import type { WorkflowEffectManifest } from "./effect-manifest.ts";
 import { previewWorkflowAuthority } from "./execution-authorities.ts";
 import { loadWorkflowReadFacts, type WorkflowReadFacts } from "./read-facts.ts";
 import { ruleLabel } from "./request-value-rules.ts";
+import { annotateRuntime } from "./runtime-annotation.ts";
 import { WorkflowDefSchema } from "./types.ts";
 
 const candidateWorkflowId = "00000000-0000-4000-8000-000000000001";
@@ -106,7 +107,7 @@ export async function resolveWorkflowReviewManifest(
   db: Executor,
   options: { facts?: WorkflowReadFacts } = {},
 ): Promise<WorkflowReviewManifest> {
-  const definition = WorkflowDefSchema.parse(input.definition);
+  const definition = annotateRuntime(WorkflowDefSchema.parse(input.definition));
   const workflow_id = input.workflow_id ?? candidateWorkflowId;
   const version_id = candidateVersionId;
   const callIds = definition.steps.flatMap((step) =>
