@@ -45900,6 +45900,9 @@ export interface components {
                 name: string;
                 kind: string;
             }[];
+            uses: {
+                [key: string]: number;
+            };
         };
         WorkspaceMcpChangeApprovals: {
             /** @description True when reversible changes to SubKit that an AI client makes over MCP run without an approval link. */

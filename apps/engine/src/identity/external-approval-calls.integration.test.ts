@@ -68,6 +68,7 @@ test("HTTP probes select the requested tenant and environment before creating a 
   expect(receipt).toMatchObject({
     mode: "allow",
     operation: "POST https://api.example.test/v1/responses",
+    rule_id: `http|${prod.id}|POST https://api.example.test/v1/responses`,
   });
   expect(await verifyExternalReceipt(db, tenant.id, call, receipt)).toEqual({ redirect: "manual" });
   await expect(verifyExternalReceipt(db, other.id, call, receipt)).rejects.toThrow();

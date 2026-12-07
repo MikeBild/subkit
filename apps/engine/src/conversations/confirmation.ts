@@ -170,6 +170,43 @@ export interface GateRecord {
   readonly conversation_id: string | null;
 }
 
+export interface WorkspaceRuleCover {
+  readonly rule_ids: readonly string[];
+  readonly revision: number;
+  readonly workflow_id: string;
+}
+
+export async function recordWorkspaceRuleApproval(
+  db: Db,
+  p: {
+    readonly tenant_id: string;
+    readonly principal: ResolvedPrincipal;
+    readonly tool: string;
+    readonly conversation_id: string | null;
+    readonly cover: WorkspaceRuleCover;
+  },
+): Promise<void> {
+  await auditAwait(
+    {
+      tenant_id: p.tenant_id,
+      actor_id: p.principal.id,
+      actor_type: p.principal.kind,
+      action: AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED,
+      resource_type: "workflow",
+      resource_id: p.cover.workflow_id,
+      result: "success",
+      metadata: {
+        approval_kind: "rule",
+        rule_ids: [...p.cover.rule_ids],
+        revision: p.cover.revision,
+        tool: p.tool,
+        ...(p.conversation_id ? { conversation_id: p.conversation_id } : {}),
+      },
+    },
+    db,
+  );
+}
+
 export interface ConfirmGateInput extends PolicyDecideInput {
   readonly db: Db;
   readonly tenant_id: string;
@@ -451,9 +488,11 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       (decision.rule === "connector_trust" || decision.rule === "standing_rule");
     if (workspaceRule) {
       const write = workspaceRule.write;
-      const personalAsk = write && (await askBeforeWritingFor(input.db, input, false));
+      const chosenAsk = write && (await askBeforeWritingFor(input.db, input, false));
+      const personalAsk =
+        chosenAsk && !(decision.kind === "proceed" && decision.rule === "standing_rule");
       const protectedCall =
-        (write && (writesModelUnchecked(input.tenant_id, personalAsk) || personalAsk)) ||
+        (write && (writesModelUnchecked(input.tenant_id, chosenAsk) || personalAsk)) ||
         input.execution_data_transfer ||
         input.args.response_mode === "full" ||
         decision.rule === "inline_credential" ||
@@ -477,7 +516,8 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         };
       }
     } else if (
-      existingApproval &&
+      decision.kind === "proceed" &&
+      decision.rule === "connector_trust" &&
       input.category === "tenant_write" &&
       (await askBeforeWritingFor(input.db, input, false))
     ) {
@@ -537,7 +577,13 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
           resource_type: "connector",
           resource_id: workspaceRule.connector_id ?? input.tenant_id,
           result: "success",
-          metadata: { revision: workspaceRule.revision, operation: workspaceRule.operation },
+          metadata: {
+            approval_kind: "rule",
+            rule_ids: workspaceRule.rule_id ? [workspaceRule.rule_id] : [],
+            revision: workspaceRule.revision,
+            operation: workspaceRule.operation,
+            tool: input.approval_tool,
+          },
         },
         input.db,
       );

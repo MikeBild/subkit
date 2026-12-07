@@ -1,10 +1,12 @@
 import { DEVICE_COMMAND_KINDS } from "@shared/device/protocol.ts";
 import { inferGraphqlOperation } from "@shared/side-effects.ts";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { AuditAction } from "../../audit/index.ts";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import { DriverEnum, findConnectorRowBySlug, resolveUrl } from "../../connectors/index.ts";
 import type { Executor, ScopedTx } from "../../db/index.ts";
 import {
+  auditLog,
   connectorEndpointSchemas,
   connectors,
   type ExternalApprovalRule,
@@ -16,6 +18,7 @@ import {
   workflows,
 } from "../../db/index.ts";
 import { askBeforeWritingFor } from "../ask-before-writing.ts";
+import { approvalRuleId, type DeclaredEffect, governingRule } from "../core/approval-rule-match.ts";
 
 type Participation = { id: string; created_at: Date };
 type Policy = Pick<
@@ -34,16 +37,7 @@ export function participates(policy: Policy, resource: Participation): boolean {
   );
 }
 export function effectiveRule(rules: readonly ExternalApprovalRule[], action: Action) {
-  for (const scope of [
-    action,
-    { ...action, operation: null },
-    { ...action, connector_id: null, operation: null },
-    { area: "workspace" as const, connector_id: null, operation: null },
-  ]) {
-    const rule = rules.find((r) => sameAction(r, scope));
-    if (rule) return rule.mode;
-  }
-  return null;
+  return governingRule(rules, action)?.mode ?? null;
 }
 export function httpOperation(base: string | null, method: string, path: string) {
   try {
@@ -113,11 +107,45 @@ export function graphqlApprovalOperation(body: unknown) {
   return typeof query === "string" ? (inferGraphqlOperation(query) ?? "mutation") : "mutation";
 }
 
+type ExternalPolicy = Awaited<ReturnType<typeof readExternalPolicy>>;
+
 export async function resolveExternalPolicy(db: Executor, tenant: string, call: ExternalCall) {
   const policy = await readExternalPolicy(db, tenant);
   const inWorkflow = call.source === "workflow" || !!call.workflow_id;
   const direct = !inWorkflow && !call.task_id && !call.device_area;
   if (!policy.rules.length && !direct) return null;
+  const described = await describeExternalCall(db, tenant, call, policy);
+  if (!described) return null;
+  const { effect, base, operation } = described;
+  const { area, write } = effect;
+  const implicitAsk = write && direct;
+  const governing = governingRule(policy.rules, effect);
+  const mode = governing?.mode ?? (implicitAsk ? "ask" : null);
+  return mode
+    ? {
+        mode,
+        reason: governing ? ("workspace_external_rule" as const) : ("write_gate" as const),
+        ...(governing ? { rule_id: approvalRuleId(governing) } : {}),
+        area,
+        write,
+        revision: policy.revision,
+        operation,
+        connector_id: call.connector_id,
+        task_id: call.task_id ?? null,
+        workflow_id: call.workflow_id ?? null,
+        base,
+      }
+    : null;
+}
+
+export async function describeExternalCall(
+  db: Executor,
+  tenant: string,
+  call: ExternalCall,
+  given?: ExternalPolicy,
+): Promise<{ effect: DeclaredEffect; operation: string; base: string | null } | null> {
+  const policy = given ?? (await readExternalPolicy(db, tenant));
+  const inWorkflow = call.source === "workflow" || !!call.workflow_id;
   const [connector] = call.connector_id
     ? await db
         .select({
@@ -176,27 +204,11 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
       : area === "postgres"
         ? operation !== "read"
         : area === "mcp" || (call.write ?? !["GET", "HEAD", "LIST"].includes(call.method ?? "GET"));
-  const implicitAsk = write && direct;
-  const configured = effectiveRule(policy.rules, {
-    area,
-    connector_id: call.connector_id,
+  return {
+    effect: { area, connector_id: call.connector_id, operation, write },
     operation,
-  });
-  const mode = configured ?? (implicitAsk ? "ask" : null);
-  return mode
-    ? {
-        mode,
-        reason: configured ? ("workspace_external_rule" as const) : ("write_gate" as const),
-        area,
-        write,
-        revision: policy.revision,
-        operation,
-        connector_id: call.connector_id,
-        task_id: call.task_id ?? null,
-        workflow_id: call.workflow_id ?? null,
-        base: connector?.base ?? null,
-      }
-    : null;
+    base: connector?.base ?? null,
+  };
 }
 export async function externalPolicyView(db: Executor, tenant: string) {
   const policy = await readExternalPolicy(db, tenant);
@@ -264,10 +276,14 @@ export async function externalPolicyView(db: Executor, tenant: string) {
     for (const row of items)
       if (!participates(policy, row)) legacy.push({ id: row.id, name: row.name, kind });
   }
+  const usage = await db.execute<{ id: string; uses: number }>(
+    sql`SELECT rule_id AS id, count(*)::int AS uses FROM ${auditLog}, jsonb_array_elements_text(CASE WHEN jsonb_typeof(${auditLog.metadata}->'rule_ids') = 'array' THEN ${auditLog.metadata}->'rule_ids' ELSE '[]'::jsonb END) AS rule_id WHERE ${auditLog.tenant_id} = ${tenant} AND ${auditLog.action} = ${AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED} GROUP BY rule_id`,
+  );
   return {
     areas: DriverEnum.options,
     tenant_id: tenant,
     revision: policy.revision,
+    uses: Object.fromEntries(usage.rows.map((row) => [row.id, Number(row.uses)])),
     rules: policy.rules.filter(
       (r) => !r.connector_id || catalog.some((c) => c.id === r.connector_id),
     ),

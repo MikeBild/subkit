@@ -49,6 +49,7 @@ const output = z
       }),
     ),
     legacy: z.array(z.object({ id: z.string().uuid(), name: z.string(), kind: z.string() })),
+    uses: z.record(z.string(), z.number().int().nonnegative()),
   })
   .openapi("WorkspaceExternalApprovals");
 const update = z.object({
