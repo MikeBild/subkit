@@ -275,7 +275,7 @@ export const Pinned: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const regions = canvas.getAllByRole("region");
-    await expect(regions[1]).toHaveAccessibleName("Angeheftet");
+    await expect(regions[0]).toHaveAccessibleName("Angeheftet");
   },
 };
 
