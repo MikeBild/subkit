@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "f5a66df9b6b00e95b6adbb3238981360488db197",
+  "source": "5a8967dfe2c08907872479938b8e359872314ffb",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2691,6 +2691,18 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "A new API key is shown once in its own card, and the AI never sees it.",
         "The audit log has a search, and agent and workflow pages show each fact once with clear actions."
       ]
+    },
+    {
+      "version": "v14.10.2",
+      "notes": [],
+      "highlights": [
+        "Agent runs that fail now say why in plain words instead of showing an internal error code.",
+        "The conversation list shows placeholder rows while it loads, instead of briefly claiming there are no conversations.",
+        "Answers in the chat no longer leave a large empty gap before the step summary.",
+        "The model name in the composer uses the regular font.",
+        "When AI access is missing, the error offers “Set up AI access” and opens the AI settings directly.",
+        "In the Cockpit, SubKit no longer suggests CLI-only slash commands such as `/resume`."
+      ]
     }
   ],
   "unpublished": {
@@ -2978,6 +2990,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "The model name in the composer uses the regular font.",
       "When AI access is missing, the error offers “Set up AI access” and opens the AI settings directly.",
       "In the Cockpit, SubKit no longer suggests CLI-only slash commands such as `/resume`."
+    ],
+    "14.10.3": [
+      "While a page loads, its placeholders now have the same shape as the content that replaces it, so nothing jumps when the data arrives.",
+      "Workflows, agents, the inbox and connectors no longer flash an empty list or a count of 0 while they load.",
+      "The separate “Needs you” banner above workflows and agents is gone. The state on each item now shows the reason when you hover it.",
+      "The audit log, schedule history and run history load in the same timeline layout they show when loaded.",
+      "The chat no longer offers “Try with sample data” among its starters. The sample stays available during setup."
     ]
   }
 };
