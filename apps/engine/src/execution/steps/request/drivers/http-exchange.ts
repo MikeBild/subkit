@@ -1,10 +1,13 @@
-import { resolveEgressGuardMode } from "../../../../connectors/egress-guard.ts";
 import { parseDeprecation } from "../../../../connectors/health.ts";
 import {
   clearConnectorHealthOnSuccess,
   flagConnectorContractFailure,
 } from "../../../../connectors/health-state.ts";
-import { connectorLocalScope, ownTargetScope } from "../../../../connectors/index.ts";
+import {
+  connectorLocalScope,
+  ownTargetScope,
+  resolveEgressGuardMode,
+} from "../../../../connectors/index.ts";
 import { clearReauthIfProved } from "../../../../connectors/reauth.ts";
 import { logger } from "../../../../logging/index.ts";
 import { recordSuccessShape } from "../../../../schema-versions/index.ts";
