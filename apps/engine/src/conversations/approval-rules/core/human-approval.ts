@@ -25,7 +25,7 @@ function stableKey(value: unknown): string {
   if (value !== null && typeof value === "object")
     return `{${Object.entries(value as Record<string, unknown>)
       .filter(([, entry]) => entry !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([key, entry]) => `${JSON.stringify(key)}:${stableKey(entry)}`)
       .join(",")}}`;
   return JSON.stringify(value) ?? "null";
