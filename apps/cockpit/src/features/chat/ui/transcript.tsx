@@ -34,6 +34,7 @@ import { isRunContinuation } from "../model/task-run";
 import { toolNameOf } from "../model/tool-parts";
 import { groupMessageParts } from "../model/transcript";
 import { ChatActivityLine } from "./activity-line";
+import { useChatAuthor } from "./author";
 import { ChatMessage } from "./message";
 import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { MessageTasks } from "./message-tasks";
@@ -462,10 +463,16 @@ const SKELETON_TURNS = [
 ] as const;
 
 export function ChatTranscriptSkeleton() {
+  const author = useChatAuthor();
   return (
     <div aria-hidden data-slot="chat-transcript-skeleton" className="contents">
       {SKELETON_TURNS.map((turn, index) => (
-        <ChatBubble key={index} answer={turn.answer} className="flex flex-col overflow-hidden">
+        <ChatBubble
+          key={index}
+          answer={turn.answer}
+          author={author}
+          className="flex flex-col overflow-hidden"
+        >
           {turn.lines.map((width) => (
             <Skeleton
               key={width}

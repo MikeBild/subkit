@@ -20,6 +20,7 @@ const de = {
     reply: "Ja, bitte rot markieren.",
     long: "Ich habe 3 Quellen gefunden: Lexoffice (Rechnungen), Sparkasse (Kontoumsätze) und Gmail (Belege als Anhang). Für Sparkasse fehlt noch ein Login. Sobald du ihn hinterlegst, gleiche ich alle Zahlungseingänge der letzten 30 Tage ab und melde dir nur die Abweichungen.",
     reaction: "Daumen hoch",
+    author: "Mira Keller",
   },
   busy: { save: "Speichern", saving: "Speichert …", run: "Jetzt ausführen", running: "Läuft …" },
   group: {
@@ -136,6 +137,7 @@ const en: typeof de = {
     reply: "Yes, please mark them red.",
     long: "I found 3 sources: Lexoffice (invoices), Sparkasse (account activity) and Gmail (receipts as attachments). Sparkasse still needs a login. Once you add it, I’ll match every incoming payment of the last 30 days and only report the differences.",
     reaction: "Thumbs up",
+    author: "Mira Keller",
   },
   busy: { save: "Save", saving: "Saving …", run: "Run now", running: "Running …" },
   group: {

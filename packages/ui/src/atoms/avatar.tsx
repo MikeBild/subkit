@@ -48,4 +48,12 @@ function AvatarFallback({
   );
 }
 
-export { Avatar, AvatarFallback, AvatarImage };
+const initialsOf = (name: string) =>
+  name
+    .split(/[@\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase())
+    .join("") || "SK";
+
+export { Avatar, AvatarFallback, AvatarImage, initialsOf };
