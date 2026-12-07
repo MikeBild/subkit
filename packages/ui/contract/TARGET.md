@@ -5,7 +5,7 @@ The click dummy is the target picture for every screen: <https://claude.ai/artif
 ## Principles
 
 1. **Chat first.** The composer has focus when the app opens. Every other screen has a chat dock at the bottom that carries the screen context (`@workflow`, `@agent`, `@setting`). In ⌘K, the first entry is always "… im Chat", and "+ Neu" starts in the chat. Forms stay a complete second path.
-2. **Visual over text.** Steps appear as an icon chain. The role colours are: trigger orange, read white, AI indigo, write green. Kinds get icons, states get dots, and history gets 14-day bars. Text is short, the full wording goes in the tooltip, and no feature is dropped. A pattern applies to every surface at once.
+2. **Visual over text.** See [Calm UI](CALM-UI.md), R4 (one state indicator) and R5 (text budget). Steps appear as an icon chain. The role colours are: trigger orange, read white, AI indigo, write green. Kinds get icons, states get dots, and history gets 14-day bars. Text is short, the full wording goes in the tooltip, and no feature is dropped. A pattern applies to every surface at once.
 3. **Interaction law.** One card per write. Card state lives on the server. A typed "ja" answers the open card. Every card has a way out. There are no modals in the chat, and every click shows its effect right away.
 
 ## Shell

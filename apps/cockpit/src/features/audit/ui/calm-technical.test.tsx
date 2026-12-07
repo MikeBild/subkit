@@ -1,0 +1,85 @@
+import { expect, test } from "bun:test";
+import { UiProvider } from "@ui/lib/ui-context";
+import { TechDetail } from "@ui/molecules/error-notice";
+import { DetailPage } from "@ui/templates/detail-page";
+import { technicalErrors } from "@ui/test/calm-technical.test-support";
+import { isolatedDom, setupDom } from "@ui/test/dom-harness";
+import { JSDOM } from "jsdom";
+import { act } from "react";
+import { i18nValue } from "@/components/cockpit/patterns/test-utils";
+import { I18nContext } from "@/lib/i18n-context";
+import { ENTRY } from "../model/audit-entries-fixtures";
+import { AuditKindDetail } from "./audit-kind-detail";
+
+const domTest = isolatedDom(import.meta.path);
+for (const locale of ["de", "en"] as const)
+  for (const surface of ["detail", "audit"]) {
+    domTest(
+      `AC-5: ${surface} ${locale} technical content is named, closed, and opens and closes`,
+      async () => {
+        const dom = await setupDom();
+        const raw = "raw_engine_failure_42";
+        try {
+          await dom.render(
+            <UiProvider lang={locale}>
+              <I18nContext.Provider value={i18nValue(locale)}>
+                {surface === "detail" ? (
+                  <DetailPage title="Example">
+                    <p>Everyday content</p>
+                    <TechDetail kind="audit" rows={[["Code", raw]]} />
+                  </DetailPage>
+                ) : (
+                  <AuditKindDetail kind="error" entry={{ ...ENTRY, reason: raw }} />
+                )}
+              </I18nContext.Provider>
+            </UiProvider>,
+          );
+          const title = locale === "de" ? "Technische Angaben" : "Technical details";
+          expect(technicalErrors(dom.document, title)).toEqual([]);
+          expect(dom.document.body.textContent).not.toContain(raw);
+          const toggle = dom.document.querySelector<HTMLButtonElement>("button[aria-expanded]");
+          if (!toggle) throw new Error("Missing disclosure");
+          await act(async () => toggle.click());
+          expect(technicalErrors(dom.document, title, true)).toEqual([]);
+          expect(dom.document.body.textContent).toContain(raw);
+          await act(async () => toggle.click());
+          expect(technicalErrors(dom.document, title)).toEqual([]);
+          expect(dom.document.body.textContent).not.toContain(raw);
+        } finally {
+          await dom.unmount();
+          dom.window.close();
+        }
+      },
+    );
+  }
+test("AC-5/9: rejects expanded, misnamed, duplicate and escaped technical fixtures", () => {
+  const valid = '<div><button aria-expanded="false">Technical details</button></div>';
+  const check = (html: string) =>
+    technicalErrors(new JSDOM(html).window.document, "Technical details");
+  expect(check(valid)).toEqual([]);
+  for (const invalid of [
+    valid.replace("false", "true"),
+    valid.replace("Technical details", "Debug"),
+    valid + valid,
+    `${valid}<code>raw</code>`,
+    `${valid}<span class="font-mono">raw</span>`,
+    `${valid}<pre>raw</pre>`,
+  ])
+    expect(check(invalid).length).toBeGreaterThan(0);
+});
+
+domTest("AC-5: a DetailPage without technical content has no empty disclosure", async () => {
+  const dom = await setupDom();
+  try {
+    await dom.render(
+      <DetailPage title="Example">
+        <p>Everyday content</p>
+      </DetailPage>,
+    );
+    expect(dom.document.querySelectorAll("button[aria-expanded]")).toHaveLength(0);
+    expect(dom.document.querySelectorAll("code, pre, .font-mono")).toHaveLength(0);
+  } finally {
+    await dom.unmount();
+    dom.window.close();
+  }
+});

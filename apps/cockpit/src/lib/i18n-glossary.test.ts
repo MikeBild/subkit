@@ -497,3 +497,34 @@ describe("one word per stop", () => {
     expect(heldAsPaused).toEqual([]);
   });
 });
+
+import baseline from "./calm-copy.allowed.json";
+import ceiling from "./calm-copy.baseline.json";
+import { baselineErrors, copy, violations } from "./calm-copy.test-support";
+
+test("AC-7/8: terms of art stay technical and exceptions only shrink", () => {
+  expect(baselineErrors(violations(copy, "R8"), baseline.R8, ceiling.R8)).toEqual([]);
+});
+for (const catalog of ["cockpit", "desktop"])
+  for (const locale of ["de", "en"]) {
+    for (const term of [
+      "Engine",
+      "Token",
+      "Origin",
+      "Port",
+      "Bundle",
+      "Schema",
+      "JSON",
+      "HTTP",
+      "MCP",
+    ]) {
+      test(`AC-7: rejects ${catalog}/${locale} everyday ${term}`, () => {
+        for (const key of ["example.title", "example.details"]) {
+          expect(violations([{ catalog, locale, key, text: term }], "R8")).toHaveLength(1);
+        }
+        expect(
+          violations([{ catalog, locale, key: "example.technical.raw", text: term }], "R8"),
+        ).toEqual([]);
+      });
+    }
+  }
