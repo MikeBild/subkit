@@ -14,6 +14,8 @@ import {
 } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
+import { buildDefaultRegistry, createApp } from "../../http/server.ts";
+import { browserSessionHeaders } from "../../http/tests/setup.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { _resetLoggerForTests, reconfigureLogger } from "../../logging/index.ts";
 import {
@@ -27,7 +29,9 @@ import { builtinRoleId } from "../../rbac/roles.ts";
 import { TEST_HUMAN_ANSWER } from "../../test-helpers/answer-actor.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createMockServer, jsonResponse, type MockServer } from "../../test-helpers/mock-http.ts";
+import { ensureTestConfig } from "../../test-helpers/test-config.ts";
 import { hashToolArgs } from "../../tools/approval.ts";
+import { getElicitation } from "../elicitations.ts";
 import { tryFastPath } from "../fast-path.ts";
 import { getTool, type ToolContext } from "../tools/index.ts";
 import { buildExternalMcpTools } from "../tools/sdk-wrap/external-mcp-tools.ts";
@@ -264,7 +268,11 @@ describe("confirm gate parity — one gate behind every entry point", () => {
     );
     expect(result).toMatchObject({
       ok: false,
-      pause: { tool_name: "ask_user_confirm", kind: "external_write" },
+      pause: {
+        tool_name: "ask_user_confirm",
+        kind: "external_write",
+        input: { kind: "external_write" },
+      },
     });
 
     const rows = (await approvalsFor("create_knowledge_source")).filter(
@@ -347,9 +355,42 @@ describe("confirm gate parity — one gate behind every entry point", () => {
     );
     expect(result).toMatchObject({
       ok: false,
-      pause: { tool_name: "ask_user_confirm", kind: "external_write" },
+      pause: {
+        tool_name: "ask_user_confirm",
+        kind: "external_write",
+        input: { kind: "external_write" },
+      },
     });
     expect(remoteWrites).toBe(writesBefore);
+    const pause = (result as { pause: { elicitation_id: string } }).pause;
+    const savedHold = await getElicitation(tenantId, pause.elicitation_id, db);
+    expect(savedHold?.input).toMatchObject({ kind: "external_write" });
+    const holdAudit = await db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, pause.elicitation_id));
+    const requestedHold = holdAudit.find((entry) => entry.action === "approval.requested");
+    expect(requestedHold).toBeDefined();
+    await ensureTestConfig();
+    const app = createApp({ db, registry: buildDefaultRegistry(db) });
+    const response = await app.request(`/v1/audit-log?conversation_id=${conversationId}`, {
+      headers: await browserSessionHeaders({ db, tenantId }, userId),
+    });
+    expect(response.status).toBe(200);
+    const auditResponse = (await response.json()) as {
+      items: Array<{ id: string; action: string; resource_id: string; details: unknown }>;
+    };
+    expect(auditResponse.items.find((entry) => entry.id === requestedHold!.id)).toMatchObject({
+      resource_id: savedHold!.id,
+      details: { confirmation_kind: "external_write" },
+    });
+    expect(
+      auditResponse.items.find(
+        (entry) =>
+          entry.resource_id === conversationId &&
+          entry.action === "tool_policy.confirmation_required",
+      )?.details,
+    ).toMatchObject({ confirmation_kind: "external_write", resolver_reason: "held_writes" });
 
     const rows = await approvalsFor(`wf_${slug}`);
     expect(rows).toHaveLength(1);

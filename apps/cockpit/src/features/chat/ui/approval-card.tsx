@@ -69,11 +69,15 @@ export function ChatApprovalCard({
       ? "chat.device.title"
       : approval.oauth
         ? "chat.reauth.title"
-        : approval.singleRun
-          ? "chat.singleRun.title"
-          : approval.savesInactiveWorkflow
-            ? "chat.decision.saveTitle"
-            : "chat.decision.title",
+        : approval.heldWrites
+          ? "chat.heldWrites.title"
+          : approval.singleRun
+            ? "chat.singleRun.title"
+            : approval.savesInactiveWorkflow
+              ? "chat.decision.saveTitle"
+              : approval.kind === "external_write"
+                ? "chat.externalWrite.title"
+                : "chat.decision.title",
   );
   const transferBytes = approval.transferBytes;
   const line = [

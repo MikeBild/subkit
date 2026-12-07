@@ -4,6 +4,7 @@ import { z } from "zod";
 import { LOCAL_SOURCE_REFUSALS } from "../devices/core/run-source.ts";
 import { scrubSecrets } from "../logging/scrub-secrets.ts";
 import { RequestSourceSchema } from "../observability/service-metadata.ts";
+import { confirmationDetails } from "./confirmation-projection.ts";
 import { DEVICE_LOSS_CODES } from "./device-metadata.ts";
 import { deviceDetails } from "./device-projection.ts";
 import { auditResourceName } from "./resource-name.ts";
@@ -482,7 +483,7 @@ export function projectAuditEntry(entry: AuditEntry): Record<string, unknown> {
     reason_redacted: Boolean(entry.reason && !reason),
     changed_fields: changes.map((change) => change.field),
     changes,
-    details: recordedDetails(entry),
+    details: { ...recordedDetails(entry), ...confirmationDetails(entry) },
     metadata: {
       ...(requestSource ? { request_source: requestSource } : {}),
       ...(originSource ? { origin_source: originSource } : {}),

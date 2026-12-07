@@ -101,8 +101,9 @@ async function heldRunContinues(locale: Locale) {
   expect(app.text()).toContain(TITLE);
   await app.clickText(app.t("overview.action.answer"));
   app.at(`/chat/${CONVERSATION}`);
-  expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.singleRun.title"));
-  expect(app.find("chat-approval-approve")?.textContent).toBe(app.t("chat.singleRun.confirm"));
+  expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.heldWrites.title"));
+  expect(app.find("chat-approval")?.textContent).toContain(QUESTION);
+  expect(app.find("chat-approval-approve")?.textContent).toBe(app.t("chat.approval.approve"));
   expect(app.find("chat-live-test-result")?.textContent).toContain(app.t("chat.liveTest.pending"));
   expect(app.missingKeys()).toEqual([]);
 

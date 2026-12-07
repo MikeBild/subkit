@@ -6,7 +6,7 @@ import {
   type MockOAuthServer,
   startMockOAuthServer,
 } from "../../credentials/oauth2/tests/mock-server.ts";
-import { auditLog, connectors, conversations } from "../../db/schema/index.ts";
+import { auditLog, connectors, conversations, toolApprovals } from "../../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setup.ts";
 import { openedElicitation } from "../../test-helpers/elicitations.ts";
 import { requestApproval } from "../../tools/approval.ts";
@@ -155,6 +155,10 @@ for (const signIn of [false, true])
       },
       server.db,
     );
+    const grantsBefore = await server.db
+      .select()
+      .from(toolApprovals)
+      .where(eq(toolApprovals.tenant_id, server.tenantId));
     const unfinished = await maybeAutoPersistFromElicitation({
       tenant_id: server.tenantId,
       conversation_id: conversation!.id,
@@ -166,5 +170,19 @@ for (const signIn of [false, true])
       db: server.db,
     });
     expect(unfinished.synthetic_result?.ok).toBe(signIn);
+    expect(JSON.stringify(unfinished)).not.toContain("write_not_dispatched");
+    expect(
+      await server.db
+        .select()
+        .from(toolApprovals)
+        .where(eq(toolApprovals.tenant_id, server.tenantId)),
+    ).toEqual(grantsBefore);
+    const completed = await getConversation(server.tenantId, conversation!.id, server.db);
+    expect(
+      completed?.tool_calls
+        .filter((call) => !detail?.tool_calls.some((previous) => previous.id === call.id))
+        .map((call) => call.tool),
+    ).toEqual(["authenticate_oauth"]);
+
     expect(unfinished.synthetic_result?.data).toMatchObject({ authenticated: signIn });
   });

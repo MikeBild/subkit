@@ -20,3 +20,8 @@ Extend the existing confirmation kind union. Use one local discriminated-operati
 
 ## Decisions
 Do not infer safety from server annotations or change approval policy. Do not change auto-persist's write whitelist: the new kind is already excluded.
+
+## Acceptance rework
+1. Audit (AC-1, AC-3–6): expose validated confirmation kinds and held-write reasons in the existing audit read projection; exercise stored events through the HTTP endpoint and reject unrecognized/private values. Preserve all other audit allowlists.
+2. Cards (AC-1, AC-3–6): carry the hold kind into both approval model producers, retain the OAuth completion question, and distinguish held-preview approval from a whole workflow run. Test rendered cards and inspect Storybook at both widths.
+3. Boundary proofs (AC-2, AC-4): assert the saved workflow hold input and correlated projected audit, and verify positive browser-completion intents cannot dispatch or grant writes. Run all factory checks on the final commit.

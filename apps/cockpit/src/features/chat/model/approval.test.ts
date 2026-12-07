@@ -143,7 +143,7 @@ test("renders a policy confirmation attached to the actual OAuth tool", () => {
   expect(chatApproval(detail)).toBeNull();
 });
 
-test("held writes use a native single-run decision bound to the original pending call", () => {
+test("held writes use a preview-scoped decision bound to the original pending call", () => {
   const detail = fixture();
   detail.tool_calls[0]!.tool = "wf_daily_report";
   detail.resume_summary!.pending_approval!.prompt = {
@@ -151,7 +151,7 @@ test("held writes use a native single-run decision bound to the original pending
     intent_kind: "commit_held_workflow_writes",
   };
   expect(chatApproval(detail)).toMatchObject({
-    singleRun: true,
+    heldWrites: true,
     toolCallId: "call-1",
     id: "elicitation-2",
     savesInactiveWorkflow: false,
@@ -391,4 +391,36 @@ test("the approval line marks only structured values as the ones to check", () =
       .map((part) => part.text)
       .join(""),
   ).toBe(approvalLine(subject, en, same));
+});
+
+test("both card and context preserve the confirmation kind and preview scope", () => {
+  const detail = fixture();
+  const pending = detail.resume_summary!.pending_approval!;
+  for (const kind of ["external_write", "generic"] as const) {
+    pending.prompt = {
+      question: "Perform previewed writes?",
+      kind,
+      intent_kind: "commit_held_workflow_writes",
+    };
+    expect(chatApproval(detail)).toMatchObject({ kind, heldWrites: true });
+    expect(chatApproval(detail)?.singleRun).toBeUndefined();
+    expect(pendingApprovalSubject(pending, null)).toMatchObject({ kind, heldWrites: true });
+    expect(pendingApprovalSubject(pending, null).singleRun).toBeUndefined();
+  }
+});
+
+test("connector authorization prompts use completion copy even outside authenticate_oauth", () => {
+  const detail = fixture();
+  detail.tool_calls[0]!.tool = "request_connector_reauth";
+  const pending = detail.resume_summary!.pending_approval!;
+  pending.prompt = {
+    kind: "authorization",
+    question: "Have you reconnected?",
+    authorization_url: "https://example.test/reconnect",
+  };
+  expect(chatApproval(detail)).toMatchObject({
+    oauth: "complete",
+    authorizationUrl: "https://example.test/reconnect",
+  });
+  expect(pendingApprovalSubject(pending, null)).toMatchObject({ oauth: "complete" });
 });

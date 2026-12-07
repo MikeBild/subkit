@@ -38,12 +38,74 @@ type Story = StoryObj<typeof meta>;
 export const Authorization: Story = {
   tags: ["visual"],
   play: async ({ canvas, globals, userEvent, args }) => {
+    await expect(canvas.getByText(args.approval.question, { exact: false })).toBeVisible();
     await expect(
       canvas.getByRole("link", { name: storyText(globals, "chat.oauth.signIn") }),
     ).toHaveAttribute("href", "https://provider.example.test/authorize");
     await expect(canvas.getByText(storyText(globals, "chat.reauth.title"))).toBeVisible();
     await userEvent.click(
       canvas.getByRole("button", { name: storyText(globals, "chat.oauth.check") }),
+    );
+    await expect(args.onDecision).toHaveBeenCalledWith("authorization-hold", true);
+  },
+};
+
+export const ExternalWrite: Story = {
+  args: {
+    approval: {
+      ...meta.args.approval,
+      oauth: undefined,
+      authorizationUrl: undefined,
+      kind: "external_write",
+      question: "Allow describe_catalog?",
+      externalTool: { connector: "Catalog", tool: "describe_catalog", server_claim: "Read-only" },
+    },
+  },
+  play: async ({ canvas, globals, userEvent, args }) => {
+    await expect(canvas.getByText(storyText(globals, "chat.externalWrite.title"))).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole("button", { name: storyText(globals, "chat.approval.decline") }),
+    );
+    await expect(args.onDecision).toHaveBeenCalledWith("authorization-hold", false);
+  },
+};
+
+export const Retrieval: Story = {
+  args: {
+    approval: {
+      ...meta.args.approval,
+      oauth: undefined,
+      authorizationUrl: undefined,
+      kind: "generic",
+      question: "Read the catalog resource?",
+      externalTool: { connector: "Catalog", tool: "read_resource" },
+    },
+  },
+  play: async ({ canvas, globals, userEvent, args }) => {
+    await expect(canvas.getByText(storyText(globals, "chat.decision.title"))).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole("button", { name: storyText(globals, "chat.approval.approve") }),
+    );
+    await expect(args.onDecision).toHaveBeenCalledWith("authorization-hold", true);
+  },
+};
+
+export const HeldWrites: Story = {
+  args: {
+    approval: {
+      ...meta.args.approval,
+      oauth: undefined,
+      authorizationUrl: undefined,
+      kind: "external_write",
+      heldWrites: true,
+      question:
+        'Workflow "publish-demo" previewed 1 write step — nothing has been written yet. Perform it now?',
+    },
+  },
+  play: async ({ canvas, globals, userEvent, args }) => {
+    await expect(canvas.getByText(args.approval.question)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole("button", { name: storyText(globals, "chat.approval.approve") }),
     );
     await expect(args.onDecision).toHaveBeenCalledWith("authorization-hold", true);
   },

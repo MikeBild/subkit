@@ -15,6 +15,10 @@ export const chatEn = {
   "chat.activation.scheduleKept": "The existing schedule is kept.",
   "chat.activation.scheduleChanged":
     "This change also updates when the workflow runs. Check the schedule in the draft before applying it.",
+  "chat.heldWrites.title": "Approve previewed changes?",
+  "chat.externalWrite.title": "Approve external changes?",
+  "chat.decision.externalWriteTool":
+    "{connector}: run the tool “{tool}”? This may change external data.",
   "chat.singleRun.title": "Run once now?",
   "chat.singleRun.effect": "Run “{name}” once, with all its external actions — this time only.",
   "chat.singleRun.thisWorkflow": "this workflow",
@@ -560,6 +564,10 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.activation.scheduleKept": "Der bestehende Zeitplan bleibt erhalten.",
   "chat.activation.scheduleChanged":
     "Diese Änderung passt auch den Ausführungszeitpunkt an. Prüfe den Zeitplan im Entwurf vor der Übernahme.",
+  "chat.heldWrites.title": "Vorgeprüfte Änderungen freigeben?",
+  "chat.externalWrite.title": "Externe Änderungen freigeben?",
+  "chat.decision.externalWriteTool":
+    "{connector}: Werkzeug „{tool}“ ausführen? Dies kann externe Daten ändern.",
   "chat.singleRun.title": "Jetzt einmal ausführen?",
   "chat.singleRun.effect":
     "„{name}“ einmal mit allen externen Aktionen ausführen – nur dieses eine Mal.",
