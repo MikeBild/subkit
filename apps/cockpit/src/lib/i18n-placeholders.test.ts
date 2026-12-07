@@ -12,7 +12,9 @@ for (const catalog of ["cockpit", "desktop"])
       test(`AC-6: rejects ${catalog}/${locale} sentence containing ${term}`, () => {
         const entry = { catalog, locale, key: "example.sentence", text: `Failed: ${term}` };
         expect(violations([entry], "R7")).toHaveLength(1);
-        expect(violations([{ ...entry, key: "example.technical.raw" }], "R7")).toEqual([]);
+        expect(
+          violations([{ ...entry, catalog: "cockpit", key: "invocation.http.method" }], "R7"),
+        ).toEqual([]);
       });
     }
   }
@@ -33,10 +35,46 @@ test("AC-8: additions, stale exceptions and cross-locale/key exemptions are reje
 
 test("AC-8: the original exception ceiling cannot be silently extended", () => {
   const hash = new Bun.CryptoHasher("sha256").update(JSON.stringify(ceiling)).digest("hex");
-  expect(hash).toBe("4f37585e8b0c6059a1210840deb5506dcef526b53ae507cb94f6dc4af946b854");
+  expect(hash).toBe("c9442bf09c0bc9e335dd5db7185a805b8c87e72f5b6174a7adfa95104788fea9");
 });
 test("AC-6: engine-sentence, model-failure and desktop producers reach the check", () => {
   expect(copy.some((entry) => entry.catalog === "desktop" && entry.key === "tray.open")).toBe(true);
   expect(copy.some((entry) => entry.key === "engine.code.sensitive_execution_failure")).toBe(true);
   expect(copy.some((entry) => entry.key.startsWith("modelFailure."))).toBe(true);
 });
+
+for (const rule of ["R7", "R8"] as const) {
+  test(`AC-6/7: ${rule} uses verified display layers, not key spelling`, () => {
+    for (const locale of ["de", "en"]) {
+      const text =
+        rule === "R7"
+          ? "{reason} {code} {error}"
+          : "Engine Token Origin Port Bundle Schema JSON HTTP MCP";
+      for (const key of [
+        "chat.playbook.requiredAssurance.technical",
+        "chat.playbook.assurance.technical",
+        "common.technical",
+        "example.technical.raw",
+      ]) {
+        expect(
+          violations([{ catalog: "cockpit", locale, key, text }], rule).length,
+        ).toBeGreaterThan(0);
+      }
+      for (const key of [
+        "invocation.http.method",
+        "stepEditor.sandboxToolsHelp",
+        "stepEditor.queryHelp",
+        "stepEditor.bodyHelp",
+        "connectorDetail.tools.inputSchema",
+        "errorRows.status",
+        "error.http",
+        "workflow.fact.maxOutputTokens",
+      ]) {
+        expect(violations([{ catalog: "cockpit", locale, key, text }], rule)).toEqual([]);
+        expect(
+          violations([{ catalog: "desktop", locale, key, text }], rule).length,
+        ).toBeGreaterThan(0);
+      }
+    }
+  });
+}

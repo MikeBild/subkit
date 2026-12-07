@@ -83,3 +83,24 @@ domTest("AC-5: a DetailPage without technical content has no empty disclosure", 
     dom.window.close();
   }
 });
+
+test("AC-5/9: open-state technical siblings are outside the disclosed panel", () => {
+  const panel = '<div data-layout="stacked"><code>inside</code></div>';
+  const check = (sibling: string) =>
+    technicalErrors(
+      new JSDOM(
+        `<div><button aria-expanded="true">Technical details</button>${sibling}${panel}</div>`,
+      ).window.document,
+      "Technical details",
+      true,
+    );
+  expect(check("")).toEqual([]);
+  for (const sibling of [
+    "<code>outside</code>",
+    "<pre>outside</pre>",
+    '<span class="font-mono">outside</span>',
+    '<span style="font-family:monospace">outside</span>',
+  ]) {
+    expect(check(sibling)).toContain("escaped technical content");
+  }
+});

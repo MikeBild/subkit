@@ -523,7 +523,10 @@ for (const catalog of ["cockpit", "desktop"])
           expect(violations([{ catalog, locale, key, text: term }], "R8")).toHaveLength(1);
         }
         expect(
-          violations([{ catalog, locale, key: "example.technical.raw", text: term }], "R8"),
+          violations(
+            [{ catalog: "cockpit", locale, key: "invocation.http.method", text: term }],
+            "R8",
+          ),
         ).toEqual([]);
       });
     }

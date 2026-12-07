@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 function occurrences(html: string, state: string) {
   const doc = new JSDOM(html).window.document;
-  for (const hidden of doc.querySelectorAll('[aria-hidden="true"], .sr-only')) hidden.remove();
+  for (const hidden of doc.querySelectorAll(".sr-only, [hidden], .hidden")) hidden.remove();
   const text = doc.body.textContent ?? "";
   return (
     text.split(state).length -
@@ -98,3 +98,11 @@ for (const view of ["tiles", "rows"] as const) {
     for (const row of rows) expect(occurrences(row.outerHTML, "Ready")).toBe(1);
   });
 }
+
+test("AC-4/9: aria-hidden does not hide a second visual state", () => {
+  for (const html of [
+    '<span>Ready</span><span aria-hidden="true">Ready</span>',
+    '<span>Ready</span><span aria-hidden="true" aria-label="Ready"></span>',
+  ])
+    expect(occurrences(html, "Ready")).toBe(2);
+});

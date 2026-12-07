@@ -16,7 +16,7 @@ Keep product behavior and copy unchanged. Add Bun regression tests beside the cu
 
 ## Pure test helpers
 
-Copy violations take catalog, locale, key and text and return stable exception identities. Only explicitly technical key segments qualify as layer three; engine.code keys remain human sentences. A frozen baseline bounds active exceptions; equality with current violations rejects stale entries. Tests reject added exceptions even when matching a new violation.
+Copy violations take catalog, locale, key and text and return stable exception identities. An explicit catalog-scoped set of keys, traced to technical disclosure content at the rendering sites, qualifies as layer three. Key spelling does not classify a layer; disclosure titles and playbook assurance sentences remain visible copy. Shared keys remain nontechnical. A frozen baseline bounds active exceptions; equality with current violations rejects stale entries. Tests reject added exceptions even when matching a new violation.
 
 ## Test plan
 
@@ -29,3 +29,7 @@ Copy violations take catalog, locale, key and text and return stable exception i
 ## Decisions
 
 Use existing Bun and DOM tooling, no dependency additions. Do not rewrite existing copy. Keep test helpers outside runtime modules.
+
+## Acceptance rework
+
+R4 counts visible aria-hidden text and named dots; only visually hidden markup is excluded. R6 checks containment in TechDetail's conditional data-layout content panel, not the toggle wrapper, including open-state siblings. R7/R8 use the exact verified Cockpit keys in calm-copy-technical.test-support.ts, with source paths beside each entry; Desktop gets no implicit exemptions. Remove the thirteen compliant disclosure-copy entries from both R8 lists and repin the reduced ceiling. Negative controls reproduce every acceptance finding in both locales. No runtime or translation changes are required.

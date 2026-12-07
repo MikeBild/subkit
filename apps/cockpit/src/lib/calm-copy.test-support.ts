@@ -1,4 +1,5 @@
 import { dictionary } from "../../../desktop/src/shared/i18n";
+import { technicalCopyKeys } from "./calm-copy-technical.test-support";
 import { CATALOGS } from "./i18n";
 
 export type Copy = { catalog: string; locale: string; key: string; text: string };
@@ -8,7 +9,6 @@ export const copy: Copy[] = (["de", "en"] as const).flatMap((locale) =>
       Object.entries(entries).map(([key, text]) => ({ catalog, locale, key, text })),
   ),
 );
-const technical = (key: string) => /(?:^|\.)(?:technical|tech)(?:\.|$)/i.test(key);
 export function violations(entries: Copy[], rule: "R7" | "R8"): string[] {
   const pattern =
     rule === "R7"
@@ -16,7 +16,7 @@ export function violations(entries: Copy[], rule: "R7" | "R8"): string[] {
       : /\b(?:Engine|Tokens?|Origins?|Ports?|Bundles?|Schemas?|JSON|HTTP|MCP)\b/gi;
   return entries
     .flatMap((entry) =>
-      technical(entry.key)
+      entry.catalog === "cockpit" && technicalCopyKeys.has(entry.key)
         ? []
         : [...new Set(entry.text.match(pattern) ?? [])].map((term) =>
             JSON.stringify([entry.catalog, entry.locale, entry.key, term]),
