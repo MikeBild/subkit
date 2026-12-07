@@ -8,11 +8,18 @@ interface StepShapeWithCalls extends StepShapeWithToolName {
 
 export const DESTINATION_QUESTION_REFUSED = "destination_question_before_preview";
 
+export const RECOMMENDED_OPTION_APPLIED = "recommended_option_applied";
+
+const NOT_ASKED: ReadonlySet<unknown> = new Set([
+  DESTINATION_QUESTION_REFUSED,
+  RECOMMENDED_OPTION_APPLIED,
+]);
+
 export function refusedAsEarlyDestinationQuestion(output: unknown): boolean {
   return (
     output !== null &&
     typeof output === "object" &&
-    (output as { error_code?: unknown }).error_code === DESTINATION_QUESTION_REFUSED
+    NOT_ASKED.has((output as { error_code?: unknown }).error_code)
   );
 }
 

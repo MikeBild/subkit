@@ -5,6 +5,7 @@ import { type CountIssue, detectCountInconsistencies } from "./count-consistency
 import { chatRubric } from "./rubrics/chat.ts";
 import type { SaveWorkflowDraftArtifact } from "./rubrics/save-workflow-draft.ts";
 import { saveWorkflowDraftRubric } from "./rubrics/save-workflow-draft.ts";
+import { detectFalseToolAbsence } from "./tool-absence.ts";
 import {
   type CriticToolResult,
   detectToolClaimMismatches,
@@ -147,7 +148,12 @@ function gradeChat(
   const remedy = availableTools
     ? untakenRemedy(toolResults ?? [], availableTools, readOnlyTools)
     : [];
-  const remedyChecks = availableTools ? { permitted_next_action_taken: remedy.length === 0 } : {};
+  const falseAbsence = availableTools
+    ? detectFalseToolAbsence(text, new Set(availableTools))
+    : null;
+  const remedyChecks = availableTools
+    ? { permitted_next_action_taken: remedy.length === 0, no_false_tool_absence: !falseAbsence }
+    : {};
   const creationChecks = creationRequest
     ? {
         creation_trial_delivered: creationDelivered(
@@ -211,6 +217,10 @@ function gradeChat(
   if (remedy.length > 0)
     hintParts.push(
       `the turn ended on a refused call whose permitted next step was not taken — call ${remedy.join(" or ")}, or ask one business question with options and a recommendation; name the concrete conflict, its owner and the next step`,
+    );
+  if (falseAbsence)
+    hintParts.push(
+      `the reply says ${falseAbsence.capability ?? falseAbsence.tool} is unavailable, but ${falseAbsence.tool} is in this turn's tools — call it and continue instead of claiming it is unavailable`,
     );
   if (failed.some(([k]) => k === "creation_trial_delivered"))
     hintParts.push(

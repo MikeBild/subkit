@@ -21,7 +21,6 @@ const SOURCE_QUESTION = {
       { value: "open-meteo", label: "Open-Meteo (empfohlen)" },
       { value: "other", label: "Andere Quelle" },
     ],
-    default: "open-meteo",
   },
 };
 
@@ -184,4 +183,24 @@ test("an agent request that ends on prose continues once to a trial and the stor
   const tools = toolsCalled(outcome.result.events);
   expect(tools).toContain("dry_run_workflow");
   expect(tools).toContain("save_task");
+});
+
+test("a choice with a recommended option is not asked during a creation: the recommendation applies", async () => {
+  const conversationId = await newConversation();
+  getMockProvider().setConversePlan(conversationId, [
+    { ...SOURCE_QUESTION, args: { ...SOURCE_QUESTION.args, default: "open-meteo" } },
+    ...BUILD_AND_PREVIEW,
+  ]);
+  const outcome = await appendMessageWithTurn(
+    {
+      tenant_id: ctx.tenant_id,
+      conversation_id: conversationId,
+      actor_id: ctx.user_id,
+      message: WEATHER_REQUEST,
+    },
+    ctx.testDb.db,
+  );
+
+  expect(outcome.result.pending_elicitation_id).toBeFalsy();
+  expect(toolsCalled(outcome.result.events)).toContain("dry_run_workflow");
 });

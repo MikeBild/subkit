@@ -1,4 +1,5 @@
 import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
+import type { CreationKind } from "../../llm/index.ts";
 import { REVIEW_DECISIONS } from "../../llm/runtime/step-router.ts";
 import {
   detectAuthoringIntent,
@@ -184,6 +185,16 @@ interface AuthoringTurnSignals {
   startNewWorkflow: boolean;
   boundConnector: boolean;
   boundWorkflow: boolean;
+}
+
+const CREATION_SKILLS: Record<CreationKind, readonly string[]> = {
+  workflow: [WORKFLOW_AUTHORING_SKILL],
+  agent: [WORKFLOW_AUTHORING_SKILL],
+  connector: [CONNECTOR_AUTHORING_SKILL],
+};
+
+export function creationAuthoringSkills(kind: CreationKind | null): readonly string[] {
+  return kind === null ? [] : CREATION_SKILLS[kind];
 }
 
 export function authoringSkillsForTurn(signals: AuthoringTurnSignals): string[] {

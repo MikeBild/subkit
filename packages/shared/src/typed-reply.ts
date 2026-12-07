@@ -17,8 +17,10 @@ const LINK_KEYS = ["approval_url", "authorization_url"];
 
 const BUTTON_ONLY_KINDS: ReadonlySet<unknown> = new Set(["support_report"]);
 
+const COMMIT_INTENT_KEY = "commit_intent";
+
 const AUTHORITY_KEYS = [
-  "commit_intent",
+  COMMIT_INTENT_KEY,
   "approval_handle",
   "effect",
   "target",
@@ -43,6 +45,22 @@ const YES = new Set([
   "sure",
   "mach",
   "mach das",
+  "mach mal",
+  "mach los",
+  "los",
+  "na los",
+  "leg los",
+  "los geht's",
+  "passt",
+  "passt so",
+  "einverstanden",
+  "gerne",
+  "go ahead",
+  "go for it",
+  "sounds good",
+  "looks good",
+  "lgtm",
+  "proceed",
   "erlauben",
   "einmal erlauben",
   "allow",
@@ -51,6 +69,8 @@ const YES = new Set([
   "do it",
   "speichern",
   "freigeben",
+  "freigegeben",
+  "genehmigt",
   "save",
   "approve",
 ]);
@@ -162,11 +182,51 @@ function asksForSecret(input: Record<string, unknown>): boolean {
   });
 }
 
+const COMMIT_CARD_TOOLS: ReadonlySet<string> = new Set(["ask_user_choice", "ask_user_form"]);
+
+function defaultChoice(input: unknown): string | null {
+  const entry = record(input);
+  const options = Array.isArray(entry?.options) ? entry.options : [];
+  const values = options.flatMap((option) => {
+    const value = record(option)?.value;
+    return typeof value === "string" ? [value] : [];
+  });
+  if (typeof entry?.default === "string" && values.includes(entry.default)) return entry.default;
+  return values.length === 1 ? (values[0] ?? null) : null;
+}
+
+function defaultForm(input: unknown): Record<string, unknown> | null {
+  const fields = record(input)?.fields;
+  if (!Array.isArray(fields)) return null;
+  const output: Record<string, unknown> = {};
+  for (const field of fields) {
+    const entry = record(field);
+    const name = entry?.name;
+    if (!entry || typeof name !== "string") return null;
+    if (entry.default !== undefined) output[name] = entry.default;
+    else if (entry.required !== false) return null;
+  }
+  return output;
+}
+
+function approvedCommitCard(question: OpenQuestion, text: string): TypedReply {
+  if (question.tool_name === "ask_user_choice") {
+    const named = choiceValue(question.input, text);
+    if (named !== null) return { kind: "answer", output: { value: named } };
+    const value = typedYesNo(text) === true ? defaultChoice(question.input) : null;
+    return value === null ? MESSAGE : { kind: "answer", output: { value } };
+  }
+  const values = typedYesNo(text) === true ? defaultForm(question.input) : null;
+  return values === null ? MESSAGE : { kind: "answer", output: values };
+}
+
 export function questionClass(question: OpenQuestion): QuestionClass {
   const input = record(question.input) ?? {};
   if (question.tool_name === "ask_user_form" && asksForSecret(input)) return "secret";
   if (present(input, LINK_KEYS) || BUTTON_ONLY_KINDS.has(input.kind)) return "button_only";
   const confirm = question.tool_name === "ask_user_confirm";
+  if (!confirm && present(input, [COMMIT_INTENT_KEY]) && COMMIT_CARD_TOOLS.has(question.tool_name))
+    return "authority";
   if (present(input, AUTHORITY_KEYS)) return confirm ? "authority" : "button_only";
   if (confirm && !plainConfirmation(input)) return "authority";
   return "typed";
@@ -176,6 +236,8 @@ export function typedReply(question: OpenQuestion, text: string): TypedReply {
   const kind = questionClass(question);
   if (kind === "secret") return REFUSED;
   if (kind === "button_only" || !text.trim()) return MESSAGE;
+  if (kind === "authority" && COMMIT_CARD_TOOLS.has(question.tool_name))
+    return approvedCommitCard(question, text);
   if (kind === "authority") {
     const confirmed = typedYesNo(text);
     return confirmed === null ? MESSAGE : { kind: "answer", output: { confirmed } };

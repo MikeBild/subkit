@@ -71,10 +71,11 @@ test("a new workflow authored on the web surface reaches the held preview and sa
     db,
   );
   const palettes = mock.toolPalettes.slice(paletteStart);
+  expect(palettes[0]?.some((tool) => tool.name === "run_workflow")).toBe(false);
   for (const palette of palettes) {
-    expect(palette.some((tool) => tool.name === "run_workflow")).toBe(false);
     expect(palette.some((tool) => tool.name.startsWith("wf_"))).toBe(false);
   }
+  expect(palettes.some((palette) => palette.some((t) => t.name === "run_workflow"))).toBe(true);
   expect(palettes.some((palette) => palette.some((t) => t.name === "dry_run_workflow"))).toBe(true);
   const results = outcome.result.events.filter((event) => event.type === "tool_result");
   expect(results.find((event) => event.tool === "dry_run_workflow")?.output).toMatchObject({

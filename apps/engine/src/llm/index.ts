@@ -18,6 +18,7 @@ export {
   reservationEstimateSeconds,
   settledAudioSeconds,
 } from "./core/transcription-reservation.ts";
+export { detectFalseToolAbsence, type FalseToolAbsence } from "./critic/tool-absence.ts";
 export * from "./errors.ts";
 export { LlmAccessMissing, WORKSPACE_AI_ACCESS_MISSING } from "./errors.ts";
 export { runExtractFlow } from "./flows/extract.ts";
@@ -105,7 +106,6 @@ export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connectio
 export * from "./runtime/context-assembler.ts";
 export {
   CREATION_DONE_TOOLS,
-  CREATION_REQUIRED_TOOL,
   type CreationKind,
   creationDelivered,
 } from "./runtime/creation-deliverable.ts";
