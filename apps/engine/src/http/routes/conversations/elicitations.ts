@@ -122,6 +122,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
         answer_actor: humanChatAnswer(principal),
         output: body.output,
         turn_abort_ctrl: turnAbortCtrl,
+        boss: c.get("boss"),
         ...(body.reason ? { reason: body.reason } : {}),
         ...(body.status === "cancelled" ? { resolution_status: "cancelled" as const } : {}),
       } as const;
@@ -243,6 +244,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
         answer_actor: humanChatAnswer(principal),
         output: body.output,
         turn_abort_ctrl: turnAbortCtrl,
+        boss: c.get("boss"),
         ...(body.reason ? { reason: body.reason } : {}),
         ...(body.status === "cancelled" ? { resolution_status: "cancelled" as const } : {}),
       } as const;

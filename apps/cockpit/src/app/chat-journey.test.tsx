@@ -101,6 +101,9 @@ function receipt(activate: boolean, completed: boolean) {
     affected_triggers: [],
     actions: { activate, grant: activate ? grant : null, schedule: null },
     suggested_actions: { activate: true, grant, schedule: null },
+    run_input_available: true,
+    environment_blocks: [],
+    approval: { required: true, reason: "none" },
     result: completed
       ? {
           workflow_id: WORKFLOW,
@@ -110,6 +113,8 @@ function receipt(activate: boolean, completed: boolean) {
           activated: activate,
           granted: activate,
           pair_request_id: null,
+          approval_source: "click",
+          run: null,
         }
       : null,
   };
@@ -174,31 +179,23 @@ async function chatToRun(locale: Locale) {
   expect(app.find("chat-message-1-time")).not.toBeNull();
 
   expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.decision.saveTitle"));
-  expect(app.find("chat-approval-approve")?.textContent).toBe(app.t("reviewWorkflow.open"));
-  expect(app.missingKeys()).toEqual([]);
-  await app.click("chat-approval-approve");
   expect(app.seen).toContain(`POST ${base}/workflow-reviews`);
-  expect(app.text()).toContain(app.t("reviewWorkflow.title"));
-  expect(app.text()).toContain(`@${workflow.slug}`);
-
-  const grant = app.dom.window.document.querySelector<HTMLInputElement>(
-    'input[type="checkbox"][id$="-grant"]',
-  );
-  if (!grant) throw new Error("the environment grant is missing in the review");
-  await app.clickElement(grant);
+  expect(app.dom.window.document.querySelector('[role="dialog"]')).toBeNull();
+  expect(app.find("chat-approval-run-now")?.textContent).toBe(app.t("finalRun.runNow"));
+  expect(app.find("chat-approval-turn-on")?.textContent).toBe(app.t("finalRun.turnOnProd"));
+  expect(app.find("chat-approval-environment")?.textContent).toBe(app.t("run.environment.prod"));
+  expect(app.find("chat-approval-effects")?.textContent).toContain("@gmail");
+  expect(app.missingKeys()).toEqual([]);
+  await app.click("chat-approval-turn-on");
   expect(bodies.review?.at(-1)).toMatchObject({
     elicitation_id: SAVE,
     activate: true,
     grant: { environment: "prod" },
   });
-  expect(app.text()).toContain(app.t("run.environment.prod"));
-  expect(app.find("workflow-review-confirm")?.textContent).toBe(
-    app.t("reviewWorkflow.confirmGrant"),
-  );
-  await app.click("workflow-review-confirm");
-  expect(bodies.finalize?.[0]).toEqual({ expected_snapshot_digest: DIGEST });
-  expect(app.text()).toContain(app.t("reviewWorkflow.completedGrant"));
-  await app.click("workflow-review-complete-close");
+  expect(bodies.finalize?.[0]).toEqual({
+    expected_snapshot_digest: DIGEST,
+    approval_source: "click",
+  });
 
   expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.singleRun.title"));
   await app.click("chat-approval-approve");

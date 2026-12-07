@@ -24,13 +24,55 @@ export type ApprovalRuleMatch =
       readonly reason: "no_writes" | "uncovered_write" | "ask_rule" | "undeclared_effect";
     };
 
-export type HumanApprovalReason = "read_only" | "rule" | "none";
+export type HumanApprovalReason = "read_only" | "rule" | "confirmed" | "none";
 
 export interface HumanApprovalDecision {
   readonly required: boolean;
   readonly reason: HumanApprovalReason;
   readonly rule_ids?: readonly string[];
   readonly revision?: number;
+  readonly authority_id?: string;
+}
+
+export type BoundaryEffect = Readonly<Record<string, unknown>>;
+
+export interface ConfirmedBoundary {
+  readonly authority_id: string;
+  readonly effects: readonly BoundaryEffect[];
+}
+
+function stableKey(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`;
+  if (value !== null && typeof value === "object")
+    return `{${Object.entries(value as Record<string, unknown>)
+      .filter(([, entry]) => entry !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, entry]) => `${JSON.stringify(key)}:${stableKey(entry)}`)
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
+function boundaryKey(effect: BoundaryEffect): string {
+  const { step_id: _step_id, tenant_id: _tenant_id, ...rest } = effect;
+  return stableKey(rest);
+}
+
+export function effectsWithin(
+  next: readonly BoundaryEffect[],
+  confirmed: readonly BoundaryEffect[],
+): boolean {
+  const allowed = new Set(confirmed.map(boundaryKey));
+  return next.every((effect) => allowed.has(boundaryKey(effect)));
+}
+
+export function boundaryEffectsOf(manifest: unknown): BoundaryEffect[] | null {
+  const effects = (manifest as { effects?: unknown } | null)?.effects;
+  return Array.isArray(effects)
+    ? effects.filter(
+        (effect): effect is BoundaryEffect =>
+          !!effect && typeof effect === "object" && !Array.isArray(effect),
+      )
+    : null;
 }
 
 export function approvalRuleId(rule: ApprovalRuleTarget): string {
@@ -83,13 +125,21 @@ export function requiresHumanApproval(input: {
   readonly effects: readonly (DeclaredEffect | null)[];
   readonly policy: ApprovalRulePolicy;
   readonly personal_ask_first: boolean;
+  readonly boundary?: {
+    readonly effects: readonly BoundaryEffect[];
+    readonly confirmed: readonly ConfirmedBoundary[];
+  };
 }): HumanApprovalDecision {
   const match = matchApprovalRule(input.policy, input.effects);
-  if (match.covered) {
-    return input.personal_ask_first
-      ? { required: true, reason: "none" }
-      : { required: false, reason: "rule", rule_ids: match.rule_ids, revision: match.revision };
-  }
+  if (match.covered && !input.personal_ask_first)
+    return { required: false, reason: "rule", rule_ids: match.rule_ids, revision: match.revision };
+  const boundary = input.boundary;
+  const covering = boundary?.confirmed.find((confirmed) =>
+    effectsWithin(boundary.effects, confirmed.effects),
+  );
+  if (covering)
+    return { required: false, reason: "confirmed", authority_id: covering.authority_id };
+  if (match.covered) return { required: true, reason: "none" };
   if (match.reason === "no_writes") return { required: false, reason: "read_only" };
   return { required: true, reason: "none" };
 }

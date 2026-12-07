@@ -2,6 +2,8 @@ import type { ResolvedPrincipal } from "../auth/index.ts";
 import { getConnectorForEnvironment } from "../connectors/index.ts";
 import type { Executor } from "../db/index.ts";
 import {
+  type BoundaryEffect,
+  type ConfirmedBoundary,
   chosenAskBeforeWriting,
   type DeclaredEffect,
   describeExternalCall,
@@ -24,12 +26,52 @@ export async function workflowApprovalDecision(
     readonly principal: ResolvedPrincipal | null;
   },
 ): Promise<HumanApprovalDecision> {
-  const policy = await readExternalPolicy(db, input.tenant_id);
-  const resolved = await resolveDefinition(db, input.tenant_id, {
-    kind: "saved",
-    workflow_id: input.workflow_id,
-    ...(input.workflow_version_id ? { version_id: input.workflow_version_id } : {}),
+  return approvalDecisionFor(db, {
+    ...input,
+    source: {
+      kind: "saved",
+      workflow_id: input.workflow_id,
+      ...(input.workflow_version_id ? { version_id: input.workflow_version_id } : {}),
+    },
   });
+}
+
+export async function draftApprovalDecision(
+  db: Executor,
+  input: {
+    readonly tenant_id: string;
+    readonly workflow_id: string | null;
+    readonly definition: unknown;
+    readonly execution_environment: "dev" | "prod";
+    readonly principal: ResolvedPrincipal | null;
+    readonly boundary?: {
+      readonly effects: readonly BoundaryEffect[];
+      readonly confirmed: readonly ConfirmedBoundary[];
+    };
+  },
+): Promise<HumanApprovalDecision> {
+  return approvalDecisionFor(db, {
+    ...input,
+    source: { kind: "draft", definition: input.definition },
+  });
+}
+
+async function approvalDecisionFor(
+  db: Executor,
+  input: {
+    readonly tenant_id: string;
+    readonly workflow_id: string | null;
+    readonly source: Parameters<typeof resolveDefinition>[2];
+    readonly execution_environment: "dev" | "prod";
+    readonly principal: ResolvedPrincipal | null;
+    readonly boundary?: {
+      readonly effects: readonly BoundaryEffect[];
+      readonly confirmed: readonly ConfirmedBoundary[];
+    };
+  },
+): Promise<HumanApprovalDecision> {
+  const policy = await readExternalPolicy(db, input.tenant_id);
+  const resolved = await resolveDefinition(db, input.tenant_id, input.source);
   const effects: (DeclaredEffect | null)[] = [];
   for (const step of resolved.def.steps) {
     if (EFFECT_FREE_KINDS.has(step.kind)) continue;
@@ -83,5 +125,10 @@ export async function workflowApprovalDecision(
           user_id: input.principal.id,
         })
       : null;
-  return requiresHumanApproval({ effects, policy, personal_ask_first: personal === true });
+  return requiresHumanApproval({
+    effects,
+    policy,
+    personal_ask_first: personal === true,
+    ...(input.boundary ? { boundary: input.boundary } : {}),
+  });
 }

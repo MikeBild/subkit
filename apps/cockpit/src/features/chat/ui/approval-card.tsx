@@ -12,9 +12,9 @@ import {
   ChangeReview,
   ChangeReviewActions,
   chatApprovalOutput,
+  FinalRunCard,
   promptReviewChanges,
   useChangeReview,
-  WorkflowReview,
 } from "@/features/workflows";
 import { formatDateTime, LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -48,7 +48,6 @@ export function ChatApprovalCard({
   conversationId?: string;
 }) {
   const { t, tn, locale } = useI18n();
-  const [reviewOpen, setReviewOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const paymentId = approval.paymentId;
   const reviewable = approval.savesInactiveWorkflow && Boolean(conversationId);
@@ -105,6 +104,30 @@ export function ChatApprovalCard({
       output: chatApprovalOutput(changeReview.selection, changes.length),
       ...(followUp ? { followUp } : {}),
     });
+  const deadlineNote = (
+    <>
+      <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+      <span aria-live="polite" data-testid={`${testId}-deadline`}>
+        {expired
+          ? t("chat.decision.expired")
+          : `${t("chat.decision.validUntil")} ${formatDateTime(locale, approval.expiresAt)}`}
+      </span>
+    </>
+  );
+  if (reviewable && conversationId && !approval.decidedByOthers)
+    return (
+      <FinalRunCard
+        key={`${conversationId}:${approval.id}`}
+        conversationId={conversationId}
+        elicitationId={approval.id}
+        active={!expired}
+        locked={locked || busy}
+        title={title}
+        footnote={deadlineNote}
+        onDecline={() => onDecision(approval.id, false)}
+        testId={testId}
+      />
+    );
   return (
     <>
       <ToolApprovalCard
@@ -129,11 +152,7 @@ export function ChatApprovalCard({
         declineDisabled={locked || expired}
         showPending={pending}
         onDecision={(allow) =>
-          allow && paymentId
-            ? setPaymentOpen(true)
-            : allow && reviewable
-              ? setReviewOpen(true)
-              : onDecision(approval.id, allow)
+          allow && paymentId ? setPaymentOpen(true) : onDecision(approval.id, allow)
         }
         labels={{
           approve: t(
@@ -267,15 +286,6 @@ export function ChatApprovalCard({
       {paymentId && paymentOpen ? (
         <PaymentApprovalFor id={paymentId} onClose={() => setPaymentOpen(false)} />
       ) : null}
-      {reviewable && conversationId && (
-        <WorkflowReview
-          key={`${conversationId}:${approval.id}`}
-          conversationId={conversationId}
-          elicitationId={approval.id}
-          open={reviewOpen}
-          onOpenChange={setReviewOpen}
-        />
-      )}
     </>
   );
 }

@@ -52,7 +52,7 @@
 | [chat-member-recurring-shift-update-uses-saved-rule](chat-member-recurring-shift-update-uses-saved-rule.md) | Freigegebenes Schichtupdate regelmäßig ohne erneute Frage schreiben | spec only |
 | [chat-member-renew-personal-rule-and-verify-expiry](chat-member-renew-personal-rule-and-verify-expiry.md) | Eigene Regel in Cockpit verlängern | spec only |
 | [chat-member-save-reopen-and-revoke-personal-note-rule](chat-member-save-reopen-and-revoke-personal-note-rule.md) | Persönliche Chat-Regel speichern, erneut öffnen und widerrufen | automated |
-| [chat-typed-yes-keeps-action-card-open-without-saving](chat-typed-yes-keeps-action-card-open-without-saving.md) | Offene Freigabekarte beim Tippen von „yes“ beibehalten | spec only |
+| [chat-typed-yes-keeps-action-card-open-without-saving](chat-typed-yes-keeps-action-card-open-without-saving.md) | A typed “yes” confirms the one open final-run card | spec only |
 | [cli-align-installed-version-to-older-engine](cli-align-installed-version-to-older-engine.md) | Installierte CLI gezielt an eine ältere Engine-Version angleichen | automated |
 | [cli-clipper-install-update-preserves-and-selects-profile-destination](cli-clipper-install-update-preserves-and-selects-profile-destination.md) | Beim Clipper-Update Ziel bewahren und neue Installationen gezielt konfigurieren | spec only |
 | [cli-refuse-restore-of-current-file-version](cli-refuse-restore-of-current-file-version.md) | Refuse to restore current file content without appending history | spec only |
@@ -648,7 +648,7 @@
 | [chat-first-02-gmail-login-cancelled-card-stays-usable](chat-first-02-gmail-login-cancelled-card-stays-usable.md) | Keep working when the Gmail login is cancelled | spec only |
 | [chat-first-03-agent-failed-run-repaired-in-chat](chat-first-03-agent-failed-run-repaired-in-chat.md) | Create an agent, let it fail once and repair it from the chat | spec only |
 | [chat-first-03-agent-permission-declined-run-stays-stopped](chat-first-03-agent-permission-declined-run-stays-stopped.md) | Decline an agent's permission and see it stop safely | spec only |
-| [chat-first-04-typed-yes-answers-open-card](chat-first-04-typed-yes-answers-open-card.md) | Answer the one open card by typing “ja” | known failing |
+| [chat-first-04-typed-yes-answers-open-card](chat-first-04-typed-yes-answers-open-card.md) | Confirm the one open final-run card by typing “ja” | known failing |
 | [chat-first-04-yes-without-open-card-writes-nothing](chat-first-04-yes-without-open-card-writes-nothing.md) | Typing “ja” without an open card is no confirmation | automated |
 | [chat-first-04-double-click-has-one-effect](chat-first-04-double-click-has-one-effect.md) | A double click saves exactly once | automated |
 | [chat-first-04-reload-mid-turn-resumes-card](chat-first-04-reload-mid-turn-resumes-card.md) | A reload in the middle of a turn resumes the card | automated |

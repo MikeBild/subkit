@@ -126,7 +126,7 @@ Unter den Feldern steht, warum SubKit fragt, zum Beispiel „Du hast diesen Empf
 
 Während eine Karte offen ist, kannst du weiterschreiben:
 
-- **Getippter Text gibt nie eine Freigabe.** Eine Karte, die eine Aktion laufen lässt, etwa **Einmal erlauben**, nimmt ihre Antwort nur über ihre Schaltflächen an. Schreibst du „ja“, geht das als normale Nachricht an SubKit, nichts läuft, und die Karte bleibt offen.
+- **Ein getipptes „ja“ bestätigt die eine letzte Karte.** Ist genau eine Karte für den ersten echten Run von etwas Neuem offen (**Speichern und jetzt ausführen**), bestätigt eine kurze Antwort wie „ja“, „los“ oder „passt“ sie: SubKit speichert es, schaltet es ein und startet den ersten Run. Schreibst du „nur speichern“, speichert SubKit nur. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst, und speichert nichts, bis du eine wählst. Andere Aktionskarten, etwa **Einmal erlauben**, nehmen ihre Antwort nur über ihre Schaltflächen an.
 - **Eine einfache Frage nimmt eine getippte Antwort an.** Eine Ja-Nein-Frage ohne angehängte Aktion nimmt ein klares „ja“ oder „nein“ an. Eine Frage mit Optionen nimmt eine Antwort an, die genau eine Option nennt. Alles andere geht als normale Nachricht an SubKit, und die Frage bleibt offen.
 - **Ein Geheimnis gehört nur in sein Formular.** Während ein Formular nach einem Passwort oder Schlüssel fragt, wird eine getippte Nachricht abgelehnt und nie gespeichert.
 
