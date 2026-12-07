@@ -1,6 +1,5 @@
 import { z } from "@hono/zod-openapi";
 import {
-  recordConnectorCreated,
   recordConnectorSavedOverride,
   recordConnectorUpdated,
 } from "../../audit/recorders/index.ts";
@@ -274,37 +273,22 @@ export const saveConnectorDraftTool: ConversationTool = {
       });
       connector_id = targets?.target_connector_id ?? null;
     }
-    if (connector_id) {
-      if (probeFailed) {
-        await recordConnectorSavedOverride({
-          tenant_id: ctx.tenant_id,
-          ...auditActorFromToolContext(ctx),
-          executor: ctx.db,
-          connector_id,
-          slug: connector?.slug ?? "",
-          driver: connector?.driver ?? "",
-          environment: args.environment,
-          reason: "manual_re_issue",
-          source: "tool_call",
-          tool: "save_connector_draft",
-          kind: "probe_override",
-          latest_probe: connector?.latest_probe ?? null,
-          probe_failure_code: connector?.latest_probe?.failure_code ?? null,
-        });
-      } else {
-        await recordConnectorCreated({
-          tenant_id: ctx.tenant_id,
-          ...auditActorFromToolContext(ctx),
-          executor: ctx.db,
-          connector_id,
-          slug: connector?.slug ?? "",
-          driver: connector?.driver ?? "",
-          environment: args.environment,
-          reason: "manual_re_issue",
-          source: "tool_call",
-          ...(supplied ? { credential_persisted: true } : {}),
-        });
-      }
+    if (connector_id && probeFailed) {
+      await recordConnectorSavedOverride({
+        tenant_id: ctx.tenant_id,
+        ...auditActorFromToolContext(ctx),
+        executor: ctx.db,
+        connector_id,
+        slug: connector?.slug ?? "",
+        driver: connector?.driver ?? "",
+        environment: args.environment,
+        reason: "manual_re_issue",
+        source: "tool_call",
+        tool: "save_connector_draft",
+        kind: "probe_override",
+        latest_probe: connector?.latest_probe ?? null,
+        probe_failure_code: connector?.latest_probe?.failure_code ?? null,
+      });
     }
     logger.info({
       module: "conversation_tool",

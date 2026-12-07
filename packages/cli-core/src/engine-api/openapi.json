@@ -44108,11 +44108,15 @@
                   },
                   "status": {
                     "type": "string"
+                  },
+                  "held": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "execution_id",
-                  "status"
+                  "status",
+                  "held"
                 ]
               },
               "last_successful_probe": {

@@ -245,7 +245,7 @@ test("a queued or running live test keeps its result fresh until completion", ()
   const detail = gatedConnectorCall();
   detail.resume_summary!.pending_approval = null;
   for (const status of ["queued", "running", "succeeded", "failed", "cancelled"]) {
-    detail.resume_summary!.live_test = { execution_id: "execution", status };
+    detail.resume_summary!.live_test = { execution_id: "execution", status, held: false };
     expect(conversationRefreshInterval(detail)).toBe(
       status === "queued" || status === "running" ? OPEN_QUESTION_REFRESH_MS : false,
     );

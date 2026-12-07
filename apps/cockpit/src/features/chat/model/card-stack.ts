@@ -90,7 +90,7 @@ function lastUserAt(messages: readonly StackMessage[]): string | null {
 }
 
 function showsClosed(note: ClosedNote): boolean {
-  return note.kind !== "fulfilled" || note.typed !== null;
+  return note.kind !== "fulfilled" || note.typed !== null || note.rule !== null;
 }
 
 export function cardStackOf(

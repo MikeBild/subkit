@@ -29,6 +29,28 @@ interface ExecutionListPage extends ExecutionListResult {
   held_execution_ids: Set<string>;
 }
 
+export async function heldExecutionIds(
+  db: Executor,
+  tenant_id: string,
+  execution_ids: readonly string[],
+): Promise<Set<string>> {
+  if (execution_ids.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ execution_id: executionSteps.execution_id })
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, tenant_id),
+        inArray(executionSteps.execution_id, [...execution_ids]),
+        or(
+          eq(executionSteps.held, true),
+          sql`${executionSteps.request_meta}->'extras'->>'held' = 'true'`,
+        ),
+      ),
+    );
+  return new Set(rows.map((row) => row.execution_id));
+}
+
 export async function listExecutionPage(
   db: Executor,
   principal: ResolvedPrincipal,
@@ -39,7 +61,7 @@ export async function listExecutionPage(
     ...new Set(page.rows.map((r) => r.workflow_id).filter((v): v is string => v !== null)),
   ];
   const heldCandidates = page.rows.filter((r) => r.status === "succeeded");
-  const [named, failures, heldSteps] = await Promise.all([
+  const [named, failures, held_execution_ids] = await Promise.all([
     ids.length
       ? db
           .select({ id: workflows.id, name: workflows.name })
@@ -47,30 +69,17 @@ export async function listExecutionPage(
           .where(and(eq(workflows.tenant_id, principal.tenant_id), inArray(workflows.id, ids)))
       : Promise.resolve([]),
     loadFailureSummaries(principal.tenant_id, page.rows, db),
-    heldCandidates.length
-      ? db
-          .selectDistinct({ execution_id: executionSteps.execution_id })
-          .from(executionSteps)
-          .where(
-            and(
-              eq(executionSteps.tenant_id, principal.tenant_id),
-              inArray(
-                executionSteps.execution_id,
-                heldCandidates.map((r) => r.id),
-              ),
-              or(
-                eq(executionSteps.held, true),
-                sql`${executionSteps.request_meta}->'extras'->>'held' = 'true'`,
-              ),
-            ),
-          )
-      : Promise.resolve([]),
+    heldExecutionIds(
+      db,
+      principal.tenant_id,
+      heldCandidates.map((r) => r.id),
+    ),
   ]);
   return {
     ...page,
     workflow_names: new Map(named.map((w) => [w.id, w.name])),
     failures,
-    held_execution_ids: new Set(heldSteps.map((step) => step.execution_id)),
+    held_execution_ids,
   };
 }
 

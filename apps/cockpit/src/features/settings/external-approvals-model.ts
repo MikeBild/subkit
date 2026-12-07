@@ -7,11 +7,53 @@ export interface CoverageRule {
   mode: "ask" | "allow";
 }
 
+export interface ExistingResource {
+  id: string;
+  name: string;
+  kind: string;
+}
+
 export interface RuleCoverageLine {
   id: string;
   mode: "ask" | "allow";
   text: string;
   uses: number;
+  notYet: ExistingResource[];
+}
+
+export interface ExistingResources {
+  legacy: readonly ExistingResource[];
+  areaOf: (connectorId: string) => string | undefined;
+}
+
+function connectorsNotYetCovered(
+  rule: CoverageRule,
+  existing: ExistingResources | undefined,
+): ExistingResource[] {
+  if (!existing) return [];
+  return existing.legacy.filter(
+    (item) =>
+      item.kind === "connector" &&
+      (rule.connector_id
+        ? item.id === rule.connector_id
+        : rule.area === "workspace" || existing.areaOf(item.id) === rule.area),
+  );
+}
+
+const HTTP_TARGET = /^(GET|HEAD|POST|PUT|PATCH|DELETE)\s+(\/\S*|https?:\/\/\S+)$/i;
+
+export function httpRuleTarget(value: string, origin: string | null): string | null {
+  const match = HTTP_TARGET.exec(value.trim());
+  if (!match) return null;
+  const method = match[1]!.toUpperCase();
+  const target = match[2]!;
+  if (target.startsWith("/")) return `${method} ${target}`;
+  if (!origin || !URL.canParse(target) || new URL(target).origin !== origin) return null;
+  return `${method} ${target}`;
+}
+
+export function existingOutsideRules(existing: ExistingResources | undefined): ExistingResource[] {
+  return existing ? existing.legacy.filter((item) => item.kind !== "connector") : [];
 }
 
 export function approvalRuleId(rule: Omit<CoverageRule, "mode">): string {
@@ -52,6 +94,7 @@ export function ruleCoverageLines(
   connectorName: (id: string) => string | undefined,
   uses: Readonly<Record<string, number>>,
   t: Translate,
+  existing?: ExistingResources,
 ): RuleCoverageLine[] {
   return rules.map((rule) => {
     const id = approvalRuleId(rule);
@@ -70,6 +113,7 @@ export function ruleCoverageLines(
       id,
       mode: rule.mode,
       uses: uses[id] ?? 0,
+      notYet: connectorsNotYetCovered(rule, existing),
       text: t(COVERS[rule.mode][scope], {
         area: areaLabel(rule.area, t),
         connector: connector ?? areaLabel(rule.area, t),

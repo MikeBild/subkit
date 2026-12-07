@@ -1,6 +1,6 @@
 import { DEVICE_COMMAND_KINDS } from "@shared/device/protocol.ts";
 import { inferGraphqlOperation } from "@shared/side-effects.ts";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import { DriverEnum, findConnectorRowBySlug, resolveUrl } from "../../connectors/index.ts";
@@ -210,6 +210,24 @@ export async function describeExternalCall(
     base: connector?.base ?? null,
   };
 }
+export async function connectorBaseUrls(
+  db: Executor,
+  tenant: string,
+  ids: readonly string[],
+): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: connectors.id, base: connectors.base_url })
+    .from(connectors)
+    .where(
+      and(
+        eq(connectors.tenant_id, tenant),
+        inArray(connectors.id, [...ids]),
+        isNull(connectors.deleted_at),
+      ),
+    );
+  return new Map(rows.map((row) => [row.id, row.base]));
+}
 export async function externalPolicyView(db: Executor, tenant: string) {
   const policy = await readExternalPolicy(db, tenant);
   const rows = await db
@@ -358,21 +376,34 @@ export async function verifyExternalReceipt(
   return { redirect: "manual" as const };
 }
 
+export type WorkflowRequestApproval = "ask_rule" | "ask_first" | null;
+
+export async function workflowRequestApproval(
+  db: Executor,
+  tenant: string,
+  call: ExternalCall,
+  principal?: ResolvedPrincipal | null,
+): Promise<WorkflowRequestApproval> {
+  const task_id =
+    principal?.auth_source?.kind === "task_run"
+      ? principal.auth_source.task_id
+      : (call.task_id ?? null);
+  const rule = await resolveExternalPolicy(db, tenant, { ...call, task_id, source: "workflow" });
+  if (!rule) return null;
+  if (rule.mode === "ask") return "ask_rule";
+  if (!rule.write) return null;
+  return (await askBeforeWritingFor(db, { tenant_id: tenant, principal }, false))
+    ? "ask_first"
+    : null;
+}
+
 export async function workflowRequestNeedsApproval(
   db: Executor,
   tenant: string,
   call: ExternalCall,
   principal?: ResolvedPrincipal | null,
 ) {
-  const task_id =
-    principal?.auth_source?.kind === "task_run"
-      ? principal.auth_source.task_id
-      : (call.task_id ?? null);
-  const rule = await resolveExternalPolicy(db, tenant, { ...call, task_id, source: "workflow" });
-  if (!rule) return false;
-  if (rule.mode === "ask") return true;
-  const writes = rule.write;
-  return writes && (await askBeforeWritingFor(db, { tenant_id: tenant, principal }, false));
+  return (await workflowRequestApproval(db, tenant, call, principal)) !== null;
 }
 
 export async function lockApprovalWorkspace(db: Executor, tenant: string) {
