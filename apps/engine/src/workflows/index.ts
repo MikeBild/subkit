@@ -88,6 +88,10 @@ export {
 } from "./lookup.ts";
 export * from "./owned-resources.ts";
 export {
+  loadWorkflowAuthorityEnvironments,
+  type WorkflowAuthorityEnvironments,
+} from "./persistence/authority-environment-summary.ts";
+export {
   loadWorkflowCollection,
   type WorkflowCollection,
   type WorkflowCollectionInput,

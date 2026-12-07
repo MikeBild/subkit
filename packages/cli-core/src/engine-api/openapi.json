@@ -25193,10 +25193,155 @@
                   "steps"
                 ],
                 "additionalProperties": {}
+              },
+              "authority_environments": {
+                "type": "object",
+                "properties": {
+                  "dev": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "approved",
+                          "not_yet_valid",
+                          "expired",
+                          "revoked",
+                          "superseded",
+                          "exhausted",
+                          "invalidated",
+                          "unavailable"
+                        ]
+                      },
+                      "ready_for_new_run": {
+                        "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
+                    ]
+                  },
+                  "prod": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "approved",
+                          "not_yet_valid",
+                          "expired",
+                          "revoked",
+                          "superseded",
+                          "exhausted",
+                          "invalidated",
+                          "unavailable"
+                        ]
+                      },
+                      "ready_for_new_run": {
+                        "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
+                    ]
+                  }
+                },
+                "required": [
+                  "dev",
+                  "prod"
+                ],
+                "description": "The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more."
               }
             },
             "required": [
-              "definition"
+              "definition",
+              "authority_environments"
             ]
           }
         ]
@@ -25741,11 +25886,50 @@
                       },
                       "ready_for_new_run": {
                         "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "state",
-                      "ready_for_new_run"
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
                     ]
                   },
                   "prod": {
@@ -25769,18 +25953,58 @@
                       },
                       "ready_for_new_run": {
                         "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "state",
-                      "ready_for_new_run"
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
                     ]
                   }
                 },
                 "required": [
                   "dev",
                   "prod"
-                ]
+                ],
+                "description": "The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more."
               }
             },
             "required": [
@@ -56699,9 +56923,11 @@
                     "type": "string"
                   }
                 }
-              ]
+              ],
+              "description": "Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`."
             },
             "required": false,
+            "description": "Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`.",
             "name": "group_by",
             "in": "query"
           },
@@ -74378,7 +74604,7 @@
           "executions"
         ],
         "summary": "Rerun an execution with lineage to the original",
-        "description": "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=.",
+        "description": "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=. A rerun of a workflow that writes is held, except `hold_writes:false` on a succeeded run whose writes were all held: that sends them once under the version's approval (a repeat replays the same run) or is refused when no approval covers it.",
         "security": [
           {
             "bearerAuth": []

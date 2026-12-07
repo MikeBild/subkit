@@ -44,6 +44,11 @@ export const runsEn = {
   "run.title": "Start {name}",
   "run.consequenceLive": "Starts a run of the approved version.",
   "run.consequencePreview": "Without an approval, it starts only as a trial run without effects.",
+  "run.consequenceConfirmed":
+    "Runs in production with the confirmed version v{version}. Its writes go out without asking again.",
+  "run.requestApproval": "Confirm for production",
+  "runs.held.send": "Send now",
+  "runs.held.sendHint": "Your approval covers this version. One click sends the held writes once.",
   "run.environment": "Environment",
   "run.environment.dev": "Test",
   "run.environment.prod": "Production",
@@ -404,6 +409,12 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
   "run.title": "{name} starten",
   "run.consequenceLive": "Startet einen Run mit der freigegebenen Version.",
   "run.consequencePreview": "Ohne Freigabe startet er nur als Probe-Run ohne Wirkung.",
+  "run.consequenceConfirmed":
+    "Läuft im Echtbetrieb mit der bestätigten Version v{version}. Seine Schreibzugriffe gehen ohne weitere Rückfrage raus.",
+  "run.requestApproval": "Echtbetrieb bestätigen",
+  "runs.held.send": "Jetzt senden",
+  "runs.held.sendHint":
+    "Deine Freigabe deckt diese Version. Ein Klick sendet die zurückgehaltenen Schreibzugriffe einmal.",
   "run.environment": "Umgebung",
   "run.environment.dev": "Test",
   "run.environment.prod": "Echtbetrieb",

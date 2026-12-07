@@ -41,7 +41,17 @@ export interface OperatingStatusAccess {
 export interface WorkflowAuthorityEnvironmentSummary {
   state: WorkflowAuthority["state"];
   ready_for_new_run: boolean;
+  workflow_version_id: string | null;
+  version: number | null;
+  valid_until: string | null;
+  max_runs: number | null;
+  remaining_runs: number | null;
 }
+
+export type VersionedWorkflowAuthority = WorkflowAuthority & {
+  workflow_version_id?: string;
+  version?: number | null;
+};
 
 interface WorkflowOperatingState {
   operating_status: WorkflowOperatingStatus;
@@ -49,7 +59,7 @@ interface WorkflowOperatingState {
 }
 
 export function summarizeAuthorityEnvironments(
-  authorities: readonly WorkflowAuthority[] | null,
+  authorities: readonly VersionedWorkflowAuthority[] | null,
 ): WorkflowOperatingState["authority_environments"] {
   const summary: WorkflowOperatingState["authority_environments"] = { dev: null, prod: null };
   for (const environment of ["dev", "prod"] as const) {
@@ -60,9 +70,15 @@ export function summarizeAuthorityEnvironments(
     const ready = observed.find((authority) => authority.ready_for_new_run);
     const latest = observed[0];
     if (!latest) continue;
+    const chosen = ready ?? latest;
     summary[environment] = {
-      state: (ready ?? latest).state,
+      state: chosen.state,
       ready_for_new_run: ready !== undefined,
+      workflow_version_id: chosen.workflow_version_id ?? null,
+      version: chosen.version ?? null,
+      valid_until: chosen.valid_until,
+      max_runs: chosen.max_runs,
+      remaining_runs: chosen.remaining_runs,
     };
   }
   return summary;
@@ -153,10 +169,14 @@ export async function loadWorkflowOperatingStates(
   for (const view of views) {
     const schedules = scheduleRows.filter((row) => row.workflow_id === view.id);
     const hooks = hookRows.filter((row) => row.workflow_id === view.id);
-    let authorities: WorkflowAuthority[] | null = [];
+    let authorities: VersionedWorkflowAuthority[] | null = [];
     try {
       for (const row of authorityRows.filter((row) => row.workflow_id === view.id)) {
-        authorities.push(await observeWorkflowAuthority(db, row, view, now, facts));
+        authorities.push({
+          ...(await observeWorkflowAuthority(db, row, view, now, facts)),
+          workflow_version_id: row.workflow_version_id,
+          version: facts?.versions.get(row.workflow_version_id)?.version ?? null,
+        });
       }
     } catch {
       authorities = null;

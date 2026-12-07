@@ -1,10 +1,11 @@
-export const RUN_OUTCOMES = ["success", "fail", "none"] as const;
+export const RUN_OUTCOMES = ["success", "fail", "held", "none"] as const;
 export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 
 export interface RunSummary {
   days: number;
   success: number;
   fail: number;
+  held: number;
   none: number;
   rate: number | null;
 }
@@ -26,6 +27,7 @@ export function summarizeRuns(history: readonly RunOutcome[], days = RUN_DAYS): 
     days,
     success,
     fail,
+    held: count("held"),
     none: count("none"),
     rate: ran === 0 ? null : Math.round((success / ran) * 100),
   };
