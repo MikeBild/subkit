@@ -5,7 +5,7 @@ const MAIL_REQUEST = "schick mir jeden Morgen das Wetter per Mail";
 
 const recipientForm = {
   question: "An welche E-Mail-Adresse soll der Wetterbericht gehen?",
-  fields: [{ name: "recipient_email", label: "Empfänger-E-Mail", type: "text", required: true }],
+  fields: [{ name: "recipient_email", label: "Empfaenger-E-Mail", type: "text", required: true }],
 };
 
 describe("destinationQuestionBeforePreview", () => {
@@ -24,7 +24,7 @@ describe("destinationQuestionBeforePreview", () => {
     expect(
       destinationQuestionBeforePreview({
         tool: "ask_user_text",
-        input: { question: "An wen soll die Mail gehen? Bitte nenne die Empfänger-Adresse." },
+        input: { question: "An wen soll die Mail gehen? Nenne die Empfaenger-Adresse." },
         userMessage: "erstelle mir einen Agenten, der mir jeden Morgen das Wetter mailt",
         previewed: false,
       }),
@@ -47,8 +47,8 @@ describe("destinationQuestionBeforePreview", () => {
       destinationQuestionBeforePreview({
         tool: "ask_user_form",
         input: {
-          question: "Bitte gib den API-Schlüssel ein.",
-          fields: [{ name: "token", label: "API-Schlüssel", type: "password", sensitive: true }],
+          question: "Gib den API-Key ein.",
+          fields: [{ name: "token", label: "API-Key", type: "password", sensitive: true }],
         },
         userMessage: MAIL_REQUEST,
         previewed: false,

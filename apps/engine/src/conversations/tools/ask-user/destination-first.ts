@@ -1,10 +1,8 @@
+import { DESTINATION_QUESTION_WORDS } from "@shared/i18n/authoring-patterns.ts";
 import { findPlaceholderDestinations } from "../../../workflows/index.ts";
 import { creationKind } from "../../loop/creation-request.ts";
 import { DESTINATION_QUESTION_REFUSED } from "../../loop/stop-conditions.ts";
 import type { ToolResult } from "../index.ts";
-
-const DESTINATION_WORDS =
-  /\b(?:recipients?|receivers?|destinations?|webhooks?|channels?|e-?mails?|mail address(?:es)?|email address(?:es)?|addresses|address|to whom|empf(?:ä|ae)nger\w*|e-mail-adressen?|mailadressen?|adressen?|kan(?:al|äle)|an wen)\b/i;
 
 const MESSAGE =
   "Build and preview first; ask for the recipient on the result. Model the missing destination as a workflow input without a default (for example `recipient`, referenced as ${input.recipient} in the write step), fill every other input with a stated default, call author_workflow and dry_run_workflow (the write is held and the recipient is marked missing), show the real output, then ask for the recipient with one ask_user_form on that result. Never fill it with a placeholder.";
@@ -14,7 +12,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function mentionsDestination(text: unknown): boolean {
-  return typeof text === "string" && DESTINATION_WORDS.test(text.replace(/[_-]+/g, " "));
+  return typeof text === "string" && DESTINATION_QUESTION_WORDS.test(text.replace(/[_-]+/g, " "));
 }
 
 function destinationField(field: unknown): boolean {

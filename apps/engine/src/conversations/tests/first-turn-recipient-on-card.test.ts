@@ -15,7 +15,7 @@ const RECIPIENT_FORM = {
   tool: "ask_user_form",
   args: {
     question: "An welche E-Mail-Adresse soll der Wetterbericht gehen?",
-    fields: [{ name: "recipient_email", label: "Empfänger-E-Mail", type: "text", required: true }],
+    fields: [{ name: "recipient_email", label: "Empfaenger-E-Mail", type: "text", required: true }],
   },
 };
 
@@ -144,7 +144,7 @@ test("a mail workflow that names its recipient builds and previews without a que
   const conversationId = await newConversation();
   getMockProvider().setConversePlan(conversationId, [
     ...buildAndPreview("anna.berger@firma.de"),
-    { text: "Hier ist die Vorschau. Die Mail an anna.berger@firma.de wurde zurückgehalten." },
+    { text: "Here is the preview; the mail to anna.berger@firma.de was held." },
   ]);
   const outcome = await appendMessageWithTurn(
     {
