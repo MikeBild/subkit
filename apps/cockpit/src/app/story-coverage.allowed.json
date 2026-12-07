@@ -30,7 +30,6 @@
   "apps/cockpit/src/features/chat/ui/run-result-card.tsx",
   "apps/cockpit/src/features/chat/ui/sensitive-preview-card.tsx",
   "apps/cockpit/src/features/chat/ui/sources-line.tsx",
-  "apps/cockpit/src/features/chat/ui/start.tsx",
   "apps/cockpit/src/features/chat/ui/step-group.tsx",
   "apps/cockpit/src/features/chat/ui/test-run-card.tsx",
   "apps/cockpit/src/features/chat/ui/transcript.tsx",
