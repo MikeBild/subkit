@@ -8,6 +8,9 @@ const AUTHORING_VERBS = [
   "generate",
   "design",
   "author",
+  "write",
+  "schreibe",
+  "schreib",
   "erstelle",
   "erstell",
   "erstellen",
@@ -143,6 +146,48 @@ export function detectConnectorAuthoringIntent(message: string | null | undefine
     hasUnnegatedMatch(trimmed, CONNECTOR_VERB_TO_NOUN) ||
     hasUnnegatedMatch(trimmed, CONNECTOR_NOUN_TO_VERB)
   );
+}
+
+const AGENT_NOUN = "agents?|agenten|tasks?|aufgaben?";
+
+const AGENT_ENUMERATION_REJECT = new RegExp(
+  String.raw`\b(?:list|show|search|find|zeige|liste|suche|finde|display|enumerate|welche|which)\b.{0,40}\b(?:${AGENT_NOUN})\b`,
+  "i",
+);
+
+const AGENT_VERBS = [
+  "build",
+  "create",
+  "generate",
+  "design",
+  "author",
+  "write",
+  "set\\s+up",
+  "erstelle",
+  "erstell",
+  "erstellen",
+  "baue",
+  "bau",
+  "bauen",
+  "erzeuge",
+  "erzeugen",
+  "schreibe",
+  "schreib",
+  "richte",
+  "lege",
+  "anlegen",
+] as const;
+
+const AGENT_VERB_TO_NOUN = new RegExp(
+  String.raw`\b(?:${AGENT_VERBS.join("|")})\b[^.;!?\n]{0,${PROXIMITY_WINDOW}}\b(?:${AGENT_NOUN})\b`,
+  "i",
+);
+
+export function detectAgentAuthoringIntent(message: string | null | undefined): boolean {
+  const trimmed = message?.trim();
+  if (!trimmed) return false;
+  if (AGENT_ENUMERATION_REJECT.test(trimmed)) return false;
+  return hasUnnegatedMatch(trimmed, AGENT_VERB_TO_NOUN);
 }
 
 const REPAIR_VERBS = [

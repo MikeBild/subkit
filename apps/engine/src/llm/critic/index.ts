@@ -1,4 +1,5 @@
 import type { SubkitLlm } from "../runtime/base-types.ts";
+import { type CreationKind, creationDelivered } from "../runtime/creation-deliverable.ts";
 import { pendingPermittedRemedy } from "../runtime/permitted-remedy.ts";
 import { type CountIssue, detectCountInconsistencies } from "./count-consistency.ts";
 import { chatRubric } from "./rubrics/chat.ts";
@@ -31,6 +32,7 @@ interface RunCriticParams {
   toolResults?: ReadonlyArray<CriticToolResult>;
   availableTools?: ReadonlyArray<string>;
   readOnlyTools?: ReadonlyArray<string>;
+  creationRequest?: CreationKind;
   llm?: SubkitLlm;
 }
 
@@ -124,6 +126,7 @@ function gradeChat(
   toolResults: ReadonlyArray<CriticToolResult> | undefined,
   availableTools: ReadonlyArray<string> | undefined,
   readOnlyTools: ReadonlyArray<string>,
+  creationRequest: CreationKind | undefined,
 ): CriticVerdict {
   const matches = text.match(UUID_PATTERN) ?? [];
   const resultIds = toolResultIds(toolResults ?? []);
@@ -145,6 +148,14 @@ function gradeChat(
     ? untakenRemedy(toolResults ?? [], availableTools, readOnlyTools)
     : [];
   const remedyChecks = availableTools ? { permitted_next_action_taken: remedy.length === 0 } : {};
+  const creationChecks = creationRequest
+    ? {
+        creation_trial_delivered: creationDelivered(
+          creationRequest,
+          (toolResults ?? []).map((result) => result.tool),
+        ),
+      }
+    : {};
   const checks = {
     ids_grounded: ungroundedIds.length === 0,
     runtime_values_consistent:
@@ -155,6 +166,7 @@ function gradeChat(
     counts_consistent: countIssues.length === 0,
     ...claimChecks,
     ...remedyChecks,
+    ...creationChecks,
   };
   const failed = Object.entries(checks).filter(([, v]) => v === false);
   if (failed.length === 0) {
@@ -200,6 +212,10 @@ function gradeChat(
     hintParts.push(
       `the turn ended on a refused call whose permitted next step was not taken — call ${remedy.join(" or ")}, or ask one business question with options and a recommendation; name the concrete conflict, its owner and the next step`,
     );
+  if (failed.some(([k]) => k === "creation_trial_delivered"))
+    hintParts.push(
+      `the ${creationRequest} request ended without its trial output — fill missing non-secret inputs with stated defaults, build it, run its trial (dry_run_workflow, probe_connector_draft, or save_task with a workflow preview) and show the real output, or ask only for a missing secret, login or destination`,
+    );
   return {
     verdict: "fail",
     confidence,
@@ -222,6 +238,7 @@ export async function runCritic(params: RunCriticParams): Promise<CriticVerdict>
         params.toolResults,
         params.availableTools,
         params.readOnlyTools ?? [],
+        params.creationRequest,
       );
   }
 }

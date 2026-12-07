@@ -26,6 +26,15 @@ describe("detectAuthoringIntent — authoring phrases", () => {
     expect(detectAuthoringIntent("baue mir einen workflow der Stripe daten holt")).toBe(true);
   });
 
+  it("matches 'schreibe mir einen workflow' and 'write a workflow'", () => {
+    expect(
+      detectAuthoringIntent(
+        "schreibe mir einen workflow der mir das wetter von morgen in berlin ausgibt",
+      ),
+    ).toBe(true);
+    expect(detectAuthoringIntent("write a workflow that prints tomorrow's weather")).toBe(true);
+  });
+
   it("matches 'generate a workflow'", () => {
     expect(detectAuthoringIntent("generate a workflow that runs every morning")).toBe(true);
   });

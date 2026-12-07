@@ -11,6 +11,7 @@ import {
   NO_LOCAL_CONFIRMATION_PORT,
 } from "../../devices/confirmation-port.ts";
 import { askBeforeWritingFor } from "../../identity/index.ts";
+import { isBusinessDecisionTool } from "../../llm/index.ts";
 import { withContext } from "../../logging/context.ts";
 import { rehydrateApprovalRequester } from "../../tools/approval-requester.ts";
 import type { AnswerActor } from "../answer-actor.ts";
@@ -412,6 +413,9 @@ async function settleElicitation(
     connector_id: conv.conversation.target_connector_id,
     workflow_id: conv.conversation.target_workflow_id,
     user_message: null,
+    ...(resolved.status === "resolved" && isBusinessDecisionTool(resolved.tool_name)
+      ? { resumed_answer: true }
+      : {}),
     turn_abort_ctrl: p.turn_abort_ctrl,
     ...(p.surface ? { surface: p.surface } : {}),
     ...(p.locale ? { locale: p.locale } : {}),

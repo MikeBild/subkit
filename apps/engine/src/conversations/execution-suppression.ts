@@ -64,6 +64,26 @@ async function userMessagesNewestFirst(input: {
   });
 }
 
+export async function latestUserMessageText(input: {
+  db: Db;
+  tenant_id: string;
+  conversation_id: string;
+}): Promise<string | null> {
+  const [latest] = await input.db
+    .select({ content: conversationMessages.content })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.tenant_id, input.tenant_id),
+        eq(conversationMessages.conversation_id, input.conversation_id),
+        eq(conversationMessages.role, "user"),
+      ),
+    )
+    .orderBy(desc(conversationMessages.created_at))
+    .limit(1);
+  return latest ? messageText(latest.content) : null;
+}
+
 export async function conversationExecutionSuppression(input: {
   db: Db;
   tenant_id: string;

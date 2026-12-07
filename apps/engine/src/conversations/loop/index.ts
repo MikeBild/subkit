@@ -5,7 +5,7 @@ import {
   localModelTools,
   refundHostedTrialTurn,
 } from "../../identity/index.ts";
-import { contextCapFor } from "../../llm/index.ts";
+import { contextCapFor, type ModelRouteTarget } from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
@@ -13,6 +13,7 @@ import { withTurnFence } from "../turns.ts";
 import { runTurnAttempts } from "./attempts.ts";
 import { detectConnectorAuthoringIntent } from "./authoring-intent.ts";
 import { closeTurnReply } from "./closing.ts";
+import { creationUnfinished } from "./creation-request.ts";
 import { finalizeTurn } from "./finalize.ts";
 import { DEFAULT_BUDGET } from "./model-resolver.ts";
 import { resolveTurnOutcome } from "./outcome.ts";
@@ -33,8 +34,10 @@ import {
 import type {
   RunLoopParams,
   RunLoopResult,
+  TurnBase,
   TurnEnv,
   TurnSkills,
+  TurnState,
   TurnStopConditions,
 } from "./types.ts";
 
@@ -97,70 +100,101 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
     base.detectedIntent.requestExternalAction === true ||
     base.detectedIntent.requestExternalRead === true ||
     base.detectedIntent.startNewWorkflow === true ||
-    detectConnectorAuthoringIntent(base.ingestedUserMessage);
-  const env = await runTurnAttempts(
-    base,
-    state,
-    async (target) => {
-      const textOnly = target.connection_id
-        ? target.text_only === true
-        : target.provider === "openai" &&
-          (await localModelTools(p.db, p.tenant_id, target.model)) === false;
-      const attempt = {
-        ...base,
-        textOnly,
-        seedModel: target.model,
-        route: {
-          ...base.route,
-          provider: target.provider,
-          context_cap: target.context_cap ?? contextCapFor(target.model),
-        },
-      };
-      let turnSkills: TurnSkills = { loadedSkillSlugs: [], loadedSlugMembership: [] };
-      if (!textOnly && !skills) {
-        base.events.push(preparingEvent("skills"));
-        skills = await resolveTurnSkills(base, state);
-      }
-      if (!textOnly && skills) {
-        turnSkills = skills;
-      }
-      base.events.push(preparingEvent("model"));
-      const { prompt, activeConnectorId, recentToolCalls } = await assembleTurnPrompt(
-        attempt,
-        state,
-        turnSkills,
-      );
-      const palette = await resolveTurnPalette(
-        attempt,
-        state,
-        turnSkills,
-        prompt,
-        activeConnectorId,
-        recentToolCalls,
-      );
-      const preflight = await preflightTurn(attempt, prompt);
-      const env: TurnEnv = {
-        ...attempt,
-        ...palette,
-        preferredTool:
-          preflight.needsDestinationAnswer &&
-          !palette.forceNoTools &&
-          !palette.preferredTool &&
-          palette.tools.ask_user_form
-            ? "ask_user_form"
-            : palette.preferredTool,
-        prompt,
-        contextCap: preflight.contextCap,
-        estimatedPromptTokens: preflight.estimatedPromptTokens,
-        stopWhen: turnStopConditions(base.budget),
-      };
-      return { env, messages: preflight.messages };
-    },
-    { require_tools: requiresTools },
-  );
+    detectConnectorAuthoringIntent(base.ingestedUserMessage) ||
+    base.creationRequest !== null;
+  const prepare = async (target: ModelRouteTarget) => {
+    const textOnly = target.connection_id
+      ? target.text_only === true
+      : target.provider === "openai" &&
+        (await localModelTools(p.db, p.tenant_id, target.model)) === false;
+    const attempt = {
+      ...base,
+      textOnly,
+      seedModel: target.model,
+      route: {
+        ...base.route,
+        provider: target.provider,
+        context_cap: target.context_cap ?? contextCapFor(target.model),
+      },
+    };
+    let turnSkills: TurnSkills = { loadedSkillSlugs: [], loadedSlugMembership: [] };
+    if (!textOnly && !skills) {
+      base.events.push(preparingEvent("skills"));
+      skills = await resolveTurnSkills(base, state);
+    }
+    if (!textOnly && skills) {
+      turnSkills = skills;
+    }
+    base.events.push(preparingEvent("model"));
+    const { prompt, activeConnectorId, recentToolCalls } = await assembleTurnPrompt(
+      attempt,
+      state,
+      turnSkills,
+    );
+    const palette = await resolveTurnPalette(
+      attempt,
+      state,
+      turnSkills,
+      prompt,
+      activeConnectorId,
+      recentToolCalls,
+    );
+    const preflight = await preflightTurn(attempt, prompt);
+    const env: TurnEnv = {
+      ...attempt,
+      ...palette,
+      preferredTool:
+        preflight.needsDestinationAnswer &&
+        !palette.forceNoTools &&
+        !palette.preferredTool &&
+        palette.tools.ask_user_form
+          ? "ask_user_form"
+          : palette.preferredTool,
+      prompt,
+      contextCap: preflight.contextCap,
+      estimatedPromptTokens: preflight.estimatedPromptTokens,
+      stopWhen: turnStopConditions(base.budget),
+    };
+    return { env, messages: preflight.messages };
+  };
+  const first = await runTurnAttempts(base, state, prepare, { require_tools: requiresTools });
+  const env = await continueCreationRequest(base, state, first, prepare);
   await closeTurnReply(env, state);
   await settleHostedTrialMessageSlot(env);
   await reviewTurnReply(env, state);
   const outcome = await resolveTurnOutcome(env, state);
   return finalizeTurn(env, state, outcome);
+}
+
+async function continueCreationRequest(
+  base: TurnBase,
+  state: TurnState,
+  env: TurnEnv,
+  prepare: Parameters<typeof runTurnAttempts>[2],
+): Promise<TurnEnv> {
+  if (
+    base.route.funded_trial ||
+    !base.creationRequest ||
+    !creationUnfinished({
+      kind: base.creationRequest,
+      events: env.events,
+      paletteTools: Object.keys(env.tools),
+      pendingElicitation: Boolean(env.signals.pendingElicitation),
+      committed: Boolean(env.signals.committed),
+      stopped: state.cancelled || env.abort.signal.aborted,
+      budget: base.budget,
+    })
+  ) {
+    return env;
+  }
+  logger.info({
+    module: "conversation",
+    action: "loop.creation_request_continued",
+    msg: "creation request ended without its trial output or a question — continuing once",
+    conversation_id: base.p.conversation_id,
+    tenant_id: base.p.tenant_id,
+    kind: base.creationRequest,
+  });
+  base.stepRouterSignals.continueCreationRequest = base.creationRequest;
+  return runTurnAttempts(base, state, prepare, { require_tools: true });
 }
