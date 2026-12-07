@@ -141,8 +141,12 @@ qa_launcher_start_engine() {
 qa_launcher_start_docker_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE" QA_DOCKER_HOST_GATEWAY QA_BASE
   QA_DATABASE_MODE=compose
+  local -a mock=(env -u SUBKIT_ALLOW_MOCK)
+  if [[ ${1:-} == --allow-mock ]]; then
+    mock=(env SUBKIT_ALLOW_MOCK=1)
+  fi
   jq -n --arg image "$SUBKIT_IMAGE" '{engine:"pinned Engine image in the release Compose stack",image:$image,storage:"release Compose object store",deployment:"server (Docker)",database:"isolated release Compose Postgres"}' > "$QA_RESULTS/runtime.json"
-  "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
+  "${mock[@]}" "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
   QA_BASE="http://$("${QA_LAUNCHER_COMPOSE[@]}" port engine 3000)"
   QA_DOCKER_HOST_GATEWAY=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
   [[ $QA_BASE == http://127.0.0.1:* && $QA_DOCKER_HOST_GATEWAY =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]

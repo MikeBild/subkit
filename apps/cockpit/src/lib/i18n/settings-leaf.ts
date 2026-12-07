@@ -1,6 +1,7 @@
 export const settingsLeafEn = {
   "settings.leaf.llm.connection_policy": "Allowed AI connections",
   "settings.leaf.llm.gateway_headers": "Gateway request headers",
+  "settings.leaf.llm.chunk_timeout_ms": "Longest pause in a model answer",
   "settings.leaf.llm.cost_center": "Workspace cost center",
   "settings.leaf.platform.telegram.mode": "Telegram connection mode",
   "settings.leaf.platform.telegram.webhook_url": "Telegram webhook URL",
@@ -161,6 +162,7 @@ export const settingsLeafEn = {
 export const settingsLeafDe: Record<keyof typeof settingsLeafEn, string> = {
   "settings.leaf.llm.connection_policy": "Erlaubte KI-Verbindungen",
   "settings.leaf.llm.gateway_headers": "Anfrage-Header für Gateways",
+  "settings.leaf.llm.chunk_timeout_ms": "Längste Pause in einer Modellantwort",
   "settings.leaf.llm.cost_center": "Kostenstelle des Arbeitsbereichs",
   "settings.leaf.platform.telegram.mode": "Verbindungsart für Telegram",
   "settings.leaf.platform.telegram.webhook_url": "Webhook-URL für Telegram",

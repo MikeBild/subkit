@@ -7,6 +7,7 @@ import {
 } from "../../../../execution/sensitive-payload.ts";
 import { completedRun, createRunWorkflow } from "../../../../execution/use-cases/run-workflow.ts";
 import { sampleWorkflowOutputForLlm } from "../../../../tools/truncate.ts";
+import { openRunResultCard } from "../../../cards/run-result.ts";
 import type { ConversationTool } from "../../index.ts";
 
 const RerunInput = z
@@ -73,6 +74,17 @@ export const rerunExecutionTool: ConversationTool = {
       dispatch: { mode: "inline" },
     });
     const { admitted, result } = completedRun(outcome);
+    await openRunResultCard(ctx.db, {
+      tenant_id: ctx.tenant_id,
+      conversation_id: ctx.conversation_id,
+      subject: {
+        execution_id: admitted.execution_id,
+        workflow_id: original.workflow_id,
+        workflow_name: null,
+        environment: execution_environment,
+        status: result.status,
+      },
+    });
 
     return {
       ok: result.status === "succeeded",

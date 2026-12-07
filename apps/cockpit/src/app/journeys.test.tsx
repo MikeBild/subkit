@@ -136,6 +136,41 @@ isolated("A run result › JSON output counts as a result, not as no result (F04
   expect(app.text()).not.toContain(de("ops.run.resultNone"));
 });
 
+isolated("A run result › one object shows labelled tiles, steps fold into one line", async () => {
+  const app = await mount(`/runs/${RUN}`, {
+    routes: {
+      [`/v1/executions/${RUN}`]: () => ({ ...runDetail, result_markdown: null }),
+      [`/v1/executions/${RUN}/steps`]: () => ({
+        items: [
+          {
+            id: "s1",
+            step_key: "fetch_forecast",
+            kind: "request",
+            status: "succeeded",
+            duration_ms: 128,
+            output_preview: {
+              wetterlage: "Leichter Regen",
+              hoechsttemperatur_c: 6.1,
+              maximale_niederschlagswahrscheinlichkeit_prozent: 100,
+            },
+          },
+        ],
+        next_cursor: null,
+      }),
+    },
+  });
+  app.at(`/runs/${RUN}`);
+  const result = app.find("run-detail-result")?.textContent ?? "";
+  expect(result).toContain("Leichter Regen");
+  expect(result).toContain("Hoechsttemperatur");
+  expect(result).toMatch(/6,1\s°C/);
+  expect(result).not.toContain("hoechsttemperatur_c");
+  expect(app.find("run-detail-steps-summary")?.textContent).toBe("1 Schritt · fertig");
+  expect(app.find("run-detail-step-0")).toBeNull();
+  await app.click("run-detail-steps-toggle");
+  expect(app.find("run-detail-step-0")?.textContent).not.toContain("fetch_forecast");
+});
+
 isolated("A run result › the changed record opens in its source system", async () => {
   const app = await mount(`/runs/${RUN}`, {
     routes: {

@@ -487,7 +487,7 @@ Keep the PostgreSQL 18 volume and the protected dumps until the upgraded install
 
 Run `docker compose logs engine` and open the setup link printed after `Open` on first start. Anyone with this link can create the first workspace. It is valid for 15 minutes. Open it on the machine running SubKit or use the HTTPS address of your instance.
 
-Enter the workspace name, your admin email and a password of at least twelve characters. Run the example with sample data in your workspace. To ask your own AI question, connect a provider under **Settings → AI & models**.
+Enter the workspace name, your admin email and a password of at least twelve characters. Until your workspace connects an AI provider or saves a workflow, the empty chat offers **Try it with sample data**: a sample workflow runs on fictional tickets without an AI key. To ask your own AI question, connect a provider under **Settings → AI & models**.
 
 Choose the key backup option to download the vault master key. Store the file somewhere secure and separate from the server. Together with a database backup, it can decrypt stored secrets. Completing setup signs you into the Cockpit, where you can try your first task. To sign in again later, select **Sign in with email and password** and enter the workspace, your admin email and this password.
 
@@ -603,6 +603,8 @@ If the chat offers an approval, it opens the same dialog.
 **Starting from the chat.** Even with **Always ask first** on, SubKit does not ask before a start when a valid approval covers exactly this run: the same version, the same environment and unchanged effects. The audit trail names the approval that covered the start. SubKit still asks in two cases: when a run passes on data from an earlier run, and when you told the conversation to confirm every start.
 
 **When SubKit asks again without a new version.** An approval is tied to the connectors as they were reviewed. If a connector is signed in again or its configuration changes, the workflow needs a new review today, even though its steps are the same.
+
+**A connector that exists only in Test.** If it needs no sign-in, such as a public weather API, approving for **Production** moves it there. The workflow keeps its version, nothing has to be created twice, and the audit trail records the move. The connector is then no longer in Test, also for other workflows that use it. Whoever may approve the workflow may make this move; the audit trail names them. A connector with a sign-in or a key stays in Test until someone with the permission `connector:promote` moves it.
 
 **When Approve is missing.** A step needs a limit before an approval can cover it. A limit says where the step may send or store something, which values may change, and how much it may send. When a limit is missing, the status reads **Change needed before approval** and offers **Set limits**.
 
@@ -9317,6 +9319,7 @@ LLM configuration
 | ---- | ---- | ------- | ----- | --------- | --------------- | ----------- |
 | `llm.allow_mock` | boolean | `false` | global | no | no | Allow explicitly configured test responses in production |
 | `llm.api_key` | string | `""` | tenant | yes | no | Primary LLM API key |
+| `llm.chunk_timeout_ms` | json | `{}` | tenant | no | no | Longest silence in milliseconds between two parts of a model answer, by AI connection ID. Without an entry, hosted providers get 180000 and local model servers 1800000. |
 | `llm.connection_policy` | json | `{}` | tenant | no | no | Allowed named AI connections and required workspace gateway. |
 | `llm.context_1m` | boolean | `false` | tenant | no | no | Enable 1M context window where supported |
 | `llm.cost_center` | string | `""` | tenant | no | no | Workspace cost center sent to a configured AI gateway. |

@@ -48,6 +48,7 @@ import {
 import { refuseUnboundEffect } from "./destination-readiness.ts";
 import { assertDeviceApproval } from "./device-binding.ts";
 import { resolveWorkflowEffectManifest } from "./effect-resolution.ts";
+import { promotePublicConnectorsForProduction } from "./public-connector-promotion.ts";
 import type { WorkflowReadFacts } from "./read-facts.ts";
 import {
   type ReportDeliveryBoundaries,
@@ -107,7 +108,7 @@ export function previewWorkflowAuthority(
       }),
     },
     db,
-    options,
+    { ...options, project_public_promotions: true },
   );
 }
 
@@ -334,6 +335,7 @@ export async function activateWorkflowDraftLocked(
 ): Promise<void> {
   const workflow = await lockWorkflowForVersionWrite(tx, principal.tenant_id, workflow_id);
   if (!workflow) fail("workflow_version_unavailable", "workflow version unavailable");
+  await promotePublicConnectorsForProduction(tx, principal, workflow_id, input);
   const preview = await previewWorkflowAuthority(
     {
       tenant_id: principal.tenant_id,
@@ -471,6 +473,7 @@ export async function grantWorkflowAuthorityLocked(
       "authority_window_invalid",
       `choose a non-expired authority window of at most ${AUTHORITY_WINDOW_MAX_DAYS} days`,
     );
+  await promotePublicConnectorsForProduction(tx, principal, workflow_id, input);
   const preview = await previewWorkflowAuthority(
     {
       tenant_id: principal.tenant_id,

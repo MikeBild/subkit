@@ -372,6 +372,13 @@
       "when": 1796476283733,
       "tag": "0052_chat_sdk_state",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796643507315,
+      "tag": "0053_chat_card_results",
+      "breakpoints": true
     }
   ]
 }

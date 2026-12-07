@@ -1,3 +1,4 @@
+import type { HistoryEntry } from "@ui/lib/input-history";
 import { IconButton } from "@ui/molecules/icon-button";
 import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import { X } from "lucide-react";
@@ -43,6 +44,8 @@ export function ChatComposerArea({
   model = null,
   usage = null,
   autoSend = false,
+  sent,
+  keepHistory = true,
 }: {
   turn: ChatTurn;
   activeId: string | null;
@@ -62,6 +65,8 @@ export function ChatComposerArea({
   model?: string | null;
   usage?: ConversationDetail["usage"] | null;
   autoSend?: boolean;
+  sent?: readonly HistoryEntry[];
+  keepHistory?: boolean;
 }) {
   const { t } = useI18n();
   const { sessionKey, cancel, submitTurn } = turn;
@@ -199,6 +204,8 @@ export function ChatComposerArea({
             }}
             restoreRef={restoreComposer}
             autoSend={autoSend}
+            sent={sent}
+            keepHistory={keepHistory}
             tools={
               <>
                 <BudgetPill budget={budget} />

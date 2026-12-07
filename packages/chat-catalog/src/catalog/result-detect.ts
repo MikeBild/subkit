@@ -1,11 +1,13 @@
 import Papa from "papaparse";
 import { isJsonObject, type JsonObject, type JsonValue } from "../protocol/json-pointer.ts";
+import { isRecordLike, type RecordView, recordView } from "./record.ts";
 import type { ResultFile, ResultPayload, ResultSheet } from "./result.ts";
 import type { ChartData } from "./values.ts";
 
 export const RESULT_FORMATS = [
   "table",
   "series",
+  "record",
   "json",
   "scalar",
   "csv",
@@ -33,6 +35,7 @@ export type ScalarKind = "number" | "currency" | "date" | "boolean" | "null" | "
 export type ResultShape =
   | { readonly format: "table"; readonly table: ResultTable }
   | { readonly format: "series"; readonly table: ResultTable; readonly chart: ChartData }
+  | { readonly format: "record"; readonly value: JsonObject; readonly view: RecordView }
   | { readonly format: "json"; readonly value: JsonValue }
   | {
       readonly format: "scalar";
@@ -231,6 +234,7 @@ function shapeOfValue(value: JsonValue, payload: ResultPayload): ResultShape {
     const chart = seriesOf(table, payload.name ?? "");
     return chart ? { format: "series", table, chart } : { format: "table", table };
   }
+  if (isRecordLike(value)) return { format: "record", value, view: recordView(value) };
   return { format: "json", value };
 }
 

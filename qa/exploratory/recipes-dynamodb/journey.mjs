@@ -241,6 +241,8 @@ async function recipe(slug,input,configured=false) {
 async function openRun(entry) {
   const page=reporter.page;
   await page.goto(base+'/cockpit/runs/'+entry.run.id);
+  await page.getByTestId('run-detail-steps-toggle').waitFor({timeout:12000});
+  const stepsToggle = page.getByTestId('run-detail-steps-toggle'); if (await stepsToggle.getAttribute('aria-expanded') === 'false') await stepsToggle.click();
   await page.getByTestId('run-detail-step-0').click({timeout:12000});
   const technical=page.getByTestId('run-step-technical');
   await technical.getByText('Technical details',{exact:true}).first().click();

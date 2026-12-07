@@ -165,8 +165,9 @@ export async function createIntakeItem(
   deps: IntakeDedupeDeps = {},
 ): Promise<IntakeItemView> {
   const db = exec;
+  const independent = p.independent_note === true && p.source_url === undefined;
   const similar_id =
-    p.actor.kind === "anonymous"
+    p.actor.kind === "anonymous" || independent
       ? null
       : await similarOpenIntakeItem(
           exec,

@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [authoring, workflow]
 audience: [authoring]
-version: 45
+version: 46
 ---
 
 # Authoring workflows in a conversation
@@ -265,6 +265,8 @@ Absence of a report-delivery boundary is missing evidence, NOT proof of malforme
 ## Model steps
 
 To classify, summarize, extract or draft text, use a `model` step: `prompt`, optional `system` and `input` (data, never instructions), required `output_schema`. Its answer is the step's `data`; it counts against the spend limit and `max_llm_tokens_per_run`. Never call a model provider with a raw request step; such calls are capped and accounted too.
+
+Give each workflow `output_schema` property a `title` and `x-title` `{"de","en"}` as Cockpit label.
 
 ## Focused authoring skills
 

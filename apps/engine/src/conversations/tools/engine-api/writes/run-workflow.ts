@@ -20,6 +20,7 @@ import {
   withLatestPreview,
   withWorkflowExecution,
 } from "../../../authoring-state/index.ts";
+import { openRunResultCard } from "../../../cards/run-result.ts";
 import { hydrateBoundWorkflow } from "../../../draft.ts";
 import { detectUserIntent } from "../../../intent-detector.ts";
 import { setConversationWorkflowTarget } from "../../../service/tool-state.ts";
@@ -444,6 +445,17 @@ export const runWorkflowTool: ConversationTool = {
       });
       if (outcome.kind === "rejected") throw refusalCause(outcome);
       const admitted = outcome.admitted;
+      await openRunResultCard(ctx.db, {
+        tenant_id: ctx.tenant_id,
+        conversation_id: ctx.conversation_id,
+        subject: {
+          execution_id: admitted.execution_id,
+          workflow_id: workflowId,
+          workflow_name: wf.name,
+          environment,
+          status: admitted.status,
+        },
+      });
       const holdWrites = admitted.hold_writes;
       if (outcome.kind === "replayed") {
         const replayRunning = [

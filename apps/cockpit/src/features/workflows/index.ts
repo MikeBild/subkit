@@ -48,6 +48,7 @@ export {
   dayIndex,
   needsReason,
   runStatsByWorkflow,
+  stepRole,
   type WorkflowListItem,
   type WorkflowRecord,
   type WorkflowRow,

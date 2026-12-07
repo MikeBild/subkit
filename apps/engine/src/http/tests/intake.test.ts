@@ -280,6 +280,42 @@ describe("intake HTTP flow", () => {
     expect((await request("/v1/intake/items?origin=llm", "GET")).status).toBe(400);
   });
 
+  test("bug #1019: records an independent note and keeps the flag off source clips", async () => {
+    const collected = await request("/v1/intake/items", "POST", {
+      client_request_id: "10000000-0000-4000-8000-000000000095",
+      category: "notes",
+      title: "Independent quick note",
+      captured_at: "2026-10-10T07:00:00.000Z",
+      body: "Written on purpose.",
+      independent_note: true,
+    });
+    expect(collected.status).toBe(201);
+    const note = (await collected.json()) as { original_snapshot: Record<string, unknown> };
+    expect(note.original_snapshot).toMatchObject({ origin: "note", independent: true });
+
+    const plain = await request("/v1/intake/items", "POST", {
+      client_request_id: "10000000-0000-4000-8000-000000000096",
+      category: "notes",
+      title: "Ordinary note",
+      captured_at: "2026-10-10T07:00:00.000Z",
+      body: "Default handling.",
+    });
+    expect(plain.status).toBe(201);
+    expect(
+      ((await plain.json()) as { original_snapshot: Record<string, unknown> }).original_snapshot,
+    ).not.toHaveProperty("independent");
+
+    const clip = await request("/v1/intake/items", "POST", {
+      client_request_id: "10000000-0000-4000-8000-000000000097",
+      title: "Clip claiming independence",
+      source_url: "https://example.test/independent-clip",
+      captured_at: "2026-10-10T07:00:00.000Z",
+      body: "A source clip.",
+      independent_note: true,
+    });
+    expect(clip.status).toBe(400);
+  });
+
   test("accepts an RFC 3339 captured_at with an offset and stores the UTC instant", async () => {
     const offsetNote = {
       client_request_id: "10000000-0000-4000-8000-000000000092",

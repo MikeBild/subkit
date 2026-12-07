@@ -101,6 +101,7 @@ export interface CreateIntakeItemParams {
   body: string;
   note?: string | undefined;
   attachment?: IntakeAttachmentFacts | undefined;
+  independent_note?: boolean | undefined;
   original_snapshot?:
     | {
         title?: string | undefined;

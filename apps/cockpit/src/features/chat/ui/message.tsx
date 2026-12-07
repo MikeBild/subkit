@@ -21,7 +21,6 @@ import {
 } from "@/components/cockpit/patterns";
 import { AutomationToolCard } from "@/features/grants";
 import { NoteResultCard, noteResultOf } from "@/features/notes";
-import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { nameIdentifiers, type ResolvedIdentifier } from "@/lib/identifiers";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
@@ -45,6 +44,7 @@ import {
 import { bubbleSide } from "../model/bubble-model";
 import type { ChatChoice, ChoiceAnswer } from "../model/choice";
 import { answerSources } from "../model/citations";
+import { type ExpiredRequest, expiredRequest } from "../model/expired-request";
 import type { ChatForm } from "../model/form";
 import {
   actionLabel,
@@ -57,6 +57,7 @@ import {
   type ChatInstruction,
   type ChatWorkflowRef,
   chatJudgeFindings,
+  chatPreviewOutput,
   chatSensitivePreview,
 } from "../model/preview-cards";
 import { type ChatReauth, chatReauth } from "../model/reauth";
@@ -73,6 +74,7 @@ import { ChatApprovalCard } from "./approval-card";
 import { useChatAuthor } from "./author";
 import { ChatCardBoundary, type ChatCardKind } from "./card-boundary";
 import { ChatChoiceCard } from "./choice-card";
+import { ChatExpiredRequestCard } from "./expired-request-card";
 import { ChatFormCard } from "./form-card";
 import { ChatJudgeFindingsCard } from "./judge-findings-card";
 import { ChatMcpApp } from "./mcp-app";
@@ -83,7 +85,7 @@ import { ToolPolicyNote } from "./policy";
 import { ChatReauthCard } from "./reauth-card";
 import { CHAT_INDENT, CHAT_INNER_GAP } from "./rhythm";
 import { RunApprovalCard } from "./run-approval-card";
-import { ChatRunResultCard } from "./run-result-card";
+import { ChatPreviewResultView, ChatRunResultCard } from "./run-result-card";
 import { ChatSensitivePreviewCard } from "./sensitive-preview-card";
 import { SourcesLine } from "./sources-line";
 import { Receipt, StepGroup, type StepLine } from "./step-group";
@@ -107,6 +109,8 @@ export function ChatMessage({
   onApproval,
   onDecision,
   onReauth,
+  askAgainCallId = null,
+  onAskAgain = () => {},
   onAutomationAdjust,
   onAutomationSingleRun,
   onInstruction,
@@ -142,6 +146,8 @@ export function ChatMessage({
   onApproval: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   onDecision: (toolCallId: string, approved: boolean) => void;
   onReauth: (action: ChatReauth) => void;
+  askAgainCallId?: string | null;
+  onAskAgain?: (request: ExpiredRequest) => void;
   onAutomationAdjust: (workflowId: string) => void;
   onAutomationSingleRun: (workflowId: string) => void;
   onInstruction: (instruction: ChatInstruction) => void;
@@ -154,7 +160,7 @@ export function ChatMessage({
   onOpenFile?: (fileId: string) => void;
   continued?: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const author = useChatAuthor();
   const from = messageAuthor(message.role);
   const side = bubbleSide(message.role);
@@ -208,11 +214,7 @@ export function ChatMessage({
       data-action-scope="message"
       data-testid={`chat-message-${messageIndex}`}
       data-side={side}
-      title={
-        from === "assistant"
-          ? [message.model, formatDateTime(locale, message.created_at)].filter(Boolean).join(" · ")
-          : undefined
-      }
+      title={from === "assistant" ? (message.model ?? undefined) : undefined}
     >
       <MessageContent className="gap-0" data-testid={`chat-message-${messageIndex}-content`}>
         {from === "system" ? (
@@ -402,6 +404,17 @@ export function ChatMessage({
           conversationId={conversationId}
           onAdjust={onAutomationAdjust}
           onPrepareSingleRun={onAutomationSingleRun}
+        />
+      );
+    const expired = askAgainCallId === tool.toolCallId ? expiredRequest(tool) : null;
+    if (expired)
+      return (
+        <ChatExpiredRequestCard
+          key={`${message.id}-ask-again-${partIndex}`}
+          request={expired}
+          busy={approvalBusy}
+          onAskAgain={onAskAgain}
+          testId={`chat-message-${messageIndex}-ask-again`}
         />
       );
     const reauth = chatReauth(tool, window.location.origin);
@@ -622,7 +635,8 @@ export function ChatMessage({
         : null;
     const liveRunId = meta.runKind === "live" ? liveRunExecutionId(tool.output) : null;
     const runApproval = runApprovalFor(tool.toolCallId);
-    if (!resultLink && !liveRunId && !runApproval) return null;
+    const preview = chatPreviewOutput(tool);
+    if (!resultLink && !liveRunId && !runApproval && !preview) return null;
     return (
       <div key={`${message.id}-result-${partIndex}`} className="grid gap-3">
         {resultLink ? (
@@ -641,6 +655,14 @@ export function ChatMessage({
           <ChatRunResultCard
             executionId={liveRunId}
             testId={`chat-message-${messageIndex}-tool-${partIndex}-result`}
+            onFix={() => onInstruction({ message: t("remedy.chatPrompt"), references: [] })}
+          />
+        ) : null}
+        {preview ? (
+          <ChatPreviewResultView
+            output={preview.output}
+            executionId={preview.executionId}
+            testId={`chat-message-${messageIndex}-tool-${partIndex}-preview-result`}
           />
         ) : null}
       </div>
