@@ -474,6 +474,9 @@ async function insertElicitation(
         tool_name: p.tool_name,
         summary: p.summary,
         conversation_id: p.conversation_id,
+        ...(p.tool_name === "ask_user_confirm"
+          ? { confirmation_kind: (p.input as { kind?: string })?.kind ?? "generic" }
+          : {}),
       },
     },
     exec,

@@ -44174,6 +44174,7 @@
                           "save_workflow_draft",
                           "external_write",
                           "generic",
+                          "authorization",
                           "partial_diff_approval",
                           "mcp_local_command",
                           "local_confirmation"

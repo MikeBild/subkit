@@ -262,7 +262,10 @@ describe("confirm gate parity — one gate behind every entry point", () => {
     const { value: result, logs } = await gateDecisionLogs(async () =>
       wrapped.execute!(KNOWLEDGE_ARGS, { toolCallId: "parity-invoke", messages: [], context: {} }),
     );
-    expect(result).toMatchObject({ ok: false, pause: { tool_name: "ask_user_confirm" } });
+    expect(result).toMatchObject({
+      ok: false,
+      pause: { tool_name: "ask_user_confirm", kind: "external_write" },
+    });
 
     const rows = (await approvalsFor("create_knowledge_source")).filter(
       (r) => r.surface === "chat",
@@ -342,7 +345,10 @@ describe("confirm gate parity — one gate behind every entry point", () => {
     const { value: result, logs } = await gateDecisionLogs(async () =>
       tool.execute!({}, { toolCallId: "parity-wf", messages: [], context: {} }),
     );
-    expect(result).toMatchObject({ ok: false, pause: { tool_name: "ask_user_confirm" } });
+    expect(result).toMatchObject({
+      ok: false,
+      pause: { tool_name: "ask_user_confirm", kind: "external_write" },
+    });
     expect(remoteWrites).toBe(writesBefore);
 
     const rows = await approvalsFor(`wf_${slug}`);
@@ -352,6 +358,10 @@ describe("confirm gate parity — one gate behind every entry point", () => {
     const requested = await approvalRequestedRows(row.id);
     expect(requested).toHaveLength(1);
     expect(requested[0]?.metadata).toMatchObject({ resolver_reason: "held_writes" });
+    expect((await confirmationRequiredRows(conversationId))[0]?.metadata).toMatchObject({
+      resolver_reason: "held_writes",
+      confirmation_kind: "external_write",
+    });
     expect(await confirmationRequiredRows(conversationId)).toHaveLength(1);
 
     expect(logs).toHaveLength(1);
