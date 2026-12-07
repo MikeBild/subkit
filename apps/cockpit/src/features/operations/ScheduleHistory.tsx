@@ -1,7 +1,7 @@
 import { Pill } from "@ui/atoms/pill";
 import { useI18n as useUiI18n } from "@ui/lib/ui-context";
 import { EmptyState } from "@ui/molecules/empty-state";
-import { Timeline } from "@ui/organisms/timeline";
+import { Timeline, TimelineSkeleton } from "@ui/organisms/timeline";
 import { CalendarClock, CalendarX2, Clock3, PauseCircle, Play } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/cockpit/patterns";
@@ -29,7 +29,13 @@ export function ScheduleHistory({
   const data = useScheduleOccurrences(subject);
   const items = data.items;
   if (data.pending)
-    return <div className="mt-6 h-24 animate-pulse rounded-xl bg-muted" aria-hidden />;
+    return (
+      <TimelineSkeleton
+        rows={3}
+        label={t("platform.inProgress")}
+        testId="schedule-history-loading"
+      />
+    );
   if (data.failed)
     return (
       <EmptyState

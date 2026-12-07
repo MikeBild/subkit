@@ -29,6 +29,7 @@ import {
 } from "../db/schema/index.ts";
 import { tasks } from "../db/schema/tasks.ts";
 import { getContext } from "../logging/context.ts";
+import { emitIntakeItemChange } from "../pubsub/index.ts";
 import { workflowIdsUsingConnector } from "./connector-refs.ts";
 import type { OperatingStatusAccess } from "./operating-status.ts";
 
@@ -44,6 +45,7 @@ export interface ListWorkflowsOptions extends CatalogFilterOptions {
   include_operating_status?: boolean;
   limit?: number;
   offset?: number;
+  cursor?: string;
   status?: "draft" | "active" | "archived";
   name_contains?: string;
   q?: string;
@@ -536,6 +538,7 @@ export async function renameCategory(input: RenameCategoryInput, exec: Executor)
         )
         .returning({ id: intakeItems.id });
       moved.intake = intake.length;
+      if (intake.length > 0) await emitIntakeItemChange(tx, input.tenant_id, null);
       const sourceStale = intake.length
         ? await tx
             .select({ id: intakeProposals.id })

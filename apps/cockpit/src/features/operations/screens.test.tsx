@@ -63,7 +63,7 @@ describe("KPI cards", () => {
         cards={[card({ id: "connectorHealth", dots: { enabled: 4, notOk: 1, needsReauth: 1 } })]}
       />,
     );
-    expect(html).toContain('aria-label="3 von 4 Connectors gesund"');
+    expect(html).toContain('aria-label="3 von 4 Konnektoren gesund"');
     expect(html.match(/bg-success|bg-destructive|bg-warning/g)?.length).toBe(4);
   });
 

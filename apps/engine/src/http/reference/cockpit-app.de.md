@@ -20,7 +20,7 @@ Dieses Kapitel ist für alle, die täglich im Cockpit arbeiten und es nicht jede
 ### Cockpit eines Arbeitsbereichs installieren
 
 1. Öffne das Cockpit im Browser und melde dich an.
-2. Öffne in der Seitenleiste das Menü des Arbeitsbereichs und wähle **Arbeitsbereich installieren**.
+2. Öffne oben in der Leiste den Wechsler für den Arbeitsbereich und wähle **Arbeitsbereich installieren**.
 
    ![Geöffnetes Menü der Arbeitsbereiche mit abgehaktem aktuellem Arbeitsbereich und hervorgehobenem Eintrag „Arbeitsbereich installieren“](images/cockpit-app-install.de.webp)
 

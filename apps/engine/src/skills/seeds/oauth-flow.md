@@ -1,7 +1,7 @@
 ---
 slug: oauth-flow
 scope: global
-title: OAuth2 Authorization Flow
+title: OAuth2 authorization flow
 description: How to wire an OAuth2 connector in chat. Loaded on demand when a connector template advertises `auth_type: oauth2` or when the user asks to authenticate a saved OAuth2 connector. Covers both template-provided OAuth (where client_id/secret come from the template) and custom OAuth (where the user provides client_id/secret in a masked form).
 gates_tools: [authenticate_oauth]
 activates_when: [{"kind":"intent_keyword","word":"oauth"},{"kind":"intent_keyword","word":"oauth2"},{"kind":"intent_keyword","word":"authenticate"},{"kind":"intent_keyword","word":"authorization code"},{"kind":"intent_keyword","word":"refresh token"},{"kind":"intent_keyword","word":"client credentials"},{"kind":"intent_keyword","word":"sso"},{"kind":"intent_keyword","word":"single sign-on"}]
@@ -13,7 +13,7 @@ audience: [runtime]
 version: 3
 ---
 
-# OAuth2 Authorization Flow
+# OAuth2 authorization flow
 
 **Machine-to-machine grants need NO browser.** When the connector's
 `config.oauth.grant_type` is `client_credentials_json` (e.g. Xray Cloud),

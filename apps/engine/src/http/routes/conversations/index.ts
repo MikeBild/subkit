@@ -4,6 +4,7 @@ import { hidesConversationFromReader } from "../../../conversations/public/lifec
 import { NotFoundError } from "../../errors.ts";
 import { requireAnyPermission } from "../../middleware/require-permission.ts";
 import type { AppEnv } from "../../openapi.ts";
+import { registerCardRoutes } from "./cards.ts";
 import { registerCollectionRoutes } from "./collection.ts";
 import { registerDirectToolRoutes } from "./direct-tools.ts";
 import { registerElicitationRoutes } from "./elicitations.ts";
@@ -34,6 +35,15 @@ export function registerConversationRoutes(app: OpenAPIHono<AppEnv>): void {
   app.use("/v1/conversations/:id/tool-calls/:tool_call_id/respond", async (c, next) => {
     return requireAnyPermission(["conversation:approve", "workflow:write"])(c, next);
   });
+  app.use("/v1/conversations/:id/cards/:card_id/act", async (c, next) => {
+    return requireAnyPermission(["conversation:approve", "workflow:write"])(c, next);
+  });
+  app.use("/v1/support/requests/:intake_item_id/replies", async (c, next) => {
+    return requireAnyPermission(["intake:write"])(c, next);
+  });
+  app.use("/v1/conversations/:id/cards", async (c, next) => {
+    return requireAnyPermission(["conversation:read", "workflow:read"])(c, next);
+  });
   app.use("/v1/conversations/:id/stream", async (c, next) => {
     return requireAnyPermission(["conversation:read", "workflow:read"])(c, next);
   });
@@ -57,6 +67,7 @@ export function registerConversationRoutes(app: OpenAPIHono<AppEnv>): void {
   registerDirectToolRoutes(app);
   registerMessagesRoutes(app);
   registerElicitationRoutes(app);
+  registerCardRoutes(app);
   registerLifecycleRoutes(app);
   registerConversationMcpAppRoutes(app);
   registerToolPoliciesRoutes(app);

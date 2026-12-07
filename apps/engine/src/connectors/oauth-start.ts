@@ -164,17 +164,29 @@ export async function beginConnectorOAuthDance(
   }
 
   const resolution = await resolveConnectorOAuthConfigDetailed(db, tenant_id, connector);
+  const secretMissing =
+    resolution.ok &&
+    resolution.config.grant_type !== "client_credentials_json" &&
+    resolution.config.use_pkce === false &&
+    !resolution.config.client_secret;
+  if (secretMissing || (!resolution.ok && resolution.missing === "template_oauth_credentials")) {
+    const templateRoute = connector.template_slug
+      ? `POST /v1/connector-templates/${connector.template_slug}/oauth-credentials`
+      : null;
+    throw new HttpError(
+      400,
+      secretMissing ? "oauth_client_secret_missing" : "bad_request",
+      secretMissing
+        ? "this connector signs in as a confidential OAuth client without PKCE, and no client_secret is stored"
+        : `template "${connector.template_slug}" requires tenant OAuth client credentials, and none are stored`,
+      {
+        hint: secretMissing
+          ? `store the client secret on the connector (config.oauth.client_secret)${templateRoute ? ` or for its template (${templateRoute})` : ""}, then retry oauth/start`
+          : `run \`subkit connector-templates set-oauth ${connector.template_slug}\` (${templateRoute}), then retry oauth/start`,
+      },
+    );
+  }
   if (!resolution.ok) {
-    if (resolution.missing === "template_oauth_credentials") {
-      throw new HttpError(
-        400,
-        "bad_request",
-        `template "${connector.template_slug}" requires tenant OAuth client credentials, and none are stored`,
-        {
-          hint: `run \`subkit connector-templates set-oauth ${connector.template_slug}\` (POST /v1/connector-templates/${connector.template_slug}/oauth-credentials), then retry oauth/start`,
-        },
-      );
-    }
     throw new BadRequestError(
       resolution.missing === "issuer_url"
         ? "connector is missing oauth2 config: no issuer_url on config.oauth or the bound template"

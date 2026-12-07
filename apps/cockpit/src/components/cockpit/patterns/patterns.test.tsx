@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Badge } from "@ui/atoms/badge";
+import { PAGE_GUTTER } from "@ui/lib/page-frame";
 import { uiDicts } from "@ui/lib/ui-context";
 import { SearchInput } from "@ui/molecules/search-input";
 import { revealScrollLeft, SegmentedControl } from "@ui/molecules/segmented-control";
@@ -23,7 +24,7 @@ import { Page, READING_COLUMN } from "./page";
 import { searchWithTab, tabFromSearch } from "./page-tabs";
 import { sheetWidthClass } from "./record-sheet";
 import { CollapsibleSection, SECTION_HEADING, Section, SectionHeading } from "./section";
-import { TileSkeleton } from "./skeleton";
+import { KpiTileSkeleton } from "./skeleton";
 import { StatusBadge, statusTone } from "./status-badge";
 import { StatusStrip } from "./status-strip";
 import { SummaryLine, SummaryParts } from "./summary-line";
@@ -32,21 +33,17 @@ import { render } from "./test-utils";
 const count = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].length;
 
 describe("P1 Page", () => {
-  test("lists and records share one width and start at the page gutter, left-aligned", () => {
-    for (const [kind, width] of [
-      ["list", "max-w-[1280px]"],
-      ["settings", "max-w-[1440px]"],
-      ["detail", "max-w-[1280px]"],
-    ] as const) {
+  test("every page kind uses the full width with one shared gutter", () => {
+    for (const kind of ["list", "settings", "detail"] as const) {
       const html = render(
         <Page kind={kind} scroll="page" testId="p" header={<div>head</div>}>
           body
         </Page>,
       );
       expect(html).toContain(`data-page-kind="${kind}"`);
-      expect(count(html, new RegExp(width.replace(/[[\]]/g, "\\$&"), "g"))).toBe(2);
+      expect(html).not.toMatch(/max-w-\[/);
       expect(count(html, /mx-auto/g)).toBe(0);
-      expect(html).toContain("px-4 sm:px-8");
+      expect(html).toContain(PAGE_GUTTER);
       expect(html).toContain('data-sk-slot="scroll-region"');
     }
     expect(READING_COLUMN).not.toContain("mx-auto");
@@ -59,8 +56,10 @@ describe("P1 Page", () => {
       </Page>,
     );
     expect(html).toContain("w-full");
-    expect(count(html, /px-4 sm:px-8/g)).toBe(1);
-    expect(html).toMatch(/class="shrink-0 px-4 sm:px-8"><div class="w-full"><div>head<\/div>/);
+    expect(html.split(PAGE_GUTTER).length - 1).toBe(1);
+    expect(html).toContain(
+      `class="shrink-0 ${PAGE_GUTTER}"><div class="w-full min-w-0"><div>head</div>`,
+    );
     expect(html).not.toContain("mx-auto");
   });
 
@@ -501,7 +500,7 @@ describe("SearchInput", () => {
 describe("KPI tile placeholder", () => {
   test("the loading tile keeps the box, rows and responsive heights of the real tile", () => {
     const real = render(<KpiTile label="Runs" value="12" detail="+2 against last week" />);
-    const placeholder = render(<TileSkeleton />);
+    const placeholder = render(<KpiTileSkeleton />);
     const classes = (html: string) =>
       [...html.matchAll(/<(?:div|p)[^>]*class="([^"]*)"/g)].map((match) => match[1]);
     const [realBox, ...realRows] = classes(real);

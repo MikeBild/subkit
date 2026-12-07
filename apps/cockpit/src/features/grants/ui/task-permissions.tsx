@@ -28,7 +28,7 @@ import {
   TaskGrantSignIn,
   taskGrantSessionExpired,
 } from "./grant-task-authority";
-import { TaskGrantBlocked, TaskGrantRows } from "./task-grant-rows";
+import { TaskGrantBlocked, TaskGrantRows, TaskGrantRowsSkeleton } from "./task-grant-rows";
 
 function useValidityParts(validity: GrantValidity): string[] {
   const { t, tn, dateTime } = useI18n();
@@ -104,7 +104,16 @@ export function TaskPermissions({
         testId="task-permissions-failed"
       />
     ) : (
-      <DataState state="loading" testId="task-permissions-loading" />
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="task-permissions-loading"
+        skeleton={
+          <TabBody summary={<SummaryLine text="" loading />}>
+            <TaskGrantRowsSkeleton />
+          </TabBody>
+        }
+      />
     );
   const rows = taskGrantRows(reviewed, connectorNames, t("common.unknown"));
   const live = validity.state === "live";

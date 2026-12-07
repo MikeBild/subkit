@@ -1,13 +1,14 @@
-import { FadeIn } from "@ui/atoms/skeleton";
+import { FadeIn, Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { ChatBubble } from "@ui/molecules/chat-bubble";
+import { CHAT_COLUMN } from "@ui/templates/chat-layout";
 import { Fragment, useEffect, useMemo } from "react";
 import type { ConversationDetail } from "@/api/client";
 import { chatMessageAnchor } from "@/app/links";
 import { useSession } from "@/app/session";
-import { CHAT_COLUMN } from "@/app/shell-header";
 import { MessageResponse } from "@/components/ai-elements/message";
 import {
+  Button,
   DataState,
   MessageScroller,
   MessageScrollerButton,
@@ -28,8 +29,9 @@ import { runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
 import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
-import { asksPerson, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
-import { asToolPart } from "../model/tool-parts";
+import { declinedTail, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
+import { isRunContinuation } from "../model/task-run";
+import { toolNameOf } from "../model/tool-parts";
 import { groupMessageParts } from "../model/transcript";
 import { ChatActivityLine } from "./activity-line";
 import { ChatMessage } from "./message";
@@ -37,6 +39,7 @@ import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { MessageTasks } from "./message-tasks";
 import { FollowSubmittedTurn } from "./parts";
 import { CHAT_INDENT, CHAT_TURN_GAP } from "./rhythm";
+import { SecretOnceCard } from "./secret-once-card";
 
 export function ChatTranscript({
   turn,
@@ -46,6 +49,7 @@ export function ChatTranscript({
   messages,
   conversationFailed,
   conversationMissing,
+  conversationLoading,
   onRetryLoad,
   startEmpty,
   showOptimistic,
@@ -63,6 +67,7 @@ export function ChatTranscript({
   messages: ConversationDetail["messages"];
   conversationFailed: boolean;
   conversationMissing: boolean;
+  conversationLoading: boolean;
   onRetryLoad: () => void;
   startEmpty: boolean;
   showOptimistic: boolean;
@@ -94,6 +99,7 @@ export function ChatTranscript({
     optimistic,
     liveCalls,
     streamedDiffs,
+    secrets,
     streamedText,
     submitTurn,
     submitForm,
@@ -155,13 +161,23 @@ export function ChatTranscript({
       id: message.id,
       role: message.role,
       text: message.parts.map(textFromPart).filter(Boolean).join("\n").trim() || null,
-      asksPerson: message.parts.some((part) => {
-        const tool = asToolPart(part, pendingApprovalId);
-        return tool !== null && asksPerson(tool);
-      }),
     })),
-    Boolean(pendingDecision || pendingChoice || pendingForm || pendingText),
   );
+  const shows = messages.map(
+    (message, index) =>
+      isRunContinuation(message) ||
+      (layout[index] ?? []).some(
+        (item) =>
+          item.kind !== "group" ||
+          item.group.kind !== "part" ||
+          Boolean(textFromPart(item.group.part)?.trim()),
+      ) ||
+      (tasksByMessage.get(message.id) ?? []).length > 0,
+  );
+  const declined =
+    busy || pendingToolCallIds.size > 0 || sendPending || showOptimistic
+      ? null
+      : declinedTail(grouped);
   const spoken = messages.map((message) => ({
     role: message.role,
     spoke:
@@ -199,6 +215,14 @@ export function ChatTranscript({
                 onRetry={conversationMissing ? undefined : onRetryLoad}
                 testId="chat-load-failed"
               />
+            ) : conversationLoading && !sendPending && !showOptimistic ? (
+              <DataState
+                state="loading"
+                line={t("platform.inProgress")}
+                skeleton={<ChatTranscriptSkeleton />}
+                className={cn("flex flex-col", CHAT_TURN_GAP)}
+                testId="chat-loading"
+              />
             ) : messages.length === 0 && !sendPending && !showOptimistic ? (
               <div className="flex flex-1 py-6" data-testid="chat-empty">
                 <p className="text-sm text-muted-foreground">
@@ -208,8 +232,11 @@ export function ChatTranscript({
             ) : (
               messages.map((message, index) => (
                 <Fragment key={message.id}>
-                  {hiddenFillers.has(message.id) ? null : (
-                    <MessageScrollerItem id={chatMessageAnchor(message.id)} className="group/turn">
+                  {!shows[index] ? null : (
+                    <MessageScrollerItem
+                      id={chatMessageAnchor(message.id)}
+                      className="group/turn relative"
+                    >
                       <ChatMessage
                         conversationId={activeId ?? undefined}
                         message={message}
@@ -225,6 +252,7 @@ export function ChatTranscript({
                         onChoice={submitChoice}
                         answersQuestion={answerMessageIds.has(message.id)}
                         approvalBusy={busy}
+                        busyCardId={turn.decidingId}
                         approvalError={decisionErrorFor(
                           pendingDecision?.id ??
                             pendingChoice?.id ??
@@ -339,6 +367,27 @@ export function ChatTranscript({
                 />
               </MessageScrollerItem>
             ) : null}
+            {declined ? (
+              <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-declined">
+                <p className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <span>
+                    {t(
+                      toolNameOf(declined).startsWith("save_")
+                        ? "chat.declined.save"
+                        : "chat.declined.step",
+                    )}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void submitTurn(t("chat.declined.prompt"))}
+                    data-testid="chat-declined-retry"
+                  >
+                    {t("chat.declined.retry")}
+                  </Button>
+                </p>
+              </MessageScrollerItem>
+            ) : null}
             {busy ? (
               <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-live-status">
                 <ChatActivityLine
@@ -348,6 +397,11 @@ export function ChatTranscript({
                 />
               </MessageScrollerItem>
             ) : null}
+            {secrets.map((secret) => (
+              <MessageScrollerItem key={secret.id} className={CHAT_INDENT}>
+                <SecretOnceCard secret={secret} />
+              </MessageScrollerItem>
+            ))}
             {streamedDiffs.length > 0 && (
               <MessageScrollerItem className={CHAT_INDENT}>
                 <div className="grid gap-3" data-testid="chat-streamed-diffs">
@@ -397,5 +451,29 @@ function AnswerBody({ text }: { text: string }) {
     <FadeIn>
       <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>{text}</MessageResponse>
     </FadeIn>
+  );
+}
+
+const SKELETON_TURNS = [
+  { answer: true, lines: ["w-40"] },
+  { answer: false, lines: ["w-96", "w-80", "w-56"] },
+  { answer: true, lines: ["w-56", "w-32"] },
+  { answer: false, lines: ["w-96", "w-72"] },
+] as const;
+
+export function ChatTranscriptSkeleton() {
+  return (
+    <div aria-hidden data-slot="chat-transcript-skeleton" className="contents">
+      {SKELETON_TURNS.map((turn, index) => (
+        <ChatBubble key={index} answer={turn.answer} className="flex flex-col overflow-hidden">
+          {turn.lines.map((width) => (
+            <Skeleton
+              key={width}
+              className={cn("my-0.5 h-4 shrink", width, turn.answer && "bg-accent-foreground/20")}
+            />
+          ))}
+        </ChatBubble>
+      ))}
+    </div>
   );
 }

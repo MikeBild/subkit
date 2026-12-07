@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel, type Tone } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { useUi } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
@@ -12,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@ui/molecules/dropdown-menu";
+import { EmptyState } from "@ui/molecules/empty-state";
 import { IconButton } from "@ui/molecules/icon-button";
 import { StatusStrip } from "@ui/molecules/status-strip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ui/molecules/tabs";
@@ -27,10 +29,10 @@ import {
   Minus,
   MoreHorizontal,
   Plus,
+  SearchX,
 } from "lucide-react";
 import {
   Children,
-  type ComponentProps,
   cloneElement,
   Fragment,
   isValidElement,
@@ -44,24 +46,15 @@ import {
 import type { PackageKind } from "@/api/packages";
 import { type ChatReferenceSeed, chatNewHref, routerTarget } from "@/app/links";
 import { useSession } from "@/app/session";
-import { useConfirmTarget } from "@/components/cockpit/patterns";
+import { Loadable, useConfirmTarget } from "@/components/cockpit/patterns";
 import type { ActionMenuItem } from "@/components/cockpit/patterns/action-menu";
 import { Button } from "@/components/cockpit/patterns/controls";
 import { DataState } from "@/components/cockpit/patterns/data-state";
-import { priorityClass } from "@/components/cockpit/patterns/data-table";
 import { FactList } from "@/components/cockpit/patterns/fact-list";
-import {
-  type Head,
-  headColumns,
-  ListSummary as ListSummaryLine,
-  ListToolbar,
-  tid,
-} from "@/components/cockpit/patterns/list-kit";
 import { measureClass } from "@/components/cockpit/patterns/measure";
 import { PageTitle } from "@/components/cockpit/patterns/page-title";
 import { RecordSheet } from "@/components/cockpit/patterns/record-sheet";
-import { SectionSubheading } from "@/components/cockpit/patterns/section";
-import { SideDetails, SideSection } from "@/components/cockpit/patterns/side-details";
+import { Section, SectionSubheading } from "@/components/cockpit/patterns/section";
 import type { CatalogKind, CatalogMetadataRecord } from "@/features/catalog";
 import {
   CatalogCategories,
@@ -71,25 +64,77 @@ import {
 } from "@/features/catalog";
 import { lineDiff, relTime } from "@/features/knowledge/model/knowledge";
 import { usePackageActions } from "@/features/settings";
-import { humanizeCategory } from "@/features/workflows/model";
 import { LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useSearchParamState } from "@/lib/use-search-param-state";
-import { type ColumnFit, columnFits, columnMask, type SortOrder } from "./list-model";
+import {
+  type ColumnFit,
+  type ColumnOption,
+  columnFits,
+  columnMask,
+  type SortOrder,
+} from "./list-model";
 import type { UseRow } from "./uses-model";
 
-export {
-  type ColumnChoice,
-  type GroupKey,
-  type Head,
-  headColumns,
-  type ListState,
-  NoMatch,
-  tid,
-  useColumnChoice,
-  useListState,
-} from "@/components/cockpit/patterns/list-kit";
 export { Panel };
+
+export const tid = (...parts: (string | number)[]) =>
+  parts
+    .join("-")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+
+export type Head = string | { label: string; sort?: string; id?: string; priority?: "low" };
+
+export function headColumns(head: Head[]): ColumnOption[] {
+  return head.map((h, i) =>
+    typeof h === "string"
+      ? { id: h || `column-${i}`, label: h }
+      : {
+          id: h.id ?? h.sort ?? h.label,
+          label: h.label,
+          ...(h.priority ? { priority: h.priority } : {}),
+        },
+  );
+}
+
+export function NoMatch({ onReset }: { onReset?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <EmptyState
+      icon={SearchX}
+      title={t("kn.noMatch")}
+      text={t("kn.noMatchHint")}
+      action={
+        onReset ? (
+          <Button data-testid="kn-nomatch-reset" size="sm" variant="outline" onClick={onReset}>
+            {t("kn.reset")}
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+interface LoadedList {
+  items: unknown[];
+  total: number;
+  truncated?: boolean;
+}
+
+export function ListPartialNotice({ loaded }: { loaded?: LoadedList | undefined }) {
+  const { t, locale } = useI18n();
+  if (!loaded?.truncated) return null;
+  const count = new Intl.NumberFormat(LOCALE_TAGS[locale]);
+  return (
+    <p className="mb-3 text-sm text-warning-ink" role="status" data-testid="kn-list-partial">
+      {t("kn.partial", {
+        n: count.format(loaded.items.length),
+        total: count.format(loaded.total),
+      })}
+    </p>
+  );
+}
 
 const anyText = (v: string): v is string => v !== "";
 
@@ -211,7 +256,7 @@ const FIT_CLASS: Record<ColumnFit, string> = {
   control: "w-12",
   name: "",
   fit: cn("w-36 truncate", WIDE_CELL),
-  low: cn("w-36 truncate", priorityClass("low")),
+  low: cn("w-36 truncate", "hidden @4xl:table-cell"),
 };
 
 function cellContent(cell: ReactNode): ReactNode {
@@ -349,6 +394,50 @@ export function GroupedTable<T>({
   );
 }
 
+const TABLE_ROW =
+  "border-b last:border-0 [&>td]:h-12 [&>td]:px-3 [&>td]:py-2 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4";
+const TABLE_SKELETON_ROWS = 4;
+
+export function GroupedTableSkeleton({
+  head,
+  name,
+  rows = TABLE_SKELETON_ROWS,
+}: {
+  head: Head[];
+  name: number;
+  rows?: number;
+}) {
+  const indexes = Array.from({ length: rows }, (_, index) => index);
+  return (
+    <GroupedTable
+      head={head}
+      groups={[["", indexes]]}
+      row={(index) => (
+        <tr key={index} aria-hidden className={TABLE_ROW}>
+          {head.map((column, cell) => {
+            const label = typeof column === "string" ? column : column.label;
+            return (
+              <td key={label || cell} className={label ? undefined : "w-10"}>
+                {cell === name ? (
+                  <div className={cn("flex min-w-0 items-center gap-3", measureClass("name"))}>
+                    <Skeleton className="size-7 shrink-0 rounded-md" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <Skeleton className={cn("h-4", index % 2 ? "w-2/3" : "w-4/5")} />
+                      <Skeleton className="h-3 w-1/2" />
+                    </div>
+                  </div>
+                ) : label ? (
+                  <Skeleton className={cn("h-4", index % 2 ? "w-1/2" : "w-3/4")} />
+                ) : null}
+              </td>
+            );
+          })}
+        </tr>
+      )}
+    />
+  );
+}
+
 export function Row({
   children,
   onOpen,
@@ -363,7 +452,7 @@ export function Row({
   return (
     <tr
       data-testid={testId}
-      className="cursor-pointer border-b last:border-0 hover:bg-muted/40 [&>td]:h-12 [&>td]:px-3 [&>td]:py-2 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4"
+      className={cn("cursor-pointer hover:bg-muted/40", TABLE_ROW)}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter") onOpen();
@@ -410,6 +499,16 @@ export interface DetailFact {
   value: ReactNode;
   mono?: boolean;
 }
+export const KNOWLEDGE_LIST_SKELETON = { lead: "icon" } as const;
+
+const DETAIL_BACK = "-ml-3 mb-3";
+const DETAIL_HEAD = "mb-6 flex min-h-10 flex-wrap items-center gap-3";
+const DETAIL_TITLE_BLOCK = "min-w-0 flex-1 basis-48";
+const DETAIL_ACTIONS = "flex items-center gap-2 max-[639px]:w-full max-[639px]:justify-end";
+const DETAIL_TABS = "mb-6";
+const DETAIL_SKELETON_TABS = ["w-16", "w-20", "w-14"] as const;
+const DETAIL_SKELETON_FACTS = 4;
+
 export function DetailShell({
   back,
   onBack,
@@ -443,19 +542,19 @@ export function DetailShell({
         data-testid="kn-back"
         variant="ghost"
         size="sm"
-        className="-ml-3 mb-3"
+        className={DETAIL_BACK}
         onClick={onBack}
       >
         <ArrowLeft className="size-4" aria-hidden />
         {back}
       </Button>
-      <div className="mb-6 flex min-h-10 flex-wrap items-center gap-3">
+      <div className={DETAIL_HEAD}>
         {icon}
-        <div className="min-w-0 flex-1 basis-48">
+        <div className={DETAIL_TITLE_BLOCK}>
           <PageTitle testId="kn-detail-title">{title}</PageTitle>
           {sub && <p className="mt-1 truncate text-sm text-muted-foreground">{sub}</p>}
         </div>
-        <div className="flex items-center gap-2 max-[639px]:w-full max-[639px]:justify-end">
+        <div className={DETAIL_ACTIONS}>
           {actions}
           {menu}
         </div>
@@ -468,7 +567,7 @@ export function DetailShell({
         {...(onTab ? { onValueChange: onTab } : {})}
         className="min-w-0"
       >
-        <TabsList className="mb-6">
+        <TabsList className={DETAIL_TABS}>
           {tabs.map((x) => (
             <TabsTrigger key={x.id} data-testid={tid("kn-tab", x.id)} value={x.id}>
               {x.label}
@@ -481,9 +580,59 @@ export function DetailShell({
           </TabsContent>
         ))}
       </Tabs>
-      <SideDetails>
-        <TechFacts facts={facts} />
-      </SideDetails>
+      <TechFacts facts={facts} />
+    </div>
+  );
+}
+
+export function DetailShellSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div aria-hidden data-slot="detail-shell-skeleton">
+      <div className={cn(DETAIL_BACK, "flex h-10 items-center px-3")}>
+        <Skeleton className="h-4 w-28" />
+      </div>
+      <div className={DETAIL_HEAD}>
+        <Skeleton className="size-9 rounded-md" />
+        <div className={DETAIL_TITLE_BLOCK}>
+          <Skeleton className="my-1 h-6 w-1/2" />
+          <Skeleton className="mt-2 h-4 w-2/3" />
+        </div>
+        <div className={DETAIL_ACTIONS}>
+          <Skeleton className="size-10 rounded-control" />
+        </div>
+      </div>
+      <StatusStrip tone="neutral">
+        <Skeleton className="h-4 w-1/3" />
+      </StatusStrip>
+      <div
+        className={cn(
+          DETAIL_TABS,
+          "inline-flex min-h-10 items-center gap-0.5 rounded-control bg-muted p-1",
+        )}
+      >
+        {DETAIL_SKELETON_TABS.map((width) => (
+          <span key={width} className="flex h-8 items-center px-3">
+            <Skeleton className={cn("h-4", width)} />
+          </span>
+        ))}
+      </div>
+      <div className="mb-10 flex flex-col gap-3">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="mt-3 h-32 w-full rounded-xl" />
+      </div>
+      <Section label={t("kn.technical")}>
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: DETAIL_SKELETON_FACTS }, (_, index) => (
+            <div key={index}>
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className={cn("mt-1.5 h-4", index % 2 ? "w-1/3" : "w-1/2")} />
+            </div>
+          ))}
+        </div>
+      </Section>
     </div>
   );
 }
@@ -491,7 +640,7 @@ export function DetailShell({
 export function TechFacts({ facts }: { facts: DetailFact[] }) {
   const { t } = useI18n();
   return (
-    <SideSection title={t("kn.technical")} testId="kn-facts">
+    <Section label={t("kn.technical")} testId="kn-facts">
       <FactList
         layout="stacked"
         items={facts.map((f) => ({
@@ -499,7 +648,7 @@ export function TechFacts({ facts }: { facts: DetailFact[] }) {
           value: f.mono ? <span className="break-all font-mono text-xs">{f.value}</span> : f.value,
         }))}
       />
-    </SideSection>
+    </Section>
   );
 }
 
@@ -572,14 +721,51 @@ export function UsageList({ uses, empty }: { uses: Use[]; empty?: string }) {
 
 export function ListSummary({
   kind,
-  ...props
-}: Omit<ComponentProps<typeof ListSummaryLine>, "aiCount"> & { kind?: CatalogKind }) {
+  parts,
+  testId,
+  loaded,
+  pending = false,
+}: {
+  kind?: CatalogKind;
+  parts: ReactNode[];
+  testId?: string;
+  loaded?: LoadedList | undefined;
+  pending?: boolean;
+}) {
+  const { t } = useI18n();
   const ai = useCatalogAiCount(kind ?? "file");
-  return <ListSummaryLine {...props} aiCount={kind ? ai : null} />;
-}
-
-export function Toolbar(props: Omit<ComponentProps<typeof ListToolbar>, "categoryLabel">) {
-  return <ListToolbar {...props} categoryLabel={humanizeCategory} />;
+  const aiCount = kind ? ai : null;
+  const all = [...parts, aiCount ? t("catalog.aiCount", { count: aiCount }) : null].filter(
+    (p) => p !== null && p !== false && p !== "",
+  );
+  if (pending)
+    return (
+      <p
+        className="mb-3 flex h-5 items-center"
+        data-testid={testId}
+        data-state="loading"
+        aria-busy="true"
+      >
+        <span className="sr-only">{t("platform.inProgress")}</span>
+        <Skeleton className="h-4 w-48" />
+      </p>
+    );
+  return (
+    <>
+      <p
+        className="mb-3 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground"
+        data-testid={testId}
+      >
+        {all.map((p, i) => (
+          <Fragment key={typeof p === "string" ? p : i}>
+            {i > 0 && <span aria-hidden>·</span>}
+            {p}
+          </Fragment>
+        ))}
+      </p>
+      <ListPartialNotice loaded={loaded} />
+    </>
+  );
 }
 
 export interface VersionItem {
@@ -756,9 +942,11 @@ export function VersionsTab({
 
 export function Loaded<T>({
   query,
+  skeleton,
   children,
 }: {
   query: { data: T | undefined; isError: boolean; error: unknown; refetch: () => unknown };
+  skeleton: ReactNode;
   children: (data: T) => ReactNode;
 }) {
   if (query.data !== undefined) return <>{children(query.data)}</>;
@@ -772,18 +960,10 @@ export function Loaded<T>({
         testId="kn"
       />
     );
-  return <ListSkeleton />;
-}
-
-export function ListSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="flex flex-col gap-3">
-      <div className="h-10 w-1/3 animate-pulse rounded-md bg-muted" />
-      <div className="h-10 animate-pulse rounded-md bg-muted" />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-12 animate-pulse rounded-md bg-muted/70" />
-      ))}
-    </div>
+    <Loadable loading skeleton={skeleton}>
+      {null}
+    </Loadable>
   );
 }
 
@@ -840,7 +1020,7 @@ export function usePageMenu({
 }: {
   pkg?: PackageKind;
   categories?: CatalogKind | "intake";
-  category?: string;
+  category?: string | undefined;
 }) {
   const { t } = useI18n();
   const { permissions } = useSession();

@@ -1,4 +1,5 @@
 import { createRoute, type OpenAPIHono, type RouteConfigToTypedResponse } from "@hono/zod-openapi";
+import type { Context } from "hono";
 import { ErrorSchema } from "../../../api/common-schemas.ts";
 import {
   describeTurnFailure,
@@ -89,12 +90,18 @@ const respondByToolCallRoute = createRoute({
   },
 });
 
+function markSucceededByCardAct(c: Context<AppEnv>, id: string, cardId: string): void {
+  c.header("Deprecation", "true");
+  c.header("Link", `</v1/conversations/${id}/cards/${cardId}/act>; rel="successor-version"`);
+}
+
 export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
   app.openapi(respondElicitationRoute, async (c) => {
     const principal = requireAuth(c);
     const db = c.get("db");
     const { id, elicitation_id } = c.req.valid("param");
     const body = c.req.valid("json");
+    markSucceededByCardAct(c, id, elicitation_id);
     await assertConversationWriter(db, {
       tenant_id: principal.tenant_id,
       conversation_id: id,
@@ -215,6 +222,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
     if (!elicit) {
       throw new NotFoundError("elicitation_for_tool_call");
     }
+    markSucceededByCardAct(c, id, elicit.id);
     await assertConversationWriter(db, {
       tenant_id: principal.tenant_id,
       conversation_id: id,

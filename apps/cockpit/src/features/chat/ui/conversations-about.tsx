@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import type { DataTableColumn } from "@ui/lib/table";
 import { useMemo } from "react";
 import { type ConversationsAboutTarget, listConversationsAbout } from "@/api/client";
 import { absolute, type ChatReferenceSeed, chatNewHref, conversationHref } from "@/app/links";
 import { useSession } from "@/app/session";
-import { Button, type CockpitColumn, CollapsibleSection } from "@/components/cockpit/patterns";
+import { Button, CollapsibleSection } from "@/components/cockpit/patterns";
 import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { formatRelativeTime } from "@/lib/i18n";
@@ -53,7 +54,7 @@ export function ConversationsAbout({ target }: { target: ConversationsAboutTarge
       })),
     [query.data, t, locale],
   );
-  const columns = useMemo<CockpitColumn<ConversationRow>[]>(() => {
+  const columns = useMemo<DataTableColumn<ConversationRow>[]>(() => {
     const column = tableColumns<ConversationRow>({ t, dateTime });
     return [
       column.text("title", (row) => row.title, t("catalog.conversations.title"), {

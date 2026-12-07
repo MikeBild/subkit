@@ -25,18 +25,8 @@ export interface ToolRoleContext {
   runApprovals?: ReadonlySet<string>;
 }
 
-const PERSON_TOOLS = new Set(["ask_user_confirm", "review_workflow_automation"]);
-
 export function isQuestionStep(tool: ToolPart): boolean {
   return isQuestionTool(toolNameOf(tool));
-}
-
-export function asksPerson(tool: ToolPart): boolean {
-  return (
-    isQuestionStep(tool) ||
-    PERSON_TOOLS.has(toolNameOf(tool)) ||
-    tool.state === "approval-requested"
-  );
 }
 
 function answered(tool: ToolPart): boolean {
@@ -99,6 +89,15 @@ interface FoldInput {
   groups: readonly TranscriptGroup[];
 }
 
+export function silentPart(group: TranscriptGroup): boolean {
+  if (group.kind !== "part") return false;
+  const part = group.part;
+  if (!part || typeof part !== "object") return false;
+  const record = part as { type?: unknown; text?: unknown };
+  if (record.type !== "text" || typeof record.text !== "string") return false;
+  return !record.text.trim() || isHandoffFiller(record.text);
+}
+
 export function foldTranscript(
   messages: readonly FoldInput[],
   roleOf: (tool: ToolPart) => ToolRole,
@@ -116,11 +115,12 @@ export function foldTranscript(
     pending = [];
   };
   messages.forEach((message, index) => {
-    if (message.role !== "assistant") {
+    if (message.role !== "assistant" && message.role !== "tool") {
       flushInto(owner);
       owner = -1;
     }
     for (const group of message.groups) {
+      if (silentPart(group)) continue;
       if (group.kind === "background") {
         pending.push(...group.tools);
         owner = index;
@@ -155,24 +155,33 @@ export function isHandoffFiller(text: string | null | undefined): boolean {
 }
 
 export function hiddenHandoffFillers(
-  messages: readonly {
-    id: string;
-    role: string;
-    text: string | null;
-    asksPerson: boolean;
-  }[],
-  questionOpen: boolean,
+  messages: readonly { id: string; role: string; text: string | null }[],
 ): Set<string> {
-  const hidden = new Set<string>();
-  let turnAsks = false;
-  for (const message of messages) {
-    if (message.role === "user") {
-      turnAsks = false;
-      continue;
+  return new Set(
+    messages
+      .filter((message) => message.role === "assistant" && isHandoffFiller(message.text))
+      .map((message) => message.id),
+  );
+}
+
+export function declinedTail(
+  messages: readonly { role: string; groups: readonly TranscriptGroup[] }[],
+): ToolPart | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (!message || message.role === "tool") continue;
+    if (message.role !== "assistant") return null;
+    for (let at = message.groups.length - 1; at >= 0; at -= 1) {
+      const group = message.groups[at];
+      if (!group || silentPart(group)) continue;
+      if (group.kind === "part") {
+        if (typeof (group.part as { text?: unknown } | null)?.text === "string") return null;
+        continue;
+      }
+      const tool = group.kind === "tool" ? group.tool : group.tools.at(-1);
+      if (!tool) continue;
+      return didNotRun(toolPartVerdict(tool)) && !isQuestionStep(tool) ? tool : null;
     }
-    if (message.asksPerson) turnAsks = true;
-    if (message.role === "assistant" && isHandoffFiller(message.text) && (turnAsks || questionOpen))
-      hidden.add(message.id);
   }
-  return hidden;
+  return null;
 }

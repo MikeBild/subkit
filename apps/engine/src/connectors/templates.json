@@ -6060,6 +6060,12 @@
           "token_endpoint": "https://github.com/login/oauth/access_token",
           "scopes": "repo,read:org"
         }
+      },
+      {
+        "auth_type": "none",
+        "label": "No sign-in (public repositories only, 60 requests per hour)",
+        "description": "Reads public repositories, issues and pull requests without a token. GitHub allows 60 unauthenticated requests per hour per IP address; writes need a token.",
+        "oauth": null
       }
     ],
     "url_pattern": "^https:\\/\\/api\\.github\\.com(\\/|$)",
@@ -6078,9 +6084,9 @@
     "inline_schema": null,
     "probe_endpoint": {
       "method": "GET",
-      "path": "/user",
+      "path": "/rate_limit",
       "expected_status": [200, 200],
-      "description": "Fetch the authenticated user"
+      "description": "Check that GitHub answers and accepts the token, if one is set"
     },
     "credential_hints": [
       {

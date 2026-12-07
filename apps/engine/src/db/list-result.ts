@@ -1,5 +1,6 @@
 import { type AnyColumn, asc, type SQL, sql } from "drizzle-orm";
 import { type CatalogGroupBy, UNCATEGORIZED } from "../api/catalog-metadata.ts";
+import type { KeyColumn } from "./collection-keyset.ts";
 
 export interface ListResult<T> {
   rows: T[];
@@ -23,4 +24,11 @@ export async function resolveWindowTotal(
   if (first) return Number(first.total);
   if (offset > 0) return countBeyondEnd();
   return 0;
+}
+
+export function catalogGroupKeyColumns(category: AnyColumn): KeyColumn[] {
+  return [
+    { expr: sql`(${category} = ${UNCATEGORIZED})`, direction: "asc", cast: "boolean" },
+    { expr: category, direction: "asc" },
+  ];
 }

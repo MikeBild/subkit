@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@/components/cockpit/patterns/test-utils";
 import type { WorkflowSpec } from "@/features/workflows/model/workflow-spec";
-import { SpecFacts } from "./workflow-spec-card";
+import { SpecFacts, WorkflowSpecCard } from "./workflow-spec-card";
 
 const spec: WorkflowSpec = {
   goal: "Mail the daily digest",
@@ -38,4 +39,22 @@ test("a missing spec explains that the purpose is not stated yet", () => {
 
 test("an unknown goal is shown as open", () => {
   expect(render(<SpecFacts spec={{ ...spec, goal: null }} />, "en")).toContain("Goal still open");
+});
+
+test("a pending spec shows the card with its facts and action as placeholders", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  try {
+    const html = render(
+      <QueryClientProvider client={client}>
+        <WorkflowSpecCard workflowId="w1" draftVersionId="v2" canWrite />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('data-testid="workflow-spec-loading"');
+    expect(html).toContain('data-slot="workflow-spec-skeleton"');
+    expect(html).toContain("rounded-lg border p-3.5");
+    expect(html).not.toContain('data-testid="workflow-spec-empty"');
+    expect(html).not.toContain('data-testid="workflow-spec-error"');
+  } finally {
+    client.clear();
+  }
 });

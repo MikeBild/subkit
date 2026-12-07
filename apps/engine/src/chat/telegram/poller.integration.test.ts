@@ -4,8 +4,14 @@ import { eq } from "drizzle-orm";
 import { createConversationTestCtx } from "../../conversations/tests/setup.ts";
 import { telegramBots } from "../../db/schema/index.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
-import { startTelegramPolling } from "./adapters/poller.ts";
+import { startTelegramPolling, type TelegramBotConnection } from "./adapters/poller.ts";
 import { disconnectTelegramBot, installTelegramBot } from "./persistence/pairing.ts";
+
+const idleGateway = { ingestUpdate: async () => new Response(null) };
+
+function connect(api: TelegramBotConnection["api"]) {
+  return async (): Promise<TelegramBotConnection> => ({ api, gateway: idleGateway });
+}
 
 async function waitForTelegramPoll(condition: () => boolean | Promise<boolean>) {
   return waitFor(condition, {
@@ -42,17 +48,17 @@ test("workers discover new installations, share one long poll and renew credenti
           { send: async () => null },
           {
             reconcileIntervalMs: 20,
-            apiForBot: async (bot) => {
+            connectBot: async (bot) => {
               resolved.push(bot.id);
               return {
-                async getUpdates(_offset, signal) {
-                  started.push(bot.id);
-                  await delay(60_000, undefined, { signal }).catch(() => {});
-                  stopped.push(bot.id);
-                  return [];
-                },
-                async send() {
-                  return { message_id: 1 };
+                gateway: idleGateway,
+                api: {
+                  async getUpdates(_offset, signal) {
+                    started.push(bot.id);
+                    await delay(60_000, undefined, { signal }).catch(() => {});
+                    stopped.push(bot.id);
+                    return [];
+                  },
                 },
               };
             },
@@ -113,16 +119,13 @@ test("continues from the persisted update offset after a polling worker restarts
       await delay(60_000, undefined, { signal }).catch(() => {});
       return [];
     },
-    async send() {
-      return { message_id: 1 };
-    },
   };
   const worker = await startTelegramPolling(
     db,
     { send: async () => null },
     {
       reconcileIntervalMs: 20,
-      apiForBot: async () => api,
+      connectBot: connect(api),
     },
   );
   try {
@@ -142,7 +145,7 @@ test("continues from the persisted update offset after a polling worker restarts
     { send: async () => null },
     {
       reconcileIntervalMs: 20,
-      apiForBot: async () => api,
+      connectBot: connect(api),
     },
   );
   try {
@@ -175,7 +178,7 @@ test("a standby worker refreshes the stored offset when it takes over a live lea
     { send: async () => null },
     {
       reconcileIntervalMs: 20,
-      apiForBot: async () => ({
+      connectBot: connect({
         async getUpdates(_offset, signal) {
           if (firstPoll) {
             firstPoll = false;
@@ -192,9 +195,6 @@ test("a standby worker refreshes the stored offset when it takes over a live lea
           }
           await delay(60_000, undefined, { signal }).catch(() => {});
           return [];
-        },
-        async send() {
-          return { message_id: 1 };
         },
       }),
     },
@@ -213,14 +213,11 @@ test("a standby worker refreshes the stored offset when it takes over a live lea
       { send: async () => null },
       {
         reconcileIntervalMs: 20,
-        apiForBot: async () => ({
+        connectBot: connect({
           async getUpdates(offset, signal) {
             standbyOffsets.push(offset ?? 0);
             await delay(60_000, undefined, { signal }).catch(() => {});
             return [];
-          },
-          async send() {
-            return { message_id: 1 };
           },
         }),
       },

@@ -1,6 +1,6 @@
 # Desktop journeys
 
-84 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
+87 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -52,7 +52,7 @@
 | [desktop-invitation-withdrawn-says-so](desktop-invitation-withdrawn-says-so.md) | A withdrawn invitation says so and asks for a new one | automated |
 | [desktop-language-persists](desktop-language-persists.md) | Keep the selected native application language after quitting and reopening | spec only |
 | [desktop-language-switch-localizes-menu-bar](desktop-language-switch-localizes-menu-bar.md) | Choosing German in Settings also switches the menu bar menu | automated |
-| [desktop-launch-at-login-from-menu-bar](desktop-launch-at-login-from-menu-bar.md) | Launch at login from the menu bar registers the app with macOS | automated |
+| [desktop-launch-at-login-from-menu-bar](desktop-launch-at-login-from-menu-bar.md) | Launch at login in Settings registers the app with macOS | automated |
 | [desktop-local-capabilities-off-by-default](desktop-local-capabilities-off-by-default.md) | Local capabilities are off until the user turns them on | automated |
 | [desktop-local-capabilities-switch-on-persists](desktop-local-capabilities-switch-on-persists.md) | Turning on local use of this Mac is stored and survives a relaunch | automated |
 | [desktop-local-workspace-runs-engine-and-database-without-server](desktop-local-workspace-runs-engine-and-database-without-server.md) | Only on this Mac runs a workspace with its own database and engine, without a server | automated |
@@ -88,3 +88,6 @@
 | [desktop-vault-ticket-single-use-not-in-command-or-log](desktop-vault-ticket-single-use-not-in-command-or-log.md) |  | automated |
 | [desktop-website-with-path-refused](desktop-website-with-path-refused.md) | A website entry with a path is refused with an explanation | automated |
 | [person-signs-in-to-desktop-app-by-confirming-in-browser](person-signs-in-to-desktop-app-by-confirming-in-browser.md) | The person signs SubKit Desktop in by confirming the request in the browser where they are signed in, and the app gets its own Cockpit session as a desktop device of that person. | automated |
+| [chat-first-11-tray-capture-to-inbox-to-chat](chat-first-11-tray-capture-to-inbox-to-chat.md) | Capture from the tray and continue in the chat | spec only |
+| [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | spec only |
+| [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | spec only |

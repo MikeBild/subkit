@@ -37,7 +37,7 @@ function ModelCallRow({ call }: { call: ReviewModelCall }) {
           { count },
         )}
       </p>
-      <p className="break-all text-sm text-muted-foreground">
+      <p className="break-words text-sm text-muted-foreground">
         {call.dataPaths.length > 0
           ? t("authority.review.model.data", { paths: call.dataPaths.join(", ") })
           : t("authority.review.model.noData")}

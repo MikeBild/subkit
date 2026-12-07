@@ -126,6 +126,8 @@ const SETTINGS: QueryKey[] = [
 
 const AUDIT: QueryKey = ["audit"];
 
+const INTAKE: QueryKey[] = [["intake"], ["attention"]];
+
 const STEP_PREFIX = "execution.step.";
 
 interface LiveRule {
@@ -145,6 +147,7 @@ export const LIVE_RULES: readonly LiveRule[] = [
   { prefix: "task.", keys: TASK },
   { prefix: "task_run.", keys: TASK_RUN },
   { prefix: "knowledge_source.", keys: KNOWLEDGE },
+  { prefix: "intake.", keys: INTAKE },
   { prefix: "file.", keys: FILES },
   { prefix: "identity.", keys: IDENTITY },
   { prefix: "rbac.", keys: RBAC },

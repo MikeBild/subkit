@@ -33,7 +33,8 @@ test("a reached budget offers both ways out", () => {
   expect(html).toContain('data-state="reached"');
   expect(html).toContain("Grenze erreicht");
   expect(html).toContain("52 $");
-  expect(html).toContain("von 50 $");
+  expect(html).toMatch(/52,00\s\$ von 50,00\s\$/);
+  expect(html).toContain('data-slot="meter"');
   expect(html).toContain("us-spend-continue");
   expect(html).toContain("Budget erhöhen");
   expect(html).not.toContain("us-spend-choices");

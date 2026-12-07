@@ -254,7 +254,7 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
   "settings.help.egress.mode":
     "Ob Workflows Adressen im eigenen Netz erreichen dürfen: „strict“ sperrt private und lokale Hosts, „permissive“ erlaubt sie. Nicht gesetzt: je nach Umgebung.",
   "settings.help.connectors.local_servers":
-    "Ob ein Connector seine eigene lokale Adresse erreichen darf, etwa localhost, 127.0.0.1, ::1 oder host.docker.internal: „allow“ erlaubt das in selbst betriebenen Workspaces, „deny“ sperrt es. Gehostete Workspaces bleiben immer gesperrt.",
+    "Ob ein Konnektor seine eigene lokale Adresse erreichen darf, etwa localhost, 127.0.0.1, ::1 oder host.docker.internal: „allow“ erlaubt das in selbst betriebenen Workspaces, „deny“ sperrt es. Gehostete Workspaces bleiben immer gesperrt.",
   "settings.help.connectors.mcp.stdio":
     "Ob die Engine MCP-Server als lokale Befehle starten darf: „auto“ erlaubt das nur im lokalen Arbeitsbereich von SubKit Desktop, „on“ auf diesem Host, „off“ sperrt es. Eine Engine im Container lehnt „on“ ab. Jeder Befehl startet erst, wenn eine Person ihn erlaubt.",
   "settings.help.llm.api_key":

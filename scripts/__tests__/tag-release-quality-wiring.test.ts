@@ -23,6 +23,7 @@ test("developer and release gates keep their distinct quality contracts", () => 
     "coverage",
     "docker",
     "smoke",
+    "desktop-notices",
   ]);
   expect(ids("release")).not.toContain("mutation");
   const evidence = plan("quality", ["release", "--check"], CTX);

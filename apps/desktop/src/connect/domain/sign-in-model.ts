@@ -58,6 +58,7 @@ export type Command =
   | { type: "ActOnNotice"; action: NoticeAction }
   | { type: "ToggleSettings" }
   | { type: "OpenLocalCapabilities" }
+  | { type: "OpenLiveView" }
   | { type: "OpenPermissions" }
   | { type: "ChangeSettings"; patch: SettingsPatch }
   | { type: "RunUpdateAction" }
@@ -137,6 +138,7 @@ export type Effect =
   | { kind: "updateSettings"; patch: SettingsPatch }
   | { kind: "updateAction" }
   | { kind: "reportProblem" }
+  | { kind: "openLiveView" }
   | { kind: "copyDiagnostics" }
   | { kind: "saveDiagnostics" }
   | { kind: "submitReport"; input: ReportInput }
@@ -325,6 +327,8 @@ export function decide(state: SignInState, command: Command, context: DecideCont
       return state.main?.view === "settings" || state.main?.view === "local"
         ? goBack(state)
         : goTo(state, "settings");
+    case "OpenLiveView":
+      return state.main?.liveActive ? only({ kind: "openLiveView" }) : NOTHING;
     case "OpenLocalCapabilities":
       return screen?.kind === "settings" ? goTo(state, "local") : NOTHING;
     case "OpenPermissions":

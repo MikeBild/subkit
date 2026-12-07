@@ -1,5 +1,5 @@
 import { type LocalConfirmation, localConfirmationOf } from "@shared/device/confirmation.ts";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
@@ -28,13 +28,12 @@ import { checkLocalDecision, recordLocalDecision } from "../local-confirmation.t
 import { runLoop } from "../loop/index.ts";
 import { applyElicitationOutcome } from "../persistence/apply-outcome.ts";
 import { transitionConversation } from "../persistence/conversation-status.ts";
-import { isProseQuestionElicitation } from "../prose-question-answer.ts";
 import {
   interpretConfirmDecision,
   normalizeConfirmOutput,
 } from "../tools/ask-user/interpret-confirm.ts";
 import { conversationTurnId, markConversationTurnFailed } from "../turns.ts";
-import type { TaskRunMarker } from "../types.ts";
+import type { TaskRunMarker, TurnEvent } from "../types.ts";
 import { getConversation } from "./get.ts";
 import {
   ConversationNotFoundError,
@@ -266,23 +265,6 @@ async function settleElicitation(
       )
       .limit(1);
     originatingToolCall = toolCall ?? null;
-  } else if (isAskUserToolName(resolved.tool_name) && !isProseQuestionElicitation(resolved)) {
-    const [toolCall] = await exec
-      .select({
-        id: conversationToolCalls.id,
-        tool: conversationToolCalls.tool,
-      })
-      .from(conversationToolCalls)
-      .where(
-        and(
-          eq(conversationToolCalls.tenant_id, p.tenant_id),
-          eq(conversationToolCalls.conversation_id, p.conversation_id),
-          eq(conversationToolCalls.tool, resolved.tool_name),
-        ),
-      )
-      .orderBy(desc(conversationToolCalls.created_at))
-      .limit(1);
-    originatingToolCall = toolCall ?? null;
   }
 
   if (originatingToolCall) {
@@ -335,6 +317,7 @@ async function settleElicitation(
     set: { updated_at: new Date() },
   });
 
+  const shownOnce: TurnEvent[] = [];
   const autoPersist = await applyElicitationOutcome({
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
@@ -342,6 +325,10 @@ async function settleElicitation(
     answer_actor: p.answer_actor,
     ...(principal !== undefined ? { principal } : {}),
     ...(p.surface ? { surface: p.surface } : {}),
+    emitEvent: (event) => {
+      if (p.onEvent) p.onEvent(event);
+      else shownOnce.push(event);
+    },
     output,
     elicitation: {
       id: resolved.id,
@@ -448,7 +435,10 @@ async function settleElicitation(
       exec,
     );
   }
-  return { conversation: updated.conversation, result };
+  return {
+    conversation: updated.conversation,
+    result: shownOnce.length > 0 ? { ...result, events: [...shownOnce, ...result.events] } : result,
+  };
 }
 
 export {

@@ -239,6 +239,7 @@ export function mapKnownErrorResponse(c: Context<AppEnv>, err: unknown): Respons
       details: {
         conversation_status: "awaiting_input",
         pending_elicitation: err.pending_elicitation,
+        ...(err.typed_answer ? { typed_answer: err.typed_answer } : {}),
       },
     });
   if (typeof err === "string" && Object.hasOwn(CONVERSATION_TURN_ABORT_MESSAGES, err))

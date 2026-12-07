@@ -101,6 +101,7 @@ export function ChatMessage({
   onChoice,
   answersQuestion = false,
   approvalBusy,
+  busyCardId = null,
   approvalError,
   onApproval,
   onDecision,
@@ -135,6 +136,7 @@ export function ChatMessage({
   onChoice: (id: string, answer: ChoiceAnswer) => void;
   answersQuestion?: boolean;
   approvalBusy: boolean;
+  busyCardId?: string | null;
   approvalError: boolean;
   onApproval: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   onDecision: (toolCallId: string, approved: boolean) => void;
@@ -345,7 +347,8 @@ export function ChatMessage({
           key={`${message.id}-approval-${partIndex}`}
           approval={withWorkflowName(approval, workflowNameFor)}
           conversationId={conversationId}
-          busy={approvalBusy}
+          busy={busyCardId === approval.id}
+          locked={approvalBusy && busyCardId !== approval.id}
           error={approvalError}
           onDecision={onApproval}
           testId={`chat-message-${messageIndex}-approval`}
@@ -357,7 +360,8 @@ export function ChatMessage({
         <ChatFormCard
           key={`${message.id}-form-${partIndex}`}
           form={form}
-          busy={approvalBusy}
+          busy={busyCardId === form.id}
+          locked={approvalBusy && busyCardId !== form.id}
           error={approvalError}
           onAnswer={onForm}
           testId={`chat-message-${messageIndex}-form`}
@@ -380,7 +384,8 @@ export function ChatMessage({
         <ChatChoiceCard
           key={`${message.id}-choice-${partIndex}`}
           choice={choice}
-          busy={approvalBusy}
+          busy={busyCardId === choice.id}
+          locked={approvalBusy && busyCardId !== choice.id}
           error={approvalError}
           onAnswer={onChoice}
           testId={`chat-message-${messageIndex}-choice`}
@@ -650,7 +655,15 @@ export function ChatMessage({
       return {
         key: tool.toolCallId,
         label: running && background ? backgroundLabel(t, meta.name, true) : meta.title,
-        state: problem ? "problem" : running ? "running" : quiet ? "ok" : "neutral",
+        state: problem
+          ? "problem"
+          : running
+            ? "running"
+            : didNotRun(meta.verdict)
+              ? "skipped"
+              : quiet
+                ? "ok"
+                : "neutral",
         outcome: quiet || !meta.headerOutcomeKey ? null : t(meta.headerOutcomeKey),
         testId: `chat-message-${messageIndex}-step-${tool.toolCallId}`,
         details: background ? null : toolDetails(tool, 0, meta),

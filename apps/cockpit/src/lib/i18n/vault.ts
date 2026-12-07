@@ -1,11 +1,8 @@
 export const vaultEn = {
   "settings.area.vault.title": "Vault",
-  "vault.intro": "API keys and logins for your workflows.",
   "vault.add": "Add entry",
   "vault.filter.label": "Whose entries",
   "vault.search": "Search entries",
-  "vault.overviewIntro":
-    "View your saved credentials and see which accounts, services and AI connections use them.",
   "vault.source": "Source",
   "vault.removeKey": "Remove key",
   "vault.removeKeyNote": "This AI connection will need a new key to call the provider.",
@@ -122,12 +119,9 @@ export const vaultEn = {
 
 export const vaultDe: Record<keyof typeof vaultEn, string> = {
   "settings.area.vault.title": "Tresor",
-  "vault.intro": "API-Schlüssel und Logins für deine Workflows.",
   "vault.add": "Eintrag hinzufügen",
   "vault.filter.label": "Wessen Einträge",
   "vault.search": "Einträge durchsuchen",
-  "vault.overviewIntro":
-    "Hier siehst du die gespeicherten Zugangsdaten für deine Workflows, Konten und KI-Verbindungen.",
   "vault.source": "Quelle",
   "vault.removeKey": "Schlüssel entfernen",
   "vault.removeKeyNote":
@@ -157,7 +151,7 @@ export const vaultDe: Record<keyof typeof vaultEn, string> = {
   "vault.scope.person": "Nur ich",
   "vault.kind.secret": "API-Key oder Token",
   "vault.kind.login": "Login",
-  "vault.kind.connector": "Connector-Zugang",
+  "vault.kind.connector": "Konnektor-Zugang",
   "vault.kind.template_client": "Template-Client",
   "vault.version": "Version {version}",
   "vault.lastUsed": "Zuletzt genutzt {when}",
@@ -220,14 +214,14 @@ export const vaultDe: Record<keyof typeof vaultEn, string> = {
   "vault.delete.consequence":
     "Workflows, die {handle} nutzen, schlagen fehl, bis du einen neuen Eintrag mit diesem Namen anlegst. Das lässt sich nicht rückgängig machen.",
   "vault.delete.connectorConsequence":
-    "Der Connector verliert seine Anmeldung. Seine Runs schlagen fehl, bis sich jemand am Connector neu anmeldet. Das lässt sich nicht rückgängig machen.",
+    "Der Konnektor verliert seine Anmeldung. Seine Runs schlagen fehl, bis sich jemand am Konnektor neu anmeldet. Das lässt sich nicht rückgängig machen.",
   "vault.delete.templateConsequence":
-    "Connectors aus der Vorlage {template} können sich nicht mehr anmelden, bis der Client in der Vorlage neu eingerichtet ist. Das lässt sich nicht rückgängig machen.",
+    "Konnektoren aus der Vorlage {template} können sich nicht mehr anmelden, bis der Client in der Vorlage neu eingerichtet ist. Das lässt sich nicht rückgängig machen.",
   "vault.deleted": "{name} gelöscht",
-  "vault.connector.open": "Connector {name} öffnen",
-  "vault.connector.note": "Dieser Zugang gehört zum Connector. Ändere ihn dort.",
+  "vault.connector.open": "Konnektor {name} öffnen",
+  "vault.connector.note": "Dieser Zugang gehört zum Konnektor. Ändere ihn dort.",
   "vault.template.note":
-    "Dieser Client gehört zur Connector-Vorlage {template} und wird dort geändert.",
+    "Dieser Client gehört zur Konnektor-Vorlage {template} und wird dort geändert.",
   "vault.activity.title": "Verlauf",
   "vault.activity.empty": "Noch nichts aufgezeichnet.",
   "vault.activity.loadFailed": "Der Verlauf konnte nicht geladen werden. Versuch es noch einmal.",
@@ -239,9 +233,9 @@ export const vaultDe: Record<keyof typeof vaultEn, string> = {
   "vault.error.unreadable":
     "Dieser Eintrag lässt sich mit dem aktuellen Schlüssel nicht öffnen. Ersetze den Wert oder lösche den Eintrag und lege ihn neu an.",
   "vault.error.unreadableConnector":
-    "Dieser Zugang lässt sich mit dem aktuellen Schlüssel nicht öffnen. Melde dich am Connector neu an.",
+    "Dieser Zugang lässt sich mit dem aktuellen Schlüssel nicht öffnen. Melde dich am Konnektor neu an.",
   "vault.error.unreadableTemplate":
-    "Dieser Client lässt sich mit dem aktuellen Schlüssel nicht öffnen. Richte ihn in der Connector-Vorlage neu ein.",
+    "Dieser Client lässt sich mit dem aktuellen Schlüssel nicht öffnen. Richte ihn in der Konnektor-Vorlage neu ein.",
   "vault.error.invalid":
     "Der Eintrag wurde nicht angenommen. Prüf Name und Werte und versuch es noch einmal.",
   "vault.error.generic": "Das hat nicht geklappt. Versuch es gleich noch einmal.",

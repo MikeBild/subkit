@@ -62,6 +62,7 @@ async function compatiblePalette(ctx: ToolContext, out: WrappedPalette): Promise
     );
   }
   ctx.availableToolNames = new Set(Object.keys(palette.tools));
+  delete ctx.stepToolNames;
   return palette.tools;
 }
 

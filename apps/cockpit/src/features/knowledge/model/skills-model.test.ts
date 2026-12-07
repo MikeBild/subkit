@@ -44,7 +44,7 @@ describe("skillVersionRows", () => {
 describe("what a skill covers and where it is used are two answers", () => {
   test("the scope never names the chat and the place never names a connector", () => {
     expect(translate("de", skillScopeKey("global"))).toBe("Alles");
-    expect(translate("de", skillScopeKey("connector"))).toBe("Einen Connector");
+    expect(translate("de", skillScopeKey("connector"))).toBe("Einen Konnektor");
     expect(translate("de", skillScopeKey("workflow"))).toBe("Einen Workflow");
   });
 });

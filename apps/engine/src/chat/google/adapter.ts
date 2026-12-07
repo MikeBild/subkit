@@ -1,41 +1,35 @@
-import { and, eq } from "drizzle-orm";
+import { cardToGoogleCard } from "@chat-adapter/gchat";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import type { Db } from "../../db/client.ts";
-import { withSystemScope } from "../../db/index.ts";
-import { chatWorkspaces, conversationElicitations } from "../../db/schema/index.ts";
+import type { CardView } from "../../conversations/public/elicitation.ts";
 import { logger } from "../../logging/index.ts";
-import type { ChatAdapter } from "../adapter.ts";
-import { mapToolNameToKind } from "../api.ts";
-import type {
-  ApprovalCard,
-  ChatAdapterCapabilities,
-  ChatDelivery,
-  ChatElicitation,
-  ChatEvent,
-  ChatInteractionAction,
-  VerifiedEvent,
-} from "../types.ts";
+import { renderCard } from "../adapters/chat-sdk/cards.ts";
+import { channelFeatures, supports } from "../adapters/chat-sdk/features.ts";
+import type { GatewayBinding } from "../adapters/chat-sdk/gateway.ts";
+import { formatChatText } from "../format/outbound-format.ts";
+import type { ChannelGateway, ChannelTarget, InboundContext, PostedMessage } from "../gateway.ts";
+import { SLACK_DECISION_COPY } from "../i18n/slack-decisions.ts";
+import { cardRef } from "../persistence/card-messages.ts";
+import type { ChatDelivery, ChatEvent, ChatInteractionAction } from "../types.ts";
 import { GoogleAuth, type GoogleAuthOptions } from "./auth.ts";
-import {
-  buildDialogCloseOk,
-  buildDialogNotFound,
-  buildElicitationDialog,
-  renderElicitationCard,
-  renderOpenDialogCard,
-} from "./cards.ts";
+
+interface VerifiedEvent {
+  platform: "google_chat";
+  raw: unknown;
+}
 
 interface GoogleChatAdapterOptions extends GoogleAuthOptions {
   baseUrl: string;
   jwksUrl?: string;
   issuer?: string;
   audience?: string;
+  endpointUrl?: string;
+  binding?: GatewayBinding;
+  cockpitLink?: (conversation_id: string) => string | undefined;
 }
 
-export class GoogleChatAdapter implements ChatAdapter {
+export class GoogleChatAdapter implements ChannelGateway {
   readonly platform = "google_chat" as const;
-  readonly capabilities: ChatAdapterCapabilities = {
-    interactive: ["confirm", "choice", "multi", "text", "form"],
-  };
+  readonly features = channelFeatures("google_chat");
   private readonly auth: GoogleAuth;
   private readonly opts: GoogleChatAdapterOptions;
   private readonly jwks: ReturnType<typeof createRemoteJWKSet> | null;
@@ -128,38 +122,17 @@ export class GoogleChatAdapter implements ChatAdapter {
       const listParams = (action.parameters as Array<Record<string, unknown>>) ?? [];
       const listParam = (key: string): string =>
         (listParams.find((p) => p.key === key)?.value as string) ?? "";
-      const actionId =
-        typeof commonParams.action_id === "string" && commonParams.action_id.length > 0
-          ? commonParams.action_id
-          : listParam("action_id");
+      const param = (key: string): string => {
+        const value = commonParams[key];
+        return typeof value === "string" && value.length > 0 ? value : listParam(key);
+      };
+      const actionId = param("actionId") || param("action_id");
       const valueParam =
         typeof commonParams.value === "string" && commonParams.value.length > 0
           ? commonParams.value
           : listParam("value");
 
-      const formInputs =
-        common.formInputs && typeof common.formInputs === "object"
-          ? (common.formInputs as Record<string, Record<string, unknown>>)
-          : {};
       const interaction: ChatInteractionAction = { action_id: actionId, value: valueParam };
-      if (/^elicit:[^:]+:multi:submit$/.test(actionId)) {
-        const si = formInputs.values?.stringInputs as { value?: unknown[] } | undefined;
-        interaction.form_values = {
-          values: Array.isArray(si?.value) ? si.value.map(String) : [],
-        };
-      } else if (actionId === "view_submission") {
-        const fv: Record<string, unknown> = {};
-        for (const [name, input] of Object.entries(formInputs)) {
-          const si = (input.stringInputs as { value?: unknown[] } | undefined)?.value;
-          const di = (input.dateInput as { msSinceEpoch?: unknown } | undefined)?.msSinceEpoch;
-          if (Array.isArray(si)) {
-            fv[name] = si.length > 1 ? si.map(String) : String(si[0] ?? "");
-          } else if (di != null) {
-            fv[name] = new Date(Number(di)).toISOString().slice(0, 10);
-          }
-        }
-        interaction.form_values = fv;
-      }
 
       return {
         platform: "google_chat",
@@ -259,195 +232,94 @@ export class GoogleChatAdapter implements ChatAdapter {
   }
 
   async send(delivery: ChatDelivery): Promise<{ platform_message_id: string }> {
+    const viewer =
+      delivery.kind === "ephemeral" && delivery.user_id?.startsWith("users/")
+        ? { privateMessageViewer: { name: delivery.user_id } }
+        : {};
     return this.postMessage(
       delivery.channel_id,
       delivery.thread_id,
-      { text: delivery.text ?? "" },
+      delivery.card
+        ? {
+            ...viewer,
+            text: formatChatText("google_chat", delivery.text ?? ""),
+            cardsV2: [
+              {
+                cardId: "subkit_notice",
+                card: cardToGoogleCard(delivery.card, this.opts.endpointUrl ?? "").card,
+              },
+            ],
+          }
+        : { ...viewer, text: formatChatText("google_chat", delivery.text ?? "") },
       "send",
     );
   }
 
   async update(delivery: ChatDelivery, platform_message_id: string): Promise<void> {
+    await this.patch(platform_message_id, "text", { text: delivery.text ?? "" });
+  }
+
+  private async patch(platform_message_id: string, mask: string, body: unknown): Promise<void> {
     const token = await this.auth.getAccessToken();
     const f = this.opts.fetchImpl ?? fetch;
     const res = await f(
       `${this.opts.baseUrl.replace(/\/$/, "")}/v1/${platform_message_id
         .split("/")
         .map(encodeURIComponent)
-        .join("/")}?updateMask=text`,
+        .join("/")}?updateMask=${mask}`,
       {
         method: "PATCH",
         headers: {
           authorization: `Bearer ${token}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ text: delivery.text ?? "" }),
+        body: JSON.stringify(body),
       },
     );
     if (!res.ok) throw new Error(`google_chat update failed: ${res.status}`);
   }
 
-  async sendApproval(card: ApprovalCard): Promise<{ platform_message_id: string }> {
-    const cardV2 = {
-      cardsV2: [
-        {
-          cardId: `subkit_approval_${card.approval_id}`,
-          card: {
-            header: { title: card.summary },
-            sections: [
-              ...(card.body ? [{ widgets: [{ textParagraph: { text: card.body } }] }] : []),
-              {
-                widgets: [
-                  {
-                    buttonList: {
-                      buttons: [
-                        {
-                          text: "Approve",
-                          onClick: {
-                            action: {
-                              function: "approve",
-                              parameters: [
-                                { key: "action_id", value: `approve:${card.approval_id}` },
-                                { key: "value", value: card.conversation_id },
-                              ],
-                            },
-                          },
-                        },
-                        {
-                          text: "Reject",
-                          onClick: {
-                            action: {
-                              function: "reject",
-                              parameters: [
-                                { key: "action_id", value: `reject:${card.approval_id}` },
-                                { key: "value", value: card.conversation_id },
-                              ],
-                            },
-                          },
-                        },
-                      ],
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      ],
-    };
-    return this.postMessage(
-      card.channel_id,
-      card.thread_id,
-      cardV2 as Record<string, unknown>,
-      "approval",
+  async ingest(request: Request, context: InboundContext): Promise<Response> {
+    const verified = await this.verify(request);
+    if (!verified) return Response.json({ error: "bad_signature" }, { status: 401 });
+    const event = await this.receive(verified);
+    const traffic = context.traffic_class;
+    await context.enqueue(
+      traffic && traffic !== "organic" ? { ...event, traffic_class: traffic } : event,
     );
+    return Response.json({ ok: true });
   }
 
-  async renderElicitation(
-    elicitation: ChatElicitation,
-    target: { tenant_id: string; workspace_id: string; channel_id: string; thread_id?: string },
-  ): Promise<{ platform_message_id: string }> {
-    const body =
-      elicitation.kind === "text" || elicitation.kind === "form"
-        ? renderOpenDialogCard(elicitation)
-        : renderElicitationCard(elicitation);
-    return this.postMessage(
+  private cardsV2(card: CardView) {
+    const binding = this.opts.binding;
+    const locale = binding?.locale ?? "en";
+    const { element, text } = renderCard(card, {
+      channel: "gchat",
+      locale,
+      decisions: SLACK_DECISION_COPY[locale],
+      ref: cardRef(card.id),
+      link: this.opts.cockpitLink?.(card.conversation_id),
+      modals: supports(this.features, "modals"),
+    });
+    const google = cardToGoogleCard(element, this.opts.endpointUrl ?? "");
+    return { text, cardsV2: [{ cardId: `subkit_${cardRef(card.id)}`, card: google.card }] };
+  }
+
+  async postCard(target: ChannelTarget, card: CardView): Promise<PostedMessage> {
+    const posted = await this.postMessage(
       target.channel_id,
       target.thread_id,
-      body as Record<string, unknown>,
-      "renderElicitation",
+      this.cardsV2(card),
+      "card",
     );
+    return { ...posted, thread_id: target.channel_id };
   }
 
-  async handleSyncInteraction(args: {
-    event: ChatEvent;
-    db: Db;
-  }): Promise<{ handled: boolean; response?: unknown; enqueue?: boolean }> {
-    const { event, db } = args;
-    if (event.kind !== "interaction" || !event.interaction) return { handled: false };
-    const action_id = event.interaction.action_id;
-
-    if (action_id === "view_submission") {
-      return { handled: true, enqueue: true, response: buildDialogCloseOk() };
-    }
-
-    const m = /^open_elicit:(.+)$/.exec(action_id);
-    if (!m) return { handled: false };
-    const elicitation_id = m[1] ?? "";
-
-    // tenant-filter:exempt — platform/workspace_id lookup pre-tenant
-    // (mirrors the Slack open_elicit path and the chat-event handler).
-    const [workspace] = await withSystemScope(db, "google chat space lookup by platform id", (tx) =>
-      tx
-        .select({ tenant_id: chatWorkspaces.tenant_id })
-        .from(chatWorkspaces)
-        .where(
-          and(
-            eq(chatWorkspaces.platform, "google_chat"),
-            eq(chatWorkspaces.workspace_id, event.workspace_id),
-          ),
-        )
-        .limit(1),
-    );
-    if (!workspace) {
-      logger.warn({
-        module: "chat",
-        action: "google.open_elicit.unknown_workspace",
-        msg: "open_elicit from a space with no chat_workspaces row",
-        platform_workspace_id: event.workspace_id,
-      });
-      return { handled: true, enqueue: false, response: buildDialogNotFound() };
-    }
-
-    const [row] = await db
-      .select()
-      .from(conversationElicitations)
-      .where(
-        and(
-          eq(conversationElicitations.tenant_id, workspace.tenant_id),
-          eq(conversationElicitations.id, elicitation_id),
-        ),
-      )
-      .limit(1);
-    if (!row) {
-      logger.warn({
-        module: "chat",
-        action: "google.open_elicit.not_found",
-        msg: "open_elicit references unknown elicitation (or wrong tenant)",
-        tenant_id: workspace.tenant_id,
-        elicitation_id,
-      });
-      return { handled: true, enqueue: false, response: buildDialogNotFound() };
-    }
-
-    const input = (row.input as Record<string, unknown> | null) ?? {};
-    const kind = mapToolNameToKind(row.tool_name);
-    if (kind === null) {
-      logger.warn({
-        module: "chat",
-        action: "google.open_elicit.unknown_tool",
-        msg: "open_elicit row references an unknown ask_user_* tool — skipping dialog",
-        elicitation_id,
-        tool_name: row.tool_name,
-      });
-      return { handled: true, enqueue: false, response: buildDialogNotFound() };
-    }
-    const elicitation: ChatElicitation = {
-      id: row.id,
-      conversation_id: row.conversation_id,
-      kind,
-      summary: row.summary,
-    };
-    if (typeof input.body === "string") elicitation.body = input.body;
-    if (Array.isArray(input.options))
-      elicitation.options = input.options as NonNullable<ChatElicitation["options"]>;
-    if (Array.isArray(input.fields)) {
-      elicitation.fields = (input.fields as Array<Record<string, unknown>>).map((f) => {
-        const { default: def, ...rest } = f;
-        if (def === undefined || Array.isArray(def)) return rest;
-        return { ...rest, default: String(def) };
-      }) as unknown as NonNullable<ChatElicitation["fields"]>;
-    }
-    return { handled: true, enqueue: false, response: buildElicitationDialog(elicitation) };
+  async refreshCard(
+    _thread_id: string,
+    platform_message_id: string,
+    card: CardView,
+  ): Promise<void> {
+    await this.patch(platform_message_id, "text,cardsV2", this.cardsV2(card));
   }
 }

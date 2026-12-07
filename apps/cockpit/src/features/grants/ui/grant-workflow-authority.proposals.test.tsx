@@ -384,7 +384,9 @@ isolated(
     try {
       await dialog.click("authority-grant-open");
       await dialog.shown("authority-proposals-untried");
-      expect(dialog.text("authority-proposals-untried")).toContain("start a trial run");
+      expect(dialog.text("authority-proposals-untried")).toContain(
+        "Next step: start a trial run. SubKit works out the limits from it, then you can approve.",
+      );
       expect(dialog.find("authority-repair-apply")).toBeNull();
       expect(dialog.calls.some((call) => call.path.endsWith("/prepare-authority"))).toBe(false);
       await dialog.click("authority-proposals-trial");

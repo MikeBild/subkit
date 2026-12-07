@@ -1,3 +1,4 @@
+import { Skeleton } from "@ui/atoms/skeleton";
 import { EyeOff } from "lucide-react";
 import { Button, CopyField } from "@/components/cockpit/patterns";
 import { auditActionLabel } from "@/features/audit/model";
@@ -50,6 +51,25 @@ export function VaultRevealed({
   );
 }
 
+const ACTIVITY_LIST = "grid gap-1.5";
+const ACTIVITY_ROW = "flex items-center gap-3 rounded-lg border px-3 py-2 text-sm";
+
+export function VaultActivitySkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <ol aria-hidden className={ACTIVITY_LIST} data-slot="vault-activity-skeleton">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className={ACTIVITY_ROW}>
+          <Skeleton className="size-2 shrink-0 rounded-full" />
+          <span className="flex h-5 min-w-0 flex-1 items-center">
+            <Skeleton className={index % 2 ? "h-4 w-1/3" : "h-4 w-1/2"} />
+          </span>
+          <Skeleton className="h-3 w-24 shrink-0" />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function VaultActivityList({ entries }: { entries: readonly VaultActivityEntry[] }) {
   const { t, locale } = useI18n();
   if (entries.length === 0)
@@ -59,17 +79,13 @@ export function VaultActivityList({ entries }: { entries: readonly VaultActivity
       </p>
     );
   return (
-    <ol className="grid gap-1.5" data-testid="vault-activity">
+    <ol className={ACTIVITY_LIST} data-testid="vault-activity">
       {entries.map((entry) => {
         const label = auditActionLabel(entry.action);
         const use = usageLine(entry);
         const tone = use ? usageTone(entry) : activityTone(entry.result);
         return (
-          <li
-            key={entry.id}
-            className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm"
-            data-action={entry.action}
-          >
+          <li key={entry.id} className={ACTIVITY_ROW} data-action={entry.action}>
             <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
             <span className="min-w-0 flex-1">
               {use ? (

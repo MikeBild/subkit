@@ -163,7 +163,8 @@ Runs one step. `timeout_ms` is capped at 60000.
 
 - `GET /v1/executions` — list (filters above), returns `{ items, total, next_cursor? }`.
 - `GET /v1/executions/{id}` — fetch one execution.
-- `GET /v1/executions/{id}/steps` — list steps for an execution.
+- `GET /v1/executions/{id}/steps` — list steps for an execution; each step carries `result`, the typed output (`mime`, inline `data`, `sheets` for XLS/XLSX, or a `file` reference for binary output).
+- `GET /v1/executions/{id}/outputs/{file_id}/download` — download a file a step stored as output; same access as reading the run, not served for sensitive runs.
 - `GET /v1/executions/{id}/cost` — LLM/run cost breakdown.
 - `POST /v1/executions/{id}/rerun` — rerun (re-targets the original workflow; respects the allowlist).
 - `POST /v1/executions/{id}/cancel` — cancel a running execution.
@@ -172,7 +173,7 @@ Runs one step. `timeout_ms` is capped at 60000.
 
 # Workflows
 
-- `GET /v1/workflows` — list. Query: `limit`, `offset`, `status` (`draft`|`active`|`archived`), `name_contains`. Returns `{ items, total, next_cursor? }`.
+- `GET /v1/workflows` — list. Query: `limit`, `offset` or `cursor`, `status` (`draft`|`active`|`archived`), `name_contains`, `q`, `category`, `state` (`needs`|`on`|`off`), `facets=true`. Returns `{ items, total, categories, next_cursor, facets? }`; `facets` counts per state and category. `GET /v1/tasks` and `GET /v1/intake/items` take the same `q`, `state`, `cursor` and `facets`; intake also filters by `source` host and counts per source.
 - `POST /v1/workflows` — create. Returns `201` with the workflow.
 - `GET /v1/workflows/{id}` — fetch.
 - `PUT /v1/workflows/{id}` — full update; rewrites the DAG and rolls a new version.

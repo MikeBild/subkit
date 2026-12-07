@@ -1,5 +1,8 @@
 import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
+import { KindIcon } from "@ui/atoms/kind-icon";
+import type { DataTableColumn } from "@ui/lib/table";
+import { RowName } from "@ui/organisms/data-table";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
@@ -7,12 +10,10 @@ import { useActorDirectory } from "@/app/actor-directory";
 import { type ApiAccessSection, apiAccessSectionFromUrl } from "@/app/links";
 import { useLiveQueryOptions } from "@/app/live-events";
 import { useSession } from "@/app/session";
-import { ListTable } from "@/components/cockpit/list-table";
 import {
   ActionMenu,
   type ActionMenuItem,
   Button,
-  type CockpitColumn,
   CollapsibleSection,
   ConfirmDialog,
   ContextHelp,
@@ -30,12 +31,12 @@ import {
   type PageTab,
   PageTabs,
   RecordSheet,
-  RowName,
   SegmentedControl,
   StatusBadge,
   SummaryLine,
   useConfirmTarget,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { ForbiddenState } from "@/components/failure-state";
 import {
@@ -126,7 +127,8 @@ export function ApiAccessPage() {
       {t("apiKeys.create")}
     </Button>
   ) : null;
-  const action = active === "keys" && (keys.data?.items.length ?? 0) > 0 ? createKey : null;
+  const action =
+    active === "keys" && (keys.isPending || (keys.data?.items.length ?? 0) > 0) ? createKey : null;
 
   const content: Record<ApiAccessSection, ReactNode> = {
     keys: (
@@ -248,18 +250,20 @@ function KeysSection({
   });
 
   const nowMs = Date.now();
-  const columns = useMemo<CockpitColumn<ApiKeyItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<ApiKeyItem>[]>(() => {
     const column = tableColumns<ApiKeyItem>({ t, dateTime });
     return [
       column.custom(
         "name",
-        (key) => key.name,
         t("apiAccess.column.name"),
         (key) => (
-          <span className="block truncate font-medium">
-            <RowName>{key.name || t("apiKeys.unnamed")}</RowName>
-            <span className="block text-xs font-normal text-muted-foreground">
-              {t("apiKeys.createdOn", { date: dateTime(key.created_at) })}
+          <span className="flex min-w-0 items-center gap-2.5">
+            <KindIcon kind="key" size="sm" />
+            <span className="block min-w-0 truncate font-medium">
+              <RowName>{key.name || t("apiKeys.unnamed")}</RowName>
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t("apiKeys.createdOn", { date: dateTime(key.created_at) })}
+              </span>
             </span>
           </span>
         ),
@@ -267,7 +271,6 @@ function KeysSection({
       ),
       column.custom(
         "scopes",
-        (key) => key.scopes.length,
         t("apiKeys.scopes"),
         (key, index) => {
           const words = scopeWords(key.scopes, t);
@@ -285,7 +288,6 @@ function KeysSection({
       ),
       column.custom(
         "state",
-        (key) => keyState(key, nowMs)?.kind ?? "active",
         t("apiAccess.column.state"),
         (key, index) => {
           if (key.revoked_at)
@@ -303,7 +305,6 @@ function KeysSection({
       ),
       column.custom(
         "last_used_at",
-        (key) => key.last_used_at,
         t("apiAccess.column.lastUsed"),
         (key, index) => (
           <span data-testid={`api-key-use-${index}`}>
@@ -375,10 +376,10 @@ function KeysSection({
           help={t("apiAccess.keysHelp")}
         />
       ) : null}
-      <ListTable
-        id="api-keys"
+      <RecordTable
+        collectionId="api-keys"
         columns={columns}
-        rows={filteredActive}
+        data={filteredActive}
         toolbar={
           <FilterBar
             search={{
@@ -403,17 +404,23 @@ function KeysSection({
           />
         }
         grouping={keyGrouping}
-        hasActiveFilters={Boolean(needle)}
+        filtered={Boolean(needle)}
         onReset={() => setSearch("")}
         pending={query.isPending}
-        failed={query.isError}
-        resource={t("apiAccess.section.keys")}
-        onRetry={() => void query.refetch()}
-        empty={total === 0 ? t("apiKeys.emptyTitle") : t("apiKeys.noneActive")}
+        emptyLine={total === 0 ? t("apiKeys.emptyTitle") : t("apiKeys.noneActive")}
         emptyAction={total === 0 ? emptyAction : undefined}
         rowActions={keyActions}
         onOpen={(key: ApiKeyItem) => setOpened(key)}
         rowLabel={(key) => t("apiKeys.openRow", { name: key.name || t("apiKeys.unnamed") })}
+        error={
+          query.isError
+            ? {
+                line: t("resource.loadFailed", { resource: t("apiAccess.section.keys") }),
+                onRetry: () => void query.refetch(),
+              }
+            : null
+        }
+        framed
       />
       {groups.revoked.length > 0 ? (
         <CollapsibleSection
@@ -421,20 +428,17 @@ function KeysSection({
           count={groups.revoked.length}
           testId="api-keys-revoked"
         >
-          <ListTable
-            id="api-keys-revoked-list"
+          <RecordTable
+            collectionId="api-keys-revoked-list"
             columns={columns}
-            rows={filteredRevoked}
+            data={filteredRevoked}
             grouping={keyGrouping}
-            hasActiveFilters={Boolean(needle)}
+            filtered={Boolean(needle)}
             onReset={() => setSearch("")}
-            pending={false}
-            failed={false}
-            resource={t("apiAccess.section.keys")}
-            onRetry={() => void query.refetch()}
-            empty={t("apiKeys.emptyTitle")}
+            emptyLine={t("apiKeys.emptyTitle")}
             onOpen={(key: ApiKeyItem) => setOpened(key)}
             rowLabel={(key) => t("apiKeys.openRow", { name: key.name || t("apiKeys.unnamed") })}
+            framed
           />
         </CollapsibleSection>
       ) : null}
@@ -675,12 +679,11 @@ function ClientsSection({ query }: { query: UseQueryResult<{ items: ConnectedCli
     onError: (failure) => reportFailure(t("connectedClients.revokeFailed"), failure),
   });
 
-  const columns = useMemo<CockpitColumn<ConnectedClientItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<ConnectedClientItem>[]>(() => {
     const column = tableColumns<ConnectedClientItem>({ t, dateTime });
     return [
       column.custom(
         "name",
-        (item) => item.client_name,
         t("apiAccess.column.name"),
         (item) => (
           <span className="block truncate font-medium">
@@ -691,7 +694,6 @@ function ClientsSection({ query }: { query: UseQueryResult<{ items: ConnectedCli
       ),
       column.custom(
         "connected_by",
-        (item) => connectedClientActiveSummary(item.connected_by, t).people.join(", "),
         t("apiAccess.column.connectedBy"),
         (item) => {
           const summary = connectedClientActiveSummary(item.connected_by, t);
@@ -747,10 +749,10 @@ function ClientsSection({ query }: { query: UseQueryResult<{ items: ConnectedCli
   const rowLabel = (item: ConnectedClientItem) =>
     t("connectedClients.openRow", { name: item.client_name || t("connectedClients.unnamed") });
   const clientTable = (id: string, rows: ConnectedClientItem[], empty: string) => (
-    <ListTable<ConnectedClientItem>
-      id={id}
+    <RecordTable
+      collectionId={id}
       columns={columns}
-      rows={rows.filter(matches)}
+      data={rows.filter(matches)}
       toolbar={
         id === "connected-clients" ? (
           <FilterBar
@@ -778,13 +780,10 @@ function ClientsSection({ query }: { query: UseQueryResult<{ items: ConnectedCli
         ) : undefined
       }
       grouping={clientGrouping}
-      hasActiveFilters={Boolean(needle)}
+      filtered={Boolean(needle)}
       onReset={() => setSearch("")}
       pending={query.isPending}
-      failed={query.isError}
-      resource={t("apiAccess.section.clients")}
-      onRetry={() => void query.refetch()}
-      empty={empty}
+      emptyLine={empty}
       rowActions={
         canRevoke
           ? (item, index) =>
@@ -804,6 +803,15 @@ function ClientsSection({ query }: { query: UseQueryResult<{ items: ConnectedCli
       }
       onOpen={setOpened}
       rowLabel={rowLabel}
+      error={
+        query.isError
+          ? {
+              line: t("resource.loadFailed", { resource: t("apiAccess.section.clients") }),
+              onRetry: () => void query.refetch(),
+            }
+          : null
+      }
+      framed
     />
   );
   const total = query.data?.items.length ?? 0;

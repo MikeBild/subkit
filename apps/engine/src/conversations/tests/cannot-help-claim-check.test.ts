@@ -95,4 +95,31 @@ describe("cannot_help — the capability claim is checked, not believed", () => 
     expect(result.ok).toBe(true);
     expect((result.data as { abstained?: boolean }).abstained).toBe(true);
   });
+
+  test("a tool in the turn palette but not in this step's tools may be reported missing (#1059)", async () => {
+    const before = await gapRowCount();
+    const toolCtx = Object.assign(makeCtx(new Set(["save_connector_draft", "cannot_help"])), {
+      stepToolNames: new Set(["cannot_help"]),
+    });
+    const result = await cannotHelpTool.execute(toolCtx, {
+      reason: "I cannot save the connector in this step.",
+      missing_capability: "tool.save_connector_draft",
+    });
+    expect(result.ok).toBe(true);
+    expect((result.data as { abstained?: boolean }).abstained).toBe(true);
+    expect(JSON.stringify(result.data)).not.toContain("IS available");
+    expect(await gapRowCount()).toBe(before);
+  });
+
+  test("a tool in this step's tools is still refused as a false claim (#1059)", async () => {
+    const toolCtx = Object.assign(makeCtx(new Set(["cannot_help"])), {
+      stepToolNames: new Set(["save_connector_draft", "cannot_help"]),
+    });
+    const result = await cannotHelpTool.execute(toolCtx, {
+      reason: "the save_connector_draft tool is not available",
+      missing_capability: "tool.save_connector_draft",
+    });
+    expect(result.ok).toBe(false);
+    expect((result.data as { error_code?: string }).error_code).toBe("capability_claim_false");
+  });
 });

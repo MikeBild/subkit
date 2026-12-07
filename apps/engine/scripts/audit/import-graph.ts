@@ -18,6 +18,12 @@ export function isTestFile(path: string): boolean {
   return TEST_FILE.test(path);
 }
 
+const STORY_FILE = /\.stories\.(?:ts|tsx|js|jsx)$/;
+
+export function isStoryFile(path: string): boolean {
+  return STORY_FILE.test(path);
+}
+
 export function parseTsconfigPaths(dir: string, text: string): AliasScope {
   const parsed = ts.parseConfigFileTextToJson("tsconfig.json", text);
   const paths = (parsed.config as { compilerOptions?: { paths?: unknown } } | undefined)

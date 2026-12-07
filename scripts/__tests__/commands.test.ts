@@ -10,6 +10,7 @@ import {
   PROFILES,
   parseArgs,
   plan,
+  STORYBOOK_OUT,
   type Step,
 } from "../lib/commands.ts";
 
@@ -171,6 +172,37 @@ describe("gate", () => {
     const fixed = new Set(gateFor("static").map((check) => check.id));
     const extra = gateFor("push").filter((check) => !fixed.has(check.id));
     expect(extra.map((check) => check.id)).toEqual(["build"]);
+  });
+
+  test("the ui check builds Storybook outside the repo and runs the story tests from static on", () => {
+    const profiles = PROFILES.filter((profile) => gateFor(profile).some((c) => c.id === "ui"));
+    expect(profiles).toEqual(["static", "full", "release"]);
+    expect(commands(steps("verify", ["ui"]))).toEqual([
+      `bunx storybook build --quiet -o ${STORYBOOK_OUT}`,
+      "bunx vitest run --config vitest.storybook.config.ts",
+    ]);
+    expect(STORYBOOK_OUT.startsWith(ROOT)).toBe(false);
+  });
+
+  test("the specs check is cheap enough to run in every profile", () => {
+    for (const profile of PROFILES)
+      expect(gateFor(profile).some((check) => check.id === "specs")).toBe(true);
+    expect(commands(steps("verify", ["specs"]))).toEqual([
+      "bun qa/runner/cli.ts features",
+      "bun qa/runner/cli.ts specs --check",
+    ]);
+  });
+
+  test("the release gate builds every desktop engine with its notices", () => {
+    const check = gateFor("release").find((c) => c.id === "desktop-notices");
+    expect(check?.profiles).toEqual(["release"]);
+    const argv = commands(check?.steps(LINUX) ?? []);
+    expect(argv.filter((line) => line.startsWith("bun scripts/engine-desktop-notices.ts"))).toEqual(
+      [
+        "bun scripts/engine-desktop-notices.ts --target darwin-arm64",
+        "bun scripts/engine-desktop-notices.ts --target windows-x64",
+      ],
+    );
   });
 
   test("verify runs the full gate by default", () => {

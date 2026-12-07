@@ -45,15 +45,10 @@ function violations(): Record<string, Rule[]> {
 }
 
 const ALLOWED: Record<string, readonly Rule[]> = {
-  "features/feedback/feedback-dialog.tsx": ["max-w"],
-  "features/decisions/ui/decision-card.tsx": ["heading", "max-w"],
   "features/workflows/ui/diff-card.tsx": ["pre"],
-  "features/decisions/ui/inbound-hook-review-card.tsx": ["heading"],
-  "features/workflows/ui/schedule-review-card.tsx": ["heading"],
-  "components/cockpit/table-columns.tsx": ["max-w"],
 };
 
-const CEILING = 6;
+const CEILING = 1;
 
 function listed(file: string, rule: Rule): boolean {
   return ALLOWED[file]?.includes(rule) ?? false;
@@ -84,7 +79,7 @@ describe("pages compose the pattern set", () => {
 
   test("the rules reach the files they are meant for", () => {
     const files = scopedFiles().map((file) => relative(SRC, file));
-    expect(files).toContain("pages/catalog.tsx");
+    expect(files).toContain("pages/workflows.tsx");
     expect(files).toContain("features/workflows/ui/workflow-page.tsx");
     expect(files.some((file) => file.includes("/patterns/"))).toBe(false);
   });

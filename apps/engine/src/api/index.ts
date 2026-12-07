@@ -57,6 +57,7 @@ export {
   UNCATEGORIZED,
   UNDESCRIBED_METADATA,
 } from "./catalog-metadata.ts";
+export { FacetsFlagSchema } from "./collection-facets.ts";
 export { ErrorSchema, IdParam, PaginationQuery, paginatedResponse } from "./common-schemas.ts";
 export { DiscoveryResultSchema } from "./connector-schemas.ts";
 export { DOMAIN_SLUG_RE } from "./domain-slug.ts";
@@ -170,6 +171,7 @@ export {
 } from "./operations/connectors-runtime.ts";
 export {
   conversationAttachmentOperations,
+  type LinkScope,
   storeConversationAttachment,
 } from "./operations/conversation-attachments.ts";
 export { conversationCollectionOperations } from "./operations/conversation-collection.ts";

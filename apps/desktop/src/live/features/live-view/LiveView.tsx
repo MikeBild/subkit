@@ -6,6 +6,7 @@ import { Skel } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { ActivityLine } from "@ui/molecules/activity-line";
 import { ErrorNotice } from "@ui/molecules/error-notice";
+import { IconButton } from "@ui/molecules/icon-button";
 import { StatusRail } from "@ui/molecules/status-rail";
 import { ToolApprovalCard } from "@ui/organisms/tool-approval-card";
 import {
@@ -108,16 +109,9 @@ export function LiveView({
           </Button>
           <kbd className="font-mono text-xs text-muted-foreground">{t("live.shortcut")}</kbd>
         </div>
-        <Button
-          data-testid="live-close"
-          size="icon"
-          variant="ghost"
-          className="size-8"
-          aria-label={t("live.close")}
-          onClick={actions.close}
-        >
-          <X className="size-4" aria-hidden />
-        </Button>
+        <IconButton label={t("live.close")} data-testid="live-close" onClick={actions.close}>
+          <X />
+        </IconButton>
       </header>
       <div className="live-layout flex flex-col gap-4 p-4">
         <div className="min-w-0">
@@ -128,10 +122,10 @@ export function LiveView({
             )}
           >
             <Screenshot live={live} t={t} />
-            <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full border bg-background px-2 py-1 text-xs">
+            <Pill tone="neutral" className="absolute right-2 bottom-2 bg-background">
               <EyeOff className="size-3" aria-hidden />
               {t("live.redacted")}
-            </span>
+            </Pill>
           </div>
           <h3 className="mt-4 mb-2 text-xs font-semibold text-muted-foreground">
             {t("live.timeline")}

@@ -25,7 +25,7 @@ Die drei Begriffe im Alltag:
 
 Öffne **Skills** und wähle **Skill anlegen**. Eine Vorlage öffnet denselben Editor. Beschreibe eine Entscheidung, die bei der nächsten Aufgabe wieder gelten soll, zum Beispiel „Fehlt im Wochenbericht die Ursache einer Abweichung, kennzeichne sie als offen.“ Speichere den Entwurf. In SubKit Desktop erreichst du den Editor auch über **Darstellung → Anleitung erstellen**.
 
-Im Chat kannst du „Aus diesem Beispiel eine Anleitung erstellen“ schreiben. Nenne den Anlass und das gewünschte Ergebnis. Öffne bei einer vorhandenen Anleitung im Detailmenü **Beispiel prüfen**. Bei einem Entwurf zeigt dir **Einschalten** zunächst den Vergleich mit dem Original. Du kannst einen Probelauf starten und die geprüfte Fassung anschließend aktivieren. Gib dazu erfundene Daten ein. Bitte bei Bedarf um einen Vergleich ohne Anleitung. Entscheide anschließend, ob du den Entwurf aktivieren möchtest. Dafür brauchst du `skill:activate`.
+Im Chat kannst du „Aus diesem Beispiel eine Anleitung erstellen“ schreiben. Nenne den Anlass und das gewünschte Ergebnis. Öffne bei einer vorhandenen Anleitung im Detailmenü **Beispiel prüfen**. Bei einem Entwurf zeigt dir **Einschalten** zunächst den Vergleich mit dem Original. Du kannst einen Probe-Run starten und die geprüfte Fassung anschließend aktivieren. Gib dazu erfundene Daten ein. Bitte bei Bedarf um einen Vergleich ohne Anleitung. Entscheide anschließend, ob du den Entwurf aktivieren möchtest. Dafür brauchst du `skill:activate`.
 
 Im Terminal führt `subkit skills author` durch Titel, Einsatzzweck und Regel. Mit `subkit skills preview <id> --example beispiel.txt --compare` erhältst du beide Beispielergebnisse. `subkit skills get <id> --review` zeigt Entwurf und Original. Mit `subkit skills publish <id> --version <version>` veröffentlichst du die geprüfte Fassung. Hat jemand das Original inzwischen geändert, prüfe die Änderungen erneut.
 
@@ -69,9 +69,9 @@ Wissen veraltet. Ein Prüfdatum erinnert dein Team daran, zu prüfen, ob eine Qu
 2. Öffne **Weitere Aktionen** und wähle **Prüfung planen**.
 3. Wähle unter **Prüfdatum** den Tag und speichere. Du liest „Prüfdatum für … gespeichert.“
 
-Ab diesem Tag steht die Quelle in der **Übersicht** unter **Braucht dich** mit dem Kennzeichen **Prüfung fällig**. Sind mehrere Quellen fällig, nennt ein Eintrag ihre Zahl, zum Beispiel „3 Wissensquellen sind zur Prüfung fällig“. Wähle den Eintrag, um die Quelle oder die Liste zu öffnen. An der Quelle zeigt **Nächste Prüfung** das Datum, nach Ablauf mit „jetzt fällig“.
+Ab diesem Tag steht die Quelle im **Eingang** mit dem Kennzeichen **Prüfung fällig**. Sind mehrere Quellen fällig, nennt ein Eintrag ihre Zahl, zum Beispiel „3 Wissensquellen sind zur Prüfung fällig“. Wähle den Eintrag, um die Quelle oder die Liste zu öffnen. An der Quelle zeigt **Nächste Prüfung** das Datum, nach Ablauf mit „jetzt fällig“.
 
-Um die Erinnerung zu entfernen, öffne den Dialog erneut und lass das Feld leer. Zum Setzen des Datums brauchst du `knowledge:write`. Den Eintrag unter **Braucht dich** sieht jede Person mit `knowledge:read`.
+Um die Erinnerung zu entfernen, öffne den Dialog erneut und lass das Feld leer. Zum Setzen des Datums brauchst du `knowledge:write`. Den Eintrag im **Eingang** sieht jede Person mit `knowledge:read`.
 
 ### Skill-Vorschläge entscheiden
 

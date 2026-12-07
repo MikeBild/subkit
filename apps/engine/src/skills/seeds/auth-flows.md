@@ -1,7 +1,7 @@
 ---
 slug: auth-flows
 scope: global
-title: Auth Flows
+title: Auth flows
 description: Built-in auth modes plus the multi-step "login then call" pattern for upstreams without a first-class flow.
 activates_when: []
 side_effects: read
@@ -12,7 +12,7 @@ audience: [driver:http]
 version: 3
 ---
 
-# Auth Flows
+# Auth flows
 
 subkit supports a fixed catalog of first-class auth modes on the
 connector itself plus the **multi-step pattern** for everything else

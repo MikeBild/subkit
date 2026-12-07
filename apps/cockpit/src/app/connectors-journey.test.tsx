@@ -165,3 +165,37 @@ isolated("Connectors (de) › a template connector tests healthy", async () => {
 isolated("Connectors (en) › a template connector tests healthy", async () => {
   await connectFromTemplate("en");
 });
+
+async function templatesPending(locale: Locale) {
+  const app = await mount("/connectors", {
+    locale,
+    permissions: ALL_PERMISSIONS,
+    routes: {
+      ...catalog(),
+      "/v1/connector-templates": () => new Promise<never>(() => {}),
+    },
+  });
+  app.at("/connectors");
+  const onboarding = app.find("connector-onboarding-loading");
+  expect(onboarding?.getAttribute("aria-busy")).toBe("true");
+  expect(onboarding?.querySelector("[data-slot=template-grid]")).not.toBeNull();
+  expect(onboarding?.querySelectorAll("[data-slot=template-card-skeleton]").length).toBe(8);
+  await app.click("connectors-create");
+  await app.click("create-connector-template");
+  expect(app.find("create-template-search")).not.toBeNull();
+  const options = app.find("create-template-loading");
+  expect(options?.getAttribute("aria-busy")).toBe("true");
+  const grid = options?.querySelector("[data-slot=template-options-skeleton]");
+  expect(grid?.className).toBe("grid grid-cols-2 gap-2 sm:grid-cols-3");
+  expect(grid?.querySelectorAll(".rounded-lg.border.p-3").length).toBe(12);
+  expect(app.text()).not.toContain(app.t("create.template.noMatches"));
+  expect(app.missingKeys()).toEqual([]);
+}
+
+isolated("Connectors (de) › pending templates show the template grids, not an empty line", () =>
+  templatesPending("de"),
+);
+
+isolated("Connectors (en) › pending templates show the template grids, not an empty line", () =>
+  templatesPending("en"),
+);

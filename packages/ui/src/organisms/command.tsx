@@ -1,3 +1,4 @@
+import { useReturnFocus } from "@ui/hooks/use-return-focus";
 import { cn } from "@ui/lib/utils";
 import { InputGroup, InputGroupAddon } from "@ui/molecules/input-group";
 import {
@@ -37,6 +38,7 @@ function CommandDialog({
   className?: string;
   showCloseButton?: boolean;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog {...props}>
       <DialogHeader className="sr-only">
@@ -44,6 +46,7 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
+        {...returnFocus}
         className={cn("top-1/3 translate-y-0 overflow-hidden rounded-2xl! p-0", className)}
         showCloseButton={showCloseButton}
       >

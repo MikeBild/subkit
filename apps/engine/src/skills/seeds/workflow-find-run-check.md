@@ -1,9 +1,9 @@
 ---
 slug: workflow-find-run-check
 scope: global
-title: Workflow finden, ausführen, Lauf prüfen
+title: Workflow finden, ausführen, Run prüfen
 description: The path from a request to a checked result with workflows that already exist — `find_workflow` to pick one, `run_workflow` (or its `wf_<slug>` tool) to start it, `get_execution` and `inspect_execution_step` to confirm what actually happened.
-activates_when: [{"kind":"intent_keyword","word":"run the workflow"},{"kind":"intent_keyword","word":"run workflow"},{"kind":"intent_keyword","word":"start the workflow"},{"kind":"intent_keyword","word":"starte den workflow"},{"kind":"intent_keyword","word":"führe den workflow"},{"kind":"intent_keyword","word":"check the run"},{"kind":"intent_keyword","word":"lauf prüfen"},{"kind":"intent_keyword","word":"find_workflow"},{"kind":"intent_keyword","word":"run_workflow"},{"kind":"intent_keyword","word":"get_execution"}]
+activates_when: [{"kind":"intent_keyword","word":"run the workflow"},{"kind":"intent_keyword","word":"run workflow"},{"kind":"intent_keyword","word":"start the workflow"},{"kind":"intent_keyword","word":"starte den workflow"},{"kind":"intent_keyword","word":"führe den workflow"},{"kind":"intent_keyword","word":"check the run"},{"kind":"intent_keyword","word":"lauf prüfen"},{"kind":"intent_keyword","word":"run prüfen"},{"kind":"intent_keyword","word":"find_workflow"},{"kind":"intent_keyword","word":"run_workflow"},{"kind":"intent_keyword","word":"get_execution"}]
 side_effects: read
 idempotency: none
 maturity: stable
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 1
 ---
 
-# Workflow finden, ausführen, Lauf prüfen
+# Workflow finden, ausführen, Run prüfen
 
 Most requests are already covered by a workflow someone built and approved.
 Running it is faster, governed and audited; rebuilding it is none of these.

@@ -4,6 +4,10 @@
 
 Turn 2 specified desktop journeys into automated journeys that the nightly runner executes. Each journey already has its acceptance criteria in `qa/journeys/desktop/<journey>.md`.
 
+## User stories
+
+- As a SubKit maintainer I want the desktop journeys below to run every night, so that a regression on that surface opens a found-by-qa issue with evidence.
+
 ## Journeys
 
 ### 1. `desktop-correct-malformed-invitation-input`
@@ -39,3 +43,15 @@ Turn 2 specified desktop journeys into automated journeys that the nightly runne
 - AC-1: `desktop-correct-malformed-invitation-input` runs in a suite listed in `qa/journeys/catalog.json`, reads its effect back through an independent channel and reports `passed` on the current `main`, or `failed` with the observed behaviour when SubKit violates a criterion above.
 - AC-2: `desktop-language-persists` runs in a suite listed in `qa/journeys/catalog.json`, reads its effect back through an independent channel and reports `passed` on the current `main`, or `failed` with the observed behaviour when SubKit violates a criterion above.
 - AC-3: `bun qa/runner/cli.ts run --target main --only <id>` runs each journey locally and writes its verdict.
+
+## Edge cases
+
+- When the environment cannot run a suite, the suite exits 77 and the runner reports the journey as `blocked`, not as `failed`.
+
+## Out of scope
+
+- Product fixes for the defects a journey finds; they follow as separate issues labelled `found-by-qa`.
+
+## Open questions
+
+- None.

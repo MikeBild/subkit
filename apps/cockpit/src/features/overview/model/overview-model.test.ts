@@ -464,7 +464,7 @@ describe("the sentence", () => {
     });
     expect(attentionRow(item({ reason: "degraded" }), en).reason).toBe("Limited");
     expect(de("operations.cause.degraded", { name: "A" })).toBe(
-      "Connector A antwortet wiederholt mit Fehlern",
+      "Konnektor A antwortet wiederholt mit Fehlern",
     );
   });
 

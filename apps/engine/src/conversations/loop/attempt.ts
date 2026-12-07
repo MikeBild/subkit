@@ -50,6 +50,7 @@ import { type ConversationTool, listTools } from "../tools/index.ts";
 import { taskRunAllowsWebSearch, taskRunMarkerOf } from "../tools/sdk-wrap/task-run-guard.ts";
 import { LlmTimeoutError, timeoutPhaseOf } from "../turn-failure.ts";
 import { assertConversationTurn } from "../turns.ts";
+import { authoringFocusRepair, authoringFocusSkill } from "./authoring-focus-repair.ts";
 import { MAX_REPAIRS_PER_TURN, resolveLanguageModel } from "./model-resolver.ts";
 import { finishAttemptStep } from "./step-finish.ts";
 import { prepareAttemptStep } from "./step-prepare.ts";
@@ -330,6 +331,21 @@ async function streamAttempt(
     ...attemptProviderOptions(env, provider, cacheSupported, turnStageReadOnly),
     experimental_repairToolCall: ({ toolCall, tools: callTools, error, messages, system }) => {
       if (textOnly || target.funded_trial) return Promise.resolve(null);
+      const focusRepair = attempt.authoringFocusSkill
+        ? null
+        : authoringFocusRepair(toolCall, callTools);
+      if (focusRepair) {
+        attempt.authoringFocusSkill = authoringFocusSkill(focusRepair);
+        logger.info({
+          module: "llm",
+          action: "repair_tool_call.authoring_focus_opened",
+          msg: "model called a locked authoring tool — opening the authoring focus so the next step offers it",
+          conversation_id: p.conversation_id,
+          tool: toolCall.toolName,
+        });
+        recordConversationRepair({ kind: "repaired" });
+        return Promise.resolve(focusRepair);
+      }
       if (attempt.turnRepairCount >= MAX_REPAIRS_PER_TURN) {
         recordConversationRepair({ kind: "capped" });
         logger.warn({

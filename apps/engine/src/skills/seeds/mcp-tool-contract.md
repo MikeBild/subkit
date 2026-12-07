@@ -1,7 +1,7 @@
 ---
 slug: mcp-tool-contract
 scope: global
-title: MCP Callable Contract
+title: MCP callable contract
 description: Reference for subkit's MCP callable surface — callable names, local human approvals and single-use replay, version-bound workflow authorities, synthesized input schemas, warnings, and remote MCP connectors. Consult this before driving subkit from any MCP client.
 activates_when: [{"kind":"baseline"},{"kind":"intent_keyword","word":"mcp tool"},{"kind":"intent_keyword","word":"mcp tools"},{"kind":"intent_keyword","word":"tenant delete"},{"kind":"intent_keyword","word":"confirm_required"},{"kind":"intent_keyword","word":"sk_confirm"},{"kind":"intent_keyword","word":"ask_user_confirm"},{"kind":"intent_keyword","word":"unresolved_identifier"},{"kind":"intent_keyword","word":"warnings"},{"kind":"intent_keyword","word":"input schema"},{"kind":"intent_keyword","word":"wf_"},{"kind":"intent_keyword","word":"tenant_"},{"kind":"intent_keyword","word":"conversation_"}]
 side_effects: read

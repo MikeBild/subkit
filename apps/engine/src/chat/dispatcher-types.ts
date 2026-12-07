@@ -6,6 +6,7 @@ export interface DispatchOutcome {
   approval_sent?: boolean;
   loop?: RunLoopResult;
   reply_text?: string | null;
+  turn_failed?: boolean;
 }
 
 export interface HandleChatEventOpts {

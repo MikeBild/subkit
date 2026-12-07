@@ -122,7 +122,7 @@ async function assertLeafWritableForWorkspace(db: Db, tenantId: string): Promise
     .limit(1);
   if (workspace?.origin === "self_service")
     throw new RuntimeConfigValidationError(
-      "Self-service workspace settings use the engine operator's global policy; a workspace changes its own AI provider, model and key with PATCH /v1/identity/workspace/ai-access",
+      "Self-service workspace settings use the engine operator's global policy; connect your AI provider with `subkit ai setup` or `subkit ai connections add --preset <id> --with-key`, or in the Cockpit under Settings → AI & models",
     );
 }
 

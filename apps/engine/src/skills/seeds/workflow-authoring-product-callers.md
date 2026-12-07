@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-product-callers
 scope: global
-title: Product Callers And Sensitive Workflows
+title: Product callers and sensitive workflows
 description: Header identity checks (`required_caller_kind`, `product_id`), product S3 `principal_bound` scope, validating before save, and Supabase-backed caller workflows with reservation RPCs.
 activates_when: [{"kind":"connector_template","slug":"supabase"},{"kind":"intent_keyword","word":"supabase"},{"kind":"intent_keyword","word":"product_id"},{"kind":"intent_keyword","word":"required_caller_kind"},{"kind":"intent_keyword","word":"principal_bound"},{"kind":"intent_keyword","word":"execution_privacy"},{"kind":"intent_keyword","word":"sensitive"},{"kind":"intent_keyword","word":"sensibel"},{"kind":"intent_keyword","word":"jwt"},{"kind":"intent_keyword","word":"quota"},{"kind":"intent_keyword","word":"vertraulich"},{"kind":"intent_keyword","word":"confidential"},{"kind":"intent_keyword","word":"aufrufer"},{"kind":"connector_driver","driver":"s3"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 2
 ---
 
-# Product Callers And Sensitive Workflows
+# Product callers and sensitive workflows
 
 ## Product identity
 
