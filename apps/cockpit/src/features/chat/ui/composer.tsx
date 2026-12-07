@@ -93,10 +93,8 @@ export function ChatComposer({
     () => seeded.references.map((reference) => `${reference.type}:${reference.id}`).join(","),
     [seeded.references],
   );
-  const seedsApplied = seedReferences.every((seed) =>
-    references.some((reference) => reference.type === seed.type && reference.id === seed.id),
-  );
-  const seedPending = seeded.isBlocked || !seedsApplied;
+  const [seedSettled, setSeedSettled] = useState(seedReferences.length === 0);
+  const seedPending = !seedSettled && !seeded.failed;
   const appliedSeed = useRef<string | null>(null);
   const setInput = controller.textInput.setInput;
   const [answerRejected, setAnswerRejected] = useState(false);
@@ -115,6 +113,7 @@ export function ChatComposer({
     const tokens = seeded.references.map(mentionTokenText).join(" ");
     const text = controller.textInput.value;
     setInput(text ? `${tokens} ${text}` : tokens);
+    setSeedSettled(true);
   }, [controller.textInput.value, seeded.references, seededKey, setInput]);
   useEffect(() => {
     restoreRef.current = (text, restored) => {
@@ -240,7 +239,7 @@ export function ChatComposer({
                 aria-label={t("chat.composer.label")}
                 aria-describedby={describedBy}
                 aria-invalid={answerRejected || undefined}
-                disabled={disabled || seedPending}
+                disabled={disabled}
                 onKeyDown={(event) => {
                   mentions.onKeyDown(event);
                 }}
@@ -274,7 +273,7 @@ export function ChatComposer({
                   <Paperclip />
                 </IconButton>
                 <DictationControl
-                  disabled={disabled || seedPending}
+                  disabled={disabled}
                   scopeRef={composerRef}
                   onTranscript={insertDictation}
                 />
@@ -317,7 +316,7 @@ export function ChatComposer({
               {t("chat.text.invalid")}
             </p>
           ) : null}
-          {seeded.isBlocked ? (
+          {seeded.failed ? (
             <div
               className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"
               data-testid="chat-reference-seed-pending"

@@ -266,6 +266,8 @@ export const accessEn = {
   "people.refusal.notFound": "Not changed: this person no longer exists.",
   "people.refusal.engine": "Not changed — the engine says: {reason}",
   "signIn.failed.publicUrl": "Sign-in can't start: the engine has no public address.",
+  "signIn.failed.clientSecret":
+    "Sign-in can't start: the client secret for this service is missing. Add it in the connector settings.",
   "signIn.failed.service": "Sign-in service not found, or it refused.",
   "signIn.failed.mcp": "The MCP server refused the sign-in.",
   "signIn.failed.reason": "Sign-in not started: {reason}",
@@ -542,6 +544,8 @@ export const accessDe: Record<keyof typeof accessEn, string> = {
   "people.refusal.notFound": "Nicht geändert: Diese Person gibt es nicht mehr.",
   "people.refusal.engine": "Nicht geändert — die Engine sagt: {reason}",
   "signIn.failed.publicUrl": "Anmeldung nicht möglich: Der Engine fehlt eine öffentliche Adresse.",
+  "signIn.failed.clientSecret":
+    "Anmeldung nicht möglich: Das Client-Secret für diesen Dienst fehlt. Trag es in den Einstellungen des Konnektors ein.",
   "signIn.failed.service": "Anmeldedienst nicht gefunden oder hat abgelehnt.",
   "signIn.failed.mcp": "Der MCP-Server hat die Anmeldung abgelehnt.",
   "signIn.failed.reason": "Anmeldung nicht gestartet: {reason}",

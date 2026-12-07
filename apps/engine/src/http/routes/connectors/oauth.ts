@@ -407,6 +407,14 @@ export function registerOAuthRoutes(app: OpenAPIHono<AppEnv>): void {
         tenant_id: stateRow.tenant_id,
         connector_id: stateRow.connector_id,
         reason: "token_exchange_failed",
+        ...(err instanceof CredentialRequestError && err.error
+          ? {
+              provider_error: [err.error, err.error_description]
+                .filter(Boolean)
+                .join(": ")
+                .slice(0, 200),
+            }
+          : {}),
       });
       return failed("exchange_failed");
     }
@@ -419,6 +427,7 @@ async function publishCallbackFailed(
     tenant_id: string;
     connector_id: string;
     reason: SignInFailedReason;
+    provider_error?: string;
   },
 ): Promise<void> {
   await auditAwait(
@@ -431,7 +440,11 @@ async function publishCallbackFailed(
       resource_id: p.connector_id,
       result: "error",
       reason: p.reason,
-      metadata: { connector_id: p.connector_id, reason: p.reason },
+      metadata: {
+        connector_id: p.connector_id,
+        reason: p.reason,
+        ...(p.provider_error ? { provider_error: p.provider_error } : {}),
+      },
     },
     db,
   );
