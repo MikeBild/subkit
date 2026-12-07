@@ -22,12 +22,14 @@ describe("creationKind", () => {
     expect(creationKind("richte eine Aufgabe ein, die jeden Morgen die Rechnungen meldet")).toBe(
       "agent",
     );
-    expect(creationKind("connect the HubSpot connector")).toBe("connector");
+    expect(creationKind("create a HubSpot connector")).toBe("connector");
   });
 
   it("ignores runs, listings, questions and an explicit no-run request", () => {
     expect(creationKind("starte die Aufgabe jetzt")).toBeNull();
     expect(creationKind("list my agents")).toBeNull();
+    expect(creationKind("Please list every step of the onboarding process.")).toBeNull();
+    expect(creationKind("Ich richte einen MCP-Server ein.")).toBeNull();
     expect(creationKind("warum ist der Lauf fehlgeschlagen?")).toBeNull();
     expect(creationKind("create a workflow but do not run it")).toBeNull();
   });
@@ -56,6 +58,7 @@ describe("creationUnfinished", () => {
     committed: false,
     stopped: false,
     budget: 20,
+    outputCut: false,
     paletteTools: ["dry_run_workflow", "save_task", "probe_connector_draft"],
   };
 
@@ -86,6 +89,7 @@ describe("creationUnfinished", () => {
     const events = results();
     expect(creationUnfinished({ ...base, kind: null, events })).toBe(false);
     expect(creationUnfinished({ ...base, kind: "workflow", events, stopped: true })).toBe(false);
+    expect(creationUnfinished({ ...base, kind: "workflow", events, outputCut: true })).toBe(false);
     expect(
       creationUnfinished({ ...base, kind: "workflow", events, pendingElicitation: true }),
     ).toBe(false);

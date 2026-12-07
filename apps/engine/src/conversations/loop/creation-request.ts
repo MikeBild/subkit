@@ -6,7 +6,7 @@ import {
 } from "../../llm/index.ts";
 import { detectUserIntent } from "../intent-detector.ts";
 import type { TurnEvent } from "../types.ts";
-import { detectAgentAuthoringIntent, detectConnectorAuthoringIntent } from "./authoring-intent.ts";
+import { detectAgentAuthoringIntent, detectConnectorCreationIntent } from "./authoring-intent.ts";
 
 export function creationKind(text: string | null | undefined): CreationKind | null {
   if (!text?.trim()) return null;
@@ -14,7 +14,7 @@ export function creationKind(text: string | null | undefined): CreationKind | nu
   if (intent.suppressExecution === true) return null;
   if (detectAgentAuthoringIntent(text)) return "agent";
   if (intent.startNewWorkflow === true) return "workflow";
-  if (detectConnectorAuthoringIntent(text)) return "connector";
+  if (detectConnectorCreationIntent(text)) return "connector";
   return null;
 }
 
@@ -40,10 +40,12 @@ export function creationUnfinished(input: {
   pendingElicitation: boolean;
   committed: boolean;
   stopped: boolean;
+  outputCut: boolean;
   budget: number;
 }): boolean {
   const { kind } = input;
   if (kind === null || input.pendingElicitation || input.committed || input.stopped) return false;
+  if (input.outputCut) return false;
   if (!input.paletteTools.includes(CREATION_REQUIRED_TOOL[kind])) return false;
   const tools = input.events.flatMap((event) => (event.type === "tool_result" ? [event.tool] : []));
   if (tools.length >= input.budget) return false;

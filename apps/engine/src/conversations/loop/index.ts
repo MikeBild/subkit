@@ -182,6 +182,7 @@ async function continueCreationRequest(
       pendingElicitation: Boolean(env.signals.pendingElicitation),
       committed: Boolean(env.signals.committed),
       stopped: state.cancelled || env.abort.signal.aborted,
+      outputCut: Boolean(env.signals.outputCut),
       budget: base.budget,
     })
   ) {

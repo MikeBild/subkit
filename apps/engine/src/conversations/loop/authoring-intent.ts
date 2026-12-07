@@ -148,6 +148,20 @@ export function detectConnectorAuthoringIntent(message: string | null | undefine
   );
 }
 
+const CONNECTOR_CREATION_NOUN = "connectors?|konnektoren?";
+
+const CONNECTOR_CREATION = new RegExp(
+  String.raw`\b(?:${AUTHORING_VERBS.join("|")}|set\s+up|lege|anlegen|richte|einrichten)\b${CONNECTOR_MODIFIERS}\b(?:${CONNECTOR_CREATION_NOUN})\b`,
+  "i",
+);
+
+export function detectConnectorCreationIntent(message: string | null | undefined): boolean {
+  const trimmed = message?.trim();
+  if (!trimmed) return false;
+  if (CONNECTOR_ENUMERATION_REJECT.test(trimmed)) return false;
+  return hasUnnegatedMatch(trimmed, CONNECTOR_CREATION);
+}
+
 const AGENT_NOUN = "agents?|agenten|tasks?|aufgaben?";
 
 const AGENT_ENUMERATION_REJECT = new RegExp(
