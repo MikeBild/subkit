@@ -87,7 +87,7 @@ test("pending knowledge lists show the collection skeleton and no zero counts", 
     const markup = await html(seeded([]), page);
     expect(markup).toContain('data-slot="collection-skeleton"');
     expect(markup).toContain('data-state="loading"');
-    expect(markup.replace(/<p hidden=""[^>]*>.*?<\/p>/g, "")).not.toMatch(/>0 [A-Za-zä]/);
+    expect(markup.replace(/<p hidden=""[^>]*>.*?<\/p>/g, "")).not.toMatch(/>0 \p{L}/u);
     expect(markup).not.toContain('data-slot="run-bars"');
     const list = markup.slice(markup.indexOf('data-slot="collection-skeleton"'));
     expect(list).toContain("size-8 shrink-0 rounded-full");

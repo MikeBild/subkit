@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { de as uiDe } from "@ui/i18n/de";
 import type { ReactElement } from "react";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
 import { WorkflowDetail, WorkflowDetailSkeleton, workflowServerCounts } from "@/features/workflows";
@@ -190,7 +191,7 @@ describe("workflow detail", () => {
     expect(markup).toContain('data-testid="workflow-result-loading"');
     expect(markup).toContain('data-testid="workflow-versions-loading"');
     expect(markup).not.toContain(t("wfc.noResult"));
-    expect(markup).not.toContain("Noch keine Runs.");
+    expect(markup).not.toContain(uiDe.runs.empty);
     expect(markup).not.toMatch(/tabular-nums">0</);
   });
 
