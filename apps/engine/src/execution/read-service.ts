@@ -352,3 +352,23 @@ export async function loadRerunSafety(
     : [];
   return deriveRerunSafety(original.source_kind, version[0]?.dag ?? null);
 }
+
+export async function heldRunReleasable(
+  db: Executor,
+  tenant_id: string,
+  original: Pick<ExecutionRow, "id" | "status" | "hold_writes">,
+): Promise<boolean> {
+  if (original.hold_writes !== true || original.status !== "succeeded") return false;
+  const [dispatched] = await db
+    .select({ id: executionSteps.id })
+    .from(executionSteps)
+    .where(
+      and(
+        eq(executionSteps.tenant_id, tenant_id),
+        eq(executionSteps.execution_id, original.id),
+        sql`${executionSteps.write_dispatched_at} is not null`,
+      ),
+    )
+    .limit(1);
+  return dispatched === undefined;
+}

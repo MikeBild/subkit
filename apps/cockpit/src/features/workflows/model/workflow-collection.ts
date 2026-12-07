@@ -139,7 +139,7 @@ export function runStatsByWorkflow(
   >();
   for (const group of stats?.groups ?? []) {
     const id = group.key.workflow_id;
-    const status = group.key.status ?? "";
+    const status = group.key.outcome ?? group.key.status ?? "";
     if (!id) continue;
     const entry = byWorkflow.get(id) ?? {
       bars: Array.from({ length: days }, (): RunOutcome => "none"),
@@ -151,8 +151,10 @@ export function runStatsByWorkflow(
       if (bucket.executions === 0) continue;
       const index = dayIndex(bucket.ts, now, days);
       if (index === null) continue;
+      const current = entry.bars[index];
       if (FAILED.has(status)) entry.bars[index] = "fail";
-      else if (SUCCEEDED.has(status) && entry.bars[index] !== "fail") entry.bars[index] = "success";
+      else if (status === "held" && current !== "fail") entry.bars[index] = "held";
+      else if (SUCCEEDED.has(status) && current === "none") entry.bars[index] = "success";
     }
     const count = group.totals.executions;
     entry.runs += count;

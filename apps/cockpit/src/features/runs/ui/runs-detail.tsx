@@ -51,6 +51,7 @@ import { LabelText } from "@/lib/machine-label";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { remedyFor } from "@/lib/remedy";
 import { statusLabel } from "@/lib/status-label";
+import { useHeldRunAction } from "../hooks/use-held-run";
 import { useOutputTitles } from "../hooks/use-output-titles";
 import {
   payloadEvidence,
@@ -389,6 +390,15 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           prompt: t("remedy.chatPrompt"),
         })
       : null;
+  const heldAction = useHeldRunAction(
+    current,
+    {
+      held,
+      canRun: session.permissions.includes("workflow:run") && rerunnable,
+      canReadWorkflows,
+    },
+    (href) => router.history.push(absolute(href)),
+  );
   const succeeded = current.status === "succeeded" && !held && !failed;
   const payloadLabel = payload?.preview
     ? t("runs.detail.preview")
@@ -521,20 +531,32 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
               {stepGuidance(failing) ? (
                 <span className="text-xs">{stepGuidance(failing)}</span>
               ) : null}
+              {heldAction?.hintKey ? (
+                <span className="text-xs" data-testid="run-detail-held-hint">
+                  {t(heldAction.hintKey)}
+                </span>
+              ) : null}
             </span>
           }
           primary={
-            remedy
+            heldAction
               ? {
-                  label: t(remedy.labelKey),
-                  onClick: () =>
-                    remedy.kind === "retry"
-                      ? rerun.mutation.mutate()
-                      : router.history.push(absolute(remedy.href)),
-                  pending: remedy.kind === "retry" && rerun.pending,
-                  testId: "run-detail-cause-remedy",
+                  label: t(heldAction.labelKey),
+                  onClick: heldAction.run,
+                  pending: heldAction.pending,
+                  testId: "run-detail-held-action",
                 }
-              : undefined
+              : remedy
+                ? {
+                    label: t(remedy.labelKey),
+                    onClick: () =>
+                      remedy.kind === "retry"
+                        ? rerun.mutation.mutate()
+                        : router.history.push(absolute(remedy.href)),
+                    pending: remedy.kind === "retry" && rerun.pending,
+                    testId: "run-detail-cause-remedy",
+                  }
+                : undefined
           }
           rows={runFailureRows(
             {

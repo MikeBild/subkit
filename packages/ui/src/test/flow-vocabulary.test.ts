@@ -155,7 +155,13 @@ describe("run history", () => {
 
   test("summarizes success, failure and the success rate", () => {
     const summary = summarizeRuns(["success", "success", "fail", "none"]);
-    expect(summary).toEqual({ days: 14, success: 2, fail: 1, none: 11, rate: 67 });
+    expect(summary).toEqual({ days: 14, success: 2, fail: 1, held: 0, none: 11, rate: 67 });
     expect(summarizeRuns([]).rate).toBeNull();
+  });
+
+  test("a day whose writes were held counts as held, outside the success rate", () => {
+    const summary = summarizeRuns(["success", "held", "fail", "held"]);
+    expect(summary).toMatchObject({ success: 1, fail: 1, held: 2, rate: 50 });
+    expect(summarizeRuns(["held"]).rate).toBeNull();
   });
 });

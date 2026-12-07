@@ -37,7 +37,6 @@ import { IdParam } from "../common-schemas.ts";
 import { defineOperation, isRejection, type OperationScope, reject } from "./index.ts";
 import {
   serializeOne,
-  serializeWorkflowDetail,
   toWorkflowListItem,
   WorkflowDetailSchema,
   WorkflowListResponse,
@@ -357,7 +356,7 @@ export const getWorkflowOperation = defineOperation<WorkflowGetInput, WorkflowGe
       include_draft: false,
       include_receipts: false,
     }),
-    toBody: ({ entry }) => serializeWorkflowDetail(entry.workflow, entry.binding),
+    toBody: ({ entry }, scope) => serializeOne(entry.workflow, scope.tenant_id, scope.db),
   },
   tool: {
     name: "get_workflow",

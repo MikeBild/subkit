@@ -6,6 +6,10 @@ import { formatDuration } from "./workflow-steps";
 
 type ExecutionStep = components["schemas"]["ExecutionStep"];
 type ExecutionListItem = components["schemas"]["ExecutionListItem"];
+export type AuthorityEnvironments =
+  components["schemas"]["WorkflowDetail"]["authority_environments"];
+type AuthorityEnvironment = AuthorityEnvironments["prod"];
+export type RunEnvironment = "dev" | "prod";
 
 export const DETAIL_RUNS = 10;
 export const AVERAGE_RUNS = 5;
@@ -13,10 +17,54 @@ export const AVERAGE_RUNS = 5;
 const FAILED = new Set(["failed", "timed_out", "aborted", "cancelled"]);
 const SUCCEEDED = new Set(["completed", "succeeded"]);
 
-export function runOutcome(status: string): Exclude<RunOutcome, "none"> | null {
+export function runOutcome(
+  status: string,
+  heldEffects = false,
+): Exclude<RunOutcome, "none"> | null {
   if (FAILED.has(status)) return "fail";
-  if (SUCCEEDED.has(status)) return "success";
+  if (SUCCEEDED.has(status)) return heldEffects ? "held" : "success";
   return null;
+}
+
+export interface ConfirmedRun {
+  environment: RunEnvironment;
+  versionId: string;
+  version: number | null;
+}
+
+export function confirmedRun(
+  environments: AuthorityEnvironments | undefined,
+  currentVersionId: string | null,
+): ConfirmedRun | null {
+  for (const environment of ["prod", "dev"] as const) {
+    const entry = environments?.[environment];
+    if (!entry?.ready_for_new_run || !entry.workflow_version_id) continue;
+    if (entry.workflow_version_id !== currentVersionId) continue;
+    return { environment, versionId: entry.workflow_version_id, version: entry.version };
+  }
+  return null;
+}
+
+export function runEnvironmentOf(
+  environments: AuthorityEnvironments | undefined,
+  currentVersionId: string | null,
+  scheduled: RunEnvironment | null | undefined,
+): RunEnvironment | null {
+  return confirmedRun(environments, currentVersionId)?.environment ?? scheduled ?? null;
+}
+
+export function authorityKey(
+  entry: AuthorityEnvironment,
+):
+  | "wfc.authority.none"
+  | "wfc.authority.untilRevoked"
+  | "wfc.authority.approved"
+  | "wfc.authority.lapsed" {
+  if (entry === null) return "wfc.authority.none";
+  if (entry.state !== "approved") return "wfc.authority.lapsed";
+  return entry.valid_until === null && entry.max_runs === null
+    ? "wfc.authority.untilRevoked"
+    : "wfc.authority.approved";
 }
 
 export function runDurationMs(run: Pick<ExecutionListItem, "started_at" | "finished_at">) {

@@ -38,11 +38,15 @@ import {
   workflowChain,
 } from "../model/workflow-collection";
 import {
+  type AuthorityEnvironments,
   AVERAGE_RUNS,
+  authorityKey,
   averageMs,
+  confirmedRun,
   DETAIL_RUNS,
   latestResultValue,
   runDurationMs,
+  runEnvironmentOf,
   runOutcome,
   stepAverages,
 } from "../model/workflow-detail";
@@ -77,27 +81,32 @@ const ENV_KEYS = {
   prod: "wfc.env.prod",
 } as const satisfies Record<"dev" | "prod", TranslationKey>;
 
-type Authority = WorkflowListItem["authority_environments"];
-
-function authorityKey(entry: Authority["dev"]): TranslationKey {
-  if (entry === null) return "wfc.authority.none";
-  return entry.state === "approved" ? "wfc.authority.approved" : "wfc.authority.lapsed";
+function authorityOf(
+  workflow: WorkflowRecord | WorkflowListItem,
+): AuthorityEnvironments | undefined {
+  return "authority_environments" in workflow
+    ? (workflow.authority_environments as AuthorityEnvironments)
+    : undefined;
 }
 
-function hasAuthority(workflow: WorkflowRecord | WorkflowListItem): workflow is WorkflowListItem {
-  return "authority_environments" in workflow;
-}
-
-function AuthorityLines({ environments }: { environments: Authority }) {
+function AuthorityLines({ environments }: { environments: AuthorityEnvironments | undefined }) {
   const { t } = useI18n();
   return (
-    <ul className="flex flex-col gap-1">
-      {(["dev", "prod"] as const).map((env) => (
-        <li key={env} className="flex justify-between gap-2">
-          <span className="text-muted-foreground">{t(ENV_KEYS[env])}</span>
-          <span>{t(authorityKey(environments[env]))}</span>
-        </li>
-      ))}
+    <ul className="flex flex-col gap-1" data-testid="workflow-detail-authority">
+      {(["dev", "prod"] as const).map((env) => {
+        const entry = environments?.[env] ?? null;
+        return (
+          <li key={env} className="flex justify-between gap-2">
+            <span className="text-muted-foreground">{t(ENV_KEYS[env])}</span>
+            <span>
+              {t(authorityKey(entry))}
+              {entry?.state === "approved" && entry.version !== null
+                ? ` · ${t("wfc.version", { n: entry.version })}`
+                : null}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -197,6 +206,7 @@ export function WorkflowDetail({
   canChat = true,
   canReadRuns = false,
   status,
+  onRequestApproval,
   children,
 }: {
   workflow: WorkflowRecord | WorkflowListItem;
@@ -205,6 +215,7 @@ export function WorkflowDetail({
   canChat?: boolean;
   canReadRuns?: boolean;
   status?: ReactNode;
+  onRequestApproval?: (() => void) | undefined;
   children?: ReactNode;
 }) {
   const { t, dateTime, locale } = useI18n();
@@ -225,7 +236,7 @@ export function WorkflowDetail({
       queryFn: () => apiCall("get", "/v1/executions/{id}/steps", { path: { id: run.id } }),
     })),
   });
-  const latest = finished.find((run) => runOutcome(run.status) === "success");
+  const latest = finished.find((run) => runOutcome(run.status, run.held_effects) === "success");
   const latestDetail = useQuery({
     queryKey: ["run", latest?.id ?? "", "detail"],
     enabled: latest !== undefined,
@@ -272,13 +283,21 @@ export function WorkflowDetail({
     return {
       id: run.id,
       when: dateTime(run.started_at ?? run.created_at),
-      outcome: runOutcome(run.status) ?? "fail",
+      outcome: runOutcome(run.status, run.held_effects) ?? "fail",
+      note: run.held_effects ? t("runs.list.held") : undefined,
       duration: duration === null ? undefined : formatDuration(duration),
       onOpen: () => void navigate({ to: runHref(run.id) }),
     };
   });
   const versionList = (versions.data?.items ?? []).slice().reverse();
   const change = () => void navigate({ to: chatNewHref({ workflowId: id, references: [] }) });
+  const authority = authorityOf(workflow);
+  const confirmed = confirmedRun(authority, workflow.current_version_id);
+  const environment = runEnvironmentOf(
+    authority,
+    workflow.current_version_id,
+    workflow.schedule?.execution_mode,
+  );
   return (
     <Page kind="workspace" scroll="page" testId="workflow-detail" header={null}>
       <DetailPage
@@ -308,16 +327,12 @@ export function WorkflowDetail({
               {
                 id: "environment",
                 title: t("wfc.environment"),
-                content: t(ENV_KEYS[workflow.schedule?.execution_mode === "prod" ? "prod" : "dev"]),
+                content: t(ENV_KEYS[environment === "prod" ? "prod" : "dev"]),
               },
               {
                 id: "authority",
                 title: t("wfc.authority"),
-                content: hasAuthority(workflow) ? (
-                  <AuthorityLines environments={workflow.authority_environments} />
-                ) : (
-                  t("wfc.authority.none")
-                ),
+                content: <AuthorityLines environments={authority} />,
               },
             ]}
           />
@@ -327,7 +342,10 @@ export function WorkflowDetail({
             <RunWorkflowDialog
               workflowId={id}
               workflowName={workflow.name}
-              liveEnvironment={workflow.schedule?.execution_mode ?? null}
+              liveEnvironment={environment}
+              approvedVersion={confirmed?.version ?? null}
+              approvedRun={confirmed ? { versionId: confirmed.versionId } : null}
+              onRequestApproval={confirmed ? undefined : onRequestApproval}
               triggerLabel={t("wfc.run")}
               disabled={!canRun}
               openOnAnchor={WORKFLOW_RUN_ANCHOR}
@@ -481,6 +499,7 @@ export function WorkflowDetailRoute({
       canRun={permissions.includes("workflow:run")}
       canChat={permissions.includes("conversation:write")}
       canReadRuns={permissions.includes("execution:read")}
+      onRequestApproval={canWrite ? automation.openGrant : undefined}
       status={
         <WorkflowStatusBlock
           record={record}
