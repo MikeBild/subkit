@@ -31,6 +31,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-21 | Vault and Audit pages | Spec ready | features/UI-21-vault-and-audit-pages |
 | UI-22 | Settings in the order of the click dummy | Spec ready | features/UI-22-settings-pages |
 | UI-23 | Desktop tray and windows | Spec ready | features/UI-23-desktop-tray-and-windows |
-| PROJ-1 | Distinguish non-write chat holds from external writes | Spec ready | features/PROJ-1-distinguish-non-write-chat-holds |
-
-| PROJ-1 | Distinguish non-write chat holds from external writes | In Review | features/PROJ-1-distinguish-non-write-chat-holds |
+| PROJ-1 | Distinguish non-write chat holds from external writes | In progress | features/PROJ-1-distinguish-non-write-chat-holds |

@@ -23,7 +23,11 @@ import { APPROVAL_TTL_MS, openApprovalCoversRequest } from "../tools/approval.ts
 import { type CONVERSATION_ABANDONED, canOpenElicitation } from "./core/conversation-status.ts";
 import { type ElicitationStatus, elicitationSources } from "./core/elicitation-status.ts";
 import { type DecidedBy, decidedByAuditActor } from "./decided-by.ts";
-import { elicitationDecidedAction, elicitationRequestedAction } from "./elicitation-log.ts";
+import {
+  elicitationDecidedAction,
+  elicitationRequestedAction,
+  elicitationRequestMetadata,
+} from "./elicitation-log.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
 import { applyPlaybookDecision } from "./playbook.ts";
 import { humanConfirmationContextFingerprint } from "./playbook-evidence.ts";
@@ -470,14 +474,7 @@ async function insertElicitation(
       resource_type: "conversation_elicitation",
       resource_id: inserted.id,
       result: "success",
-      metadata: {
-        tool_name: p.tool_name,
-        summary: p.summary,
-        conversation_id: p.conversation_id,
-        ...(p.tool_name === "ask_user_confirm"
-          ? { confirmation_kind: (p.input as { kind?: string })?.kind ?? "generic" }
-          : {}),
-      },
+      metadata: elicitationRequestMetadata(p),
     },
     exec,
   );
