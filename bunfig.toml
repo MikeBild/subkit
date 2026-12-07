@@ -29,6 +29,8 @@ minimumReleaseAgeExcludes = [
   "@playwright/test",
   "playwright",
   "playwright-core",
+  "cross-spawn",
+  "minimatch",
 ]
 
 [test]

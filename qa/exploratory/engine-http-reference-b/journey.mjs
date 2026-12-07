@@ -3,7 +3,7 @@ import { createHash,randomBytes } from 'node:crypto';
 import { readFileSync,writeFileSync } from 'node:fs';
 const out=process.env.QA_RESULTS, base=process.env.QA_BASE;
 assert.equal(new URL(base).hostname,'127.0.0.1');
-const version=JSON.parse(readFileSync(out+'/release.json')).tag.replace(/^v/,'');
+const version=JSON.parse(readFileSync(out+'/release.json')).version;
 const now=()=>new Date().toISOString();
 const report={started:now(),surface:'Engine HTTP',http:[],attempts:[]};
 const hash=body=>createHash('sha256').update(body).digest('hex');

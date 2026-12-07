@@ -18,6 +18,8 @@ Du weißt dann auch genau, unter welchen Bedingungen etwas ohne Frage läuft und
 
 Speichere die Änderung. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst. Wer persönlich ausdrücklich **Vor dem Schreiben fragen** aktiviert, erhält weiterhin eine Rückfrage.
 
+Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Lauf ohne Rückfrage. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde.
+
 Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Tools externer MCP-Server, Schritte in Workflows und Aufgaben) und für Desktop-Aktionen. Drei Dinge bleiben außen vor:
 
 - **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.

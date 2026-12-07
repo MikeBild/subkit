@@ -122,6 +122,7 @@ describe("card vocabulary", () => {
       expect(actionsFor(kind).some((a) => a === "cancel" || a === "dismiss")).toBe(true);
     expect(actionsFor("support")).toEqual(["send", "dismiss"]);
     expect(actionsFor("status")).toEqual([]);
+    expect(actionsFor("result")).toEqual([]);
   });
 
   test("closed states map to their error code", () => {

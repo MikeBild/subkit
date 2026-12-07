@@ -48,6 +48,7 @@ export {
   executionOutputPayload,
   findExecutionOutputFile,
 } from "./persistence/output-files.ts";
+export { RUN_RESULT_SUBJECT, settleRunResultCard } from "./persistence/run-result-card.ts";
 export {
   type ProductContext,
   type ProductHealth,
@@ -90,6 +91,7 @@ export {
   runWorkflow,
 } from "./use-cases/run-workflow.ts";
 export { findVisibleExecution } from "./visible-reads.ts";
+export { workflowApprovalDecision } from "./workflow-approval-decision.ts";
 export {
   captureWorkflowPermission,
   matchingWorkflowPermission,

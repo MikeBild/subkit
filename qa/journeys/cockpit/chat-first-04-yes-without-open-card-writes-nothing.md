@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** The card of the list-users conversation was approved and the draft saved.  
 **When:** Type “ja” again.  
 **Read back through:** Cockpit and independent HTTP readback  
-**Status:** automated, known to fail · suite `chat-first` · F006: saving through the card ends in the stale-review message (reviewWorkflow.stale), so the precondition is never reached
+**Status:** automated · suite `chat-first`
 
 **Then (acceptance criteria):**
 

@@ -205,6 +205,7 @@ async function visibleRun(page, item, run, attempt) {
   await page.goto(base+"/cockpit/runs/"+run.execution_id);
   const unique = item.id.startsWith("payroll") ? (attempt==="second" ? "PAY-UP" : "PAY-EVEN") : "C3";
   if (attempt === "rejected") {
+    const stepsToggle = page.getByTestId('run-detail-steps-toggle'); if (await stepsToggle.getAttribute('aria-expanded') === 'false') await stepsToggle.click();
     await page.getByTestId("run-detail-step-0").click();
     await page.getByTestId("run-step-technical-toggle").click();
   }

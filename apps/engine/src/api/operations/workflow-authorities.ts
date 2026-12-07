@@ -232,6 +232,7 @@ export const AUTHORITY_ERROR_STATUSES: Record<string, RejectionStatus> = {
   authority_manifest_changed: 409,
   authority_activation_changed: 409,
   authority_effect_unbound: 409,
+  workflow_destination_missing: 409,
   mcp_tool_changed: 409,
   mcp_tool_unavailable: 409,
   authority_revoked: 409,
@@ -244,6 +245,7 @@ export const AUTHORITY_ERROR_STATUSES: Record<string, RejectionStatus> = {
   device_approval_elsewhere: 403,
   device_unavailable: 409,
   device_binding_multiple: 409,
+  connector_promotion_failed: 409,
 };
 
 export function authorityRejection(error: unknown): Rejection {

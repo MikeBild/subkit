@@ -56,6 +56,10 @@ function findSystemLength(prompt: LanguageModelV4CallOptions["prompt"]): number 
   return 0;
 }
 
+function findSystemText(prompt: LanguageModelV4CallOptions["prompt"]): string {
+  return prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n");
+}
+
 function wirePromptCachePrefix(options: LanguageModelV4CallOptions): string {
   const head = options.prompt.find((message) => message.role === "system");
   return JSON.stringify({
@@ -153,6 +157,49 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         if (primed === "response_never_arrives") {
           throw responseTimeoutError(PROVIDER_RESPONSE_TIMEOUT_MS);
         }
+        if (primed === "stream_stalls_after_first_chunk") {
+          const abortSignal = options.abortSignal;
+          return {
+            stream: new ReadableStream<LanguageModelV4StreamPart>({
+              start(controller) {
+                controller.enqueue({ type: "stream-start", warnings: [] });
+                controller.enqueue(textStartPart("stall"));
+                controller.enqueue(textDeltaPart("stall", "Here is the first part of the"));
+                if (abortSignal?.aborted) {
+                  controller.error(abortSignal.reason);
+                  return;
+                }
+                abortSignal?.addEventListener("abort", () => controller.error(abortSignal.reason), {
+                  once: true,
+                });
+              },
+            }),
+          };
+        }
+        if (primed === "stream_trickles") {
+          const gapMs = singleton.trickleGapMs;
+          const promptTokens = countPromptTextTokens(options.prompt);
+          const deltas = ["One ", "event ", "at ", "a ", "time."];
+          return {
+            stream: new ReadableStream<LanguageModelV4StreamPart>({
+              async start(controller) {
+                controller.enqueue({ type: "stream-start", warnings: [] });
+                controller.enqueue(textStartPart("trickle"));
+                for (const delta of deltas) {
+                  await new Promise<void>((resolve) => setTimeout(resolve, gapMs));
+                  if (options.abortSignal?.aborted) {
+                    controller.error(options.abortSignal.reason);
+                    return;
+                  }
+                  controller.enqueue(textDeltaPart("trickle", delta));
+                }
+                controller.enqueue(textEndPart("trickle"));
+                controller.enqueue(finishPart("stop", promptTokens, deltas.length));
+                controller.close();
+              },
+            }),
+          };
+        }
         if (primed === "stream_never_answers") {
           const abortSignal = options.abortSignal;
           return {
@@ -184,6 +231,7 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         model: modelId,
         flow: "converse",
         system_length: findSystemLength(options.prompt),
+        system: findSystemText(options.prompt),
         last_user: lastUser,
         prompt_tokens_estimate: countPromptTextTokens(options.prompt),
         included_skill_ids: [],

@@ -83,6 +83,8 @@ Bietet dir der Chat eine Freigabe an, öffnet sie denselben Dialog.
 
 **Wenn SubKit ohne neue Version erneut fragt.** Eine Freigabe gilt für die Connectors, wie sie geprüft wurden. Wird ein Connector neu angemeldet oder ändert sich seine Konfiguration, braucht der Workflow heute eine neue Prüfung, auch wenn seine Schritte gleich geblieben sind.
 
+**Ein Connector, den es nur in Test gibt.** Braucht er keine Anmeldung, etwa eine öffentliche Wetter-API, zieht ihn die Freigabe für **Echtbetrieb** dorthin um. Der Workflow behält seine Version, nichts muss doppelt angelegt werden, und der Audit-Trail hält den Umzug fest. Danach gibt es den Connector nicht mehr in Test, auch nicht für andere Workflows, die ihn nutzen. Den Umzug darf, wer den Workflow freigeben darf; der Audit-Trail nennt die Person. Ein Connector mit Anmeldung oder Schlüssel bleibt in Test, bis ihn jemand mit dem Recht `connector:promote` umzieht.
+
 **Wenn Freigeben fehlt.** Ein Schritt braucht eine Grenze, bevor eine Freigabe ihn abdecken kann. Eine Grenze legt fest, wohin der Schritt senden oder speichern darf, welche Werte sich ändern dürfen und wie viel er senden darf. Fehlt eine Grenze, lautet der Status **Umbau nötig vor der Freigabe** und bietet **Grenzen festlegen** an.
 
 1. Wähle **Grenzen festlegen**. SubKit liest, was der Schritt in früheren Runs getan hat, und listet die vorgeschlagenen Grenzen auf.

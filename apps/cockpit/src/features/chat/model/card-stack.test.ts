@@ -153,6 +153,23 @@ describe("card stack", () => {
     expect(stack.closed[0]?.note).toEqual({ kind: "cancelled" });
   });
 
+  test("run result cards stay out of the stack because the run tool shows them once", () => {
+    const result = (id: string, state: ServerCard["state"]) =>
+      serverCard({
+        id,
+        kind: "result",
+        elicitation_id: null,
+        question: null,
+        state,
+        updated_at: later(4),
+        payload: { execution_id: id, phase: state === "open" ? "running" : "final" },
+      });
+    const flow = flowOf(result("run-1", "open"), result("run-2", "fulfilled"));
+    const stack = cardStackOf(flow, [user], LABELS);
+    expect(stack.closed).toEqual([]);
+    expect(stack.support).toEqual([]);
+  });
+
   test("message text is flattened from parts", () => {
     expect(
       stackMessagesOf([

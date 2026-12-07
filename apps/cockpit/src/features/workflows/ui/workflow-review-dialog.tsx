@@ -156,7 +156,7 @@ export function WorkflowReviewDialog({
             aria-live="polite"
             className={
               ready || state === "completed"
-                ? "flex items-center gap-2 text-xs text-success"
+                ? "flex items-center gap-2 text-xs text-success-ink"
                 : "flex items-center gap-2 text-xs text-muted-foreground"
             }
           >

@@ -63,7 +63,6 @@ journeyTest(
       },
     );
   },
-  { defect: "F006" },
 );
 
 journeyTest(
@@ -91,10 +90,8 @@ journeyTest(
           await expect(page.getByText(workflowReviewDe[key])).toHaveCount(0);
         return `One workflow saved; review writes answered ${writes.join(", ")}`;
       },
-      { shows: "F006" },
     );
   },
-  { defect: "F006" },
 );
 
 journeyTest(
@@ -131,5 +128,4 @@ journeyTest(
     );
     await saveThroughCard(page, journey, conversationIdOf(page));
   },
-  { defect: "F006" },
 );

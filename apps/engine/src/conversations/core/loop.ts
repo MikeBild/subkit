@@ -196,10 +196,13 @@ export function abortTimeout(input: {
   elapsedMs: number;
   turnBudgetMs: number;
   firstChunkMs: number;
+  chunkMs: number;
 }): { phase: StreamTimeoutPhase; timeoutMs: number } {
   const phase =
     input.reportedPhase ?? (input.elapsedMs >= input.turnBudgetMs ? "total" : "first_chunk");
-  return { phase, timeoutMs: phase === "first_chunk" ? input.firstChunkMs : input.turnBudgetMs };
+  if (phase === "first_chunk") return { phase, timeoutMs: input.firstChunkMs };
+  if (phase === "chunk") return { phase, timeoutMs: input.chunkMs };
+  return { phase, timeoutMs: input.turnBudgetMs };
 }
 
 export function streamErrorTimeoutBudget(input: {
@@ -207,9 +210,11 @@ export function streamErrorTimeoutBudget(input: {
   reportedBudget: number | null;
   turnBudgetMs: number;
   firstChunkMs: number;
+  chunkMs: number;
 }): number | null {
   if (input.reportedBudget !== null) return input.reportedBudget;
   if (input.phase === "total") return input.turnBudgetMs;
+  if (input.phase === "chunk") return input.chunkMs;
   return input.phase === "first_chunk" ? input.firstChunkMs : null;
 }
 

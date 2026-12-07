@@ -40400,6 +40400,8 @@ export interface components {
                 capabilities: components["schemas"]["ConnectorTemplateCapabilitiesOutput"];
                 /** @default [] */
                 example_paths: string[];
+                /** @default [] */
+                documented_endpoints: components["schemas"]["ConnectorTemplateDocumentedEndpointOutput"][];
                 operator_quirks?: components["schemas"]["OperatorQuirks"];
                 /** @default [] */
                 recipes: components["schemas"]["ConnectorTemplateRecipeOutput"][];
@@ -40617,6 +40619,46 @@ export interface components {
             burst_size: number;
             recommended_backoff_ms: number;
         } | null;
+        ConnectorTemplateDocumentedEndpoint: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            path: string;
+            summary: string;
+            /** @default [] */
+            params?: {
+                name: string;
+                /** @enum {string} */
+                in: "path" | "query" | "header" | "cookie" | "body";
+                /** @default false */
+                required?: boolean;
+                /** @default null */
+                type?: string | null;
+            }[];
+            /** @default {} */
+            example_query?: {
+                [key: string]: string;
+            };
+        };
+        ConnectorTemplateDocumentedEndpointOutput: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            path: string;
+            summary: string;
+            /** @default [] */
+            params: {
+                name: string;
+                /** @enum {string} */
+                in: "path" | "query" | "header" | "cookie" | "body";
+                /** @default false */
+                required: boolean;
+                /** @default null */
+                type: string | null;
+            }[];
+            /** @default {} */
+            example_query: {
+                [key: string]: string;
+            };
+        };
         /** @default {} */
         OperatorQuirks: {
             auth?: string;
@@ -40799,6 +40841,8 @@ export interface components {
             capabilities: components["schemas"]["ConnectorTemplateCapabilitiesOutput"];
             /** @default [] */
             example_paths: string[];
+            /** @default [] */
+            documented_endpoints: components["schemas"]["ConnectorTemplateDocumentedEndpointOutput"][];
             operator_quirks?: components["schemas"]["OperatorQuirks"];
             /** @default [] */
             recipes: components["schemas"]["ConnectorTemplateRecipeOutput"][];
@@ -40867,6 +40911,8 @@ export interface components {
             capabilities: components["schemas"]["ConnectorTemplateCapabilities"];
             /** @default [] */
             example_paths?: string[];
+            /** @default [] */
+            documented_endpoints?: components["schemas"]["ConnectorTemplateDocumentedEndpoint"][];
             operator_quirks?: components["schemas"]["OperatorQuirks"];
             /** @default [] */
             recipes?: components["schemas"]["ConnectorTemplateRecipe"][];
@@ -41433,7 +41479,7 @@ export interface components {
             text_corpus?: string | null;
         };
         /** @enum {string} */
-        DiscoveryStrategyName: "openapi-direct" | "graphql-introspect" | "postgres-introspect" | "swagger-ui-scrape" | "llms-txt" | "html-scrape" | "playwright-crawl";
+        DiscoveryStrategyName: "openapi-direct" | "graphql-introspect" | "postgres-introspect" | "swagger-ui-scrape" | "llms-txt" | "html-scrape" | "playwright-crawl" | "template-documented";
         DiscoveredAuthScheme: {
             name: string;
             /** @enum {string} */
@@ -42816,6 +42862,11 @@ export interface components {
             /** @enum {string} */
             origin: "note";
             attachment?: components["schemas"]["IntakeAttachment"];
+            /**
+             * @description Present when the note was collected as an independent note: it is never merged into a similar item and no similar item is merged into it.
+             * @enum {boolean}
+             */
+            independent?: true;
         } | {
             title: string;
             source_author?: string;
@@ -42868,6 +42919,8 @@ export interface components {
             body: string;
             note?: string;
             original_snapshot?: components["schemas"]["IntakeOriginalSnapshot"];
+            /** @description Collect a note on its own: it is never merged into a similar open item and no similar item is merged into it. Only for notes without source_url. */
+            independent_note?: boolean;
         };
         IntakeOriginalSnapshot: {
             title?: string;
@@ -44114,7 +44167,7 @@ export interface components {
             /** Format: uuid */
             conversation_id: string;
             /** @enum {string} */
-            kind: "confirm" | "choice" | "multi" | "text" | "form" | "support" | "status";
+            kind: "confirm" | "choice" | "multi" | "text" | "form" | "support" | "status" | "result";
             /** @enum {string} */
             state: "open" | "fulfilled" | "superseded" | "expired" | "cancelled";
             question: string | null;
@@ -45847,6 +45900,9 @@ export interface components {
                 name: string;
                 kind: string;
             }[];
+            uses: {
+                [key: string]: number;
+            };
         };
         WorkspaceMcpChangeApprovals: {
             /** @description True when reversible changes to SubKit that an AI client makes over MCP run without an approval link. */

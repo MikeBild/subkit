@@ -29,6 +29,7 @@ export const LABEL_BY_PATH: Readonly<Record<string, string>> = {
   "llm.allow_mock": "Allow AI test responses",
   "llm.connection_policy": "Allowed AI connections and required gateway",
   "llm.gateway_headers": "Gateway request headers",
+  "llm.chunk_timeout_ms": "Longest pause in a model answer per AI connection",
   "llm.cost_center": "AI cost center",
   "llm.provider": "Primary AI provider",
   "llm.model": "Primary AI model",

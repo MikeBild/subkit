@@ -21741,7 +21741,7 @@
       "goal": "The menu bar icon offers the documented entries while signed out",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Open the SubKit menu bar icon's menu on a fresh profile.",
-      "expected": "The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit.",
+      "expected": "The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit.",
       "readback": "menu bar menu lists every documented entry: yes; signed-out status entry is shown and disabled: yes; launch at login, updates and the live view live in Settings, not in the menu: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
@@ -21750,7 +21750,7 @@
       },
       "status": "automated",
       "criteria": [
-        "The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit."
+        "The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit."
       ],
       "suite": "desktop-nightly"
     },
@@ -21800,7 +21800,7 @@
       "persona": "Desktop user in a meeting",
       "goal": "Pausing notifications for one hour holds across a relaunch",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Select Pause notifications for 1 hour, quit, relaunch and open the menu.",
+      "action": "Select Pause for 1 hour, quit, relaunch and open the menu.",
       "expected": "The pause is stored for one hour and the menu of the new process offers Resume notifications.",
       "readback": "profiles.json stores a pause ending about one hour after the click: yes; a fresh process still offers Resume notifications: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
@@ -21922,7 +21922,7 @@
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Pause notifications, then select Resume notifications.",
       "expected": "The pause ends: nothing is stored as paused and the menu offers the pause again.",
-      "readback": "profiles.json no longer stores a pause: yes; menu offers Pause notifications for 1 hour again: yes",
+      "readback": "profiles.json no longer stores a pause: yes; menu offers Pause for 1 hour again: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
@@ -28524,10 +28524,10 @@
       "id": "http-setup-writing-rule-persists-through-unrelated-update",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "The stored Always ask first preference survives a first-job-only update and can be explicitly disabled.",
+      "goal": "Always ask first starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Update one setup field through HTTP and verify saved state through a separate session credential.",
-      "expected": "The stored Always ask first preference survives a first-job-only update and can be explicitly disabled.",
+      "expected": "Always ask first starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-http-setup-environment-and-writing-rule, attempt shard-11/launcher-http-setup-environment-and-writing-rule): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/reference-desktop-rules-schedules.en.md:82,88; apps/engine/src/http/reference/notifications-and-quiet-hours.en.md:163. Reviewed readback: Signed retest matched the persisted control. Observed: {\"disabled\": {\"ask_before_writing\": false, \"first_job\": \"Prüfbericht für Zürich · 東京\"}, \"enabled\": {\"ask_before_writing\": true, \"first_job\": null}, \"initial\": {\"ask_before_writing\": false, \"first_job\": null}, \"retained\": {\"ask_before_writing\": true, \"first_job\": \"Prüfbericht für Zürich · 東京\"}}",
       "channel": "HTTP",
       "source": {
@@ -28537,7 +28537,7 @@
       "suite": "launcher-http-setup-environment-and-writing-rule",
       "status": "automated",
       "criteria": [
-        "The stored Always ask first preference survives a first-job-only update and can be explicitly disabled."
+        "Always ask first starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled."
       ]
     },
     {
@@ -35369,7 +35369,7 @@
         "path": "qa/chat-first/chat-robustness.journey.ts",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "A reply arrives for the typed “ja”",
@@ -35377,8 +35377,7 @@
         "No new approval is pending"
       ],
       "suite": "chat-first",
-      "severity": "major",
-      "reason": "F006: saving through the card ends in the stale-review message (reviewWorkflow.stale), so the precondition is never reached"
+      "severity": "major"
     },
     {
       "id": "chat-first-04-double-click-has-one-effect",
@@ -35394,7 +35393,7 @@
         "path": "qa/chat-first/chat-robustness.journey.ts",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "Exactly one list-users workflow exists after the double click",
@@ -35402,8 +35401,7 @@
         "No approval stays pending"
       ],
       "suite": "chat-first",
-      "severity": "major",
-      "reason": "F006: “Save draft” ends in the stale-review message (reviewWorkflow.stale) and saves nothing"
+      "severity": "major"
     },
     {
       "id": "chat-first-04-reload-mid-turn-resumes-card",
@@ -35419,7 +35417,7 @@
         "path": "qa/chat-first/chat-robustness.journey.ts",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "The reload keeps the conversation URL",
@@ -35427,8 +35425,7 @@
         "Approving the card after the reload saves exactly one draft"
       ],
       "suite": "chat-first",
-      "severity": "major",
-      "reason": "F006: the card resumes after the reload, but saving it ends in the stale-review message (reviewWorkflow.stale)"
+      "severity": "major"
     },
     {
       "id": "chat-first-04-superseded-card-not-clickable",

@@ -3,6 +3,7 @@ export * from "./browser-memberships.ts";
 export * from "./cockpit-installations.ts";
 export * from "./cockpit-push.ts";
 export * from "./cockpit-stream.ts";
+export * from "./core/approval-rule-match.ts";
 export * from "./hosted-trial-model.ts";
 export * from "./identity-migration.ts";
 export * from "./last-admin.ts";

@@ -29,6 +29,8 @@ type MockFailure =
   | "overloaded"
   | "context_length_exceeded"
   | "stream_never_answers"
+  | "stream_stalls_after_first_chunk"
+  | "stream_trickles"
   | "response_never_arrives";
 
 export type ConverseMockStep =
@@ -47,10 +49,12 @@ class MockProvider {
   cacheSeenKey: Set<string> = new Set();
   defaultCriticPassWarned = false;
   defaultJudgePassWarned = false;
+  trickleGapMs = 0;
 
   reset(): void {
     this.calls = [];
     this.failureByModel = new Map();
+    this.trickleGapMs = 0;
     this.generateOverrides = {};
     this.conversePlans = new Map();
     this.toolChoices = [];
@@ -80,6 +84,11 @@ class MockProvider {
 
   setFailure(model: string, mode: MockFailure): void {
     this.failureByModel.set(model, mode);
+  }
+
+  setTrickle(model: string, gapMs: number): void {
+    this.failureByModel.set(model, "stream_trickles");
+    this.trickleGapMs = gapMs;
   }
 
   private canned(flow: LlmFlow, lastUser: string): { text: string; object: unknown } {

@@ -710,7 +710,7 @@ journey(
 
 # ----------------------------------------------------------- menu bar
 
-MENU_ENTRIES = ["Open SubKit", "Not signed in", "Report a problem…", "Pause notifications for 1 hour",
+MENU_ENTRIES = ["Open SubKit", "Not signed in", "Report a problem…", "Pause for 1 hour",
                 "Settings…", "Quit SubKit"]
 MOVED_TO_SETTINGS = ["Launch at login", "Check for updates", "Open live view", "Create skill"]
 LAUNCH_AT_LOGIN = "Launch when you log in to your computer"
@@ -736,8 +736,8 @@ journey(
     id="desktop-menu-bar-lists-documented-entries",
     title="The menu bar icon offers the documented entries while signed out",
     persona="Desktop user", action="Open the SubKit menu bar icon's menu on a fresh profile.",
-    expected="The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit.",
-    basis=[(GUIDE, 99, "| Entry in the icon’s menu | What it does |"), (COPY, 20, "Not signed in")],
+    expected="The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit.",
+    basis=[(GUIDE, 93, "| Entry in the icon’s menu | What it does |"), (COPY, 13, "Pause for 1 hour"), (COPY, 19, "Not signed in")],
     phases=[[attach(), WELCOME, {"op": "tray_open", "as": "menu"}, shot("menu-bar.png", screen=True), {"op": "tray_close"}]],
     check=check_menu)
 
@@ -755,10 +755,11 @@ def check_pause(ctx):
 journey(
     id="desktop-pause-notifications-survives-relaunch",
     title="Pausing notifications for one hour holds across a relaunch",
-    persona="Desktop user in a meeting", action="Select Pause notifications for 1 hour, quit, relaunch and open the menu.",
+    persona="Desktop user in a meeting", action="Select Pause for 1 hour, quit, relaunch and open the menu.",
     expected="The pause is stored for one hour and the menu of the new process offers Resume notifications.",
-    basis=[(GUIDE, 104, "| **Pause notifications for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause notifications for 1 hour"], "contains": False},
+    basis=[(GUIDE, 99, "| **Pause for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |"),
+           (COPY, 13, "Pause for 1 hour")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause for 1 hour"], "contains": False},
              {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_after"}, shot("paused-menu.png", screen=True),
              {"op": "tray_close"}],
             [attach(), {"op": "tray_open", "as": "menu_relaunch"}, shot("paused-relaunch.png", screen=True), {"op": "tray_close"}]],
@@ -770,7 +771,7 @@ def check_resume(ctx):
     titles = tray_titles(captured(ctx, "menu_after", []))
     return [ok("profiles.json no longer stores a pause", data.get("settings", {}).get("pauseUntil") is None,
                data.get("settings", {}).get("pauseUntil")),
-            ok("menu offers Pause notifications for 1 hour again", "Pause notifications for 1 hour" in titles, titles)]
+            ok("menu offers Pause for 1 hour again", "Pause for 1 hour" in titles, titles)]
 
 
 journey(
@@ -778,8 +779,8 @@ journey(
     title="Resume notifications ends an active pause",
     persona="Desktop user after a meeting", action="Pause notifications, then select Resume notifications.",
     expected="The pause ends: nothing is stored as paused and the menu offers the pause again.",
-    basis=[(GUIDE, 104, "**Resume notifications** ends the pause.")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause notifications for 1 hour"], "contains": False},
+    basis=[(GUIDE, 99, "**Resume notifications** ends the pause."), (COPY, 13, "Pause for 1 hour")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause for 1 hour"], "contains": False},
              {"op": "sleep", "seconds": 1}, {"op": "tray_press", "any": ["Resume notifications"], "contains": False},
              {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_after"}, shot("resumed-menu.png", screen=True),
              {"op": "tray_close"}]],

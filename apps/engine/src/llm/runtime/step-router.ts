@@ -38,6 +38,7 @@ export interface StepRouterSignals {
   pendingPermittedRemedy?: readonly string[];
   creationRequest?: CreationKind;
   continueCreationRequest?: CreationKind;
+  deniedAvailableTool?: string;
   escalate?: boolean;
   escalateMax?: boolean;
 }
@@ -403,12 +404,21 @@ export function prepareStep(params: StepRouterParams): StepDecision | undefined 
     systemNudge =
       continuation.length > 0
         ? `The previous tool finished and declares the next step: ${remedy.join(", ")}. Take it now with the reference that tool returned.`
-        : `The last refused tool call named a permitted next step: ${remedy.join(", ")}. The user's instructions allow it and it activates nothing. Take that step now, or ask exactly one business question with options and a recommendation. Do not end the turn on the refusal.`;
+        : `The last refused tool call named a permitted next step: ${remedy.join(", ")}. The user's instructions allow it and it activates nothing. Take that step now with stated defaults. Ask only for a missing target, sign-in or secret. Do not end the turn on the refusal.`;
     reasonParts.push(
       thinking.suppressedByForcedTool
         ? "permitted_remedy_continue_nudge_only"
         : "permitted_remedy_continue",
     );
+  }
+
+  if (
+    signals.deniedAvailableTool !== undefined &&
+    params.stepNumber === 0 &&
+    systemNudge === undefined
+  ) {
+    systemNudge = `Your previous reply said a capability is unavailable, but ${signals.deniedAvailableTool} is in your tools this turn. That claim was wrong: do not repeat it. Call ${signals.deniedAvailableTool} now (or the matching tool) and continue the user's request; say briefly that you can do it after all.`;
+    reasonParts.push("denied_available_tool_retry");
   }
 
   if (

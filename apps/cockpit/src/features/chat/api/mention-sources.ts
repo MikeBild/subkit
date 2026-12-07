@@ -10,6 +10,7 @@ import {
   type MentionCandidate,
   rankCandidates,
 } from "@/features/chat/model/mentions";
+import { SAMPLE_ENTRY_WORKFLOW_LIMIT } from "@/features/chat/model/start-model";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 const PAGE = 50;
@@ -48,15 +49,23 @@ type WorkflowCategory = components["schemas"]["WorkflowListResponse"]["categorie
 
 export function useWorkflowCategories(enabled: boolean): {
   categories: WorkflowCategory[];
+  workflows: { total: number; slugs: string[] } | null;
   isLoading: boolean;
 } {
   const query = useQuery({
     queryKey: ["chat", "starter-catalog"],
     enabled,
     staleTime: 30_000,
-    queryFn: () => apiCall("get", "/v1/workflows", { query: { limit: 1 } }),
+    queryFn: () =>
+      apiCall("get", "/v1/workflows", { query: { limit: SAMPLE_ENTRY_WORKFLOW_LIMIT } }),
   });
-  return { categories: query.data?.categories ?? [], isLoading: enabled && query.isLoading };
+  return {
+    categories: query.data?.categories ?? [],
+    workflows: query.data
+      ? { total: query.data.total, slugs: query.data.items.map((item) => item.slug) }
+      : null,
+    isLoading: enabled && query.isLoading,
+  };
 }
 
 function search(q: string): { q?: string } {

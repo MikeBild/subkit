@@ -47,7 +47,7 @@ export const ChatCardSchema = z
   .object({
     id: z.string().uuid(),
     conversation_id: z.string().uuid(),
-    kind: z.enum(["confirm", "choice", "multi", "text", "form", "support", "status"]),
+    kind: z.enum(["confirm", "choice", "multi", "text", "form", "support", "status", "result"]),
     state: z.enum(["open", "fulfilled", "superseded", "expired", "cancelled"]),
     question: z.string().nullable(),
     summary: z.string().nullable(),

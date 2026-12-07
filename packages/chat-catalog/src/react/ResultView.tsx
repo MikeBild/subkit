@@ -1,9 +1,12 @@
 import { Button } from "@ui/atoms/button";
 import { Pill } from "@ui/atoms/pill";
 import { useI18n } from "@ui/lib/ui-context";
+import { cn } from "@ui/lib/utils";
+import { formatVizValue, type VizLang } from "@ui/lib/viz";
 import { FileTile } from "@ui/molecules/file-tile";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui/molecules/popover";
 import { SegmentedControl } from "@ui/molecules/segmented-control";
+import { StatRow } from "@ui/molecules/stat-tile";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ui/molecules/tabs";
 import { DataGrid } from "@ui/organisms/data-grid";
 import { MarkdownDocument } from "@ui/organisms/markdown-document";
@@ -12,6 +15,12 @@ import { Check, Copy, FileImage, FileSpreadsheet, FileText, Film, Music } from "
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { assertNever } from "../cards/kinds.ts";
 import type { CardLabels } from "../cards/labels.ts";
+import {
+  type FieldTitles,
+  fieldLabel,
+  type RecordField,
+  type RecordView,
+} from "../catalog/record.ts";
 import { type ResultFile, type ResultPayload, ResultPayloadSchema } from "../catalog/result.ts";
 import {
   detectResult,
@@ -36,6 +45,8 @@ type Labels = CardLabels;
 
 interface Formatter {
   readonly labels: Labels;
+  readonly titles: FieldTitles;
+  readonly lang: VizLang;
   readonly locale: string;
   readonly currency?: string | undefined;
 }
@@ -163,7 +174,10 @@ function Grid({ table, label, f }: { table: ResultTable; label: string; f: Forma
       label={label}
       columns={table.columns.map((key) => ({
         key,
-        label: key === "value" && table.columns.length === 1 ? f.labels.result.value : key,
+        label:
+          key === "value" && table.columns.length === 1
+            ? f.labels.result.value
+            : (f.titles[key] ?? fieldLabel(key)),
         align: numeric(key) ? "right" : "left",
       }))}
       rows={table.rows}
@@ -286,6 +300,101 @@ function Media({
   }
 }
 
+function FieldValue({ field, f }: { field: RecordField; f: Formatter }) {
+  if (typeof field.value === "number" && (field.format.unit || field.format.format))
+    return <>{formatVizValue(field.value, f.lang, field.format)}</>;
+  return <Cell value={field.value} f={f} />;
+}
+
+function RecordBody({ view, f }: { view: RecordView; f: Formatter }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4" data-slot="result-record">
+      {view.headline ? (
+        <p className="break-words text-base font-semibold" data-testid="result-record-headline">
+          {view.headline.text}
+        </p>
+      ) : null}
+      {view.stats.length > 0 ? (
+        <StatRow
+          label={f.labels.result.stats}
+          stats={view.stats.map((stat) => ({
+            label: f.titles[stat.key] ?? stat.label,
+            value: stat.value,
+            unit: stat.format.unit,
+            format: stat.format.format,
+          }))}
+        />
+      ) : null}
+      {view.fields.length > 0 ? (
+        <dl
+          aria-label={f.labels.result.details}
+          className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-y-2"
+        >
+          {view.fields.map((field) => (
+            <div key={field.key} className="contents">
+              <dt className="min-w-0 break-words text-muted-foreground">
+                {f.titles[field.key] ?? field.label}
+              </dt>
+              <dd className="mb-2 min-w-0 break-words sm:mb-0">
+                <FieldValue field={field} f={f} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
+  );
+}
+
+type SeriesChart = Extract<ResultShape, { format: "series" }>["chart"];
+
+function labelledChart(chart: SeriesChart, titles: FieldTitles): SeriesChart {
+  if (chart.type !== "bar" && chart.type !== "line" && chart.type !== "area") return chart;
+  const label = (key: string) => titles[key] ?? fieldLabel(key);
+  return {
+    ...chart,
+    ...(chart.xLabel ? { xLabel: label(chart.xLabel) } : {}),
+    series: chart.series.map((series) => ({ ...series, name: label(series.name) })),
+  };
+}
+
+export function shapeHint(shape: ResultShape, labels: Labels): string {
+  const hint = labels.result.shape;
+  switch (shape.format) {
+    case "record":
+      return hint.record(Object.keys(shape.value).length);
+    case "table":
+    case "csv":
+      return hint.list(shape.table.rows.length);
+    case "series":
+      return shape.chart.type === "line" && "dates" in shape.chart && shape.chart.dates
+        ? hint.timeSeries(shape.table.rows.length)
+        : hint.series(shape.table.rows.length);
+    case "sheets":
+      return hint.sheets(shape.sheets.length);
+    case "json":
+    case "xml":
+      return hint.structure;
+    case "scalar":
+      return hint.value;
+    case "markdown":
+    case "text":
+      return hint.text;
+    case "html":
+      return hint.page;
+    case "pdf":
+    case "image":
+    case "audio":
+    case "video":
+    case "file":
+      return hint.file;
+    case "empty":
+      return hint.empty;
+    default:
+      return assertNever(shape);
+  }
+}
+
 function Body({ shape, payload, f }: { shape: ResultShape; payload: ResultPayload; f: Formatter }) {
   const name = payload.name ?? f.labels.result.table;
   switch (shape.format) {
@@ -301,7 +410,10 @@ function Body({ shape, payload, f }: { shape: ResultShape; payload: ResultPayloa
           </TabsList>
           <TabsContent value="chart">
             <ChartFigure
-              chart={shape.chart.title ? shape.chart : { ...shape.chart, title: name }}
+              chart={labelledChart(
+                shape.chart.title ? shape.chart : { ...shape.chart, title: name },
+                f.titles,
+              )}
             />
           </TabsContent>
           <TabsContent value="table">
@@ -330,6 +442,8 @@ function Body({ shape, payload, f }: { shape: ResultShape; payload: ResultPayloa
           ))}
         </Tabs>
       );
+    case "record":
+      return <RecordBody view={shape.view} f={f} />;
     case "json":
       return <TreeView nodes={jsonNodes(shape.value, f)} label={name} />;
     case "scalar":
@@ -420,10 +534,16 @@ function Raw({ text, labels }: { text: string; labels: Labels }) {
 export function ResultViewer({
   payload,
   label,
+  heading,
+  compact = false,
+  fieldTitles,
   className,
 }: {
   payload: ResultPayload;
   label?: string | undefined;
+  heading?: "h2" | "h3" | undefined;
+  compact?: boolean | undefined;
+  fieldTitles?: FieldTitles | undefined;
   className?: string | undefined;
 }): ReactNode {
   const { t, lang } = useI18n();
@@ -433,25 +553,38 @@ export function ResultViewer({
   const raw = useMemo(() => rawText(payload), [payload]);
   const f: Formatter = {
     labels,
+    titles: fieldTitles ?? {},
+    lang,
     locale: lang === "de" ? "de-DE" : "en-US",
     currency: payload.currency,
   };
-  const title = label || payload.name;
+  const title = label || payload.name || labels.result.heading;
+  const Title = heading ?? "span";
   return (
     <article
-      aria-label={title || labels.result.view}
+      aria-label={title}
       data-slot="result-view"
       data-format={shape.format}
-      className={`flex min-w-0 flex-col gap-2 ${className ?? ""}`}
+      className={cn("flex min-w-0 flex-col", compact ? "gap-3" : "gap-4", className)}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {title ? (
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
-        ) : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          <Title
+            className={cn(
+              "min-w-0 truncate",
+              compact ? "text-sm font-medium" : "text-base font-semibold",
+            )}
+          >
+            {title}
+          </Title>
+          <span className="text-xs text-muted-foreground" data-testid="result-view-hint">
+            {shapeHint(shape, labels)}
+          </span>
+        </span>
         {payload.truncated ? <Pill tone="warning">{labels.result.truncated}</Pill> : null}
         <span className="ml-auto flex items-center gap-1">
           <SegmentedControl
-            label={title || labels.result.view}
+            label={title}
             value={mode}
             onValueChange={(next) => setMode(next === "raw" ? "raw" : "view")}
             options={[

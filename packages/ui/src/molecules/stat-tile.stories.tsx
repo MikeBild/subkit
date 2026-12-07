@@ -51,6 +51,24 @@ export const GoodWhenDown: Story = {
 
 export const NoValue: Story = { args: { stat: { label: "Runs this week", value: null } } };
 
+const LONG_LABEL = "Maximum chance of precipitation over the whole day";
+
+export const LongLabel: Story = {
+  args: { stat: { label: LONG_LABEL, value: 100, unit: "%" } },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 176 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const label = within(canvasElement).getByText(LONG_LABEL);
+    await expect(label).toHaveAttribute("title", LONG_LABEL);
+    await expect(label).toHaveClass("line-clamp-2");
+  },
+};
+
 const fits: Story["play"] = async ({ canvasElement }) => {
   const row = canvasElement.querySelector<HTMLElement>("[data-slot=stat-row]");
   if (!row) throw new Error("row missing");

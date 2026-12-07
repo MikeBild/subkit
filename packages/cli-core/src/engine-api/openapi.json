@@ -30199,6 +30199,13 @@
                   },
                   "default": []
                 },
+                "documented_endpoints": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorTemplateDocumentedEndpointOutput"
+                  },
+                  "default": []
+                },
                 "operator_quirks": {
                   "$ref": "#/components/schemas/OperatorQuirks"
                 },
@@ -30298,6 +30305,7 @@
                 "credential_hints",
                 "base_url_options",
                 "example_paths",
+                "documented_endpoints",
                 "recipes",
                 "aws_service",
                 "aws_region",
@@ -31116,6 +31124,156 @@
           "recommended_backoff_ms"
         ]
       },
+      "ConnectorTemplateDocumentedEndpoint": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^\\/"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "in": {
+                  "type": "string",
+                  "enum": [
+                    "path",
+                    "query",
+                    "header",
+                    "cookie",
+                    "body"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "name",
+                "in"
+              ]
+            },
+            "default": []
+          },
+          "example_query": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {}
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "summary"
+        ]
+      },
+      "ConnectorTemplateDocumentedEndpointOutput": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^\\/"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "in": {
+                  "type": "string",
+                  "enum": [
+                    "path",
+                    "query",
+                    "header",
+                    "cookie",
+                    "body"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "name",
+                "in",
+                "required",
+                "type"
+              ]
+            },
+            "default": []
+          },
+          "example_query": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {}
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "summary",
+          "params",
+          "example_query"
+        ]
+      },
       "OperatorQuirks": {
         "type": "object",
         "properties": {
@@ -31755,6 +31913,13 @@
             },
             "default": []
           },
+          "documented_endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorTemplateDocumentedEndpointOutput"
+            },
+            "default": []
+          },
           "operator_quirks": {
             "$ref": "#/components/schemas/OperatorQuirks"
           },
@@ -31850,6 +32015,7 @@
           "credential_hints",
           "base_url_options",
           "example_paths",
+          "documented_endpoints",
           "recipes",
           "aws_service",
           "aws_region",
@@ -32048,6 +32214,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            },
+            "default": []
+          },
+          "documented_endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorTemplateDocumentedEndpoint"
             },
             "default": []
           },
@@ -34312,7 +34485,8 @@
           "swagger-ui-scrape",
           "llms-txt",
           "html-scrape",
-          "playwright-crawl"
+          "playwright-crawl",
+          "template-documented"
         ]
       },
       "DiscoveredAuthScheme": {
@@ -39915,6 +40089,13 @@
               },
               "attachment": {
                 "$ref": "#/components/schemas/IntakeAttachment"
+              },
+              "independent": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "Present when the note was collected as an independent note: it is never merged into a similar item and no similar item is merged into it."
               }
             },
             "required": [
@@ -40102,6 +40283,10 @@
           },
           "original_snapshot": {
             "$ref": "#/components/schemas/IntakeOriginalSnapshot"
+          },
+          "independent_note": {
+            "type": "boolean",
+            "description": "Collect a note on its own: it is never merged into a similar open item and no similar item is merged into it. Only for notes without source_url."
           }
         },
         "required": [
@@ -45319,7 +45504,8 @@
               "text",
               "form",
               "support",
-              "status"
+              "status",
+              "result"
             ]
           },
           "state": {
@@ -52942,6 +53128,13 @@
                 "kind"
               ]
             }
+          },
+          "uses": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "required": [
@@ -52950,7 +53143,8 @@
           "rules",
           "areas",
           "catalog",
-          "legacy"
+          "legacy",
+          "uses"
         ]
       },
       "WorkspaceMcpChangeApprovals": {

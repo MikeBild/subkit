@@ -14,6 +14,7 @@ export interface ChatApproval {
   savesInactiveWorkflow: boolean;
   expiresAt: string;
   oauth?: "start" | "complete";
+  oauthConnectorId?: string;
   singleRun?: boolean;
   heldWrites?: boolean;
   kind?: string;
@@ -42,6 +43,21 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+function oauthConnector(id: unknown): { oauthConnectorId?: string } {
+  return typeof id === "string" && id ? { oauthConnectorId: id } : {};
+}
+
+export function oauthSignInCompletes(
+  approval: Pick<ChatApproval, "oauth" | "oauthConnectorId"> | null,
+  finished: { connectorId: string; outcome: "succeeded" | "failed" } | null,
+): boolean {
+  return (
+    approval?.oauth === "complete" &&
+    finished?.outcome === "succeeded" &&
+    approval.oauthConnectorId === finished.connectorId
+  );
 }
 
 export function withWorkflowName(
@@ -137,6 +153,9 @@ export function chatApproval(
               | "start",
           }
         : {}),
+    ...(call.tool === "authenticate_oauth" && pending.prompt?.intent_kind === "oauth_completed"
+      ? oauthConnector(record(call.input).connector_id ?? detail?.conversation.target_connector_id)
+      : {}),
     ...(pending.prompt?.authorization_url
       ? { authorizationUrl: pending.prompt.authorization_url }
       : {}),

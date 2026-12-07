@@ -22,6 +22,12 @@ import type { DraftDocument, TurnEvent } from "../types.ts";
 import type { resolveLanguageModel } from "./model-resolver.ts";
 import type { LoadedSkillEntry } from "./skill-recency.ts";
 
+export interface ResumedDecision {
+  tool_name: string;
+  status: "resolved" | "cancelled" | "timeout";
+  confirmed: boolean | null;
+}
+
 export interface RunLoopParams {
   db: Db;
   tenant_id: string;
@@ -33,6 +39,7 @@ export interface RunLoopParams {
   workflow_id: string | null;
   user_message: string | null;
   resumed_answer?: boolean;
+  resumed_decision?: ResumedDecision;
   user_references?: ConversationReference[] | null;
   step_budget?: number;
   user_memory?: string | null;
@@ -157,6 +164,7 @@ export interface Attempt {
   turnTools: ToolSet;
   turnBudgetMs: number;
   firstChunkTimeoutMs: number;
+  chunkTimeoutMs: number;
   streamStartedAt: number;
   lastStepEnd: number;
   activeStepModel: string;

@@ -26,11 +26,13 @@ import { reviewTurnReply } from "./review.ts";
 import { resolveTurnSkills } from "./skills.ts";
 import {
   abstainedStopCondition,
+  askedQuestionStopCondition,
   automationReviewStopCondition,
   committedStopCondition,
   noProgressRepairStopCondition,
   pausedStopCondition,
 } from "./stop-conditions.ts";
+import { detectToolHallucinatedAbsence } from "./tool-not-available-guard.ts";
 import type {
   RunLoopParams,
   RunLoopResult,
@@ -50,23 +52,26 @@ async function settleHostedTrialMessageSlot(env: TurnEnv): Promise<void> {
 }
 
 export {
+  _setConverseChunkTimeoutMsForTests,
   _setConverseFirstChunkTimeoutMsForTests,
+  CONVERSE_CHUNK_TIMEOUT_MS,
   CONVERSE_FIRST_CHUNK_TIMEOUT_MS,
+  CONVERSE_LOCAL_CHUNK_TIMEOUT_MS,
 } from "./attempt.ts";
 export type { RunLoopParams, RunLoopResult } from "./types.ts";
 
-function turnStopConditions(budget: number): TurnStopConditions {
+function turnStopConditions(budget: number, creationOpen: boolean): TurnStopConditions {
   return [
     stepCountIs(budget),
-    hasToolCall("ask_user_choice"),
+    askedQuestionStopCondition("ask_user_choice"),
     hasToolCall("ask_user_multi"),
-    hasToolCall("ask_user_text"),
-    hasToolCall("ask_user_form"),
+    askedQuestionStopCondition("ask_user_text"),
+    askedQuestionStopCondition("ask_user_form"),
     hasToolCall("schedule_task_check"),
     abstainedStopCondition,
     pausedStopCondition,
     automationReviewStopCondition,
-    committedStopCondition,
+    ...(creationOpen ? [] : [committedStopCondition]),
     turnLoopBudgetStopCondition,
     noProgressRepairStopCondition,
   ];
@@ -153,12 +158,13 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
       prompt,
       contextCap: preflight.contextCap,
       estimatedPromptTokens: preflight.estimatedPromptTokens,
-      stopWhen: turnStopConditions(base.budget),
+      stopWhen: turnStopConditions(base.budget, base.creationRequest !== null),
     };
     return { env, messages: preflight.messages };
   };
   const first = await runTurnAttempts(base, state, prepare, { require_tools: requiresTools });
-  const env = await continueCreationRequest(base, state, first, prepare);
+  const continued = await continueCreationRequest(base, state, first, prepare);
+  const env = await retryDeniedAvailableTool(base, state, continued, prepare);
   await closeTurnReply(env, state);
   await settleHostedTrialMessageSlot(env);
   await reviewTurnReply(env, state);
@@ -178,7 +184,11 @@ async function continueCreationRequest(
     !creationUnfinished({
       kind: base.creationRequest,
       events: env.events,
-      paletteTools: Object.keys(env.tools),
+      canAuthor:
+        !env.textOnly &&
+        base.p.surface !== "chat" &&
+        base.p.principal?.provider !== "chat" &&
+        env.executionGate.reason !== "explicit_no_run",
       pendingElicitation: Boolean(env.signals.pendingElicitation),
       committed: Boolean(env.signals.committed),
       stopped: state.cancelled || env.abort.signal.aborted,
@@ -197,5 +207,39 @@ async function continueCreationRequest(
     kind: base.creationRequest,
   });
   base.stepRouterSignals.continueCreationRequest = base.creationRequest;
+  return runTurnAttempts(base, state, prepare, { require_tools: true });
+}
+
+async function retryDeniedAvailableTool(
+  base: TurnBase,
+  state: TurnState,
+  env: TurnEnv,
+  prepare: Parameters<typeof runTurnAttempts>[2],
+): Promise<TurnEnv> {
+  if (
+    base.route.funded_trial ||
+    base.stepRouterSignals.deniedAvailableTool !== undefined ||
+    env.signals.pendingElicitation ||
+    env.signals.committed ||
+    env.signals.outputCut ||
+    state.cancelled ||
+    env.abort.signal.aborted
+  )
+    return env;
+  const verdict = detectToolHallucinatedAbsence({
+    assistantText: env.signals.lastAssistantText ?? "",
+    palette: new Set(Object.keys(env.tools)),
+  });
+  if (!verdict.hallucinated || !verdict.toolName) return env;
+  logger.info({
+    module: "conversation",
+    action: "loop.denied_available_tool_retried",
+    msg: "reply called an available capability unavailable — retrying once with that tool",
+    conversation_id: base.p.conversation_id,
+    tenant_id: base.p.tenant_id,
+    tool: verdict.toolName,
+    capability: verdict.capability,
+  });
+  base.stepRouterSignals.deniedAvailableTool = verdict.toolName;
   return runTurnAttempts(base, state, prepare, { require_tools: true });
 }

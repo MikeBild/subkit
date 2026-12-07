@@ -9,6 +9,7 @@ export type ApprovalResumeEnqueuer = (p: {
   elicitation_id: string;
   approval_id: string;
   approver_user_id: string | null;
+  approver_session_id?: string | null;
   decision: "approve" | "decline";
 }) => Promise<boolean>;
 
@@ -23,6 +24,7 @@ export async function completeApprovalBackedElicitation(
     approval_id: string;
     decision: "approve" | "decline";
     approver_user_id: string | null;
+    approver_session_id?: string | null;
     resume: ApprovalResumeEnqueuer;
   },
   db: Db,
@@ -68,6 +70,7 @@ export async function completeApprovalBackedElicitation(
         elicitation_id: row.id,
         approval_id: p.approval_id,
         approver_user_id: p.approver_user_id,
+        ...(p.approver_session_id ? { approver_session_id: p.approver_session_id } : {}),
         decision: p.decision,
       });
       if (enqueued) {
