@@ -8,6 +8,7 @@ import { ErrorSchema, IdParam } from "../../../api/common-schemas.ts";
 import { isRejection, storeConversationAttachment } from "../../../api/index.ts";
 import {
   type AppendMessageResult,
+  answerTypedFinalRun,
   appendUserMessage,
   type ConversationTurnOutcome,
   describeTurnFailure,
@@ -28,7 +29,10 @@ import {
   registerConversationAbort,
   unregisterConversationAbort,
 } from "../../../conversations/public/lifecycle.ts";
+import type { FinalizeFollowUp } from "../../../conversations/public/tool-contract.ts";
 import { logger } from "../../../logging/index.ts";
+import { enqueueElicitationResume } from "../../../queue/approval-resume.ts";
+import { getBoss } from "../../../queue/boss.ts";
 import { HttpError } from "../../errors.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import type { AppEnv } from "../../openapi.ts";
@@ -120,6 +124,14 @@ const uploadRoute = createRoute({
   },
 });
 
+function runningBoss() {
+  try {
+    return getBoss();
+  } catch {
+    return undefined;
+  }
+}
+
 export function registerMessagesRoutes(app: OpenAPIHono<AppEnv>): void {
   app.openapi(appendRoute, async (c) => {
     const principal = requireAuth(c);
@@ -132,6 +144,39 @@ export function registerMessagesRoutes(app: OpenAPIHono<AppEnv>): void {
       actor_id: principal.id,
       principal,
     });
+    const boss = c.get("boss") ?? runningBoss();
+    const followUp: FinalizeFollowUp = {
+      boss,
+      ...(boss ? { resume: (request) => enqueueElicitationResume(request, db, boss) } : {}),
+    };
+    const typed = await answerTypedFinalRun(
+      {
+        tenant_id: principal.tenant_id,
+        conversation_id: id,
+        principal,
+        message: body.message,
+        locale: conversationLocale(c.req.header("cookie"), c.req.header("accept-language")),
+      },
+      db,
+      followUp,
+    );
+    if (typed) {
+      const current = await getConversation(principal.tenant_id, id, db, principal);
+      if (!current) throw new HttpError(404, "conversation_not_found", "conversation not found");
+      const answered: ConversationTurnOutcome = {
+        conversation: current.conversation,
+        result: {
+          events: [],
+          status: current.conversation.status === "awaiting_input" ? "awaiting_input" : "active",
+          ...(typed.kind === "asked" ? { pending_elicitation_id: typed.elicitation_id } : {}),
+        },
+      };
+      if (wantsSSE(c.req.header("accept")))
+        return streamSSE(c, async (stream) => {
+          await stream.writeSSE(outcomeFrame(answered));
+        }) as Response & RouteConfigToTypedResponse<typeof appendRoute>;
+      return c.json(serializeConversation(answered), 200);
+    }
     const turnAbortCtrl = await registerConversationAbort(principal.tenant_id, id, db);
     let ownershipTransferred = false;
     try {
@@ -164,6 +209,7 @@ export function registerMessagesRoutes(app: OpenAPIHono<AppEnv>): void {
             user_memory: appended.user_memory,
             turn_abort_ctrl: turnAbortCtrl,
             runtime_context: runtimeContext,
+            final_run_follow_up: followUp,
             ...(turnSurface ? { surface: turnSurface } : {}),
             ...(body.step_budget !== undefined ? { step_budget: body.step_budget } : {}),
             ...(body.client_suppress !== undefined

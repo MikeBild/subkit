@@ -17,6 +17,7 @@ import {
   type FinalRunReceipt,
   type FinalRunState,
   finalRunActions,
+  finalRunConfirmedBy,
   finalRunOptions,
   finalRunOutcome,
   sameEffects,
@@ -75,6 +76,12 @@ export function FinalRunCardView({
           : outcome.kind === "run_blocked"
             ? t("finalRun.runBlocked", { environment: environmentLabel(outcome.environment) })
             : t("finalRun.doneRun", { environment: environmentLabel(outcome.environment) })
+    : null;
+  const confirmedBy = state === "done" && receipt ? finalRunConfirmedBy(receipt) : null;
+  const confirmedLine = confirmedBy
+    ? confirmedBy.kind === "rule"
+      ? t("finalRun.confirmedByRule", { name: confirmedBy.name })
+      : t("finalRun.confirmedTyped")
     : null;
   const actions =
     state === "done" ? (
@@ -168,6 +175,11 @@ export function FinalRunCardView({
               ? t("finalRun.acting")
               : (outcomeLine ?? "")}
         </p>
+        {confirmedLine ? (
+          <p className="text-muted-foreground" data-testid={`${testId}-confirmed-by`}>
+            {confirmedLine}
+          </p>
+        ) : null}
         {receipt && state !== "done" ? (
           <>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">

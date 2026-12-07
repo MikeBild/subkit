@@ -25,6 +25,7 @@ import {
   ElicitationNotFoundError,
   ElicitationValidationError,
 } from "../errors.ts";
+import { confirmPickedFinalRun, finalRunFollowUp, isFinalRunPick } from "../final-run-confirm.ts";
 import { checkLocalDecision, recordLocalDecision } from "../local-confirmation.ts";
 import { runLoop } from "../loop/index.ts";
 import type { ResumedDecision } from "../loop/types.ts";
@@ -216,6 +217,8 @@ async function settleElicitation(
       autoPersist: { dispatched: false },
     });
   }
+  const picked = await settleFinalRunPick(p, exec, pendingRow, principal);
+  if (picked) return picked;
   const output =
     pendingRow?.tool_name === "ask_user_confirm" ? normalizeConfirmOutput(p.output) : p.output;
   if (pendingRow && pendingRow.status === "pending") {
@@ -368,6 +371,54 @@ async function settleElicitation(
   });
 }
 
+async function settleFinalRunPick(
+  p: RespondElicitationParams,
+  exec: Db,
+  row: ElicitationRecord,
+  principal: ResolvedPrincipal | null | undefined,
+): Promise<ConversationTurnOutcome | null> {
+  if (row.status !== "pending" || !isFinalRunPick(row) || p.resolution_status === "cancelled")
+    return null;
+  if (p.answer_actor.kind !== "human" || !principal) return null;
+  const value = (p.output as { value?: unknown } | null)?.value;
+  if (typeof value !== "string") return null;
+  const receipt = await confirmPickedFinalRun(
+    {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      pick: row,
+      picked: value,
+      principal,
+    },
+    exec,
+    await finalRunFollowUp(exec),
+  );
+  if (!receipt) return null;
+  const { resolveElicitation } = await import("../elicitations.ts");
+  await resolveElicitation(
+    {
+      tenant_id: p.tenant_id,
+      id: row.id,
+      output: { value },
+      decided_by: { kind: "user", id: principal.id },
+    },
+    exec,
+  );
+  if (row.tool_call_id)
+    await exec
+      .update(conversationToolCalls)
+      .set({ output: { ok: true, data: { value } }, outcome: "ok" })
+      .where(
+        and(
+          eq(conversationToolCalls.tenant_id, p.tenant_id),
+          eq(conversationToolCalls.id, row.tool_call_id),
+        ),
+      );
+  const conv = await getConversation(p.tenant_id, p.conversation_id, exec);
+  if (!conv) throw new ConversationNotFoundError(p.conversation_id);
+  return { conversation: conv.conversation, result: { events: [], status: "active" } };
+}
+
 interface DecidedTurn {
   principal: ResolvedPrincipal | null | undefined;
   run_actor_id: string | null;
@@ -482,7 +533,9 @@ async function continueAfterDecision(
     user_message: null,
     ...(resolved.status === "resolved" && isBusinessDecisionTool(resolved.tool_name)
       ? { resumed_answer: true }
-      : { resumed_decision: resumedDecision(resolved.tool_name, resolved.status, output) }),
+      : {
+          resumed_decision: resumedDecision(resolved.tool_name, resolved.status, resolved.output),
+        }),
     turn_abort_ctrl: p.turn_abort_ctrl,
     ...(p.surface ? { surface: p.surface } : {}),
     ...(p.locale ? { locale: p.locale } : {}),

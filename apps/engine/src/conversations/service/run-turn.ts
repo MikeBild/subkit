@@ -16,8 +16,10 @@ import type { ElicitationBridge } from "../elicitation-bridge.ts";
 import { elicitationRefusalOutput } from "../elicitation-refusal.ts";
 import { createElicitation } from "../elicitations.ts";
 import { tryFastPath } from "../fast-path.ts";
+import { confirmFinalRunByRule, finalRunFollowUp } from "../final-run-confirm.ts";
 import { type RunLoopResult, runLoop } from "../loop/index.ts";
 import { appendMessage, insertToolCall, updateToolCallOutput } from "../persistence/index.ts";
+import type { FinalizeFollowUp } from "../persistence/workflow-review-run.ts";
 import type { ConversationReference } from "../references.ts";
 import { refreshConversationTitle, shouldRefreshTitle } from "../title.ts";
 import { conversationTurnId, markConversationTurnFailed } from "../turns.ts";
@@ -58,6 +60,7 @@ export interface RunConversationTurnParams {
   elicitationBridge?: ElicitationBridge;
   event?: RequestCredentialFormEvent;
   principal?: ResolvedPrincipal | null;
+  final_run_follow_up?: FinalizeFollowUp;
 }
 
 export async function runConversationTurn(
@@ -189,7 +192,7 @@ async function finishLoopTurn(
   conv: LoadedConversation,
   askBeforeWriting: boolean,
 ): Promise<ConversationTurnOutcome> {
-  const result = await runLoop({
+  const loopResult = await runLoop({
     db: exec,
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
@@ -215,6 +218,17 @@ async function finishLoopTurn(
       : {}),
     ...(p.elicitationBridge ? { elicitationBridge: p.elicitationBridge } : {}),
   });
+  const ruled =
+    loopResult.status === "awaiting_input" && p.principal
+      ? await confirmFinalRunByRule(
+          { tenant_id: p.tenant_id, conversation_id: p.conversation_id, principal: p.principal },
+          exec,
+          p.final_run_follow_up ?? (await finalRunFollowUp(exec)),
+        )
+      : null;
+  const result: RunLoopResult = ruled
+    ? { events: loopResult.events, status: "active" }
+    : loopResult;
 
   const updated = await getConversation(
     p.tenant_id,

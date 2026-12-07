@@ -28,6 +28,8 @@ export const PrepareWorkflowReviewSchema = z
   })
   .strict();
 export const REVIEW_APPROVAL_SOURCES = ["click", "typed"] as const;
+export const REVIEW_CONFIRMATION_SOURCES = ["click", "typed", "rule"] as const;
+export type ReviewConfirmationSource = (typeof REVIEW_CONFIRMATION_SOURCES)[number];
 export const FinalizeWorkflowReviewSchema = z
   .object({
     expected_snapshot_digest: digest,
@@ -96,6 +98,7 @@ export const WorkflowReviewReceiptSchema = z
     approval: z.object({
       required: z.boolean(),
       reason: z.enum(["rule", "confirmed", "none"]),
+      rule_id: z.string().uuid().optional(),
     }),
     result: z
       .object({
@@ -106,7 +109,15 @@ export const WorkflowReviewReceiptSchema = z
         activated: z.boolean(),
         granted: z.boolean(),
         pair_request_id: z.string().uuid().nullable(),
-        approval_source: z.enum(REVIEW_APPROVAL_SOURCES).nullable(),
+        approval_source: z
+          .enum(REVIEW_CONFIRMATION_SOURCES)
+          .nullable()
+          .describe("How the final run was confirmed: a click, a typed short reply or a rule."),
+        approval_rule: z
+          .object({ id: z.string().uuid(), name: z.string() })
+          .nullable()
+          .optional()
+          .describe("The workspace rule that confirmed the final run instead of the person."),
         run: z
           .object({
             state: z.enum(["not_requested", "blocked", "queued", "running", "succeeded", "failed"]),

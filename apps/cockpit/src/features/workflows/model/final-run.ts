@@ -56,3 +56,13 @@ export function finalRunOutcome(receipt: FinalRunReceipt): FinalRunOutcome | nul
   if (run.state === "blocked") return { kind: "run_blocked", environment };
   return { kind: "running", environment, executionId: run.execution_id };
 }
+
+export type FinalRunConfirmedBy = { kind: "rule"; name: string } | { kind: "typed" };
+
+export function finalRunConfirmedBy(receipt: FinalRunReceipt): FinalRunConfirmedBy | null {
+  const result = receipt.result;
+  if (result?.approval_source === "rule" && result.approval_rule)
+    return { kind: "rule", name: result.approval_rule.name };
+  if (result?.approval_source === "typed") return { kind: "typed" };
+  return null;
+}

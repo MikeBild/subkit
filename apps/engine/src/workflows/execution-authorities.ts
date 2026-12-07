@@ -439,6 +439,8 @@ export async function grantWorkflowAuthorityLocked(
     task_grant_id?: string;
     tool_pins?: "compared" | "refuse";
     pair_request_id?: string;
+    approval_source?: "click" | "typed" | "rule";
+    approval_rule_id?: string | null;
   } = {},
 ) {
   assertHumanSessionProof(tx, proof, principal);
@@ -579,6 +581,8 @@ export async function grantWorkflowAuthorityLocked(
         open_ended: until === null && maxRuns === null,
         ...(input.conversation_id ? { conversation_id: input.conversation_id } : {}),
         ...(origin.task_grant_id ? { task_grant_id: origin.task_grant_id } : {}),
+        ...(origin.approval_source ? { approval_source: origin.approval_source } : {}),
+        ...(origin.approval_rule_id ? { approval_rule_id: origin.approval_rule_id } : {}),
       },
     },
     tx,

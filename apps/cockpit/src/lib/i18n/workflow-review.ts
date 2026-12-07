@@ -282,6 +282,8 @@ export const workflowReviewEn = {
   "finalRun.failed": "This could not be finished. {reason}",
   "finalRun.noRunInput": "Run now needs a passed trial run with inputs.",
   "finalRun.retry": "Try again",
+  "finalRun.confirmedByRule": "Confirmed by rule “{name}”.",
+  "finalRun.confirmedTyped": "Confirmed by your reply in the chat.",
 } as const;
 
 export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
@@ -580,4 +582,6 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
   "finalRun.noRunInput":
     "Für „Jetzt ausführen“ braucht es einen bestandenen Probe-Run mit Eingaben.",
   "finalRun.retry": "Erneut versuchen",
+  "finalRun.confirmedByRule": "Durch die Regel „{name}“ bestätigt.",
+  "finalRun.confirmedTyped": "Durch deine Antwort im Chat bestätigt.",
 };

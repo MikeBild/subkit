@@ -213,4 +213,32 @@ describe("final run model", () => {
       ),
     ).toEqual({ kind: "saved" });
   });
+
+  test("done by a workspace rule: the card names the rule that confirmed it", () => {
+    const confirmed = receipt({
+      status: "completed",
+      approval: { required: false, reason: "rule" },
+      result: {
+        workflow_id: "00000000-0000-4000-8000-000000000002",
+        authority_id: "00000000-0000-4000-8000-000000000003",
+        schedule_id: null,
+        saved: true,
+        activated: true,
+        granted: true,
+        pair_request_id: null,
+        approval_source: "rule",
+        approval_rule: {
+          id: "00000000-0000-4000-8000-000000000005",
+          name: "Wetter-Workflows immer",
+        },
+        run: { state: "queued", execution_id: null, reason: null },
+      },
+    });
+    expect(render("done", confirmed, "de").text).toContain(
+      "Durch die Regel „Wetter-Workflows immer“ bestätigt.",
+    );
+    expect(render("done", confirmed, "en").text).toContain(
+      "Confirmed by rule “Wetter-Workflows immer”.",
+    );
+  });
 });
