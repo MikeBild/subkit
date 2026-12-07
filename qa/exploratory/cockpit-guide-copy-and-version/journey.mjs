@@ -89,6 +89,7 @@ try {
     row.actual={label,engine:descriptor.version,signedRelease:expected};
     assert.equal(typeof descriptor.version,'string');
     assert.ok(descriptor.version.length>0);
+    assert.equal(descriptor.version,expected.replace(/-main\.[0-9a-f]{12}$/,''));
     assert.equal(label.split(/\r?\n/)[0],'Applies to SubKit '+descriptor.version);
   });
 } catch (error) { report.setup_error=String(error.message); }
