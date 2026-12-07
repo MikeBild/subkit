@@ -108,7 +108,6 @@ test("a workflow sends its HTTP request to the configured local connector in str
   }
 });
 
-// A connectorless request must not acquire the local connector exemption.
 test("bug #1025: strict egress refuses connectorless loopback HTTP before dispatch", async () => {
   await ensureTestConfig();
   const previousMode = getConfig().egress.mode;
