@@ -5,7 +5,11 @@ import { logger } from "../logging/index.ts";
 import { loadDraft } from "./draft.ts";
 import { listElicitationsForConversation } from "./elicitations.ts";
 import { isFinalRunCard } from "./final-run-confirm.ts";
-import { finalRunDraftDigest, rendersFinalRunCard } from "./final-run-draft.ts";
+import {
+  FINAL_RUN_CARD_FOLLOWS,
+  finalRunDraftDigest,
+  rendersFinalRunCard,
+} from "./final-run-draft.ts";
 import type { RunLoopResult } from "./loop/types.ts";
 import {
   conversationWorkflowTarget,
@@ -20,6 +24,20 @@ function digestOf(input: unknown): unknown {
   return input !== null && typeof input === "object" && !Array.isArray(input)
     ? (input as { draft_digest?: unknown }).draft_digest
     : undefined;
+}
+
+function promisedWorkflow(events: readonly TurnEvent[]): string | null {
+  for (const event of [...events].reverse()) {
+    if (event.type !== "tool_result") continue;
+    const output = event.output as { status?: unknown; workflow_id?: unknown; data?: unknown };
+    const data = (output?.data && typeof output.data === "object" ? output.data : output) as {
+      status?: unknown;
+      workflow_id?: unknown;
+    } | null;
+    if (data?.status === FINAL_RUN_CARD_FOLLOWS.status && typeof data.workflow_id === "string")
+      return data.workflow_id;
+  }
+  return null;
 }
 
 export interface FinalRunOpenParams {
@@ -43,11 +61,16 @@ export async function openFinalRunCardAfterTurn(
   const draft = await loadDraft(p.tenant_id, p.conversation_id, p.db, p.principal);
   const digest = finalRunDraftDigest(draft);
   if (!digest) return result;
-  const target = await conversationWorkflowTarget(p.db, p.tenant_id, p.conversation_id);
+  const promised = promisedWorkflow(result.events);
+  const target =
+    promised ?? (await conversationWorkflowTarget(p.db, p.tenant_id, p.conversation_id));
   if (!(await workflowStillNew(p.db, p.tenant_id, target))) return result;
   const questions = await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db);
   if (questions.some((question) => question.status === "pending")) return result;
-  if (questions.some((question) => isFinalRunCard(question) && digestOf(question.input) === digest))
+  if (
+    !promised &&
+    questions.some((question) => isFinalRunCard(question) && digestOf(question.input) === digest)
+  )
     return result;
   const copy = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
   const input = {

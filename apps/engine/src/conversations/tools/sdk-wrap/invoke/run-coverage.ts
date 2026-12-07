@@ -34,6 +34,19 @@ export async function runWorkflowTargetRef(
     : { kind: "absent" };
 }
 
+export async function runHandsOverToFinalCard(
+  ctx: Pick<ToolContext, "db" | "tenant_id" | "getDraft">,
+  tool: string,
+  args: Record<string, unknown>,
+): Promise<boolean> {
+  if (tool !== "run_workflow" || args.preserve_draft === true) return false;
+  const ref = typeof args.workflow === "string" && args.workflow ? args.workflow : undefined;
+  const target = await runWorkflowTargetRef(ctx, ref);
+  if (target.kind !== "matched") return false;
+  const workflow = await resolveWorkflowByIdOrSlug(ctx.db, ctx.tenant_id, target.id);
+  return workflow !== null && workflow.current_version_id === null;
+}
+
 export type GateCoverage =
   | { covered: true; authority_id: string; environment: "dev" | "prod" }
   | { covered: false };

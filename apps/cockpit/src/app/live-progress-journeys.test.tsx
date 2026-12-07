@@ -131,6 +131,30 @@ isolated("Chat › the activity line follows the steps of a running turn", async
   expect(app.find("chat-answer")).not.toBeNull();
 });
 
+for (const started of [false, true])
+  isolated(
+    `Chat › Stop on the first turn of a new chat cancels it ${started ? "after" : "before"} its id is known`,
+    async () => {
+      const turn = liveStream();
+      const app = await mount("/chat?prompt=Hello", { routes: chatRoutes(turn) });
+      await app.click("chat-composer-submit");
+      if (started) {
+        turn.push("conversation_started", { conversation: { id: CONVERSATION } });
+        await app.settle();
+      }
+      await app.click("chat-composer-submit");
+      expect(app.seen).not.toContain("POST /v1/conversations//cancel");
+      if (!started) {
+        turn.push("conversation_started", { conversation: { id: CONVERSATION } });
+        await app.settle();
+      }
+      expect(app.seen.filter((call) => call.endsWith("/cancel"))).toEqual([
+        `POST /v1/conversations/${CONVERSATION}/cancel`,
+      ]);
+      turn.close();
+    },
+  );
+
 isolated("Chat › reduced motion keeps the activity indicator still", async () => {
   const turn = liveStream();
   const app = await mount("/chat?prompt=Hello", { routes: chatRoutes(turn), reducedMotion: true });

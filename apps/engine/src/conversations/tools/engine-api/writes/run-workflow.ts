@@ -38,7 +38,11 @@ import {
 import { buildRawStepResults } from "../../step-results.ts";
 import { loadWorkflowInputFile, WorkflowInputFileSchema } from "../../workflow-file-input.ts";
 import { structuredInputFields, workflowInputSlot } from "../../workflow-input-normalize.ts";
-import { activationRequiredRefusal, finalRunCardInstead } from "./activation-required.ts";
+import {
+  activationRequiredRefusal,
+  finalRunCardAfterTrial,
+  finalRunCardInstead,
+} from "./activation-required.ts";
 import { detectRepairLoop } from "./repair-loop-history.ts";
 import { describeRunWorkflowError } from "./run-workflow-error.ts";
 
@@ -219,6 +223,10 @@ export const runWorkflowTool: ConversationTool = {
       };
       const finalCard = await finalRunCardInstead(ctx, versions);
       if (finalCard) return { ok: true, data: finalCard };
+      const trial = args.preserve_draft
+        ? null
+        : await finalRunCardAfterTrial(ctx, versions, args.input);
+      if (trial) return trial;
       return {
         ok: false,
         data: withStatus(await activationRequiredRefusal(ctx, versions), "failed"),

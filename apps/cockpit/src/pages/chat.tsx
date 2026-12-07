@@ -699,7 +699,6 @@ export function ChatPage() {
 
           <ChatComposerArea
             turn={turn}
-            activeId={activeId}
             conversationFailed={conversationFailed}
             busy={busy}
             status={status}

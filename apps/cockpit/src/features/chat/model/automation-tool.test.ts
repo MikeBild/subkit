@@ -83,6 +83,16 @@ test("the run refusal that promises the review dialog carries it", () => {
   });
   expect(chatAutomationTool(refused)).toEqual({ workflowId: id, environments: ["dev"] });
   expect(
+    chatAutomationTool({
+      ...refusal({
+        ok: false,
+        data: { error_code: "workflow_activation_required", automation_review },
+      }),
+      state: "output-error",
+      errorText: "workflow_activation_required",
+    } as ToolPart),
+  ).toEqual({ workflowId: id, environments: ["dev"] });
+  expect(
     chatAutomationTool(
       refusal({ ok: false, data: { error_code: "workflow_not_found", automation_review } }),
     ),

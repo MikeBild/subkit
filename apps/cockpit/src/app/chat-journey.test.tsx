@@ -413,3 +413,50 @@ isolated(
     expect(app.missingKeys()).toEqual([]);
   },
 );
+
+async function typeOnFinalCard(reply: string) {
+  const base = `/v1/conversations/${CONVERSATION}`;
+  const bodies: Record<string, unknown[]> = {};
+  const record = (key: string, init?: RequestInit) => {
+    bodies[key] = [...(bodies[key] ?? []), init?.body ? JSON.parse(String(init.body)) : null];
+  };
+  const app = await mount(`/chat/${CONVERSATION}`, {
+    permissions: [...BASE_PERMISSIONS, "conversation:read"],
+    routes: {
+      "/v1/conversations": () => ({ items: [conversationRecord(TITLE)], next_cursor: null }),
+      [base]: () => detail("draft"),
+      [`${base}/tool-policies`]: () => ({ policies: {}, eligible_no_confirm_tools: [] }),
+      [`POST ${base}/workflow-reviews`]: () => receipt(false, false),
+      [`POST ${base}/messages`]: (_url, init) => {
+        record("messages", init);
+        return stream([outcome(conversationRecord(TITLE))]);
+      },
+      [`POST ${base}/cards/${SAVE}/act`]: (_url, init) => {
+        record("act", init);
+        return stream([outcome(conversationRecord(TITLE))]);
+      },
+    },
+  });
+  expect(app.find("chat-approval")).not.toBeNull();
+  await app.fill("chat-composer-input", reply);
+  await app.click("chat-composer-submit");
+  return bodies;
+}
+
+isolated("Chat › a typed yes on the final-run card reaches the final-run path", async () => {
+  const bodies = await typeOnFinalCard("ja");
+  expect(bodies.act).toBeUndefined();
+  expect(bodies.messages).toEqual([{ message: "ja" }]);
+});
+
+isolated("Chat › a typed save-only reply on the final-run card goes the same way", async () => {
+  const bodies = await typeOnFinalCard("nur speichern");
+  expect(bodies.act).toBeUndefined();
+  expect(bodies.messages).toEqual([{ message: "nur speichern" }]);
+});
+
+isolated("Chat › a typed no still declines the final-run card on the card", async () => {
+  const bodies = await typeOnFinalCard("nein");
+  expect(bodies.messages).toBeUndefined();
+  expect(bodies.act).toEqual([{ action: "answer", output: { confirmed: false } }]);
+});

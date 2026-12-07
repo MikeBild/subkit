@@ -1,4 +1,4 @@
-import { typedReply } from "@shared/typed-reply.ts";
+import { finalRunCardReply, typedReply } from "@shared/typed-reply.ts";
 import { type UseQueryResult, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -56,7 +56,7 @@ import { type ClaimedFile, claimedAsPending } from "../model/tray-model";
 import { selectionFromPath, setChatPath } from "./chat-path";
 import { COMPOSER_TRAY_KEY, claimComposerTray } from "./tray";
 
-type ClaimedChatOperation = ChatOperation & { claimed?: ClaimedFile[] };
+type ClaimedChatOperation = ChatOperation & { claimed?: ClaimedFile[]; stopRequested?: boolean };
 
 export interface TurnCards {
   readonly received: (card: ServerCard) => void;
@@ -207,7 +207,10 @@ export function useChatTurn({
   const [typedAnswerId, setTypedAnswerId] = useState<string | null>(null);
   const typedRef = useRef<{ id: string; text: string } | null>(null);
   const answeredBy = (question: ReturnType<typeof openQuestionOf>, text: string) => {
-    if (question && typedReply(question, text).kind === "answer") {
+    if (
+      question &&
+      (typedReply(question, text).kind === "answer" || finalRunCardReply(question, text))
+    ) {
       setTypedAnswerId(question.id);
       typedRef.current = { id: question.id, text };
     }
@@ -238,6 +241,7 @@ export function useChatTurn({
       const rememberConversation = (id: string) => {
         operation.startedId = id;
         if (ownsOperation(operation)) setChatPath(id, true);
+        if (operation.stopRequested) cancel.mutate(id);
       };
       if (attachments.length > 0 || trayIds.length > 0) {
         if (!targetId) {
@@ -300,7 +304,9 @@ export function useChatTurn({
     onSuccess: async (result, variables) => {
       const id = result.conversation.id;
       const typed = typedRef.current;
-      if (typed) cards?.typed(cardIdOf({ id: typed.id }), typed.text);
+      const askedInstead = result.pending_elicitation_id;
+      if (typed && (!askedInstead || askedInstead === typed.id))
+        cards?.typed(cardIdOf({ id: typed.id }), typed.text);
       const loaded = await loadTranscript(id);
       if (ownsOperation(variables.operation)) {
         setSelection({ kind: "existing", id });
@@ -442,6 +448,15 @@ export function useChatTurn({
     mutationFn: (id: string) => cancelConversation(id),
     onSuccess: (_result, id) => queryClient.invalidateQueries({ queryKey: ["conversation", id] }),
   });
+  const stop = () => {
+    const operation = send.isPending ? send.variables?.operation : undefined;
+    const id = activeId ?? operation?.startedId ?? null;
+    if (id) {
+      cancel.mutate(id);
+      return;
+    }
+    if (operation) operation.stopRequested = true;
+  };
   const decisionLock = useRef<ClaimedChatOperation | null>(null);
   const decide = useMutation({
     mutationFn: ({
@@ -599,6 +614,7 @@ export function useChatTurn({
     submitTurn,
     retryTurn,
     cancel,
+    stop,
     decide,
     decidePending,
     decidingId,

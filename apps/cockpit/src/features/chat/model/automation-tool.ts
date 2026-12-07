@@ -22,8 +22,9 @@ function savedChange(
 }
 
 function reviewData(tool: ToolPart): Record<string, unknown> | null {
-  if (tool.state !== "output-available" || !record(tool.output)) return null;
   const name = toolNameOf(tool);
+  const refused = name === "run_workflow" && tool.state === "output-error";
+  if ((tool.state !== "output-available" && !refused) || !record(tool.output)) return null;
   if (name === "review_workflow_automation") {
     if (tool.output.ok === false) return null;
     return record(tool.output.data) ? tool.output.data : tool.output;
