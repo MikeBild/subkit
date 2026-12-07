@@ -24,7 +24,7 @@ describe("engine reply glossary (AC-4)", () => {
         const reply = handoffSummary({
           locale,
           handoff: "save_confirm",
-          evidence: preview ? { preview } : undefined,
+          ...(preview ? { evidence: { preview } } : {}),
         });
         expect(offenders({ [`save.${preview ?? "absent"}`]: reply }, rules)).toEqual([]);
       });

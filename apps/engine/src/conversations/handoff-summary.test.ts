@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  SAVE_NEXT_STEP_EXPECTATIONS,
+  SAVE_REPLY_CASES,
+  STRUCTURE_ONLY_EXPECTATIONS,
+} from "@shared/i18n/engine-reply.fixtures.ts";
+import {
   withLatestPreview,
   withWorkflowDraft,
   withWorkflowInspection,
@@ -56,40 +61,15 @@ function draftFor(privacy: "sensitive" | null): DraftDocument {
 }
 
 describe("AC-1: save outcomes preserve their meaning in both locales", () => {
-  const cases = [
-    ["passed", "Probe-Run ohne Wirkung war erfolgreich", "trial run without effects succeeded"],
-    [
-      "failed",
-      "fehlgeschlagen, das Speichern wäre eine bewusste Ausnahme",
-      "failed, so saving would be a deliberate exception",
-    ],
-    ["passed_metadata", "Inhalte blieben dabei vertraulich", "contents stayed confidential"],
-    ["passed_schema_only", "Inhalte wurden nicht geprüft", "content was not checked"],
-    [
-      "skipped_by_user",
-      "die Laufzeitprüfung steht noch aus",
-      "runtime verification is still outstanding",
-    ],
-    ["missing", "für diese Fassung liegt noch nicht vor", "for this version yet"],
-  ] as const;
-  for (const [preview, de, en] of cases) {
+  for (const [preview, de, en] of SAVE_REPLY_CASES) {
     for (const locale of ["de", "en"] as const) {
       test(`${preview} in ${locale}`, () => {
         const text = handoffSummary({ locale, handoff: "save_confirm", evidence: { preview } });
         expect(text).toContain(locale === "de" ? de : en);
         if (preview !== "passed_schema_only")
           expect(text).toContain(locale === "de" ? "Probe-Run" : "trial run");
-        else
-          expect(text).toContain(
-            locale === "de"
-              ? "die Live-Prüfung übernimmt die angemeldete Person im Cockpit"
-              : "the signed-in person verifies it live in the Cockpit",
-          );
-        expect(text).toContain(
-          locale === "de"
-            ? "Speichern in der Karte bestätigen oder ablehnen – aktiviert wird dabei nichts"
-            : "confirm or decline saving in the card – nothing gets activated",
-        );
+        else expect(text).toContain(STRUCTURE_ONLY_EXPECTATIONS[locale]);
+        expect(text).toContain(SAVE_NEXT_STEP_EXPECTATIONS[locale]);
       });
     }
   }
