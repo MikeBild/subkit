@@ -258,3 +258,94 @@ isolated("Chat › ↑ recalls my previous messages and ↓ restores the draft",
   expect(input()?.value).toBe("half typed");
   expect(input()?.getAttribute("aria-keyshortcuts")).toBe("ArrowUp");
 });
+
+const REVIEW_CALL = "a7777777-7777-4777-8777-777777777777";
+const ACTIVATE_CALL = "a8888888-8888-4888-8888-888888888888";
+
+function toolCall(id: string, tool: string, output: unknown) {
+  return {
+    id,
+    conversation_id: CONVERSATION,
+    tool,
+    input: { workflow_id: WORKFLOW },
+    output,
+    approval_required: false,
+    created_at: NOW,
+    confirmation_state: null,
+    approved_at: null,
+    outcome: "ok",
+  };
+}
+
+function creationWithReviewOutputs() {
+  const review = {
+    kind: "workflow_automation_review",
+    workflow_id: WORKFLOW,
+    schedules: [],
+    inbound_hooks: [],
+    saved_change: { environment: "prod", review: { eligible_for_repeated_runs: true } },
+  };
+  const part = (toolCallId: string, toolName: string, output: unknown) => ({
+    type: "dynamic-tool",
+    toolName,
+    toolCallId,
+    state: "output-available",
+    input: { workflow_id: WORKFLOW },
+    output,
+  });
+  return {
+    ...detail("draft"),
+    messages: [
+      textMessage("m1", "user", PROMPT),
+      {
+        id: "m2",
+        role: "assistant",
+        parts: [
+          part(REVIEW_CALL, "review_workflow_automation", { ok: true, data: review }),
+          part(ACTIVATE_CALL, "run_workflow", {
+            error_code: "workflow_activation_required",
+            automation_review: review,
+          }),
+          { type: "text", text: "The trial worked." },
+        ],
+        model: null,
+        created_at: NOW,
+      },
+    ],
+    created_resources: [
+      { kind: "workflow", id: WORKFLOW, name: workflow.name, slug: workflow.slug },
+    ],
+    tool_calls: [
+      toolCall(REVIEW_CALL, "review_workflow_automation", { ok: true, data: review }),
+      toolCall(ACTIVATE_CALL, "run_workflow", {
+        error_code: "workflow_activation_required",
+        automation_review: review,
+      }),
+      confirmCall(SAVE_CALL, SAVE_QUESTION, "save_workflow_draft"),
+    ],
+  };
+}
+
+isolated(
+  "Chat › a creation ends at its one final-run card, never the automation card",
+  async () => {
+    const base = `/v1/conversations/${CONVERSATION}`;
+    const app = await mount(`/chat/${CONVERSATION}`, {
+      permissions: [...BASE_PERMISSIONS, "conversation:read"],
+      routes: {
+        "/v1/conversations": () => ({ items: [conversationRecord(TITLE)], next_cursor: null }),
+        [base]: () => creationWithReviewOutputs(),
+        [`${base}/tool-policies`]: () => ({ policies: {}, eligible_no_confirm_tools: [] }),
+        [`POST ${base}/workflow-reviews`]: () => receipt(false, false),
+        [`/v1/workflows/${WORKFLOW}`]: () => workflow,
+      },
+    });
+    expect(app.find("chat-automation-tool")).toBeNull();
+    expect(app.dom.window.document.querySelectorAll('[data-testid="chat-approval"]')).toHaveLength(
+      1,
+    );
+    expect(app.find("chat-approval-run-now")?.textContent).toBe(app.t("finalRun.runNow"));
+    expect(app.dom.window.document.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.missingKeys()).toEqual([]);
+  },
+);

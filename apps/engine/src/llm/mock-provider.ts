@@ -428,39 +428,60 @@ export function resetMockProvider(): void {
   singleton.reset();
 }
 
-export function cannedOpenMeteoBerlinPlan(): ConverseMockStep[] {
+export const OPEN_METEO_BASE_URL = "https://api.open-meteo.com";
+
+export function cannedOpenMeteoBerlinPlan(baseUrl = OPEN_METEO_BASE_URL): ConverseMockStep[] {
+  const slug = "berlin-tomorrow-weather";
+  const connectorStart: ConverseMockStep = {
+    tool: "start_connector_from_description",
+    args: {
+      name: "Open-Meteo",
+      driver: "http",
+      auth_type: "none",
+      base_url: baseUrl,
+      description: "Public weather API with no auth, used for tomorrow's forecast in Berlin.",
+    },
+  };
   return [
-    { tool: "get_engine_status", args: {} },
-    { tool: "list_connectors", args: {} },
+    connectorStart,
+    connectorStart,
+    { tool: "validate_connector_draft", args: {} },
     {
-      tool: "start_connector_from_description",
+      tool: "probe_connector_draft",
       args: {
-        name: "Open-Meteo",
-        driver: "http",
-        auth_type: "none",
-        base_url: "https://api.open-meteo.com",
-        description: "Public weather API with no auth, used for tomorrow's forecast in Berlin.",
+        method: "GET",
+        path: "/v1/forecast",
+        query: { latitude: 52.52, longitude: 13.41, daily: "temperature_2m_max", forecast_days: 2 },
       },
     },
+    { tool: "save_connector_draft", args: {} },
+    { tool: "switch_authoring_focus", args: { focus: "workflow" } },
     {
       tool: "edit_workflow_patch",
       args: {
         patches: [
-          { op: "replace", path: "/name", value: "berlin-tomorrow-weather" },
-          { op: "add", path: "/slug", value: "berlin-tomorrow-weather" },
+          { op: "replace", path: "/name", value: "Berlin tomorrow weather" },
+          { op: "add", path: "/slug", value: slug },
+          {
+            op: "add",
+            path: "/description",
+            value: "Reads tomorrow's forecast for Berlin from Open-Meteo.",
+          },
           {
             op: "add",
             path: "/steps/-",
             value: {
               kind: "request",
-              id: "forecast-berlin",
+              id: "forecast",
               method: "GET",
-              url: "https://api.open-meteo.com/v1/forecast",
+              connector_id: "$saved_connector_id",
+              path: "/v1/forecast",
               query: {
                 latitude: 52.52,
                 longitude: 13.41,
-                daily: "temperature_2m_max,temperature_2m_min",
+                daily: "temperature_2m_max,temperature_2m_min,precipitation_sum",
                 forecast_days: 2,
+                timezone: "Europe/Berlin",
               },
             },
           },
@@ -469,26 +490,21 @@ export function cannedOpenMeteoBerlinPlan(): ConverseMockStep[] {
             path: "/steps/-",
             value: {
               kind: "transform",
-              id: "tomorrow-only",
+              id: "tomorrow",
               language: "javascript",
               expression:
-                'const d = input.scope["forecast-berlin"].data.daily; return { date: d.time[1], tmax: d.temperature_2m_max[1], tmin: d.temperature_2m_min[1] };',
+                "const d = input.scope.forecast.data.daily; return { date: d.time[1], max_c: d.temperature_2m_max[1], min_c: d.temperature_2m_min[1], rain_mm: d.precipitation_sum[1] };",
             },
           },
         ],
       },
     },
+    { tool: "inspect_workflow_draft", args: {} },
     { tool: "validate_draft", args: {} },
-    { tool: "dry_run_step", args: { step_id: "tomorrow-only" } },
-    {
-      tool: "ask_user_confirm",
-      args: {
-        question: "Commit the Berlin tomorrow-weather workflow?",
-        kind: "save_workflow_draft",
-        summary: "commit weather workflow",
-      },
-    },
-    { tool: "save_workflow_draft", args: {} },
+    { tool: "dry_run_workflow", args: { input: {} } },
+    { tool: "run_workflow", args: { workflow: slug, input: {} } },
+    { text: "Here is tomorrow's forecast for Berlin from the trial run." },
+    { text: "Done: the workflow is saved, on in production and ran once." },
   ];
 }
 
