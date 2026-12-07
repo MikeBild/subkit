@@ -202,8 +202,11 @@ export async function resolveTurnPalette(
       ...authoringSkillsForTurn({
         surface: p.surface,
         draft: state.draft,
-        userMessage: ingestedUserMessage,
-        startNewWorkflow: base.detectedIntent.startNewWorkflow === true,
+        userMessage: base.creationRequest ? base.currentUserText : ingestedUserMessage,
+        startNewWorkflow:
+          base.detectedIntent.startNewWorkflow === true ||
+          base.creationRequest === "workflow" ||
+          base.creationRequest === "agent",
         boundConnector: activeConnectorId !== null,
         boundWorkflow: workflowIdForTurn !== null,
       }),

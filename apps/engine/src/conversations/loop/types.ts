@@ -1,7 +1,12 @@
 import type { streamText, ToolSet } from "ai";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
-import type { ConnectionQuote, createToolSelection, PilotRoute } from "../../llm/index.ts";
+import type {
+  ConnectionQuote,
+  CreationKind,
+  createToolSelection,
+  PilotRoute,
+} from "../../llm/index.ts";
 import type { toSystemMessages } from "../../llm/runtime/cache-blocks.ts";
 import type { assembleEnhancedPrompt } from "../../llm/runtime/context-assembler.ts";
 import type { resolveModelRoute } from "../../llm/runtime/invoke.ts";
@@ -27,6 +32,7 @@ export interface RunLoopParams {
   connector_id: string | null;
   workflow_id: string | null;
   user_message: string | null;
+  resumed_answer?: boolean;
   user_references?: ConversationReference[] | null;
   step_budget?: number;
   user_memory?: string | null;
@@ -100,6 +106,7 @@ export interface TurnBase {
   loadedEntries: LoadedSkillEntry[];
   toolPolicies: ToolPolicies;
   targetConnectorId: string | null;
+  creationRequest: CreationKind | null;
 }
 
 export interface TurnSkills {

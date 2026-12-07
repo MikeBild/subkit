@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { getConfig } from "../../config/index.ts";
-import { conversations, tenants } from "../../db/schema/index.ts";
+import { conversations, conversationToolCalls, tenants } from "../../db/schema/index.ts";
 import { hostedTrialModelConfig, hostedTrialStatus } from "../../identity/index.ts";
 import { engineClientActorType, monthlyUsage } from "../../llm/accounting/index.ts";
 import {
@@ -20,6 +20,7 @@ import { getTaskRunMarker } from "../core/draft.ts";
 import { hasBoundSavedWorkflow } from "../core/loop.ts";
 import { appendSnapshot, loadDraft } from "../draft.ts";
 import { EventSink } from "../event-sink.ts";
+import { latestUserMessageText } from "../execution-suppression.ts";
 import {
   detectMultiArtifactIntent,
   detectUserIntent,
@@ -32,6 +33,7 @@ import { withTaskRunMarker } from "../service/task-run-marker.ts";
 import type { ToolContext } from "../tools/index.ts";
 import { assertConversationTurn } from "../turns.ts";
 import type { TurnEvent } from "../types.ts";
+import { openCreationRequest } from "./creation-request.ts";
 import { loadEnumerationCoverage } from "./enumeration-coverage.ts";
 import { parseLoadedSkills } from "./skill-recency.ts";
 import { conversationSpendBefore } from "./spend-notice.ts";
@@ -140,6 +142,37 @@ export async function openTurn(
       );
     await appendSnapshot(p.tenant_id, p.conversation_id, state.draft, p.db);
   }
+  const resumedAnswer = p.user_message === null && p.resumed_answer === true;
+  const latestUserText = resumedAnswer
+    ? await latestUserMessageText({
+        db: p.db,
+        tenant_id: p.tenant_id,
+        conversation_id: p.conversation_id,
+      })
+    : null;
+  const earlierTools = resumedAnswer
+    ? new Set(
+        (
+          await p.db
+            .selectDistinct({ tool: conversationToolCalls.tool })
+            .from(conversationToolCalls)
+            .where(
+              and(
+                eq(conversationToolCalls.tenant_id, p.tenant_id),
+                eq(conversationToolCalls.conversation_id, p.conversation_id),
+              ),
+            )
+        ).map((row) => row.tool),
+      )
+    : new Set<string>();
+  const creationRequest = openCreationRequest({
+    taskRun: Boolean(taskRun),
+    ingestedUserMessage,
+    resumedAnswer,
+    latestUserText,
+    earlierTools,
+  });
+  const requestOpen = creationRequest !== null;
   const { EngineClient } = await import("../../engine-client/index.ts");
   const ctx: ToolContext = {
     ...(p.locale ? { locale: p.locale } : {}),
@@ -172,7 +205,7 @@ export async function openTurn(
 
   const role = taskRun
     ? "background"
-    : detectedIntent.startNewWorkflow || hasInProgressWorkflowDraft(state.draft)
+    : detectedIntent.startNewWorkflow || requestOpen || hasInProgressWorkflowDraft(state.draft)
       ? "authoring"
       : "chat";
   const assigned =
@@ -246,10 +279,13 @@ export async function openTurn(
       detectedIntent.forceTool === "save_workflow_draft",
     multiArtifactIntent: detectMultiArtifactIntent(ingestedUserMessage),
     priorCriticFail: false,
+    ...(creationRequest ? { creationRequest } : {}),
+    ...(resumedAnswer && creationRequest ? { continueCreationRequest: creationRequest } : {}),
     ...(p.surface ? { surface: p.surface } : {}),
   };
 
-  const currentUserText = ingestedUserMessage ?? "continue";
+  const currentUserText =
+    ingestedUserMessage ?? (requestOpen && latestUserText ? latestUserText : "continue");
   const convRow = await p.db
     .select({
       loaded_skills: conversations.loaded_skills,
@@ -302,6 +338,7 @@ export async function openTurn(
       loadedEntries,
       toolPolicies: (convRow[0]?.tool_policies ?? {}) as ToolPolicies,
       targetConnectorId: convRow[0]?.target_connector_id ?? null,
+      creationRequest,
     },
   };
 }

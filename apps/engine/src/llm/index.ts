@@ -103,8 +103,15 @@ export {
 } from "./runtime/connection-model-response.ts";
 export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connection-pricing.ts";
 export * from "./runtime/context-assembler.ts";
+export {
+  CREATION_DONE_TOOLS,
+  CREATION_REQUIRED_TOOL,
+  type CreationKind,
+  creationDelivered,
+} from "./runtime/creation-deliverable.ts";
 export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
+export { isBusinessDecisionTool } from "./runtime/permitted-remedy.ts";
 export {
   loadPilotLanguageModel,
   PILOT_LIMITS,

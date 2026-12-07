@@ -160,6 +160,7 @@ async function critique(env: TurnEnv, artifact: ReviewArtifact, harvested: Citat
     ),
     availableTools: Object.keys(tools),
     readOnlyTools: Object.keys(tools).filter((name) => getTool(name)?.category === "tenant_read"),
+    ...(env.creationRequest ? { creationRequest: env.creationRequest } : {}),
     ...(Object.keys(guardContext).length > 0 ? { runtimeContext: guardContext } : {}),
   });
   if (criticVerdict.verdict === "fail") {

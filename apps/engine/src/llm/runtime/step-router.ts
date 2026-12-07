@@ -6,6 +6,11 @@ import { vendorModelId } from "../pricing.ts";
 import type { LlmProviderKind } from "../types.ts";
 import type { ConversationSurface } from "./context-assembler/base-prompts.ts";
 import {
+  CREATION_CONTINUE_NUDGE,
+  CREATION_STAGE_TOOLS,
+  type CreationKind,
+} from "./creation-deliverable.ts";
+import {
   declaredContinuation,
   isQuestionTool,
   pendingPermittedRemedy,
@@ -31,6 +36,8 @@ export interface StepRouterSignals {
   multiArtifactIntent?: boolean;
   priorCriticFail?: boolean;
   pendingPermittedRemedy?: readonly string[];
+  creationRequest?: CreationKind;
+  continueCreationRequest?: CreationKind;
   escalate?: boolean;
   escalateMax?: boolean;
 }
@@ -230,6 +237,7 @@ function activeToolsForStage(
   forcedTool: string | null | undefined,
   hasPersistedWorkflow: boolean,
   paletteToolNames: readonly string[] = [],
+  creationTools: ReadonlySet<string> = new Set(),
 ): string[] | undefined {
   const names = Object.keys(toolsByName);
   const activeAuthoringResource =
@@ -242,6 +250,7 @@ function activeToolsForStage(
   const keep = (predicate: (t: ConversationTool) => boolean): string[] => {
     const kept = names.filter((n) => {
       if (forcedTool && n === forcedTool) return true;
+      if (creationTools.has(n)) return true;
       if (ALWAYS_AVAILABLE.has(n)) {
         const t = toolsByName[n];
         if (dropPersistedRequired && t?.requires_persisted_workflow === true) return false;
@@ -350,6 +359,7 @@ export function prepareStep(params: StepRouterParams): StepDecision | undefined 
     params.stepNumber === 0 ? params.forcedTool : null,
     signals.hasPersistedWorkflow === true,
     params.paletteToolNames,
+    signals.creationRequest ? CREATION_STAGE_TOOLS[signals.creationRequest] : undefined,
   );
   if (activeTools !== undefined) {
     reasonParts.push(`narrow:${activeTools.length}`);
@@ -398,6 +408,24 @@ export function prepareStep(params: StepRouterParams): StepDecision | undefined 
       thinking.suppressedByForcedTool
         ? "permitted_remedy_continue_nudge_only"
         : "permitted_remedy_continue",
+    );
+  }
+
+  if (
+    signals.continueCreationRequest !== undefined &&
+    params.stepNumber === 0 &&
+    systemNudge === undefined
+  ) {
+    const thinking = resolveThinking({
+      enableThinking: params.turnThinkingEnabled === true,
+      forcesTool: true,
+    });
+    if (!thinking.suppressedByForcedTool) toolChoice = "required";
+    systemNudge = CREATION_CONTINUE_NUDGE[signals.continueCreationRequest];
+    reasonParts.push(
+      thinking.suppressedByForcedTool
+        ? "creation_request_continue_nudge_only"
+        : "creation_request_continue",
     );
   }
 
