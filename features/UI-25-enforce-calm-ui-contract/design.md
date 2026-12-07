@@ -33,3 +33,9 @@ Use existing Bun and DOM tooling, no dependency additions. Do not rewrite existi
 ## Acceptance rework
 
 R4 counts visible aria-hidden text and named dots; only visually hidden markup is excluded. R6 checks containment in TechDetail's conditional data-layout content panel, not the toggle wrapper, including open-state siblings. R7/R8 use the exact verified Cockpit keys in calm-copy-technical.test-support.ts, with source paths mapped to each entry; Desktop gets no implicit exemptions. Remove the thirteen compliant disclosure-copy entries from both R8 lists and repin the reduced ceiling. Negative controls reproduce every acceptance finding in both locales. No runtime or translation changes are required.
+
+## Second acceptance rework
+
+Bind R4 expectations to each item and recognize title-named graphics. Extend R6 containment to the monospace design token and exercise HTTP status reasons in the real audit surface. Keep raw HTTP status reasons in its existing technical disclosure. Scan the two standalone AI copy producers recursively (including copy functions), classify verified Desktop error fact labels as technical, and reject duplicate active exceptions. Preserve all earlier negative controls and translation text.
+
+Desktop's err.code, err.url, err.app and err.needs are produced by connect/domain/screens-model.ts, translated by connect/lib/text.ts and passed as technical rows by Connect.tsx and SignInNotice.tsx. The err.tech disclosure title stays visible copy. The newly scanned ai-role-routes.ts contains three pre-existing R8 occurrences (German pilotStatus.price_above_limit; English pilotHint and pilotStatus.price_above_limit); include these in the corrected initial baseline and repin its digest. No other exceptions change.

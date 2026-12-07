@@ -35,7 +35,7 @@ test("AC-8: additions, stale exceptions and cross-locale/key exemptions are reje
 
 test("AC-8: the original exception ceiling cannot be silently extended", () => {
   const hash = new Bun.CryptoHasher("sha256").update(JSON.stringify(ceiling)).digest("hex");
-  expect(hash).toBe("c9442bf09c0bc9e335dd5db7185a805b8c87e72f5b6174a7adfa95104788fea9");
+  expect(hash).toBe("5214e689c8424d046ba799342a70cc2eb9173e77673da59cb8141bd652a7ecdd");
 });
 test("AC-6: engine-sentence, model-failure and desktop producers reach the check", () => {
   expect(copy.some((entry) => entry.catalog === "desktop" && entry.key === "tray.open")).toBe(true);
@@ -78,3 +78,43 @@ for (const rule of ["R7", "R8"] as const) {
     }
   });
 }
+
+for (const rule of ["R7", "R8"] as const) {
+  test(`AC-8: ${rule} rejects duplicate active exceptions`, () => {
+    const allowed = baseline[rule];
+    expect(
+      baselineErrors(violations(copy, rule), [...allowed, allowed[0]!], ceiling[rule]),
+    ).toContain(`duplicate: ${allowed[0]}`);
+  });
+  test(`AC-6/7: ${rule} accepts verified Desktop technical facts only`, () => {
+    for (const locale of ["de", "en"]) {
+      const text =
+        rule === "R7"
+          ? "{reason} {code} {error}"
+          : "Engine Token Origin Port Bundle Schema JSON HTTP MCP";
+      for (const key of ["err.code", "err.url", "err.app", "err.needs"])
+        expect(violations([{ catalog: "desktop", locale, key, text }], rule)).toEqual([]);
+      expect(
+        violations([{ catalog: "desktop", locale, key: "err.tech", text }], rule).length,
+      ).toBeGreaterThan(0);
+    }
+  });
+}
+test("AC-6/7: standalone AI copy producers reach both rules in both locales", () => {
+  for (const locale of ["de", "en"])
+    for (const key of [
+      "aiRoleCopy.loadError",
+      "AI_PROVIDER_SETUP_COPY.choose",
+      "aiRoleCopy.capabilityMissing",
+    ]) {
+      const entry = copy.find(
+        (item) => item.catalog === "cockpit" && item.locale === locale && item.key === key,
+      );
+      expect(entry).toBeDefined();
+      if (!entry) continue;
+      for (const rule of ["R7", "R8"] as const) {
+        const text = rule === "R7" ? "{error}" : "MCP";
+        expect(violations([{ ...entry, text }], rule)).toHaveLength(1);
+      }
+    }
+});

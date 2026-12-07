@@ -13,45 +13,45 @@ import { AuditKindDetail } from "./audit-kind-detail";
 
 const domTest = isolatedDom(import.meta.path);
 for (const locale of ["de", "en"] as const)
-  for (const surface of ["detail", "audit"]) {
-    domTest(
-      `AC-5: ${surface} ${locale} technical content is named, closed, and opens and closes`,
-      async () => {
-        const dom = await setupDom();
-        const raw = "raw_engine_failure_42";
-        try {
-          await dom.render(
-            <UiProvider lang={locale}>
-              <I18nContext.Provider value={i18nValue(locale)}>
-                {surface === "detail" ? (
-                  <DetailPage title="Example">
-                    <p>Everyday content</p>
-                    <TechDetail kind="audit" rows={[["Code", raw]]} />
-                  </DetailPage>
-                ) : (
-                  <AuditKindDetail kind="error" entry={{ ...ENTRY, reason: raw }} />
-                )}
-              </I18nContext.Provider>
-            </UiProvider>,
-          );
-          const title = locale === "de" ? "Technische Angaben" : "Technical details";
-          expect(technicalErrors(dom.document, title)).toEqual([]);
-          expect(dom.document.body.textContent).not.toContain(raw);
-          const toggle = dom.document.querySelector<HTMLButtonElement>("button[aria-expanded]");
-          if (!toggle) throw new Error("Missing disclosure");
-          await act(async () => toggle.click());
-          expect(technicalErrors(dom.document, title, true)).toEqual([]);
-          expect(dom.document.body.textContent).toContain(raw);
-          await act(async () => toggle.click());
-          expect(technicalErrors(dom.document, title)).toEqual([]);
-          expect(dom.document.body.textContent).not.toContain(raw);
-        } finally {
-          await dom.unmount();
-          dom.window.close();
-        }
-      },
-    );
-  }
+  for (const surface of ["detail", "audit"])
+    for (const raw of ["raw_engine_failure_42", "HTTP 418"]) {
+      domTest(
+        `AC-5: ${surface} ${locale} ${raw} technical content is named, closed, and opens and closes`,
+        async () => {
+          const dom = await setupDom();
+          try {
+            await dom.render(
+              <UiProvider lang={locale}>
+                <I18nContext.Provider value={i18nValue(locale)}>
+                  {surface === "detail" ? (
+                    <DetailPage title="Example">
+                      <p>Everyday content</p>
+                      <TechDetail kind="audit" rows={[["Code", raw]]} />
+                    </DetailPage>
+                  ) : (
+                    <AuditKindDetail kind="error" entry={{ ...ENTRY, reason: raw }} />
+                  )}
+                </I18nContext.Provider>
+              </UiProvider>,
+            );
+            const title = locale === "de" ? "Technische Angaben" : "Technical details";
+            expect(technicalErrors(dom.document, title)).toEqual([]);
+            expect(dom.document.body.textContent).not.toContain(raw);
+            const toggle = dom.document.querySelector<HTMLButtonElement>("button[aria-expanded]");
+            if (!toggle) throw new Error("Missing disclosure");
+            await act(async () => toggle.click());
+            expect(technicalErrors(dom.document, title, true)).toEqual([]);
+            expect(dom.document.body.textContent).toContain(raw);
+            await act(async () => toggle.click());
+            expect(technicalErrors(dom.document, title)).toEqual([]);
+            expect(dom.document.body.textContent).not.toContain(raw);
+          } finally {
+            await dom.unmount();
+            dom.window.close();
+          }
+        },
+      );
+    }
 test("AC-5/9: rejects expanded, misnamed, duplicate and escaped technical fixtures", () => {
   const valid = '<div><button aria-expanded="false">Technical details</button></div>';
   const check = (html: string) =>
@@ -100,6 +100,7 @@ test("AC-5/9: open-state technical siblings are outside the disclosed panel", ()
     "<pre>outside</pre>",
     '<span class="font-mono">outside</span>',
     '<span style="font-family:monospace">outside</span>',
+    '<span style="font-family:var(--font-mono)">outside</span>',
   ]) {
     expect(check(sibling)).toContain("escaped technical content");
   }

@@ -7,7 +7,9 @@ export function technicalErrors(root: ParentNode, title: string, open = false): 
   if (toggle?.getAttribute("aria-expanded") !== String(open)) errors.push("disclosure state");
   const panel = toggle?.parentElement?.querySelector(":scope > [data-layout]");
   if (open && !panel) errors.push("missing technical panel");
-  for (const node of root.querySelectorAll('code, pre, .font-mono, [style*="monospace"]')) {
+  for (const node of root.querySelectorAll(
+    'code, pre, .font-mono, [style*="monospace"], [style*="--font-mono"]',
+  )) {
     if (!open || !panel?.contains(node)) errors.push("escaped technical content");
   }
   return errors;

@@ -12,8 +12,8 @@ function occurrences(html: string, state: string) {
   return (
     text.split(state).length -
     1 +
-    [...doc.querySelectorAll("[aria-label]")].filter(
-      (el) => el.getAttribute("aria-label") === state,
+    [...doc.querySelectorAll("[aria-label], [role=img][title]")].filter(
+      (el) => (el.getAttribute("aria-label") ?? el.getAttribute("title")) === state,
     ).length
   );
 }
@@ -39,8 +39,14 @@ function Fixture({
 for (const view of ["tiles", "rows"] as const) {
   test(`AC-4: Collection ${view} shows each item state once, absent states need no indicator`, () => {
     const html = renderToStaticMarkup(<Fixture view={view} />);
-    expect(occurrences(html, "Ready")).toBe(1);
-    expect(occurrences(html, "Paused")).toBe(1);
+    const rows = [...new JSDOM(html).window.document.querySelectorAll("li")];
+    expect(rows).toHaveLength(items.length);
+    for (const [index, item] of items.entries()) {
+      const row = rows[index]!;
+      expect(row.textContent).toContain(item.title);
+      for (const state of ["Ready", "Paused"])
+        expect(occurrences(row.outerHTML, state)).toBe(item.state?.label === state ? 1 : 0);
+    }
     expect(
       occurrences(
         renderToStaticMarkup(<Fixture view={view} entries={[{ title: "Empty" }]} />),
@@ -102,6 +108,7 @@ for (const view of ["tiles", "rows"] as const) {
 test("AC-4/9: aria-hidden does not hide a second visual state", () => {
   for (const html of [
     '<span>Ready</span><span aria-hidden="true">Ready</span>',
+    '<span>Ready</span><span role="img" title="Ready" />',
     '<span>Ready</span><span aria-hidden="true" aria-label="Ready"></span>',
   ])
     expect(occurrences(html, "Ready")).toBe(2);

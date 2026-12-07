@@ -22,6 +22,7 @@
     "[\"cockpit\",\"en\",\"tasks.history.withReason\",\"{reason}\"]"
   ],
   "R8": [
+    "[\"cockpit\",\"de\",\"aiRoleCopy.pilotStatus.price_above_limit\",\"Tokens\"]",
     "[\"cockpit\",\"de\",\"aiSetup.model.perMillion\",\"Tokens\"]",
     "[\"cockpit\",\"de\",\"aiSetup.tokens.explain\",\"Token\"]",
     "[\"cockpit\",\"de\",\"aiSetup.tokens.explain\",\"Tokens\"]",
@@ -201,6 +202,8 @@
     "[\"cockpit\",\"de\",\"workflowUse.channel.mcp\",\"MCP\"]",
     "[\"cockpit\",\"de\",\"workspace.approvals.httpTarget\",\"HTTP\"]",
     "[\"cockpit\",\"en\",\"access.roleDescription.portalTokenUser\",\"tokens\"]",
+    "[\"cockpit\",\"en\",\"aiRoleCopy.pilotHint\",\"tokens\"]",
+    "[\"cockpit\",\"en\",\"aiRoleCopy.pilotStatus.price_above_limit\",\"tokens\"]",
     "[\"cockpit\",\"en\",\"aiSetup.model.perMillion\",\"tokens\"]",
     "[\"cockpit\",\"en\",\"aiSetup.tokens.explain\",\"token\"]",
     "[\"cockpit\",\"en\",\"aiSetup.tokens.explain\",\"tokens\"]",

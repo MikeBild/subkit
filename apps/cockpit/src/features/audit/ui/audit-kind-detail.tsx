@@ -120,7 +120,8 @@ export function AuditKindDetail({ entry, kind }: { entry: TimelineEntry; kind: A
   const environment = detail(entry, "execution_environment") ?? detail(entry, "environment");
   const version = detail(entry, "version") ?? detail(entry, "workflow_version_id");
   const reason = auditReasonLabel(entry.reason, t);
-  const reasonText = reason && !reason.machine ? reason.text : null;
+  const reasonText =
+    reason && !reason.machine && !/\bHTTP\s+\d{3}\b/i.test(reason.text) ? reason.text : null;
   const via = sourceLabel(entry.origin_source ?? entry.request_source, t);
   const fields: Field[] = [];
   if (kind === "run") {
