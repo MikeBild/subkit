@@ -10,7 +10,7 @@ attention_start_image() {
   for binding in "${store_env[@]}"; do store_args+=(--env "$binding"); done
   DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" \
     docker run --detach --network=host --health-cmd "curl -fsS http://127.0.0.1:$1/ready" --env DATABASE_URL --env MASTER_KEY --env SUBKIT_BOOTSTRAP_KEY \
-    --env ENGINE_LISTEN_HOST=127.0.0.1 --env "PORT=$1" --env SUBKIT_DEPLOYMENT_MODE=server \
+    --env ENGINE_LISTEN_HOST=127.0.0.1 --env "PORT=$1" --env SUBKIT_DEPLOYMENT_MODE=server --env SUBKIT_ALLOW_MOCK=1 \
     "${store_args[@]}" \
     "$QA_PIN_ENGINE_IMAGE"
 }
