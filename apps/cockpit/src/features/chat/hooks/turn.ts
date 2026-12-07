@@ -326,7 +326,7 @@ export function useChatTurn({
               message: string;
               kind?: string;
               retry_at?: string;
-              timeout?: { timeout_ms?: number | null };
+              timeout?: { phase?: string; timeout_ms?: number | null };
             } | null;
           }
         | undefined
@@ -337,11 +337,13 @@ export function useChatTurn({
     ? sendError instanceof ApiError
       ? modelFailureCause(sendError.code, sendError.details?.kind, sendError.details?.retry_at, {
           timeout_ms: sendError.details?.timeout_ms,
+          phase: sendError.details?.phase,
         })
       : null
     : turnFailure
       ? modelFailureCause(turnFailure.code, turnFailure.kind, turnFailure.retry_at, {
           timeout_ms: turnFailure.timeout?.timeout_ms,
+          phase: turnFailure.timeout?.phase,
         })
       : null;
   const failureCode =

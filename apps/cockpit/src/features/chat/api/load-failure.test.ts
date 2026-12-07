@@ -45,6 +45,15 @@ describe("a turn that timed out", () => {
     );
   });
 
+  test("a model that went silent mid-answer says it stopped responding and for how long, in both languages", () => {
+    const de = translate("de", "chat.cause.provider_stalled", { seconds: 180 });
+    const en = translate("en", "chat.cause.provider_stalled", { seconds: 180 });
+    expect(de).toStartWith("Das Modell hat 180 s lang ");
+    expect(de).toEndWith(" geantwortet.");
+    expect(en).toBe("The model stopped responding for 180 s.");
+    for (const text of [de, en]) expect(text).not.toMatch(/chunk|stream/i);
+  });
+
   test("without a known budget it still names the cause", () => {
     expect(translate("de", "chat.cause.provider_timeoutUnknown")).toBe(
       "Der KI-Anbieter hat nicht rechtzeitig geantwortet.",

@@ -19,8 +19,9 @@ function summarizeStep(step: Record<string, unknown>): StepSummary {
   const id = typeof step.id === "string" ? step.id : "<unknown>";
   const kind = typeof step.kind === "string" ? step.kind : "<unknown>";
   const notes: string[] = [];
-  if (typeof step.method === "string" && typeof step.url === "string") {
-    notes.push(`${step.method} ${step.url}`);
+  const target = typeof step.path === "string" ? step.path : step.url;
+  if (typeof step.method === "string" && typeof target === "string") {
+    notes.push(`${step.method} ${target}`);
   }
   if (typeof (step as { sql?: unknown }).sql === "object" && step.sql !== null) {
     notes.push("sql block");
@@ -45,7 +46,7 @@ export const inspectRecipeTool: ConversationTool = {
     "When the template lists several recipes, inspect their descriptions and step shapes before cloning the matching one.",
   important_notes: [
     "Read-only. No draft mutation, no clone. Use `start_workflow_from_recipe` to actually clone.",
-    "Returns step shapes (kind + method/url) but never the full workflow body — the cloned draft is the editable surface.",
+    "Returns step shapes (kind + method and path/url) but never the full workflow body — the cloned draft is the editable surface.",
     "If `deprecated` is set, the recipe still exists but `start_workflow_from_recipe` will warn and recommend `replacement_slug`.",
   ],
   inputSchema,
