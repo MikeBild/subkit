@@ -232,7 +232,7 @@ test.each(["stored", "callback"] as const)(
     await db.db.insert(mcpOauthStates).values({
       tenant_id: tenantId,
       connector_id: connector.id,
-      state: "initial-identity-state",
+      state: `initial-identity-state-${source}`,
       code_verifier: "fixture-code-verifier",
       redirect_uri: redirectUri,
       discovery_state: discoveryState,
@@ -251,7 +251,7 @@ test.each(["stored", "callback"] as const)(
       connector_id: connector.id,
       environment: "prod",
       redirect_uri: redirectUri,
-      state: "initial-identity-state",
+      state: `initial-identity-state-${source}`,
       auth: { kind: "oauth2", issuer: oauth.baseUrl, client_id: "fixture-client" },
       interactive: true,
       request_source: "api",
