@@ -84,12 +84,13 @@ try {
     await stamp.waitFor({timeout:10000});
     const label=await stamp.innerText();
     const descriptor=await ok('/.well-known/service-descriptor.json','GET');
-    const expected=JSON.parse(readFileSync(out+'/release.json','utf8')).tag.replace(/^v/,'');
+    const release=JSON.parse(readFileSync(out+'/release.json','utf8'));
+    const expected=release.tag.replace(/^v/,'');
     await stamp.screenshot({path:out+'/documentation-release-stamp.png'});
     row.actual={label,engine:descriptor.version,signedRelease:expected};
     assert.equal(typeof descriptor.version,'string');
     assert.ok(descriptor.version.length>0);
-    assert.equal(descriptor.version,expected.replace(/-main\.[0-9a-f]{12}$/,''));
+    assert.equal(descriptor.version,release.subject==='main' ? expected.replace(/-main\.[0-9a-f]{12}$/,'') : expected);
     assert.equal(label.split(/\r?\n/)[0],'Applies to SubKit '+descriptor.version);
   });
 } catch (error) { report.setup_error=String(error.message); }
