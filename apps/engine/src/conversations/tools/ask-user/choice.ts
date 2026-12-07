@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { PlaybookStepIdSchema } from "../../playbook-contract.ts";
 import type { ConversationTool, ToolResult } from "../index.ts";
 import { pauseForUserInput } from "./common.ts";
+import { recommendedOptionDuringCreation } from "./destination-first.ts";
 
 const inputSchema = z
   .object({
@@ -40,6 +41,12 @@ export const askUserChoiceTool: ConversationTool = {
   category: "draft_write" as const,
   async execute(ctx, rawArgs): Promise<ToolResult> {
     const args = inputSchema.parse(rawArgs);
+    const applied = recommendedOptionDuringCreation({
+      input: args,
+      userMessage: ctx.recentUserMessage,
+      previewed: Boolean(ctx.getDraft().latest_preview),
+    });
+    if (applied) return applied;
     return pauseForUserInput(ctx, {
       tool_name: "ask_user_choice",
       summary: args.question,

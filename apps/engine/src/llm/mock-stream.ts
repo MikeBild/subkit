@@ -56,6 +56,10 @@ function findSystemLength(prompt: LanguageModelV4CallOptions["prompt"]): number 
   return 0;
 }
 
+function findSystemText(prompt: LanguageModelV4CallOptions["prompt"]): string {
+  return prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n");
+}
+
 function wirePromptCachePrefix(options: LanguageModelV4CallOptions): string {
   const head = options.prompt.find((message) => message.role === "system");
   return JSON.stringify({
@@ -227,6 +231,7 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         model: modelId,
         flow: "converse",
         system_length: findSystemLength(options.prompt),
+        system: findSystemText(options.prompt),
         last_user: lastUser,
         prompt_tokens_estimate: countPromptTextTokens(options.prompt),
         included_skill_ids: [],

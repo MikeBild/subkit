@@ -27,6 +27,7 @@ import {
 } from "../errors.ts";
 import { checkLocalDecision, recordLocalDecision } from "../local-confirmation.ts";
 import { runLoop } from "../loop/index.ts";
+import type { ResumedDecision } from "../loop/types.ts";
 import { applyElicitationOutcome } from "../persistence/apply-outcome.ts";
 import { transitionConversation } from "../persistence/conversation-status.ts";
 import {
@@ -415,7 +416,7 @@ async function settleElicitation(
     user_message: null,
     ...(resolved.status === "resolved" && isBusinessDecisionTool(resolved.tool_name)
       ? { resumed_answer: true }
-      : {}),
+      : { resumed_decision: resumedDecision(resolved.tool_name, resolved.status, output) }),
     turn_abort_ctrl: p.turn_abort_ctrl,
     ...(p.surface ? { surface: p.surface } : {}),
     ...(p.locale ? { locale: p.locale } : {}),
@@ -442,6 +443,19 @@ async function settleElicitation(
   return {
     conversation: updated.conversation,
     result: shownOnce.length > 0 ? { ...result, events: [...shownOnce, ...result.events] } : result,
+  };
+}
+
+function resumedDecision(tool_name: string, recorded: string, output: unknown): ResumedDecision {
+  const status = recorded === "cancelled" || recorded === "timeout" ? recorded : "resolved";
+  const confirmed =
+    output !== null && typeof output === "object" && "confirmed" in output
+      ? (output as { confirmed?: unknown }).confirmed
+      : undefined;
+  return {
+    tool_name,
+    status,
+    confirmed: typeof confirmed === "boolean" ? confirmed : status === "resolved" ? null : false,
   };
 }
 

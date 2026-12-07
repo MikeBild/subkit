@@ -17,6 +17,7 @@ import {
   authoringSkillsForTurn,
   authoringStageOpen,
   collectSyntheticWorkflowSlugs,
+  creationAuthoringSkills,
   type ExecutionToolGateDecision,
   resolveExecutionToolGate,
   resolveNamedWorkflowSlug,
@@ -210,6 +211,7 @@ export async function resolveTurnPalette(
         boundConnector: activeConnectorId !== null,
         boundWorkflow: workflowIdForTurn !== null,
       }),
+      ...(p.surface === "chat" ? [] : creationAuthoringSkills(base.creationRequest)),
     ]),
   ];
   logger.debug({
