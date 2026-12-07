@@ -751,7 +751,7 @@ jobs:
   # leaves the previous release latest; rerun desktop-release for the tag to promote it.
   promote:
     needs: [resolve, publish]
-    if: ${{ !cancelled() && needs.resolve.outputs.already_published != 'true' && needs.resolve.outputs.dry_run != 'true' && ((github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.tag != '' && !inputs.unsigned_dry_run)) }}
+    if: ${{ !cancelled() && needs.resolve.outputs.already_published != 'true' && needs.resolve.outputs.dry_run != 'true' && ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.tag != '' && !inputs.unsigned_dry_run)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
