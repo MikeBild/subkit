@@ -1,6 +1,6 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { createSseParser } from "@shared/sse.ts";
-import { type OpenQuestion, typedReply } from "@shared/typed-reply.ts";
+import { finalRunCardReply, type OpenQuestion, typedReply } from "@shared/typed-reply.ts";
 import { cockpitApiHref } from "@/app/installation-context";
 import { apiCall } from "./call";
 import { tenantContextHeaders } from "./tenant-context";
@@ -256,9 +256,13 @@ export async function sendConversationTurn(
 ): Promise<ConversationRun> {
   if (input.conversationId) {
     const path = `/v1/conversations/${encodeURIComponent(input.conversationId)}`;
-    const reply = input.pendingElicitation
-      ? typedReply(input.pendingElicitation, input.message)
+    const finalRun = input.pendingElicitation
+      ? finalRunCardReply(input.pendingElicitation, input.message)
       : null;
+    const reply =
+      input.pendingElicitation && !finalRun
+        ? typedReply(input.pendingElicitation, input.message)
+        : null;
     if (input.pendingElicitation && reply?.kind === "refused") {
       throw new ApiError(
         409,
@@ -284,7 +288,9 @@ export async function sendConversationTurn(
         onEvent,
       );
     } catch (error) {
-      const typed = engineTypedAnswer(error, input.pendingElicitation?.id ?? null);
+      const typed = finalRun
+        ? null
+        : engineTypedAnswer(error, input.pendingElicitation?.id ?? null);
       if (!typed) throw error;
       return actOnCardStream(
         input.conversationId,

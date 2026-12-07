@@ -1,5 +1,12 @@
-import { FINAL_RUN_CARD_FOLLOWS, finalRunCardFollows } from "../../../final-run-draft.ts";
-import type { ToolContext } from "../../index.ts";
+import {
+  FINAL_RUN_CARD_FOLLOWS,
+  finalRunCardFollows,
+  rendersFinalRunCard,
+} from "../../../final-run-draft.ts";
+import { principalReviewSession } from "../../../persistence/workflow-review-view.ts";
+import { dryRunWorkflowTool } from "../../dry-run-workflow.ts";
+import type { ToolContext, ToolResult } from "../../index.ts";
+import { openWorkflowDraftTool } from "../../open-workflow-draft.ts";
 import { resolveConversationPrincipal } from "../../permission-gate.ts";
 import { buildAutomationReview } from "../../review-workflow-automation.ts";
 
@@ -19,6 +26,33 @@ export async function finalRunCardInstead(
     active: versions.current_version_id !== null,
   });
   return follows ? { ...FINAL_RUN_CARD_FOLLOWS, ...versions } : null;
+}
+
+export async function finalRunCardAfterTrial(
+  ctx: ToolContext,
+  versions: {
+    workflow_id: string;
+    draft_version_id: string | null;
+    current_version_id: string | null;
+  },
+  input: unknown,
+): Promise<ToolResult | null> {
+  if (versions.current_version_id !== null || !rendersFinalRunCard(ctx.surface)) return null;
+  const principal = ctx.principal ?? (await resolveConversationPrincipal(ctx));
+  if (!principalReviewSession(principal)) return null;
+  const bound = ctx
+    .getDraft()
+    .state?.persisted_resources.some(
+      (resource) => resource.kind === "workflow" && resource.id === versions.workflow_id,
+    );
+  if (!bound) {
+    const opened = await openWorkflowDraftTool.execute(ctx, { workflow: versions.workflow_id });
+    if (!opened.ok) return null;
+  }
+  const trial = await dryRunWorkflowTool.execute(ctx, input === undefined ? {} : { input });
+  const follows = await finalRunCardInstead(ctx, versions);
+  if (follows) return { ok: true, data: follows };
+  return trial.ok ? null : trial;
 }
 
 export async function activationRequiredRefusal(

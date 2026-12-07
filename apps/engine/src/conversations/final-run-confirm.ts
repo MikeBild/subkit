@@ -1,5 +1,10 @@
 import { FINAL_RUN_PICK_COPY, FINAL_RUN_PICK_KIND } from "@shared/i18n/final-run-pick.ts";
-import { type FinalRunReply, finalRunReply } from "@shared/typed-reply.ts";
+import {
+  type FinalRunReply,
+  finalRunReply,
+  isFinalRunCard,
+  isFinalRunPick,
+} from "@shared/typed-reply.ts";
 import type { PgBoss } from "pg-boss";
 import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Db } from "../db/index.ts";
@@ -20,26 +25,13 @@ import {
   WorkflowReviewError,
 } from "./workflow-review.ts";
 
-type Question = Pick<ElicitationRecord, "tool_name" | "input">;
-
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 }
 
-export function isFinalRunCard(question: Question): boolean {
-  return (
-    question.tool_name === "ask_user_confirm" &&
-    record(record(question.input)?.commit_intent)?.kind === "save_workflow_draft"
-  );
-}
-
-export function isFinalRunPick(question: Question): boolean {
-  return (
-    question.tool_name === "ask_user_choice" && record(question.input)?.kind === FINAL_RUN_PICK_KIND
-  );
-}
+export { isFinalRunCard, isFinalRunPick };
 
 export function finalRunActions(
   receipt: Pick<WorkflowReviewReceipt, "suggested_actions">,

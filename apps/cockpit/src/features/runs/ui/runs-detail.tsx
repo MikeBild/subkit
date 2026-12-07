@@ -2,7 +2,7 @@ import type { components } from "@cli-core/engine-api/openapi";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Skeleton } from "@ui/atoms/skeleton";
-import { fromExecution, STATUS_TONE } from "@ui/lib/status-vocabulary";
+import { STATUS_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { type ReactNode, useMemo, useState } from "react";
@@ -55,6 +55,7 @@ import { useOutputTitles } from "../hooks/use-output-titles";
 import {
   payloadEvidence,
   runDurationMs,
+  runHeaderBadge,
   runPermissionEvidence,
   runVerdict,
   stepEffectKind,
@@ -267,9 +268,10 @@ export function RunHeaderMeta({ run }: { run: Execution }) {
   const environment = environmentLabelKey(
     (run as Execution & { execution_environment?: string }).execution_environment,
   );
+  const badge = runHeaderBadge(run as Execution & { outcome?: { kind?: string } | null });
   return (
     <RunMetaLine
-      state={fromExecution(run.status) ?? "stopped"}
+      state={badge.state}
       startedAt={run.started_at}
       parts={[
         ms === null ? null : formatRunDuration(locale, ms),

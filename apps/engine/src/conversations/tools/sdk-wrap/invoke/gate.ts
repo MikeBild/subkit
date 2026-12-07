@@ -25,6 +25,7 @@ import {
   type GateCoverage,
   loadRuleCover,
   ruleCoverSubjectForCall,
+  runHandsOverToFinalCard,
   runWorkflowToolCoverage,
 } from "./run-coverage.ts";
 
@@ -59,8 +60,10 @@ async function hasPriorApproval(env: InvokeEnv): Promise<boolean> {
 }
 
 export async function runGate(env: InvokeEnv, call: InvokeCall): Promise<GateOutcome> {
-  const { inner, ctx, signals, db, toolPolicies, askBeforeWriting } = env;
+  const { inner, ctx, signals, db, toolPolicies } = env;
   const { rawArgs, perCallCtx, toolCallId } = call;
+  const askBeforeWriting =
+    env.askBeforeWriting && !(await runHandsOverToFinalCard(perCallCtx, inner.name, rawArgs));
   const policyEnvironment = policyEnvironmentOf(rawArgs);
   const intentKindForCurrentTool = mapToolToCommitIntentKind(inner.name);
   const priorApproval = await hasPriorApproval(env);

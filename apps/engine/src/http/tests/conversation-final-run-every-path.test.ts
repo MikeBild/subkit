@@ -5,6 +5,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { setConfigKey } from "../../config/loader.ts";
 import { createConversation } from "../../conversations/service/index.ts";
+import { cancelConversationTurns } from "../../conversations/turns.ts";
 import {
   conversationElicitations,
   conversationToolCalls,
@@ -322,4 +323,98 @@ describe("one final-run card finishes a chat creation on every path", () => {
       await cleanSlug();
     }
   }, 180_000);
+});
+
+async function askToRun(conversation_id: string, headers: Record<string, string>) {
+  getMockProvider().setConversePlan(conversation_id, [
+    { tool: "run_workflow", args: { workflow: SLUG, input: {} } },
+    { text: "The card below runs it." },
+  ]);
+  const turn = await send(`/v1/conversations/${conversation_id}/messages`, headers, {
+    message: "Run the weather workflow now.",
+  });
+  expect(turn.status, JSON.stringify(turn.body)).toBe(200);
+  const runs = (await toolOutputs(conversation_id)).filter((call) => call.tool === "run_workflow");
+  return runs.at(-1);
+}
+
+async function savedOnly(askBeforeWriting: boolean) {
+  const c = await creation(askBeforeWriting, cannedOpenMeteoBerlinPlan(weatherBase));
+  const [card] = await pending(c.conversation_id);
+  if (!card || !finalRunCard(card)) throw new Error("no final card");
+  const saved = await send(`/v1/conversations/${c.conversation_id}/messages`, c.headers, {
+    message: "nur speichern",
+  });
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+  await cancelConversationTurns(srv.db, srv.tenantId, c.conversation_id);
+  expect(await pending(c.conversation_id)).toHaveLength(0);
+  const after = await finished(c.conversation_id);
+  expect(after.workflow.current_version_id).toBeNull();
+  expect(after.runs).toHaveLength(0);
+  return c;
+}
+
+describe("a promised final-run card always opens", () => {
+  test("after only save, asking to run it opens the final card in the same turn", async () => {
+    const c = await savedOnly(false);
+    try {
+      const run = await askToRun(c.conversation_id, c.headers);
+      expect(run?.output).toMatchObject({ status: "final_run_card_follows" });
+      const open = await pending(c.conversation_id);
+      expect(open).toHaveLength(1);
+      expect(open[0] && finalRunCard(open[0])).toBe(true);
+      expect((await finished(c.conversation_id)).runs).toHaveLength(0);
+    } finally {
+      await cleanSlug();
+    }
+  }, 180_000);
+
+  test("after not now, asking to run it opens the final card again", async () => {
+    const c = await creation(false, cannedOpenMeteoBerlinPlan(weatherBase));
+    try {
+      const [card] = await pending(c.conversation_id);
+      if (!card) throw new Error("no card");
+      const declined = await send(
+        `/v1/conversations/${c.conversation_id}/elicitations/${card.id}/respond`,
+        c.headers,
+        { output: { confirmed: false } },
+      );
+      expect(declined.status, JSON.stringify(declined.body)).toBeLessThan(300);
+      const run = await askToRun(c.conversation_id, c.headers);
+      expect(run?.output).toMatchObject({ status: "final_run_card_follows" });
+      const open = await pending(c.conversation_id);
+      expect(open).toHaveLength(1);
+      expect(open[0] && finalRunCard(open[0])).toBe(true);
+    } finally {
+      await cleanSlug();
+    }
+  }, 180_000);
+
+  for (const askBeforeWriting of [false, true])
+    test(`ask first ${askBeforeWriting ? "on" : "off"}: a saved but never confirmed workflow run from another chat ends at its one final card, and one click runs it`, async () => {
+      const c = await savedOnly(askBeforeWriting);
+      try {
+        const other = await createConversation(
+          { tenant_id: srv.tenantId, actor_id: c.user_id },
+          srv.db,
+        );
+        const run = await askToRun(other.conversation.id, c.headers);
+        expect(run?.outcome).toBe("ok");
+        expect(run?.output).toMatchObject({ status: "final_run_card_follows" });
+        expect(run?.output).not.toHaveProperty("error_code");
+        const open = await pending(other.conversation.id);
+        expect(open).toHaveLength(1);
+        const [card] = open;
+        if (!card || !finalRunCard(card)) throw new Error("no final card in the other chat");
+        const done = await clickMainAction(other.conversation.id, card.id, c.headers);
+        expect(done.status, JSON.stringify(done.body)).toBe(200);
+        const after = await finished(other.conversation.id);
+        expect(after.all).toHaveLength(1);
+        expect(after.workflow.lifecycle).toBe("active");
+        expect(after.runs).toHaveLength(1);
+        expect(after.runs[0]?.execution_mode).toBe("prod");
+      } finally {
+        await cleanSlug();
+      }
+    }, 180_000);
 });

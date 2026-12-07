@@ -1,4 +1,4 @@
-import { FINAL_RUN_SAVE_ONLY } from "./i18n/final-run-pick.ts";
+import { FINAL_RUN_PICK_KIND, FINAL_RUN_SAVE_ONLY } from "./i18n/final-run-pick.ts";
 
 export interface OpenQuestion {
   readonly tool_name: string;
@@ -132,6 +132,23 @@ function yesWithAction(text: string): boolean {
 }
 
 export type FinalRunReply = "run" | "save";
+
+export function isFinalRunCard(question: OpenQuestion): boolean {
+  return (
+    question.tool_name === "ask_user_confirm" &&
+    record(record(question.input)?.commit_intent)?.kind === "save_workflow_draft"
+  );
+}
+
+export function isFinalRunPick(question: OpenQuestion): boolean {
+  return (
+    question.tool_name === "ask_user_choice" && record(question.input)?.kind === FINAL_RUN_PICK_KIND
+  );
+}
+
+export function finalRunCardReply(question: OpenQuestion, text: string): FinalRunReply | null {
+  return isFinalRunCard(question) ? finalRunReply(text) : null;
+}
 
 export function finalRunReply(text: string): FinalRunReply | null {
   const said = normalized(text).replace(/,/gu, "").replace(/’/gu, "'");
