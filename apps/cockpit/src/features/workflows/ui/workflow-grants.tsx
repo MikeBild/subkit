@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { Timeline, type TimelineItem, TimelineRow } from "@ui/organisms/timeline";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
@@ -14,6 +15,7 @@ import {
   RecordSheet,
   Section,
   StatusBadge,
+  SummaryLine,
   TabBody,
   TechnicalDetails,
 } from "@/components/cockpit/patterns";
@@ -49,6 +51,10 @@ import { useI18n } from "@/lib/i18n-context";
 import { useOptimisticAction } from "@/lib/use-optimistic-action";
 import { useSearchParamState } from "@/lib/use-search-param-state";
 import type { WorkflowAutomation } from "./automation-panel";
+
+const TAB_STACK = "flex flex-col gap-6";
+const GRANT_SECTION = "flex flex-col gap-3";
+const GRANT_HEADER = "flex flex-wrap items-center gap-2";
 
 function badgeState(state: WorkflowAuthority["state"]): string {
   return state === "approved" ? "approved" : state === "not_yet_valid" ? "pending" : "inactive";
@@ -376,8 +382,8 @@ function ActiveGrant({
   });
   const offer = untilRevokedOffer(authority, automation.now, automation.canWrite);
   return (
-    <section className="flex flex-col gap-3" data-testid="authority-current">
-      <div className="flex flex-wrap items-center gap-2">
+    <section className={GRANT_SECTION} data-testid="authority-current">
+      <div className={GRANT_HEADER}>
         <span className="font-medium">{title}</span>
         <StatusBadge state={badgeState(state)} label={t(AUTHORITY_STATE_KEYS[state])} />
         <span className="text-xs text-muted-foreground" data-testid="authority-current-validity">
@@ -438,7 +444,27 @@ export function WorkflowApprovals({
   if (!state)
     return (
       <TabBody>
-        <DataState state="loading" testId="workflow-approvals-loading" />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          testId="workflow-approvals-loading"
+          skeleton={
+            <div className={TAB_STACK}>
+              <SummaryLine text="" loading />
+              <section className={GRANT_SECTION}>
+                <div className={GRANT_HEADER}>
+                  <Skeleton className="h-6 w-40" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-4 w-48" />
+                  <span className="ml-auto flex items-center gap-2">
+                    <Skeleton className="h-10 w-24 rounded-control" />
+                  </span>
+                </div>
+                <GrantEffectReview model={null} growth={undefined} problems={[]} loading />
+              </section>
+            </div>
+          }
+        />
       </TabBody>
     );
   const prepared = state.target?.kind === "prepared";

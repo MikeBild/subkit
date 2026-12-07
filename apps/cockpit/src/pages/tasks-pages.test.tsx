@@ -124,6 +124,27 @@ describe("agent detail", () => {
     expect(markup).toContain(t("agc.allowed"));
     expect(markup).not.toContain(t("agc.allowAsk"));
   });
+
+  test("a pending agent shows the detail layout as a skeleton, not a blank page", async () => {
+    const markup = await showList(<AgentDetailPage id={TASK_ID} permissions={ALL} />, cache());
+    expect(markup).toContain('data-testid="agent-detail-loading"');
+    expect(markup).toContain('data-slot="detail-page-skeleton"');
+    expect(markup).toContain('data-slot="flow-diagram-skeleton"');
+    expect(markup).toContain('data-slot="run-history"');
+    expect(markup).toContain(t("agc.title"));
+    expect(markup).not.toContain("Noch keine Runs.");
+  });
+
+  test("pending runs keep the run history figures as placeholders, never 0 or no runs", async () => {
+    const client = cache();
+    const item = task({ grant_live: true });
+    client.setQueryData(["task", item.id], item);
+    const markup = await showList(<AgentDetailPage id={item.id} permissions={ALL} />, client);
+    expect(markup).toContain('data-slot="run-history"');
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).not.toContain("Noch keine Runs.");
+    expect(markup).not.toMatch(/tabular-nums">0</);
+  });
 });
 
 describe("agents collection", () => {

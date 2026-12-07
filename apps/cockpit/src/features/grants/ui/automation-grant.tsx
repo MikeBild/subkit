@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@ui/atoms/button";
-import { DetailsPanelSkeleton } from "@ui/atoms/skeleton";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { Play } from "lucide-react";
 import { apiCall } from "@/api/call";
 import { useSession } from "@/app/session";
@@ -72,12 +73,29 @@ export function AutomationToolCard({
           onPrepareSingleRun={onPrepareSingleRun ? () => onPrepareSingleRun(workflowId) : undefined}
         />
       ) : workflow.isPending ? (
-        <Loadable loading skeleton={<DetailsPanelSkeleton rows={2} />}>
+        <Loadable loading skeleton={<AutomationCardSkeleton />}>
           {null}
         </Loadable>
       ) : (
         <CardUnread onRetry={() => void workflow.refetch()} />
       )}
+    </div>
+  );
+}
+
+const CARD_TITLE = "mb-2 font-medium";
+const CARD_HINT = "mb-3 text-sm text-muted-foreground";
+
+function AutomationCardSkeleton() {
+  return (
+    <div data-slot="automation-card-skeleton">
+      <div className={cn(CARD_TITLE, "flex h-6 items-center")}>
+        <Skeleton className="h-5 w-48" />
+      </div>
+      <div className={cn(CARD_HINT, "flex h-5 items-center")}>
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+      <Skeleton className="h-10 w-32 rounded-control" />
     </div>
   );
 }
@@ -119,7 +137,7 @@ function AutomationCardBody({
   const { state } = automation;
   if (!state)
     return (
-      <Loadable loading skeleton={<DetailsPanelSkeleton rows={2} />}>
+      <Loadable loading skeleton={<AutomationCardSkeleton />}>
         {null}
       </Loadable>
     );
@@ -135,8 +153,8 @@ function AutomationCardBody({
   const [only, ...further] = card.environments;
   return (
     <div data-state={state.state} data-testid="chat-automation-tool-body">
-      <p className="mb-2 font-medium">{t(card.titleKey)}</p>
-      <p className="mb-3 text-sm text-muted-foreground">{t(card.hintKey)}</p>
+      <p className={CARD_TITLE}>{t(card.titleKey)}</p>
+      <p className={CARD_HINT}>{t(card.hintKey)}</p>
       {notice ? (
         <div className="mb-3">
           <GrantOpeningNotice notice={notice} />
@@ -242,7 +260,7 @@ export function AutomationGrant({
   });
   if (workflow.isPending)
     return (
-      <Loadable loading skeleton={<DetailsPanelSkeleton rows={2} />}>
+      <Loadable loading skeleton={<Skeleton className="h-10 w-32 rounded-control" />}>
         {null}
       </Loadable>
     );

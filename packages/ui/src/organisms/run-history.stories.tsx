@@ -82,3 +82,14 @@ export const WithoutRuns: Story = {
     await expect(canvas.getAllByText("–")).toHaveLength(2);
   },
 };
+
+export const Loading: Story = {
+  tags: ["visual"],
+  args: { history: [], runs: [], loading: true, loadingLabel: de.collection.loading },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText(de.runs.empty)).toBeNull();
+    await expect(canvas.queryByText("0")).toBeNull();
+    await expect(canvas.queryByText("–")).toBeNull();
+  },
+};

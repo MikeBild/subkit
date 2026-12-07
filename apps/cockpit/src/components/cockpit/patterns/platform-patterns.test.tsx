@@ -12,10 +12,20 @@ import { render, renderInRouter } from "./test-utils";
 
 describe("loading shapes", () => {
   test("PageHeader keeps title bar, badge and action placeholders, and an h1", async () => {
-    const html = await renderInRouter(<PageHeader title="Runs" loading />);
+    const html = await renderInRouter(
+      <PageHeader title="Runs" loading loadingSlots={{ badge: true, actions: true }} />,
+    );
     expect(html).toContain('data-loading-phase="reserve"');
     expect(html).toContain("<h1");
     expect(html.match(/data-slot="skeleton"/g)?.length).toBe(3);
+    expect(html).toContain('data-slot="page-header-grid"');
+    expect(html).toContain('data-slot="page-actions"');
+  });
+
+  test("PageHeader loading draws only the slots the loaded header has", async () => {
+    const html = await renderInRouter(<PageHeader title="Runs" loading />);
+    expect(html.match(/data-slot="skeleton"/g)?.length).toBe(1);
+    expect(html).not.toContain('data-slot="page-actions"');
   });
 
   test("StatusStrip, SummaryLine and FactList draw their own shape", () => {

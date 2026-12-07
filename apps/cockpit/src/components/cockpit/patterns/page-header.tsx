@@ -14,6 +14,9 @@ import { useReportPageTitle } from "./page-title-context";
 export const PAGE_TITLE =
   "min-w-0 max-w-full text-2xl font-semibold leading-8 tracking-tight [overflow-wrap:anywhere]";
 
+const HEADER_GRID = "grid gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center";
+const TITLE_ROW = "flex min-h-10 min-w-0 flex-wrap items-center gap-2";
+
 const ACTIONS_CLASS = cn(
   "order-last mt-2 flex min-h-10 w-full flex-wrap items-center gap-2 max-sm:[&>*:not([data-size^=icon])]:flex-1",
   "@xl:order-none @xl:mt-0 @xl:w-auto @xl:flex-nowrap @xl:justify-end",
@@ -30,6 +33,7 @@ export function PageHeader({
   menu,
   loading,
   loadingPurpose,
+  loadingSlots,
   purposeLines = 1,
   testId,
   rhythm = "compact",
@@ -44,6 +48,7 @@ export function PageHeader({
   menu?: ReactNode;
   loading?: boolean;
   loadingPurpose?: boolean;
+  loadingSlots?: { badge?: boolean; actions?: boolean };
   purposeLines?: 1 | 2;
   testId?: string;
   rhythm?: "compact" | "reading";
@@ -53,6 +58,8 @@ export function PageHeader({
   const arrived = useArrived(phase);
   const actions = secondary || menu || action;
   const loadingRow = phase !== "content";
+  const loadingBadge = loadingSlots?.badge ?? Boolean(badge);
+  const loadingActions = loadingSlots?.actions ?? Boolean(actions);
   const reading = rhythm === "reading";
   return (
     <header
@@ -83,20 +90,25 @@ export function PageHeader({
       {loadingRow ? (
         <div
           className={cn(
-            "flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1",
-            phase === "reserve" ? "[&>[data-slot=skeleton]]:invisible" : "sk-fade-in",
+            HEADER_GRID,
+            phase === "reserve" ? "[&_[data-slot=skeleton]]:invisible" : "sk-fade-in",
           )}
-          data-testid="page-title-row"
-          data-slot="page-title-row"
+          data-slot="page-header-grid"
         >
-          {title ? <h1 className="sr-only">{title}</h1> : null}
-          <Skeleton className="h-7 w-56 max-w-[60%]" />
-          <Skeleton className="h-5 w-16 rounded-full" />
-          <Skeleton className="h-10 w-full sm:ml-auto sm:w-28" />
+          <div className={TITLE_ROW} data-testid="page-title-row" data-slot="page-title-row">
+            {title ? <h1 className="sr-only">{title}</h1> : null}
+            <Skeleton className="h-7 w-56 max-w-[60%]" />
+            {loadingBadge ? <Skeleton className="h-5 w-16 rounded-full" /> : null}
+          </div>
+          {loadingActions ? (
+            <div data-slot="page-actions" className={ACTIONS_CLASS}>
+              <Skeleton className="h-10 w-full @xl:w-28" />
+            </div>
+          ) : null}
           {loadingPurpose ? (
             <span
               className={cn(
-                "flex basis-full items-start pt-0.5",
+                "flex max-w-3xl items-start pt-0.5 @xl:col-span-2",
                 purposeLines === 2 ? "h-10" : "h-5",
               )}
               data-slot="page-purpose-loading"
@@ -106,18 +118,8 @@ export function PageHeader({
           ) : null}
         </div>
       ) : (
-        <div
-          className={cn(
-            "grid gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center",
-            arrived && "sk-fade-in",
-          )}
-          data-slot="page-header-grid"
-        >
-          <div
-            className="flex min-h-10 min-w-0 flex-wrap items-center gap-2"
-            data-testid="page-title-row"
-            data-slot="page-title-row"
-          >
+        <div className={cn(HEADER_GRID, arrived && "sk-fade-in")} data-slot="page-header-grid">
+          <div className={TITLE_ROW} data-testid="page-title-row" data-slot="page-title-row">
             <h1 title={title} className={PAGE_TITLE}>
               {title}
             </h1>

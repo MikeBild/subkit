@@ -23,7 +23,9 @@ mock.module("@/app/session", () => ({
   useSessionUpdate: () => () => {},
 }));
 
-const { TaskGrantBlocked, TaskGrantRows } = await import("./task-grant-rows");
+const { TaskGrantBlocked, TaskGrantRows, TaskGrantRowsSkeleton } = await import(
+  "./task-grant-rows"
+);
 
 const shown = (element: ReactElement, locale: "de" | "en" = "de") =>
   render(<QueryClientProvider client={new QueryClient()}>{element}</QueryClientProvider>, locale);
@@ -181,5 +183,15 @@ describe("the notice about workflows that cannot be allowed permanently", () => 
     expect(count(several, 'data-testid="blocked-sentence"')).toBe(1);
     expect(text(several)).toContain("2 Workflows lassen sich nicht dauerhaft erlauben.");
     expect(notice(preview({ workflows: [workflow()] }))).toBe("");
+  });
+});
+
+describe("task grant rows loading", () => {
+  test("the placeholder rows use the bordered list and the verb column of the loaded rows", () => {
+    const html = render(<TaskGrantRowsSkeleton rows={2} />);
+    expect(html).toContain('data-slot="task-grant-rows-skeleton"');
+    expect(html).toContain("flex min-w-0 flex-col divide-y rounded-md border");
+    expect(html).toContain("flex w-24 shrink-0 items-center gap-2 text-muted-foreground");
+    expect(html.split("<li").length - 1).toBe(2);
   });
 });
