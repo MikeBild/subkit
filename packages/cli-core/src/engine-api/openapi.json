@@ -6306,7 +6306,11 @@
             "type": "string"
           },
           "timezone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IANA time zone of the workspace; null until someone chooses one"
           },
           "language": {
             "type": "string",
@@ -6345,7 +6349,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "IANA time zone, e.g. Europe/Berlin"
+            "description": "IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone"
           },
           "language": {
             "type": "string",
@@ -8053,8 +8057,11 @@
                 "type": "string"
               },
               "timezone": {
-                "type": "string",
-                "description": "IANA time zone of the workspace"
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "IANA time zone of the workspace; null until someone chooses one"
               },
               "language": {
                 "type": "string",

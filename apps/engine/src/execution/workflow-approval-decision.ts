@@ -1,10 +1,8 @@
-import type { ResolvedPrincipal } from "../auth/index.ts";
 import { getConnectorForEnvironment } from "../connectors/index.ts";
 import type { Executor } from "../db/index.ts";
 import {
   type BoundaryEffect,
   type ConfirmedBoundary,
-  chosenAskBeforeWriting,
   type DeclaredEffect,
   describeExternalCall,
   type HumanApprovalDecision,
@@ -23,7 +21,6 @@ export async function workflowApprovalDecision(
     readonly workflow_id: string;
     readonly workflow_version_id?: string | undefined;
     readonly execution_environment: "dev" | "prod";
-    readonly principal: ResolvedPrincipal | null;
   },
 ): Promise<HumanApprovalDecision> {
   return approvalDecisionFor(db, {
@@ -43,7 +40,6 @@ export async function draftApprovalDecision(
     readonly workflow_id: string | null;
     readonly definition: unknown;
     readonly execution_environment: "dev" | "prod";
-    readonly principal: ResolvedPrincipal | null;
     readonly boundary?: {
       readonly effects: readonly BoundaryEffect[];
       readonly confirmed: readonly ConfirmedBoundary[];
@@ -63,7 +59,6 @@ async function approvalDecisionFor(
     readonly workflow_id: string | null;
     readonly source: Parameters<typeof resolveDefinition>[2];
     readonly execution_environment: "dev" | "prod";
-    readonly principal: ResolvedPrincipal | null;
     readonly boundary?: {
       readonly effects: readonly BoundaryEffect[];
       readonly confirmed: readonly ConfirmedBoundary[];
@@ -118,17 +113,9 @@ async function approvalDecisionFor(
     }
     effects.push({ ...described.effect, write: described.effect.write || declared.write });
   }
-  const personal =
-    input.principal?.kind === "user"
-      ? await chosenAskBeforeWriting(db, {
-          tenant_id: input.tenant_id,
-          user_id: input.principal.id,
-        })
-      : null;
   return requiresHumanApproval({
     effects,
     policy,
-    personal_ask_first: personal === true,
     ...(input.boundary ? { boundary: input.boundary } : {}),
   });
 }

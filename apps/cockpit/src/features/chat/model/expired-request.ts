@@ -7,10 +7,16 @@ export interface ExpiredRequest {
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+const ANSWERED_STATES = new Set<ToolPart["state"]>(["output-available", "output-denied"]);
+
+function expiredOutput(output: Record<string, unknown>): boolean {
+  return (output.abandoned === true && output.outcome === "expired") || output.status === "timeout";
+}
+
 export function expiredRequest(tool: ToolPart): ExpiredRequest | null {
-  if (tool.state !== "output-available") return null;
+  if (!ANSWERED_STATES.has(tool.state)) return null;
   const output = tool.output;
-  if (!record(output) || output.abandoned !== true || output.outcome !== "expired") return null;
+  if (!record(output) || !expiredOutput(output)) return null;
   if (output.reason === "local_confirmation_expired") return null;
   const input = record(tool.input) ? tool.input : {};
   const question = typeof input.question === "string" ? input.question.trim() : "";

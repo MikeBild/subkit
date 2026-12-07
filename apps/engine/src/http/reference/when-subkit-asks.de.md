@@ -14,23 +14,23 @@ Du weißt dann auch genau, unter welchen Bedingungen etwas ohne Frage läuft und
 
 ### Freigaben für deinen Arbeitsbereich einstellen
 
-Öffne als Administrator **Einstellungen → Arbeitsbereich → Freigaben für Anfragen und Geräteaktionen**. Neue Arbeitsbereiche fragen vor schreibenden Aktionen. Wähle **Ohne Rückfrage** für den Arbeitsbereich, einen Treiber, einen Connector oder eine einzelne Aktion. Die genaueste passende Regel gilt. Für einen HTTP-Aufruf kannst du zum Beispiel genau `POST https://api.openai.com/v1/responses` auswählen. Für MCP wählst du das Tool. Desktop-Aktionen und andere Connectoren stehen in derselben Liste.
+Öffne als Administrator **Einstellungen → Team & Kosten → Freigaberegeln → Freigaben für Anfragen und Geräteaktionen**. Neue Arbeitsbereiche fragen vor schreibenden Aktionen. Wähle **Ohne Rückfrage** für den Arbeitsbereich, einen Treiber, einen Connector oder eine einzelne Aktion. Die genaueste passende Regel gilt. Für einen HTTP-Aufruf kannst du zum Beispiel genau `POST https://api.openai.com/v1/responses` auswählen. Für MCP wählst du das Tool. Desktop-Aktionen und andere Connectoren stehen in derselben Liste.
 
-Speichere die Änderung. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst. Wer persönlich ausdrücklich **Vor dem Schreiben fragen** aktiviert, erhält weiterhin eine Rückfrage.
+Speichere die Änderung. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst.
 
-Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Lauf ohne Rückfrage. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde.
+Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Lauf ohne Rückfrage. Das gilt für einen ersten Lauf, einen Lauf über das eigene Tool des Workflows und einen erneuten Lauf, auch wenn du **Vor dem Schreiben fragen** gewählt hast: Eine Regel, die ein Administrator festgelegt hat, ist eine dauerhafte Bestätigung durch einen Menschen. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde.
 
 Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Tools externer MCP-Server, Schritte in Workflows und Aufgaben) und für Desktop-Aktionen. Drei Dinge bleiben außen vor:
 
 - **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.
-- **„Immer vorher fragen“.** Ist diese persönliche Regel eingeschaltet, fragt jeder Schreibzugriff, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt.
+- **„Immer vorher fragen“.** Ist diese persönliche Regel eingeschaltet, fragt ein einzelner Connector-Aufruf oder ein Tool eines externen MCP-Servers vor dem Schreiben, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt. Ein gespeicherter Workflow, dessen Schreibzugriffe eine Regel vollständig abdeckt, startet im Chat trotzdem ohne Rückfrage.
 - **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern oder eine Version wiederherstellen ist aus einem KI-Client über MCP keine Anfrage an ein externes System und fragt deshalb. Wie du als Administrator umkehrbare Änderungen ohne Rückfrage zulässt, steht im nächsten Abschnitt. Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer und lassen sich nicht abschalten.
 
 ### Änderungen an SubKit über KI-Clients
 
 Standardmäßig fragt jede Änderung, die ein KI-Client wie Claude oder ChatGPT über MCP an SubKit selbst vornimmt, über einen Freigabe-Link nach. Als Administrator kannst du umkehrbare Änderungen ohne diesen Link zulassen:
 
-1. Öffne **Einstellungen → Arbeitsbereich**.
+1. Öffne **Einstellungen → Team & Kosten → Freigaberegeln**.
 2. Schalte unter **Freigaben für Anfragen und Geräteaktionen** die Einstellung **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** ein.
 
 Die Einstellung ist in jedem neuen Arbeitsbereich aus. Nur Administratoren sehen und ändern sie, und zwar in einer Browser-Sitzung. Der Audit-Trail hält jede Änderung als `workspace.mcp_change_approvals_changed` fest.

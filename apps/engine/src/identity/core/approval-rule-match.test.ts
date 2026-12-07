@@ -78,7 +78,7 @@ describe("requiresHumanApproval", () => {
   };
 
   test("a matching rule approves, read-only needs none, anything else asks", () => {
-    expect(requiresHumanApproval({ effects: [SEND], policy, personal_ask_first: false })).toEqual({
+    expect(requiresHumanApproval({ effects: [SEND], policy })).toEqual({
       required: false,
       reason: "rule",
       rule_ids: [`http|${GITHUB}|*`],
@@ -88,23 +88,24 @@ describe("requiresHumanApproval", () => {
       requiresHumanApproval({
         effects: [READ],
         policy: { revision: 1, rules: [] },
-        personal_ask_first: false,
       }),
     ).toEqual({ required: false, reason: "read_only" });
     expect(
       requiresHumanApproval({
         effects: [SEND],
         policy: { revision: 1, rules: [] },
-        personal_ask_first: false,
       }),
     ).toEqual({ required: true, reason: "none" });
   });
 
-  test("the person's own explicit ask-first choice wins over an allow rule", () => {
-    expect(requiresHumanApproval({ effects: [SEND], policy, personal_ask_first: true })).toEqual({
-      required: true,
-      reason: "none",
-    });
+  test("a matching workspace rule confirms ahead of an already confirmed boundary", () => {
+    expect(
+      requiresHumanApproval({
+        effects: [SEND],
+        policy,
+        boundary: { effects: [], confirmed: [{ authority_id: "a1", effects: [] }] },
+      }),
+    ).toMatchObject({ required: false, reason: "rule" });
   });
 });
 
@@ -118,7 +119,6 @@ describe("a version against the effects a person already confirmed", () => {
       requiresHumanApproval({
         effects: [SEND],
         policy,
-        personal_ask_first: false,
         boundary: {
           effects: [{ ...read, step_id: "renamed" }],
           confirmed: [{ authority_id: "a1", effects: [read, write] }],
@@ -132,7 +132,6 @@ describe("a version against the effects a person already confirmed", () => {
       requiresHumanApproval({
         effects: [SEND],
         policy,
-        personal_ask_first: false,
         boundary: { effects: [read, write], confirmed: [{ authority_id: "a1", effects: [read] }] },
       }),
     ).toEqual({ required: true, reason: "none" });
@@ -148,7 +147,6 @@ describe("a version against the effects a person already confirmed", () => {
       requiresHumanApproval({
         effects: [SEND],
         policy,
-        personal_ask_first: false,
         boundary: { effects: [], confirmed: [{ authority_id: "a2", effects: [] }] },
       }),
     ).toEqual({ required: false, reason: "confirmed", authority_id: "a2" });
@@ -159,7 +157,6 @@ describe("a version against the effects a person already confirmed", () => {
       requiresHumanApproval({
         effects: [SEND],
         policy,
-        personal_ask_first: false,
         boundary: {
           effects: [write],
           confirmed: [

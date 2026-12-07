@@ -34241,7 +34241,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             display_name: string;
-            timezone: string;
+            /** @description IANA time zone of the workspace; null until someone chooses one */
+            timezone: string | null;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
              * @enum {string}
@@ -34253,7 +34254,7 @@ export interface components {
         UpdateWorkspaceBody: {
             /** @description Name of the workspace */
             display_name?: string;
-            /** @description IANA time zone, e.g. Europe/Berlin */
+            /** @description IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone */
             timezone?: string;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
@@ -34710,8 +34711,8 @@ export interface components {
                 id: string;
                 slug: string;
                 display_name: string;
-                /** @description IANA time zone of the workspace */
-                timezone: string;
+                /** @description IANA time zone of the workspace; null until someone chooses one */
+                timezone: string | null;
                 /**
                  * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
                  * @enum {string}

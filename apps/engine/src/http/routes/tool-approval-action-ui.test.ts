@@ -119,6 +119,8 @@ test("each recorded reason explains itself and links only the setting that contr
     approvalReason("call_connector", { ...base, reason: "workspace_external_rule" }, copy).link
       ?.href,
   ).toBe(WORKSPACE_APPROVALS_HREF);
+  expect(WORKSPACE_APPROVALS_HREF).toBe("/cockpit/settings?area=rules");
+  expect(MCP_CHANGES_HREF).toBe("/cockpit/settings?area=rules#mcp-change-approvals");
   expect(approvalReason("call_connector", { ...base, reason: "inline_credential" }, copy)).toEqual({
     text: copy.reasonCredential,
     link: null,

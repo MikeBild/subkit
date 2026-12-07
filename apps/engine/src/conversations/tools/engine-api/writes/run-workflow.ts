@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import type { Db } from "../../../../db/index.ts";
 import { refusalCause } from "../../../../execution/use-cases/core/run-workflow.ts";
 import { createRunWorkflow } from "../../../../execution/use-cases/run-workflow.ts";
 import { logger } from "../../../../logging/index.ts";
@@ -28,8 +29,12 @@ import { stampStepTraceFingerprints } from "../../../step-fingerprint.ts";
 import type { DraftDocument } from "../../../types.ts";
 import { pauseForUserInput } from "../../ask-user/common.ts";
 import { buildGateError, buildLifecyclePayload } from "../../authoring-contract.ts";
-import type { ConversationTool } from "../../index.ts";
-import { runWorkflowTargetRef } from "../../sdk-wrap/invoke/run-coverage.ts";
+import type { ConversationTool, ToolResult } from "../../index.ts";
+import {
+  type HeldRunRelease,
+  releaseHeldRunByRule,
+  runWorkflowTargetRef,
+} from "../../sdk-wrap/invoke/run-coverage.ts";
 import { buildRawStepResults } from "../../step-results.ts";
 import { loadWorkflowInputFile, WorkflowInputFileSchema } from "../../workflow-file-input.ts";
 import { structuredInputFields, workflowInputSlot } from "../../workflow-input-normalize.ts";
@@ -80,6 +85,30 @@ function withStatus(
 ): Record<string, unknown> {
   if (typeof data.status === "string") return data;
   return { ...data, status };
+}
+
+export function ruleReleasedOutput(
+  release: HeldRunRelease,
+  preparedExecutionId: string,
+): ToolResult {
+  const data = (release.result.data ?? {}) as Record<string, unknown>;
+  return {
+    ok: release.result.ok,
+    data: withStatus(
+      {
+        ...data,
+        prepared_execution_id: preparedExecutionId,
+        output: sampleWorkflowOutputForLlm(data.output),
+        hold_writes: false,
+        approval_kind: "rule",
+        rule_ids: release.cover.rule_ids,
+        ...(release.result.ok
+          ? {}
+          : { error_code: release.result.error_code, error: release.result.message }),
+      },
+      release.result.ok ? "succeeded" : "failed",
+    ),
+  } as ToolResult;
 }
 
 export const runWorkflowTool: ConversationTool = {
@@ -533,6 +562,21 @@ export const runWorkflowTool: ConversationTool = {
           ...(heldStepIds.length > 0 ? { held_step_ids: heldStepIds } : {}),
         },
       });
+      const ruleRelease =
+        holdWrites && args.execute_writes !== false
+          ? await releaseHeldRunByRule({
+              db: ctx.db as Db,
+              ctx,
+              principal: ctx.principal,
+              workflow_id: workflowId,
+              workflow_version_id: admitted.workflow_version_id,
+              environment,
+              input: suppliedInput ?? {},
+              execution_id: result.execution_id,
+              warnings: result.warnings,
+            })
+          : null;
+      if (ruleRelease) return ruleReleasedOutput(ruleRelease, admitted.execution_id);
       const hasWarnings = (result.warnings?.length ?? 0) > 0;
       const hasUnresolvedIdentifierWarning = (result.warnings ?? []).some(
         (w) => w.code === "unresolved_identifier",

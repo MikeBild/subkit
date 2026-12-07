@@ -62,7 +62,7 @@ For named connections, usage reports and the monthly budget use the estimated co
 
 ## Workspace approval settings
 
-Two workspace settings decide when a person approves an action. Both live under **Settings → Workspace**, only administrators change them, and neither is part of the engine configuration below:
+Two workspace settings decide when a person approves an action. Both live under **Settings → Team & costs → Approval rules**, only administrators change them, and neither is part of the engine configuration below:
 
 | Setting | Covers | Default |
 | --- | --- | --- |
