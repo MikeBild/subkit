@@ -26,12 +26,6 @@ export const CREATION_STAGE_TOOLS: Record<CreationKind, ReadonlySet<string>> = {
   connector: new Set(),
 };
 
-export const CREATION_REQUIRED_TOOL: Record<CreationKind, string> = {
-  workflow: "dry_run_workflow",
-  agent: "save_task",
-  connector: "probe_connector_draft",
-};
-
 export const CREATION_CONTINUE_NUDGE: Record<CreationKind, string> = {
   workflow:
     "The user's workflow request has no preview yet. Continue it now without another question: fill missing non-secret inputs with stated defaults (a public source that needs no key, input parameters with defaults), build the draft with author_workflow, run dry_run_workflow and show its real output with the assumptions. Ask before building only for a missing secret or login; ask for a missing destination on the result.",

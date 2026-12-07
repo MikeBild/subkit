@@ -89,4 +89,40 @@ describe("detectToolHallucinatedAbsence", () => {
     expect(v.hallucinated).toBe(true);
     expect(v.toolName).toBe("create_schedule");
   });
+
+  it("fires on a German capability claim that names no tool", () => {
+    const v = detectToolHallucinatedAbsence({
+      assistantText:
+        "Ich kann hier nicht weitermachen, weil die Funktion zum Anlegen des Connectors in dieser Unterhaltung gerade nicht verfügbar ist.",
+      palette: new Set(["start_connector_from_description", "probe_connector_draft"]),
+    });
+    expect(v.hallucinated).toBe(true);
+    expect(v.toolName).toBe("start_connector_from_description");
+    expect(v.capability).toBe("connector creation");
+  });
+
+  it("fires on an English capability claim about activation", () => {
+    const v = detectToolHallucinatedAbsence({
+      assistantText: "Activating the workflow is not available to me in this chat.",
+      palette: new Set(["review_workflow_automation"]),
+    });
+    expect(v.toolName).toBe("review_workflow_automation");
+  });
+
+  it("stays quiet when the capability's tools are not in the palette", () => {
+    const v = detectToolHallucinatedAbsence({
+      assistantText: "Das Anlegen von Connectors steht mir hier nicht zur Verfügung.",
+      palette: new Set(["list_workflows"]),
+    });
+    expect(v.hallucinated).toBe(false);
+  });
+
+  it("stays quiet when an upstream service is unavailable", () => {
+    const v = detectToolHallucinatedAbsence({
+      assistantText:
+        "Der Wetterdienst ist gerade nicht verfügbar; der Connector antwortet mit 503.",
+      palette: new Set(["start_connector_from_description", "run_workflow"]),
+    });
+    expect(v.hallucinated).toBe(false);
+  });
 });

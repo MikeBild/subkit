@@ -24,9 +24,17 @@ import {
   TASK_RUN_UNTRUSTED_CONTENT_NOTE,
   taskRunMarkerOf,
 } from "../tools/sdk-wrap/task-run-guard.ts";
+import { renderWorkflowStateContext, WORKFLOW_STATE_HEADING } from "../workflow-state-context.ts";
 import { renderAuthoringContextBlock } from "./authoring-context-block.ts";
 import { appendVolatileSystemContext } from "./shared.ts";
-import type { AssembledPrompt, TurnBase, TurnPrompt, TurnSkills, TurnState } from "./types.ts";
+import type {
+  AssembledPrompt,
+  RunLoopParams,
+  TurnBase,
+  TurnPrompt,
+  TurnSkills,
+  TurnState,
+} from "./types.ts";
 
 async function loadDocumentAnalysis(base: TurnBase, activeConnectorId: string | null) {
   if (!activeConnectorId) return null;
@@ -66,12 +74,13 @@ async function appendPlaybookContext(base: TurnBase, prompt: AssembledPrompt): P
 async function loadToolContext(base: TurnBase, state: TurnState, activeConnectorId: string | null) {
   const { p, currentUserText, workflowIdForTurn } = base;
   const documentAnalysis = await loadDocumentAnalysis(base, activeConnectorId);
-  const automationContext = await renderAutomationContext(
-    p.tenant_id,
-    activeWorkflowId(workflowIdForTurn, state.draft),
-    p.principal,
-    p.db,
-  );
+  const boundWorkflowId = activeWorkflowId(workflowIdForTurn, state.draft);
+  const automationContext = [
+    await renderWorkflowStateContext(p.db, p.tenant_id, boundWorkflowId),
+    await renderAutomationContext(p.tenant_id, boundWorkflowId, p.principal, p.db),
+  ]
+    .filter(Boolean)
+    .join("\n");
   const workflowValidation = await validateTenantWorkflowDef(
     state.draft.workflow,
     p.tenant_id,
@@ -130,6 +139,17 @@ async function loadToolContext(base: TurnBase, state: TurnState, activeConnector
       ...(combinedPriorFailures.length > 0 ? { prior_failures: combinedPriorFailures } : {}),
     },
   };
+}
+
+export function resumedDecisionNote(decision: RunLoopParams["resumed_decision"]): string | null {
+  if (!decision) return null;
+  const outcome =
+    decision.status !== "resolved"
+      ? `closed without a decision (${decision.status})`
+      : decision.confirmed === false
+        ? "declined"
+        : "approved";
+  return `CARD RESOLVED: the person ${outcome} the open ${decision.tool_name} card just now, and this turn continues the conversation. Before you claim anything, read the result of that card and the current state: use ${WORKFLOW_STATE_HEADING} when present, otherwise call get_workflow, get_execution or list_executions. Report the verified new state in one sentence, then continue the original request with its next step in this same turn (for example run the now active version and show its result). Do not repeat an earlier statement about versions, activation or runs that this state contradicts. Do not ask again for what the card just decided.`;
 }
 
 export async function assembleTurnPrompt(
@@ -195,6 +215,8 @@ export async function assembleTurnPrompt(
     ),
   );
   if (!base.textOnly) await appendPlaybookContext(base, prompt);
+  const decisionNote = resumedDecisionNote(p.resumed_decision);
+  if (decisionNote) appendVolatileSystemContext(prompt, decisionNote);
   if (taskRunMarkerOf(base.ctx))
     appendVolatileSystemContext(prompt, TASK_RUN_UNTRUSTED_CONTENT_NOTE);
   reportAssembledContext(

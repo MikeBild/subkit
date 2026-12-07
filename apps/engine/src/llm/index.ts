@@ -105,7 +105,6 @@ export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connectio
 export * from "./runtime/context-assembler.ts";
 export {
   CREATION_DONE_TOOLS,
-  CREATION_REQUIRED_TOOL,
   type CreationKind,
   creationDelivered,
 } from "./runtime/creation-deliverable.ts";

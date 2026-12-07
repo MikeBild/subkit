@@ -59,7 +59,7 @@ describe("creationUnfinished", () => {
     stopped: false,
     budget: 20,
     outputCut: false,
-    paletteTools: ["dry_run_workflow", "save_task", "probe_connector_draft"],
+    canAuthor: true,
   };
 
   it("flags a request that ended on prose and accepts its trial, a question or an abstention", () => {
@@ -93,6 +93,16 @@ describe("creationUnfinished", () => {
     expect(
       creationUnfinished({ ...base, kind: "workflow", events, pendingElicitation: true }),
     ).toBe(false);
-    expect(creationUnfinished({ ...base, kind: "workflow", events, paletteTools: [] })).toBe(false);
+    expect(creationUnfinished({ ...base, kind: "workflow", events, canAuthor: false })).toBe(false);
+  });
+
+  it("continues an unfinished creation whatever the previous palette held", () => {
+    const withoutPreview = { ...base, paletteTools: ["list_workflows", "get_workflow"] };
+    expect(creationUnfinished({ ...withoutPreview, kind: "workflow", events: results() })).toBe(
+      true,
+    );
+    expect(creationUnfinished({ ...withoutPreview, kind: "connector", events: results() })).toBe(
+      true,
+    );
   });
 });

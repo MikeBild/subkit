@@ -21,50 +21,51 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
     expect(p).toContain('"how do I X?"');
   });
 
-  it("requires explicit user confirmation before a tenant_write", async () => {
-    const p = (await basePromptFor("converse", "sk_interactive")).content;
-    expect(p).toContain("EXPLICIT CONFIRMATION GATES WRITES");
-    expect(p).toMatch(/in their own words/);
+  it("lets the engine gate writes instead of pausing for a go-ahead", async () => {
+    const gate = bullet(
+      (await basePromptFor("converse", "sk_interactive")).content,
+      "THE ENGINE GATES WRITES — NEVER PAUSE FOR A GO-AHEAD",
+    );
+    expect(gate).toContain("Call the requested tool");
+    expect(gate).toContain("Act on stated choices instead of confirming them");
+    expect(gate).toContain("with several open cards, ask once which one it answers");
+    for (const word of ['"ja"', '"mach"', '"los"', '"passt"']) expect(gate).toContain(word);
+    expect(gate).toContain("covers its whole preparatory chain");
   });
 
-  it("still makes the user wait after every approval-gated or external action", async () => {
-    const [gated] = bullet(
+  it("asks once per creation, at the final run, and counts activate and run as one gate", async () => {
+    const once = bullet(
       (await basePromptFor("converse", "sk_interactive")).content,
-      "ONE APPROVAL-GATED ACTION PER TURN",
-    ).split("not gated this way");
-    for (const action of ["activate", "run", "send", "delete", "credential", "schedule"]) {
-      expect(gated).toContain(action);
-    }
-    expect(gated).toContain("one call per turn");
-    expect(gated).toContain("wait for the user before the next");
-  });
-
-  it("lets the preparatory chain of one draft run in one turn up to the first approval prompt", async () => {
-    const [, chain] = bullet(
-      (await basePromptFor("converse", "sk_interactive")).content,
-      "ONE APPROVAL-GATED ACTION PER TURN",
-    ).split("not gated this way");
+      "ONE CONFIRMATION PER CREATION",
+    );
+    expect(once).toContain("exactly one human confirmation, at its final run");
+    expect(once).toContain("Activate and run on one card count as one gate");
+    expect(once).toContain("read-only and writing workflows alike");
     for (const step of [
       "start",
       "inspect",
       "validate",
       "probe",
+      "moving a connector to production",
       "save as draft or `needs_sign_in`",
       "`request_connector_reauth` for the sign-in link",
     ]) {
-      expect(chain).toContain(step);
+      expect(once).toContain(step);
     }
-    expect(chain).toContain("run in one turn until the first approval prompt");
+    expect(once).toContain(
+      "continue in the same turn: read the current state, run the active version",
+    );
   });
 
-  it("treats a direct instruction to finish as confirmation of the preparatory chain only", async () => {
-    const confirm = bullet(
-      (await basePromptFor("converse", "sk_interactive")).content,
-      "EXPLICIT CONFIRMATION GATES WRITES",
-    );
-    expect(confirm).toContain('"do all steps now"');
-    expect(confirm).toContain("confirms its preparatory chain");
-    expect(confirm).not.toContain("in a subsequent turn");
+  it("checks the tools before claiming a capability is unavailable", async () => {
+    const p = (await basePromptFor("converse", "sk_interactive")).content;
+    expect(bullet(p, "TOOLS BEFORE CLAIMS")).toContain("never tell the person it is unavailable");
+  });
+
+  it("no longer limits a creation to one approval-gated action per turn", async () => {
+    const p = (await basePromptFor("converse", "sk_interactive")).content;
+    expect(p).not.toContain("ONE APPROVAL-GATED ACTION PER TURN");
+    expect(p).not.toContain("EXPLICIT CONFIRMATION GATES WRITES");
   });
 
   it("drops the blanket one-write-per-turn rule", async () => {

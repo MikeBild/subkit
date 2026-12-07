@@ -412,7 +412,7 @@ export function planTurnRouting(args: {
       intent: "author_agent",
       confidence: "medium",
       action:
-        "Fill missing non-secret inputs with stated defaults, check AI access with ai_connection_status, build and preview the workflows the agent needs with dry_run_workflow, store the agent with goal, done-when, workflows and schedule through save_task in this turn, then show the real trial output, the assumptions and the choice to activate it for TEST or PROD. Call ask_user_form before building only for a missing secret or login; ask for a missing delivery destination on the result after the trial.",
+        "Fill missing non-secret inputs with stated defaults, check AI access with ai_connection_status, build and preview the workflows the agent needs with dry_run_workflow, store the agent with goal, done-when, workflows and schedule through save_task in this turn, then show the real trial output and the assumptions, and offer the one final card that saves, activates and runs it. Call ask_user_form before building only for a missing secret or login; ask for a missing delivery destination on the result after the trial.",
       question: null,
       required_grounding: [
         "ai_connection_status",
