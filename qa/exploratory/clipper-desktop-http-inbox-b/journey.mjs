@@ -103,8 +103,8 @@ try {
   });
   await goal('desktop-http-independent-note-edits-do-not-conflict',intake+':540-582',
     'Optimistic versions are per note: edits to different notes from two identities succeed concurrently without mixing their working copies.',async row=>{
-    const a=await capture({...baseBody('Desk note A','Original A'),category:'parallel-notes'});
-    const b=await capture({...baseBody('Desk note B','Original B'),category:'parallel-notes'});
+    const a=await capture({...baseBody('Desk note A','Original A'),category:'parallel-notes',independent_note:true});
+    const b=await capture({...baseBody('Desk note B','Original B'),category:'parallel-notes',independent_note:true});
     const second=(await reopen(b.id));
     const [x,y]=await Promise.all([edit(a,{body:'Revision α'}),edit(second,{body:'Revision β'},observer.key)]);
     const afterA=await reopen(a.id),afterB=await ok(route+'/'+b.id,{key:first.key});

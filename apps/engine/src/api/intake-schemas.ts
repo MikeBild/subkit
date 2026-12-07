@@ -148,6 +148,12 @@ export const IntakeItemSnapshotSchema = z
       ...SnapshotFields,
       origin: z.literal("note"),
       attachment: IntakeAttachmentSchema.optional(),
+      independent: z
+        .literal(true)
+        .optional()
+        .describe(
+          "Present when the note was collected as an independent note: it is never merged into a similar item and no similar item is merged into it.",
+        ),
     }),
     z.object({
       ...SnapshotFields,
