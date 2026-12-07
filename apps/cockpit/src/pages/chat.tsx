@@ -55,6 +55,7 @@ import {
   runPlaybook,
   SupportCard,
   selectionFromPath,
+  sentEntries,
   setChatPath,
   stackMessagesOf,
   startersVisible,
@@ -397,6 +398,11 @@ export function ChatPage() {
     conversationFailed || !chrome.headerSummary
       ? null
       : resumeSummaryLine(resume, t, (iso) => formatDateTime(locale, iso));
+  const ownerId = detail.data?.owner?.id ?? null;
+  const sent = useMemo(
+    () => sentEntries(messages, ownerId, session.principal.id),
+    [messages, ownerId, session.principal.id],
+  );
   const showOptimistic = optimisticVisible(turn.optimistic, sessionKey, messages);
   const canReadStats = session.permissions.includes("stats:read");
   const monthStatus = useQuery({
@@ -712,6 +718,7 @@ export function ChatPage() {
             budget={budget}
             model={current?.model ?? session.ai_access?.model ?? null}
             usage={detail.data?.usage ?? null}
+            sent={sent}
             starters={
               startersVisible({
                 messages: messages.length,

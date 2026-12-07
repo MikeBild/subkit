@@ -1,3 +1,5 @@
+import { useInputHistory } from "@ui/hooks/use-input-history";
+import type { HistoryEntry } from "@ui/lib/input-history";
 import { IconButton } from "@ui/molecules/icon-button";
 import { FileText, Paperclip, SendHorizontal } from "lucide-react";
 import { type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -34,12 +36,15 @@ import {
   takeAttachmentFiles,
 } from "../api/attachments";
 import { dropSendFlag } from "../hooks/chat-path";
+import { useComposerHistory } from "../hooks/composer-history";
 import type { RestoreComposer } from "../model/labels";
 import { type ChatText, composerAnswerAccepted } from "../model/text";
 import type { TrayChip } from "../model/tray-model";
 import { MentionPicker, useMentionInput } from "./mention-picker";
 import { AttachmentChip } from "./parts";
 import { ComposerTrayChips } from "./tray-view";
+
+const NO_SENT: readonly HistoryEntry[] = [];
 
 export function ChatComposer({
   disabled,
@@ -60,6 +65,7 @@ export function ChatComposer({
   autoSend = false,
   tools,
   queueing = false,
+  sent = NO_SENT,
 }: {
   disabled: boolean;
   status: React.ComponentProps<typeof PromptInputSubmit>["status"];
@@ -79,6 +85,7 @@ export function ChatComposer({
   autoSend?: boolean;
   tools?: ReactNode;
   queueing?: boolean;
+  sent?: readonly HistoryEntry[];
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -98,6 +105,7 @@ export function ChatComposer({
   const appliedSeed = useRef<string | null>(null);
   const setInput = controller.textInput.setInput;
   const [answerRejected, setAnswerRejected] = useState(false);
+  const history = useComposerHistory(sent);
   const answerId = answer?.id ?? null;
   const answerDefault = answer?.initialValue ?? null;
   const currentInput = useRef(controller.textInput.value);
@@ -133,10 +141,13 @@ export function ChatComposer({
       throw new Error("answer rejected");
     }
     setAnswerRejected(false);
-    const sent = reconcileReferences(trimmed, references);
+    const picked = reconcileReferences(trimmed, references);
+    const remembered = answer === null;
+    if (remembered) history.remember(trimmed);
     controller.textInput.clear();
     setReferences([]);
-    if (!(await onSend(trimmed, sent))) throw new Error("request handed back");
+    if (!(await onSend(trimmed, picked))) throw new Error("request handed back");
+    if (remembered) history.keep(trimmed);
   };
   const submitRef = useRef(submit);
   submitRef.current = submit;
@@ -171,6 +182,12 @@ export function ChatComposer({
         },
       ]),
   });
+  const recall = useInputHistory({
+    entries: history.entries,
+    setValue: setInput,
+    blocked: mentions.open,
+  });
+  const recalled = useRef(false);
   const take = (files: readonly File[]) => {
     const taken = takeAttachmentFiles(files, t);
     if (taken.length > 0) onAttach(taken);
@@ -240,8 +257,11 @@ export function ChatComposer({
                 aria-describedby={describedBy}
                 aria-invalid={answerRejected || undefined}
                 disabled={disabled}
+                aria-keyshortcuts={history.entries.length > 0 ? "ArrowUp" : undefined}
                 onKeyDown={(event) => {
-                  mentions.onKeyDown(event);
+                  recalled.current = false;
+                  if (mentions.onKeyDown(event)) return;
+                  recalled.current = recall.onKeyDown(event);
                 }}
                 onChange={(event) => {
                   setAnswerRejected(false);
@@ -249,6 +269,7 @@ export function ChatComposer({
                 }}
                 onClick={(event) => mentions.onCaretMove(event.currentTarget.selectionStart)}
                 onKeyUp={(event) => {
+                  if (recalled.current) return;
                   if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End")
                     mentions.onCaretMove(event.currentTarget.selectionStart);
                 }}
