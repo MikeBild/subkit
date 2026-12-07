@@ -57,6 +57,18 @@ export class ConnectorPromotionError extends Error {
 
 const PUBLIC_PROMOTION_DRIVERS = new Set(["http", "graphql"]);
 
+export function publicConnectorWithoutSecrets(
+  connector: { auth_type: string; driver: string },
+  credentials: { binding: { primary: unknown; client: unknown } } | null | undefined,
+): boolean {
+  return (
+    connector.auth_type === "none" &&
+    PUBLIC_PROMOTION_DRIVERS.has(connector.driver) &&
+    !credentials?.binding.primary &&
+    !credentials?.binding.client
+  );
+}
+
 export function publiclyPromotable(
   connector: { environment: "dev" | "prod"; auth_type: string; driver: string },
   credentials: { binding: { primary: unknown; client: unknown } } | null | undefined,
@@ -65,10 +77,7 @@ export function publiclyPromotable(
   return (
     target === "prod" &&
     connector.environment === "dev" &&
-    connector.auth_type === "none" &&
-    PUBLIC_PROMOTION_DRIVERS.has(connector.driver) &&
-    !credentials?.binding.primary &&
-    !credentials?.binding.client
+    publicConnectorWithoutSecrets(connector, credentials)
   );
 }
 
