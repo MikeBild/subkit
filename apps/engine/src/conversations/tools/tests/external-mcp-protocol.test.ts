@@ -408,11 +408,10 @@ for (const [suffix, input, kind] of [
     expect(hold?.input).toMatchObject({ kind });
     const audits = await ctx.db.select().from(auditLog).where(eq(auditLog.tenant_id, tenant_id));
     expect(
-      audits.some(
-        (row) =>
-          row.metadata?.confirmation_kind === kind &&
-          row.metadata?.tool === `mcp_protomcp__${suffix}`,
-      ),
+      audits.some((row) => {
+        const metadata = row.metadata as Record<string, unknown> | null;
+        return metadata?.confirmation_kind === kind && metadata?.tool === `mcp_protomcp__${suffix}`;
+      }),
     ).toBe(true);
   });
 }
