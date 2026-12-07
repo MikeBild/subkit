@@ -55,6 +55,23 @@ export class ConnectorPromotionError extends Error {
   }
 }
 
+const PUBLIC_PROMOTION_DRIVERS = new Set(["http", "graphql"]);
+
+export function publiclyPromotable(
+  connector: { environment: "dev" | "prod"; auth_type: string; driver: string },
+  credentials: { binding: { primary: unknown; client: unknown } } | null | undefined,
+  target: "dev" | "prod",
+): boolean {
+  return (
+    target === "prod" &&
+    connector.environment === "dev" &&
+    connector.auth_type === "none" &&
+    PUBLIC_PROMOTION_DRIVERS.has(connector.driver) &&
+    !credentials?.binding.primary &&
+    !credentials?.binding.client
+  );
+}
+
 export interface PromoteConnectorInput {
   tenant_id: string;
   source_connector_id: string;

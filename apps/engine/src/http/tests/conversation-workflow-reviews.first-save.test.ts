@@ -7,12 +7,14 @@ import {
 } from "../../conversations/authoring-state/index.ts";
 import { appendSnapshot } from "../../conversations/draft.ts";
 import type { WorkflowDraftDocument } from "../../conversations/types.ts";
+import { upsertCredential } from "../../credentials/service.ts";
 import { connectors, conversationElicitations, conversations } from "../../db/schema/index.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { browserSessionHeaders, createHttpTestServer, type HttpTestServer } from "./setup.ts";
 
 let srv: HttpTestServer;
 let githubConnectorId: string;
+let signedInConnectorId: string;
 
 beforeAll(async () => {
   srv = await createHttpTestServer("conversation-workflow-reviews-first-save");
@@ -30,6 +32,31 @@ beforeAll(async () => {
     .returning({ id: connectors.id });
   if (!connector) throw new Error("connector fixture missing");
   githubConnectorId = connector.id;
+  const [signedIn] = await srv.db
+    .insert(connectors)
+    .values({
+      tenant_id: srv.tenantId,
+      slug: "github-signed-in",
+      display_name: "GitHub (signed in)",
+      driver: "http",
+      environment: "dev",
+      auth_type: "bearer",
+      base_url: "https://api.github.com",
+    })
+    .returning({ id: connectors.id });
+  if (!signedIn) throw new Error("signed-in connector fixture missing");
+  signedInConnectorId = signedIn.id;
+  await upsertCredential(
+    {
+      tenant_id: srv.tenantId,
+      connector_id: signedIn.id,
+      environment: "dev",
+      mode: "bearer",
+      value: { mode: "bearer", token: "fixture-token" },
+      actor_id: null,
+    },
+    srv.db,
+  );
 });
 
 afterAll(async () => {
@@ -57,6 +84,7 @@ function grantIn(environment: "dev" | "prod"): Actions {
 function githubIssues(
   slug: string,
   resultExpression = "return input.scope.list_issues.data;",
+  connector_id = githubConnectorId,
 ): WorkflowDraftDocument {
   return {
     name: `GitHub open issues ${slug}`,
@@ -67,7 +95,7 @@ function githubIssues(
         id: "list_issues",
         kind: "request",
         method: "GET",
-        connector_id: githubConnectorId,
+        connector_id,
         path: "/repos/skorfmann/durableflow/issues?state=open",
       },
       { id: "result", kind: "transform", expression: resultExpression },
@@ -162,7 +190,9 @@ test("a superseded save confirmation is not reported as a concurrent change", as
 });
 
 test("activation the environment cannot run is refused as blocked, not as a concurrent change", async () => {
-  const ids = await pendingSave(githubIssues("activation-unavailable"));
+  const ids = await pendingSave(
+    githubIssues("activation-unavailable", undefined, signedInConnectorId),
+  );
   const prepared = await prepare(ids, grantIn("prod"));
   expect(prepared.body.code).toBe("workflow_review_authority_unavailable");
   expect(prepared.status).toBe(422);

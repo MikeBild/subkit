@@ -204,6 +204,51 @@ test("environment fallback fails closed and an exact environment replacement is 
   expect(exact.manifest.effects[0]?.environment).toBe("prod");
 });
 
+test("a review that projects a public Test connector into Production matches the manifest after the move", async () => {
+  const f = await fixture();
+  const input = { ...f.input, execution_environment: "prod" as const };
+  const projected = await resolveWorkflowEffectManifest(input, ctx.db, {
+    project_public_promotions: true,
+  });
+  expect(projected.eligible_for_repeated_runs).toBe(true);
+  expect(projected.manifest.effects[0]?.environment).toBe("prod");
+  await ctx.db
+    .update(connectors)
+    .set({ environment: "prod" })
+    .where(eq(connectors.id, f.connector.id));
+  const moved = await resolveWorkflowEffectManifest(input, ctx.db);
+  expect(moved.digest).toBe(projected.digest);
+});
+
+test("a connector with a secret is never projected into Production", async () => {
+  const f = await fixture();
+  await ctx.db
+    .update(connectors)
+    .set({ auth_type: "bearer" })
+    .where(eq(connectors.id, f.connector.id));
+  await upsertCredential(
+    {
+      tenant_id: f.input.tenant_id,
+      connector_id: f.connector.id,
+      environment: "dev",
+      mode: "bearer",
+      value: { mode: "bearer", token: "fixture-token" },
+      actor_id: null,
+    },
+    ctx.db,
+  );
+  const projected = await resolveWorkflowEffectManifest(
+    { ...f.input, execution_environment: "prod" as const },
+    ctx.db,
+    { project_public_promotions: true },
+  );
+  expect(projected.eligible_for_repeated_runs).toBe(false);
+  expect(projected.manifest.issues).toContainEqual({
+    step_id: "send",
+    code: "environment_mismatch",
+  });
+});
+
 test("configuration changes alter the binding while temporary availability stays separate", async () => {
   const f = await fixture();
   const before = await resolveWorkflowEffectManifest(f.input, ctx.db);
