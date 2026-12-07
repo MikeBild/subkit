@@ -3,14 +3,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ERROR_CATALOG, ERROR_CAUSE_LABELS } from "@shared/error-catalog.ts";
+import { RETIRED_ENGLISH, RETIRED_GERMAN } from "@shared/i18n/retired-terms.ts";
 import { de as uiGerman } from "@ui/i18n/de";
 import { en as uiEnglish } from "@ui/i18n/en";
 import { CATALOGS } from "@/lib/i18n";
-import { runReply } from "../../../engine/src/conversations/core/fast-path.ts";
-import {
-  handoffSummary,
-  type SavePreviewEvidence,
-} from "../../../engine/src/conversations/handoff-summary.ts";
 
 const ROOT = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
 
@@ -72,34 +68,6 @@ const ALL_ENGLISH: Record<string, string> = {
   ...DESKTOP_ENGLISH,
 };
 
-const RETIRED_GERMAN = [
-  /Reparatur/,
-  /reparier/i,
-  /Live-Test/,
-  /Live-Lauf/,
-  /Entwicklungstest/,
-  /Testlauf/,
-  /Ausführungsrecht/,
-  /Ausführungsfreigabe/,
-  /in Betrieb/i,
-  /(^|[^a-zäöüß])gespeicherte Änderung/i,
-  /vorbereitete Version/i,
-  /Zugriff freigeben/,
-  /Ausweich/,
-  /(?<!Client-)\bSecret\b/,
-  /\bAdmin\b/,
-];
-
-const RETIRED_ENGLISH = [
-  /\brepair/i,
-  /live test/i,
-  /development test/i,
-  /execution authority/i,
-  /execution approval/i,
-  /into service/i,
-  /(^|[^a-z])saved change/i,
-];
-
 const STANDING_APPROVAL_VERBS = new Set([
   "authority.review.approve",
   "overview.action.approve",
@@ -125,40 +93,6 @@ const offenders = (catalog: Record<string, string>, patterns: readonly RegExp[])
   Object.entries(catalog)
     .filter(([, value]) => patterns.some((pattern) => pattern.test(value)))
     .map(([key, value]) => `${key}: ${value}`);
-
-describe("engine reply glossary (AC-4)", () => {
-  const previews: SavePreviewEvidence[] = [
-    "passed",
-    "failed",
-    "passed_metadata",
-    "passed_schema_only",
-    "skipped_by_user",
-    "missing",
-  ];
-  for (const locale of ["de", "en"] as const) {
-    const rules = locale === "de" ? RETIRED_GERMAN : RETIRED_ENGLISH;
-    for (const preview of [...previews, undefined]) {
-      test(`${locale} save reply ${preview ?? "absent evidence"} uses current terms`, () => {
-        const reply = handoffSummary({
-          locale,
-          handoff: "save_confirm",
-          evidence: preview ? { preview } : undefined,
-        });
-        expect(offenders({ [`save.${preview ?? "absent"}`]: reply }, rules)).toEqual([]);
-      });
-    }
-    test(`${locale} held-write preview uses current terms`, () => {
-      const result = runReply(
-        "weekly-report",
-        locale === "de" ? "Starte weekly-report" : "run weekly-report",
-        { status: "succeeded", output: null, steps: [], warnings: [{ code: "writes_held" }] },
-        "writes_held",
-      );
-      expect(result.held_preview).toBe(true);
-      expect(offenders({ heldPreview: result.reply }, rules)).toEqual([]);
-    });
-  }
-});
 
 describe("approval glossary", () => {
   test("German copy uses one word per concept", () => {

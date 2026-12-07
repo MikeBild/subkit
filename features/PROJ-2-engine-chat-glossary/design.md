@@ -1,8 +1,9 @@
 # PROJ-2 design
 
 - Components: update only reply wording in engine `handoff-summary.ts` and
-  `core/fast-path.ts`, plus their unit/integration expectations. Extend the existing
-  Cockpit glossary test with actual engine replies; retain all catalog checks.
+  `core/fast-path.ts`, plus their unit/integration expectations. Share the retired-term rules in packages/shared/src/i18n/retired-terms.ts
+  between the existing Cockpit glossary test and a new engine glossary test.
+  Retain all catalog checks.
 - Types/functions: reuse `handoffSummary({ locale, handoff, evidence })` and
   `runReply(slug, userMessage, run, heldPreviewCode)` without changing signatures.
 - Inputs/triggers: `conversations/loop/closing.ts:63` renders save handoffs;
@@ -19,5 +20,5 @@
 - AC-4: apply the existing retired regex arrays to each real rendered reply.
   Add the missing German Live-Lauf rule. Temporarily mutate each covered
   reply/locale and verify the glossary test fails, then restore and rerun.
-- Decision: reuse the existing glossary test instead of copying rules into a
-  separate engine test, preventing the two rule sets from drifting.
+- Decision: share the existing rules instead of copying them. Keep engine reply
+  checks in the engine test tree so browser TypeScript does not compile server modules.
