@@ -14,3 +14,4 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 1. Exactly one sign-in card per request for a connector
 2. No assistant text in the same turn repeats the sign-in URL
 3. An expired card offers “Request new link” and the new card replaces the old one in place
+4. After the sign-in completes, the chat continues by itself without a typed message

@@ -12,3 +12,8 @@ The launcher resolves the release, verifies the signed checksum manifest, and ch
 The owner installs the workspace using the released chat API, creates a disposable member, and links that member's Slack account. The harness submits normal Slack Events API mentions with the fixture app's signature and sends an interaction using the actual delivered Approve button. It records the signed submissions' acknowledgments, fresh receiver thread state, independently reopened conversation payloads, and real Cockpit screenshots. The checkpoint is a conversation confirmation and has no external write side effect. Provider/model fixtures establish only the exercised behavior of the signed product.
 
 Tagged contract: [External Chat reference](https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/knowledge/seeds/external-chat.md) and [External Chat integration skill](https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/skills/seeds/external-chat-integration.md).
+
+Two more cases run with `chat-typed-approval.mjs` in the Cockpit chat:
+
+- `chat-draft-save-contract` checks that a completed draft is saved automatically as an inactive version, with no draft-save card waiting for a click. This follows the approval model of 2026-12-07: everything before the final run happens without asking.
+- `chat-typed-approval` checks that a typed “yes” on a draft-save card is stored as an ordinary message and saves nothing. Its report carries `validUntil: "14.11.1"`: from that release a typed yes confirms the one open final-run card on every surface, and this case must be replaced.

@@ -9,7 +9,7 @@ A failure becomes an issue labelled `found-by-qa` with the evidence attached.
 | [Desktop](desktop/README.md) | 87 | 82 | 5 |
 | [CLI](cli/README.md) | 187 | 72 | 115 |
 | [Web Clipper](clipper/README.md) | 26 | 26 | 0 |
-| [MCP](mcp/README.md) | 180 | 100 | 80 |
+| [MCP](mcp/README.md) | 181 | 100 | 81 |
 | [Engine HTTP API](http/README.md) | 513 | 163 | 350 |
-| [Cockpit](cockpit/README.md) | 671 | 291 | 380 |
+| [Cockpit](cockpit/README.md) | 683 | 291 | 392 |
 | [Messaging channels](channels/README.md) | 2 | 0 | 2 |
