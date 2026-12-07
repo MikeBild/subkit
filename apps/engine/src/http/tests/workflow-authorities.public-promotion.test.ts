@@ -130,6 +130,15 @@ test("granting Production moves the public connector and activates the same vers
     metadata: { strategy: "move", request_source: "workflow_activation" },
   });
   expect((await prodReview(f)).digest).toBe(review.digest);
+  const listed = await app.request(`${f.base}/execution-authorities`, { headers: browserHeaders });
+  expect(listed.status).toBe(200);
+  const { items } = (await listed.json()) as { items: Array<Record<string, unknown>> };
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({
+    workflow_version_id: f.version.id,
+    state: "approved",
+    active_version: true,
+  });
 });
 
 test("activating a draft in Production moves the public connector without a new version", async () => {

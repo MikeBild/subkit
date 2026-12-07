@@ -108,7 +108,7 @@ export function previewWorkflowAuthority(
       }),
     },
     db,
-    options,
+    { ...options, project_public_promotions: true },
   );
 }
 
