@@ -209,9 +209,6 @@ export function GroupedListSkeleton({
                     </span>
                     <Skeleton className="h-3 w-8" />
                   </span>
-                  <span className="flex h-4 items-center">
-                    <Skeleton className={cn("h-3", index % 2 ? "w-1/3" : "w-1/2")} />
-                  </span>
                 </div>
               </div>
             ))}

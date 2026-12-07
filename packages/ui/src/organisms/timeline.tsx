@@ -63,6 +63,7 @@ export function TimelineSkeleton({
   rows = 4,
   plain = false,
   boxed = false,
+  heading = true,
   label,
   testId,
 }: {
@@ -70,6 +71,7 @@ export function TimelineSkeleton({
   rows?: number;
   plain?: boolean;
   boxed?: boolean;
+  heading?: boolean;
   label: string;
   testId?: string | undefined;
 }) {
@@ -84,7 +86,7 @@ export function TimelineSkeleton({
       <span className="sr-only">{label}</span>
       {Array.from({ length: groups }, (_, group) => (
         <section key={group} aria-hidden>
-          <Skeleton className={cn(GROUP_HEADING, "h-3 w-28")} />
+          {heading ? <Skeleton className={cn(GROUP_HEADING, "h-3 w-28")} /> : null}
           <ol className={LIST}>
             {Array.from({ length: rows }, (_, row) => (
               <li key={row} className={ITEM}>

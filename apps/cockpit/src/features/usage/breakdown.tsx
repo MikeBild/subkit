@@ -21,13 +21,13 @@ import {
   GroupingChoice,
   IconTile,
   KpiTile,
+  KpiTileSkeleton,
   renderAction,
   Section,
   SectionHeading,
   SegmentedControl,
   Skeleton,
   SummaryLine,
-  TileSkeleton,
 } from "@/components/cockpit/patterns";
 import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
@@ -537,7 +537,7 @@ export function UsageBreakdown({
     <div className="@container">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
-          <TileSkeleton key={index} />
+          <KpiTileSkeleton key={index} />
         ))}
       </div>
     </div>

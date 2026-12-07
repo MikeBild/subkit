@@ -24,7 +24,7 @@ import { Page, READING_COLUMN } from "./page";
 import { searchWithTab, tabFromSearch } from "./page-tabs";
 import { sheetWidthClass } from "./record-sheet";
 import { CollapsibleSection, SECTION_HEADING, Section, SectionHeading } from "./section";
-import { TileSkeleton } from "./skeleton";
+import { KpiTileSkeleton } from "./skeleton";
 import { StatusBadge, statusTone } from "./status-badge";
 import { StatusStrip } from "./status-strip";
 import { SummaryLine, SummaryParts } from "./summary-line";
@@ -500,7 +500,7 @@ describe("SearchInput", () => {
 describe("KPI tile placeholder", () => {
   test("the loading tile keeps the box, rows and responsive heights of the real tile", () => {
     const real = render(<KpiTile label="Runs" value="12" detail="+2 against last week" />);
-    const placeholder = render(<TileSkeleton />);
+    const placeholder = render(<KpiTileSkeleton />);
     const classes = (html: string) =>
       [...html.matchAll(/<(?:div|p)[^>]*class="([^"]*)"/g)].map((match) => match[1]);
     const [realBox, ...realRows] = classes(real);

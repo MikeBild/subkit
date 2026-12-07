@@ -83,7 +83,7 @@ export {
   SectionHeading,
   SectionSubheading,
 } from "./section";
-export { Loadable, RowsSkeleton, TileSkeleton } from "./skeleton";
+export { KpiTileSkeleton, Loadable } from "./skeleton";
 export { StandalonePage } from "./standalone-page";
 export { type BadgeTone, StatusBadge, statusTone } from "./status-badge";
 export {

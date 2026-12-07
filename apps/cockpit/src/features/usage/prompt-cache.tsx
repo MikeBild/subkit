@@ -1,5 +1,5 @@
 import { Skeleton } from "@ui/atoms/skeleton";
-import { ActionButton, KpiTile, Section, TileSkeleton } from "@/components/cockpit/patterns";
+import { ActionButton, KpiTile, KpiTileSkeleton, Section } from "@/components/cockpit/patterns";
 import {
   type PromptCacheFlow,
   promptCacheShare,
@@ -66,7 +66,7 @@ export function PromptCacheTile({
   onRetry: () => void;
 }) {
   const { t } = useI18n();
-  if (pending) return <TileSkeleton />;
+  if (pending) return <KpiTileSkeleton />;
   const label = `${t("usage.cache.tile")} · ${period}`;
   const flows = flowsOf(read);
   if (flows === null)

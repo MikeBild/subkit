@@ -12,9 +12,9 @@ import {
   FactList,
   IconTile,
   KpiTile,
+  KpiTileSkeleton,
   RecordSheet,
   Section,
-  TileSkeleton,
 } from "@/components/cockpit/patterns";
 import { FactListSkeleton } from "@/components/cockpit/patterns/fact-list";
 import {
@@ -164,11 +164,11 @@ function TechSkeleton() {
   );
 }
 
-function TilesSkeleton({ count, className }: { count: number; className: string }) {
+function KpiTilesSkeleton({ count, className }: { count: number; className: string }) {
   return (
     <div className={className}>
       {Array.from({ length: count }, (_, index) => (
-        <TileSkeleton key={index} />
+        <KpiTileSkeleton key={index} />
       ))}
     </div>
   );
@@ -309,7 +309,7 @@ function OriginSheet({ ctx, origin }: { ctx: SheetContext; origin: UsageOrigin }
       skeleton={
         <div className={SHEET_BODY} data-slot="usage-origin-skeleton">
           <p className="text-sm">{t(ORIGIN_HELP[origin])}</p>
-          <TilesSkeleton count={2} className={TILES} />
+          <KpiTilesSkeleton count={2} className={TILES} />
           <SheetSectionSkeleton label={t("usage.sheet.largest")}>
             <SheetListSkeleton sub={axis === "workflow"} />
           </SheetSectionSkeleton>
@@ -502,7 +502,7 @@ function PersonSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
       loading={flows.isPending}
       skeleton={
         <div className={SHEET_BODY} data-slot="usage-person-skeleton">
-          <TilesSkeleton count={2} className={TILES} />
+          <KpiTilesSkeleton count={2} className={TILES} />
           <SheetSectionSkeleton label={t("usage.sheet.whereFrom")}>
             <OriginBarsSkeleton />
           </SheetSectionSkeleton>
@@ -586,7 +586,7 @@ function ModelSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
       loading={ctx.modelsPending}
       skeleton={
         <div className={SHEET_BODY} data-slot="usage-model-skeleton">
-          <TilesSkeleton count={4} className={TILES_WIDE} />
+          <KpiTilesSkeleton count={4} className={TILES_WIDE} />
           <SheetSectionSkeleton label={t("usage.sheet.pricePerMillion")}>
             <FactListSkeleton rows={4} />
           </SheetSectionSkeleton>
@@ -723,7 +723,7 @@ function ConversationSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
       loading={ctx.conversationsPending}
       skeleton={
         <div className={SHEET_BODY} data-slot="usage-conversation-skeleton">
-          <TilesSkeleton count={3} className={TILES_THREE} />
+          <KpiTilesSkeleton count={3} className={TILES_THREE} />
           <p className="text-sm text-muted-foreground">{t("usage.sheet.longConversations")}</p>
         </div>
       }

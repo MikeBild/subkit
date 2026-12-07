@@ -410,7 +410,12 @@ function HistoryTab({ taskId }: { taskId: string }) {
   if (view === "loading")
     return (
       <TabBody summary={<SummaryLine text="" loading />}>
-        <TimelineSkeleton rows={3} label={t("platform.inProgress")} testId="task-history-loading" />
+        <TimelineSkeleton
+          rows={3}
+          heading={false}
+          label={t("platform.inProgress")}
+          testId="task-history-loading"
+        />
       </TabBody>
     );
   if (view === "error")
