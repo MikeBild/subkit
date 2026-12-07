@@ -399,6 +399,22 @@ describe("the guided settings pages", () => {
     );
   });
 
+  test("workspace approval rules live under approval rules, not under name, logo and colors", () => {
+    const source = readFileSync(resolve(import.meta.dir, "settings.tsx"), "utf8");
+    const rules = source.slice(
+      source.indexOf('personalArea === "rules"'),
+      source.indexOf('personalArea === "usage"'),
+    );
+    const workspace = source.slice(
+      source.indexOf('personalArea === "workspace"'),
+      source.indexOf("workspaceAi &&"),
+    );
+    expect(rules).toContain("<ExternalApprovals");
+    expect(rules).toContain("<McpChangeApprovals");
+    expect(workspace).not.toContain("<ExternalApprovals");
+    expect(workspace).not.toContain("<McpChangeApprovals");
+  });
+
   test("drafts from the full list are always for all workspaces", () => {
     const source = readFileSync(resolve(import.meta.dir, "settings.tsx"), "utf8");
     expect(source).toContain('onDraft={(path, text) => setDraft(path, text, "global")}');

@@ -1,14 +1,19 @@
 import type { ResolvedPrincipal } from "../../../../auth/index.ts";
-import type { Executor } from "../../../../db/client.ts";
-import { workflowApprovalDecision } from "../../../../execution/index.ts";
+import type { Db, Executor } from "../../../../db/client.ts";
+import {
+  findVisibleExecutionRow,
+  HELD_PREVIEW_WARNING_CODE,
+  workflowApprovalDecision,
+} from "../../../../execution/index.ts";
 import { type RunCoverageSubject, readRunCoverage } from "../../../../execution/run-coverage.ts";
 import { logger } from "../../../../logging/index.ts";
 import type { ToolPolicies } from "../../../../tools/types.ts";
 import { workflowExecutionEnvironment } from "../../../../workflows/execution-environment.ts";
 import { resolveWorkflowByIdOrSlug } from "../../../../workflows/lookup.ts";
-import type { WorkspaceRuleCover } from "../../../confirmation.ts";
+import { type WorkspaceRuleCover, writesModelUnchecked } from "../../../confirmation.ts";
 import { WORKFLOW_TOOL_PREFIX } from "../../authoring-palette.ts";
-import type { ToolContext } from "../../index.ts";
+import type { ToolContext, ToolResult } from "../../index.ts";
+import { taskRunMarkerOf } from "../task-run-guard.ts";
 
 export type RunTargetRef =
   | { kind: "matched"; id: string }
@@ -113,7 +118,6 @@ export interface RuleCoverSubject {
   readonly workflow_id: string;
   readonly workflow_version_id?: string | undefined;
   readonly execution_environment: "dev" | "prod";
-  readonly principal: ResolvedPrincipal | null;
 }
 
 export async function loadRuleCover(
@@ -140,4 +144,117 @@ export async function loadRuleCover(
     });
     return null;
   }
+}
+
+export async function ruleCoverSubjectForCall(
+  ctx: Pick<ToolContext, "db" | "tenant_id" | "getDraft">,
+  tool: string,
+  args: Record<string, unknown>,
+  overrides: ToolPolicies,
+  principal: ResolvedPrincipal | null,
+): Promise<RuleCoverSubject | null> {
+  if (principal?.kind !== "user") return null;
+  if (tool === "rerun_execution") {
+    const id = nonEmptyString(args.execution_id);
+    if (!id) return null;
+    const original = await findVisibleExecutionRow(ctx.db, principal, id);
+    if (!original?.workflow_id || original.source_kind !== "saved") return null;
+    const workflow = await resolveWorkflowByIdOrSlug(ctx.db, ctx.tenant_id, original.workflow_id);
+    if (!workflow || workflowConfirmOverride(overrides, workflow.slug)) return null;
+    if (
+      !original.workflow_version_id ||
+      original.workflow_version_id !== workflow.current_version_id
+    )
+      return null;
+    return {
+      tenant_id: ctx.tenant_id,
+      workflow_id: original.workflow_id,
+      workflow_version_id: original.workflow_version_id,
+      execution_environment: original.execution_mode ?? "dev",
+    };
+  }
+  if (tool !== "run_workflow" || args.execute_writes === false) return null;
+  const requested =
+    args.environment === "dev" || args.environment === "prod" ? args.environment : null;
+  if (args.environment !== undefined && requested === null) return null;
+  const target = await runWorkflowTargetRef(ctx, nonEmptyString(args.workflow));
+  if (target.kind !== "matched") return null;
+  const workflow = await resolveWorkflowByIdOrSlug(ctx.db, ctx.tenant_id, target.id);
+  if (!workflow || workflowConfirmOverride(overrides, workflow.slug)) return null;
+  const expected = nonEmptyString(args.expected_workflow_version_id);
+  if (expected && expected !== workflow.current_version_id) return null;
+  return {
+    tenant_id: ctx.tenant_id,
+    workflow_id: target.id,
+    workflow_version_id: expected,
+    execution_environment:
+      requested ?? (await workflowExecutionEnvironment(ctx.db, ctx.tenant_id, target.id)),
+  };
+}
+
+export interface HeldRunRelease {
+  readonly result: ToolResult;
+  readonly cover: WorkspaceRuleCover;
+}
+
+export async function releaseHeldRunByRule(p: {
+  readonly db: Db;
+  readonly ctx: ToolContext;
+  readonly principal: ResolvedPrincipal | null;
+  readonly workflow_id: string;
+  readonly workflow_version_id: string;
+  readonly environment: "dev" | "prod";
+  readonly input: Record<string, unknown>;
+  readonly execution_id: string;
+  readonly warnings: readonly { readonly code: string; readonly details?: unknown }[] | undefined;
+}): Promise<HeldRunRelease | null> {
+  const preview = p.warnings?.find((warning) => warning.code === HELD_PREVIEW_WARNING_CODE);
+  const principal = p.principal;
+  if (!preview || principal?.kind !== "user" || taskRunMarkerOf(p.ctx)) return null;
+  if (writesModelUnchecked(p.ctx.tenant_id, p.ctx.ask_before_writing === true)) return null;
+  const workflow = await resolveWorkflowByIdOrSlug(p.db, p.ctx.tenant_id, p.workflow_id);
+  if (!workflow || workflow.current_version_id !== p.workflow_version_id) return null;
+  const cover = await loadRuleCover(p.db, () => ({
+    tenant_id: p.ctx.tenant_id,
+    workflow_id: p.workflow_id,
+    workflow_version_id: p.workflow_version_id,
+    execution_environment: p.environment,
+  }));
+  if (!cover) return null;
+  try {
+    const { releaseHeldWritesByRule } = await import(
+      "../../../persistence/auto-persist/rule-release.ts"
+    );
+    const result = await releaseHeldWritesByRule({
+      db: p.db,
+      ctx: p.ctx,
+      principal,
+      tool: `${WORKFLOW_TOOL_PREFIX}${workflow.slug}`,
+      args: p.input,
+      environment: p.environment,
+      prepared_execution_id: p.execution_id,
+      preview: (preview.details ?? {}) as { would_write?: unknown },
+      cover,
+    });
+    return result ? { result, cover } : null;
+  } catch (error) {
+    logger.warn({
+      module: "conversation_tool",
+      action: "rule_cover.release_failed",
+      msg: "a workspace approval rule covers the run, but its held writes could not be released; they stay held",
+      tenant_id: p.ctx.tenant_id,
+      workflow_id: p.workflow_id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+export async function runWorkflowName(
+  ctx: Pick<ToolContext, "db" | "tenant_id" | "getDraft">,
+  workflow: unknown,
+): Promise<string | null> {
+  const ref = nonEmptyString(workflow);
+  const named = ref ? await resolveWorkflowByIdOrSlug(ctx.db, ctx.tenant_id, ref) : null;
+  return named?.name ?? ctx.getDraft().summary?.active_target?.name ?? null;
 }

@@ -1,3 +1,4 @@
+import { runConfirmQuestion } from "@shared/i18n/run-confirm-question.ts";
 import { logger } from "../../../../logging/index.ts";
 import { listWorkflowsUsingConnector } from "../../../../workflows/connector-refs.ts";
 import { confirmQuestion, policyPauseNote } from "../../../core/tool-invoke.ts";
@@ -25,6 +26,7 @@ import {
   refuseInvocation,
 } from "./env.ts";
 import type { Gate, PreparedGate } from "./gate.ts";
+import { runWorkflowName } from "./run-coverage.ts";
 
 type NeedsConfirm = Extract<Gate, { kind: "needs_confirm" }>;
 
@@ -106,11 +108,14 @@ export async function pauseForConfirmation(
   const hasConnectorDeleteDependents = connectorDeleteDependents.length > 0;
   const elicitationInput: Record<string, unknown> = {
     kind: topLevelKind,
-    question: confirmQuestion(
-      inner.name,
-      connectorDeleteDependents,
-      gatedEffect ? describeToolEffect(gatedEffect) : null,
-    ),
+    question:
+      inner.name === "run_workflow"
+        ? runConfirmQuestion(await runWorkflowName(ctx, rawArgs.workflow), ctx.locale)
+        : confirmQuestion(
+            inner.name,
+            connectorDeleteDependents,
+            gatedEffect ? describeToolEffect(gatedEffect) : null,
+          ),
     target: { tool: inner.name, args: rawArgs },
     ...(gatedEffect ? { effect: gatedEffect } : {}),
     ...(saveVerification ? { verification: saveVerification } : {}),

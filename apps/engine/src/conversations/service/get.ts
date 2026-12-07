@@ -62,6 +62,26 @@ function answerTranscriptText(
   return resolvedTextAnswer(answer) ?? resolvedChoiceAnswer(answer) ?? resolvedMultiAnswer(answer);
 }
 
+interface ClosedElicitation {
+  readonly id: string;
+  readonly status: string;
+  readonly decision_reason: string | null;
+}
+
+function closedOutput<T extends ClosedElicitation>(
+  closed: T | undefined,
+  resolvedStatus?: (closed: T) => string,
+): Record<string, unknown> {
+  if (!closed) return {};
+  return {
+    status: closed.status === "resolved" && resolvedStatus ? resolvedStatus(closed) : closed.status,
+    elicitation_id: closed.id,
+    ...(closed.status === "timeout" && closed.decision_reason
+      ? { reason: closed.decision_reason }
+      : {}),
+  };
+}
+
 function policyField(confirmation_data: unknown): { policy?: ToolCallPolicyView } {
   const policy = toolCallPolicyView(confirmation_data);
   return policy ? { policy } : {};
@@ -152,6 +172,7 @@ export async function getConversation(
                   interpretConfirmDecision(answer.output) === "declined"
                     ? "cancelled"
                     : answer.status,
+                decision_reason: answer.decision_reason,
               },
             ] as const,
           ]
@@ -285,24 +306,15 @@ export async function getConversation(
               (c.tool === "ask_user_form" ||
                 ((c.outcome === "pending" || c.outcome === null) &&
                   closedForms.get(c.id)?.status !== "resolved"))
-            ? { status: closedForms.get(c.id)?.status, elicitation_id: closedForms.get(c.id)?.id }
+            ? closedOutput(closedForms.get(c.id))
             : ANSWERED_QUESTION_TOOLS.has(c.tool) && answeredTextCalls.has(c.id)
               ? { status: "resolved", elicitation_id: answeredTextCalls.get(c.id) }
               : closedChoices.has(c.id)
-                ? {
-                    status: closedChoices.get(c.id)?.status,
-                    elicitation_id: closedChoices.get(c.id)?.id,
-                  }
+                ? closedOutput(closedChoices.get(c.id))
                 : confirmations.has(c.id)
-                  ? {
-                      status:
-                        confirmations.get(c.id)?.status === "resolved"
-                          ? confirmations.get(c.id)?.accepted
-                            ? "resolved"
-                            : "declined"
-                          : confirmations.get(c.id)?.status,
-                      elicitation_id: confirmations.get(c.id)?.id,
-                    }
+                  ? closedOutput(confirmations.get(c.id), (closed) =>
+                      closed.accepted ? "resolved" : "declined",
+                    )
                   : historySafeToolPayload(c.tool, c.output),
         approval_required: c.approval_required,
         created_at: c.created_at.toISOString(),

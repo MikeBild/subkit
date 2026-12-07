@@ -8,6 +8,7 @@ import {
   workflowRunKind,
 } from "@/lib/tool-presentation";
 import { isQuestionTool } from "./choice";
+import { expiredRequest } from "./expired-request";
 import { didNotRun } from "./labels";
 import { chatJudgeFindings, chatPreviewOutput, chatSensitivePreview } from "./preview-cards";
 import { chatReauth } from "./reauth";
@@ -183,7 +184,9 @@ export function declinedTail(
       }
       const tool = group.kind === "tool" ? group.tool : group.tools.at(-1);
       if (!tool) continue;
-      return didNotRun(toolPartVerdict(tool)) && !isQuestionStep(tool) ? tool : null;
+      return didNotRun(toolPartVerdict(tool)) && !isQuestionStep(tool) && !expiredRequest(tool)
+        ? tool
+        : null;
     }
   }
   return null;

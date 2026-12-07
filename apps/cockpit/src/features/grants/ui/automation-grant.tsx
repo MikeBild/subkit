@@ -9,6 +9,7 @@ import type { ToolPart } from "@/components/ai-elements/tool";
 import { Loadable } from "@/components/cockpit/patterns";
 import { chatAutomationTool } from "@/features/chat";
 import { useAuthorityCarryOver } from "@/features/grants/api/automation-queries";
+import { scheduleNoteKey } from "@/features/grants/model/automation-presentation";
 import {
   type AutomationWorkflow,
   automationActionKey,
@@ -279,6 +280,7 @@ export function AutomationGrant({
       </div>
     );
   const { current, draft } = workflow.data;
+  const scheduleNote = draft ? scheduleNoteKey(current.trigger, draft.definition.trigger) : null;
   if (draft && carryOver.choice === "adopt")
     return (
       <div className="flex flex-col items-start gap-1">
@@ -336,14 +338,7 @@ export function AutomationGrant({
                 ),
               })}
             </p>
-            <p>
-              {t(
-                JSON.stringify(current.trigger ?? null) ===
-                  JSON.stringify(draft.definition.trigger ?? null)
-                  ? "chat.activation.scheduleKept"
-                  : "chat.activation.scheduleChanged",
-              )}
-            </p>
+            {scheduleNote ? <p>{t(scheduleNote)}</p> : null}
           </div>
         ) : undefined
       }

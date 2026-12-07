@@ -11,6 +11,7 @@ import {
 } from "../../../core/tool-invoke.ts";
 import { coverForCall, settleCover } from "../../../instruction-cover/invoke.ts";
 import { findPriorSaveWorkflowApproval } from "../../../persistence/save-workflow-approval.ts";
+import { WORKSPACE_RULE_RUN_TOOLS } from "../../../tool-policies.ts";
 import type { ToolResult } from "../../index.ts";
 import { resolveConversationPrincipal } from "../../permission-gate.ts";
 import { prepareGate } from "../gate-subjects.ts";
@@ -20,7 +21,12 @@ import type { WrappedToolOutput } from "../state.ts";
 import { taskRunMarkerOf } from "../task-run-guard.ts";
 import { pauseForConfirmation } from "./confirm.ts";
 import { type InvokeCall, type InvokeEnv, persistToolResult, recordCall } from "./env.ts";
-import { type GateCoverage, runWorkflowToolCoverage } from "./run-coverage.ts";
+import {
+  type GateCoverage,
+  loadRuleCover,
+  ruleCoverSubjectForCall,
+  runWorkflowToolCoverage,
+} from "./run-coverage.ts";
 
 const PRIOR_APPROVAL_WINDOW_MS = 5 * 60 * 1000;
 
@@ -74,6 +80,14 @@ export async function runGate(env: InvokeEnv, call: InvokeCall): Promise<GateOut
     preparedGate.args,
     toolPolicies,
   );
+  const workspaceRuleCovered =
+    askBeforeWriting &&
+    !coverage.covered &&
+    WORKSPACE_RULE_RUN_TOOLS.has(inner.name) &&
+    !taskRunMarkerOf(ctx) &&
+    (await loadRuleCover(db, () =>
+      ruleCoverSubjectForCall(perCallCtx, inner.name, preparedGate.args, toolPolicies, principal),
+    )) !== null;
   const cover = await coverForCall(env, principal, preparedGate.args, new Date(now()));
   const externalCall = await connectorToolCall(
     db,
@@ -96,6 +110,7 @@ export async function runGate(env: InvokeEnv, call: InvokeCall): Promise<GateOut
     ...(cover.rule_covered ? { rule_covered: true } : {}),
     ...(preparedGate.execution_data_transfer ? { execution_data_transfer: true } : {}),
     ...(coverage.covered ? { authority_covered: true } : {}),
+    ...(workspaceRuleCovered ? { workspace_rule_covered: true } : {}),
     ...(taskRunMarkerOf(ctx) ? { task_run: true } : {}),
     db,
     tenant_id: ctx.tenant_id,
