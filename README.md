@@ -102,7 +102,7 @@
 [![Result of a run: succeeded, one step in 36 seconds, with the sections “Why it was allowed” and “Technical details” and a link to the audit trail](.github/readme/cockpit-run-result.webp)](https://subkit.mikebild.dev/en/documentation/first-workflow/)
 
 <p align="center">
-  <strong>62 connector templates</strong> and <strong>250 ready-made recipes</strong>: GitHub, Slack, Notion, Jira, Linear,<br />
+  <strong>64 connector templates</strong> and <strong>250 ready-made recipes</strong>: GitHub, Slack, Notion, Jira, Linear,<br />
   HubSpot, Salesforce, Stripe, Shopify, Google Workspace, Airtable, Supabase, AWS and more.<br />
   <a href="https://subkit.mikebild.dev/en/use-cases/">More use cases</a>
 </p>
