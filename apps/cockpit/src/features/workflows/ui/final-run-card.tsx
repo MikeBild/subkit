@@ -153,6 +153,17 @@ export function FinalRunCardView({
       onDecision={(allow) => (allow ? onAct("run") : onDecline())}
       actions={actions}
       footnote={footnote}
+      rows={
+        receipt && state !== "done"
+          ? [
+              [
+                t("finalRun.environment"),
+                options?.environment ? environmentLabel(options.environment) : "–",
+                `${testId}-environment`,
+              ],
+            ]
+          : []
+      }
     >
       <div className="flex flex-col gap-3 text-sm" data-testid={`${testId}-final-run`}>
         <p
@@ -170,12 +181,6 @@ export function FinalRunCardView({
         </p>
         {receipt && state !== "done" ? (
           <>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-              <dt className="text-muted-foreground">{t("finalRun.environment")}</dt>
-              <dd data-testid={`${testId}-environment`}>
-                {options?.environment ? environmentLabel(options.environment) : "–"}
-              </dd>
-            </dl>
             {receipt.effects.length > 0 ? (
               <div className="flex flex-col gap-1">
                 <span className="text-muted-foreground">{t("finalRun.effects")}</span>
@@ -215,11 +220,10 @@ export function FinalRunCardView({
                 className="rounded-lg border border-border bg-muted/40 p-3"
                 data-testid={`${testId}-prod-blocked`}
               >
-                <p>
-                  {t("finalRun.prodBlocked", {
-                    reason: t(BLOCK_KEYS[blockReason.code], {
-                      name: blockReason.connector_name ?? t("finalRun.connectorFallback"),
-                    }),
+                <p>{t("finalRun.prodBlocked")}</p>
+                <p data-testid={`${testId}-prod-blocked-reason`}>
+                  {t(BLOCK_KEYS[blockReason.code], {
+                    name: blockReason.connector_name ?? t("finalRun.connectorFallback"),
                   })}
                 </p>
                 <p className="mt-1 text-muted-foreground">{t("finalRun.prodBlockedFix")}</p>
@@ -275,11 +279,14 @@ export function FinalRunCard({
       }
       const blocked = workflowReviewBlockedKey(error);
       setState("error");
-      setMessage(
-        t("finalRun.failed", {
-          reason: blocked ? t(blocked) : error instanceof ApiError ? error.message : "",
-        }),
-      );
+      const reason = blocked
+        ? t(blocked)
+        : t(
+            error instanceof ApiError && error.code === "run_input_unavailable"
+              ? "finalRun.failure.run_input_unavailable"
+              : "finalRun.failure.unknown",
+          );
+      setMessage(`${t("finalRun.failed")} ${reason}`);
     },
     [t],
   );

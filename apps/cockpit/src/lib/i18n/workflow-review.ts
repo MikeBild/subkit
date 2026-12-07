@@ -271,7 +271,7 @@ export const workflowReviewEn = {
   "finalRun.runBlocked": "Saved and turned on ({environment}). The first run could not start.",
   "finalRun.savedOnly": "Saved as a draft. Nothing runs yet.",
   "finalRun.pair": "Saved. A second person still has to approve before it runs.",
-  "finalRun.prodBlocked": "Production is not possible yet: {reason}",
+  "finalRun.prodBlocked": "Production is not possible yet.",
   "finalRun.block.connector_missing": "“{name}” exists only in test.",
   "finalRun.block.connector_without_sign_in": "“{name}” has no sign-in in production.",
   "finalRun.block.connector_needs_sign_in_again": "“{name}” needs a new sign-in in production.",
@@ -279,7 +279,10 @@ export const workflowReviewEn = {
   "finalRun.prodBlockedFix":
     "Ask SubKit in the chat to move it to production, then turn the workflow on here.",
   "finalRun.changed": "Something changed since you opened this. Check it and click again.",
-  "finalRun.failed": "This could not be finished. {reason}",
+  "finalRun.failed": "This could not be finished.",
+  "finalRun.failure.run_input_unavailable":
+    "Run now needs a passed trial run with inputs. Turn it on without a run, or run the trial again.",
+  "finalRun.failure.unknown": "Try again, or ask SubKit in the chat what went wrong.",
   "finalRun.noRunInput": "Run now needs a passed trial run with inputs.",
   "finalRun.retry": "Try again",
 } as const;
@@ -567,7 +570,7 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
     "Gespeichert und eingeschaltet ({environment}). Der erste Run konnte nicht starten.",
   "finalRun.savedOnly": "Als Entwurf gespeichert. Noch läuft nichts.",
   "finalRun.pair": "Gespeichert. Eine zweite Person muss noch zustimmen, bevor er läuft.",
-  "finalRun.prodBlocked": "Im Echtbetrieb geht es noch nicht: {reason}",
+  "finalRun.prodBlocked": "Im Echtbetrieb geht es noch nicht.",
   "finalRun.block.connector_missing": "„{name}“ gibt es nur in der Testumgebung.",
   "finalRun.block.connector_without_sign_in": "„{name}“ hat im Echtbetrieb keine Anmeldung.",
   "finalRun.block.connector_needs_sign_in_again":
@@ -576,7 +579,10 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
   "finalRun.prodBlockedFix":
     "Bitte SubKit im Chat, ihn in den Echtbetrieb zu übernehmen. Danach schaltest du den Workflow hier ein.",
   "finalRun.changed": "Seit dem Öffnen hat sich etwas geändert. Prüfe es und klicke erneut.",
-  "finalRun.failed": "Das hat nicht geklappt. {reason}",
+  "finalRun.failed": "Das hat nicht geklappt.",
+  "finalRun.failure.run_input_unavailable":
+    "Für „Jetzt ausführen“ braucht es einen bestandenen Probe-Run mit Eingaben. Schalte ihn ohne Run ein oder starte den Probe-Run erneut.",
+  "finalRun.failure.unknown": "Versuch es erneut oder frag SubKit im Chat, was schiefgegangen ist.",
   "finalRun.noRunInput":
     "Für „Jetzt ausführen“ braucht es einen bestandenen Probe-Run mit Eingaben.",
   "finalRun.retry": "Erneut versuchen",
