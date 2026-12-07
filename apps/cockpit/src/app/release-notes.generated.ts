@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "5a8967dfe2c08907872479938b8e359872314ffb",
+  "source": "9d2a98924c8dbc2047d63854f7f98b9b9e6e5134",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2703,6 +2703,17 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When AI access is missing, the error offers “Set up AI access” and opens the AI settings directly.",
         "In the Cockpit, SubKit no longer suggests CLI-only slash commands such as `/resume`."
       ]
+    },
+    {
+      "version": "v14.10.3",
+      "notes": [],
+      "highlights": [
+        "While a page loads, its placeholders now have the same shape as the content that replaces it, so nothing jumps when the data arrives.",
+        "Workflows, agents, the inbox and connectors no longer flash an empty list or a count of 0 while they load.",
+        "The separate “Needs you” banner above workflows and agents is gone. The state on each item now shows the reason when you hover it.",
+        "The audit log, schedule history and run history load in the same timeline layout they show when loaded.",
+        "The chat no longer offers “Try with sample data” among its starters. The sample stays available during setup."
+      ]
     }
   ],
   "unpublished": {
@@ -2997,6 +3008,16 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "The separate “Needs you” banner above workflows and agents is gone. The state on each item now shows the reason when you hover it.",
       "The audit log, schedule history and run history load in the same timeline layout they show when loaded.",
       "The chat no longer offers “Try with sample data” among its starters. The sample stays available during setup."
+    ],
+    "14.10.4": [
+      "A request for a workflow, an agent or a connector now gets the finished draft and the real output of a trial run in the first answer. SubKit fills gaps with sensible defaults and names them; it asks only for a missing login, secret or recipient. Nothing is saved or switched on before your click.",
+      "Signing out also ends your session at the sign-in provider, and the next sign-in asks for your credentials again. Sign in once after this update for it to apply.",
+      "The chat input never locks anymore. A chat started with an @ reference stays writable, also when the reference cannot be loaded.",
+      "Your own messages in the chat show your avatar, mirroring the SubKit mark on the other side.",
+      "When a connector needs you to sign in again, the sign-in card is the only sign-in link in the chat.",
+      "Signing in to a service that needs a client secret now says up front that the secret is missing, instead of failing after the provider’s sign-in page.",
+      "When a provider refuses a sign-in, the audit log names the provider’s reason.",
+      "Creating an account from the sign-in page continues on the public address of your SubKit."
     ]
   }
 };
