@@ -39,8 +39,11 @@ export interface TurnFailure {
   timeout?: { phase: TimeoutPhase; timeout_ms: number | null };
 }
 
-function timeoutMessage(timeout_ms: number): string {
-  return `Timed out after ${Math.ceil(timeout_ms / 1000)} s`;
+function timeoutMessage(phase: TimeoutPhase, timeout_ms: number): string {
+  const seconds = Math.ceil(timeout_ms / 1000);
+  return phase === "chunk"
+    ? `The model stopped responding for ${seconds} s`
+    : `Timed out after ${seconds} s`;
 }
 
 export class LlmTimeoutError extends Error {
@@ -49,7 +52,7 @@ export class LlmTimeoutError extends Error {
   readonly timeout_ms: number;
 
   constructor(phase: TimeoutPhase, timeout_ms: number, options?: { cause?: unknown }) {
-    super(timeoutMessage(timeout_ms), options);
+    super(timeoutMessage(phase, timeout_ms), options);
     this.phase = phase;
     this.timeout_ms = timeout_ms;
   }
@@ -143,7 +146,12 @@ export function describeTurnFailure(error: unknown, now: Date = new Date()): Tur
     const timeout_ms = timeoutBudgetOf(error);
     return {
       code: "llm_timeout",
-      message: timeout_ms === null ? "Timed out" : timeoutMessage(timeout_ms),
+      message:
+        timeout_ms !== null
+          ? timeoutMessage(phase, timeout_ms)
+          : phase === "chunk"
+            ? "The model stopped responding"
+            : "Timed out",
       at,
       timeout: { phase, timeout_ms },
     };

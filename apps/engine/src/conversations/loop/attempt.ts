@@ -1,8 +1,10 @@
 import { type ModelMessage, stepCountIs, streamText, type ToolSet } from "ai";
+import { getConfig } from "../../config/index.ts";
 import { refundHostedTrialTurn } from "../../identity/index.ts";
 import { actorFields } from "../../llm/accounting/index.ts";
 import {
   createToolSelection,
+  isLocalModelServer,
   loadConnectionLanguageModel,
   type ModelRouteTarget,
 } from "../../llm/index.ts";
@@ -58,6 +60,8 @@ import { consumeAttemptStream } from "./stream.ts";
 import type { Attempt, ModelRoute, TurnEnv, TurnState } from "./types.ts";
 
 export const CONVERSE_FIRST_CHUNK_TIMEOUT_MS = PROVIDER_RESPONSE_TIMEOUT_MS;
+export const CONVERSE_CHUNK_TIMEOUT_MS = 180_000;
+export const CONVERSE_LOCAL_CHUNK_TIMEOUT_MS = 30 * 60_000;
 
 const FUNDED_INITIAL_TOOLS = new Set([
   "ask_user_choice",
@@ -86,6 +90,11 @@ function fundedInitialTools(tools: ToolSet): ToolSet {
 let firstChunkTimeoutMsOverride: number | null = null;
 export function _setConverseFirstChunkTimeoutMsForTests(ms: number | null): void {
   firstChunkTimeoutMsOverride = ms;
+}
+
+let chunkTimeoutMsOverride: number | null = null;
+export function _setConverseChunkTimeoutMsForTests(ms: number | null): void {
+  chunkTimeoutMsOverride = ms;
 }
 
 function resolveThinking(
@@ -131,6 +140,7 @@ function onAttemptAbort(env: TurnEnv, attempt: Attempt, event: unknown): void {
     elapsedMs: now() - attempt.streamStartedAt,
     turnBudgetMs: attempt.turnBudgetMs,
     firstChunkMs: attempt.firstChunkTimeoutMs,
+    chunkMs: attempt.chunkTimeoutMs,
   });
   attempt.timeoutError = new LlmTimeoutError(phase, timeoutMs, { cause: reason });
   recordLlmStepTimeout({ phase });
@@ -221,6 +231,7 @@ export async function runAttempt(
         connection.model,
         prebuiltMessages,
         !connection.baseUrl && connection.kind === "anthropic",
+        isLocalModelServer(connection.kind, connection.baseUrl),
         connection.quote,
       ),
     );
@@ -232,7 +243,35 @@ export async function runAttempt(
     p.db,
     target.funded_trial ? { funded_trial: env.trial } : {},
   );
-  return streamAttempt(env, state, target, model, prebuiltMessages, true);
+  return streamAttempt(
+    env,
+    state,
+    target,
+    model,
+    prebuiltMessages,
+    true,
+    !target.funded_trial && isLocalModelServer(null, providerBaseUrl(p.tenant_id, target.provider)),
+  );
+}
+
+function providerBaseUrl(tenantId: string, provider: string): string | null {
+  const settings: unknown = (getConfig(tenantId).llm.providers as Record<string, unknown>)[
+    provider
+  ];
+  if (!settings || typeof settings !== "object" || !("base_url" in settings)) return null;
+  return typeof settings.base_url === "string" && settings.base_url.trim()
+    ? settings.base_url
+    : null;
+}
+
+export function converseChunkTimeoutMs(input: {
+  connectionId: string | undefined;
+  localServer: boolean;
+  overrides: Readonly<Record<string, number>>;
+}): number {
+  const configured = input.connectionId ? input.overrides[input.connectionId] : undefined;
+  if (configured !== undefined) return configured;
+  return input.localServer ? CONVERSE_LOCAL_CHUNK_TIMEOUT_MS : CONVERSE_CHUNK_TIMEOUT_MS;
 }
 
 async function streamAttempt(
@@ -242,6 +281,7 @@ async function streamAttempt(
   resolvedModel: Attempt["resolvedModel"],
   historyMessages: ModelMessage[],
   nativeWebSearch: boolean,
+  localServer: boolean,
   quote?: Attempt["quote"],
 ): Promise<void> {
   const { p, events, stepRouterSignals, textOnly } = env;
@@ -250,6 +290,13 @@ async function streamAttempt(
   const startedAt = now();
   const budgetMs = turnBudgetMs(env.budget);
   const firstChunkTimeoutMs = firstChunkTimeoutMsOverride ?? CONVERSE_FIRST_CHUNK_TIMEOUT_MS;
+  const chunkTimeoutMs =
+    chunkTimeoutMsOverride ??
+    converseChunkTimeoutMs({
+      connectionId: connection_id,
+      localServer,
+      overrides: getConfig(p.tenant_id).llm.chunk_timeout_ms,
+    });
   const streamStartedAt = now();
   const cacheSupported = promptCacheSupported(provider, modelId);
   const cacheBlocks = timePhase("converse.split_cache_blocks", () =>
@@ -285,6 +332,7 @@ async function streamAttempt(
     turnTools: env.tools,
     turnBudgetMs: budgetMs,
     firstChunkTimeoutMs,
+    chunkTimeoutMs,
     streamStartedAt,
     lastStepEnd: startedAt,
     activeStepModel: modelId,
@@ -383,7 +431,7 @@ async function streamAttempt(
     stopWhen: textOnly ? stepCountIs(1) : env.stopWhen,
     maxRetries: target.funded_trial ? 0 : 2,
     abortSignal: env.abort.signal,
-    timeout: { totalMs: budgetMs, firstChunkMs: firstChunkTimeoutMs },
+    timeout: { totalMs: budgetMs, firstChunkMs: firstChunkTimeoutMs, chunkMs: chunkTimeoutMs },
     onAbort: (event) => onAttemptAbort(env, attempt, event),
     onStepStart: ({ modelId: stepModelId }) => {
       recordConversationStep({ stage: stepRouterSignals.stage ?? "idle", model: stepModelId });

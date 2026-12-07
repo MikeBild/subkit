@@ -157,6 +157,7 @@ export interface Attempt {
   turnTools: ToolSet;
   turnBudgetMs: number;
   firstChunkTimeoutMs: number;
+  chunkTimeoutMs: number;
   streamStartedAt: number;
   lastStepEnd: number;
   activeStepModel: string;

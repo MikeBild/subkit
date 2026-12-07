@@ -51,8 +51,11 @@ async function settleHostedTrialMessageSlot(env: TurnEnv): Promise<void> {
 }
 
 export {
+  _setConverseChunkTimeoutMsForTests,
   _setConverseFirstChunkTimeoutMsForTests,
+  CONVERSE_CHUNK_TIMEOUT_MS,
   CONVERSE_FIRST_CHUNK_TIMEOUT_MS,
+  CONVERSE_LOCAL_CHUNK_TIMEOUT_MS,
 } from "./attempt.ts";
 export type { RunLoopParams, RunLoopResult } from "./types.ts";
 
