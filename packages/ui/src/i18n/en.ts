@@ -429,6 +429,7 @@ export const en: UiDict = {
     failed: "Switch failed",
   },
   viz,
+  chatTime: { today: "Today", yesterday: "Yesterday" },
   shell: {
     search: "Search or jump …",
     searchLabel: "Search or jump (⌘K)",

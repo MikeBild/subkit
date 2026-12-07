@@ -21,7 +21,6 @@ import {
 } from "@/components/cockpit/patterns";
 import { AutomationToolCard } from "@/features/grants";
 import { NoteResultCard, noteResultOf } from "@/features/notes";
-import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { nameIdentifiers, type ResolvedIdentifier } from "@/lib/identifiers";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
@@ -154,7 +153,7 @@ export function ChatMessage({
   onOpenFile?: (fileId: string) => void;
   continued?: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const author = useChatAuthor();
   const from = messageAuthor(message.role);
   const side = bubbleSide(message.role);
@@ -208,11 +207,7 @@ export function ChatMessage({
       data-action-scope="message"
       data-testid={`chat-message-${messageIndex}`}
       data-side={side}
-      title={
-        from === "assistant"
-          ? [message.model, formatDateTime(locale, message.created_at)].filter(Boolean).join(" · ")
-          : undefined
-      }
+      title={from === "assistant" ? (message.model ?? undefined) : undefined}
     >
       <MessageContent className="gap-0" data-testid={`chat-message-${messageIndex}-content`}>
         {from === "system" ? (
