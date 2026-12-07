@@ -11,6 +11,6 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Then (acceptance criteria):**
 
-1. The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit.
+1. The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit.
 
 Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)

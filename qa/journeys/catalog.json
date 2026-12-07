@@ -21741,7 +21741,7 @@
       "goal": "The menu bar icon offers the documented entries while signed out",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Open the SubKit menu bar icon's menu on a fresh profile.",
-      "expected": "The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit.",
+      "expected": "The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit.",
       "readback": "menu bar menu lists every documented entry: yes; signed-out status entry is shown and disabled: yes; launch at login, updates and the live view live in Settings, not in the menu: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
@@ -21750,7 +21750,7 @@
       },
       "status": "automated",
       "criteria": [
-        "The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit."
+        "The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit."
       ],
       "suite": "desktop-nightly"
     },
@@ -21800,7 +21800,7 @@
       "persona": "Desktop user in a meeting",
       "goal": "Pausing notifications for one hour holds across a relaunch",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Select Pause notifications for 1 hour, quit, relaunch and open the menu.",
+      "action": "Select Pause for 1 hour, quit, relaunch and open the menu.",
       "expected": "The pause is stored for one hour and the menu of the new process offers Resume notifications.",
       "readback": "profiles.json stores a pause ending about one hour after the click: yes; a fresh process still offers Resume notifications: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
@@ -21922,7 +21922,7 @@
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Pause notifications, then select Resume notifications.",
       "expected": "The pause ends: nothing is stored as paused and the menu offers the pause again.",
-      "readback": "profiles.json no longer stores a pause: yes; menu offers Pause notifications for 1 hour again: yes",
+      "readback": "profiles.json no longer stores a pause: yes; menu offers Pause for 1 hour again: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
