@@ -320,6 +320,7 @@ export function ChatPage() {
     rowOutcome: activeRow?.outcome,
   });
   const conversationFailed = Boolean(activeId) && queryView(detail, () => false) === "error";
+  const conversationLoading = Boolean(activeId) && queryView(detail, () => false) === "loading";
   const runStrip = Boolean(run?.taskRunId && activeId && !conversationFailed);
   const chrome = conversationChrome({ runStrip, contextOpen: detailsOpen });
   const badge = !chrome.headerBadge
@@ -641,6 +642,7 @@ export function ChatPage() {
             messages={messages}
             conversationFailed={conversationFailed}
             conversationMissing={conversationMissing}
+            conversationLoading={conversationLoading}
             onRetryLoad={() => void detail.refetch()}
             startEmpty={selection.kind === "new" && Boolean(initialPrompt)}
             showOptimistic={showOptimistic}

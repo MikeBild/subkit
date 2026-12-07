@@ -45,6 +45,8 @@ import {
 
 const MOBILE_CARD_FACTS = 2;
 const SKELETON_ROWS = 3;
+const MOBILE_LIST = "grid divide-y rounded-lg border";
+const MOBILE_CARD = "grid min-w-0 gap-x-2.5 gap-y-0.5 px-3 py-2.5 text-sm";
 const RESTORE_FRAMES = 30;
 const RETURNED_ROW_MS = 2_000;
 const SKELETON_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-1/3", "w-2/5"] as const;
@@ -551,13 +553,13 @@ export function DataTable<T>({
         >
           {showSkeleton ? (
             <div
-              className={cn("grid divide-y", phase === "reserve" ? "invisible" : "sk-fade-in")}
+              className={cn(MOBILE_LIST, phase === "reserve" ? "invisible" : "sk-fade-in")}
               data-sk-slot="data-state"
               data-sk-state="loading"
               aria-busy="true"
             >
               {Array.from({ length: SKELETON_ROWS }, (_, cardIndex) => (
-                <div key={cardIndex} className="grid gap-y-0.5 px-3 py-2.5">
+                <div key={cardIndex} className={cn(MOBILE_CARD, "grid-cols-1")}>
                   {Array.from({ length: 1 + MOBILE_CARD_FACTS }, (_, line) => (
                     <span key={line} className="flex h-5 items-center">
                       <Skeleton
@@ -574,7 +576,7 @@ export function DataTable<T>({
           ) : failed || isEmpty ? (
             stateBlock
           ) : (
-            <div className={cn("grid divide-y rounded-lg border", arrivedContent && "sk-fade-in")}>
+            <div className={cn(MOBILE_LIST, arrivedContent && "sk-fade-in")}>
               {rows.map(({ row, leaving }, index) => {
                 const heading = headingAt(index);
                 const open = openFor(row, leaving);
@@ -598,7 +600,8 @@ export function DataTable<T>({
                     ) : null}
                     <div
                       className={cn(
-                        "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-3 py-2.5 text-left text-sm",
+                        MOBILE_CARD,
+                        "grid-cols-[minmax(0,1fr)_auto] items-center text-left",
                         open && "cursor-pointer transition-colors hover:bg-muted/50",
                         rowClass(row, leaving),
                       )}

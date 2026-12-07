@@ -12,7 +12,8 @@ mock.module("@/app/session", () => ({
   useSessionUpdate: () => () => {},
 }));
 
-const { SkillsPage } = await import("./index");
+const { SkillsPage, SourcesPage } = await import("./index");
+const { SkillPage } = await import("./skills");
 const { KEYS } = await import("./queries");
 
 function seeded(data: [readonly unknown[], unknown][]) {
@@ -78,4 +79,27 @@ test("a list cut off at the page cap says only the loaded entries are searched",
   );
   expect(markup).toContain('data-testid="kn-list-partial"');
   expect(markup).toContain("2.000 von 2.001");
+});
+
+test("pending knowledge lists show the collection skeleton and no zero counts", async () => {
+  permissions = ["skill:read", "skill:write", "knowledge:read", "knowledge:write", "file:read"];
+  for (const page of [<SkillsPage key="skills" />, <SourcesPage key="sources" />]) {
+    const markup = await html(seeded([]), page);
+    expect(markup).toContain('data-slot="collection-skeleton"');
+    expect(markup).toContain('data-state="loading"');
+    expect(markup.replace(/<p hidden=""[^>]*>.*?<\/p>/g, "")).not.toMatch(/>0 [A-Za-zä]/);
+    expect(markup).not.toContain('data-slot="run-bars"');
+    const list = markup.slice(markup.indexOf('data-slot="collection-skeleton"'));
+    expect(list).toContain("size-8 shrink-0 rounded-full");
+    expect(list).not.toContain("h-[18px] w-28");
+  }
+});
+
+test("a pending skill opens on the detail shell skeleton, not on list rows", async () => {
+  permissions = ["skill:read"];
+  const markup = await html(seeded([]), <SkillPage id="s1" />);
+  expect(markup).toContain('data-slot="detail-shell-skeleton"');
+  expect(markup).not.toContain('data-slot="list-rows-skeleton"');
+  expect(markup).toContain("-ml-3 mb-3");
+  expect(markup).toContain("mb-6 flex min-h-10 flex-wrap items-center gap-3");
 });

@@ -15,7 +15,7 @@ import { useI18n } from "@/lib/i18n-context";
 import { plural } from "@/lib/plural";
 import { useSource } from "./hooks/use-source";
 import { useSourceList } from "./hooks/use-source-list";
-import { ChatMenu, ListSkeleton, ListSummary, Loaded, usePageMenu } from "./shell";
+import { ChatMenu, DetailShellSkeleton, ListSummary, Loaded, usePageMenu } from "./shell";
 import { AddSourceDialog } from "./ui/add-source-dialog";
 import { SourceDetail } from "./ui/source-detail";
 import { SourcesList } from "./ui/sources-list";
@@ -59,6 +59,7 @@ export function SourcesPage() {
             testId="kn-sources-summary"
             kind="knowledge_source"
             loaded={query.data}
+            pending={!query.data}
             parts={[
               plural(t, "kn.sources.count", model.result.shown.length, {
                 sections: plural(t, "kn.sources.sections", sections),
@@ -85,9 +86,9 @@ export function SourcesPage() {
           onInbox={() => void navigate({ to: "/intake" })}
         />
       )}
-      <Loaded query={query}>
-        {() => (views.length > 0 ? <SourcesList model={model} onOpen={open} /> : null)}
-      </Loaded>
+      {!query.data || views.length > 0 ? (
+        <SourcesList model={model} onOpen={open} loading={!query.data} />
+      ) : null}
       {canWrite && (
         <AddSourceDialog
           open={adding !== null}
@@ -106,9 +107,8 @@ export function SourcePage({ id }: { id: string }) {
   const navigate = useNavigate();
   const query = useSource(id);
   const home = () => void navigate({ to: "/knowledge" });
-  if (!query.data && !query.isError) return <ListSkeleton />;
   return (
-    <Loaded query={query}>
+    <Loaded query={query} skeleton={<DetailShellSkeleton />}>
       {(src) => <SourceDetail key={src.id} src={src} onBack={home} onRemoved={home} />}
     </Loaded>
   );

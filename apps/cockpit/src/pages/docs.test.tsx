@@ -252,6 +252,23 @@ describe("docs pages", () => {
     expect(html).not.toContain("docs-section-");
   });
 
+  test("the index skeleton uses the entry and step layout of the loaded index", async () => {
+    const loading = await renderInRouter(
+      <DocsIndexView bundle={null} pending version={VERSION} query="" onQuery={() => {}} />,
+    );
+    const loaded = await renderInRouter(
+      <DocsIndexView bundle={DOCS} version={VERSION} query="" onQuery={() => {}} />,
+    );
+    const entry = "-mx-3 flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5";
+    const step =
+      "flex size-6 shrink-0 items-center justify-center rounded-full border bg-background";
+    for (const html of [loading, loaded]) {
+      expect(html).toContain(entry);
+      expect(html).toContain(step);
+    }
+    expect(loading).toContain('aria-busy="true"');
+  });
+
   test("an article renders its section, title, body, toc, pager and one release line", async () => {
     const html = await renderInRouter(
       <DocsArticleView bundle={DOCS} slug="web-clipper" version={VERSION} />,

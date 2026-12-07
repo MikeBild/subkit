@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel, type Tone } from "@ui/atoms/pill";
-import { ListRowsSkeleton } from "@ui/atoms/skeleton";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { useUi } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
@@ -394,6 +394,50 @@ export function GroupedTable<T>({
   );
 }
 
+const TABLE_ROW =
+  "border-b last:border-0 [&>td]:h-12 [&>td]:px-3 [&>td]:py-2 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4";
+const TABLE_SKELETON_ROWS = 4;
+
+export function GroupedTableSkeleton({
+  head,
+  name,
+  rows = TABLE_SKELETON_ROWS,
+}: {
+  head: Head[];
+  name: number;
+  rows?: number;
+}) {
+  const indexes = Array.from({ length: rows }, (_, index) => index);
+  return (
+    <GroupedTable
+      head={head}
+      groups={[["", indexes]]}
+      row={(index) => (
+        <tr key={index} aria-hidden className={TABLE_ROW}>
+          {head.map((column, cell) => {
+            const label = typeof column === "string" ? column : column.label;
+            return (
+              <td key={label || cell} className={label ? undefined : "w-10"}>
+                {cell === name ? (
+                  <div className={cn("flex min-w-0 items-center gap-3", measureClass("name"))}>
+                    <Skeleton className="size-7 shrink-0 rounded-md" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <Skeleton className={cn("h-4", index % 2 ? "w-2/3" : "w-4/5")} />
+                      <Skeleton className="h-3 w-1/2" />
+                    </div>
+                  </div>
+                ) : label ? (
+                  <Skeleton className={cn("h-4", index % 2 ? "w-1/2" : "w-3/4")} />
+                ) : null}
+              </td>
+            );
+          })}
+        </tr>
+      )}
+    />
+  );
+}
+
 export function Row({
   children,
   onOpen,
@@ -408,7 +452,7 @@ export function Row({
   return (
     <tr
       data-testid={testId}
-      className="cursor-pointer border-b last:border-0 hover:bg-muted/40 [&>td]:h-12 [&>td]:px-3 [&>td]:py-2 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4"
+      className={cn("cursor-pointer hover:bg-muted/40", TABLE_ROW)}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter") onOpen();
@@ -455,6 +499,16 @@ export interface DetailFact {
   value: ReactNode;
   mono?: boolean;
 }
+export const KNOWLEDGE_LIST_SKELETON = { lead: "icon" } as const;
+
+const DETAIL_BACK = "-ml-3 mb-3";
+const DETAIL_HEAD = "mb-6 flex min-h-10 flex-wrap items-center gap-3";
+const DETAIL_TITLE_BLOCK = "min-w-0 flex-1 basis-48";
+const DETAIL_ACTIONS = "flex items-center gap-2 max-[639px]:w-full max-[639px]:justify-end";
+const DETAIL_TABS = "mb-6";
+const DETAIL_SKELETON_TABS = ["w-16", "w-20", "w-14"] as const;
+const DETAIL_SKELETON_FACTS = 4;
+
 export function DetailShell({
   back,
   onBack,
@@ -488,19 +542,19 @@ export function DetailShell({
         data-testid="kn-back"
         variant="ghost"
         size="sm"
-        className="-ml-3 mb-3"
+        className={DETAIL_BACK}
         onClick={onBack}
       >
         <ArrowLeft className="size-4" aria-hidden />
         {back}
       </Button>
-      <div className="mb-6 flex min-h-10 flex-wrap items-center gap-3">
+      <div className={DETAIL_HEAD}>
         {icon}
-        <div className="min-w-0 flex-1 basis-48">
+        <div className={DETAIL_TITLE_BLOCK}>
           <PageTitle testId="kn-detail-title">{title}</PageTitle>
           {sub && <p className="mt-1 truncate text-sm text-muted-foreground">{sub}</p>}
         </div>
-        <div className="flex items-center gap-2 max-[639px]:w-full max-[639px]:justify-end">
+        <div className={DETAIL_ACTIONS}>
           {actions}
           {menu}
         </div>
@@ -513,7 +567,7 @@ export function DetailShell({
         {...(onTab ? { onValueChange: onTab } : {})}
         className="min-w-0"
       >
-        <TabsList className="mb-6">
+        <TabsList className={DETAIL_TABS}>
           {tabs.map((x) => (
             <TabsTrigger key={x.id} data-testid={tid("kn-tab", x.id)} value={x.id}>
               {x.label}
@@ -527,6 +581,58 @@ export function DetailShell({
         ))}
       </Tabs>
       <TechFacts facts={facts} />
+    </div>
+  );
+}
+
+export function DetailShellSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div aria-hidden data-slot="detail-shell-skeleton">
+      <div className={cn(DETAIL_BACK, "flex h-10 items-center px-3")}>
+        <Skeleton className="h-4 w-28" />
+      </div>
+      <div className={DETAIL_HEAD}>
+        <Skeleton className="size-9 rounded-md" />
+        <div className={DETAIL_TITLE_BLOCK}>
+          <Skeleton className="my-1 h-6 w-1/2" />
+          <Skeleton className="mt-2 h-4 w-2/3" />
+        </div>
+        <div className={DETAIL_ACTIONS}>
+          <Skeleton className="size-10 rounded-control" />
+        </div>
+      </div>
+      <StatusStrip tone="neutral">
+        <Skeleton className="h-4 w-1/3" />
+      </StatusStrip>
+      <div
+        className={cn(
+          DETAIL_TABS,
+          "inline-flex min-h-10 items-center gap-0.5 rounded-control bg-muted p-1",
+        )}
+      >
+        {DETAIL_SKELETON_TABS.map((width) => (
+          <span key={width} className="flex h-8 items-center px-3">
+            <Skeleton className={cn("h-4", width)} />
+          </span>
+        ))}
+      </div>
+      <div className="mb-10 flex flex-col gap-3">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="mt-3 h-32 w-full rounded-xl" />
+      </div>
+      <Section label={t("kn.technical")}>
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: DETAIL_SKELETON_FACTS }, (_, index) => (
+            <div key={index}>
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className={cn("mt-1.5 h-4", index % 2 ? "w-1/3" : "w-1/2")} />
+            </div>
+          ))}
+        </div>
+      </Section>
     </div>
   );
 }
@@ -618,11 +724,13 @@ export function ListSummary({
   parts,
   testId,
   loaded,
+  pending = false,
 }: {
   kind?: CatalogKind;
   parts: ReactNode[];
   testId?: string;
   loaded?: LoadedList | undefined;
+  pending?: boolean;
 }) {
   const { t } = useI18n();
   const ai = useCatalogAiCount(kind ?? "file");
@@ -630,6 +738,18 @@ export function ListSummary({
   const all = [...parts, aiCount ? t("catalog.aiCount", { count: aiCount }) : null].filter(
     (p) => p !== null && p !== false && p !== "",
   );
+  if (pending)
+    return (
+      <p
+        className="mb-3 flex h-5 items-center"
+        data-testid={testId}
+        data-state="loading"
+        aria-busy="true"
+      >
+        <span className="sr-only">{t("platform.inProgress")}</span>
+        <Skeleton className="h-4 w-48" />
+      </p>
+    );
   return (
     <>
       <p
@@ -822,9 +942,11 @@ export function VersionsTab({
 
 export function Loaded<T>({
   query,
+  skeleton,
   children,
 }: {
   query: { data: T | undefined; isError: boolean; error: unknown; refetch: () => unknown };
+  skeleton: ReactNode;
   children: (data: T) => ReactNode;
 }) {
   if (query.data !== undefined) return <>{children(query.data)}</>;
@@ -838,12 +960,8 @@ export function Loaded<T>({
         testId="kn"
       />
     );
-  return <ListSkeleton />;
-}
-
-export function ListSkeleton() {
   return (
-    <Loadable loading skeleton={<ListRowsSkeleton />}>
+    <Loadable loading skeleton={skeleton}>
       {null}
     </Loadable>
   );

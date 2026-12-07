@@ -1,4 +1,4 @@
-import { FadeIn } from "@ui/atoms/skeleton";
+import { FadeIn, Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { ChatBubble } from "@ui/molecules/chat-bubble";
 import { CHAT_COLUMN } from "@ui/templates/chat-layout";
@@ -49,6 +49,7 @@ export function ChatTranscript({
   messages,
   conversationFailed,
   conversationMissing,
+  conversationLoading,
   onRetryLoad,
   startEmpty,
   showOptimistic,
@@ -66,6 +67,7 @@ export function ChatTranscript({
   messages: ConversationDetail["messages"];
   conversationFailed: boolean;
   conversationMissing: boolean;
+  conversationLoading: boolean;
   onRetryLoad: () => void;
   startEmpty: boolean;
   showOptimistic: boolean;
@@ -212,6 +214,14 @@ export function ChatTranscript({
                 line={t(conversationMissing ? "chat.notFound" : "chat.loadFailed")}
                 onRetry={conversationMissing ? undefined : onRetryLoad}
                 testId="chat-load-failed"
+              />
+            ) : conversationLoading && !sendPending && !showOptimistic ? (
+              <DataState
+                state="loading"
+                line={t("platform.inProgress")}
+                skeleton={<ChatTranscriptSkeleton />}
+                className={cn("flex flex-col", CHAT_TURN_GAP)}
+                testId="chat-loading"
               />
             ) : messages.length === 0 && !sendPending && !showOptimistic ? (
               <div className="flex flex-1 py-6" data-testid="chat-empty">
@@ -441,5 +451,29 @@ function AnswerBody({ text }: { text: string }) {
     <FadeIn>
       <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>{text}</MessageResponse>
     </FadeIn>
+  );
+}
+
+const SKELETON_TURNS = [
+  { answer: true, lines: ["w-40"] },
+  { answer: false, lines: ["w-96", "w-80", "w-56"] },
+  { answer: true, lines: ["w-56", "w-32"] },
+  { answer: false, lines: ["w-96", "w-72"] },
+] as const;
+
+export function ChatTranscriptSkeleton() {
+  return (
+    <div aria-hidden data-slot="chat-transcript-skeleton" className="contents">
+      {SKELETON_TURNS.map((turn, index) => (
+        <ChatBubble key={index} answer={turn.answer} className="flex flex-col overflow-hidden">
+          {turn.lines.map((width) => (
+            <Skeleton
+              key={width}
+              className={cn("my-0.5 h-4 shrink", width, turn.answer && "bg-accent-foreground/20")}
+            />
+          ))}
+        </ChatBubble>
+      ))}
+    </div>
   );
 }
