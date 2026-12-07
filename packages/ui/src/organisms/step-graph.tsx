@@ -1,9 +1,18 @@
+import type { StepState } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
-import { Check } from "lucide-react";
+import { Check, Hand, X } from "lucide-react";
 import type { ReactNode } from "react";
 
-export type StepState = "done" | "active" | "pending";
+export type { StepState };
+
+const STEP_MARKER: Record<StepState, string> = {
+  done: "border-accent bg-accent text-accent-foreground",
+  active: "border-accent bg-background text-info-ink ring-4 ring-accent/20",
+  waiting: "border-accent bg-accent text-accent-foreground ring-4 ring-accent/20",
+  failed: "border-destructive bg-destructive/10 text-destructive-ink",
+  pending: "border-border bg-background text-muted-foreground",
+};
 export type StepGraphTier = "sm" | "lg" | "2xl" | "4xl" | "stacked";
 
 export function stepGraphTier(count: number): StepGraphTier {
@@ -64,7 +73,14 @@ export function StepGraph({
     <div className="@container" data-slot="step-graph">
       <ol aria-label={label} className={cn("flex flex-col", row.ol)}>
         {steps.map((st, i) => {
-          const I = st.state === "done" ? Check : st.icon;
+          const I =
+            st.state === "done"
+              ? Check
+              : st.state === "failed"
+                ? X
+                : st.state === "waiting"
+                  ? Hand
+                  : st.icon;
           const last = i === steps.length - 1;
           return (
             <li key={i} className={cn("flex min-w-0 gap-3 text-left", row.li)}>
@@ -81,14 +97,15 @@ export function StepGraph({
                   )}
                 />
                 <span
-                  aria-current={st.state === "active" ? "step" : undefined}
+                  aria-current={
+                    st.state === "active" || st.state === "waiting" || st.state === "failed"
+                      ? "step"
+                      : undefined
+                  }
+                  data-state={st.state}
                   className={cn(
                     "flex size-9 shrink-0 items-center justify-center rounded-full border-2",
-                    st.state === "done"
-                      ? "border-accent bg-accent text-accent-foreground"
-                      : st.state === "active"
-                        ? "border-accent bg-background text-info-ink ring-4 ring-accent/20"
-                        : "border-border bg-background text-muted-foreground",
+                    STEP_MARKER[st.state],
                   )}
                 >
                   {I ? (

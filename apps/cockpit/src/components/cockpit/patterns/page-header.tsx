@@ -9,7 +9,18 @@ import { useI18n } from "@/lib/i18n-context";
 import { type ActionSpec, renderAction } from "./action-button";
 import { ContextHelp } from "./context-help";
 import { listReturnHref, readListReturn } from "./list-return";
-import { useReportPageTitle } from "./side-details";
+import { useReportPageTitle } from "./page-title-context";
+
+export const PAGE_TITLE =
+  "min-w-0 max-w-full text-2xl font-semibold leading-8 tracking-tight [overflow-wrap:anywhere]";
+
+const HEADER_GRID = "grid gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center";
+const TITLE_ROW = "flex min-h-10 min-w-0 flex-wrap items-center gap-2";
+
+const ACTIONS_CLASS = cn(
+  "order-last mt-2 flex min-h-10 w-full flex-wrap items-center gap-2 max-sm:[&>*:not([data-size^=icon])]:flex-1",
+  "@xl:order-none @xl:mt-0 @xl:w-auto @xl:flex-nowrap @xl:justify-end",
+);
 
 export function PageHeader({
   title,
@@ -22,6 +33,7 @@ export function PageHeader({
   menu,
   loading,
   loadingPurpose,
+  loadingSlots,
   purposeLines = 1,
   testId,
   rhythm = "compact",
@@ -36,6 +48,7 @@ export function PageHeader({
   menu?: ReactNode;
   loading?: boolean;
   loadingPurpose?: boolean;
+  loadingSlots?: { badge?: boolean; actions?: boolean };
   purposeLines?: 1 | 2;
   testId?: string;
   rhythm?: "compact" | "reading";
@@ -45,6 +58,8 @@ export function PageHeader({
   const arrived = useArrived(phase);
   const actions = secondary || menu || action;
   const loadingRow = phase !== "content";
+  const loadingBadge = loadingSlots?.badge ?? Boolean(badge);
+  const loadingActions = loadingSlots?.actions ?? Boolean(actions);
   const reading = rhythm === "reading";
   return (
     <header
@@ -75,20 +90,25 @@ export function PageHeader({
       {loadingRow ? (
         <div
           className={cn(
-            "flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1",
-            phase === "reserve" ? "[&>[data-slot=skeleton]]:invisible" : "sk-fade-in",
+            HEADER_GRID,
+            phase === "reserve" ? "[&_[data-slot=skeleton]]:invisible" : "sk-fade-in",
           )}
-          data-testid="page-title-row"
-          data-slot="page-title-row"
+          data-slot="page-header-grid"
         >
-          {title ? <h1 className="sr-only">{title}</h1> : null}
-          <Skeleton className="h-7 w-56 max-w-[60%]" />
-          <Skeleton className="h-5 w-16 rounded-full" />
-          <Skeleton className="h-10 w-full sm:ml-auto sm:w-28" />
+          <div className={TITLE_ROW} data-testid="page-title-row" data-slot="page-title-row">
+            {title ? <h1 className="sr-only">{title}</h1> : null}
+            <Skeleton className="h-7 w-56 max-w-[60%]" />
+            {loadingBadge ? <Skeleton className="h-5 w-16 rounded-full" /> : null}
+          </div>
+          {loadingActions ? (
+            <div data-slot="page-actions" className={ACTIONS_CLASS}>
+              <Skeleton className="h-10 w-full @xl:w-28" />
+            </div>
+          ) : null}
           {loadingPurpose ? (
             <span
               className={cn(
-                "flex basis-full items-start pt-0.5",
+                "flex max-w-3xl items-start pt-0.5 @xl:col-span-2",
                 purposeLines === 2 ? "h-10" : "h-5",
               )}
               data-slot="page-purpose-loading"
@@ -98,34 +118,15 @@ export function PageHeader({
           ) : null}
         </div>
       ) : (
-        <div
-          className={cn(
-            "grid gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center",
-            arrived && "sk-fade-in",
-          )}
-          data-slot="page-header-grid"
-        >
-          <div
-            className="flex min-h-10 min-w-0 flex-wrap items-center gap-2"
-            data-testid="page-title-row"
-            data-slot="page-title-row"
-          >
-            <h1
-              title={title}
-              className="min-w-0 max-w-full text-2xl font-semibold leading-8 tracking-[-0.02em] [overflow-wrap:anywhere]"
-            >
+        <div className={cn(HEADER_GRID, arrived && "sk-fade-in")} data-slot="page-header-grid">
+          <div className={TITLE_ROW} data-testid="page-title-row" data-slot="page-title-row">
+            <h1 title={title} className={PAGE_TITLE}>
               {title}
             </h1>
             {badge}
           </div>
           {actions ? (
-            <div
-              data-slot="page-actions"
-              className={cn(
-                "order-last mt-2 flex min-h-10 w-full flex-wrap items-center gap-2 max-sm:[&>*:not([data-size^=icon])]:flex-1",
-                "@xl:order-none @xl:mt-0 @xl:w-auto @xl:flex-nowrap @xl:justify-end",
-              )}
-            >
+            <div data-slot="page-actions" className={ACTIONS_CLASS}>
               {secondary}
               {renderAction(action)}
               {menu}
@@ -173,53 +174,50 @@ export function TopPageHeader({
   testId?: string;
 }) {
   const { t } = useI18n();
+  useReportPageTitle(title);
   const actions = secondary || menu || action;
-  const lead = summary || help;
   return (
     <header
       data-sk-slot="page-header"
       data-slot="page-header"
       data-header-level="top"
       data-testid={testId}
-      className={cn("@container", (lead || actions) && "pt-6 pb-4")}
+      className="@container flex flex-col pt-6 pb-4"
     >
-      <TopPageTitle title={title} />
-      {lead || actions ? (
+      <div
+        className="grid gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center"
+        data-slot="page-header-grid"
+      >
         <div
-          className={cn(
-            "flex min-h-10 gap-x-4 gap-y-2",
-            summary ? "flex-col @xl:flex-row @xl:items-center" : "items-center",
-          )}
-          data-slot="page-header-grid"
+          className="flex min-h-10 min-w-0 flex-wrap items-center gap-2"
+          data-testid="page-title-row"
+          data-slot="page-title-row"
         >
-          {lead ? (
-            <div
-              className={cn("flex min-w-0 items-center gap-2", summary && "@xl:flex-1")}
-              data-slot="page-summary"
-            >
-              {summary}
-              {help ? (
-                <ContextHelp label={t("page.help", { page: title })} testId="page-help">
-                  {help}
-                </ContextHelp>
-              ) : null}
-            </div>
-          ) : null}
-          {actions ? (
-            <div
-              data-slot="page-actions"
-              className={cn(
-                "flex min-h-10 flex-wrap items-center gap-2 @xl:ml-auto @xl:justify-end",
-                summary ? "max-sm:[&>*:not([data-size^=icon])]:flex-1" : "ml-auto justify-end",
-              )}
-            >
-              {secondary}
-              {renderAction(action)}
-              {menu}
-            </div>
+          <h1 title={title} className={PAGE_TITLE}>
+            {title}
+          </h1>
+          {help ? (
+            <ContextHelp label={t("page.help", { page: title })} testId="page-help">
+              {help}
+            </ContextHelp>
           ) : null}
         </div>
-      ) : null}
+        {summary ? (
+          <div className="flex min-w-0 items-center gap-2 @xl:col-span-2" data-slot="page-summary">
+            {summary}
+          </div>
+        ) : null}
+        {actions ? (
+          <div
+            data-slot="page-actions"
+            className={cn(ACTIONS_CLASS, "@xl:col-start-2 @xl:row-start-1")}
+          >
+            {secondary}
+            {renderAction(action)}
+            {menu}
+          </div>
+        ) : null}
+      </div>
     </header>
   );
 }

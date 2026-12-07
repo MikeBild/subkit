@@ -37,6 +37,12 @@ export { runRequestProtocolV1Backfill } from "./backfills/request-protocol-v1.ts
 export * from "./boundary-proposal.ts";
 export { workflowJsonDigest } from "./canonical-json.ts";
 export * from "./catalog-view.ts";
+export {
+  WORKFLOW_COLLECTION_STATES,
+  WORKFLOW_STATE_DESCRIPTION,
+  type WorkflowCollectionState,
+  workflowCollectionState,
+} from "./collection-state.ts";
 export * from "./connector-refs.ts";
 export {
   contentBoundariesFromManifest,
@@ -69,6 +75,7 @@ export {
   requireHumanSession,
   revokeWorkflowAuthority,
 } from "./execution-authorities.ts";
+export { workflowExecutionEnvironment } from "./execution-environment.ts";
 export * from "./gate-diagnosis.ts";
 export * from "./gate-fix.ts";
 export * from "./input-schema-synth.ts";
@@ -79,6 +86,12 @@ export {
   findWorkflowLabel,
 } from "./lookup.ts";
 export * from "./owned-resources.ts";
+export {
+  loadWorkflowCollection,
+  type WorkflowCollection,
+  type WorkflowCollectionInput,
+  type WorkflowFacets,
+} from "./persistence/collection.ts";
 export { prepareReportAuthority } from "./prepare-report-authority.ts";
 export { prepareWorkflowSave } from "./prepare-save.ts";
 export * from "./prior-workflows.ts";

@@ -57,7 +57,7 @@ Jede Zeile sagt, was du bekommst, und verlinkt das Kapitel, das sie erklärt.
 | Ziel als Aufgabe | Du übergibst ein Ziel mit Grenzen; SubKit plant den Weg, arbeitet ihn ab und fragt, wenn es dich braucht. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 | Dauererlaubnis | Eine Aufgabe startet nur mit einer Dauererlaubnis von selbst; sie endet, wenn sich die Aufgabe ändert. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 | Verfolgen und eingreifen | Du verfolgst einen Run, beantwortest seine Fragen und bestätigst oder verwirfst sein schriftliches Ergebnis. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
-| Aus der Aufgabe ein Workflow | Mach aus einem bewährten Aufgabenlauf einen Workflow. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
+| Aus der Aufgabe ein Workflow | Mach aus einem bewährten Aufgaben-Run einen Workflow. | Überall | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 | Admins greifen ein | Admins verwalten jede Aufgabe und geben zurückgehaltene Schreibzugriffe eines Runs frei oder lehnen sie ab. | Admin | [Ein Ziel als Aufgabe übergeben](setup.md#ein-ziel-als-aufgabe-übergeben) |
 
 ### Zeitpläne, Webhooks und Ereignisse
@@ -117,8 +117,8 @@ Jede Zeile sagt, was du bekommst, und verlinkt das Kapitel, das sie erklärt.
 
 | Funktion | Was du bekommst | Gilt | Mehr |
 | --- | --- | --- | --- |
-| Übersicht und „Braucht dich“ | Du siehst, was lief, was scheiterte und was auf deine Entscheidung wartet. | Überall | [Was ist SubKit?](setup.md#was-ist-subkit) |
-| Zurechtfinden | Navigation, Seitenleiste, Fehlerhinweise mit Abhilfe und eine Markdown-Ansicht. | Überall | [Im Cockpit zurechtfinden](setup.md#im-cockpit-zurechtfinden) |
+| Eingang | Du siehst Freigaben, Rückfragen, Fehler und Ergebnisse, die auf dich warten. | Überall | [Was ist SubKit?](setup.md#was-ist-subkit) |
+| Zurechtfinden | Leiste, Suche, Chat-Feld, Fehlerhinweise mit Abhilfe und eine Markdown-Ansicht. | Überall | [Im Cockpit zurechtfinden](setup.md#im-cockpit-zurechtfinden) |
 | Erste Aufgabe auswählen | Probiere die Aufgabe mit Beispieldaten aus und starte die freigegebene Version im Test. | Überall | [SubKit auf dich einstellen](setup.md#subkit-auf-dich-einstellen) |
 | Deutsch und Englisch | Das Cockpit und diese Dokumentation gibt es in beiden Sprachen. | Überall | [Was ist SubKit?](setup.md#was-ist-subkit) |
 | Branding | Gib dem Cockpit das Logo und die Farben deiner Firma. | Admin | [Cockpit-Branding](setup.md#cockpit-branding) |

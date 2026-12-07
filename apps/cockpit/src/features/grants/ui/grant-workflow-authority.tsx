@@ -60,7 +60,7 @@ import {
 } from "@/features/grants/model/device-approval";
 import { existingGrant, grantScopeWarnings } from "@/features/grants/model/grant-context";
 import { reviewedEnvironment } from "@/features/grants/model/grant-decision";
-import { liveTestState } from "@/features/grants/model/live-test-result";
+import { liveTestBlockedReason, liveTestState } from "@/features/grants/model/live-test-result";
 import {
   type AuthorityPages,
   withProvisionalAuthority,
@@ -163,7 +163,10 @@ export function GrantWorkflowAuthority({
   function showLiveTestResult(result: unknown): boolean {
     const state = liveTestState(result);
     if (!state) return false;
-    const message = t(`chat.liveTest.${state}`);
+    const reason = state === "blocked" ? liveTestBlockedReason(result) : null;
+    const message = reason
+      ? t(`chat.liveTest.blockedReason.${reason}`)
+      : t(`chat.liveTest.${state}`);
     if (state === "succeeded") toast.success(message);
     else if (state === "failed") reportFailure(message);
     else toast.info(message);
@@ -1098,7 +1101,7 @@ export function GrantWorkflowAuthority({
               {" · "}
               {t("authority.trial.elapsed", { seconds: elapsed })}
               <ContextHelp label={t("authority.trial.title")} testId="authority-trial-help">
-                {t(trial.asked ? "authorityProposals.trial.what" : "authority.trial.what")}
+                {t("authority.trial.what")}
               </ContextHelp>
             </p>
           ))}

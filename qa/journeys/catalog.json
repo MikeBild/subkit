@@ -4861,6 +4861,32 @@
         "new-workflow-schedule-consumes-workspace-timezone",
         "workspace-zone-preserves-existing-personal-override"
       ]
+    },
+    "chat-first": {
+      "kind": "playwright",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/chat-first/run.sh"
+      ],
+      "budgetMinutes": 30,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "engine.jsonl"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-first-04-typed-yes-answers-open-card",
+        "chat-first-04-yes-without-open-card-writes-nothing",
+        "chat-first-04-double-click-has-one-effect",
+        "chat-first-04-reload-mid-turn-resumes-card",
+        "chat-first-13-offline-feedback-queues-and-sends"
+      ]
     }
   },
   "journeys": [
@@ -9617,6 +9643,7 @@
       "goal": "Ersten Workflow erst nach ausdrücklicher Entwurfsfreigabe speichern",
       "channel": "Cockpit",
       "status": "spec-only",
+      "tier": "regression",
       "criteria": [
         "Ersten Workflow erst nach ausdrücklicher Entwurfsfreigabe speichern"
       ],
@@ -9947,6 +9974,7 @@
       },
       "suite": "launcher-cockpit-account-help",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "apps/engine/src/http/reference/execution-identity-and-permission.en.md:52. Changes opens the release notes from the lower-left account menu."
       ]
@@ -13692,6 +13720,7 @@
       },
       "suite": "launcher-cockpit-workspace-name",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "apps/engine/src/http/reference/cockpit-branding.en.md:22-26. Saving the workspace name in Cockpit updates the branded wordmark and browser title after reload."
       ]
@@ -14281,6 +14310,7 @@
       },
       "suite": "feedback-offline",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Meldung und erlaubter Anhang bleiben lesbar. Diagnostik und Screenshot werden weggelassen."
       ]
@@ -14301,6 +14331,7 @@
       },
       "suite": "feedback-offline",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Die Warteschlange bewahrt Erfassungszeit und Anhang. Der Wiederholungsversuch liefert höchstens einen Inbox-Eintrag."
       ]
@@ -14321,6 +14352,7 @@
       },
       "suite": "feedback-offline",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Text, Bug-Typ und Diagnosewahl bleiben erhalten. Ein weiterer Versand verlangt eine neue Dateiauswahl."
       ]
@@ -15279,6 +15311,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Fokus kehrt zum benannten Auslöser zurück, der nächste Tab erreicht ein benanntes Feld."
       ]
@@ -15299,6 +15332,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Neue Notiz hat genauen Titel, Text und Collected-Status."
       ]
@@ -15319,6 +15353,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Connector bleibt bestehen, Fokus kehrt zum auslösenden Menü zurück."
       ]
@@ -15339,6 +15374,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Die gewünschte Notiz ist erreichbar und ihre ID entspricht dem öffentlichen Readback."
       ]
@@ -17458,6 +17494,7 @@
       "channel": "Engine HTTP API (person API key, system account key, Cockpit browser session)",
       "suite": "launcher-person-files-problem-report-only-from-browser-session",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "POST /v1/feedback | A person in a browser session | Files a report in the workspace inbox.\" and \"Routes that need a browser session answer other callers with 403 human_confirmation_required.\" (Routes)"
       ]
@@ -20676,7 +20713,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1150
+        "line": 1158
       },
       "status": "automated",
       "criteria": [
@@ -20696,7 +20733,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1070
+        "line": 1078
       },
       "status": "automated",
       "criteria": [
@@ -20716,7 +20753,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1048
+        "line": 1056
       },
       "status": "automated",
       "criteria": [
@@ -20736,7 +20773,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 973
+        "line": 981
       },
       "status": "automated",
       "criteria": [
@@ -20756,7 +20793,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1188
+        "line": 1196
       },
       "status": "automated",
       "criteria": [
@@ -20770,13 +20807,13 @@
       "persona": "Desktop user",
       "goal": "Check for updates confirms the newest release is installed",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Select Check for updates in the menu bar on the newest signed release.",
+      "action": "Open Settings from the menu bar and select Check for updates on the newest signed release.",
       "expected": "Settings shows “You’re on the latest version, <version>.”",
       "readback": "app log records update.check in the run window: yes; app log records update.not_available (installed release is the newest): yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 806
+        "line": 814
       },
       "status": "automated",
       "criteria": [
@@ -20796,7 +20833,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 867
+        "line": 875
       },
       "status": "automated",
       "criteria": [
@@ -21106,7 +21143,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1092
+        "line": 1100
       },
       "status": "automated",
       "criteria": [
@@ -21608,7 +21645,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 911
+        "line": 919
       },
       "status": "automated",
       "criteria": [
@@ -21621,19 +21658,19 @@
       "id": "desktop-launch-at-login-from-menu-bar",
       "surface": "desktop",
       "persona": "Desktop user",
-      "goal": "Launch at login from the menu bar registers the app with macOS",
+      "goal": "Launch at login in Settings registers the app with macOS",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Select Launch at login, relaunch, read the menu, switch it off again.",
-      "expected": "Launch at login is checked in a fresh process (macOS login item state) and can be switched off.",
+      "action": "Open Settings from the menu bar, switch on launch at login, relaunch, read it, switch it off again.",
+      "expected": "Launch at login reads as on in a fresh process (macOS login item state) and can be switched off.",
       "readback": "profiles.json stores launchAtLogin after the click: yes; a fresh process reads the OS login item as on: yes; switching it off again is read back as off: yes; OS background-task list contained the app while on (observation): yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 782
+        "line": 789
       },
       "status": "automated",
       "criteria": [
-        "Launch at login is checked in a fresh process (macOS login item state) and can be switched off."
+        "Launch at login reads as on in a fresh process (macOS login item state) and can be switched off."
       ],
       "suite": "desktop-nightly"
     },
@@ -21649,7 +21686,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 933
+        "line": 941
       },
       "status": "automated",
       "criteria": [
@@ -21669,7 +21706,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 953
+        "line": 961
       },
       "status": "automated",
       "criteria": [
@@ -21689,7 +21726,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1417
+        "line": 1425
       },
       "status": "automated",
       "criteria": [
@@ -21704,16 +21741,16 @@
       "goal": "The menu bar icon offers the documented entries while signed out",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Open the SubKit menu bar icon's menu on a fresh profile.",
-      "expected": "The menu has Open SubKit, the status line, Pause notifications for 1 hour, Launch at login, Check for updates, Settings…, Report a problem… and Quit SubKit.",
-      "readback": "menu bar menu lists every documented entry: yes; signed-out status entry is shown and disabled: yes; Launch at login starts unchecked on a fresh profile: yes",
+      "expected": "The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit.",
+      "readback": "menu bar menu lists every documented entry: yes; signed-out status entry is shown and disabled: yes; launch at login, updates and the live view live in Settings, not in the menu: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 717
+        "line": 724
       },
       "status": "automated",
       "criteria": [
-        "The menu has Open SubKit, the status line, Pause notifications for 1 hour, Launch at login, Check for updates, Settings…, Report a problem… and Quit SubKit."
+        "The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit."
       ],
       "suite": "desktop-nightly"
     },
@@ -21729,7 +21766,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1129
+        "line": 1137
       },
       "status": "automated",
       "criteria": [
@@ -21749,7 +21786,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1316
+        "line": 1324
       },
       "status": "automated",
       "criteria": [
@@ -21769,7 +21806,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 738
+        "line": 745
       },
       "status": "automated",
       "criteria": [
@@ -21789,7 +21826,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 891
+        "line": 899
       },
       "status": "automated",
       "criteria": [
@@ -21809,7 +21846,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 851
+        "line": 859
       },
       "status": "automated",
       "criteria": [
@@ -21829,7 +21866,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1109
+        "line": 1117
       },
       "status": "automated",
       "criteria": [
@@ -21849,7 +21886,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1011
+        "line": 1019
       },
       "status": "automated",
       "criteria": [
@@ -21869,7 +21906,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 827
+        "line": 835
       },
       "status": "automated",
       "criteria": [
@@ -21889,7 +21926,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 761
+        "line": 768
       },
       "status": "automated",
       "criteria": [
@@ -21929,7 +21966,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1489
+        "line": 1497
       },
       "status": "automated",
       "criteria": [
@@ -21975,7 +22012,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1167
+        "line": 1175
       },
       "status": "automated",
       "criteria": [
@@ -22085,7 +22122,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 994
+        "line": 1002
       },
       "status": "automated",
       "criteria": [
@@ -28164,6 +28201,7 @@
       },
       "suite": "launcher-http-result-markdown-contract",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "When two fields are marked as Markdown, the first declared field becomes the stored report."
       ]
@@ -29006,6 +29044,7 @@
       },
       "suite": "launcher-http-workflow-inventory-history",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Workflow history OpenAPI route lines 36–56: pages return stored definitions, newest first, and keep the full total."
       ]
@@ -29045,6 +29084,7 @@
       },
       "suite": "launcher-http-workflow-inventory-history",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "HTTP API reference lines 112 and 212–216: free text searches categories, total counts all matches, and offset advances through the results."
       ]
@@ -35177,6 +35217,583 @@
       "status": "spec-only",
       "criteria": [
         "A 50,000-token cache read at 2 USD instead of 10 USD per million saves 0.40 USD. The uncached control saves zero. Formula, HTTP, MCP and CLI agree."
+      ]
+    },
+    {
+      "id": "chat-first-01-first-turn-github-starter-saved-and-run",
+      "surface": "cockpit",
+      "persona": "New user on a fresh workspace",
+      "goal": "Get a running workflow from the first chat turn",
+      "given": "Fresh workspace, chat opens on the empty state with three starter cards.",
+      "action": "Pick the GitHub starter (“without login”), review the card with probe result and choose “Save and turn on”.",
+      "expected": "One card with assumptions, flow chain and probe table; one click saves and activates; the workflow appears in Workflows with chain and 14-day bars; the first run lands in the Inbox.",
+      "readback": "Workflow, version, authority and first execution read back over the HTTP API with an independent key; Inbox item over /v1/intake.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The composer has focus when the chat opens and the empty state shows “Was soll SubKit erledigen?” with three starter cards",
+        "The first turn ends with exactly one card showing assumptions, the flow chain, the probe result as a table and “Save only” / “Save and turn on” / “Describe differently”",
+        "“Save and turn on” is the only click needed: the workflow is saved, active and has a live authority (no modal, no second confirmation)",
+        "The workflow tile in Workflows shows the icon chain and the 14-day bars",
+        "The first run appears in the Inbox and on the workflow detail"
+      ]
+    },
+    {
+      "id": "chat-first-01-first-turn-probe-fails-card-stays-usable",
+      "surface": "cockpit",
+      "persona": "New user on a fresh workspace",
+      "goal": "Recover when the probe of the first turn fails",
+      "given": "The starter's probe endpoint answers 500.",
+      "action": "Pick the GitHub starter and wait for the card.",
+      "expected": "The card shows the probe error in plain words with “Describe differently” and “Report a problem”; nothing is saved or activated.",
+      "readback": "No workflow and no authority exist over the HTTP API; the conversation keeps one open card.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The card names the failed probe step and the reason, never a raw stack or JSON",
+        "“Save and turn on” is disabled while the probe failed; “Describe differently” and “Report a problem” stay usable",
+        "No workflow, version or authority is created"
+      ]
+    },
+    {
+      "id": "chat-first-02-gmail-oauth-inline-same-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Connect Gmail inside the card and save the workflow",
+      "given": "Local OAuth fixture for Gmail; no Gmail connector yet.",
+      "action": "Ask for a Gmail workflow, answer the follow-up question in the same card, connect through the inline OAuth button, then save.",
+      "expected": "Question, connection and save stay in one card; after the OAuth return the card continues where it was.",
+      "readback": "Connector with credentials and saved workflow read back over the HTTP API; the OAuth fixture logs exactly one token exchange.",
+      "channel": "Cockpit, OAuth fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The follow-up question appears inside the same card, not as a second card",
+        "“Verbinden” opens the provider login and the card resumes after the return without a reload",
+        "After saving, the workflow and the Gmail connector exist with one token exchange"
+      ]
+    },
+    {
+      "id": "chat-first-02-gmail-login-cancelled-card-stays-usable",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Keep working when the Gmail login is cancelled",
+      "given": "Local OAuth fixture answers access_denied.",
+      "action": "Start the inline Gmail connection and cancel the provider login.",
+      "expected": "The card says the login was cancelled and offers “Erneut verbinden” and “Describe differently”; no connector credentials are stored.",
+      "readback": "No credential row for Gmail over the HTTP API; the card is still open on the server.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The card stays open and clickable after the cancelled login",
+        "The message names the cancellation, not a generic error",
+        "No credentials are stored"
+      ]
+    },
+    {
+      "id": "chat-first-03-agent-failed-run-repaired-in-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Create an agent, let it fail once and repair it from the chat",
+      "given": "Agent goal needs one connector whose fixture fails on the first call.",
+      "action": "Describe the agent goal, grant the permission from the Inbox, let the first run fail, choose “Im Chat besprechen”, accept the repair and run again.",
+      "expected": "The permission request appears in the Inbox; the failed run offers “Im Chat besprechen”; the repaired run is green.",
+      "readback": "Agent, permission, both executions and the repair version read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The agent card shows trigger → agent (goal) → uses → result",
+        "The permission request appears in the Inbox with a reason and is granted with one click",
+        "The failed run offers “Im Chat besprechen”, which opens the conversation with the run as context",
+        "After the repair the next run succeeds and the agent detail shows both runs in the 14-day bars"
+      ]
+    },
+    {
+      "id": "chat-first-03-agent-permission-declined-run-stays-stopped",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Decline an agent's permission and see it stop safely",
+      "given": "Agent created, permission pending in the Inbox.",
+      "action": "Decline the permission in the Inbox.",
+      "expected": "The agent does not start; its detail explains the missing permission and offers “Allein starten? Erlauben”.",
+      "readback": "No execution exists over the HTTP API; the audit trail records the decline.",
+      "channel": "Cockpit, audit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "No execution starts after the decline",
+        "The agent detail names the missing permission and offers a way to grant it later",
+        "The audit trail records the decline"
+      ]
+    },
+    {
+      "id": "chat-first-04-typed-yes-answers-open-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Answer the one open card by typing “ja”",
+      "given": "Person setting ask_before_writing; a users API connector; the mock plan for “please list users from the api” ends with one card “Workflow-Entwurf speichern”.",
+      "action": "Type “ja” in the composer while the card is open.",
+      "expected": "The open card is fulfilled: one list-users draft is saved and no approval stays pending.",
+      "readback": "Workflow list over the system API key and the conversation's pending approval over a second personal API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "known-failing",
+      "tier": "full",
+      "criteria": [
+        "A typed “ja”, “speichern” or “freigeben” answers the one open card",
+        "Exactly one list-users draft is saved and no approval stays pending",
+        "The card shows its fulfilled state and offers no further decision"
+      ],
+      "suite": "chat-first",
+      "severity": "major",
+      "reason": "F024/F029: a typed “ja” does not answer the open card; the turn repeats the request to decide in the card"
+    },
+    {
+      "id": "chat-first-04-yes-without-open-card-writes-nothing",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Typing “ja” without an open card is no confirmation",
+      "given": "The card of the list-users conversation was approved and the draft saved.",
+      "action": "Type “ja” again.",
+      "expected": "The engine answers as a normal turn; nothing is written and no approval is opened.",
+      "readback": "Workflow list over the system API key; pending approval and message count over a second personal API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "known-failing",
+      "tier": "full",
+      "criteria": [
+        "A reply arrives for the typed “ja”",
+        "The saved workflow and its draft version are unchanged",
+        "No new approval is pending"
+      ],
+      "suite": "chat-first",
+      "severity": "major",
+      "reason": "F006: saving through the card ends in the stale-review message (reviewWorkflow.stale), so the precondition is never reached"
+    },
+    {
+      "id": "chat-first-04-double-click-has-one-effect",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A double click saves exactly once",
+      "given": "The list-users card is open.",
+      "action": "Open “Review” and double-click “Save draft”.",
+      "expected": "Exactly one draft is saved, no approval stays pending and no error appears.",
+      "readback": "Workflow list over the system API key; pending approval over a second personal API key; review POST statuses from the browser network.",
+      "channel": "Cockpit, browser network and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "known-failing",
+      "tier": "full",
+      "criteria": [
+        "Exactly one list-users workflow exists after the double click",
+        "No review write answers 4xx or 5xx and no error text appears",
+        "No approval stays pending"
+      ],
+      "suite": "chat-first",
+      "severity": "major",
+      "reason": "F006: “Save draft” ends in the stale-review message (reviewWorkflow.stale) and saves nothing"
+    },
+    {
+      "id": "chat-first-04-reload-mid-turn-resumes-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A reload in the middle of a turn resumes the card",
+      "given": "The list-users request was just sent and the turn is running.",
+      "action": "Reload the page while the turn is still running, then approve the card.",
+      "expected": "After the reload the same conversation shows the open card without sending again, and approving it saves once.",
+      "readback": "Pending approval over a second personal API key; workflow list over the system API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "known-failing",
+      "tier": "full",
+      "criteria": [
+        "The reload keeps the conversation URL",
+        "The open card appears after the reload without sending the message again",
+        "Approving the card after the reload saves exactly one draft"
+      ],
+      "suite": "chat-first",
+      "severity": "major",
+      "reason": "F006: the card resumes after the reload, but saving it ends in the stale-review message (reviewWorkflow.stale)"
+    },
+    {
+      "id": "chat-first-04-superseded-card-not-clickable",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A replaced card cannot be clicked",
+      "given": "A conversation where a newer question replaced an open card.",
+      "action": "Click the action of the older card.",
+      "expected": "The older card is grey with “Ersetzt durch …”; its buttons are disabled; no request reaches the engine.",
+      "readback": "The card states over the conversation API: one open, one superseded; no elicitation_already_resolved response.",
+      "channel": "Cockpit, browser network and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The superseded card is visibly grey and names the card that replaced it",
+        "Its buttons are disabled and a click sends no request",
+        "Only the open card accepts a decision"
+      ],
+      "reason": "F019: waits for server-side card state (plan phase C, P1)"
+    },
+    {
+      "id": "chat-first-05-many-items-search-filter-group-bulk",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Work through large collections",
+      "given": "40 workflows, 16 agents and 20 Inbox items seeded over the HTTP API.",
+      "action": "Search, filter with chips, group, switch list and tiles, run a bulk action in the Inbox, open an item and go back.",
+      "expected": "Counts match the seed, groups show 6 (Inbox 8) items with “+ n”, the bulk action applies to the selection, Back restores search and filter from the URL.",
+      "readback": "Item states after the bulk action read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Filter chips show counts that match the seeded data",
+        "Groups collapse and show “+ n” for the rest",
+        "The list/tiles toggle keeps the selection and filter",
+        "The bulk action “Erledigt” changes exactly the selected Inbox items",
+        "Browser Back restores search, filter and grouping from the URL"
+      ]
+    },
+    {
+      "id": "chat-first-05-filter-without-matches-offers-reset",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Recover from a filter that matches nothing",
+      "given": "Seeded collections as in the main path.",
+      "action": "Search for a term that matches nothing.",
+      "expected": "An empty state names the search and offers to reset the filters; the “Braucht dich” strip stays visible.",
+      "readback": "No data changes over the HTTP API.",
+      "channel": "Cockpit",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The empty state names the search term and offers a reset",
+        "The reset restores the full list",
+        "The “Braucht dich” strip stays visible regardless of the filter"
+      ]
+    },
+    {
+      "id": "chat-first-06-conversations-list-switch-pin-share",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Manage conversations",
+      "given": "Several conversations of different age, one shared by a teammate.",
+      "action": "Switch between conversations, pin one, hide and show one, share one with the team, open details with “Verwandt”, search.",
+      "expected": "Context is kept on switch, groups (Pinned, Waiting for you, Today …) are correct, sharing changes visibility, details list related conversations.",
+      "readback": "Visibility, pin and hidden state read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Switching keeps each conversation's scroll position and draft",
+        "Pin, hide/show and share change state on the server",
+        "The details panel shows Erstellt, Zum Fortsetzen, Bezieht sich auf, Herkunft and Verwandt",
+        "Search finds a conversation by title and content"
+      ]
+    },
+    {
+      "id": "chat-first-06-deleted-conversation-link-offers-way-back",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Open a link to a conversation that no longer exists",
+      "given": "A conversation was deleted after its link was copied.",
+      "action": "Open the copied link.",
+      "expected": "A clear message with a way back to the chat list; no blank page or raw error.",
+      "readback": "The conversation is absent over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The page names that the conversation is gone",
+        "A button leads back to the list or a new conversation"
+      ]
+    },
+    {
+      "id": "chat-first-07-chat-dock-and-form-make-same-change",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Make the same change through the chat dock and through the form",
+      "given": "A saved workflow.",
+      "action": "On the workflow page, ask the chat dock (with @workflow) for a change; then make the same change in the form.",
+      "expected": "Both paths lead to the same saved change; the chat dock opens the chat with the workflow as context.",
+      "readback": "Workflow versions read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Every page has a chat dock that carries the page context",
+        "The chat path and the form path produce equal workflow definitions",
+        "⌘K lists “… im Chat” first"
+      ]
+    },
+    {
+      "id": "chat-first-07-form-error-keeps-input-and-offers-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Recover from an invalid form entry",
+      "given": "A saved workflow.",
+      "action": "Enter an invalid value in the form and save.",
+      "expected": "The field shows the reason, the input is kept and the chat dock offers help with the same context.",
+      "readback": "The workflow version is unchanged over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The error names the field and the reason",
+        "The entered value is kept",
+        "Nothing is saved"
+      ]
+    },
+    {
+      "id": "chat-first-08-note-edit-preview-use-in-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Write a note and use it in the chat",
+      "given": "Empty knowledge library.",
+      "action": "Create a note in the Markdown editor (Bearbeiten │ Geteilt │ Vorschau), save it, mention it with @ in the chat; upload a file and send an image in the chat.",
+      "expected": "The preview matches the chat renderer, the note is saved and the chat answer cites it; the file and the image are attached.",
+      "readback": "Note, file and conversation attachments read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The editor offers Bearbeiten, Geteilt and Vorschau with a format toolbar and word count",
+        "The saved note is found with @ in the composer and cited in the answer",
+        "The uploaded file and the pasted image are attached to the conversation"
+      ]
+    },
+    {
+      "id": "chat-first-08-refused-upload-keeps-draft",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Recover from a refused upload",
+      "given": "A file larger than the allowed size.",
+      "action": "Attach the file in the composer.",
+      "expected": "The composer names the limit and keeps the typed message; nothing is uploaded.",
+      "readback": "No file and no attachment over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The message names the size limit",
+        "The typed message stays in the composer",
+        "No file is stored"
+      ]
+    },
+    {
+      "id": "chat-first-09-settings-role-models-reconnect-revoke",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Adjust AI roles, a connector and an approval rule",
+      "given": "Two AI connections with models of different capabilities, an OAuth connector with an expired token, one approval rule.",
+      "action": "Assign a model to an AI role, reconnect the connector, revoke the approval rule.",
+      "expected": "The model select only offers models whose capability matches the role (F091); the connector is connected again; the rule is gone.",
+      "readback": "Role route, connector credential state and rules read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The model select for a role lists only models with the matching capability, grouped by type",
+        "“Neu anmelden” renews the connector login",
+        "The revoked approval rule no longer applies to the next run"
+      ]
+    },
+    {
+      "id": "chat-first-09-role-without-capability-refused",
+      "surface": "http",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A role assignment without the capability is refused",
+      "given": "A model without the capability a role needs.",
+      "action": "Assign it to the role over the API.",
+      "expected": "The engine answers 422 ai_role_capability_missing and the role keeps its model.",
+      "readback": "The role route is unchanged over the HTTP API.",
+      "channel": "Independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The answer is 422 with code ai_role_capability_missing",
+        "The role keeps its previous model"
+      ],
+      "reason": "F091/F092: waits for the capability check (plan phase A)"
+    },
+    {
+      "id": "chat-first-10-audit-shows-approval-from-first-turn",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Find the approval of the first turn in the audit trail",
+      "given": "Journey chat-first-01 saved and activated a workflow.",
+      "action": "Open Audit, filter for approvals, open the entry and jump to the workflow.",
+      "expected": "The entry shows the approval effects and links to the workflow and the conversation.",
+      "readback": "The audit entry read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The timeline groups entries by day with kind icons and filter chips with counts",
+        "The approval entry shows its effects",
+        "Jumps lead to the workflow and to the conversation"
+      ]
+    },
+    {
+      "id": "chat-first-10-audit-entry-of-deleted-workflow",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Read an audit entry whose workflow was deleted",
+      "given": "The workflow from journey chat-first-01 was deleted.",
+      "action": "Open its approval entry.",
+      "expected": "The entry still shows its details and marks the workflow as deleted instead of a broken link.",
+      "readback": "The audit entry and the missing workflow read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The details remain readable",
+        "The workflow link is replaced by a “deleted” marker"
+      ]
+    },
+    {
+      "id": "chat-first-11-tray-capture-to-inbox-to-chat",
+      "surface": "desktop",
+      "persona": "Desktop user signed in to a workspace",
+      "goal": "Capture from the tray and continue in the chat",
+      "given": "Signed desktop build, signed in.",
+      "action": "Capture a selection from the tray, open it in the Inbox, then start a chat from the item.",
+      "expected": "The capture appears in the Inbox and the chat opens with it as context.",
+      "readback": "Intake item and conversation read back over the HTTP API.",
+      "channel": "Desktop (Swift suite in qa/desktop) and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The tray shows connection state, Inbox count, open, capture, pause, settings and quit",
+        "The capture appears in the Inbox within seconds",
+        "“Im Chat besprechen” opens a conversation with the item as reference"
+      ]
+    },
+    {
+      "id": "chat-first-11-tray-capture-offline-queued",
+      "surface": "desktop",
+      "persona": "Desktop user signed in to a workspace",
+      "goal": "Capture while the engine is unreachable",
+      "given": "Signed desktop build, engine stopped.",
+      "action": "Capture from the tray.",
+      "expected": "The tray says the capture waits; after the engine is back it is delivered once.",
+      "readback": "Exactly one intake item over the HTTP API after reconnecting.",
+      "channel": "Desktop and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The tray shows the waiting capture",
+        "After reconnecting the capture is delivered exactly once"
+      ]
+    },
+    {
+      "id": "chat-first-12-same-approval-card-in-slack-and-telegram",
+      "surface": "channels",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Decide the same approval card in a messaging channel",
+      "given": "Slack and Telegram adapters wired to the Chat SDK test utilities.",
+      "action": "Trigger an approval and decide it in Slack; repeat with Telegram.",
+      "expected": "Both channels render the same card (title, effect, choices); the decision is applied once.",
+      "readback": "Card state and workflow effect read back over the HTTP API; adapter test utilities record the posted messages.",
+      "channel": "Chat SDK test utilities and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The channel card shows the same title, effect and choices as the Cockpit card",
+        "A decision in the channel fulfils the card on the server exactly once",
+        "The documented fallback renders when the channel lacks interactive elements"
+      ]
+    },
+    {
+      "id": "chat-first-12-card-answered-elsewhere-shows-resolved",
+      "surface": "channels",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A card already decided in the Cockpit cannot be decided again in a channel",
+      "given": "The approval card was decided in the Cockpit.",
+      "action": "Press the button in the Slack message.",
+      "expected": "The channel message updates to the resolved state and nothing is applied twice.",
+      "readback": "Card state and workflow versions over the HTTP API.",
+      "channel": "Chat SDK test utilities and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The channel message shows who decided and when",
+        "No second effect is applied"
+      ]
+    },
+    {
+      "id": "chat-first-13-report-problem-from-failed-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Report a problem from a failed run inside the chat",
+      "given": "A workflow run failed.",
+      "action": "Choose “Report a problem” on the error card, check the prefilled card (context, redacted diagnosis, screenshot), send, wait for the support answer and reply with an attachment.",
+      "expected": "The report is sent with one click, its status appears in the Inbox, the support answer appears in the same conversation.",
+      "readback": "Feedback and intake items over the HTTP API; the support answer as a conversation message.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Every error card offers “Report a problem”",
+        "The support card is prefilled with context, a redacted diagnosis and a screenshot",
+        "One click sends it and the Inbox shows its status",
+        "The support answer appears in the conversation and a reply with an attachment is delivered"
+      ]
+    },
+    {
+      "id": "chat-first-13-offline-feedback-queues-and-sends",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Report a problem while SubKit is unreachable",
+      "given": "Signed in to the Cockpit; the browser then loses the connection to SubKit.",
+      "action": "Open “Report a bug”, describe the problem and send while offline; reopen the dialog; reconnect.",
+      "expected": "The dialog says the report waits; after reconnecting it is sent once and filed in the Inbox.",
+      "readback": "POST /v1/feedback status from the browser network; the intake item with a unique marker over the system API key.",
+      "channel": "Cockpit, browser network and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/support-fallback.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "smoke",
+      "criteria": [
+        "While offline, sending confirms “Gespeichert. Die Meldung geht raus, sobald SubKit erreichbar ist” and nothing reaches the engine",
+        "Reopening the dialog shows one report waiting",
+        "After reconnecting the report is sent exactly once (one 201) and one intake item carries the marker"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
+      "id": "chat-first-13-desktop-tray-report-problem",
+      "surface": "desktop",
+      "persona": "Desktop user signed in to a workspace",
+      "goal": "Report a problem from the tray",
+      "given": "Signed desktop build.",
+      "action": "Choose “Report a problem” in the tray, describe the problem and send.",
+      "expected": "The Cockpit feedback dialog opens with desktop diagnostics; the report is filed in the Inbox.",
+      "readback": "Feedback and intake item over the HTTP API.",
+      "channel": "Desktop and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The tray entry opens the feedback dialog",
+        "The report carries client_kind desktop and is filed once"
       ]
     }
   ]

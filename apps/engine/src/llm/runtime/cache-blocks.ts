@@ -72,36 +72,46 @@ export function promptCacheSupported(provider: string, modelId: string): boolean
   return PROMPT_CACHE_PROVIDERS.has(provider) && /claude/i.test(modelId);
 }
 
-export function toSystemMessages(
-  blocks: CacheBlocks,
-  opts: CacheHintOptions,
-): Array<{
+export const OPENAI_PROMPT_CACHE_BREAKPOINT = { mode: "explicit" } as const;
+
+export function openaiPromptCacheBreakpointSupported(provider: string, modelId: string): boolean {
+  if (provider !== "openai") return false;
+  const bare = modelId.trim().split(/[:/]/).pop() ?? modelId;
+  const version = /^gpt-(\d+)(?:\.(\d+))?/i.exec(bare);
+  if (!version) return false;
+  const major = Number(version[1]);
+  const minor = Number(version[2] ?? 0);
+  return major > 5 || (major === 5 && minor >= 6);
+}
+
+type SystemMessageCacheOptions = {
+  anthropic?: { cacheControl: { type: "ephemeral"; ttl: PromptCacheTtl } };
+  openai?: { promptCacheBreakpoint: typeof OPENAI_PROMPT_CACHE_BREAKPOINT };
+};
+
+export type CacheSystemMessage = {
   role: "system";
   content: string;
-  providerOptions?: {
-    anthropic: { cacheControl: { type: "ephemeral"; ttl: PromptCacheTtl } };
-  };
-}> {
-  const out: Array<{
-    role: "system";
-    content: string;
-    providerOptions?: {
-      anthropic: { cacheControl: { type: "ephemeral"; ttl: PromptCacheTtl } };
-    };
-  }> = [];
+  providerOptions?: SystemMessageCacheOptions;
+};
+
+export function toSystemMessages(
+  blocks: CacheBlocks,
+  opts: CacheHintOptions & { openaiBreakpoint?: boolean },
+): CacheSystemMessage[] {
+  const out: CacheSystemMessage[] = [];
   if (blocks.stable.length > 0) {
-    const head: {
-      role: "system";
-      content: string;
-      providerOptions?: {
-        anthropic: { cacheControl: { type: "ephemeral"; ttl: PromptCacheTtl } };
-      };
-    } = { role: "system", content: blocks.stable };
+    const head: CacheSystemMessage = { role: "system", content: blocks.stable };
+    const providerOptions: SystemMessageCacheOptions = {};
     if (opts.enabled) {
-      head.providerOptions = {
-        anthropic: { cacheControl: { type: "ephemeral", ttl: opts.ttl ?? PROMPT_CACHE_TTL } },
+      providerOptions.anthropic = {
+        cacheControl: { type: "ephemeral", ttl: opts.ttl ?? PROMPT_CACHE_TTL },
       };
     }
+    if (opts.openaiBreakpoint) {
+      providerOptions.openai = { promptCacheBreakpoint: OPENAI_PROMPT_CACHE_BREAKPOINT };
+    }
+    if (providerOptions.anthropic || providerOptions.openai) head.providerOptions = providerOptions;
     out.push(head);
   }
   if (blocks.volatile.length > 0) {
@@ -124,6 +134,10 @@ export function toolPaletteHash(toolNames: readonly string[]): string {
 
 export function promptCacheKeyFor(tenantId: string, conversationId: string): string {
   return `subkit-conv-${createHash("sha256").update(`${tenantId}:${conversationId}`).digest("hex").slice(0, 32)}`;
+}
+
+export function promptCacheKeyForFlow(tenantId: string, flow: LlmFlow): string {
+  return `subkit-flow-${createHash("sha256").update(`${tenantId}:${flow}`).digest("hex").slice(0, 32)}`;
 }
 
 export function withHistoryCacheBreakpoint(

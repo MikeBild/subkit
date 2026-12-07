@@ -89,6 +89,33 @@ describe("create_api_key", () => {
     expect(data.audit_log_id).toBeTruthy();
   });
 
+  test("in the chat the key goes to a secret-once card and the result never carries it", async () => {
+    const shown: Array<{ label: string; value: string }> = [];
+    const tc = {
+      ...makeToolContext(),
+      emitSecretOnce: (s: { label: string; value: string }) => shown.push(s),
+    };
+    const result = await createApiKeyTool.execute(tc, { name: "claude-desktop" });
+    expect(result.ok).toBe(true);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.label).toBe("claude-desktop");
+    expect(shown[0]?.value.startsWith("wf_live_")).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(shown[0]?.value ?? "missing");
+    expect((result.data as { secret_shown_once?: boolean }).secret_shown_once).toBe(true);
+  });
+
+  test("over MCP the key still comes back once in the result", async () => {
+    const shown: unknown[] = [];
+    const tc: ToolContext = {
+      ...makeToolContext(),
+      surface: "mcp",
+      emitSecretOnce: (s) => shown.push(s),
+    };
+    const result = await createApiKeyTool.execute(tc, { name: "mcp client" });
+    expect(shown).toEqual([]);
+    expect(String((result.data as { plaintext_key?: string }).plaintext_key)).toMatch(/^wf_live_/);
+  });
+
   test("respects requested narrow scopes + allowed_workflows", async () => {
     const tc = makeToolContext();
     const result = await createApiKeyTool.execute(tc, {

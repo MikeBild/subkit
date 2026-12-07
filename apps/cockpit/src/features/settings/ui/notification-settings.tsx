@@ -1,16 +1,15 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DataTableColumn } from "@ui/lib/table";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 import { useLiveQueryOptions } from "@/app/live-events";
 import { useSession } from "@/app/session";
-import { ListTable } from "@/components/cockpit/list-table";
 import {
   ActionMenu,
   Button,
-  type CockpitColumn,
   ConfirmDialog,
   FactList,
   Field,
@@ -30,6 +29,7 @@ import {
   StatusBadge,
   SummaryLine,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { reportFailure } from "@/lib/action-failure";
 import type { Translate, TranslationKey } from "@/lib/i18n";
@@ -230,19 +230,17 @@ export function NotificationSettings({
   );
   const now = Date.now();
 
-  const ruleColumns = useMemo<CockpitColumn<NotificationRuleItem>[]>(() => {
+  const ruleColumns = useMemo<DataTableColumn<NotificationRuleItem>[]>(() => {
     const column = tableColumns<NotificationRuleItem>({ t, dateTime });
     return [
       column.custom(
         "name",
-        (rule) => rule.name,
         t("notifications.column.name"),
         (rule) => <span className="block truncate">{ruleNameLabel(rule, t)}</span>,
         { width: "w-[24%]" },
       ),
       column.custom(
         "target",
-        (rule) => rule.target_channel_id,
         t("notifications.column.target"),
         (rule, index) => (
           <span
@@ -256,7 +254,6 @@ export function NotificationSettings({
       ),
       column.custom(
         "active",
-        (rule) => rule.active,
         t("notifications.column.state"),
         (rule) => (
           <StatusBadge
@@ -268,7 +265,6 @@ export function NotificationSettings({
       ),
       column.custom(
         "events",
-        (rule) => rule.event_pattern,
         t("notifications.column.events"),
         (rule, index) => (
           <span
@@ -282,7 +278,6 @@ export function NotificationSettings({
       ),
       column.custom(
         "severity",
-        (rule) => rule.severity,
         t("notifications.column.severity"),
         (rule) => severityWord(t, rule.severity),
         { width: "w-[12%]" },
@@ -290,12 +285,11 @@ export function NotificationSettings({
     ];
   }, [t, dateTime, channelItems]);
 
-  const channelColumns = useMemo<CockpitColumn<NotificationChannelItem>[]>(() => {
+  const channelColumns = useMemo<DataTableColumn<NotificationChannelItem>[]>(() => {
     const column = tableColumns<NotificationChannelItem>({ t, dateTime });
     return [
       column.custom(
         "platform",
-        (channel) => channel.platform,
         t("notifications.column.channel"),
         (channel) => (
           <span className="block truncate">
@@ -311,7 +305,6 @@ export function NotificationSettings({
       ),
       column.custom(
         "delivery",
-        (channel) => channel.circuit_state,
         t("notifications.column.delivery"),
         (channel, index) =>
           deliveryBadge(t, deliveryState(channel, now), `notifications-channel-${index}-delivery`),
@@ -319,7 +312,6 @@ export function NotificationSettings({
       ),
       column.custom(
         "active",
-        (channel) => channel.active,
         t("notifications.column.state"),
         (channel) => (
           <StatusBadge
@@ -331,7 +323,6 @@ export function NotificationSettings({
       ),
       column.custom(
         "limit",
-        (channel) => channel.rate_limit_per_minute,
         t("notifications.column.limit"),
         (channel) =>
           t("notifications.channelLimit", {
@@ -355,10 +346,10 @@ export function NotificationSettings({
         />
       ) : null}
       <Section label={t("notifications.rules")} testId="notifications-rules">
-        <ListTable<NotificationRuleItem>
-          id="notifications-rules-table"
+        <RecordTable
+          collectionId="notifications-rules-table"
           columns={ruleColumns}
-          rows={visibleRules}
+          data={visibleRules}
           toolbar={
             <FilterBar
               search={{
@@ -392,22 +383,28 @@ export function NotificationSettings({
                 ? { getKey: (rule) => severityWord(t, rule.severity) }
                 : undefined
           }
-          hasActiveFilters={Boolean(ruleNeedle)}
+          filtered={Boolean(ruleNeedle)}
           onReset={() => setRuleSearch("")}
           pending={rules.isPending}
-          failed={rules.isError}
-          resource={t("notifications.rules")}
-          onRetry={() => void rules.refetch()}
-          empty={t("notifications.noRules")}
+          emptyLine={t("notifications.noRules")}
           onOpen={(rule) => setRuleOpen(rule)}
           rowLabel={(rule) => ruleNameLabel(rule, t)}
+          error={
+            rules.isError
+              ? {
+                  line: t("resource.loadFailed", { resource: t("notifications.rules") }),
+                  onRetry: () => void rules.refetch(),
+                }
+              : null
+          }
+          framed
         />
       </Section>
       <Section label={t("notifications.channels")} testId="notifications-channels">
-        <ListTable<NotificationChannelItem>
-          id="notifications-channels-table"
+        <RecordTable
+          collectionId="notifications-channels-table"
           columns={channelColumns}
-          rows={visibleChannels}
+          data={visibleChannels}
           toolbar={
             <FilterBar
               search={{
@@ -441,15 +438,21 @@ export function NotificationSettings({
                 ? { getKey: (channel) => platformLabel(channel.platform, t).text }
                 : undefined
           }
-          hasActiveFilters={Boolean(channelNeedle)}
+          filtered={Boolean(channelNeedle)}
           onReset={() => setChannelSearch("")}
           pending={channels.isPending}
-          failed={channels.isError}
-          resource={t("notifications.channels")}
-          onRetry={() => void channels.refetch()}
-          empty={t("notifications.noChannels")}
+          emptyLine={t("notifications.noChannels")}
           onOpen={(channel) => setChannelOpen(channel)}
           rowLabel={(channel) => platformLabel(channel.platform, t).text}
+          error={
+            channels.isError
+              ? {
+                  line: t("resource.loadFailed", { resource: t("notifications.channels") }),
+                  onRetry: () => void channels.refetch(),
+                }
+              : null
+          }
+          framed
         />
       </Section>
       <RuleSheet

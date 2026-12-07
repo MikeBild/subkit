@@ -1,11 +1,19 @@
 import { z } from "@hono/zod-openapi";
+import {
+  INVALID_CURSOR_HINT,
+  WORKFLOW_COLLECTION_STATES,
+  WORKFLOW_STATE_DESCRIPTION,
+  type WorkflowCollectionState,
+} from "@shared/collection-states.ts";
 import { WORKFLOW_OPERATING_STATUSES } from "@shared/workflow-operating-status.ts";
 import { AuditAction } from "../../audit/types.ts";
+import { InvalidCollectionCursorError } from "../../db/index.ts";
 import { listTransactionalMailReceipts } from "../../execution/index.ts";
 import { can } from "../../rbac/evaluator.ts";
 import { workflowTriggerView } from "../../scheduler/trigger-bindings.ts";
 import type { ListWorkflowsOptions } from "../../workflows/catalog-view.ts";
 import { getWorkflowDraft } from "../../workflows/drafts.ts";
+import { loadWorkflowCollection, type WorkflowFacets } from "../../workflows/index.ts";
 import { workflowIdBySlug } from "../../workflows/lookup.ts";
 import {
   loadWorkflowCategoryBlocks,
@@ -24,6 +32,7 @@ import {
   descriptionAcceptanceValid,
   listedDescription,
 } from "../catalog-metadata.ts";
+import { CollectionCursorSchema, FacetsFlagSchema } from "../collection-facets.ts";
 import { IdParam } from "../common-schemas.ts";
 import { defineOperation, isRejection, type OperationScope, reject } from "./index.ts";
 import {
@@ -38,6 +47,9 @@ const ListWorkflowsQuery = z
   .object({
     limit: z.coerce.number().int().positive().max(200).optional(),
     offset: z.coerce.number().int().min(0).optional(),
+    cursor: CollectionCursorSchema,
+    state: z.enum(WORKFLOW_COLLECTION_STATES).optional().describe(WORKFLOW_STATE_DESCRIPTION),
+    facets: FacetsFlagSchema,
     status: z.enum(["draft", "active", "archived"]).optional(),
     operating_status: z.enum(WORKFLOW_OPERATING_STATUSES).optional(),
     name_contains: z.string().optional(),
@@ -74,6 +86,23 @@ const ListWorkflowsToolInput = z
       .describe(
         "Only workflows whose current version uses this connector (id or slug), counting both a bound connector_id and a ${connector.<slug>.base_url} url.",
       ),
+    q: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe("Matches name, slug, description or category."),
+    state: z.enum(WORKFLOW_COLLECTION_STATES).optional().describe(WORKFLOW_STATE_DESCRIPTION),
+    cursor: z
+      .string()
+      .min(1)
+      .max(2048)
+      .optional()
+      .describe("The previous result's next_cursor, passed back verbatim with the same filters."),
+    facets: z
+      .boolean()
+      .optional()
+      .describe("Also return facets: workflow counts per state and per category."),
   })
   .openapi("ListWorkflowsToolInput");
 
@@ -117,12 +146,16 @@ type WorkflowLookup = Parameters<typeof loadWorkflowDetail>[1];
 interface WorkflowListInput {
   readonly options: ListWorkflowsOptions;
   readonly catalog: boolean;
+  readonly state?: WorkflowCollectionState | undefined;
+  readonly facets?: boolean;
 }
 
 interface WorkflowListResult {
   readonly entries: WorkflowListEntry[];
   readonly total: number;
   readonly categories: WorkflowCategoryBlock[];
+  readonly next_cursor: string | null;
+  readonly facets: WorkflowFacets | null;
 }
 
 async function operatingAccess(scope: OperationScope) {
@@ -144,6 +177,7 @@ function listOptionsFromQuery(q: ListQuery): ListWorkflowsOptions {
   const opts: ListWorkflowsOptions = {};
   if (q.limit !== undefined) opts.limit = q.limit;
   if (q.offset !== undefined) opts.offset = q.offset;
+  if (q.cursor !== undefined) opts.cursor = q.cursor;
   if (q.status !== undefined) opts.status = q.status;
   if (q.operating_status !== undefined) opts.operating_status = q.operating_status;
   if (q.name_contains !== undefined) opts.name_contains = q.name_contains;
@@ -178,20 +212,39 @@ export const listWorkflowsOperation = defineOperation<WorkflowListInput, Workflo
   summary: "List workflows",
   permission: "workflow:read",
   effect: "read",
-  async handler(scope, { options, catalog }) {
-    if (!catalog) {
-      const { entries, total } = await loadWorkflowList(scope.tenant_id, options, scope.db);
-      return { entries, total, categories: [] };
+  async handler(scope, { options, catalog, state, facets }) {
+    try {
+      if (!catalog && state === undefined && !facets) {
+        const { entries, total, next_cursor } = await loadWorkflowList(
+          scope.tenant_id,
+          options,
+          scope.db,
+        );
+        return { entries, total, categories: [], next_cursor, facets: null };
+      }
+      const operating_access = await operatingAccess(scope);
+      if (state !== undefined || facets) {
+        const [collection, categories] = await Promise.all([
+          loadWorkflowCollection(
+            scope.tenant_id,
+            { options, state, facets: facets === true, access: operating_access },
+            scope.db,
+          ),
+          catalog ? loadWorkflowCategoryBlocks(scope.tenant_id, scope.db) : [],
+        ]);
+        return { ...collection, categories };
+      }
+      const operating = { include_operating_status: true, operating_access };
+      const [{ entries, total, next_cursor }, categories] = await Promise.all([
+        loadWorkflowList(scope.tenant_id, { ...options, ...operating }, scope.db),
+        loadWorkflowCategoryBlocks(scope.tenant_id, scope.db),
+      ]);
+      return { entries, total, categories, next_cursor, facets: null };
+    } catch (error) {
+      if (error instanceof InvalidCollectionCursorError)
+        return reject.status(400, "invalid_cursor", error.message, undefined, INVALID_CURSOR_HINT);
+      throw error;
     }
-    const operating = {
-      include_operating_status: true,
-      operating_access: await operatingAccess(scope),
-    };
-    const [{ entries, total }, categories] = await Promise.all([
-      loadWorkflowList(scope.tenant_id, { ...options, ...operating }, scope.db),
-      loadWorkflowCategoryBlocks(scope.tenant_id, scope.db),
-    ]);
-    return { entries, total, categories };
   },
   http: {
     method: "get",
@@ -199,11 +252,21 @@ export const listWorkflowsOperation = defineOperation<WorkflowListInput, Workflo
     tags: ["workflows"],
     query: ListWorkflowsQuery,
     response: WorkflowListResponse,
-    toInput: ({ query }) => ({ options: listOptionsFromQuery(query as ListQuery), catalog: true }),
-    toBody: ({ entries, total, categories }) => ({
+    toInput: ({ query }) => {
+      const q = query as ListQuery;
+      return {
+        options: listOptionsFromQuery(q),
+        catalog: true,
+        state: q.state,
+        facets: q.facets === "true",
+      };
+    },
+    toBody: ({ entries, total, categories, next_cursor, facets }) => ({
       items: entries.map(toWorkflowListItem),
       total,
       categories,
+      next_cursor,
+      ...(facets ? { facets } : {}),
     }),
   },
   tool: {
@@ -222,8 +285,12 @@ export const listWorkflowsOperation = defineOperation<WorkflowListInput, Workflo
           ...(args.offset !== undefined ? { offset: args.offset } : {}),
           ...(args.category !== undefined ? { category: args.category } : {}),
           ...(args.connector !== undefined ? { connector: args.connector } : {}),
+          ...(args.q !== undefined ? { q: args.q } : {}),
+          ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
         },
         catalog: false,
+        state: args.state,
+        facets: args.facets === true,
       };
     },
     toResult: (outcome, { options }) => {
@@ -236,7 +303,11 @@ export const listWorkflowsOperation = defineOperation<WorkflowListInput, Workflo
           total: outcome.total,
           returned: outcome.entries.length,
           offset,
-          has_more: offset + outcome.entries.length < outcome.total,
+          has_more: options.cursor
+            ? outcome.next_cursor !== null
+            : offset + outcome.entries.length < outcome.total,
+          ...(outcome.next_cursor ? { next_cursor: outcome.next_cursor } : {}),
+          ...(outcome.facets ? { facets: outcome.facets } : {}),
         },
       };
     },

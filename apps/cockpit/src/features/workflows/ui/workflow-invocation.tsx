@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import {
   Bot,
@@ -551,6 +552,32 @@ function ChannelSheet({
   );
 }
 
+const INVOCATION_BODY = "flex min-w-0 flex-col gap-6";
+const MODE_GRID = "grid gap-2 sm:grid-cols-2 lg:grid-cols-3";
+const MODE_CARD = "flex w-full items-start gap-3 rounded-lg border p-4";
+const LOADING_MODES = 3;
+
+function InvocationModesSkeleton() {
+  return (
+    <div aria-hidden className={INVOCATION_BODY} data-slot="workflow-invocation-skeleton">
+      <ul className={MODE_GRID}>
+        {Array.from({ length: LOADING_MODES }, (_, index) => (
+          <li key={index} className="flex">
+            <div className={MODE_CARD}>
+              <Skeleton className="size-8 rounded-md" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-4 w-2/3" />
+              </span>
+              <Skeleton className="h-5 w-12 rounded-full" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function WorkflowInvocation({
   workflowId,
   workflowName,
@@ -568,7 +595,15 @@ export function WorkflowInvocation({
   const query = useWorkflowInvocation(workflowId);
   const [open, setOpen] = useState<InvocationMode | null>(null);
   const invocation = query.data;
-  if (query.isPending) return <DataState state="loading" />;
+  if (query.isPending)
+    return (
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="workflow-invocation-loading"
+        skeleton={<InvocationModesSkeleton />}
+      />
+    );
   if (query.error || !invocation)
     return (
       <DataState
@@ -607,11 +642,8 @@ export function WorkflowInvocation({
     }
   };
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-testid="workflow-invocation">
-      <ul
-        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
-        data-testid="workflow-invocation-modes"
-      >
+    <div className={INVOCATION_BODY} data-testid="workflow-invocation">
+      <ul className={MODE_GRID} data-testid="workflow-invocation-modes">
         {modes.map((mode) => {
           const Icon = CHANNEL_ICONS[mode];
           const card = channel(mode);
@@ -621,7 +653,8 @@ export function WorkflowInvocation({
                 type="button"
                 onClick={() => setOpen(mode)}
                 className={cn(
-                  "flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  MODE_CARD,
+                  "text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   !card.on && "opacity-70",
                 )}
                 data-testid={`workflow-invocation-tab-${mode}`}

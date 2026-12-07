@@ -63,7 +63,7 @@ const en = {
   expiry: "Decide by",
   claim: "After allowing",
   claimHelp:
-    "The system has {minutes} minutes to use this one-time permission. This does not prove that execution starts or succeeds within that time.",
+    "The system has at least {minutes} minutes, or until the request expires if that is later, to use this one-time permission. This does not prove that execution starts or succeeds within that time.",
   why: "Why a decision is needed",
   whyHelp:
     "This call requested a separate human decision. It cannot allow itself or extend an existing approval.",
@@ -112,6 +112,9 @@ const en = {
   deadTitle: "Link expired or unavailable",
   deadMessage:
     "This link cannot be used to decide. Request a fresh review link. This page cannot establish whether an earlier decision or execution occurred.",
+  unknownLinkTitle: "Link invalid",
+  unknownLinkMessage:
+    "This approval link is not valid. Check that you opened the complete link without extra characters at the end. Older links are removed after a while; in that case, request a new link. No decision was recorded.",
   invalidTitle: "Invalid submission",
   invalidMessage: "A valid link and decision are required. This submission recorded no decision.",
   signTitle: "Sign in to decide",
@@ -175,18 +178,18 @@ const de: typeof en = {
   reasonWorkspaceRule:
     "Eine Regel unter „Freigaben für Anfragen und Geräteaktionen“ verlangt für diese Anfrage eine Rückfrage.",
   reasonInput:
-    "Die Eingaben verlangen eine Entscheidung, etwa ein Schreibzugriff, die vollständige Antwort eines Connectors oder die Weitergabe von Lauf-Daten.",
+    "Die Eingaben verlangen eine Entscheidung, etwa ein Schreibzugriff, die vollständige Antwort eines Connectors oder die Weitergabe von Run-Daten.",
   reasonCredential: "Die Eingaben enthalten Zugangsdaten. Das fragt immer.",
   reasonOverride: "In dieser Unterhaltung ist festgelegt, dass dieses Tool vorher fragt.",
   reasonHeldWrites:
-    "Der vorbereitete Lauf hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
+    "Der vorbereitete Run hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
   openWorkspaceApprovals: "Freigaben für Anfragen öffnen",
   openAskFirst: "„Immer vorher fragen“ öffnen",
   reasonChangeOptOut:
     "Diese Aktion ändert SubKit selbst und lässt sich rückgängig machen. Admins können solche Änderungen über KI-Clients unter „Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben“ ohne Rückfrage zulassen.",
   openChangeOptOut: "Einstellung für KI-Clients öffnen",
   contextNote:
-    "Dieser Werkzeug-Aufruf wartet auf eine menschliche Entscheidung. Vorbereitende Schritte können bereits gelaufen sein; die Erlaubnis bestätigt weder den Lauf noch seinen Erfolg.",
+    "Dieser Werkzeug-Aufruf wartet auf eine menschliche Entscheidung. Vorbereitende Schritte können bereits gelaufen sein; die Erlaubnis bestätigt weder den Run noch seinen Erfolg.",
   summary: "Bindung",
   tool: "Tool",
   workflow: "Workflow",
@@ -199,7 +202,7 @@ const de: typeof en = {
   expiry: "Entscheiden bis",
   claim: "Nach dem Erlauben",
   claimHelp:
-    "Das System hat {minutes} Minuten, um diese einmalige Erlaubnis zu nutzen. Das bestätigt weder den Start noch den Erfolg innerhalb dieses Zeitfensters.",
+    "Das System hat mindestens {minutes} Minuten oder bis die Anfrage abläuft, je nachdem, was später ist, um diese einmalige Erlaubnis zu nutzen. Das bestätigt weder den Start noch den Erfolg innerhalb dieses Zeitfensters.",
   why: "Warum eine Entscheidung nötig ist",
   whyHelp:
     "Dieser Aufruf hat eine eigene menschliche Entscheidung angefordert. Er kann sich weder selbst erlauben noch eine bestehende Freigabe erweitern.",
@@ -225,7 +228,7 @@ const de: typeof en = {
   attempts: "Erlaubte Sendeversuche",
   attemptsValue: "Höchstens {count} für diese vorbereitete Anfrage",
   attemptsHelp:
-    "Ein Lauf kann mehrere Anfragen enthalten. Das jeweilige Limit schließt Wiederholungen ein; ein reservierter Versuch kann das Fremdsystem bereits erreicht haben. Genau eine externe Wirkung oder automatisches Rückgängigmachen wird nicht zugesagt.",
+    "Ein Run kann mehrere Anfragen enthalten. Das jeweilige Limit schließt Wiederholungen ein; ein reservierter Versuch kann das Fremdsystem bereits erreicht haben. Genau eine externe Wirkung oder automatisches Rückgängigmachen wird nicht zugesagt.",
   requestContent: "Vorbereiteter Anfrageinhalt",
   contentHelp:
     "Sensible Felder und Header-Werte sind verborgen. Inhalte werden nur als Text angezeigt, nie ausgeführt.",
@@ -243,12 +246,15 @@ const de: typeof en = {
   approve: "Einmal erlauben",
   decline: "Ablehnen",
   language: "Sprache",
-  outcome: "Entscheidung und Lauf sind getrennt",
+  outcome: "Entscheidung und Run sind getrennt",
   outcomeHelp:
-    "Das tatsächliche Ergebnis steht im Verlauf der Läufe. Eine Erlaubnis, ein Warteschlangeneintrag oder eine genutzte Erlaubnis ist keine erfolgreiche externe Aktion.",
+    "Das tatsächliche Ergebnis steht im Run-Verlauf. Eine Erlaubnis, ein Warteschlangeneintrag oder eine genutzte Erlaubnis ist keine erfolgreiche externe Aktion.",
   deadTitle: "Link abgelaufen oder nicht verfügbar",
   deadMessage:
-    "Mit diesem Link ist keine Entscheidung möglich. Fordere einen neuen Link an. Diese Seite kann nicht feststellen, ob früher eine Entscheidung oder ein Lauf stattgefunden hat.",
+    "Mit diesem Link ist keine Entscheidung möglich. Fordere einen neuen Link an. Diese Seite kann nicht feststellen, ob früher eine Entscheidung oder ein Run stattgefunden hat.",
+  unknownLinkTitle: "Link ungültig",
+  unknownLinkMessage:
+    "Dieser Freigabe-Link ist ungültig. Prüfe, ob du den vollständigen Link ohne zusätzliche Zeichen am Ende geöffnet hast. Ältere Links werden nach einiger Zeit entfernt; fordere in diesem Fall einen neuen Link an. Es wurde keine Entscheidung gespeichert.",
   invalidTitle: "Ungültige Übermittlung",
   invalidMessage:
     "Ein gültiger Link und eine Entscheidung sind erforderlich. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
@@ -264,13 +270,13 @@ const de: typeof en = {
   approvedMessage:
     "Die einmalige Erlaubnis wurde gespeichert. Der Assistent kann sie innerhalb des erlaubten Zeitfensters nutzen; bitte ihn bei Bedarf fortzufahren. Das Ausführungsergebnis steht hier nicht fest.",
   queuedMessage:
-    "Die einmalige Erlaubnis wurde gespeichert und die Fortsetzung eingereiht. Der Warteschlangeneintrag bestätigt weder Start noch Erfolg. Prüfe das Ergebnis im Verlauf der Läufe.",
+    "Die einmalige Erlaubnis wurde gespeichert und die Fortsetzung eingereiht. Der Warteschlangeneintrag bestätigt weder Start noch Erfolg. Prüfe das Ergebnis im Run-Verlauf.",
   consumedTitle: "Erlaubnis genutzt — Ergebnis unbekannt",
   consumedMessage:
-    "Die einmalige Erlaubnis wurde genutzt und kann nicht erneut verwendet werden. Das belegt weder den Lauf noch seinen Erfolg. Prüfe den Verlauf der Läufe.",
+    "Die einmalige Erlaubnis wurde genutzt und kann nicht erneut verwendet werden. Das belegt weder den Run noch seinen Erfolg. Prüfe den Run-Verlauf.",
   declinedTitle: "Abgelehnt",
   declinedMessage:
-    "Diese Anfrage wurde abgelehnt und kann die Aktion nicht erlauben. Diese Entscheidung bewertet weder frühere Vorbereitungen noch andere Läufe.",
+    "Diese Anfrage wurde abgelehnt und kann die Aktion nicht erlauben. Diese Entscheidung bewertet weder frühere Vorbereitungen noch andere Runs.",
 };
 
 export function approvalCopy(locale: AuthLocale): typeof en {

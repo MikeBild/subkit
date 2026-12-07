@@ -156,6 +156,198 @@ const BACKGROUND_TOOLS: Record<string, BackgroundWords> = {
     active: "tool.background.getTaskRun.active",
     past: "tool.background.getTaskRun.past",
   },
+  ai_connection_status: {
+    active: "tool.background.aiConnectionStatus.active",
+    past: "tool.background.aiConnectionStatus.past",
+  },
+  analyze_scrape_target: {
+    active: "tool.background.analyzeScrapeTarget.active",
+    past: "tool.background.analyzeScrapeTarget.past",
+  },
+  diagnose_workflow: {
+    active: "tool.background.diagnoseWorkflow.active",
+    past: "tool.background.diagnoseWorkflow.past",
+  },
+  find_my_notes: {
+    active: "tool.background.findMyNotes.active",
+    past: "tool.background.findMyNotes.past",
+  },
+  find_role: {
+    active: "tool.background.findRole.active",
+    past: "tool.background.findRole.past",
+  },
+  find_user: {
+    active: "tool.background.findUser.active",
+    past: "tool.background.findUser.past",
+  },
+  get_ai_budget: {
+    active: "tool.background.getAiBudget.active",
+    past: "tool.background.getAiBudget.past",
+  },
+  get_api_key: {
+    active: "tool.background.getApiKey.active",
+    past: "tool.background.getApiKey.past",
+  },
+  get_audit_entry: {
+    active: "tool.background.getAuditEntry.active",
+    past: "tool.background.getAuditEntry.past",
+  },
+  get_discovery_artifact: {
+    active: "tool.background.getDiscoveryArtifact.active",
+    past: "tool.background.getDiscoveryArtifact.past",
+  },
+  get_inbound_hook: {
+    active: "tool.background.getInboundHook.active",
+    past: "tool.background.getInboundHook.past",
+  },
+  get_intake_item: {
+    active: "tool.background.getIntakeItem.active",
+    past: "tool.background.getIntakeItem.past",
+  },
+  get_llm_usage: {
+    active: "tool.background.getLlmUsage.active",
+    past: "tool.background.getLlmUsage.past",
+  },
+  get_patch_candidate: {
+    active: "tool.background.getPatchCandidate.active",
+    past: "tool.background.getPatchCandidate.past",
+  },
+  get_role: {
+    active: "tool.background.getRole.active",
+    past: "tool.background.getRole.past",
+  },
+  get_skill_candidate: {
+    active: "tool.background.getSkillCandidate.active",
+    past: "tool.background.getSkillCandidate.past",
+  },
+  get_subscription: {
+    active: "tool.background.getSubscription.active",
+    past: "tool.background.getSubscription.past",
+  },
+  get_user: {
+    active: "tool.background.getUser.active",
+    past: "tool.background.getUser.past",
+  },
+  get_vendor_recipe: {
+    active: "tool.background.getVendorRecipe.active",
+    past: "tool.background.getVendorRecipe.past",
+  },
+  inspect_recipe: {
+    active: "tool.background.inspectRecipe.active",
+    past: "tool.background.inspectRecipe.past",
+  },
+  inspect_role: {
+    active: "tool.background.inspectRole.active",
+    past: "tool.background.inspectRole.past",
+  },
+  inspect_workflow: {
+    active: "tool.background.inspectWorkflow.active",
+    past: "tool.background.inspectWorkflow.past",
+  },
+  list_all_skills: {
+    active: "tool.background.listAllSkills.active",
+    past: "tool.background.listAllSkills.past",
+  },
+  list_api_keys: {
+    active: "tool.background.listApiKeys.active",
+    past: "tool.background.listApiKeys.past",
+  },
+  list_audit: {
+    active: "tool.background.listAudit.active",
+    past: "tool.background.listAudit.past",
+  },
+  list_capability_gaps: {
+    active: "tool.background.listCapabilityGaps.active",
+    past: "tool.background.listCapabilityGaps.past",
+  },
+  list_discovery_artifacts: {
+    active: "tool.background.listDiscoveryArtifacts.active",
+    past: "tool.background.listDiscoveryArtifacts.past",
+  },
+  list_draft_snapshots: {
+    active: "tool.background.listDraftSnapshots.active",
+    past: "tool.background.listDraftSnapshots.past",
+  },
+  list_inbound_hooks: {
+    active: "tool.background.listInboundHooks.active",
+    past: "tool.background.listInboundHooks.past",
+  },
+  list_intake_categories: {
+    active: "tool.background.listIntakeCategories.active",
+    past: "tool.background.listIntakeCategories.past",
+  },
+  list_intake_items: {
+    active: "tool.background.listIntakeItems.active",
+    past: "tool.background.listIntakeItems.past",
+  },
+  list_patch_candidates: {
+    active: "tool.background.listPatchCandidates.active",
+    past: "tool.background.listPatchCandidates.past",
+  },
+  list_portal_tokens: {
+    active: "tool.background.listPortalTokens.active",
+    past: "tool.background.listPortalTokens.past",
+  },
+  list_roles: {
+    active: "tool.background.listRoles.active",
+    past: "tool.background.listRoles.past",
+  },
+  list_skill_candidates: {
+    active: "tool.background.listSkillCandidates.active",
+    past: "tool.background.listSkillCandidates.past",
+  },
+  list_skill_suggestions: {
+    active: "tool.background.listSkillSuggestions.active",
+    past: "tool.background.listSkillSuggestions.past",
+  },
+  list_subscriptions: {
+    active: "tool.background.listSubscriptions.active",
+    past: "tool.background.listSubscriptions.past",
+  },
+  list_system_accounts: {
+    active: "tool.background.listSystemAccounts.active",
+    past: "tool.background.listSystemAccounts.past",
+  },
+  list_users: {
+    active: "tool.background.listUsers.active",
+    past: "tool.background.listUsers.past",
+  },
+  match_connector_template_by_url: {
+    active: "tool.background.matchConnectorTemplateByUrl.active",
+    past: "tool.background.matchConnectorTemplateByUrl.past",
+  },
+  preview_patch_candidate: {
+    active: "tool.background.previewPatchCandidate.active",
+    past: "tool.background.previewPatchCandidate.past",
+  },
+  preview_skill: {
+    active: "tool.background.previewSkill.active",
+    past: "tool.background.previewSkill.past",
+  },
+  read_my_note: {
+    active: "tool.background.readMyNote.active",
+    past: "tool.background.readMyNote.past",
+  },
+  read_skill_resource: {
+    active: "tool.background.readSkillResource.active",
+    past: "tool.background.readSkillResource.past",
+  },
+  suggest_jsonata_paths: {
+    active: "tool.background.suggestJsonataPaths.active",
+    past: "tool.background.suggestJsonataPaths.past",
+  },
+  switch_authoring_focus: {
+    active: "tool.background.switchAuthoringFocus.active",
+    past: "tool.background.switchAuthoringFocus.past",
+  },
+  test_rbac_expression: {
+    active: "tool.background.testRbacExpression.active",
+    past: "tool.background.testRbacExpression.past",
+  },
+  whoami: {
+    active: "tool.background.whoami.active",
+    past: "tool.background.whoami.past",
+  },
 };
 
 const ACTION_TOOLS: Record<string, TranslationKey> = {
@@ -213,6 +405,7 @@ const ACTION_TOOLS: Record<string, TranslationKey> = {
   revoke_portal_token: "tool.name.revokePortalToken",
   diagnose_latest_execution: "tool.name.diagnoseLatestExecution",
   cannot_help: "tool.name.cannotHelp",
+  report_problem: "tool.name.reportProblem",
   ask_user_text: "tool.name.askUser",
   ask_user_choice: "tool.name.askUser",
   ask_user_multi: "tool.name.askUser",
@@ -222,6 +415,30 @@ const ACTION_TOOLS: Record<string, TranslationKey> = {
   abort_task_run: "tool.name.abortTaskRun",
   save_task: "tool.name.saveTask",
   schedule_task_check: "tool.name.scheduleTaskCheck",
+  create_intake_proposal: "tool.name.createIntakeProposal",
+  create_skill_draft: "tool.name.createSkillDraft",
+  delete_subscription: "tool.name.deleteSubscription",
+  discard_intake_items: "tool.name.discardIntakeItems",
+  edit_role: "tool.name.editRole",
+  import_connector_from_spec: "tool.name.importConnectorFromSpec",
+  move_intake_item: "tool.name.moveIntakeItem",
+  promote_connector: "tool.name.promoteConnector",
+  propose_approval_rule: "tool.name.proposeApprovalRule",
+  propose_schema_migration: "tool.name.proposeSchemaMigration",
+  propose_workflow_repair: "tool.name.proposeWorkflowRepair",
+  publish_skill: "tool.name.publishSkill",
+  remember_for_me: "tool.name.rememberForMe",
+  rerun_execution: "tool.name.rerunExecution",
+  resolve_capability_gap: "tool.name.resolveCapabilityGap",
+  restore_draft_snapshot: "tool.name.restoreDraftSnapshot",
+  restore_intake_item: "tool.name.restoreIntakeItem",
+  review_workflow_automation: "tool.name.reviewWorkflowAutomation",
+  revise_intake_proposal: "tool.name.reviseIntakeProposal",
+  revise_skill: "tool.name.reviseSkill",
+  set_default_intake_category: "tool.name.setDefaultIntakeCategory",
+  test_connector: "tool.name.testConnector",
+  update_skill: "tool.name.updateSkill",
+  update_subscription: "tool.name.updateSubscription",
 };
 
 export function workflowSlugFromTool(toolName: string): string | null {

@@ -1,3 +1,4 @@
+import type { DigestLocale } from "@shared/i18n/digest-words.ts";
 import { and, desc, eq, gte, inArray, isNull, max } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import type { Db } from "../db/client.ts";
@@ -200,12 +201,15 @@ const MCP_SUMMARY_TOP_N = 10;
 export async function buildOperatorHealthSummary(
   db: Db,
   principal: ResolvedPrincipal,
+  moreLine: (more: number) => string = (more) =>
+    `- (+${more} more — call get_attention for the full list)`,
+  locale: DigestLocale = "en",
 ): Promise<{ attention: AttentionV1; text: string }> {
   const attention = await buildAttention(db, principal);
-  const parts: string[] = [attentionHeadline(attention)];
+  const parts: string[] = [attentionHeadline(attention, locale)];
   const shown = attention.items.slice(0, MCP_SUMMARY_TOP_N);
-  for (const item of shown) parts.push(attentionLine(item));
+  for (const item of shown) parts.push(attentionLine(item, locale));
   const more = attention.items.length - shown.length;
-  if (more > 0) parts.push(`- (+${more} more — call get_attention for the full list)`);
+  if (more > 0) parts.push(moreLine(more));
   return { attention, text: parts.join("\n") };
 }

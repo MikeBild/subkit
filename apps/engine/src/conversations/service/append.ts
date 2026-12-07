@@ -53,17 +53,22 @@ export async function appendUserMessage(
   await assertConversationWriter(exec, p);
   {
     const { listElicitationsForConversation } = await import("../elicitations.ts");
-    const pending = (await listElicitationsForConversation(p.tenant_id, p.conversation_id, exec))
-      .filter((elicitation) => elicitation.status === "pending")
-      .at(0);
-    if (pending && typedReply(pending, p.message).kind !== "message") {
-      throw new PendingElicitationBlockedError({
-        id: pending.id,
-        tool_name: pending.tool_name,
-        summary: pending.summary,
-        tool_call_id: pending.tool_call_id,
-        input: pending.input,
-      });
+    const open = (
+      await listElicitationsForConversation(p.tenant_id, p.conversation_id, exec)
+    ).filter((elicitation) => elicitation.status === "pending");
+    const pending = open.length === 1 ? open[0] : undefined;
+    const reply = pending ? typedReply(pending, p.message) : null;
+    if (pending && reply && reply.kind !== "message") {
+      throw new PendingElicitationBlockedError(
+        {
+          id: pending.id,
+          tool_name: pending.tool_name,
+          summary: pending.summary,
+          tool_call_id: pending.tool_call_id,
+          input: pending.input,
+        },
+        reply.kind === "answer" ? reply.output : null,
+      );
     }
   }
   log.conversation.appended({

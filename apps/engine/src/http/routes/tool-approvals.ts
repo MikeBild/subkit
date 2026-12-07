@@ -15,7 +15,8 @@ import {
   declineApproval,
   findActiveApproverEmail,
   grantApproval,
-  resolveApprovalPortalToken,
+  lookupApprovalPortalToken,
+  normalizeApprovalGrant,
 } from "../../tools/index.ts";
 import type { AppEnv } from "../openapi.ts";
 import { redirectToSignIn } from "./browser-sign-in.ts";
@@ -115,23 +116,35 @@ function taskRunRefusalCopy(refusal: TaskRunApprovalRefusal, locale: string): st
     : "Only the person who asked for this or an admin can decide this.";
 }
 
+function deadLinkPage(
+  look: ReturnType<typeof resolvePageLook>,
+  reason: "expired" | "unknown",
+): ReturnType<typeof approvalStatusPage> {
+  const copy = approvalCopy(look.locale);
+  return reason === "expired"
+    ? approvalStatusPage(look, copy.deadTitle, copy.deadMessage)
+    : approvalStatusPage(look, copy.unknownLinkTitle, copy.unknownLinkMessage);
+}
+
 export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
   app.openapi(approvalPortalPageRoute, async (c) => {
     const db = c.get("db");
-    const { grant } = c.req.valid("query");
+    const grant = normalizeApprovalGrant(c.req.valid("query").grant);
     const look = resolvePageLook(c.req.raw.headers);
     const copy = approvalCopy(look.locale);
 
-    const view = await resolveApprovalPortalToken(db, grant);
-    if (!view) {
+    const lookup = await lookupApprovalPortalToken(db, grant);
+    if (lookup.status !== "found") {
       logger.warn({
         module: "tool_approvals",
         action: "approval.portal.invalid_grant",
         msg: "approval grant not found or expired — a browser opened a dead link",
+        reason: lookup.status,
       });
-      const { html, status } = approvalStatusPage(look, copy.deadTitle, copy.deadMessage);
+      const { html, status } = deadLinkPage(look, lookup.status);
       return c.body(html, status, HTML_HEADERS);
     }
+    const view = lookup.view;
 
     if (view.state !== "pending") {
       const { html, status } = alreadyDecidedPage(view, look);
@@ -170,7 +183,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
   app.post(APPROVAL_PORTAL_PATH, async (c) => {
     const db = c.get("db");
     const form = await parseFormBody(c.req.raw);
-    const grant = form.get("grant") ?? "";
+    const grant = normalizeApprovalGrant(form.get("grant") ?? "");
     const decision = form.get("decision") ?? "";
     const language = z.enum(["de", "en"]).safeParse(form.get("language"));
     const requested = resolvePageLook(c.req.raw.headers);
@@ -185,17 +198,19 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       return c.body(html, status, HTML_HEADERS);
     }
 
-    const view = await resolveApprovalPortalToken(db, grant);
-    if (!view) {
+    const lookup = await lookupApprovalPortalToken(db, grant);
+    if (lookup.status !== "found") {
       logger.warn({
         module: "tool_approvals",
         action: "approval.portal.invalid_grant_on_submit",
         msg: "approval grant not found or expired at decision time",
+        reason: lookup.status,
         decision,
       });
-      const { html, status } = approvalStatusPage(look, copy.deadTitle, copy.deadMessage);
+      const { html, status } = deadLinkPage(look, lookup.status);
       return c.body(html, status, HTML_HEADERS);
     }
+    const view = lookup.view;
 
     const approver = await resolveApprovalApprover(c, db, view.tenant_id);
     if (!approver) {

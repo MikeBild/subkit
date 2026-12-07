@@ -1,7 +1,7 @@
 ---
 slug: mcp-server-setup
 scope: global
-title: MCP Server Setup
+title: MCP server setup
 description: Protocol-level facts for connecting any MCP client (Codex, Claude Desktop, Cursor, Continue, Zed, Goose, …) to subkit as an MCP server, and how to tell that direction apart from registering a remote MCP server (which is a connector with driver `mcp`). Vendor-specific config shapes live in the VendorRecipeManifest and must be fetched via `get_vendor_recipe`, not reproduced in prose.
 activates_when: [{"kind":"baseline"},{"kind":"intent_keyword","word":"mcp"},{"kind":"intent_keyword","word":"mcp server"},{"kind":"intent_keyword","word":"mcp client"},{"kind":"intent_keyword","word":"model context protocol"},{"kind":"intent_keyword","word":"codex"},{"kind":"intent_keyword","word":"claude code"},{"kind":"intent_keyword","word":"claude desktop"},{"kind":"intent_keyword","word":"cursor"},{"kind":"intent_keyword","word":"continue"},{"kind":"intent_keyword","word":"zed"},{"kind":"intent_keyword","word":"goose"},{"kind":"intent_keyword","word":"subkit mcp"}]
 side_effects: read

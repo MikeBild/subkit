@@ -56,12 +56,7 @@ export function WorkspaceAiArea({
         data-testid="settings-area-workspace-ai"
       >
         <div>
-          <SectionHeading
-            id="workspace-ai-title"
-            className="text-lg leading-6 font-semibold tracking-tight"
-          >
-            {t("instanceSetup.step.ai")}
-          </SectionHeading>
+          <SectionHeading id="workspace-ai-title">{t("instanceSetup.step.ai")}</SectionHeading>
           <p
             className="mt-1 text-sm text-muted-foreground"
             data-testid="settings-workspace-ai-current"

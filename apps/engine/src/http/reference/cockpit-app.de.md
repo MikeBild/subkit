@@ -20,7 +20,7 @@ Dieses Kapitel ist für alle, die täglich im Cockpit arbeiten und es nicht jede
 ### Cockpit eines Arbeitsbereichs installieren
 
 1. Öffne das Cockpit im Browser und melde dich an.
-2. Öffne in der Seitenleiste das Menü des Arbeitsbereichs und wähle **Arbeitsbereich installieren**.
+2. Öffne oben in der Leiste den Wechsler für den Arbeitsbereich und wähle **Arbeitsbereich installieren**.
 
    ![Geöffnetes Menü der Arbeitsbereiche mit abgehaktem aktuellem Arbeitsbereich und hervorgehobenem Eintrag „Arbeitsbereich installieren“](images/cockpit-app-install.de.webp)
 
@@ -110,7 +110,7 @@ Jede App hat ihre eigene Anmeldung. Deine Anmeldung im normalen Cockpit bleibt d
 4. Prüfe die Vorschau und wähle **Änderungen speichern**.
 
 Ohne beide Rechte kannst du das Branding nur ansehen.
-App-Name und Wortmarke kommen aus dem Namen des Arbeitsbereichs. Um sie zu ändern, benenne den Arbeitsbereich unter **Einstellungen** → **Arbeitsbereich** → **Wie heißt dein Arbeitsbereich?** um.
+App-Name und Wortmarke kommen aus dem Namen des Arbeitsbereichs. Um sie zu ändern, benenne den Arbeitsbereich unter **Einstellungen** → **Arbeitsbereich** → **Name** um.
 **Branding zurücksetzen** stellt das SubKit-Erscheinungsbild für alle Mitglieder wieder her.
 
 ### Installierte App entfernen

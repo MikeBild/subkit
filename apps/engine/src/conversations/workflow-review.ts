@@ -60,8 +60,18 @@ const REVIEW_ERROR_STATUS: Record<string, number> = {
   workflow_review_forbidden: 403,
   workflow_review_not_found: 404,
   workflow_review_stale: 409,
-  pair_approval_required: 409,
-  authority_manifest_changed: 409,
+  pair_approval_required: 422,
+  conversation_not_found: 404,
+  review_elicitation_unavailable: 410,
+  workflow_draft_unavailable: 422,
+  workflow_review_authority_unavailable: 422,
+  workflow_review_actions_invalid: 422,
+  destructive_skill_confirmation_required: 422,
+  invalid_definition: 422,
+  slug_conflict: 422,
+  workflow_review_save_failed: 422,
+  mcp_tool_changed: 422,
+  mcp_tool_unavailable: 422,
   workflow_review_expired: 410,
   pair_schedule_unsupported: 422,
   authority_window_invalid: 422,
@@ -84,7 +94,7 @@ export class WorkflowReviewError extends Error {
   ) {
     super(message);
     this.name = "WorkflowReviewError";
-    this.status = REVIEW_ERROR_STATUS[code] ?? 409;
+    this.status = REVIEW_ERROR_STATUS[code] ?? 422;
   }
 }
 
@@ -95,7 +105,10 @@ function fail(code: string, message: string): never {
 function asReviewError(error: unknown): never {
   const code = (error as { code?: unknown } | null)?.code;
   if (!(error instanceof WorkflowReviewError) && typeof code === "string")
-    fail(code, (error as Error).message);
+    fail(
+      code === "authority_manifest_changed" ? "workflow_review_stale" : code,
+      (error as Error).message,
+    );
   throw error;
 }
 
@@ -107,6 +120,22 @@ function toolPinRefusal(error: unknown): never {
   )
     fail(code, (error as Error).message);
   throw error;
+}
+
+const CONCURRENT_SAVE_CODES = new Set(["version_conflict", "draft_conflict"]);
+
+function saveRefusal(saved: { error_code?: string; message?: string; data?: unknown }): never {
+  const data = saved.data;
+  const nested =
+    data && typeof data === "object" && !Array.isArray(data) && "message" in data
+      ? data.message
+      : undefined;
+  const message =
+    saved.message ??
+    (typeof nested === "string" && nested.trim() ? nested : "workflow draft could not be saved");
+  const code = saved.error_code ?? "workflow_review_save_failed";
+  if (CONCURRENT_SAVE_CODES.has(code)) fail("workflow_review_stale", message);
+  fail(code, message);
 }
 
 function isPendingWorkflowSave(input: unknown): boolean {
@@ -302,11 +331,10 @@ export async function prepareWorkflowReview(
           : null),
     );
     const { valid_from, valid_until, max_runs } = suggestedBounds;
-    const personal = input.grant
-      ? null
-      : await personalDefaultEnvironment(tx, p.tenant_id, p.principal);
+    const preferred =
+      input.grant?.environment ?? (await personalDefaultEnvironment(tx, p.tenant_id, p.principal));
     const devEligible =
-      personal === "dev" &&
+      preferred === "dev" &&
       (
         await resolveWorkflowReviewManifest(
           {
@@ -598,11 +626,7 @@ export async function finalizeWorkflowReview(
             : null,
         reason: "workflow_review_finalized",
       });
-      if (!saved.ok)
-        fail(
-          saved.error_code ?? "workflow_review_save_failed",
-          saved.message ?? "workflow draft could not be saved",
-        );
+      if (!saved.ok) saveRefusal(saved);
       const result = (saved.data ?? {}) as Record<string, unknown>;
       const workflow_id =
         typeof result.workflow_id === "string" ? result.workflow_id : saved.committed_workflow_id;

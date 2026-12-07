@@ -1,13 +1,9 @@
 import { VERSION } from "@cli-core/version.ts";
-import { ElicitResultSchema as McpElicitResultSchema } from "@modelcontextprotocol/core/internal";
 import { ProtocolError, ProtocolErrorCode, Server } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { CatalogKind } from "../api/catalog-metadata.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
-import {
-  listElicitationsForConversation,
-  registerNativeUrlElicitationCompletion,
-} from "../conversations/public/elicitation.ts";
+import { listElicitationsForConversation } from "../conversations/public/elicitation.ts";
 import type { Db } from "../db/client.ts";
 import { readEnv } from "../env.ts";
 import { errorFields, logger } from "../logging/index.ts";
@@ -17,7 +13,6 @@ import { buildCatalogSummaryLine } from "../workflows/catalog-view.ts";
 import { registerExecutionEvents } from "./adapters/execution-events.ts";
 import { registerSkillsCapability } from "./adapters/skills.ts";
 import { registerCompletionCapability } from "./capabilities/completion.ts";
-import { ELICITATION_FORM_TIMEOUT_MS } from "./capabilities/conversation-native-elicitation.ts";
 import {
   deliverPendingNativeElicitation,
   resumeConversationTaskFromMcpInput,
@@ -27,6 +22,7 @@ import { registerResourcesCapability } from "./capabilities/resources.ts";
 import { registerToolsCapability } from "./capabilities/tools.ts";
 import { resolveMcpMode } from "./mode-resolver.ts";
 import { ConversationTaskStore } from "./tasks/task-store.ts";
+import { nativeElicitationTransport } from "./transports/native-elicitation.ts";
 
 interface CreateMcpServerParams {
   db: Db;
@@ -286,12 +282,8 @@ export async function createMcpServer(p: CreateMcpServerParams): Promise<Server>
   }
 
   taskStore.setInputRequiredHandler(async (task) => {
-    const capabilities = server.getClientCapabilities()?.elicitation;
-    const formCapable =
-      capabilities !== undefined &&
-      (capabilities.form !== undefined || capabilities.url === undefined);
-    const urlCapable = capabilities?.url !== undefined;
-    if (!formCapable && !urlCapable) return false;
+    const nativeElicitation = nativeElicitationTransport(server, p.protocol, task.id);
+    if (!nativeElicitation) return false;
     const pending = (
       await listElicitationsForConversation(principal.tenant_id, task.conversation_id, db)
     ).find((row) => row.status === "pending");
@@ -301,46 +293,7 @@ export async function createMcpServer(p: CreateMcpServerParams): Promise<Server>
       principal,
       pending,
       reuse_task_id: task.id,
-      nativeElicitation: {
-        ...(formCapable
-          ? {
-              elicitForm: async (params) =>
-                await server.request(
-                  { method: "elicitation/create", params: { mode: "form", ...params } },
-                  McpElicitResultSchema,
-                  { timeout: ELICITATION_FORM_TIMEOUT_MS },
-                ),
-            }
-          : {}),
-        ...(urlCapable
-          ? {
-              elicitUrl: async (params) => {
-                const unregister = registerNativeUrlElicitationCompletion(
-                  params.elicitationId,
-                  server.createElicitationCompletionNotifier(params.elicitationId),
-                );
-                try {
-                  const result = await server.request(
-                    {
-                      method: "elicitation/create",
-                      params: {
-                        ...params,
-                        _meta: { "io.modelcontextprotocol/related-task": { taskId: task.id } },
-                      },
-                    },
-                    McpElicitResultSchema,
-                    { timeout: ELICITATION_FORM_TIMEOUT_MS },
-                  );
-                  if (result.action !== "accept") unregister();
-                  return result;
-                } catch (err) {
-                  unregister();
-                  throw err;
-                }
-              },
-            }
-          : {}),
-      },
+      nativeElicitation,
     });
     return true;
   });

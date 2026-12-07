@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-638 journeys, 286 automated. Generated from `qa/journeys/catalog.json`.
+662 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -642,3 +642,27 @@
 | [workspace-remove-group-access-retain-membership](workspace-remove-group-access-retain-membership.md) | Withdraw a selected group membership while preserving workspace access | spec only |
 | [workspace-role-change-updates-open-session-authority](workspace-role-change-updates-open-session-authority.md) | Change People permissions for an already signed-in member | spec only |
 | [workspace-zone-preserves-existing-personal-override](workspace-zone-preserves-existing-personal-override.md) | Persönliche Zeitzone nach Workspace-Änderung behalten | automated |
+| [chat-first-01-first-turn-github-starter-saved-and-run](chat-first-01-first-turn-github-starter-saved-and-run.md) | Get a running workflow from the first chat turn | spec only |
+| [chat-first-01-first-turn-probe-fails-card-stays-usable](chat-first-01-first-turn-probe-fails-card-stays-usable.md) | Recover when the probe of the first turn fails | spec only |
+| [chat-first-02-gmail-oauth-inline-same-card](chat-first-02-gmail-oauth-inline-same-card.md) | Connect Gmail inside the card and save the workflow | spec only |
+| [chat-first-02-gmail-login-cancelled-card-stays-usable](chat-first-02-gmail-login-cancelled-card-stays-usable.md) | Keep working when the Gmail login is cancelled | spec only |
+| [chat-first-03-agent-failed-run-repaired-in-chat](chat-first-03-agent-failed-run-repaired-in-chat.md) | Create an agent, let it fail once and repair it from the chat | spec only |
+| [chat-first-03-agent-permission-declined-run-stays-stopped](chat-first-03-agent-permission-declined-run-stays-stopped.md) | Decline an agent's permission and see it stop safely | spec only |
+| [chat-first-04-typed-yes-answers-open-card](chat-first-04-typed-yes-answers-open-card.md) | Answer the one open card by typing “ja” | known failing |
+| [chat-first-04-yes-without-open-card-writes-nothing](chat-first-04-yes-without-open-card-writes-nothing.md) | Typing “ja” without an open card is no confirmation | known failing |
+| [chat-first-04-double-click-has-one-effect](chat-first-04-double-click-has-one-effect.md) | A double click saves exactly once | known failing |
+| [chat-first-04-reload-mid-turn-resumes-card](chat-first-04-reload-mid-turn-resumes-card.md) | A reload in the middle of a turn resumes the card | known failing |
+| [chat-first-04-superseded-card-not-clickable](chat-first-04-superseded-card-not-clickable.md) | A replaced card cannot be clicked | spec only |
+| [chat-first-05-many-items-search-filter-group-bulk](chat-first-05-many-items-search-filter-group-bulk.md) | Work through large collections | spec only |
+| [chat-first-05-filter-without-matches-offers-reset](chat-first-05-filter-without-matches-offers-reset.md) | Recover from a filter that matches nothing | spec only |
+| [chat-first-06-conversations-list-switch-pin-share](chat-first-06-conversations-list-switch-pin-share.md) | Manage conversations | spec only |
+| [chat-first-06-deleted-conversation-link-offers-way-back](chat-first-06-deleted-conversation-link-offers-way-back.md) | Open a link to a conversation that no longer exists | spec only |
+| [chat-first-07-chat-dock-and-form-make-same-change](chat-first-07-chat-dock-and-form-make-same-change.md) | Make the same change through the chat dock and through the form | spec only |
+| [chat-first-07-form-error-keeps-input-and-offers-chat](chat-first-07-form-error-keeps-input-and-offers-chat.md) | Recover from an invalid form entry | spec only |
+| [chat-first-08-note-edit-preview-use-in-chat](chat-first-08-note-edit-preview-use-in-chat.md) | Write a note and use it in the chat | spec only |
+| [chat-first-08-refused-upload-keeps-draft](chat-first-08-refused-upload-keeps-draft.md) | Recover from a refused upload | spec only |
+| [chat-first-09-settings-role-models-reconnect-revoke](chat-first-09-settings-role-models-reconnect-revoke.md) | Adjust AI roles, a connector and an approval rule | spec only |
+| [chat-first-10-audit-shows-approval-from-first-turn](chat-first-10-audit-shows-approval-from-first-turn.md) | Find the approval of the first turn in the audit trail | spec only |
+| [chat-first-10-audit-entry-of-deleted-workflow](chat-first-10-audit-entry-of-deleted-workflow.md) | Read an audit entry whose workflow was deleted | spec only |
+| [chat-first-13-report-problem-from-failed-run](chat-first-13-report-problem-from-failed-run.md) | Report a problem from a failed run inside the chat | spec only |
+| [chat-first-13-offline-feedback-queues-and-sends](chat-first-13-offline-feedback-queues-and-sends.md) | Report a problem while SubKit is unreachable | automated |

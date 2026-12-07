@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "df8a53a7bbd7ed22660859dea63f0453b82088a5",
+  "source": "5a8967dfe2c08907872479938b8e359872314ffb",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2613,6 +2613,96 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Rate and quota limits now show the real waiting time from the provider, and Bifrost joins the AI gateway presets.",
         "A new “Morning brief” setup job builds a daily summary from your calendar and mail."
       ]
+    },
+    {
+      "version": "v14.8.0",
+      "notes": [],
+      "highlights": [
+        "When a model is limited or out of quota, the chat shows one clear notice with the real waiting time and what to do next.",
+        "Spend and budgets now count AI gateway calls even when the gateway reports no price, using a catalog estimate.",
+        "One broken card in a conversation no longer takes down the whole chat; it shows a short notice and the rest stays readable.",
+        "A day after you connect Gmail or Google Calendar, the overview offers once to set up a “Morning brief”; dismiss it and it stays gone.",
+        "The morning brief setup opens straight from that offer with the job already selected."
+      ]
+    },
+    {
+      "version": "v14.9.0",
+      "notes": [
+        "calmer Cockpit and desktop: one font, fewer words, technical details folded away, one status (#1049)"
+      ],
+      "highlights": [
+        "The Cockpit and SubKit Desktop now ship their own font, so text looks the same on every computer, with clear sizes for titles, sections and body text.",
+        "Pages say less: settings use short labels with help behind “?”, and each state appears once instead of as badge, sentence and dot.",
+        "Technical details such as IDs, raw errors and request data now sit in one collapsed “Technical details” section on every page.",
+        "The chat reads like a conversation: quiet steps fold into one line, answered questions become short receipts, and the next step is easy to spot.",
+        "When a run waits for your go-ahead, the chat shows a card that takes you straight to the approval.",
+        "Suggestions and conversation titles follow your language and never show internal IDs.",
+        "SubKit Desktop explains startup problems in plain words and copies the details only when you ask for them."
+      ]
+    },
+    {
+      "version": "v14.9.1",
+      "notes": [
+        "rows under Needs you say their state once (#1052)"
+      ],
+      "highlights": [
+        "Items that need you on the Overview show their state once: the badge says what state it is, and the line below says why or what to do next.",
+        "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
+        "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
+      ]
+    },
+    {
+      "version": "v14.9.2",
+      "notes": [],
+      "highlights": [
+        "Reading from a connected service, such as a search, now runs without asking you first. Changes still wait for your approval.",
+        "In the chat you can add a service that signs in through its own login page: the assistant saves it and gives you the sign-in link right away.",
+        "While setting up a connector or workflow, the assistant does the preparatory steps in one go and only stops before changes that need your approval.",
+        "When the assistant says a tool is not available in the current step, it no longer argues with itself about it.",
+        "The same missing capability, reported again in other words, now counts towards one entry instead of creating new ones.",
+        "German replies, suggestions and titles use one word for runs everywhere.",
+        "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
+      ]
+    },
+    {
+      "version": "v14.10.0",
+      "notes": [
+        "make the chat the home of the Cockpit and the desktop app (#1090)"
+      ],
+      "highlights": [
+        "The chat is now the home of SubKit: describe a job and the first answer brings a tested workflow, agent or connection you can save with one click.",
+        "A calmer layout with four main places (Chat, Inbox, Workflows, Agents), a search that jumps anywhere and a chat field on every page.",
+        "Questions in the chat stay put: typing “yes” answers the open question, older questions can no longer be clicked by mistake, and a reload picks up where you left off.",
+        "Results show up the way they are meant to be read: tables, charts, flow diagrams, documents and files, with saved secrets always masked.",
+        "Something not working? “Report a problem” fills in the details for you, and the answer from support comes back into the same conversation.",
+        "Slack and Telegram show the same approval cards as the Cockpit and reply in your workspace language.",
+        "Saving a reviewed workflow works the first time, and agents start with every AI connection you have set up."
+      ]
+    },
+    {
+      "version": "v14.10.1",
+      "notes": [],
+      "highlights": [
+        "SubKit Desktop is available again: the 14.10 desktop apps for Mac and Windows ship with this release.",
+        "Every page now uses the same width and spacing, and loading looks the same everywhere, in light and dark mode.",
+        "Keep typing while SubKit works: your next message waits and is sent once the current answer is done.",
+        "The chat speaks your workspace language throughout, with readable field names and no technical codes.",
+        "Asking “show me the open issues every Monday” builds the workflow in the first answer, without saying “workflow”.",
+        "A new API key is shown once in its own card, and the AI never sees it.",
+        "The audit log has a search, and agent and workflow pages show each fact once with clear actions."
+      ]
+    },
+    {
+      "version": "v14.10.2",
+      "notes": [],
+      "highlights": [
+        "Agent runs that fail now say why in plain words instead of showing an internal error code.",
+        "The conversation list shows placeholder rows while it loads, instead of briefly claiming there are no conversations.",
+        "Answers in the chat no longer leave a large empty gap before the step summary.",
+        "The model name in the composer uses the regular font.",
+        "When AI access is missing, the error offers “Set up AI access” and opens the AI settings directly.",
+        "In the Cockpit, SubKit no longer suggests CLI-only slash commands such as `/resume`."
+      ]
     }
   ],
   "unpublished": {
@@ -2851,6 +2941,62 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "One broken card in a conversation no longer takes down the whole chat; it shows a short notice and the rest stays readable.",
       "A day after you connect Gmail or Google Calendar, the overview offers once to set up a “Morning brief”; dismiss it and it stays gone.",
       "The morning brief setup opens straight from that offer with the job already selected."
+    ],
+    "14.9.0": [
+      "The Cockpit and SubKit Desktop now ship their own font, so text looks the same on every computer, with clear sizes for titles, sections and body text.",
+      "Pages say less: settings use short labels with help behind “?”, and each state appears once instead of as badge, sentence and dot.",
+      "Technical details such as IDs, raw errors and request data now sit in one collapsed “Technical details” section on every page.",
+      "The chat reads like a conversation: quiet steps fold into one line, answered questions become short receipts, and the next step is easy to spot.",
+      "When a run waits for your go-ahead, the chat shows a card that takes you straight to the approval.",
+      "Suggestions and conversation titles follow your language and never show internal IDs.",
+      "SubKit Desktop explains startup problems in plain words and copies the details only when you ask for them."
+    ],
+    "14.9.1": [
+      "Items that need you on the Overview show their state once: the badge says what state it is, and the line below says why or what to do next.",
+      "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
+      "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
+    ],
+    "14.9.2": [
+      "Reading from a connected service, such as a search, now runs without asking you first. Changes still wait for your approval.",
+      "In the chat you can add a service that signs in through its own login page: the assistant saves it and gives you the sign-in link right away.",
+      "While setting up a connector or workflow, the assistant does the preparatory steps in one go and only stops before changes that need your approval.",
+      "When the assistant says a tool is not available in the current step, it no longer argues with itself about it.",
+      "The same missing capability, reported again in other words, now counts towards one entry instead of creating new ones.",
+      "German replies, suggestions and titles use one word for runs everywhere.",
+      "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
+    ],
+    "14.10.0": [
+      "The chat is now the home of SubKit: describe a job and the first answer brings a tested workflow, agent or connection you can save with one click.",
+      "A calmer layout with four main places (Chat, Inbox, Workflows, Agents), a search that jumps anywhere and a chat field on every page.",
+      "Questions in the chat stay put: typing “yes” answers the open question, older questions can no longer be clicked by mistake, and a reload picks up where you left off.",
+      "Results show up the way they are meant to be read: tables, charts, flow diagrams, documents and files, with saved secrets always masked.",
+      "Something not working? “Report a problem” fills in the details for you, and the answer from support comes back into the same conversation.",
+      "Slack and Telegram show the same approval cards as the Cockpit and reply in your workspace language.",
+      "Saving a reviewed workflow works the first time, and agents start with every AI connection you have set up."
+    ],
+    "14.10.1": [
+      "SubKit Desktop is available again: the 14.10 desktop apps for Mac and Windows ship with this release.",
+      "Every page now uses the same width and spacing, and loading looks the same everywhere, in light and dark mode.",
+      "Keep typing while SubKit works: your next message waits and is sent once the current answer is done.",
+      "The chat speaks your workspace language throughout, with readable field names and no technical codes.",
+      "Asking “show me the open issues every Monday” builds the workflow in the first answer, without saying “workflow”.",
+      "A new API key is shown once in its own card, and the AI never sees it.",
+      "The audit log has a search, and agent and workflow pages show each fact once with clear actions."
+    ],
+    "14.10.2": [
+      "Agent runs that fail now say why in plain words instead of showing an internal error code.",
+      "The conversation list shows placeholder rows while it loads, instead of briefly claiming there are no conversations.",
+      "Answers in the chat no longer leave a large empty gap before the step summary.",
+      "The model name in the composer uses the regular font.",
+      "When AI access is missing, the error offers “Set up AI access” and opens the AI settings directly.",
+      "In the Cockpit, SubKit no longer suggests CLI-only slash commands such as `/resume`."
+    ],
+    "14.10.3": [
+      "While a page loads, its placeholders now have the same shape as the content that replaces it, so nothing jumps when the data arrives.",
+      "Workflows, agents, the inbox and connectors no longer flash an empty list or a count of 0 while they load.",
+      "The separate “Needs you” banner above workflows and agents is gone. The state on each item now shows the reason when you hover it.",
+      "The audit log, schedule history and run history load in the same timeline layout they show when loaded.",
+      "The chat no longer offers “Try with sample data” among its starters. The sample stays available during setup."
     ]
   }
 };

@@ -1,4 +1,9 @@
 export { isExpectedCancellation } from "../abort.ts";
+export {
+  type SubkitUIMessage,
+  UI_MESSAGE_STREAM_FORMAT,
+  uiMessageStreamResponse,
+} from "../adapters/ui-message-stream.ts";
 export { generateMainAgentSystemPrompt } from "../agent/context.ts";
 export {
   humanChatAnswer,

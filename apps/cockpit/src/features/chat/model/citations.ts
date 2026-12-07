@@ -1,4 +1,4 @@
-export type AnswerSourceKind = "knowledge" | "skill" | "docs";
+export type AnswerSourceKind = "knowledge" | "docs";
 
 export interface AnswerSource {
   key: string;
@@ -17,15 +17,34 @@ const SHOWN_SOURCES = 5;
 const KIND_BY_TYPE: Readonly<Record<string, AnswerSourceKind>> = {
   knowledge_chunk: "knowledge",
   knowledge_source: "knowledge",
-  skill: "skill",
   connector_doc: "docs",
   product_doc: "docs",
 };
 
 function sourcePath(type: string, id: string): string | null {
   if (type === "knowledge_source") return `/knowledge/${encodeURIComponent(id)}`;
-  if (type === "skill") return `/skills/${encodeURIComponent(id)}`;
   return null;
+}
+
+export interface SourceDisplay {
+  text: string | null;
+  href: string | null;
+  external: boolean;
+}
+
+function webAddress(value: string): URL | null {
+  if (!/^https?:\/\//i.test(value)) return null;
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
+export function sourceDisplay(source: AnswerSource): SourceDisplay {
+  const url = source.label ? webAddress(source.label) : null;
+  if (url) return { text: url.hostname.replace(/^www\./, ""), href: url.href, external: true };
+  return { text: source.label, href: source.path, external: false };
 }
 
 export function answerSources(message: unknown): AnswerSources {

@@ -13,12 +13,10 @@ export const authorityProposalsEn = {
   "authorityProposals.applied": "The limits are saved, so review the new version now.",
   "authorityProposals.failed": "The limits could not be saved, so try again.",
   "authorityProposals.untried.one":
-    "1 step has no earlier run to read, so start a trial run, which holds back every write.",
+    "1 step has no run yet. Next step: start a trial run. SubKit works out the limits from it, then you can approve.",
   "authorityProposals.untried.other":
-    "{count} steps have no earlier run to read, so start a trial run, which holds back every write.",
+    "{count} steps have no run yet. Next step: start a trial run. SubKit works out the limits from it, then you can approve.",
   "authorityProposals.trial.start": "Start trial run",
-  "authorityProposals.trial.what":
-    "A trial run reads from your connected systems for real and holds back every request that would change something, so start it to let SubKit work out the limits.",
   "authorityProposals.remaining.one":
     "1 step needs a change SubKit cannot work out, so fix it in the chat.",
   "authorityProposals.remaining.other":
@@ -71,12 +69,10 @@ export const authorityProposalsDe: Record<keyof typeof authorityProposalsEn, str
   "authorityProposals.failed":
     "Die Grenzen konnten nicht gespeichert werden, versuche es noch einmal.",
   "authorityProposals.untried.one":
-    "Für 1 Schritt gibt es keinen früheren Run, starte deshalb einen Probe-Run, der jeden Schreibzugriff zurückhält.",
+    "1 Schritt hat noch keinen Run. Nächster Schritt: Starte einen Probe-Run. Daraus leitet SubKit die Grenzen her, danach kannst du freigeben.",
   "authorityProposals.untried.other":
-    "Für {count} Schritte gibt es keinen früheren Run, starte deshalb einen Probe-Run, der jeden Schreibzugriff zurückhält.",
+    "{count} Schritte haben noch keinen Run. Nächster Schritt: Starte einen Probe-Run. Daraus leitet SubKit die Grenzen her, danach kannst du freigeben.",
   "authorityProposals.trial.start": "Probe-Run starten",
-  "authorityProposals.trial.what":
-    "Ein Probe-Run liest wirklich aus deinen verbundenen Systemen und hält jede Anfrage zurück, die etwas ändern würde, starte ihn, damit SubKit die Grenzen herleiten kann.",
   "authorityProposals.remaining.one":
     "1 Schritt braucht eine Änderung, die SubKit nicht herleiten kann, behebe sie im Chat.",
   "authorityProposals.remaining.other":
@@ -97,7 +93,7 @@ export const authorityProposalsDe: Record<keyof typeof authorityProposalsEn, str
     "Auch mit einer vorgeschlagenen Grenze würde dieser Schritt abgelehnt, passe ihn deshalb im Chat an.",
   "authorityProposals.technical.sample": "Ziel: {sample}",
   "authorityProposals.reason.sensitive_value":
-    "Dieser Schritt schreibt ein Geheimnis in seine Adresse, verlege es im Chat in die Anmeldung des Connectors.",
+    "Dieser Schritt schreibt ein Geheimnis in seine Adresse, verlege es im Chat in die Anmeldung des Konnektors.",
   "authorityProposals.host": "Adresse: {host}",
   "authorityProposals.rewrite":
     "SubKit verschiebt außerdem die festen Angaben hinter dem Fragezeichen aus der Adresse in eigene Felder, was an der Anfrage nichts ändert.",

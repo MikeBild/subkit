@@ -206,8 +206,7 @@ export function MarkdownDocument({
     <div className={cn("@container", className)}>
       {toolbar && !compact && (
         <div className="mb-4 flex items-center justify-between gap-2">
-          <div
-            role="group"
+          <fieldset
             aria-label={t.md.viewLabel}
             className="inline-flex h-8 rounded-control border p-0.5"
           >
@@ -227,17 +226,16 @@ export function MarkdownDocument({
                 {r ? t.md.source : t.md.rendered}
               </button>
             ))}
-          </div>
+          </fieldset>
           {raw && <CopyButton text={src} label={t.md.copySource} />}
         </div>
       )}
       {raw && !compact ? (
-        <pre
-          className="max-h-[560px] overflow-auto rounded-lg bg-muted p-4 font-mono text-xs leading-5 whitespace-pre-wrap"
-          aria-label={t.md.source}
-        >
-          {src}
-        </pre>
+        <section aria-label={t.md.source}>
+          <pre className="max-h-[560px] overflow-auto rounded-lg bg-muted p-4 font-mono text-xs leading-5 whitespace-pre-wrap">
+            {src}
+          </pre>
+        </section>
       ) : (
         <div
           className={cn(

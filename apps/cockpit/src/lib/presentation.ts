@@ -1,5 +1,15 @@
-const UUID_PATTERN =
-  /\b(?:fid_)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{1,4}(?:-[0-9a-f]{1,4})?(?:-[0-9a-f]{1,12})?…|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f])/gi;
+export const UUID_SOURCE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+const UUID_PATTERN = new RegExp(
+  `\\b(?:fid_)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{1,4}(?:-[0-9a-f]{1,4})?(?:-[0-9a-f]{1,12})?…|${UUID_SOURCE})(?![0-9a-f])`,
+  "gi",
+);
+
+const ANY_UUID = new RegExp(UUID_SOURCE, "i");
+
+export function containsIdentifier(value: string): boolean {
+  return ANY_UUID.test(value);
+}
 
 export function clipAtWord(text: string, max: number): string {
   const squashed = text.replace(/\s+/g, " ").trim();

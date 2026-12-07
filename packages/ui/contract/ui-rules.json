@@ -1,5 +1,37 @@
 {
   "rules": {
+    "CALM-R1": {
+      "rule": "One font source: the Cockpit and all three desktop windows import packages/ui/src/styles/fonts.css (bundled Inter, system mono) and declare no font stack of their own.",
+      "enforced_by": [
+        "apps/cockpit/src/app/token-sync.test.ts",
+        "apps/cockpit/src/app/pattern-imports.test.ts"
+      ]
+    },
+    "CALM-R2": {
+      "rule": "Type roles instead of sizes: title, section, body and meta carry the interface, with no arbitrary text, leading or tracking value and nothing below 12px.",
+      "enforced_by": [
+        "apps/cockpit/src/app/pattern-imports.test.ts",
+        "apps/cockpit/src/components/cockpit/patterns/patterns.test.tsx",
+        "apps/cockpit/src/app/token-sync.test.ts"
+      ]
+    },
+    "CALM-R3": {
+      "rule": "Every page shows the same visible title in the title role, list pages included, with help beside it and the count line directly under the title row.",
+      "enforced_by": [
+        "apps/cockpit/src/components/cockpit/patterns/patterns.test.tsx",
+        "apps/cockpit/src/components/cockpit/patterns/page-header-order.test.tsx"
+      ]
+    },
+    "CALM-R9": {
+      "rule": "Status: one vocabulary, one status per region, rail instead of sentences. Turn, run, task-run, playbook and Connector statuses map through the shared status vocabulary to seven states with one word, tone and icon each; a region shows one status; progress shows as a status rail with a short phase label.",
+      "enforced_by": [
+        "packages/ui/src/test/status-vocabulary.test.ts",
+        "packages/ui/src/test/status-rail.test.tsx",
+        "apps/cockpit/src/lib/status-vocabulary.test.ts",
+        "apps/cockpit/src/features/chat/model/rail.test.ts",
+        "apps/cockpit/src/features/runs/model/run-rail.test.ts"
+      ]
+    },
     "CUI-TOKEN-1": {
       "enforced_by": ["apps/cockpit/src/app/token-sync.test.ts"]
     },
@@ -162,6 +194,17 @@
     },
     "CUI-AI-4": {
       "enforced_by": ["apps/cockpit/src/app/presentation.test.ts"]
+    },
+    "CUI-STORY-1": {
+      "rule": "Every component in packages/ui (atoms, molecules, organisms, templates) and every domain component under apps/cockpit/src/features/*/ui has a sibling *.stories.tsx. Files without one are listed in story-coverage.allowed.json, and that list only shrinks.",
+      "enforced_by": ["apps/cockpit/src/app/story-coverage.test.ts"]
+    },
+    "CUI-ATOMIC-1": {
+      "rule": "packages/ui imports point down only: atoms import no molecules, organisms or templates; molecules no organisms or templates; organisms no templates; hooks, lib and i18n import no component level. packages/ui holds no domain types, does no fetching and uses no router.",
+      "enforced_by": [
+        "apps/cockpit/src/app/architecture.test.ts",
+        "packages/ui/src/test/levels.test.ts"
+      ]
     }
   }
 }

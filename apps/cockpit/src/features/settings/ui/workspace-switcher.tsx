@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { WorkspaceSwitcher as SwitcherMenu } from "@ui/organisms/workspace-switcher";
+import { Download, Settings } from "lucide-react";
 import { useState } from "react";
 import {
   getCurrentCockpitInstallation,
@@ -6,14 +8,13 @@ import {
 } from "@/api/cockpit-installations";
 import { listMemberships, switchMembership } from "@/api/memberships";
 import { broadcastTenantSwitch } from "@/api/tenant-context";
-import { absolute } from "@/app/links";
+import { absolute, settingsHref } from "@/app/links";
 import { useSession } from "@/app/session";
 import { ConfirmDialog } from "@/components/cockpit/patterns";
 import { InstallationDialog } from "@/features/pwa";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
-import { BrandingWordmark } from "./branding-mark";
-import { WorkspaceMenu } from "./workspace-menu";
+import { workspaceOptions } from "../model/workspace-options";
 
 export function WorkspaceSwitcher() {
   const session = useSession();
@@ -54,32 +55,61 @@ export function WorkspaceSwitcher() {
   const currentInstallation = installation.data?.installation ?? null;
   return (
     <>
-      <WorkspaceMenu
-        items={query.data?.items}
-        tenantId={session.tenant.id}
-        tenantName={session.tenant.display_name}
-        wordmark={<BrandingWordmark />}
-        changing={change.isPending}
-        changingTenantId={change.variables}
-        loading={session.identity_memberships && query.isPending}
-        loadError={query.error}
-        changeError={change.error}
+      <SwitcherMenu
+        workspaces={workspaceOptions({
+          items: query.data?.items,
+          current: { id: session.tenant.id, name: session.tenant.display_name },
+          words: {
+            owner: t("workspace.owner"),
+            admin: t("role.admin"),
+            member: t("role.member"),
+          },
+        })}
+        current={session.tenant.id}
         open={open}
         onOpenChange={setOpen}
-        onSwitch={(id) => change.mutate(id)}
-        currentOnly={!session.identity_memberships}
-        onInstall={() => {
-          setOpen(false);
-          setInstalling(true);
+        onSelect={(id) => {
+          if (id !== session.tenant.id) change.mutate(id);
         }}
-        onRevoke={
-          currentInstallation
-            ? () => {
-                setOpen(false);
-                setRevoking(true);
-              }
-            : undefined
-        }
+        pending={change.isPending ? change.variables : undefined}
+        loading={session.identity_memberships && query.isPending}
+        failed={Boolean(change.error || query.error)}
+        note={query.data?.items.length === 1 ? t("workspace.single") : undefined}
+        actions={[
+          {
+            id: "manage",
+            label: t("workspace.manage"),
+            icon: <Settings aria-hidden />,
+            testId: "workspace-manage",
+            onSelect: () =>
+              window.location.assign(absolute(settingsHref(null, { area: "workspace" }))),
+          },
+          {
+            id: "install",
+            label: t("installation.install"),
+            icon: <Download aria-hidden />,
+            testId: "workspace-install",
+            onSelect: () => {
+              setOpen(false);
+              setInstalling(true);
+            },
+          },
+          ...(currentInstallation
+            ? [
+                {
+                  id: "revoke",
+                  label: t("installation.revoke"),
+                  icon: <Download aria-hidden />,
+                  tone: "destructive" as const,
+                  testId: "workspace-revoke-installation",
+                  onSelect: () => {
+                    setOpen(false);
+                    setRevoking(true);
+                  },
+                },
+              ]
+            : []),
+        ]}
       />
       {currentInstallation ? (
         <ConfirmDialog

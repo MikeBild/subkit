@@ -1,5 +1,6 @@
 import {
   buildReverseGraph,
+  isStoryFile,
   isTestFile,
   parseTsconfigPaths,
   pathVariants,
@@ -104,7 +105,8 @@ export function reviewedClosurePlanFromAnalysis(
   while (frontier.length > 0) {
     const current = frontier.shift()!;
     for (const importer of analysis.reverse.get(current) ?? []) {
-      if (!isTestFile(importer) && !importer.startsWith("tests/")) consumers.add(importer);
+      if (!isTestFile(importer) && !isStoryFile(importer) && !importer.startsWith("tests/"))
+        consumers.add(importer);
       for (const variant of pathVariants(importer))
         if (!seen.has(variant)) {
           seen.add(variant);

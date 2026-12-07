@@ -1,8 +1,9 @@
+import type { CardElement } from "chat";
 import { and, eq } from "drizzle-orm";
 import { audit } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
-import type { ChatAdapter } from "../chat/adapter.ts";
 import { deliver as chatDeliver } from "../chat/dispatcher.ts";
+import type { ChannelGateway as ChatAdapter } from "../chat/gateway.ts";
 import type { ChatDelivery, OutboundSendResult } from "../chat/types.ts";
 import type { Db } from "../db/client.ts";
 import {
@@ -186,7 +187,7 @@ function auditOutcome(
   }
 }
 
-async function decisionBlocks(db: Db, event: NotificationEvent): Promise<unknown[] | null> {
+async function decisionCard(db: Db, event: NotificationEvent): Promise<CardElement | null> {
   try {
     return await slackDecisionBlocks(db, event);
   } catch (err) {
@@ -362,14 +363,14 @@ export async function dispatchEvent(
       continue;
     }
 
-    const blocks = channel.platform === "slack" ? await decisionBlocks(db, event) : null;
+    const card = channel.platform === "slack" ? await decisionCard(db, event) : null;
     const delivery: ChatDelivery = {
       tenant_id: event.tenant_id,
       workspace_id: channel.workspace_id,
       channel_id: channel.channel_id,
       kind: "message",
       text: buildText(event, rule.severity),
-      ...(blocks ? { blocks } : {}),
+      ...(card ? { card } : {}),
       notification: {
         severity: event.severity ?? rule.severity,
         event_type: event.type,

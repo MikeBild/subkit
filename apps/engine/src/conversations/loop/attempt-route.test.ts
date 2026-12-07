@@ -19,6 +19,22 @@ describe("conversation attempt routing", () => {
     ]);
   });
 
+  test("a settings fallback resolved to a named connection keeps its connection id", () => {
+    const route: ModelRoute = {
+      tenant_id: "tenant-a",
+      primary: "gpt-5.6-sol",
+      fallback: "claude-sonnet-4-6",
+      provider: "openai",
+      fallback_provider: "anthropic",
+      fallback_connection_id: "anthropic-connection",
+      context_cap: 200_000,
+    };
+    expect(resolveConversationAttemptRoutes(route, route.primary)).toEqual([
+      { model: "gpt-5.6-sol", provider: "openai" },
+      { model: "claude-sonnet-4-6", provider: "anthropic", connection_id: "anthropic-connection" },
+    ]);
+  });
+
   test("an identical legacy model stays a single attempt", () => {
     const route: ModelRoute = {
       tenant_id: "tenant-a",

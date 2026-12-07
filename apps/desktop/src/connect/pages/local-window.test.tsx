@@ -48,6 +48,7 @@ function main(
     local: { ...LOCAL_UNAVAILABLE, available: true, folder: FOLDER, ...local },
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
   };
 }
@@ -87,7 +88,7 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
   test("the folder step shows the folder and refuses a synced one", () => {
     expect(render({}, setup)).toContain(FOLDER);
     const refused = render({ folderRefusal: "cloud_synced_folder" }, setup);
-    expect(refused).toContain("The database can’t run here.");
+    expect(refused).toContain("Choose a folder on this Mac that isn’t synced.");
     expect(refused).toMatch(
       /data-testid="local-next"[^>]*disabled|disabled[^>]*data-testid="local-next"/,
     );
@@ -102,8 +103,8 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
 
   test("the setup phase starts without asking for an AI provider or key", () => {
     const html = render({}, at(2));
-    expect(html).toContain("Database");
-    expect(html).toContain("Engine");
+    expect(html).toContain("Data store");
+    expect(html).toContain("SubKit service");
     expect(html).toContain("Workspace");
     expect(html).not.toContain("Provider key");
     expect(html).not.toContain('type="password"');
@@ -117,16 +118,16 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
       },
       at(3),
     );
-    expect(html).toContain("Database");
-    expect(html).toContain("Engine");
+    expect(html).toContain("Data store");
+    expect(html).toContain("SubKit service");
     expect(html).toContain("Workspace");
     expect(html.match(/<span aria-hidden="true" class="size-1[^"]*"><\/span>Done</g)).toHaveLength(
       1,
     );
     for (const [error, title, remedy] of [
-      ["port", "Port is busy", "Use another port"],
+      ["port", "Another app got in the way", "Start again"],
       ["disk", "Not enough disk space", "Try again"],
-      ["permission", "No access to the folder", "Choose another folder…"],
+      ["permission", "No access to the data folder", "Choose another folder…"],
     ] as const) {
       const failed = render({ error }, at(3));
       expect(failed).toContain(title);
@@ -181,7 +182,7 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
 
   test("a model without tool calls is named in setup and settings", () => {
     expect(render({ modelTools: false }, at(3), "de")).toContain(
-      "Modell kann keine Werkzeuge aufrufen",
+      "Modell kann keine Aktionen ausführen",
     );
     const settings = render(
       { configured: true, modelTools: false, aiConfigured: true },
@@ -189,7 +190,7 @@ describe.skipIf(!desktopRunner)("local mode in the connect window", () => {
       "de",
       "settings",
     );
-    expect(settings).toContain("Modell kann keine Werkzeuge aufrufen");
+    expect(settings).toContain("Modell kann keine Aktionen ausführen");
     expect(render({ configured: true, aiConfigured: false }, [], "de", "settings")).toContain(
       "KI-Zugang fehlt",
     );

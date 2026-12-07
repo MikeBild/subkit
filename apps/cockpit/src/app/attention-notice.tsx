@@ -53,14 +53,14 @@ export function AttentionNotice() {
         origin: window.location.origin,
         basePath: cockpitBasePath(),
         overview: () =>
-          router.state.location.pathname === "/" && document.visibilityState === "visible",
+          router.state.location.pathname === "/intake" && document.visibilityState === "visible",
         invalidate: () => invalidationBatcher(queryClient).schedule([["attention"]]),
         notify: () =>
           toast(t("attention.notice"), {
             id: ATTENTION_TOAST_ID,
             action: {
               label: t("attention.noticeView"),
-              onClick: () => void router.navigate({ to: "/" }),
+              onClick: () => void router.navigate({ to: "/intake" }),
             },
           }),
       });

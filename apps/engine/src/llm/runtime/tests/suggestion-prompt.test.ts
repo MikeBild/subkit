@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import {
+  SUGGESTION_EXAMPLES,
+  SUGGESTION_NEXT_TURN_NUDGE,
+} from "@shared/i18n/conversation-prompts.ts";
 import { assembleSuggestionPrompt, SUGGESTION_SYSTEM_PROMPT } from "../suggestion-prompt.ts";
 
 describe("assembleSuggestionPrompt", () => {
@@ -98,6 +102,33 @@ describe("assembleSuggestionPrompt", () => {
     expect(typeof content).toBe("string");
     expect(content.startsWith("…")).toBe(true);
     expect(content.length).toBeLessThanOrEqual(51);
+  });
+
+  test("a German conversation gets a German language instruction, examples and nudge", () => {
+    const out = assembleSuggestionPrompt({
+      recent_messages: [
+        { role: "user", text: "Teste den Connector" },
+        { role: "assistant", text: "Der Connector antwortet." },
+      ],
+      locale: "de",
+    });
+    expect(out.system).toContain("write the suggestion in German");
+    expect(out.system).toContain(SUGGESTION_EXAMPLES.de.goAhead);
+    expect(out.system).not.toContain("'yes' or 'go ahead'");
+    expect(out.messages.at(-1)).toEqual({
+      role: "user",
+      content: SUGGESTION_NEXT_TURN_NUDGE.de,
+    });
+  });
+
+  test("an English conversation gets an English language instruction", () => {
+    const out = assembleSuggestionPrompt({
+      recent_messages: [{ role: "assistant", text: "The connector answers." }],
+      locale: "en",
+    });
+    expect(out.system).toContain("write the suggestion in English");
+    expect(out.system).toBe(SUGGESTION_SYSTEM_PROMPT);
+    expect(out.messages.at(-1)?.content).toBe("What would I type next?");
   });
 
   test("handles empty input safely", () => {

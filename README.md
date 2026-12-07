@@ -491,6 +491,10 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Start every job in the chat: the first answer brings a tested workflow, agent or connection you save with one click, and every other page is a visual second way in | 14.10.0 |
+| Add a service that signs in through its own login page right from the chat | 14.9.2 |
+| See each item that needs you with one state and the reason or next step under it | 14.9.1 |
+| Follow what runs and what waits for you at a glance, with one status rail in the chat, the runs and the top bar, and a calmer Cockpit and desktop with technical details folded away | 14.9.0 |
 | See one clear notice with the real waiting time when a model is limited, and get a one-time offer to set up a morning brief from your calendar and mail | 14.8.0 |
 | Ask SubKit to remember something and see what it kept, with end dates for plans and events, multi-answer questions in the chat and the reason plus “Run now” for failed scheduled runs | 14.7.0 |
 | Set up AI in one place: connect providers, pick a model by price per reply, set a fallback and a monthly budget, also with `subkit ai setup` | 14.6.0 |

@@ -157,7 +157,7 @@ const ContentCheckSchema = z.object({
 });
 export const ScenarioFileEntrySchema = z.object({
   slug: z.string().min(1),
-  kind: z.enum(["authoring", "clarification"]),
+  kind: z.enum(["authoring", "clarification", "connector"]),
   goal: z.string().min(1),
   follow_up_turns: z.array(z.string().min(1)).optional(),
   answer_turns: z.array(z.string().min(1)).optional(),
@@ -165,6 +165,7 @@ export const ScenarioFileEntrySchema = z.object({
   content_checks: z.array(ContentCheckSchema),
   content_source: z.enum(["envelope", "final_output"]).optional(),
   facts: z.array(ContentCheckSchema).optional(),
+  approve_pending: z.boolean().optional(),
 });
 const ScenarioFileSchema = z.array(ScenarioFileEntrySchema);
 
@@ -194,6 +195,7 @@ function loadScenariosFile(path: string): LiveScenarioSpec[] {
     ...(entry.follow_up_turns ? { follow_up_turns: entry.follow_up_turns } : {}),
     ...(entry.answer_turns ? { answer_turns: entry.answer_turns } : {}),
     ...(entry.content_source ? { content_source: entry.content_source } : {}),
+    ...(entry.approve_pending ? { approve_pending: true } : {}),
     ...(entry.facts
       ? {
           facts: entry.facts.map((c) => ({
@@ -362,6 +364,17 @@ function firstOptionValue(options: unknown): string | null {
     if (typeof value === "string") return value;
   }
   return null;
+}
+
+export function approvalForElicitation(
+  tool_name: string | null,
+  input: unknown,
+  answer: string,
+): unknown {
+  if (tool_name !== null && ASK_TOOLS.has(tool_name)) {
+    return answerForElicitation(tool_name, input, answer);
+  }
+  return { confirmed: true, reason: answer };
 }
 
 export function answerForElicitation(
@@ -552,7 +565,9 @@ export async function runScenario(
             {
               method: "POST",
               body: JSON.stringify({
-                output: answerForElicitation(current.tool_name, current.input, message),
+                output: spec.approve_pending
+                  ? approvalForElicitation(current.tool_name, current.input, message)
+                  : answerForElicitation(current.tool_name, current.input, message),
               }),
             },
           )

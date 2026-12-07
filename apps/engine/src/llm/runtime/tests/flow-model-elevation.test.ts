@@ -65,6 +65,22 @@ describe("applyFlowModelElevation", () => {
     }
   });
 
+  test("elevation swaps the connection ids together with the models", () => {
+    const routed: ModelRoute = {
+      ...BASE_ROUTE,
+      fallback_provider: "openai",
+      fallback: "gpt-5.6-sol",
+      fallback_connection_id: "fallback-connection",
+    };
+    const out = applyFlowModelElevation(routed, "judge");
+    expect(out).toMatchObject({ primary: "gpt-5.6-sol", connection_id: "fallback-connection" });
+    expect(out.fallback_connection_id).toBeUndefined();
+    expect(applyFlowModelElevation(out, "judge")).toMatchObject({
+      primary: "claude-haiku-4-5",
+      fallback_connection_id: "fallback-connection",
+    });
+  });
+
   test("no distinct fallback configured → primary kept unchanged", () => {
     const sameModel: ModelRoute = {
       ...BASE_ROUTE,

@@ -225,7 +225,7 @@ Behalte die ursprüngliche Installation, bis die Wiederherstellung abgenommen is
 Verschiedene PostgreSQL-Hauptversionen können das Datenverzeichnis der jeweils anderen Version nicht öffnen. Starte PostgreSQL 19 nicht mit dem bestehenden Volume `subkit_pgdata` und verwende niemals `docker compose down -v`.
 Das Release enthält einen Helfer für ein logisches Upgrade. Er stoppt die Engine, erstellt private PostgreSQL-18-Dumps der Datenbank und Cluster-Rollen, spielt sie in ein neu benanntes PostgreSQL-19-Volume ein und lässt das PostgreSQL-18-Volume unverändert. Er löscht keines der beiden Volumes.
 
-Lade den Helfer neben die eigenständige Compose-Datei, solange der bestehende PostgreSQL-18-Container noch läuft. Ein Repository-Checkout ist nicht nötig. Übergib einen neuen absoluten Backup-Pfad außerhalb des Installationsverzeichnisses. Das Verzeichnis darf noch nicht existieren. Der Helfer verweigert das Überschreiben einer bestehenden `docker-compose.override.yml` oder den Lauf mit gesetztem `COMPOSE_FILE`.
+Lade den Helfer neben die eigenständige Compose-Datei, solange der bestehende PostgreSQL-18-Container noch läuft. Ein Repository-Checkout ist nicht nötig. Übergib einen neuen absoluten Backup-Pfad außerhalb des Installationsverzeichnisses. Das Verzeichnis darf noch nicht existieren. Der Helfer verweigert das Überschreiben einer bestehenden `docker-compose.override.yml` oder den Start mit gesetztem `COMPOSE_FILE`.
 
 ```bash
 umask 077

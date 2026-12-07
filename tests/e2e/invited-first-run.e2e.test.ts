@@ -168,7 +168,8 @@ test.each([
       await page.getByTestId("chat-composer-input").fill("Summarize this run.");
       await page.getByTestId("chat-composer-submit").click();
       await page.getByText(firstAnswer, { exact: true }).first().waitFor();
-      expect(screens).toEqual(["/cockpit/invite", "/cockpit", chatPath]);
+      const rootRedirectsToChatHome = ["/cockpit", "/cockpit/chat"];
+      expect(screens).toEqual(["/cockpit/invite", ...rootRedirectsToChatHome, chatPath]);
       expect(settingsWrites).toEqual([]);
     } catch (error) {
       throw new Error(

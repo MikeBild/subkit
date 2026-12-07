@@ -15,11 +15,16 @@ export function resolveConversationAttemptRoutes(
     {
       model: seedModel,
       provider: route.provider,
+      ...(route.connection_id ? { connection_id: route.connection_id } : {}),
       ...(route.funded_trial ? { funded_trial: true } : {}),
     },
   ];
   if (route.fallback && route.fallback !== seedModel) {
-    attempts.push({ model: route.fallback, provider: route.fallback_provider });
+    attempts.push({
+      model: route.fallback,
+      provider: route.fallback_provider,
+      ...(route.fallback_connection_id ? { connection_id: route.fallback_connection_id } : {}),
+    });
   }
   return attempts;
 }

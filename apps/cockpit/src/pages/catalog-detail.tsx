@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { apiCall } from "@/api/call";
 import { navigationItem } from "@/app/navigation";
@@ -6,7 +7,14 @@ import { BackLink, DetailPageLoading } from "@/components/cockpit/patterns";
 import { ForbiddenState, LoadFailed, queryView } from "@/components/failure-state";
 import { recordTitle } from "@/features/catalog";
 import { ConnectorPage, signInReturn, withoutSignInReturn } from "@/features/connectors";
-import { WorkflowPage, workflowSchedulesQuery } from "@/features/workflows";
+import {
+  opensFullWorkflowPage,
+  WorkflowDetailRoute,
+  WorkflowDetailSkeleton,
+  WorkflowPage,
+  WorkflowPageLoading,
+  workflowSchedulesQuery,
+} from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
 
 type DetailResource = "workflows" | "connectors";
@@ -21,19 +29,42 @@ const PERMISSIONS: Record<DetailResource, { read: string; write: string }> = {
   connectors: { read: "connector:read", write: "connector:write" },
 };
 
-function WorkflowWithSchedules({
+function WorkflowWithSchedules({ id, children }: { id: string; children: ReactNode }) {
+  const schedules = useQuery({ ...workflowSchedulesQuery(id), retry: false });
+  if (schedules.isLoading) return <WorkflowPageLoading testId="detail-workflows-loading" />;
+  return children;
+}
+
+function WorkflowLoading() {
+  const search = useRouterState({ select: (router) => router.location.searchStr });
+  const hash = useRouterState({ select: (router) => router.location.hash });
+  return opensFullWorkflowPage({ search, hash }) ? (
+    <WorkflowPageLoading testId="detail-workflows-loading" />
+  ) : (
+    <WorkflowDetailSkeleton testId="detail-workflows-loading" />
+  );
+}
+
+type DetailRecord = Awaited<ReturnType<typeof loadDetail>>;
+
+function WorkflowView({
   id,
-  back,
-  children,
+  record,
+  permissions,
 }: {
   id: string;
-  back: { to: string; label: string };
-  children: ReactNode;
+  record: DetailRecord;
+  permissions: readonly string[];
 }) {
-  const schedules = useQuery({ ...workflowSchedulesQuery(id), retry: false });
-  if (schedules.isLoading)
-    return <DetailPageLoading testId="detail-workflows-loading" back={back} purpose />;
-  return children;
+  const search = useRouterState({ select: (router) => router.location.searchStr });
+  const hash = useRouterState({ select: (router) => router.location.hash });
+  if ("effective_trigger" in record && !opensFullWorkflowPage({ search, hash }))
+    return <WorkflowDetailRoute workflow={record} record={record} permissions={permissions} />;
+  return (
+    <WorkflowWithSchedules id={id}>
+      <WorkflowPage id={id} record={record} title={recordTitle(record)} permissions={permissions} />
+    </WorkflowWithSchedules>
+  );
 }
 
 export function CatalogDetailPage({
@@ -73,6 +104,7 @@ export function CatalogDetailPage({
       </div>
     );
   const view = queryView(query, () => false);
+  if (view === "loading" && resource === "workflows") return <WorkflowLoading />;
   if (view === "loading")
     return <DetailPageLoading testId={`detail-${resource}-loading`} back={back} purpose />;
   if (view === "error" || !record)
@@ -88,16 +120,7 @@ export function CatalogDetailPage({
       </div>
     );
   if (resource === "workflows")
-    return (
-      <WorkflowWithSchedules back={back} id={id}>
-        <WorkflowPage
-          id={id}
-          record={record}
-          title={recordTitle(record)}
-          permissions={permissions}
-        />
-      </WorkflowWithSchedules>
-    );
+    return <WorkflowView id={id} record={record} permissions={permissions} />;
   return (
     <ConnectorPage
       id={id}

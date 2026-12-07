@@ -23,7 +23,7 @@ export function ReadingScroll({ testId, children }: { testId: string; children: 
           pageGutter("detail"),
         )}
       >
-        <div data-sk-slot="content" className={pageColumn("detail")}>
+        <div data-sk-slot="content" className={pageColumn()}>
           {children}
         </div>
       </div>
@@ -117,9 +117,17 @@ export function ReadingSkeleton() {
         <div className="flex flex-col pt-10 pb-6">
           <Skeleton className="mb-6 h-5 w-28" />
           <Skeleton className="mb-2 h-4 w-24" />
-          <Skeleton className="h-8 w-72 max-w-[70%]" />
+          <div className="flex min-h-10 items-center">
+            <Skeleton className="h-8 w-72 max-w-[70%]" />
+          </div>
+          <span className="mt-1 flex h-5 items-center">
+            <Skeleton className="h-3.5 w-2/3 max-w-xl" />
+          </span>
         </div>
         <div className="flex flex-col gap-6">
+          <div className="flex h-10 items-center rounded-2xl border bg-card px-4 xl:hidden">
+            <Skeleton className="h-4 w-28" />
+          </div>
           <div className="flex flex-col gap-3">{lines(4)}</div>
           <Skeleton className="h-6 w-48" />
           <div className="flex flex-col gap-3">{lines(3, "w-2/5")}</div>

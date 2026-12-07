@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { ApiError, CollectionInputError, collectionErrorMessage, IntakeApi } from "./api.ts";
+import {
+  ApiError,
+  CollectionInputError,
+  collectionErrorMessage,
+  collectionFailure,
+  IntakeApi,
+} from "./api.ts";
 import { createDraft } from "./clipper.ts";
 import { intakeSubmission } from "./intake.ts";
 import { copy, offersHelp } from "./ui.ts";
@@ -92,9 +98,61 @@ test("collection failures keep their api and network mappings", () => {
   expect(collectionErrorMessage(apiFailure(409), text)).toBe(text.duplicate);
   expect(collectionErrorMessage(apiFailure(422), text)).toBe(text.collectionRejected);
   expect(collectionErrorMessage(apiFailure(500), text)).toBe(
-    `${text.apiResponseFailed} (HTTP 500, Trace: trace-1)`,
+    `${text.apiResponseFailed} failed (HTTP 500, Trace: trace-1)`,
   );
   expect(collectionErrorMessage(new TypeError("Failed to fetch"), text)).toBe(
     text.connectionFailed,
   );
+});
+
+test("a refusal the engine explains shows its reason and next step instead of a pending save", () => {
+  const text = copy.de;
+  const refusal = new ApiError(
+    409,
+    "ai_access_missing",
+    "trace-2",
+    "The assigned AI connection does not support embeddings.",
+    "open Settings → AI & models in the Cockpit, check the provider selection and key, then retry",
+  );
+  const failure = collectionFailure(refusal, text);
+  expect(failure.message).toContain("The assigned AI connection does not support embeddings.");
+  expect(failure.message).toContain("open Settings → AI & models");
+  expect(failure.message).toContain("HTTP 409");
+  expect(failure.message).not.toBe(text.retryPending);
+  expect(failure.message).not.toBe(text.duplicate);
+  expect(failure.keepAttempt).toBe(false);
+});
+
+test("a server failure keeps the attempt and still names what the engine said", () => {
+  const text = copy.en;
+  const failure = collectionFailure(
+    new ApiError(503, "engine_busy", "trace-3", "The engine is restarting."),
+    text,
+  );
+  expect(failure.keepAttempt).toBe(true);
+  expect(failure.message).toContain("The engine is restarting.");
+});
+
+test("a lost connection keeps the attempt and asks to retry", () => {
+  const text = copy.en;
+  const failure = collectionFailure(new TypeError("Failed to fetch"), text);
+  expect(failure).toEqual({ message: text.retryPending, keepAttempt: true });
+});
+
+test("the engine hint reaches the error the clipper raises", async () => {
+  const originalFetch = globalThis.fetch;
+  Object.assign(globalThis, {
+    fetch: async () =>
+      Response.json(
+        { code: "ai_access_missing", message: "No embeddings.", hint: "assign a model" },
+        { status: 409 },
+      ),
+  });
+  try {
+    await expect(new IntakeApi("https://engine.example", "key").categories()).rejects.toMatchObject(
+      { status: 409, code: "ai_access_missing", hint: "assign a model" },
+    );
+  } finally {
+    Object.assign(globalThis, { fetch: originalFetch });
+  }
 });

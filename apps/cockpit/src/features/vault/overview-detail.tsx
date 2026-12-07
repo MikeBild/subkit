@@ -218,7 +218,7 @@ export function ManagedDetail({
         <FormDialog
           open
           title={t("vault.rotate.title", { name: item.name })}
-          description={t("settings.ai.key.security")}
+          description={t("common.storedEncrypted")}
           onOpenChange={(open) => {
             if (!open && !change.isPending) {
               setKey("");

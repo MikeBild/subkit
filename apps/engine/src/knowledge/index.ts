@@ -24,6 +24,14 @@ export {
   resolveDomainKnowledgeTarget,
 } from "./intake-targets.ts";
 export * from "./intake-types.ts";
+export {
+  INTAKE_LIST_MAX_LIMIT,
+  INTAKE_SOURCE_DESCRIPTION,
+  type IntakeCollectionPage,
+  type IntakeCollectionParams,
+  type IntakeFacets,
+  listIntakeCollection,
+} from "./persistence/intake-collection.ts";
 export { type DueKnowledgeReviews, listDueKnowledgeReviews } from "./review-due.ts";
 export * from "./service.ts";
 export * from "./tags.ts";

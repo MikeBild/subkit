@@ -688,10 +688,6 @@ async function conversationGet(
       failure_reason: latest.failure_reason,
     });
   }
-  if (latest.cancelled_at) {
-    return successText({ status: "cancelled", conversation_id });
-  }
-
   const respondInFlight =
     latest.kind === "respond_elicitation" &&
     latest.job_id != null &&
@@ -710,7 +706,11 @@ async function conversationGet(
         })()
       : undefined;
 
-  if (pending && opts.nativeElicitation) {
+  if (latest.cancelled_at && !pending) {
+    return successText({ status: "cancelled", conversation_id });
+  }
+
+  if (pending && opts.nativeElicitation && !latest.cancelled_at) {
     const delivered = await deliverPendingNativeElicitation({
       db,
       principal,

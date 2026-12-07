@@ -1,33 +1,26 @@
 import { formatBytes } from "@shared/file-kinds.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { Checkbox } from "@ui/atoms/checkbox";
 import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel } from "@ui/atoms/pill";
-import { listPageFailure } from "@ui/lib/errors";
 import { FILE_ICON } from "@ui/lib/files";
 import { DropdownMenuItem } from "@ui/molecules/dropdown-menu";
-import { ErrorState } from "@ui/molecules/error-notice";
 import { ConfirmDialog } from "@ui/organisms/confirm-dialog";
 import { dialogFailure } from "@ui/organisms/dialog-frame";
 import { MarkdownDocument } from "@ui/organisms/markdown-document";
 import { Timeline } from "@ui/organisms/timeline";
 import {
-  ArrowRight,
-  BookOpen,
   Bot,
   CheckCircle2,
   ExternalLink,
   Globe,
-  Inbox,
   type LucideIcon,
   MessageSquare,
-  Plus,
   Sparkles,
   StickyNote,
   XCircle,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ApiError, getConversation } from "@/api/client";
 import {
@@ -35,11 +28,9 @@ import {
   deleteDiscardedIntakeClip,
   getIntakeClip,
   getIntakeDefaultCategory,
-  type IntakeState,
   listIntakeCategories,
   rejectIntakeProposal,
   setIntakeClipState,
-  setIntakeDefaultCategory,
   updateIntakeClip,
 } from "@/api/intake";
 import { tenantContentHref } from "@/api/tenant-context";
@@ -48,36 +39,21 @@ import { actorLabel } from "@/app/actor-directory-model";
 import { chatNewHref, conversationHref, recordHref, routerTarget } from "@/app/links";
 import { useSession } from "@/app/session";
 import { Button } from "@/components/cockpit/patterns/controls";
-import { Measured } from "@/components/cockpit/patterns/measure";
-import { TopPageHeader } from "@/components/cockpit/patterns/page-header";
 import { searchWithTab, tabFromSearch } from "@/components/cockpit/patterns/page-tabs";
 import { CollapsibleSection } from "@/components/cockpit/patterns/section";
-import { usePageFailure } from "@/components/cockpit/patterns/use-error-detail";
 import {
-  awaitingAssistantReview,
-  ENTRY_TONE,
   type EntryAttachment,
-  type EntryView,
   entryStrip,
   entryView,
-  groupBy,
   isOpenEntry,
-  matches,
   type Origin,
 } from "@/features/knowledge/model/knowledge";
 import { humanizeCategory } from "@/features/workflows/model";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
-import { plural } from "@/lib/plural";
-import { useSearchParamState } from "@/lib/use-search-param-state";
-import { IntakeDefaultCategoryDialog, IntakeEditDialog, IntakeNoteDialog } from "./intake-dialogs";
+import { IntakeEditDialog } from "./intake-dialogs";
 import { ProposalCard } from "./intake-proposal";
-import { categoryCounts, sortRows, sortValueOf, withCategory } from "./list-model";
-import { type BulkAction, groupLabel, isSelectable, runBulk } from "./model/inbox-bulk";
 import {
-  INTAKE_ORIGINS,
-  INTAKE_STATES,
-  type IntakeOrigin,
   intakeConversationId,
   intakeEvents,
   intakeWriteFailureKey,
@@ -86,103 +62,19 @@ import {
   sessionPlace,
   sessionSnapshot,
 } from "./model/intake-model";
-import { KEYS, useEntries, useProposals, useRefreshKnowledge } from "./queries";
-import {
-  ChatMenu,
-  DetailShell,
-  GroupedTable,
-  type Head,
-  ListSkeleton,
-  ListSummary,
-  Loaded,
-  NameCell,
-  NoMatch,
-  OnboardingCard,
-  Row,
-  StatusCell,
-  Toolbar,
-  useColumnChoice,
-  useListState,
-  usePageMenu,
-  useRel,
-} from "./shell";
-import { InboxBulkBar } from "./ui/inbox-bulk-bar";
+import { KEYS, useProposals, useRefreshKnowledge } from "./queries";
+import { ChatMenu, DetailShell, DetailShellSkeleton, Loaded, useRel } from "./shell";
 
 export const ORIGIN_ICON: Record<Origin, LucideIcon> = {
   browser: Globe,
   assistant: Bot,
   note: StickyNote,
 };
-const STATUS_KEY = {
-  collected: "kn.inbox.status.collected",
-  review: "kn.inbox.status.review",
-  accepted: "kn.inbox.status.accepted",
-  rejected: "kn.inbox.status.rejected",
-} as const;
 const ORIGIN_KEY = {
   browser: "kn.inbox.origin.browser",
   assistant: "kn.inbox.origin.assistant",
   note: "kn.inbox.origin.note",
 } as const;
-const PROMPTS = [
-  "kn.inbox.prompt.review",
-  "kn.inbox.prompt.summarize",
-  "kn.inbox.prompt.contradictions",
-  "kn.inbox.prompt.prepare",
-] as const;
-
-function useEntryViews() {
-  const entries = useEntries();
-  const proposals = useProposals();
-  const views = useMemo(
-    () => (entries.data?.items ?? []).map((i) => entryView(i, proposals.data?.items ?? [])),
-    [entries.data, proposals.data],
-  );
-  return { query: entries, views };
-}
-
-function FlowStrip() {
-  const { t } = useI18n();
-  const steps: [LucideIcon, string][] = [
-    [Inbox, t("kn.inbox.flow.collect")],
-    [Sparkles, t("kn.inbox.flow.suggest")],
-    [CheckCircle2, t("kn.inbox.flow.confirm")],
-    [BookOpen, t("kn.inbox.flow.knowledge")],
-  ];
-  return (
-    <ol
-      aria-label={t("kn.inbox.flowLabel")}
-      className="mb-6 grid gap-3 rounded-xl border bg-card p-4 min-[900px]:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] min-[900px]:items-center"
-    >
-      {steps.flatMap(([I, step], i) => [
-        <li key={step} className="flex items-center gap-3 text-sm">
-          <IconTile icon={I} size="sm" tone={i === 3 ? "success" : "info"} />
-          <span className="min-w-0">{step}</span>
-        </li>,
-        i < 3 ? (
-          <ArrowRight
-            key={`a${step}`}
-            className="hidden size-4 text-muted-foreground min-[900px]:block"
-            aria-hidden
-          />
-        ) : null,
-      ])}
-    </ol>
-  );
-}
-
-const ENTRY_SORT: Record<string, (e: EntryView) => string> = {
-  title: (e) => e.title,
-  category: (e) => e.category,
-  created: (e) => e.created,
-};
-type StateFilter = "all" | IntakeState;
-type OriginFilter = "all" | IntakeOrigin;
-const isStateFilter = (v: string): v is StateFilter =>
-  v === "all" || (INTAKE_STATES as readonly string[]).includes(v);
-const isOriginFilter = (v: string): v is OriginFilter =>
-  v === "all" || (INTAKE_ORIGINS as readonly string[]).includes(v);
-
 export function useIntakeCategories() {
   const { permissions } = useSession();
   const enabled = permissions.includes("intake:read");
@@ -205,388 +97,11 @@ export function useIntakeCategories() {
   return { values, fallback: fallback.data?.category };
 }
 
-export function InboxPage() {
-  const { t, dateTime, locale } = useI18n();
-  const navigate = useNavigate();
-  const session = useSession();
-  const client = useQueryClient();
-  const canWrite = session.permissions.includes("intake:write");
-  const cats = useIntakeCategories();
-  const st = useListState({ category: cats.fallback });
-  const [state, setState] = useSearchParamState<StateFilter>("state", "all", isStateFilter);
-  const [origin, setOrigin] = useSearchParamState<OriginFilter>("origin", "all", isOriginFilter);
-  const [adding, setAdding] = useState(false);
-  const [choosing, setChoosing] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [doomed, setDoomed] = useState<EntryView[]>([]);
-  const [moving, setMoving] = useState(false);
-  const menu = usePageMenu({ categories: "intake" });
-  const { query, views } = useEntryViews();
-  const items = sortRows(
-    views.filter(
-      (e) =>
-        (st.cat === "all" || e.category === st.cat) &&
-        (state === "all" || e.state === state) &&
-        (origin === "all" || e.source === origin) &&
-        matches(st.q, e.title, e.from, e.body),
-    ),
-    sortValueOf(ENTRY_SORT, st.sort.key),
-    st.sort.order,
-  );
-  const other = t("catalog.categoryOther");
-  const key =
-    st.group === "category"
-      ? (e: EntryView) => humanizeCategory(e.category, other)
-      : st.group === "status"
-        ? (e: EntryView) => t(STATUS_KEY[e.status])
-        : st.group === "origin"
-          ? (e: EntryView) => t(ORIGIN_KEY[e.origin])
-          : st.group === "topic"
-            ? (e: EntryView) => groupLabel(e.group, t("kn.groups.topicNone"))
-            : null;
-  const open = views.filter(isOpenEntry).length;
-  const selectable = items.filter(isSelectable);
-  const awaiting = awaitingAssistantReview(
-    views.filter((e) => st.cat === "all" || e.category === st.cat),
-  );
-  const head: Head[] = [
-    ...(canWrite && selectable.length ? [""] : []),
-    { label: t("kn.inbox.col.source"), sort: "title" },
-    { label: t("kn.inbox.col.from"), id: "from", priority: "low" },
-    { label: t("kn.col.category"), sort: "category" },
-    { label: t("kn.col.status"), id: "status" },
-    { label: t("kn.inbox.col.created"), sort: "created", priority: "low" },
-  ];
-  const columns = useColumnChoice(head);
-  const prompts = PROMPTS.map((k) => t(k));
-  const chosen = selectable.filter((e) => selected.has(e.id));
-  const setDefault = useMutation({
-    mutationFn: (category: string) => setIntakeDefaultCategory(category),
-    onSuccess: (_r, category) => {
-      st.setCat(category);
-      setChoosing(false);
-      void client.invalidateQueries({ queryKey: ["intake"] });
-    },
-    onError: (error) => reportFailure(t("common.actionFailed"), error),
-  });
-  const remove = useMutation({
-    mutationFn: async (list: EntryView[]) => {
-      let conflicts = 0;
-      for (const e of list) {
-        try {
-          await deleteDiscardedIntakeClip(e.id, e.version);
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 409) conflicts++;
-          else throw error;
-        }
-      }
-      return { conflicts, many: list.length > 1 };
-    },
-    onSuccess: ({ conflicts, many }) => {
-      if (conflicts) toast.error(t("intake.deleteConflict"));
-      else toast.success(t(many ? "intake.deleteSelectedSuccess" : "intake.deleteSuccess"));
-      setSelected(new Set());
-      setDoomed([]);
-      void client.invalidateQueries({ queryKey: ["intake"] });
-    },
-    onError: (error) => reportFailure(t("common.actionFailed"), error),
-  });
-  const bulk = useMutation({
-    mutationFn: ({ list, category }: { list: EntryView[]; category?: string }) =>
-      runBulk(
-        list,
-        (e) =>
-          category
-            ? updateIntakeClip(e.id, { category, expected_version: e.version })
-            : setIntakeClipState(e.id, { state: "discarded", expected_version: e.version }),
-        (error) => error instanceof ApiError && error.status === 409,
-      ),
-    onSuccess: ({ conflicts }, { category }) => {
-      if (conflicts) toast.error(t("intake.bulk.conflict", { count: conflicts }));
-      else toast.success(t(category ? "intake.bulk.moved" : "intake.bulk.discarded"));
-      setSelected(new Set());
-      setMoving(false);
-      void client.invalidateQueries({ queryKey: ["intake"] });
-    },
-    onError: (error) => reportFailure(t("common.actionFailed"), error),
-  });
-  const onBulk = (action: BulkAction) => {
-    if (action === "remove") setDoomed(chosen);
-    else if (action === "move") setMoving(true);
-    else if (action === "discard") bulk.mutate({ list: chosen });
-    else
-      void navigate(
-        routerTarget(
-          chatNewHref({
-            prompt: t("kn.inbox.prompt.prepare"),
-            intakeItemIds: chosen.map((e) => e.id),
-          }),
-        ),
-      );
-  };
-  const toggle = (id: string, on: boolean) =>
-    setSelected((s) => {
-      const next = new Set(s);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  const stateOptions = (["all", ...INTAKE_STATES] as StateFilter[]).map((v) => ({
-    value: v,
-    label: t(v === "all" ? "kn.groups.all" : `intake.state.${v}`),
-  }));
-  const originOptions = (["all", ...INTAKE_ORIGINS] as OriginFilter[]).map((v) => ({
-    value: v,
-    label: t(v === "all" ? "kn.groups.all" : `intake.origin.${v}`),
-  }));
-  const reset = () => {
-    st.reset();
-    setState("all");
-    setOrigin("all");
-  };
-  const failure = usePageFailure(
-    listPageFailure({
-      failed: query.isError,
-      loaded: query.data !== undefined,
-      onRetry: () => void query.refetch(),
-      error: query.error,
-      collectionId: "kn",
-    }),
-  );
-  if (failure) return <ErrorState {...failure} heading="h1" />;
-  return (
-    <div>
-      <TopPageHeader
-        title={t("nav.inbox")}
-        action={
-          <div className="flex items-center gap-2">
-            <ChatMenu
-              label={t("kn.inbox.reviewInChat")}
-              prompts={prompts}
-              items={[
-                ...menu.items,
-                ...(canWrite
-                  ? [
-                      {
-                        label: t("intake.chooseDefault"),
-                        onSelect: () => setChoosing(true),
-                        testId: "kn-inbox-default-category",
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-            {canWrite && (
-              <Button data-testid="kn-inbox-add" onClick={() => setAdding(true)}>
-                <Plus className="size-4" aria-hidden />
-                {t("kn.inbox.add")}
-              </Button>
-            )}
-          </div>
-        }
-      />
-      <FlowStrip />
-      {query.data && views.length === 0 && (
-        <OnboardingCard
-          icon={Inbox}
-          title={t("kn.inbox.onboardTitle")}
-          text={t("kn.inbox.onboardText")}
-        >
-          {canWrite && (
-            <Button
-              data-testid="kn-inbox-addNote"
-              size="sm"
-              variant="outline"
-              onClick={() => setAdding(true)}
-            >
-              <StickyNote className="size-4" aria-hidden />
-              {t("kn.inbox.addNote")}
-            </Button>
-          )}
-        </OnboardingCard>
-      )}
-      <Loaded query={query}>
-        {() => (
-          <>
-            <Toolbar
-              st={st}
-              groups={["category", "status", "origin", "topic"]}
-              categories={withCategory(categoryCounts(views), st.cat)}
-              columns={columns}
-              onReset={reset}
-              filters={[
-                {
-                  label: t("kn.col.status"),
-                  value: state,
-                  defaultValue: "all",
-                  onChange: (v) => setState(isStateFilter(v) ? v : "all"),
-                  options: stateOptions,
-                  testId: "kn-inbox-state",
-                },
-                {
-                  label: t("kn.groups.origin"),
-                  value: origin,
-                  defaultValue: "all",
-                  onChange: (v) => setOrigin(isOriginFilter(v) ? v : "all"),
-                  options: originOptions,
-                  testId: "kn-inbox-origin",
-                },
-              ]}
-            />
-            <ListSummary
-              testId="kn-inbox-summary"
-              parts={[
-                plural(t, "kn.inbox.count", items.length, { open }),
-                awaiting > 0 ? (
-                  <Button
-                    key="awaiting"
-                    data-testid="intake-awaiting-review"
-                    variant="link"
-                    className="h-auto shrink whitespace-normal px-0 text-left text-sm"
-                    onClick={() => setOrigin("session")}
-                  >
-                    {t(
-                      awaiting === 1 ? "intake.awaitingReview.one" : "intake.awaitingReview.other",
-                      { count: awaiting },
-                    )}
-                  </Button>
-                ) : null,
-              ]}
-            />
-            {canWrite && (
-              <InboxBulkBar
-                chosen={chosen}
-                pending={bulk.isPending || remove.isPending}
-                onClear={() => setSelected(new Set())}
-                onAction={onBulk}
-              />
-            )}
-            {items.length ? (
-              <GroupedTable
-                head={head}
-                hidden={columns.hidden}
-                sort={st.sort}
-                onSort={st.sortBy}
-                groups={groupBy(items, key)}
-                row={(e) => {
-                  const I = ORIGIN_ICON[e.origin];
-                  return (
-                    <Row
-                      key={e.id}
-                      onOpen={() => void navigate({ to: recordHref("intake", e.id) })}
-                      label={e.title}
-                    >
-                      {canWrite && selectable.length > 0 && (
-                        <td className="w-10">
-                          {isSelectable(e) && (
-                            <Checkbox
-                              data-testid="kn-inbox-select"
-                              aria-label={t("intake.selectEntry", { title: e.title })}
-                              checked={selected.has(e.id)}
-                              onClick={(ev) => ev.stopPropagation()}
-                              onCheckedChange={(v) => toggle(e.id, v === true)}
-                            />
-                          )}
-                        </td>
-                      )}
-                      <td>
-                        <NameCell
-                          icon={
-                            <IconTile
-                              icon={e.attachment ? FILE_ICON[e.attachment.kind] : I}
-                              size="sm"
-                            />
-                          }
-                          title={e.title}
-                          sub={
-                            e.attachment
-                              ? `${e.attachment.name} · ${formatBytes(e.attachment.size, locale)}`
-                              : t(ORIGIN_KEY[e.origin])
-                          }
-                        />
-                      </td>
-                      <td className="text-muted-foreground">
-                        <Measured measure="label">{e.from}</Measured>
-                      </td>
-                      <td>{humanizeCategory(e.category, other)}</td>
-                      <td>
-                        <StatusCell tone={ENTRY_TONE[e.status]} label={t(STATUS_KEY[e.status])} />
-                      </td>
-                      <td className="whitespace-nowrap text-muted-foreground">
-                        {dateTime(e.created)}
-                      </td>
-                    </Row>
-                  );
-                }}
-              />
-            ) : views.length ? (
-              <NoMatch onReset={reset} />
-            ) : null}
-          </>
-        )}
-      </Loaded>
-      {canWrite && (
-        <IntakeNoteDialog
-          categories={cats.values}
-          initialCategory={st.cat !== "all" ? st.cat : cats.fallback}
-          open={adding}
-          onOpenChange={setAdding}
-          onCreated={(clip) => {
-            setAdding(false);
-            void navigate({ to: recordHref("intake", clip.id) });
-          }}
-        />
-      )}
-      {canWrite && (
-        <IntakeDefaultCategoryDialog
-          category={cats.fallback}
-          initialCategory={st.cat !== "all" ? st.cat : undefined}
-          categories={cats.values}
-          open={choosing}
-          onOpenChange={setChoosing}
-          onSave={(category) => setDefault.mutate(category)}
-        />
-      )}
-      {canWrite && (
-        <IntakeDefaultCategoryDialog
-          category={undefined}
-          initialCategory={undefined}
-          categories={cats.values}
-          open={moving}
-          onOpenChange={setMoving}
-          onSave={(category) => bulk.mutate({ list: chosen, category })}
-          title={t("intake.bulk.moveTitle", { count: chosen.length })}
-          submitLabel={t("intake.bulk.move")}
-          testId="kn-inbox-bulk-move"
-        />
-      )}
-      <ConfirmDialog
-        destructive
-        testId="kn-inbox-delete-selected-confirm"
-        open={doomed.length > 0}
-        onOpenChange={(v) => !v && setDoomed([])}
-        title={
-          doomed.length > 1
-            ? t("intake.deleteSelected", { count: doomed.length })
-            : t("kn.deleteTitle", { name: doomed[0]?.title ?? "" })
-        }
-        consequence={t(
-          doomed.length > 1 ? "intake.deleteSelectedConsequence" : "intake.deleteConsequence",
-        )}
-        confirmLabel={t("intake.delete")}
-        onConfirm={() => remove.mutate(doomed)}
-      />
-      {menu.dialogs}
-    </div>
-  );
-}
-
 export function InboxEntryPage({ id }: { id: string }) {
   const item = useQuery({ queryKey: KEYS.entry(id), queryFn: () => getIntakeClip(id) });
   const proposals = useProposals();
-  if (!item.data && !item.isError) return <ListSkeleton />;
   return (
-    <Loaded query={item}>
+    <Loaded query={item} skeleton={<DetailShellSkeleton />}>
       {(clip) => <EntryDetail key={clip.id} clip={clip} proposals={proposals.data?.items ?? []} />}
     </Loaded>
   );

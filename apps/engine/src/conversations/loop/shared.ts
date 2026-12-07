@@ -1,3 +1,4 @@
+import { languageFor } from "../../identity/index.ts";
 import {
   type ActorFields,
   countModelMessagesTokens,
@@ -5,11 +6,21 @@ import {
 } from "../../llm/accounting/index.ts";
 import { elicitationActorType } from "../core/loop.ts";
 import { createElicitation } from "../elicitations.ts";
+import { inferReplyLocale, type ReplyLocale } from "../handoff-summary.ts";
 import { appendMessage, buildModelMessages } from "../persistence/index.ts";
 import { replayedToolOutput } from "../tools/sdk-wrap/model-output.ts";
 import type { TurnSignals } from "../tools/sdk-wrap.ts";
 import type { TurnEvent } from "../types.ts";
 import type { AssembledPrompt, RunLoopParams } from "./types.ts";
+
+export async function replyLocale(
+  p: RunLoopParams,
+  ingestedUserMessage: string | null,
+): Promise<ReplyLocale> {
+  if (p.locale) return p.locale;
+  if (p.surface === "mcp") return languageFor(p.tenant_id, p.db, null);
+  return inferReplyLocale(ingestedUserMessage);
+}
 
 export function conversationMessages(p: RunLoopParams) {
   return buildModelMessages(p.db, p.tenant_id, p.conversation_id, {

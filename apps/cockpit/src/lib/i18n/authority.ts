@@ -20,7 +20,6 @@ export const authorityEn = {
   "authority.review.model.also":
     "Also sends step data to the workspace AI model. Each call counts against the AI budget.",
   "authority.review.model.group": "AI model",
-  "authority.review.model.budget": "Counts against the AI budget",
   "authority.review.model.tokens": "At most {count} output tokens per call",
   "authority.review.model.tokensPerItem": "At most {count} output tokens per call, once per item",
   "authority.review.model.data": "Sends: {paths}",
@@ -45,7 +44,7 @@ export const authorityEn = {
   "authority.review.unbound": "Any {names}: the approval does not limit which one.",
   "authority.review.paging": "Pages through {params}.",
   "authority.review.runtimeValues":
-    "Values such as a date or a commit are produced at run time. Approved are target, shape and ceiling.",
+    "What exactly is sent is decided during the run. The approval limits target, shape and amount, not the content.",
   "authority.review.problem": "This version cannot be approved yet.",
   "authority.review.replaces": "Replaces {version}",
   "authority.review.startRun": "Start a run afterwards",
@@ -54,7 +53,7 @@ export const authorityEn = {
     "Otherwise nothing runs until a schedule, a webhook or a person starts it.",
   "authority.review.approve": "Approve",
   "authority.review.approveWrites": "Approve with write access",
-  "authority.review.lead": "You decide what this workflow may do. The approval stays with you.",
+  "authority.review.lead": "You decide what this workflow may do.",
   "authority.review.activateOnly": "Apply only",
   "authority.review.adopt": "Apply",
   "authority.adopted": "Applied. The existing approval stays valid.",
@@ -99,7 +98,7 @@ export const authorityEn = {
   "authority.scope.environment.title": "This approval only applies to {selected}",
   "authority.scope.environment.description":
     "The workflow is started automatically in {runsIn}. It stays unapproved there.",
-  "authority.scope.version.title": "You are approving a draft",
+  "authority.scope.version.title": "You are approving a new version",
   "authority.scope.version.description":
     "{active} is running. Approving applies the draft in its place.",
   "authority.scope.version.first": "No version is running yet. Approving applies this one.",
@@ -113,7 +112,7 @@ export const authorityEn = {
   "authority.suggestion.hookMinimum.other":
     "Suggested minimum for a webhook: only {count} calls arrived in the last {days} days.",
   "authority.adjustPrompt":
-    "Automatic runs of this workflow cannot be approved yet. Diagnose which steps block the approval and change exactly those steps so an approval can cover them; keep the schedule and destinations unless I ask otherwise. Check the change without live effects and save it as a draft. Do not activate or approve anything: a person approves in the dialog afterwards. If no permitted change exists, say plainly why and what works instead. If a business detail such as a sender or recipient is missing, ask one short question with clear options and a recommendation. Answer briefly, without code or tool names.",
+    "Why can’t automatic runs of this workflow be approved? Please change the blocking steps so an approval can cover them and save the change as a draft.",
   "authority.incompleteTitle": "Request details are incomplete",
   "authority.incompleteDescription":
     "Check again. If details are still missing, adjust the workflow before granting permission.",
@@ -124,7 +123,7 @@ export const authorityEn = {
   "authority.noneActive": "no version yet",
   "authority.carryOver.hint":
     "This version reaches nothing the current approval does not already cover. Applying it carries that approval over; nothing new needs approving.",
-  "authority.activatedOnly": "Draft applied. Runs are not approved yet.",
+  "authority.activatedOnly": "Version applied. Runs are not approved yet.",
   "authority.configuredConnector": "Configured connector",
   "authority.reviewExpired": "Review is no longer current",
   "authority.reviewExpiredHint": "Check again before granting permission.",
@@ -160,7 +159,10 @@ export const authorityEn = {
     "Production: works with your real data. Needed when a schedule or a call from outside starts it.",
   "authority.decision.none.title": "Not possible yet",
   "authority.decision.unnamedConnector": "A connector",
-  "authority.decision.block.connector_missing": "{connector} does not exist in {environment}.",
+  "authority.decision.block.connector_missing":
+    "{connector} is not set up in {environment} yet. Each environment has its own connectors.",
+  "authority.decision.remedy.setUpProd": "Set up in Production",
+  "authority.decision.remedy.setUpDev": "Set up in Test",
   "authority.decision.block.connector_without_sign_in":
     "{connector} has no sign-in in {environment}.",
   "authority.decision.block.connector_needs_sign_in_again":
@@ -253,8 +255,6 @@ export const authorityEn = {
     "Reviewed ceiling: 1 request per run. This number is reviewed, but not yet counted by the system.",
   "authority.boundary.calls.other":
     "Reviewed ceiling: {count} requests per run. This number is reviewed, but not yet counted by the system.",
-  "authority.boundary.contentNotice":
-    "The content is decided at run time. This approval limits where the request goes and how large it is — not what it contains, for example which records it changes or removes.",
   "authority.call.title": "Step {step} starts the workflow „{name}“ (version {version})",
   "authority.call.scope":
     "Everything below is what that workflow does on every start. This approval covers exactly this version; a new version needs a new approval.",
@@ -353,7 +353,7 @@ export const authorityEn = {
     "This step is a report e-mail or a content publication. Those have their own, stricter review of the recipient or the published items — a general limit does not belong here.",
   "authority.trial.title": "Trial run in progress",
   "authority.trial.what":
-    "This trial run reads from your connected systems for real and holds back every write, so nothing is changed there.",
+    "A trial run reads from your connected systems for real and holds back every write.",
   "authority.trial.elapsed": "Running for {seconds} seconds.",
   "authority.trial.alreadyRunning":
     "A trial run for this workflow is already in progress — most likely in another tab. This one is waiting for it rather than starting a second.",
@@ -469,11 +469,10 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.review.readOnly": "Liest nur aus {scope} bei {service}. Ändert nichts.",
   "authority.review.writes": "Schreibt an {service}.",
   "authority.review.model.only":
-    "Schickt Daten aus Schritten an das KI-Modell deines Workspaces. Jeder Aufruf zählt gegen dein KI-Budget.",
+    "Schickt Daten aus Schritten an das KI-Modell dieses Arbeitsbereichs. Jeder Aufruf zählt gegen das KI-Budget.",
   "authority.review.model.also":
-    "Schickt außerdem Daten aus Schritten an das KI-Modell deines Workspaces. Jeder Aufruf zählt gegen dein KI-Budget.",
+    "Schickt außerdem Daten aus Schritten an das KI-Modell dieses Arbeitsbereichs. Jeder Aufruf zählt gegen das KI-Budget.",
   "authority.review.model.group": "KI-Modell",
-  "authority.review.model.budget": "Zählt gegen dein KI-Budget",
   "authority.review.model.tokens": "Höchstens {count} Ausgabe-Tokens pro Aufruf",
   "authority.review.model.tokensPerItem":
     "Höchstens {count} Ausgabe-Tokens pro Aufruf, einmal pro Eintrag",
@@ -500,7 +499,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.review.unbound": "Beliebige {names}: welche, begrenzt die Freigabe nicht.",
   "authority.review.paging": "Blättert über {params}.",
   "authority.review.runtimeValues":
-    "Werte wie Datum oder Commit entstehen zur Laufzeit. Freigegeben sind Ziel, Form und Obergrenze.",
+    "Was genau gesendet wird, entsteht erst beim Run. Die Freigabe begrenzt Ziel, Form und Menge, nicht den Inhalt.",
   "authority.review.problem": "Diese Version lässt sich noch nicht freigeben.",
   "authority.review.replaces": "Ersetzt {version}",
   "authority.review.startRun": "Danach einen Run starten",
@@ -509,7 +508,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Sonst läuft nichts, bis ein Zeitplan, ein Webhook oder eine Person ihn startet.",
   "authority.review.approve": "Freigeben",
   "authority.review.approveWrites": "Mit Schreibzugriff freigeben",
-  "authority.review.lead": "Du legst fest, was dieser Workflow darf. Die Freigabe bleibt bei dir.",
+  "authority.review.lead": "Du legst fest, was dieser Workflow darf.",
   "authority.review.activateOnly": "Nur übernehmen",
   "authority.review.adopt": "Übernehmen",
   "authority.adopted": "Übernommen. Die bestehende Freigabe gilt weiter.",
@@ -554,7 +553,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.scope.environment.title": "Diese Freigabe gilt nur für {selected}",
   "authority.scope.environment.description":
     "Automatisch gestartet wird der Workflow in {runsIn}. Dort bleibt er ohne Freigabe.",
-  "authority.scope.version.title": "Du gibst einen Entwurf frei",
+  "authority.scope.version.title": "Du gibst eine neue Version frei",
   "authority.scope.version.description":
     "Es läuft {active}. Mit der Freigabe wird der Entwurf an seiner Stelle übernommen.",
   "authority.scope.version.first":
@@ -570,7 +569,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.suggestion.hookMinimum.other":
     "Vorschlag: Mindestwert für Webhooks – in den letzten {days} Tagen kamen nur {count} Aufrufe.",
   "authority.adjustPrompt":
-    "Automatische Runs dieses Ablaufs lassen sich noch nicht freigeben. Ermittle, welche Schritte die Freigabe blockieren, und baue genau diese Schritte so um, dass eine Freigabe sie abdecken kann; Zeitplan und Ziele bleiben, außer ich wünsche es anders. Prüfe die Änderung ohne Live-Wirkungen und speichere sie als Entwurf. Aktiviere nichts und gib nichts frei: Die Freigabe erteilt danach ein Mensch im Dialog. Ist kein zulässiger Umbau möglich, sage klar warum und was stattdessen geht. Fehlt eine fachliche Angabe wie Absender oder Empfänger, stelle eine kurze Frage mit klaren Auswahlmöglichkeiten und einer Empfehlung. Antworte knapp, ohne Code oder Tool-Namen.",
+    "Warum lassen sich automatische Runs dieses Workflows nicht freigeben? Bitte bau die blockierenden Schritte so um, dass eine Freigabe sie abdeckt, und speichere die Änderung als Entwurf.",
   "authority.incompleteTitle": "Anfragedetails fehlen",
   "authority.incompleteDescription":
     "Erneut prüfen. Fehlen weiterhin Details, den Workflow vor der Freigabe anpassen.",
@@ -581,8 +580,8 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.noneActive": "noch keine Version",
   "authority.carryOver.hint":
     "Diese Version erreicht nichts, was die bestehende Freigabe nicht schon abdeckt. Beim Übernehmen gilt die Freigabe weiter; neu freizugeben ist nichts.",
-  "authority.activatedOnly": "Entwurf übernommen. Runs sind noch nicht freigegeben.",
-  "authority.configuredConnector": "Konfigurierter Connector",
+  "authority.activatedOnly": "Version übernommen. Runs sind noch nicht freigegeben.",
+  "authority.configuredConnector": "Konfigurierter Konnektor",
   "authority.reviewExpired": "Prüfung nicht mehr aktuell",
   "authority.reviewExpiredHint": "Vor der Freigabe erneut prüfen.",
   "authority.grantOpen": "Freigabe prüfen",
@@ -599,8 +598,8 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Die Grenzen könnten sich geändert haben, deiner Sitzung könnte die Berechtigung fehlen oder die Antwort könnte verloren gegangen sein. Prüfe den Freigabeverlauf vor einer neuen Freigabe; diese Anfrage wird nicht automatisch wiederholt.",
   "authority.prepare": "Erneut prüfen",
   "authority.granting": "Wird freigegeben…",
-  "authority.connector": "Connector",
-  "authority.directRequest": "Direkte Anfrage ohne Connector",
+  "authority.connector": "Konnektor",
+  "authority.directRequest": "Direkte Anfrage ohne Konnektor",
   "authority.usedByRun": "Für diesen Run gespeicherte Freigabe",
   "authority.noStoredBinding": "Keine Bindung an eine Freigabe gespeichert",
   "authority.version": "Version",
@@ -616,8 +615,11 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.decision.choice.prod":
     "Echtbetrieb: arbeitet mit deinen echten Daten. Nötig, wenn ein Zeitplan oder ein Aufruf von außen ihn startet.",
   "authority.decision.none.title": "Noch nicht möglich",
-  "authority.decision.unnamedConnector": "Ein Connector",
-  "authority.decision.block.connector_missing": "{connector} gibt es im {environment} nicht.",
+  "authority.decision.unnamedConnector": "Ein Konnektor",
+  "authority.decision.block.connector_missing":
+    "{connector} ist im {environment} noch nicht eingerichtet. Jede Umgebung hat eigene Konnektoren.",
+  "authority.decision.remedy.setUpProd": "Im Echtbetrieb einrichten",
+  "authority.decision.remedy.setUpDev": "Im Test einrichten",
   "authority.decision.block.connector_without_sign_in":
     "{connector} hat im {environment} keine Anmeldung.",
   "authority.decision.block.connector_needs_sign_in_again":
@@ -645,7 +647,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.runs": "Maximale Runs",
   "authority.remaining": "Noch {remaining} von {max} Runs",
   "authority.effects": "Operationen und externe Ziele",
-  "authority.noEffects": "Keine Connector-Wirkungen in diesem Manifest.",
+  "authority.noEffects": "Keine Konnektor-Wirkungen in diesem Manifest.",
   "authority.unboundTarget": "Ziel nicht gebunden",
   "authority.storage.write": "Berichtsdateien speichern",
   "authority.storage.read": "Berichtsdateien lesen",
@@ -712,8 +714,6 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Geprüfte Obergrenze: 1 Anfrage pro Run. Diese Zahl ist geprüft, wird vom System aber noch nicht mitgezählt.",
   "authority.boundary.calls.other":
     "Geprüfte Obergrenze: {count} Anfragen pro Run. Diese Zahl ist geprüft, wird vom System aber noch nicht mitgezählt.",
-  "authority.boundary.contentNotice":
-    "Der Inhalt entsteht erst zur Laufzeit. Diese Freigabe begrenzt, wohin die Anfrage geht und wie groß sie ist — nicht, was sie enthält, zum Beispiel welche Einträge sie ändert oder entfernt.",
   "authority.call.title": "Schritt {step} startet den Workflow „{name}“ (Version {version})",
   "authority.call.scope":
     "Alles Folgende führt dieser Workflow bei jedem Start aus. Die Freigabe gilt genau für diese Version; eine neue Version braucht eine neue Freigabe.",
@@ -721,11 +721,11 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.issueStep": "Schritt {step}",
   "authority.issueInCall": "Schritt {step}, im Workflow, den {call} startet",
   "authority.issue.missing_binding":
-    "Dieser Schritt ließ sich keinem Connector zuordnen, es gibt also kein Ziel zum Freigeben.",
+    "Dieser Schritt ließ sich keinem Konnektor zuordnen, es gibt also kein Ziel zum Freigeben.",
   "authority.issue.binding_mismatch":
     "Was dieser Schritt deklariert und wozu er sich auflöst, stimmt nicht mehr überein.",
   "authority.issue.environment_mismatch":
-    "Dieser Schritt nutzt einen Connector, den es hier nicht gibt.",
+    "Dieser Schritt nutzt einen Konnektor, den es hier nicht gibt.",
   "authority.issue.dynamic_request":
     "Wohin diese Anfrage geht, entscheidet sich zur Laufzeit und ist durch nichts Prüfbares begrenzt.",
   "authority.issue.unknown_effect":
@@ -814,7 +814,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Dieser Schritt ist eine Bericht-E-Mail oder eine Veröffentlichung. Dafür gibt es eine eigene, strengere Prüfung des Empfängers bzw. der veröffentlichten Einträge; eine allgemeine Grenze gehört hier nicht hin.",
   "authority.trial.title": "Probe-Run läuft",
   "authority.trial.what":
-    "Dieser Probe-Run liest wirklich aus deinen verbundenen Systemen und hält jeden Schreibzugriff zurück, sodass dort nichts geändert wird.",
+    "Ein Probe-Run liest wirklich aus deinen verbundenen Systemen und hält jeden Schreibzugriff zurück.",
   "authority.trial.elapsed": "Läuft seit {seconds} Sekunden.",
   "authority.trial.alreadyRunning":
     "Für diesen Workflow läuft bereits ein Probe-Run — vermutlich in einem anderen Tab. Dieser wartet darauf, statt einen zweiten zu starten.",
@@ -833,7 +833,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.refusal.report_delivery_unreachable":
     "Ein Probe-Run ist nie bis zu diesem Schritt gekommen, also hat niemand gesehen, wer die E-Mail bekäme. Ein weiterer Probe-Run hilft nicht, wenn der Schritt erst erreicht wird, nachdem etwas gesendet wurde — genau das hält ein Probe-Run zurück. Nenne den Empfänger stattdessen am Schritt selbst; was tatsächlich gesendet wird, wird weiterhin jedes Mal dagegen geprüft.",
   "authority.refusal.target_unresolved":
-    "Das Ziel lässt sich nicht ermitteln: Der Connector hat keine Basisadresse und der Pfad ist keine vollständige Adresse.",
+    "Das Ziel lässt sich nicht ermitteln: Der Konnektor hat keine Basisadresse und der Pfad ist keine vollständige Adresse.",
   "authority.refusal.path_unsupported":
     "Die Adresse ist so zusammengesetzt, dass eine Grenze sie nicht Abschnitt für Abschnitt beschreiben kann.",
   "authority.refusal.partial_segment_placeholder":
@@ -855,11 +855,11 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.refusal.delete_requires_enum":
     "Eine Entfernung muss genau benennen, was sie entfernen darf — kein Muster.",
   "authority.refusal.created_by_workflow_misplaced":
-    "Nur eine Entfernung über einen Connector darf ein Pfadsegment auf IDs begrenzen, die dieser Workflow angelegt hat.",
+    "Nur eine Entfernung über einen Konnektor darf ein Pfadsegment auf IDs begrenzen, die dieser Workflow angelegt hat.",
   "authority.refusal.variable_in_base_prefix":
     "Ein Platzhalter steht im festen Teil der Adresse. Damit könnte sich das Ziel selbst verschieben.",
   "authority.refusal.enum_value_unroutable":
-    "Einer der erlaubten Werte führt nirgendwohin, das dieser Connector erreichen kann.",
+    "Einer der erlaubten Werte führt nirgendwohin, das dieser Konnektor erreichen kann.",
   "authority.refusal.boundary_invalid":
     "Die Grenze an diesem Schritt ist so, wie sie dasteht, nicht lesbar.",
   "authority.refusal.variables_mismatch":
@@ -882,7 +882,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.refusal.content_type_invalid":
     "Der angegebene Inhaltstyp ist so, wie er dasteht, nicht lesbar.",
   "authority.refusal.base_unresolved":
-    "Die Speicheradresse lässt sich aus diesem Connector nicht ermitteln.",
+    "Die Speicheradresse lässt sich aus diesem Konnektor nicht ermitteln.",
   "authority.grantSaved": "Freigabe gespeichert. Der Entscheidungsstatus wurde aktualisiert.",
   "authority.headline.runs.one": "bis zu {max} Run",
   "authority.headline.runs.other": "bis zu {max} Runs",

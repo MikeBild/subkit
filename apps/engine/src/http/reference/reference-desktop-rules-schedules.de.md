@@ -189,7 +189,7 @@ Das Cockpit kündigt aus dem Strom nichts an; es aktualisiert nur seine Listen. 
 
 Die Felder von `clients.desktop` in `/.well-known/service-descriptor.json` sind in „Desktop-Anmeldung betreiben“ beschrieben.
 
-### Ereignisse und Punkte der Liste „Braucht dich“
+### Ereignisse und Punkte im Eingang
 
 Drei Ereignistypen sind neu. Alle drei lassen sich in Abonnements und Webhooks nutzen, und der `subkit`-Eingang eines neuen Arbeitsbereichs bekommt sie.
 

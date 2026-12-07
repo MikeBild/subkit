@@ -9,6 +9,7 @@ import { DropdownMenuItem } from "@ui/molecules/dropdown-menu";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { ErrorNotice, ErrorState, FieldError } from "@ui/molecules/error-notice";
 import { StatusStrip } from "@ui/molecules/status-strip";
+import { Collection, type CollectionEntry } from "@ui/organisms/collection";
 import { ConfirmDialog } from "@ui/organisms/confirm-dialog";
 import {
   Dialog,
@@ -44,7 +45,6 @@ import { usePageFailure } from "@/components/cockpit/patterns/use-error-detail";
 import { CatalogPurpose } from "@/features/catalog";
 import { SkillProposalSheet } from "@/features/decisions";
 import {
-  groupBy,
   SCOPE_APPLIES,
   SKILL_TONE,
   type SkillScopeView,
@@ -76,30 +76,28 @@ import {
 } from "@/features/knowledge/model/skills-model";
 import { humanizeCategory } from "@/features/workflows/model";
 import { reportFailure } from "@/lib/action-failure";
+import { categoryOfFilter } from "@/lib/catalog-collection";
 import { useI18n } from "@/lib/i18n-context";
 import { plural } from "@/lib/plural";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { useDirtyGuard } from "@/lib/use-dirty-guard";
-import { categoryCounts, createdByMatches, sortRows, sortValueOf } from "./list-model";
+import { type KnowledgeGroupings, useKnowledgeCollection } from "./hooks/use-knowledge-collection";
 import { KEYS, useMarkdownRefs, useRefreshKnowledge, useSkills } from "./queries";
 import {
   ChatMenu,
   ConfirmDelete,
   DetailShell,
+  DetailShellSkeleton,
   GroupedTable,
-  type Head,
-  ListSkeleton,
+  GroupedTableSkeleton,
+  KNOWLEDGE_LIST_SKELETON,
   ListSummary,
   Loaded,
   NameCell,
-  NoMatch,
   OnboardingCard,
   Row,
   StatusCell,
-  Toolbar,
   UsageList,
-  useColumnChoice,
-  useListState,
   useMetadataMenu,
   usePageMenu,
   useRel,
@@ -174,59 +172,50 @@ function useCreateSkill() {
   });
 }
 
-const SKILL_SORT: Record<string, (x: SkillView) => string | number> = {
-  name: (x) => x.name,
-  status: (x) => x.status,
-  applies: (x) => x.binding,
-  scope: (x) => x.scope,
-  changed: (x) => x.changed,
-};
+const SKILL_GROUPS: KnowledgeGroupings<SkillView> = (t, other) => [
+  {
+    id: "category",
+    label: t("kn.groups.category"),
+    key: (x) => humanizeCategory(x.category, other),
+  },
+  { id: "status", label: t("kn.groups.status"), key: (x) => t(STATUS_KEY[x.status]) },
+  { id: "scope", label: t("kn.groups.scope"), key: (x) => t(SCOPE_KEY[x.scope]) },
+];
 
 export function SkillsPage({ creating = false }: { creating?: boolean }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const session = useSession();
   const canWrite = session.permissions.includes("skill:write");
-  const st = useListState();
   const rel = useRel();
   const create = useCreateSkill();
-  const menu = usePageMenu({ pkg: "skill", categories: "skill", category: st.cat });
   const search = useRouterState({ select: (state) => state.location.searchStr });
   const [templateKey, setTemplateKey] = useState(() => {
     const k = tabFromSearch(search, "template", TEMPLATES, "");
     return k ? (k as (typeof TEMPLATES)[number]) : null;
   });
   const [editing, setEditing] = useState(creating || templateKey !== null);
-  const query = useSkills(st.q);
+  const query = useSkills();
   const candidates = useCandidates(session.permissions.includes("skill:read"));
   const open = (candidates.data?.items ?? []).filter(isDetectedPattern).length;
   const views = useMemo(() => (query.data?.items ?? []).map(skillView), [query.data]);
   const other = t("catalog.categoryOther");
-  const items = sortRows(
-    views.filter(
-      (x) =>
-        (st.cat === "all" || x.category === st.cat) &&
-        createdByMatches(x.describedBy, st.createdBy),
+  const model = useKnowledgeCollection(views, SKILL_GROUPS);
+  const menu = usePageMenu({
+    pkg: "skill",
+    categories: "skill",
+    category: categoryOfFilter(model.state.filter),
+  });
+  const entry = (x: SkillView): CollectionEntry => ({
+    title: x.name,
+    sub: [humanizeCategory(x.category, other), `v${x.version}`, t(BINDING_KEY[x.binding])].join(
+      " · ",
     ),
-    sortValueOf(SKILL_SORT, st.sort.key),
-    st.sort.order,
-  );
-  const key =
-    st.group === "category"
-      ? (x: SkillView) => humanizeCategory(x.category, other)
-      : st.group === "status"
-        ? (x: SkillView) => t(STATUS_KEY[x.status])
-        : st.group === "scope"
-          ? (x: SkillView) => t(SCOPE_KEY[x.scope])
-          : null;
-  const head: Head[] = [
-    { label: t("kn.skills.col.skill"), sort: "name" },
-    { label: t("kn.col.status"), sort: "status" },
-    { label: t("kn.skills.col.applies"), sort: "applies" },
-    { label: t("kn.skills.col.scope"), sort: "scope", priority: "low" },
-    { label: t("kn.col.changed"), sort: "changed", priority: "low" },
-  ];
-  const columns = useColumnChoice(head);
+    lead: "brush",
+    status: { label: t(STATUS_KEY[x.status]), tone: SKILL_TONE[x.status] },
+    meta: rel(x.changed),
+    onOpen: () => void navigate({ to: recordHref("skills", x.id) }),
+  });
   const template = (k: (typeof TEMPLATES)[number]): Draft => ({
     name: t(`kn.skills.template.${k}.name`),
     body: t(`kn.skills.template.${k}.body`),
@@ -247,6 +236,15 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
       <TopPageHeader
         title={t("nav.skills")}
         help={t("kn.skills.help")}
+        summary={
+          <ListSummary
+            testId="kn-skills-summary"
+            kind="skill"
+            loaded={query.data}
+            pending={!query.data}
+            parts={[plural(t, "kn.skills.count", model.result.shown.length)]}
+          />
+        }
         action={
           <div className="flex items-center gap-2">
             <ChatMenu items={menu.items} prompts={PROMPTS.map((k) => t(k))} />
@@ -272,7 +270,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
           </Button>
         </div>
       )}
-      {query.data && views.length === 0 && !st.q && (
+      {query.data && views.length === 0 && (
         <OnboardingCard
           icon={Sparkles}
           title={t("kn.skills.onboardTitle")}
@@ -297,57 +295,15 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
             ))}
         </OnboardingCard>
       )}
-      <Loaded query={query}>
-        {() => (
-          <>
-            <Toolbar
-              st={st}
-              groups={["category", "status", "scope"]}
-              categories={categoryCounts(views)}
-              createdBy
-              columns={columns}
-            />
-            <ListSummary
-              testId="kn-skills-summary"
-              kind="skill"
-              loaded={query.data}
-              parts={[plural(t, "kn.skills.count", items.length)]}
-            />
-            {items.length ? (
-              <GroupedTable
-                head={head}
-                hidden={columns.hidden}
-                sort={st.sort}
-                onSort={st.sortBy}
-                groups={groupBy(items, key)}
-                row={(x) => (
-                  <Row
-                    key={x.id}
-                    onOpen={() => void navigate({ to: recordHref("skills", x.id) })}
-                    label={x.name}
-                  >
-                    <td>
-                      <NameCell
-                        icon={<IconTile icon={Sparkles} size="sm" />}
-                        title={x.name}
-                        sub={`${humanizeCategory(x.category, other)} · v${x.version}`}
-                      />
-                    </td>
-                    <td>
-                      <StatusCell tone={SKILL_TONE[x.status]} label={t(STATUS_KEY[x.status])} />
-                    </td>
-                    <td>{t(BINDING_KEY[x.binding])}</td>
-                    <td>{t(SCOPE_KEY[x.scope])}</td>
-                    <td className="whitespace-nowrap text-muted-foreground">{rel(x.changed)}</td>
-                  </Row>
-                )}
-              />
-            ) : views.length || st.q ? (
-              <NoMatch onReset={st.reset} />
-            ) : null}
-          </>
-        )}
-      </Loaded>
+      {!query.data || views.length > 0 ? (
+        <Collection
+          model={model}
+          entry={entry}
+          views={false}
+          loading={!query.data}
+          skeleton={KNOWLEDGE_LIST_SKELETON}
+        />
+      ) : null}
       {menu.dialogs}
       <SkillEditor
         key={templateKey ?? "blank"}
@@ -382,6 +338,13 @@ export function SkillCandidatesPage() {
   const rows = candidateRows(open, decided);
   const chosen = rows.filter((r) => selected.has(r.candidate.id) && selectableCandidate(r));
   const hidden = t("tool.referenceHiddenInline");
+  const candidateHead = [
+    "",
+    t("kn.skills.cand.candidate"),
+    t("kn.skills.cand.excerpt"),
+    t("kn.skills.cand.source"),
+    t("kn.col.status"),
+  ];
   const settle = (result: DecisionSummary) => {
     setDecided((d) => withDecisions(d, rows, result));
     setSelected(new Set());
@@ -512,17 +475,11 @@ export function SkillCandidatesPage() {
           )}
         </section>
       )}
-      <Loaded query={query}>
+      <Loaded query={query} skeleton={<GroupedTableSkeleton head={candidateHead} name={1} />}>
         {() =>
           rows.length ? (
             <GroupedTable
-              head={[
-                "",
-                t("kn.skills.cand.candidate"),
-                t("kn.skills.cand.excerpt"),
-                t("kn.skills.cand.source"),
-                t("kn.col.status"),
-              ]}
+              head={candidateHead}
               groups={[["", rows]]}
               row={(r) => {
                 const x = r.candidate;
@@ -834,8 +791,11 @@ export function SkillPage({ id }: { id: string }) {
     queryKey: KEYS.skill(id),
     queryFn: () => apiCall("get", "/v1/skills/{id}", { path: { id } }),
   });
-  if (!query.data && !query.isError) return <ListSkeleton />;
-  return <Loaded query={query}>{(skill) => <SkillDetail key={skill.id} skill={skill} />}</Loaded>;
+  return (
+    <Loaded query={query} skeleton={<DetailShellSkeleton />}>
+      {(skill) => <SkillDetail key={skill.id} skill={skill} />}
+    </Loaded>
+  );
 }
 
 function SkillDetail({ skill }: { skill: Skill }) {

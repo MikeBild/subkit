@@ -22,6 +22,7 @@ import {
   type LimitsProblem,
 } from "@/features/operations";
 import { type PairReview, pairRequestedLine } from "@/features/workflows/api/workflow-review";
+import { reviewCheckLabel } from "@/features/workflows/model/review-check-label";
 import { formatWeeklyWorkflowReviewSchedule } from "@/features/workflows/model/workflow-review-schedule";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -31,6 +32,7 @@ export type WorkflowReviewState =
   | "completing"
   | "completed"
   | "stale"
+  | "superseded"
   | "expired"
   | "failed"
   | "uncertain"
@@ -113,7 +115,10 @@ export function WorkflowReviewDialog({
   const terminal = state === "completed" || state === "uncertain";
   const editable = ready && !policyBusy;
   const canComplete = ready && !policyBusy && (!scheduleSelected || grantSelected);
-  const stateLabel = state === "blocked" ? message : t(`reviewWorkflow.${state}`);
+  const stateLabel =
+    state === "blocked" || (state === "superseded" && message)
+      ? message
+      : t(`reviewWorkflow.${state}`);
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
@@ -162,7 +167,7 @@ export function WorkflowReviewDialog({
             ) : null}
             {stateLabel}
           </div>
-          {message && state !== "blocked" && (
+          {message && state !== "blocked" && state !== "superseded" && (
             <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
               {message}
             </p>
@@ -177,9 +182,7 @@ export function WorkflowReviewDialog({
           {review && (
             <>
               <section className="flex flex-col gap-2">
-                <SectionHeading className="text-sm font-medium">
-                  {t("reviewWorkflow.changes")}
-                </SectionHeading>
+                <SectionHeading>{t("reviewWorkflow.changes")}</SectionHeading>
                 <p className="text-sm text-muted-foreground">
                   {review.description || review.workflow_name}
                 </p>
@@ -194,16 +197,14 @@ export function WorkflowReviewDialog({
                     </summary>
                     <ul className="mt-2 flex flex-col gap-2 rounded-md border border-border p-3 text-muted-foreground">
                       {review.checks.map((check) => (
-                        <li key={check}>{check}</li>
+                        <li key={check}>{reviewCheckLabel(check, t)}</li>
                       ))}
                     </ul>
                   </details>
                 )}
               </section>
               <section className="flex flex-col gap-3 border-t border-border pt-4">
-                <SectionHeading className="text-sm font-medium">
-                  {t("reviewWorkflow.onCompletion")}
-                </SectionHeading>
+                <SectionHeading>{t("reviewWorkflow.onCompletion")}</SectionHeading>
                 <div className="flex gap-3 text-sm">
                   <Save className="mt-0.5 size-4 text-muted-foreground" aria-hidden="true" />
                   <span>{t("reviewWorkflow.saveDraft")}</span>
@@ -369,6 +370,7 @@ export function WorkflowReviewDialog({
               {t("reviewWorkflow.checkResult")}
             </Button>
           ) : state === "stale" ||
+            state === "superseded" ||
             state === "expired" ||
             state === "failed" ||
             state === "blocked" ? (

@@ -13,7 +13,7 @@ import { DEVICE_TOOL_NAMES } from "../core/device-tools/catalog.ts";
 import { INSTRUCTION_WINDOW, type UserSegment } from "./decide.ts";
 import type { TaskRunFacts } from "./job.ts";
 
-const ANSWER_TOOLS = ["ask_user_text", "ask_user_choice", "ask_user_form"];
+const ANSWER_TOOLS = ["ask_user_text", "ask_user_choice", "ask_user_multi", "ask_user_form"];
 const MESSAGE_SCAN = 40;
 const OUTPUT_SCAN = 30;
 const MAX_OUTPUT_BYTES = 200_000;

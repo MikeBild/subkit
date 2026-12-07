@@ -1,17 +1,18 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { AuditAction, auditAwait, SYSTEM_TENANT_ID } from "../../audit/index.ts";
 import {
-  type ChatAdapter,
+  type ChannelGateway,
   type ChatAdapterRegistry,
   type ChatEvent,
   type ChatPlatform,
   type ChatSyncResult,
   ensureChatRegistryHydrated,
   runChatTurnSync,
+  slackRoutingKey,
+  TELEGRAM_SECRET_HEADER,
 } from "../../chat/index.ts";
 import { getConfig } from "../../config/loader.ts";
 import type { Db } from "../../db/client.ts";
-import { logger } from "../../logging/index.ts";
 import { trafficClassFromHeader } from "../../stats/index.ts";
 import type { AppEnv } from "../openapi.ts";
 
@@ -21,7 +22,7 @@ interface ChatRoutesDeps {
   systemTenantId?: string;
   runSyncTurn?: (args: {
     db: Db;
-    adapter: ChatAdapter;
+    adapter: ChannelGateway;
     event: ChatEvent;
     timeoutMs: number;
   }) => Promise<ChatSyncResult>;
@@ -56,37 +57,66 @@ const slackInteractionsRoute = createRoute({
   },
 });
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+async function routingKey(platform: ChatPlatform, req: Request): Promise<string | undefined> {
+  if (platform === "telegram") return req.headers.get(TELEGRAM_SECRET_HEADER) ?? undefined;
+  if (platform !== "slack") return undefined;
+  return slackRoutingKey(await req.clone().text(), req.headers.get("content-type") ?? "");
+}
+
+async function slackChallenge(req: Request): Promise<Response | null> {
+  if (!(req.headers.get("content-type") ?? "").includes("application/json")) return null;
+  const body = await req.clone().text();
+  if (body.length > 8192) return null;
+  try {
+    const maybe = JSON.parse(body);
+    return maybe && maybe.type === "url_verification" && typeof maybe.challenge === "string"
+      ? json({ challenge: maybe.challenge })
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 async function ingest(
   platform: ChatPlatform,
-  adapter: ChatAdapter | null,
+  gateway: ChannelGateway | null,
   req: Request,
   deps: ChatRoutesDeps,
-  db?: Db,
+  db: Db,
 ): Promise<Response> {
-  const cloned = req.clone();
-  const peekBody = await cloned.text();
-  const PEEK_CAP = 8192;
-  if (platform === "slack" && peekBody.length <= PEEK_CAP) {
-    try {
-      const maybe = JSON.parse(peekBody);
-      if (maybe && maybe.type === "url_verification" && typeof maybe.challenge === "string") {
-        return new Response(JSON.stringify({ challenge: maybe.challenge }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
+  if (platform === "slack") {
+    const challenge = await slackChallenge(req);
+    if (challenge) return challenge;
+  }
+  if (!gateway?.ingest) return json({ error: "adapter_not_registered" }, 503);
+  const traffic_class = trafficClassFromHeader(
+    req.headers.get("x-subkit-traffic-class") ?? undefined,
+  );
+  let syncReply: Response | null = null;
+  const enqueue = async (event: ChatEvent) => {
+    if (
+      platform === "google_chat" &&
+      (event.kind === "mention" || event.kind === "slash_command")
+    ) {
+      const runSync = deps.runSyncTurn ?? runChatTurnSync;
+      const timeoutMs = getConfig().platform.googlechat.sync_turn_timeout_ms;
+      const sync = await runSync({ db, adapter: gateway, event, timeoutMs });
+      if (sync.deliver === "sync") {
+        syncReply = json({ text: sync.text });
+        return;
       }
-    } catch {}
-  }
-
-  if (!adapter) {
-    return new Response(JSON.stringify({ error: "adapter_not_registered" }), {
-      status: 503,
-      headers: { "content-type": "application/json" },
-    });
-  }
-
-  const verified = await adapter.verify(req);
-  if (!verified) {
+      if (sync.deliver === "acked") {
+        syncReply = json({ ok: true });
+        return;
+      }
+    }
+    await deps.enqueue?.({ event });
+  };
+  const response = await gateway.ingest(req, { enqueue, traffic_class });
+  if (response.status === 401) {
     await auditAwait(
       {
         tenant_id: deps.systemTenantId ?? SYSTEM_TENANT_ID,
@@ -98,105 +128,26 @@ async function ingest(
       },
       db,
     );
-    return new Response(JSON.stringify({ error: "bad_signature" }), {
-      status: 401,
-      headers: { "content-type": "application/json" },
-    });
+    return json({ error: "bad_signature" }, 401);
   }
-
-  const received = await adapter.receive(verified);
-  const trafficClass = trafficClassFromHeader(
-    req.headers.get("x-subkit-traffic-class") ?? undefined,
-  );
-  const event =
-    trafficClass === "organic" ? received : { ...received, traffic_class: trafficClass };
-
-  if (typeof adapter.handleSyncInteraction === "function" && db) {
-    try {
-      const sync = await adapter.handleSyncInteraction({ event, db });
-      if (sync.handled) {
-        if (sync.enqueue && deps.enqueue) {
-          await deps.enqueue({ event });
-        }
-        return new Response(JSON.stringify(sync.response ?? { ok: true }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }
-    } catch (err) {
-      logger.warn({
-        module: "chat",
-        action: "ingest.sync_interaction_failed",
-        msg: "handleSyncInteraction threw; falling through to enqueue",
-        platform,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      if (db) {
-        try {
-          await auditAwait(
-            {
-              tenant_id: deps.systemTenantId ?? SYSTEM_TENANT_ID,
-              actor_type: "system",
-              actor_id: null,
-              action: AuditAction.CHAT_MESSAGE_DENIED,
-              resource_type: "chat_message",
-              resource_id: null,
-              result: "denied",
-              reason: "sync_interaction_failed",
-              metadata: {
-                platform,
-                workspace_id_native: event.workspace_id,
-                kind: event.kind,
-                error: err instanceof Error ? err.message : String(err),
-              },
-            },
-            db,
-          );
-        } catch {}
-      }
-    }
-  }
-
-  if (
-    platform === "google_chat" &&
-    (event.kind === "mention" || event.kind === "slash_command") &&
-    db
-  ) {
-    const runSync = deps.runSyncTurn ?? runChatTurnSync;
-    const timeoutMs = getConfig().platform.googlechat.sync_turn_timeout_ms;
-    const sync = await runSync({ db, adapter, event, timeoutMs });
-    if (sync.deliver === "sync") {
-      return new Response(JSON.stringify({ text: sync.text }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    }
-    if (sync.deliver === "acked") {
-      return new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    }
-  }
-
-  if (deps.enqueue) {
-    await deps.enqueue({ event });
-  }
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  });
+  if (syncReply) return syncReply;
+  if (!response.ok) return response;
+  const text = await response.text();
+  return text.length > 0
+    ? new Response(text, { status: response.status, headers: response.headers })
+    : json({ ok: true });
 }
 
 export function registerChatRoutes(app: OpenAPIHono<AppEnv>, deps: ChatRoutesDeps): void {
   const handler =
     (platform: ChatPlatform) => async (c: { req: { raw: Request }; get: (k: "db") => Db }) => {
-      let adapter = deps.registry.findVerifier(platform);
-      if (!adapter) {
+      const key = await routingKey(platform, c.req.raw);
+      let gateway = deps.registry.findInbound(platform, key);
+      if (!gateway) {
         await ensureChatRegistryHydrated(c.get("db"), deps.registry, { force: true });
-        adapter = deps.registry.findVerifier(platform);
+        gateway = deps.registry.findInbound(platform, key);
       }
-      return ingest(platform, adapter, c.req.raw, deps, c.get("db"));
+      return ingest(platform, gateway, c.req.raw, deps, c.get("db"));
     };
 
   app.post("/v1/chat/slack/events", handler("slack"));

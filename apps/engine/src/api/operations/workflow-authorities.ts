@@ -49,6 +49,22 @@ const authorityStates = [
   "unavailable",
 ] as const;
 
+export const LIVE_TEST_BLOCKED_REASONS = [
+  "queue_unavailable",
+  "conversation_forbidden",
+  "execution_suppressed",
+  "version_not_current",
+  "run_rejected",
+  "enqueue_failed",
+  "run_failed",
+] as const;
+
+export const LiveTestSchema = z.object({
+  state: z.enum(["not_requested", "blocked", "queued", "running", "succeeded", "failed"]),
+  reason: z.enum(LIVE_TEST_BLOCKED_REASONS).optional(),
+  execution_id: z.string().uuid().optional(),
+});
+
 export const authoritySchema = z
   .object({
     id: z.string().uuid(),
@@ -72,12 +88,7 @@ export const authoritySchema = z
     superseded_by: z.string().uuid().nullable(),
     active_version: z.boolean(),
     ready_for_new_run: z.boolean(),
-    live_test: z
-      .object({
-        state: z.enum(["not_requested", "blocked", "queued", "running", "succeeded", "failed"]),
-        execution_id: z.string().uuid().optional(),
-      })
-      .optional(),
+    live_test: LiveTestSchema.optional(),
     state: z.enum(authorityStates),
   })
   .openapi("WorkflowExecutionAuthority");

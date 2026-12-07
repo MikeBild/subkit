@@ -241,7 +241,7 @@ How to keep the cost low:
 - **On the task:** the **Runs** tab lists every run with its state. The **History** tab shows who created, changed, paused, allowed and started what.
 - **In the run:** the conversation shows every step, every question and every answer.
 - **In the audit trail:** every start, wait, result, confirmation and stop is an entry. Entries written during a run are marked as coming from a task run. They name the task and the run, but never the goal text or your answers.
-- **Notices:** on the **Overview**, a task appears when a run waits for your answer, a result is ready, a run failed, or the standing permission is missing or about to end. With push notifications switched on, you also get a neutral push.
+- **Notices:** in the **Inbox**, a task appears when a run waits for your answer, a result is ready, a run failed, or the standing permission is missing or about to end. With push notifications switched on, you also get a neutral push.
 - **Webhooks:** the events `task_run.started`, `task_run.waiting`, `task_run.result_ready`, `task_run.completed` and `task_run.failed` are available for subscriptions.
 
 The `subkit` inbox of a new workspace also receives `task_run.waiting`, `task_run.result_ready` and `task_run.failed`. A workspace that already existed keeps the inbox rule it has stored. To get the task events there, add them to that rule with `subkit notifications rules`.

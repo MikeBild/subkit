@@ -7,6 +7,7 @@ const SURFACE_TITLES: Readonly<Record<Surface, string>> = {
   mcp: "MCP",
   http: "Engine HTTP API",
   cockpit: "Cockpit",
+  channels: "Messaging channels",
 };
 
 const STATUS_TEXT: Readonly<Record<Journey["status"], string>> = {

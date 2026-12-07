@@ -1,7 +1,7 @@
 ---
 slug: find-your-way-in-the-cockpit
 title: Im Cockpit zurechtfinden
-summary: Nutze Navigation, Seitenleiste, Fehlerhinweise und Umgebungs-Kennzeichen im Cockpit.
+summary: Nutze Leiste, Suche, Chat-Feld, Fehlerhinweise und Umgebungs-Kennzeichen im Cockpit.
 section: work
 order: 15
 audience: public
@@ -9,38 +9,21 @@ audience: public
 ## Im Cockpit zurechtfinden
 
 Dieses Kapitel ist für alle, die täglich im Cockpit arbeiten.
-Danach kannst du die Navigation und die Seitenleiste mit der Tastatur ein- und ausblenden, einen Fehlerhinweis lesen und erkennen, ob etwas im Test oder im Echtbetrieb läuft.
+Danach wechselst du die Bereiche mit der Tastatur, fragst von jeder Seite aus, liest einen Fehlerhinweis und erkennst, ob etwas im Test oder im Echtbetrieb läuft.
 
-### Die zwei Leisten
+### Der Aufbau
 
-Das Cockpit hat links die Navigation und rechts die Seitenleiste. Dazwischen liegt die Seite, an der du arbeitest.
-
-| Leiste | Inhalt | Tastenkürzel |
+| Ort | Inhalt | Tastenkürzel |
 | --- | --- | --- |
-| Navigation, links | Die Bereiche des Cockpits, zum Beispiel **Chat**, **Eingang** und **Workflows**. | ⌘B, unter Windows und Linux Strg+B |
-| **Seitenleiste**, rechts | **Chat**, **Details** und **Verlauf** zu dem, was du gerade ansiehst. | ⌘J, unter Windows und Linux Strg+J |
+| Leiste, links | Der Wechsler für den Arbeitsbereich, dann **Chat**, **Eingang**, **Workflows** und **Agenten**. Darunter, leiser: **Tresor** und **Audit**. | 1 bis 4, in der installierten App ⌘1 bis ⌘4 |
+| Kopfzeile | Links die Seite, in der Mitte **Suchen oder springen …**, rechts **Einstellungen** und dein Konto. | ⌘K, unter Windows und Linux Strg+K |
+| Chat-Feld, unten | Eine Nachricht an den Chat mit der Seite als Kontext. | |
 
-1. Drücke ⌘B, um die Navigation auf eine schmale Symbolleiste zu verkleinern. Drücke es noch einmal, um sie wieder zu öffnen.
-2. Drücke ⌘J oder wähle im Seitenkopf **Seitenleiste öffnen**.
-3. Zieh den Rand der Seitenleiste, um ihre Breite zu ändern. Mit der Tastatur geht es über die Pfeiltasten, sobald der Rand den Fokus hat.
-4. Drücke in der Seitenleiste Esc, um sie zu schließen.
+1. Drücke 1 bis 4, um einen Bereich der Leiste zu öffnen. Die Tasten wirken, solange kein Textfeld den Fokus hat.
+2. Drücke ⌘K, um Seiten, Workflows, Agenten, Unterhaltungen und Einstellungen zu durchsuchen. Ohne Treffer fragt der erste Eintrag im Chat.
+3. Schreib ins Chat-Feld unten auf einer Seite. Der Chat weiß, von welcher Seite du kommst; **Kontext entfernen** nimmt sie heraus.
 
-Das Cockpit merkt sich in diesem Browser, ob die Seitenleiste offen ist, wie breit sie ist und welcher Reiter gewählt war. In einem schmalen Fenster legt sich die Seitenleiste über die Seite, statt neben ihr zu stehen.
-
-### Die drei Reiter der Seitenleiste
-
-| Reiter | Was er zeigt |
-| --- | --- |
-| **Chat** | Eine Unterhaltung neben der Seite. Auf einer geöffneten Seite steht „Der Chat weiß, was du hier gerade ansiehst.“, sonst „Frag zu allem in diesem Arbeitsbereich.“ Auf den Chat-Seiten selbst fehlt dieser Reiter. |
-| **Details** | Die Abschnitte **Status** und **Technisch** zu dem, was du geöffnet hast: IDs, Versionen, Zeitpunkte und Umgebung. |
-| **Verlauf** | Die Einträge des Audit-Logs zu diesem einen Objekt. **Alles im Audit-Log anzeigen** öffnet die ganze Liste. |
-
-Gut zu wissen:
-
-- Technische Angaben stehen im Reiter **Details** und nicht mehr auf der Seite. So bleibt die Seite bei dem, was du entscheiden musst.
-- Öffnest du einen Run neben einer Seite, zeigt **Details** den Status und die Angaben dieses Runs.
-- Für **Verlauf** brauchst du `audit:read`. Ohne das Recht liest du „Deine Rolle umfasst das Audit-Log nicht.“
-- Ist nichts geöffnet, steht dort „Hier gibt es keine Details“. Öffne einen Workflow, eine Aufgabe oder einen Connector.
+**Konnektoren**, **Quellen**, **Skills**, **Dateien**, **Notizen**, **Nutzung** und **API-Zugang** findest du in den **Einstellungen**.
 
 ### Einen Fehlerhinweis lesen
 
@@ -63,7 +46,7 @@ Kann eine Liste oder eine Seite nicht geladen werden, bietet sie **Erneut versuc
 
 SubKit trennt zwei Umgebungen: **Test** und **Echtbetrieb**. Ein Kennzeichen mit einem dieser beiden Wörter steht überall dort, wo die Umgebung über die Wirkung entscheidet:
 
-- an den Punkten unter **Braucht dich** in der **Übersicht**,
+- an den Punkten im **Eingang**,
 - an den Connectors eines Workflows und im Katalog der Connectors,
 - im Freigabe-Dialog und am Hinweis auf eine endende Freigabe,
 - in den technischen Angaben einer Aufgabe.
@@ -78,32 +61,25 @@ Skills, Wissensquellen, Einträge im **Eingang** und Dateien, die Markdown entha
 2. Wähle unter **Ansicht** zwischen **Darstellung** und **Markdown**. **Darstellung** zeigt den formatierten Text, **Markdown** den Quelltext zum Lesen und Kopieren.
 3. Bei längeren Dokumenten springst du über **Inhalt** zu einer Überschrift. Das Inhaltsverzeichnis erscheint ab drei Überschriften, wenn die Spalte breit genug ist.
 
-### Einen Eintrag unter Braucht dich zurückstellen
+### Einen Eintrag morgen wieder zeigen
 
-Nicht jeden Eintrag unter **Braucht dich** musst du sofort erledigen. Du kannst ihn bis später ausblenden. Das ändert nur deine eigene Liste.
+Nicht jeder Eintrag im **Eingang** muss sofort erledigt werden. Du kannst einen bis morgen früh ausblenden. Das ändert nur deine eigene Liste.
 
-1. Öffne die **Übersicht**.
-2. Wähle am Eintrag **Zurückstellen** und dann **Für 3 Stunden**, **Bis morgen früh** oder **Für eine Woche**.
-3. Der Eintrag wandert in den zugeklappten Bereich **Zurückgestellt**. „Wieder da am …“ nennt, wann er zurückkommt.
-
-Willst du ihn früher zurückholen, öffne **Zurückgestellt** und wähle am Eintrag **Wieder anzeigen**.
+1. Öffne den **Eingang**.
+2. Wähle einen oder mehrere Einträge und dann **Morgen wieder zeigen**.
+3. Du liest zum Beispiel „1 auf morgen verschoben“. Der Eintrag kommt morgen um 8 Uhr zurück, in der Zeit deines Geräts.
 
 Gut zu wissen:
 
-- Ein zurückgestellter Eintrag schickt dir keine Push-Benachrichtigung.
-- Er kommt von selbst zurück, wenn die Zeit um ist. Früher kommt er zurück, wenn er dich aus einem anderen Grund braucht.
-- „Bis morgen früh“ heißt morgen um 8 Uhr, „Für eine Woche“ in sieben Tagen um 8 Uhr, jeweils in der Zeit deines Geräts.
-- Über die HTTP-API stellt `POST /v1/attention/snooze` mit `attention_key` und `until` einen Eintrag höchstens 30 Tage zurück. `POST /v1/attention/unsnooze` zeigt ihn wieder an. `GET /v1/attention` listet zurückgestellte Einträge unter `snoozed`.
+- Ein ausgeblendeter Eintrag schickt dir keine Push-Benachrichtigung.
+- Er kommt früher zurück, wenn er dich aus einem anderen Grund braucht.
+- Über die HTTP-API blendet `POST /v1/attention/snooze` mit `attention_key` und `until` einen Eintrag für höchstens 30 Tage aus. `POST /v1/attention/unsnooze` zeigt ihn wieder. `GET /v1/attention` listet ausgeblendete Einträge unter `snoozed`.
 - Das Audit-Log hält „Eintrag zurückgestellt“ und „Zurückstellung beendet“ fest.
 
 ### Wenn etwas nicht klappt
 
 | Was du siehst | Was du tust |
 | --- | --- |
-| ⌘J öffnet die Seitenleiste nicht | Unter Windows und Linux gilt Strg+J, ohne Umschalt- und Alt-Taste. Sonst wähle **Seitenleiste öffnen** im Seitenkopf. |
-| Der Hinweis an der Schaltfläche nennt nur ⌘J | Der Hinweis zeigt immer das Mac-Kürzel. Unter Windows und Linux funktioniert Strg+J. |
-| „Der Verlauf konnte nicht geladen werden. Es wurde nichts geändert.“ | Öffne den Reiter erneut. Bleibt es dabei, wähle **Alles im Audit-Log anzeigen**. |
-| Der Reiter **Chat** fehlt | Du bist auf einer Chat-Seite. Dort ist die Unterhaltung schon die Seite. |
+| 1 bis 4 tun nichts | Ein Textfeld hat den Fokus. Klick daneben oder nutze ⌘K. |
+| Der Hinweis nennt nur ⌘K | Der Hinweis zeigt immer das Mac-Kürzel. Unter Windows und Linux funktioniert Strg+K. |
 | „Das konnte nicht geladen werden“ | Wähle **Erneut versuchen**. |
-| „Der Eintrag ließ sich nicht zurückstellen. Versuch es noch einmal.“ | Wähle erneut **Zurückstellen**. |
-| „Der Eintrag ließ sich nicht wieder anzeigen. Versuch es noch einmal.“ | Wähle erneut **Wieder anzeigen**. |

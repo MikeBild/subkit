@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { Timeline, type TimelineItem, TimelineRow } from "@ui/organisms/timeline";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
 import { useActorDirectory } from "@/app/actor-directory";
@@ -13,10 +15,9 @@ import {
   RecordSheet,
   Section,
   StatusBadge,
+  SummaryLine,
   TabBody,
   TechnicalDetails,
-  Timeline,
-  type TimelineItem,
 } from "@/components/cockpit/patterns";
 import {
   useConnectorCommands,
@@ -50,6 +51,10 @@ import { useI18n } from "@/lib/i18n-context";
 import { useOptimisticAction } from "@/lib/use-optimistic-action";
 import { useSearchParamState } from "@/lib/use-search-param-state";
 import type { WorkflowAutomation } from "./automation-panel";
+
+const TAB_STACK = "flex flex-col gap-6";
+const GRANT_SECTION = "flex flex-col gap-3";
+const GRANT_HEADER = "flex flex-wrap items-center gap-2";
 
 function badgeState(state: WorkflowAuthority["state"]): string {
   return state === "approved" ? "approved" : state === "not_yet_valid" ? "pending" : "inactive";
@@ -377,8 +382,8 @@ function ActiveGrant({
   });
   const offer = untilRevokedOffer(authority, automation.now, automation.canWrite);
   return (
-    <section className="flex flex-col gap-3" data-testid="authority-current">
-      <div className="flex flex-wrap items-center gap-2">
+    <section className={GRANT_SECTION} data-testid="authority-current">
+      <div className={GRANT_HEADER}>
         <span className="font-medium">{title}</span>
         <StatusBadge state={badgeState(state)} label={t(AUTHORITY_STATE_KEYS[state])} />
         <span className="text-xs text-muted-foreground" data-testid="authority-current-validity">
@@ -439,7 +444,27 @@ export function WorkflowApprovals({
   if (!state)
     return (
       <TabBody>
-        <DataState state="loading" testId="workflow-approvals-loading" />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          testId="workflow-approvals-loading"
+          skeleton={
+            <div className={TAB_STACK}>
+              <SummaryLine text="" loading />
+              <section className={GRANT_SECTION}>
+                <div className={GRANT_HEADER}>
+                  <Skeleton className="h-6 w-40" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-4 w-48" />
+                  <span className="ml-auto flex items-center gap-2">
+                    <Skeleton className="h-10 w-24 rounded-control" />
+                  </span>
+                </div>
+                <GrantEffectReview model={null} growth={undefined} problems={[]} loading />
+              </section>
+            </div>
+          }
+        />
       </TabBody>
     );
   const prepared = state.target?.kind === "prepared";
@@ -451,24 +476,35 @@ export function WorkflowApprovals({
   const timeline: TimelineItem[] = earlier.map((authority, index) => {
     const observed = observedAuthorityState(authority, automation.now);
     const version = authorityVersionLabel(authority.workflow_version_id, automation.versions);
+    const testId = `authority-history-${index}`;
     return {
       id: authority.id,
-      tone: observed === "approved" ? "ok" : observed === "not_yet_valid" ? "info" : "neutral",
-      title: t("workflowApprovals.active.title", {
-        version: version.text,
-        environment: environmentWord(authority.execution_environment),
-      }),
-      meta: [
-        authorityHeadline(authority, t, locale),
-        t("workflowApprovals.active.granted", {
-          when: dateTime(authority.created_at),
-          who: actorDirectoryName(directory, "user", authority.created_by) ?? t("audit.actor.user"),
-        }),
-      ].join(" · "),
-      aside: <StatusBadge state={badgeState(observed)} label={t(AUTHORITY_STATE_KEYS[observed])} />,
-      onOpen: () => setOpen(authority),
-      label: authorityHeadline(authority, t, locale),
-      testId: `authority-history-${index}`,
+      at: authority.created_at,
+      tone: observed === "approved" ? "success" : observed === "not_yet_valid" ? "info" : "neutral",
+      testId,
+      content: (
+        <TimelineRow
+          title={t("workflowApprovals.active.title", {
+            version: version.text,
+            environment: environmentWord(authority.execution_environment),
+          })}
+          meta={[
+            authorityHeadline(authority, t, locale),
+            t("workflowApprovals.active.granted", {
+              when: dateTime(authority.created_at),
+              who:
+                actorDirectoryName(directory, "user", authority.created_by) ??
+                t("audit.actor.user"),
+            }),
+          ].join(" · ")}
+          aside={
+            <StatusBadge state={badgeState(observed)} label={t(AUTHORITY_STATE_KEYS[observed])} />
+          }
+          onOpen={() => setOpen(authority)}
+          label={authorityHeadline(authority, t, locale)}
+          testId={testId}
+        />
+      ),
     };
   });
   const summary = grant
@@ -489,7 +525,13 @@ export function WorkflowApprovals({
       more={
         earlier.length > 0 || automation.history.hasMore ? (
           <Section label={t("workflowApprovals.earlier")} testId="workflow-former-grants">
-            <Timeline groups={[{ items: timeline }]} testId="workflow-approvals-timeline" />
+            <Timeline
+              items={timeline}
+              lang={locale === "de" ? "de" : "en"}
+              time={(at) => dateTime(at)}
+              groupOf={() => ({ key: "all", label: "" })}
+              testId="workflow-approvals-timeline"
+            />
             {automation.history.hasMore ? (
               <span>
                 <ActionButton

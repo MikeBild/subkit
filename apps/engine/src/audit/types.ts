@@ -307,6 +307,7 @@ export const AuditAction = {
   APPROVAL_SKIPPED_BY_POLICY: "approval.skipped_by_policy",
   ELICITATION_DEMOTED_TO_PORTAL: "elicitation.demoted_to_portal",
   ELICITATION_EXPIRED: "elicitation.expired",
+  ELICITATION_REQUESTED: "elicitation.requested",
   ELICITATION_ANSWERED: "elicitation.answered",
   ELICITATION_CANCELLED: "elicitation.cancelled",
 
@@ -334,6 +335,7 @@ export const AuditAction = {
   INTAKE_PROPOSAL_REJECTED: "intake_proposal.rejected",
 
   FEEDBACK_SUBMITTED: "feedback.submitted",
+  SUPPORT_REPLIED: "support.replied",
 
   DISCOVERY_RUN_CREATED: "discovery.run_created",
   DISCOVERY_RUN_COMPLETED: "discovery.run_completed",

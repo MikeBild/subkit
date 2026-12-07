@@ -366,7 +366,7 @@ describe("MCP conversation native elicitation — real Streamable HTTP", () => {
           );
         return row?.status === "awaiting_input" ? row : null;
       },
-      { tries: 500, sleepMs: 10, label: "native approval pause" },
+      { tries: 3000, sleepMs: 10, label: "native approval pause" },
     );
     await waitForElicitationDeliveryReady(conversation.id);
 

@@ -1,23 +1,23 @@
-import { ChevronRight } from "lucide-react";
+import { cn } from "@ui/lib/utils";
 import { useId, useMemo, useState } from "react";
-import { LiveIndicator } from "@/components/cockpit/live-indicator";
+import { StatusRail } from "@/components/cockpit/patterns";
 import { useConnectorRecords } from "@/features/connectors";
 import { useI18n } from "@/lib/i18n-context";
 import { useNow } from "@/lib/use-now";
-import { activityLine, recentSteps, type TurnActivity } from "../model/activity";
-import {
-  type ActivityNames,
-  activitySentence,
-  stepOutcomeKey,
-  stepSentence,
-} from "../model/activity-labels";
+import { activityLine, type TurnActivity } from "../model/activity";
+import { type ActivityNames, stepOutcomeKey, stepSentence } from "../model/activity-labels";
+import { turnRail } from "../model/rail";
+import { CHAT_QUIET_ROW } from "./rhythm";
+import { StepIcon, StepToggleLabel } from "./step-group";
 
 export function ChatActivityLine({
   activity,
   workflowNameFor,
+  answerStreaming = false,
 }: {
   activity: TurnActivity;
   workflowNameFor: (slug: string) => string | null;
+  answerStreaming?: boolean;
 }) {
   const { t } = useI18n();
   const now = useNow(true);
@@ -34,22 +34,33 @@ export function ChatActivityLine({
     };
   }, [connectors, workflowNameFor]);
   const line = activityLine(activity, now);
-  const sentence = activitySentence(t, line, names);
-  const history = recentSteps(activity);
+  const rail = turnRail(t, activity, line, names);
+  const history = activity.steps;
+  const problems = history.filter((step) => step.ok === false).length;
+  if (answerStreaming && line.now.kind === "writing") return null;
   return (
-    <div className="mb-2 grid gap-1 text-sm text-muted-foreground" data-testid="chat-activity">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <LiveIndicator kind="spinner" testId="chat-activity-indicator" />
+    <div className="grid min-w-0 gap-1 text-sm text-muted-foreground" data-testid="chat-activity">
+      <div className={cn(CHAT_QUIET_ROW, "flex-wrap")}>
         <span
           role="status"
           aria-live="polite"
           aria-atomic="true"
           className="min-w-0"
-          data-testid="chat-activity-line"
           data-phase={line.now.kind}
           data-retry={line.retry ? line.retry.scope : undefined}
+          data-testid="chat-activity-line"
         >
-          {sentence}
+          <StatusRail
+            state={rail.state}
+            steps={rail.steps}
+            label={<span data-testid="chat-activity-label">{rail.label}</span>}
+            size="xs"
+            live={false}
+            title={t("status.rail.since", {
+              seconds: String(Math.max(0, Math.round((now - activity.since) / 1000))),
+            })}
+            testId="chat-activity-indicator"
+          />
         </span>
         {line.idleMinutes !== null ? (
           <span className="tabular-nums" data-testid="chat-activity-idle">
@@ -59,17 +70,13 @@ export function ChatActivityLine({
         {history.length > 0 ? (
           <button
             type="button"
-            className="ms-auto inline-flex items-center gap-1 rounded-sm text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             aria-expanded={open}
             aria-controls={historyId}
             onClick={() => setOpen((value) => !value)}
             data-testid="chat-activity-history-toggle"
           >
-            <ChevronRight
-              aria-hidden="true"
-              className={`size-3.5 transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
-            />
-            {t("chat.activity.history.toggle")}
+            <StepToggleLabel total={history.length} problems={problems} open={open} />
           </button>
         ) : null}
       </div>
@@ -77,18 +84,24 @@ export function ChatActivityLine({
         <ol
           id={historyId}
           hidden={!open}
-          className="grid gap-0.5 ps-5 text-xs"
+          aria-label={t("chat.steps.list")}
+          className="ms-1.5 grid gap-0.5 border-s ps-3 text-xs"
           data-testid="chat-activity-history"
         >
           {history.map((step) => (
             <li
               key={step.callId}
-              className="flex min-w-0 flex-wrap gap-x-2"
+              className="flex min-h-7 min-w-0 items-center gap-x-2"
               data-testid="chat-activity-history-step"
               data-outcome={step.ok === false ? "failed" : step.endedAt === null ? "running" : "ok"}
             >
-              <span className="min-w-0 truncate">{stepSentence(t, step, names)}</span>
-              <span className={step.ok === false ? "text-destructive" : undefined}>
+              <StepIcon
+                state={step.ok === false ? "problem" : step.endedAt === null ? "running" : "ok"}
+              />
+              <span className="min-w-0 truncate text-foreground/80">
+                {stepSentence(t, step, names)}
+              </span>
+              <span className={step.ok === false ? "text-warning-ink" : undefined}>
                 {t(stepOutcomeKey(step))}
               </span>
               {step.endedAt !== null ? (

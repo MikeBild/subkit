@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-structures
 scope: global
-title: Workflow Loops, Fan-Out And Branches
+title: Workflow loops, fan-out and branches
 description: Multi-step structures: bulk list over per-item loops, inline `for_each` fan-out, bounded traversal of nested data, the `for_each` addressing table, branches, parallel, and JSONata flavour rules.
 activates_when: [{"kind":"step_kind","step_kinds":["loop","branch","parallel"]},{"kind":"intent_keyword","word":"for_each"},{"kind":"intent_keyword","word":"for each"},{"kind":"intent_keyword","word":"für jede"},{"kind":"intent_keyword","word":"für jeden"},{"kind":"intent_keyword","word":"schleife"},{"kind":"intent_keyword","word":"iterate"},{"kind":"intent_keyword","word":"iterier"},{"kind":"intent_keyword","word":"fan-out"},{"kind":"intent_keyword","word":"nested"},{"kind":"intent_keyword","word":"verschachtelt"},{"kind":"intent_keyword","word":"parallel"},{"kind":"intent_keyword","word":"verzweig"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 1
 ---
 
-# Workflow Loops, Fan-Out And Branches
+# Workflow loops, fan-out and branches
 
 ## Design rule: prefer one bulk list endpoint over a nested per-item loop
 

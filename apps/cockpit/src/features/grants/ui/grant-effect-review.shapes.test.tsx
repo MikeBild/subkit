@@ -95,7 +95,7 @@ test("a connector that adds query parameters is named in plain words and by key,
     }),
   ];
   const de = render("de", effects);
-  expect(de).toContain("Der Connector hängt an jede Anfrage dieses Schritts eigene");
+  expect(de).toContain("Der Konnektor hängt an jede Anfrage dieses Schritts eigene");
   expect(de).toContain("die Parameter format, api_key");
   expect(de).not.toContain("s3cr3t");
   const en = render("en", effects);

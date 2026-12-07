@@ -49,11 +49,7 @@ export function WorkspaceArea({
         onLanguage={onLanguage}
         disabled={disabled}
       />
-      <Question
-        title={t("settings.workspace.look")}
-        help={t("settings.workspace.lookHelp")}
-        testId="settings-question-workspace-look"
-      >
+      <Question title={t("settings.workspace.look")} testId="settings-question-workspace-look">
         <BrandingSettings onDraft={onBrandingDraft} />
       </Question>
       {session.identity_memberships ? <WorkspaceDeletion /> : null}
@@ -106,7 +102,7 @@ export function WorkspaceQuestions({
       </Question>
       <Question
         title={t("settings.workspace.timezone")}
-        help={t("settings.workspace.timezoneHelp")}
+        note={t("settings.workspace.timezoneHelp")}
         testId="settings-question-workspace-timezone"
       >
         <TimezoneSelect

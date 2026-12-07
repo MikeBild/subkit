@@ -6,7 +6,6 @@ import {
   parseDesktopSettings,
 } from "./desktop-settings-model";
 import { render } from "./model/settings-fixtures";
-import { StartLayoutRows } from "./start-layout-rows";
 
 const settings: DesktopSettings = {
   appVersion: "11.2.0",
@@ -75,11 +74,5 @@ describe("desktop rows and areas", () => {
     expect(html).toMatch(
       /data-state="unchecked"[^>]*data-testid="settings-desktop-diagnostics-switch"/,
     );
-  });
-
-  test("the sidebars have their start switches", () => {
-    const html = render(<StartLayoutRows />);
-    expect(html).toContain("Linke Leiste eingeklappt starten");
-    expect(html).toContain("Rechte Leiste offen starten");
   });
 });

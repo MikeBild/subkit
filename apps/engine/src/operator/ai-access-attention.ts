@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { currentDeploymentMode } from "../config/deployment-mode.ts";
 import { tenants } from "../db/schema/index.ts";
 import { localModelTools } from "../identity/local-model-probe.ts";
-import { workspaceChatSetup } from "../llm/runtime/workspace-access.ts";
+import { workspaceAccessFor } from "../llm/runtime/workspace-access.ts";
 import type { TenantReader } from "./attention-readers.ts";
 
 export const AI_SETTINGS_HREF = "/cockpit/settings?area=ai";
@@ -62,10 +62,11 @@ export const readAiAccess: TenantReader = async (db, tenantId) => {
     .where(eq(tenants.id, tenantId))
     .limit(1);
   if (!tenant) return [];
-  const { access, route, tools } = await workspaceChatSetup(db, {
-    id: tenantId,
-    origin: tenant.origin,
-  });
+  const { access, route, tools } = await workspaceAccessFor(
+    db,
+    { id: tenantId, origin: tenant.origin },
+    "chat",
+  );
   const reason = await aiAttentionReason({
     local: currentDeploymentMode() === "local_workspace",
     mock: access.test_responses !== undefined,

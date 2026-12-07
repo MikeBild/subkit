@@ -5,7 +5,7 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Goal:** Check for updates confirms the newest release is installed  
 **Who:** Desktop user  
 **Given:** Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.  
-**When:** Select Check for updates in the menu bar on the newest signed release.  
+**When:** Open Settings from the menu bar and select Check for updates on the newest signed release.  
 **Read back through:** Signed macOS Desktop via native Accessibility on hosted arm64  
 **Status:** automated · suite `desktop-nightly`
 

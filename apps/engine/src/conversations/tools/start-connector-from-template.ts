@@ -160,7 +160,7 @@ export const startConnectorFromTemplateTool: ConversationTool = {
             required_fields: inferTemplateRequiredFields(template),
             validation,
           },
-          next_phase: buildAuthNextPhase(connector.auth_type),
+          next_phase: buildAuthNextPhase(connector.auth_type, connector),
           validation,
           endpoint_catalog: discoveryStatus,
         },

@@ -159,3 +159,16 @@ describe("what the install dialog says about the desktop app", () => {
     expect(desktopHintShown({ kind: "open", href: installation.start_url }, null)).toBe(false);
   });
 });
+
+test("bug #1044: desktop app handling wins over missing Web Push and denied browser permission", () => {
+  expect(
+    notificationDialogState({
+      installed: true,
+      supported: false,
+      permission: "denied",
+      subscribed: null,
+      pending: false,
+      handledByApp: true,
+    }).note,
+  ).toBe("handledByApp");
+});

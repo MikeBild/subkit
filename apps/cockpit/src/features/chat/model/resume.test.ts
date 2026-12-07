@@ -83,20 +83,20 @@ describe("cockpit chat resume", () => {
       day,
     );
     expect(line).not.toContain("none");
-    expect(line).toContain("Connector");
+    expect(line).toContain("Konnektor");
   });
 
-  test("carries the environment into the sentence when there is one", () => {
-    expect(
-      resumeSummaryLine(
-        {
-          stage: "connector_drafting",
-          active_target: { kind: "connector", name: "Reporting API", environment: "prod" },
-        },
-        de,
-        day,
-      ),
-    ).toContain("prod");
+  test("keeps the line short and leaves the environment to the details", () => {
+    const line = resumeSummaryLine(
+      {
+        stage: "connector_drafting",
+        active_target: { kind: "connector", name: "Reporting API", environment: "prod" },
+      },
+      de,
+      day,
+    );
+    expect(line).toContain("Reporting API");
+    expect(line).not.toContain("prod");
   });
 
   test("reads the next action off the same stage, in German", () => {

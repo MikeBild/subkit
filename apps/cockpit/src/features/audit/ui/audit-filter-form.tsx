@@ -213,9 +213,7 @@ export function FilterForm({
       data-testid="audit-filters"
     >
       <div className="flex flex-col gap-3">
-        <SectionHeading className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {t("audit.timeline.focus")}
-        </SectionHeading>
+        <SectionHeading>{t("audit.timeline.focus")}</SectionHeading>
         <FocusFields draft={draft} setDraft={setDraft} zone={zone} />
       </div>
       <div className="border-t pt-3">

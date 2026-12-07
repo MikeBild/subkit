@@ -115,6 +115,7 @@ export {
   pilotRouteForTenant,
 } from "./runtime/pilot-route.ts";
 export { namedModelRoute } from "./runtime/role-route.ts";
+export { isNoSuchTool } from "./runtime/sdk-errors.ts";
 export { prepareStep, type StepRouterSignals, withStepNudge } from "./runtime/step-router.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
 export { createToolSelection } from "./runtime/tool-selection.ts";

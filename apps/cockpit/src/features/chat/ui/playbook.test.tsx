@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type Locale, translate, translatePlural } from "@/lib/i18n";
+import { RETIRED_STATUS_WORDS } from "@/lib/i18n/retired-status-words";
 import { I18nContext, type I18nValue } from "@/lib/i18n-context";
 import {
   type ConversationPlaybook,
@@ -8,11 +9,12 @@ import {
   playbookActionTarget,
   playbookAnchorIndex,
   playbookEvidenceHref,
+  playbookLine,
   playbookPanelNextAction,
   playbookStatusKey,
   playbookSummaryVisible,
 } from "../model/playbook";
-import { ChatPlaybookPanel, ChatPlaybookSummary } from "./playbook-panel";
+import { ChatPlaybookLine, ChatPlaybookPanel } from "./playbook-panel";
 
 const NOW = Date.parse("2030-01-01T12:00:00Z");
 const evidence: PlaybookEvidence = {
@@ -55,7 +57,12 @@ const plan: ConversationPlaybook = {
   updated_at: "2030-01-01T11:00:00Z",
 };
 
-function render(playbook: ConversationPlaybook, locale: Locale = "de", summary = false) {
+function render(
+  playbook: ConversationPlaybook,
+  locale: Locale = "de",
+  summary = false,
+  target: string | null = null,
+) {
   const value: I18nValue = {
     locale,
     preference: locale,
@@ -64,11 +71,11 @@ function render(playbook: ConversationPlaybook, locale: Locale = "de", summary =
     tn: (key, count, values) => translatePlural(locale, key, count, values),
     dateTime: (date) => String(date),
   };
-  const props = { playbook, actionTarget: () => null, onOpenQuestion() {} };
+  const props = { playbook, actionTarget: () => target, onOpenQuestion() {} };
   return renderToStaticMarkup(
     <I18nContext.Provider value={value}>
       {summary ? (
-        <ChatPlaybookSummary {...props} onShowDetails={() => {}} />
+        <ChatPlaybookLine {...props} onShowDetails={() => {}} />
       ) : (
         <ChatPlaybookPanel {...props} />
       )}
@@ -81,7 +88,7 @@ describe("playbook presentation boundaries", () => {
     expect(playbookStatusKey({ ...plan, status: "completed" })).toBe("chat.playbook.status.open");
     const html = render({ ...plan, status: "completed" }, "de", true);
     expect(html).not.toContain("Ziel erreicht");
-    expect(html).toContain("Offen");
+    expect(html).toContain("Review content");
     expect(
       playbookStatusKey({
         ...plan,
@@ -181,7 +188,7 @@ describe("playbook presentation boundaries", () => {
     };
     const card = render(assessed, "de", true);
     const panel = render(assessed);
-    expect(card).toContain("In Bearbeitung");
+    expect(card).toContain("Review content");
     expect(card).not.toContain("Zur Prüfung vorbereitet");
     expect(panel).not.toContain("Zur Prüfung vorbereitet");
     expect(panel).toContain("Einschätzung liegt vor");
@@ -240,6 +247,57 @@ describe("playbook presentation boundaries", () => {
     ).toBe(2);
     expect(playbookAnchorIndex(messages, { updated_at: "2030-01-01T03:20:45Z" })).toBe(2);
     expect(playbookAnchorIndex(messages, decided)).toBe(4);
+  });
+
+  test("the transcript line asks the person only when an open question waits for them", () => {
+    const owned = { ...action, owner: "subkit" };
+    const working = {
+      ...plan,
+      next_action: owned,
+      steps: [{ ...plan.steps[0]!, next_action: owned }],
+    };
+    expect(playbookLine(working, null)).toEqual({
+      kind: "status",
+      title: "Prepare review",
+      step: "Review content",
+      statusKey: "chat.playbook.line.working",
+    });
+    const html = render(working, "de", true);
+    for (const word of RETIRED_STATUS_WORDS) expect(html).not.toContain(word);
+    const ownerLabel = translate("de", "chat.playbook.owner", { owner: "" }).trim();
+    expect(html).not.toContain(ownerLabel);
+    expect(html).not.toContain(translate("de", "chat.playbook.ownerUnknown"));
+    expect(html).not.toContain("subkit");
+    expect(html).toContain("Details");
+    expect(render(working)).not.toContain(
+      translate("de", "chat.playbook.owner", { owner: "subkit" }),
+    );
+    expect(html).toContain('data-testid="chat-playbook-show-details"');
+
+    expect(playbookLine(plan, "question")).toEqual({
+      kind: "needs-you",
+      title: "Prepare review",
+      label: "Review the destination",
+      target: "question",
+    });
+    const asking = render(plan, "de", true, "question");
+    expect(asking).toContain("Deine Angabe fehlt: Review the destination");
+    expect(asking).toContain("Antworten");
+    expect(asking).not.toContain('data-testid="chat-playbook-show-details"');
+    expect(render(plan, "en", true, "question")).toContain(
+      "Your input is missing: Review the destination",
+    );
+
+    const done = {
+      ...plan,
+      status: "completed" as const,
+      next_action: null,
+      completion: { ...plan.completion, status: "verified" as const },
+    };
+    expect(playbookLine(done, null)).toMatchObject({
+      step: null,
+      statusKey: "chat.playbook.status.completed",
+    });
   });
 
   test("shows the playbook summary in the chat only while the panel is closed", () => {

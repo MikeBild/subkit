@@ -24,7 +24,7 @@ import {
   createVerifiedAiConnection,
   replaceAiRoleRoute,
 } from "../../llm/index.ts";
-import { workspaceAiAccess } from "../../llm/runtime/workspace-access.ts";
+import { aiAccessFor, aiAccessIsWorkspaceOwned } from "../../llm/runtime/workspace-access.ts";
 import { logger } from "../../logging/index.ts";
 import { RuntimeConfigPendingError } from "../../runtime-config/contracts.ts";
 import { waitOutWorkspaceChange } from "../../runtime-config/pending-engine-change.ts";
@@ -243,7 +243,7 @@ export async function completeOnboarding(
     const proof = await verifyPendingRegistration(request, db);
     const ownedId = await findOwnedWorkspaceId(proof.identity_id, db);
     const keyed =
-      ownedId !== null && workspaceAiAccess({ id: ownedId, origin: "self_service" }).own_key;
+      ownedId !== null && aiAccessIsWorkspaceOwned(await aiAccessFor(db, ownedId, "chat"));
     if (proof.consumed && !ownedId) return PENDING_REQUIRED;
     const settled = keyed || proof.consumed;
     const registrationEnabled = getConfig().auth.hosted.registration_enabled;

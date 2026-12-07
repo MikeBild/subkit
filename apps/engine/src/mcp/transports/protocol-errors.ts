@@ -20,3 +20,10 @@ export function urlElicitationRequired(message: string): ProtocolError {
 export function isRequestTimeout(error: unknown): boolean {
   return error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout;
 }
+
+export function isMethodNotSupportedByProtocolVersion(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error as { code?: unknown }).code === SdkErrorCode.MethodNotSupportedByProtocolVersion
+  );
+}

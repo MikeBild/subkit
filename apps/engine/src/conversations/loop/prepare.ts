@@ -4,13 +4,13 @@ import { conversations, tenants } from "../../db/schema/index.ts";
 import { hostedTrialModelConfig, hostedTrialStatus } from "../../identity/index.ts";
 import { engineClientActorType, monthlyUsage } from "../../llm/accounting/index.ts";
 import {
+  aiAccessMissingMessage,
   engineUrlFromConfig,
   LlmAccessMissing,
   namedModelRoute,
   resolveModelRoute,
   type StepRouterSignals,
-  WORKSPACE_AI_ACCESS_MISSING,
-  workspaceChatSetup,
+  workspaceAccessFor,
 } from "../../llm/index.ts";
 import { log, logger } from "../../logging/index.ts";
 import { now } from "../../utils/index.ts";
@@ -175,7 +175,9 @@ export async function openTurn(
     : detectedIntent.startNewWorkflow || hasInProgressWorkflowDraft(state.draft)
       ? "authoring"
       : "chat";
-  const assigned = await namedModelRoute(p.db, p.tenant_id, role);
+  const assigned =
+    (await namedModelRoute(p.db, p.tenant_id, role)) ??
+    (role !== "chat" ? await namedModelRoute(p.db, p.tenant_id, "chat") : null);
   const [tenant] = await p.db
     .select({ origin: tenants.origin })
     .from(tenants)
@@ -183,7 +185,7 @@ export async function openTurn(
     .limit(1);
   const workspaceAccess =
     !assigned && !taskRun && (role === "chat" || role === "authoring") && tenant
-      ? await workspaceChatSetup(p.db, { id: p.tenant_id, origin: tenant.origin })
+      ? await workspaceAccessFor(p.db, { id: p.tenant_id, origin: tenant.origin }, role)
       : null;
   const policy = tenant ? getConfig(p.tenant_id).llm.connection_policy : undefined;
   const selfServiceInteractive =
@@ -206,7 +208,7 @@ export async function openTurn(
       : null;
   const mockRoute = configuredMock && !trial ? await resolveModelRoute(p.tenant_id, p.db) : null;
   if (mockRoute && mockRoute.provider !== "mock")
-    throw new LlmAccessMissing(WORKSPACE_AI_ACCESS_MISSING);
+    throw new LlmAccessMissing(aiAccessMissingMessage(role));
   const normalRoute =
     assigned ??
     (ownsProviderKey
@@ -229,7 +231,7 @@ export async function openTurn(
         }
       : selfServiceInteractive
         ? (() => {
-            throw new LlmAccessMissing(WORKSPACE_AI_ACCESS_MISSING);
+            throw new LlmAccessMissing(aiAccessMissingMessage(role));
           })()
         : await resolveModelRoute(p.tenant_id, p.db));
   const seedModel = route.funded_trial

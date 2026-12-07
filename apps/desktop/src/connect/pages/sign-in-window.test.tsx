@@ -54,6 +54,7 @@ function main(patch: Partial<ConnectState> = {}, locale: Locale = "en"): Connect
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
     ...patch,
   };
@@ -169,7 +170,7 @@ describe.skipIf(!desktopRunner)("sign-in window page", () => {
       state({ signedIn: { profileId: "p1", origin: ORIGIN, serverVersion: "11.2.0" } }, [], "de"),
     );
     expect(count(html, "Gerät registriert")).toBe(1);
-    expect(html).toContain("Dieses Gerät ist jetzt registriert.");
+    expect(html).toContain("Du kannst es jederzeit in den Einstellungen abmelden.");
     expect(count(html, "subkit.example.com · 11.2.0")).toBe(1);
     expect(count(html, "MacBook-Anna")).toBe(1);
     expect(count(html, ">Verbunden<")).toBe(1);
@@ -399,7 +400,7 @@ describe.skipIf(!desktopRunner)("welcome and invitation", () => {
     expect(html).toContain(">Close<");
   });
 
-  test("a failed report explains why, names the trace id and keeps copy and save", () => {
+  test("a failed report explains why, names the reference and keeps copy and save", () => {
     const report = {
       ...opened,
       phase: "failed" as const,
@@ -409,7 +410,7 @@ describe.skipIf(!desktopRunner)("welcome and invitation", () => {
     const html = render(state({ view: "report", report }));
     expect(html).toContain("This server takes no reports without sign-in.");
     expect(html).toContain("Sign in and try again");
-    expect(html).toContain("Trace ID:");
+    expect(html).toContain("Reference:");
     expect(html).toContain("trace-77");
     expect(html).toContain(">Send again<");
     expect(html).toContain("Copy diagnostics");

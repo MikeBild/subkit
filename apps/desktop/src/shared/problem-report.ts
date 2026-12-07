@@ -1,8 +1,16 @@
 import type { DesktopDiagnostics } from "./diagnostics.ts";
 import type { Locale, MessageKey } from "./i18n.ts";
-import type { Profile } from "./profiles.ts";
+import { isSignedIn, type Profile } from "./profiles.ts";
+import type { Connection } from "./tray-model.ts";
 
 export const FEEDBACK_PATH = "/v1/feedback";
+export const SUPPORT_HREF = "/chat?feedback=1";
+
+export type ReportRoute = "chat" | "report";
+
+export function reportRoute(profile: Profile | null, connection: Connection): ReportRoute {
+  return isSignedIn(profile) && profile.feedbackPath && connection === "online" ? "chat" : "report";
+}
 export const REPORT_MESSAGE_MAX = 5000;
 export const ATTACHMENT_MAX_BYTES = 2 * 1024 * 1024;
 export const DIAGNOSTICS_FILENAME = "subkit-desktop-diagnostics.json";

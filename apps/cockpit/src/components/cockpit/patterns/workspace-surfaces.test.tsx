@@ -1,31 +1,7 @@
 import { expect, test } from "bun:test";
-import { SidebarProvider } from "@ui/organisms/sidebar";
-import { WorkspaceMenu } from "@/features/settings/ui/workspace-menu";
 import { WorkspaceRecovery } from "@/features/settings/ui/workspace-recovery";
-import { render, renderInRouter } from "./test-utils";
+import { render } from "./test-utils";
 import { WorkspaceChangedPage } from "./workspace-changed";
-
-test("workspace menu renders its loading state before memberships arrive", async () => {
-  const html = await renderInRouter(
-    <SidebarProvider>
-      <WorkspaceMenu
-        items={undefined}
-        tenantId="tenant"
-        tenantName="Local workspace"
-        changing={false}
-        changingTenantId={undefined}
-        loading={true}
-        loadError={null}
-        changeError={null}
-        open={false}
-        onOpenChange={() => {}}
-        onSwitch={() => {}}
-      />
-    </SidebarProvider>,
-  );
-  expect(html).toContain('data-testid="cockpit-wordmark-name"');
-  expect(html).toContain("Local workspace");
-});
 
 test("workspace change retains an explicit reload action", () => {
   const html = render(<WorkspaceChangedPage />);

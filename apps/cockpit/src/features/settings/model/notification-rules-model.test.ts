@@ -80,9 +80,9 @@ describe("rules", () => {
     const labels = eventPatternLabels(SEEDED_RULE.event_pattern, de);
     expect(labels.map((label) => label.text)).toEqual([
       "Fehlgeschlagene Runs",
-      "Anmeldung beim Connector fehlgeschlagen",
+      "Anmeldung beim Konnektor fehlgeschlagen",
       "Anmeldung abgelehnt",
-      "Connector-Zustand geändert",
+      "Konnektor-Zustand geändert",
       "Korrektur vorgeschlagen",
       "Aufgabe wartet auf dich",
       "Ergebnis einer Aufgabe liegt vor",

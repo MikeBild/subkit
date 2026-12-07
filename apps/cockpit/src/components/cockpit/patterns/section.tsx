@@ -1,13 +1,16 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@ui/atoms/collapsible";
+import { cn } from "@ui/lib/utils";
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useId } from "react";
 
 export const SECTION_LABEL = "text-xs font-medium text-muted-foreground";
 
+export const SECTION_HEADING = "text-base font-semibold text-foreground";
+
 export function SectionHeading({
   id,
-  className = SECTION_LABEL,
+  className,
   children,
 }: {
   id?: string;
@@ -15,23 +18,19 @@ export function SectionHeading({
   children: ReactNode;
 }) {
   return (
-    <h2 id={id} className={className} data-slot="section-label">
+    <h2 id={id} className={cn(SECTION_HEADING, className)} data-slot="section-label">
       {children}
     </h2>
   );
 }
 
 export function SectionSubheading({
-  id,
   className = "text-sm font-medium",
   children,
-}: {
-  id?: string;
-  className?: string;
-  children: ReactNode;
-}) {
+  ...props
+}: ComponentProps<"h3">) {
   return (
-    <h3 id={id} className={className}>
+    <h3 className={className} {...props}>
       {children}
     </h3>
   );
@@ -95,7 +94,7 @@ export function CollapsibleSection({
       data-slot="collapsible-section"
       data-testid={testId}
     >
-      <h2 className="text-sm font-medium" data-slot="section-label">
+      <h2 className={SECTION_HEADING} data-slot="section-label">
         <CollapsibleTrigger
           className="group/section -ml-2 inline-flex h-8 items-center gap-1.5 rounded-md px-2 transition-colors duration-(--sk-dur-fast) hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-testid={testId ? `${testId}-toggle` : undefined}

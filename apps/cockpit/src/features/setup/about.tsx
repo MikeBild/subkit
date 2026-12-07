@@ -133,7 +133,7 @@ export function About({
             className="mb-3 mt-3 rounded-xl border p-4"
             data-testid="setup-summary"
           >
-            <SectionHeading id="setup-summary-title" className="mb-2 font-semibold">
+            <SectionHeading id="setup-summary-title" className="mb-2">
               {t("setup.summaryTitle")}
             </SectionHeading>
             <ul className="divide-y">

@@ -116,7 +116,7 @@ describe("the workspace scope", () => {
     const { pageScope } = await import("./settings-areas");
     const chosen = { ai: "tenant" } as const;
     expect(pageScope({ kind: "area", area: "ai" }, true, chosen, null)).toBe("tenant");
-    for (const area of ["access", "connections", "notifications", "operations"] as const)
+    for (const area of ["access", "channels", "notifications", "operations"] as const)
       expect(pageScope({ kind: "area", area }, true, chosen, null)).toBe("global");
     expect(pageScope({ kind: "area", area: "profile" }, true, chosen, null)).toBe("global");
     expect(pageScope({ kind: "area", area: "ai" }, false, chosen, null)).toBe("global");
@@ -146,8 +146,8 @@ describe("the workspace scope", () => {
 });
 
 describe("who sees which area", () => {
-  const ENGINE = ["ai", "access", "connections", "notifications", "operations"] as const;
-  const BASE = ["profile", "setup", "devices", "rules", "vault", "help"] as const;
+  const ENGINE = ["ai", "access", "channels", "notifications", "operations", "privacy"] as const;
+  const BASE = ["profile", "setup", "devices", "rules", "help"] as const;
   const listed = (...ids: readonly SettingAreaId[]) =>
     SETTING_AREA_IDS.filter((id) => ids.includes(id));
   const see = async (
@@ -159,35 +159,48 @@ describe("who sees which area", () => {
     return visibleSettingAreas({ permissions, origin, isOwner });
   };
 
-  test("the fixed list puts AI right after the profile and ends with help", () => {
+  test("the fixed list follows the settings navigation and ends with help", () => {
     expect(SETTING_AREA_IDS).toEqual([
-      "profile",
       "ai",
-      "setup",
-      "people",
+      "channels",
+      "profile",
       "notifications",
       "devices",
-      "updates",
-      "privacy",
+      "people",
       "rules",
-      "vault",
       "usage",
       "workspace",
+      "setup",
       "access",
-      "connections",
+      "privacy",
       "operations",
       "help",
     ]);
   });
 
-  test("updates and privacy exist only inside the desktop app", async () => {
+  test("privacy shows inside the desktop app or with engine settings", async () => {
     const { visibleSettingAreas } = await import("./settings-areas");
     const access = { permissions: [], origin: "self_service", isOwner: false } as const;
-    expect(visibleSettingAreas(access)).not.toContain("updates");
-    expect(visibleSettingAreas(access, true)).toEqual(listed(...BASE, "updates", "privacy"));
+    expect(visibleSettingAreas(access)).not.toContain("privacy");
+    expect(visibleSettingAreas(access, true)).toEqual(listed(...BASE, "privacy"));
   });
 
-  test("everybody has general, setup, devices, rules, the vault and help, and nothing else without a right", async () => {
+  test("old area links open their new place and the vault leaves settings", async () => {
+    const { settingsLevelFromUrl, settingsRedirect } = await import("./settings-areas");
+    expect(settingsLevelFromUrl("?area=connections")).toEqual({ kind: "area", area: "channels" });
+    expect(settingsLevelFromUrl("?area=updates")).toEqual({ kind: "area", area: "devices" });
+    expect(settingsRedirect("?area=vault&item=v1")).toBe("/vault?item=v1");
+    expect(settingsRedirect("?area=vault")).toBe("/vault");
+    expect(settingsRedirect("?area=ai")).toBeNull();
+  });
+
+  test("the storage settings live under privacy, chat platforms under channels", async () => {
+    const { settingAreaOf } = await import("./settings-areas");
+    expect(settingAreaOf("storage.object_store.bucket")).toBe("privacy");
+    expect(settingAreaOf("platform.slack.signing_secret")).toBe("channels");
+  });
+
+  test("everybody has general, setup, devices, rules and help, and nothing else without a right", async () => {
     expect(await see([], "self_service")).toEqual(listed(...BASE));
     expect(await see([], "self_hosted")).toEqual(listed(...BASE));
   });

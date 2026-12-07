@@ -16,6 +16,7 @@ import {
   TASK_ROUTES,
   WELCOME_ROUTE,
 } from "@/app/route-table";
+import { settingsRedirect } from "@/features/settings";
 import { peopleSectionFromUrl } from "./links";
 
 function registeredPaths(): string[] {
@@ -78,7 +79,7 @@ describe("cockpit route table", () => {
 
   test("keeps every navigation target on a route that exists", () => {
     const paths = new Set(ALL_ROUTE_PATHS);
-    for (const item of NAVIGATION.flatMap((group) => group.items)) {
+    for (const item of NAVIGATION) {
       expect(paths.has(item.path), `${item.path} is linked but not routed`).toBe(true);
     }
   });
@@ -101,7 +102,7 @@ describe("cockpit route table", () => {
     expect(source).toMatch(/path: "\/files\/\$resourceId",\s*component: FilePage/);
     expect(source).toMatch(/path: "\/intake\/\$resourceId",\s*component: InboxEntryPage/);
     for (const page of [
-      "pages/catalog",
+      "pages/workflows",
       "features/knowledge/sources",
       "features/knowledge/skills",
       "features/knowledge/files",
@@ -119,13 +120,10 @@ describe("cockpit route table", () => {
     expect([...TASK_ROUTES]).toEqual(["/tasks", "/tasks/$resourceId"]);
     for (const path of TASK_ROUTES) expect(ALL_ROUTE_PATHS).toContain(path);
     const source = readFileSync(new URL("./router.tsx", import.meta.url), "utf8");
-    expect(source).toMatch(/path: "\/tasks",\s*component: \(\) => <TasksPage/);
-    expect(source).toMatch(/path: "\/tasks\/\$resourceId",\s*component: \(\) => <TaskPage/);
-    const list = readFileSync(
-      new URL("../features/tasks/ui/tasks-list.tsx", import.meta.url),
-      "utf8",
-    );
-    expect(list).toContain("rowHref={(row) => taskHref(row.task.id)}");
+    expect(source).toMatch(/path: "\/tasks",\s*component: \(\) => <AgentsPage/);
+    expect(source).toMatch(/path: "\/tasks\/\$resourceId",\s*component: \(\) => <AgentRoute/);
+    const list = readFileSync(new URL("../pages/agents.tsx", import.meta.url), "utf8");
+    expect(list).toContain("taskHref(row.id)");
     expect(list).not.toMatch(/RecordSheet|\?item=/);
   });
 
@@ -137,7 +135,7 @@ describe("cockpit route table", () => {
   });
 
   test("names the routes no menu links to, which is why they are here", () => {
-    const linked = new Set(NAVIGATION.flatMap((group) => group.items).map((item) => item.path));
+    const linked = new Set(NAVIGATION.map((item) => item.path));
     for (const path of ["/chat/new", "/chat/$conversationId", "/docs", "/docs/$slug"]) {
       expect(ALL_ROUTE_PATHS).toContain(path);
       expect(linked.has(path)).toBe(false);
@@ -155,8 +153,10 @@ describe("cockpit route table", () => {
     expect(movedTarget("?q=admin")).toBe("/settings?area=people&section=roles&q=admin");
   });
 
-  test("the vault address from attention items lands on the vault settings with its payment", () => {
-    expect(movedTarget("?payment=abc", "/vault")).toBe("/settings?area=vault&payment=abc");
+  test("the vault is its own page; the old settings area forwards there with its payment", () => {
+    expect(PAGE_ROUTES as readonly string[]).toContain("/vault");
+    expect(REDIRECT_ROUTES as readonly string[]).not.toContain("/vault");
+    expect(settingsRedirect("?area=vault&payment=abc")).toBe("/vault?payment=abc");
   });
 
   test("old run list, connection and notification addresses are gone, not redirected", () => {
@@ -185,7 +185,9 @@ describe("cockpit route table", () => {
     expect(source).toMatch(/\} from "@\/features\/knowledge";/);
     expect(source).toContain('import { ConnectorsPage } from "@/features/connectors";');
     expect(source).toContain('import { UsagePage } from "@/features/usage";');
-    expect(source).toContain('"/usage": UsagePage,');
+    expect(source).toMatch(
+      /"\/usage": \(\) => \(\s*<SettingsShell active="usage">\s*<UsagePage \/>/,
+    );
     expect(source).not.toMatch(/knowledge-routes|classic-view|isClassicView|usage-route/);
     expect(source).not.toMatch(/@\/pages\/(files|intake|knowledge-sources|skills|usage)"/);
   });
@@ -193,7 +195,7 @@ describe("cockpit route table", () => {
   test("the installed app's file handler still opens the files screen", () => {
     const source = readFileSync(new URL("./router.tsx", import.meta.url), "utf8");
     expect(ALL_ROUTE_PATHS).toContain("/incoming/files");
-    expect(source).toMatch(/path: "\/incoming\/files",\s*component: FilesPage/);
+    expect(source).toMatch(/path: "\/incoming\/files",\s*component: SettingsFilesPage/);
   });
 
   test("keeps every parameterised path out of the mapped page list", () => {

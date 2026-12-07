@@ -58,20 +58,26 @@ WHERE tc.constraint_type = 'PRIMARY KEY'
 `;
 
 const FOREIGN_KEYS_SQL = `
-SELECT kcu.table_schema, kcu.table_name, kcu.column_name,
-       ccu.table_schema AS foreign_table_schema,
-       ccu.table_name   AS foreign_table_name,
-       ccu.column_name  AS foreign_column_name,
-       tc.constraint_name
-FROM information_schema.table_constraints tc
-JOIN information_schema.key_column_usage kcu
-  ON tc.constraint_name = kcu.constraint_name
- AND tc.table_schema = kcu.table_schema
-JOIN information_schema.constraint_column_usage ccu
-  ON ccu.constraint_name = tc.constraint_name
- AND ccu.table_schema = tc.table_schema
-WHERE tc.constraint_type = 'FOREIGN KEY'
-  AND tc.table_schema NOT IN ('pg_catalog', 'information_schema')
+SELECT ns.nspname AS table_schema, cls.relname AS table_name, att.attname AS column_name,
+       fns.nspname AS foreign_table_schema,
+       fcls.relname AS foreign_table_name,
+       fatt.attname AS foreign_column_name,
+       con.conname AS constraint_name
+FROM pg_catalog.pg_constraint con
+JOIN pg_catalog.pg_class cls ON cls.oid = con.conrelid
+JOIN pg_catalog.pg_namespace ns ON ns.oid = cls.relnamespace
+JOIN pg_catalog.pg_class fcls ON fcls.oid = con.confrelid
+JOIN pg_catalog.pg_namespace fns ON fns.oid = fcls.relnamespace
+CROSS JOIN LATERAL unnest(con.conkey, con.confkey) WITH ORDINALITY AS k(attnum, foreign_attnum, position)
+JOIN pg_catalog.pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = k.attnum
+JOIN pg_catalog.pg_attribute fatt ON fatt.attrelid = con.confrelid AND fatt.attnum = k.foreign_attnum
+WHERE con.contype = 'f'
+  AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
+  AND (
+    pg_catalog.pg_has_role(cls.relowner, 'USAGE')
+    OR pg_catalog.has_table_privilege(cls.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+  )
+ORDER BY ns.nspname, cls.relname, con.conname, k.position
 `;
 
 export function looksLikePostgresUrl(url: string): boolean {

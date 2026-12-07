@@ -9,6 +9,18 @@ export function selectionFromPath(initialPrompt: string): ConversationSelection 
     : { kind: "automatic" };
 }
 
+export function dropSendFlag(): void {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has("send")) return;
+  params.delete("send");
+  const query = params.toString();
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+  );
+}
+
 export function setChatPath(id: string | null, replace = false): void {
   const path = absolute(id ? conversationHref(id) : chatNewHref());
   window.history[replace ? "replaceState" : "pushState"]({}, "", path);

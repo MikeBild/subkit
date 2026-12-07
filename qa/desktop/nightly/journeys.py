@@ -710,8 +710,15 @@ journey(
 
 # ----------------------------------------------------------- menu bar
 
-MENU_ENTRIES = ["Open SubKit", "Not signed in", "Pause notifications for 1 hour", "Launch at login",
-                "Check for updates", "Settings…", "Report a problem…", "Quit SubKit"]
+MENU_ENTRIES = ["Open SubKit", "Not signed in", "Report a problem…", "Pause notifications for 1 hour",
+                "Settings…", "Quit SubKit"]
+MOVED_TO_SETTINGS = ["Launch at login", "Check for updates", "Open live view", "Create skill"]
+LAUNCH_AT_LOGIN = "Launch when you log in to your computer"
+TRAY_SETTINGS = {"op": "tray_press", "any": ["Settings…"], "contains": False}
+
+
+def open_live_view():
+    return [TRAY_SETTINGS, press("Open live view", roles=["AXButton"])]
 
 
 def check_menu(ctx):
@@ -719,17 +726,17 @@ def check_menu(ctx):
     titles = tray_titles(items)
     status = next((i for i in items if i.get("title") == "Not signed in"), {})
     missing = [entry for entry in MENU_ENTRIES if entry not in titles]
+    moved = [entry for entry in MOVED_TO_SETTINGS if entry in titles]
     return [ok("menu bar menu lists every documented entry", not missing, {"titles": titles, "missing": missing}),
             ok("signed-out status entry is shown and disabled", status and not status.get("enabled"), status),
-            ok("Launch at login starts unchecked on a fresh profile",
-               next((i for i in items if i.get("title") == "Launch at login"), {}).get("checked") is False, None)]
+            ok("launch at login, updates and the live view live in Settings, not in the menu", not moved, moved)]
 
 
 journey(
     id="desktop-menu-bar-lists-documented-entries",
     title="The menu bar icon offers the documented entries while signed out",
     persona="Desktop user", action="Open the SubKit menu bar icon's menu on a fresh profile.",
-    expected="The menu has Open SubKit, the status line, Pause notifications for 1 hour, Launch at login, Check for updates, Settings…, Report a problem… and Quit SubKit.",
+    expected="The menu has Open SubKit, the status line, Report a problem…, Pause notifications for 1 hour, Settings… and Quit SubKit.",
     basis=[(GUIDE, 99, "| Entry in the icon’s menu | What it does |"), (COPY, 20, "Not signed in")],
     phases=[[attach(), WELCOME, {"op": "tray_open", "as": "menu"}, shot("menu-bar.png", screen=True), {"op": "tray_close"}]],
     check=check_menu)
@@ -780,26 +787,27 @@ journey(
 
 
 def check_login_item(ctx):
-    checked = next((i for i in captured(ctx, "menu_relaunch", []) if i.get("title") == "Launch at login"), {})
-    restored = next((i for i in captured(ctx, "menu_restored", []) if i.get("title") == "Launch at login"), {})
+    checked = captured(ctx, "login_relaunch")
+    restored = captured(ctx, "login_restored")
     first = ctx.store_after_phase(0) or {}
     return [ok("profiles.json stores launchAtLogin after the click", first.get("settings", {}).get("launchAtLogin") is True,
                first.get("settings", {})),
-            ok("a fresh process reads the OS login item as on", checked.get("checked") is True, checked),
-            ok("switching it off again is read back as off", restored.get("checked") is False, restored),
+            ok("a fresh process reads the OS login item as on", checked is True, checked),
+            ok("switching it off again is read back as off", restored is False, restored),
             ok("OS background-task list contained the app while on (observation)", True, ctx.login_items)]
 
 
 journey(
     id="desktop-launch-at-login-from-menu-bar",
-    title="Launch at login from the menu bar registers the app with macOS",
-    persona="Desktop user", action="Select Launch at login, relaunch, read the menu, switch it off again.",
-    expected="Launch at login is checked in a fresh process (macOS login item state) and can be switched off.",
+    title="Launch at login in Settings registers the app with macOS",
+    persona="Desktop user", action="Open Settings from the menu bar, switch on launch at login, relaunch, read it, switch it off again.",
+    expected="Launch at login reads as on in a fresh process (macOS login item state) and can be switched off.",
     basis=[(GUIDE, 105, "| **Launch at login** | Starts SubKit Desktop with your Mac, without opening a window. |")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Launch at login"], "contains": False}, {"op": "sleep", "seconds": 2}],
-            [attach(), {"op": "tray_open", "as": "menu_relaunch"}, shot("login-item-on.png", screen=True), {"op": "tray_close"},
-             {"op": "tray_press", "any": ["Launch at login"], "contains": False}, {"op": "sleep", "seconds": 2},
-             {"op": "tray_open", "as": "menu_restored"}, {"op": "tray_close"}]],
+    phases=[[attach(), WELCOME, TRAY_SETTINGS, {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": True},
+             {"op": "sleep", "seconds": 2}],
+            [attach(), TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
+             shot("login-item-on.png"), {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": False},
+             {"op": "sleep", "seconds": 2}, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_restored"}]],
     check=check_login_item, timeout=110)
 
 
@@ -815,11 +823,11 @@ def check_updates(ctx):
 journey(
     id="desktop-check-for-updates-reports-latest-version",
     title="Check for updates confirms the newest release is installed",
-    persona="Desktop user", action="Select Check for updates in the menu bar on the newest signed release.",
+    persona="Desktop user", action="Open Settings from the menu bar and select Check for updates on the newest signed release.",
     expected="Settings shows “You’re on the latest version, <version>.”",
     basis=[(GUIDE, 106, "| **Check for updates** | Looks for a new version of the app. |"),
            (COPY, 142, "You’re on the latest version, {version}.")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Check for updates"], "contains": False},
+    phases=[[attach(), WELCOME, TRAY_SETTINGS, press("Check for updates", roles=["AXButton"]),
              text("You’re on the latest version, {version}.", timeout=40, assert_=True), shot("updates-current.png")]],
     check=check_updates, timeout=90)
 
@@ -1702,7 +1710,7 @@ journey(
              {"op": "mark", "as": "stop_at"}, press("Stop", roles=["AXButton"]),
              # Longer than the wait step lasts: a run that kept working would open the second page meanwhile.
              {"op": "sleep", "seconds": STOP_WAIT_MS / 1000 + 4},
-             {"op": "tray_press", "any": ["Open live view"]},
+             *open_live_view(),
              text(STOPPED_STATUS, timeout=10, assert_=True, label="live view stopped"),
              {"op": "texts", "as": "live_view"}, shot("live-view-stopped.png")]],
     check=check_stop_ends_device_run)

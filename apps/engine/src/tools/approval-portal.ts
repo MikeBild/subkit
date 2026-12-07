@@ -36,7 +36,12 @@ function generateApprovalGrant(): IssuedApprovalGrant {
   return { plaintext, hash: sha256Hex(plaintext) };
 }
 
-function parseApprovalGrant(token: string): string | null {
+export function normalizeApprovalGrant(raw: string): string {
+  return raw.trim().replace(/[^A-Za-z0-9_-]+$/, "");
+}
+
+function parseApprovalGrant(raw: string): string | null {
+  const token = normalizeApprovalGrant(raw);
   if (!token.startsWith(APPROVAL_GRANT_PREFIX)) return null;
   if (token.length < APPROVAL_GRANT_PREFIX.length + 20) return null;
   return sha256Hex(token);
@@ -271,12 +276,17 @@ export function decryptPreview(row: {
   }
 }
 
-export async function resolveApprovalPortalToken(
+export type ApprovalPortalLookup =
+  | { readonly status: "found"; readonly view: ApprovalPortalView }
+  | { readonly status: "expired" }
+  | { readonly status: "unknown" };
+
+export async function lookupApprovalPortalToken(
   db: Db,
   token: string,
-): Promise<ApprovalPortalView | null> {
+): Promise<ApprovalPortalLookup> {
   const hash = parseApprovalGrant(token);
-  if (!hash) return null;
+  if (!hash) return { status: "unknown" };
 
   // tenant-filter:exempt — this is the browser-facing unauthenticated route.
   // The tenant is derived from the matched row ONLY.
@@ -297,19 +307,19 @@ export async function resolveApprovalPortalToken(
         preview_ciphertext: toolApprovals.preview_ciphertext,
         preview_iv: toolApprovals.preview_iv,
         preview_auth_tag: toolApprovals.preview_auth_tag,
+        expired: sql<boolean>`${toolApprovals.expires_at} <= now()`,
       })
       .from(toolApprovals)
-      .where(
-        and(eq(toolApprovals.portal_token_sha256, hash), gt(toolApprovals.expires_at, sql`now()`)),
-      )
+      .where(eq(toolApprovals.portal_token_sha256, hash))
       .limit(1),
   );
 
   const row = rows[0];
-  if (!row) return null;
+  if (!row) return { status: "unknown" };
+  if (row.expired) return { status: "expired" };
 
   const state = stateOf(row);
-  return {
+  const view: ApprovalPortalView = {
     approval_id: row.id,
     tenant_id: row.tenant_id,
     requester: state === "pending" ? await approvalRequester(db, row) : null,
@@ -321,6 +331,7 @@ export async function resolveApprovalPortalToken(
     state,
     preview: state === "pending" ? decryptPreview(row) : null,
   };
+  return { status: "found", view };
 }
 
 export async function findActiveApproverEmail(

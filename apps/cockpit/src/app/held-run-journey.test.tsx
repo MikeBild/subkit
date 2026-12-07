@@ -80,8 +80,8 @@ async function heldRunContinues(locale: Locale) {
   let released = false;
   let answer: unknown = null;
   const running = { ...runDetail, status: "running", finished_at: null, outcome: runningOutcome };
-  const respond = `/v1/conversations/${CONVERSATION}/elicitations/${ELICITATION}/respond`;
-  const app = await mount("/", {
+  const respond = `/v1/conversations/${CONVERSATION}/cards/${ELICITATION}/act`;
+  const app = await mount("/intake", {
     locale,
     permissions: [...BASE_PERMISSIONS, "conversation:read"],
     routes: {
@@ -97,8 +97,9 @@ async function heldRunContinues(locale: Locale) {
       "/v1/executions": () => ({ items: [{ ...run, status: "running" }], next_cursor: null }),
     },
   });
-  expect(app.find("attention-item-0-primary")?.textContent).toBe(app.t("overview.action.answer"));
-  await app.click("attention-item-0-primary");
+  app.at("/intake");
+  expect(app.text()).toContain(TITLE);
+  await app.clickText(app.t("overview.action.answer"));
   app.at(`/chat/${CONVERSATION}`);
   expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.singleRun.title"));
   expect(app.find("chat-approval-approve")?.textContent).toBe(app.t("chat.singleRun.confirm"));
@@ -107,19 +108,21 @@ async function heldRunContinues(locale: Locale) {
 
   await app.click("chat-approval-approve");
   expect(app.seen).toContain(`POST ${respond}`);
-  expect(answer).toEqual({ output: { confirmed: true } });
+  expect(answer).toEqual({ action: "answer", output: { confirmed: true } });
   app.at(`/chat/${CONVERSATION}`);
   expect(app.find("chat-approval")).toBeNull();
-  expect(app.find("chat-live-test-result")?.textContent).toContain(app.t("chat.liveTest.running"));
+  expect(app.find("chat-live-test-rail")?.dataset.state).toBe("running");
+  expect(app.find("chat-live-test-result")?.textContent).toContain(app.t("status.v.running"));
 
   await follow(app, "chat-live-test-run");
   app.at(`/runs/${RUN}`);
   expect(app.find("run-page")).not.toBeNull();
   expect(app.missingKeys()).toEqual([]);
 
-  await app.go("/");
-  app.at("/");
-  expect(app.find("attention-item-0-primary")).toBeNull();
+  await app.go("/intake");
+  app.at("/intake");
+  expect(app.find("inbox-page")).not.toBeNull();
+  expect(app.byText(app.t("overview.action.answer"))).toBeNull();
 }
 
 isolated("Held run (de) › Braucht dich › release › the run continues", () =>

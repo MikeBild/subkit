@@ -3,7 +3,6 @@ import { ToolApprovalCard } from "@ui/organisms/tool-approval-card";
 import { FileText } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import type { UiMessage } from "@/api/client";
-import { BackgroundTools } from "@/components/ai-elements/background-tools";
 import { MessageResponse } from "@/components/ai-elements/message";
 import {
   Tool,
@@ -11,8 +10,15 @@ import {
   ToolHeader,
   ToolInput,
   ToolOutput,
+  type ToolPart,
 } from "@/components/ai-elements/tool";
-import { Bubble, BubbleContent, Message, MessageContent } from "@/components/cockpit/patterns";
+import {
+  Bubble,
+  BubbleContent,
+  Message,
+  MessageContent,
+  TechnicalDetails,
+} from "@/components/cockpit/patterns";
 import { AutomationToolCard } from "@/features/grants";
 import { NoteResultCard, noteResultOf } from "@/features/notes";
 import { formatDateTime } from "@/lib/i18n";
@@ -24,6 +30,7 @@ import {
   isWorkflowRunTool,
   liveRunExecutionId,
   toolOutcomeKey,
+  toolTier,
   workflowRefusalKey,
   workflowResultLink,
   workflowRunKind,
@@ -54,12 +61,14 @@ import {
 } from "../model/preview-cards";
 import { type ChatReauth, chatReauth } from "../model/reauth";
 import { referencesFromPart } from "../model/references";
+import { abstained, type RunRef } from "../model/run-approval";
 import { messageAuthor } from "../model/session";
+import { type FoldedItem, isQuestionStep, stepHasProblem, stepIsRunning } from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
 import { chatSensitiveTestRun } from "../model/test-run";
 import type { ChatText } from "../model/text";
 import { patchCandidateId, toolNameOf, toolPartVerdict } from "../model/tool-parts";
-import { dedupeBackground, groupMessageParts } from "../model/transcript";
+import { groupMessageParts, type TranscriptGroup } from "../model/transcript";
 import { ChatApprovalCard } from "./approval-card";
 import { ChatCardBoundary, type ChatCardKind } from "./card-boundary";
 import { ChatChoiceCard } from "./choice-card";
@@ -71,9 +80,12 @@ import { CHAT_MARKDOWN_COMPONENTS } from "./message-link";
 import { AttachmentChip, PatchProposalDiff, ResultLink } from "./parts";
 import { ToolPolicyNote } from "./policy";
 import { ChatReauthCard } from "./reauth-card";
+import { CHAT_INDENT, CHAT_INNER_GAP } from "./rhythm";
+import { RunApprovalCard } from "./run-approval-card";
 import { ChatRunResultCard } from "./run-result-card";
 import { ChatSensitivePreviewCard } from "./sensitive-preview-card";
 import { SourcesLine } from "./sources-line";
+import { Receipt, StepGroup, type StepLine } from "./step-group";
 import { ChatTestRunCard } from "./test-run-card";
 
 export function ChatMessage({
@@ -89,6 +101,7 @@ export function ChatMessage({
   onChoice,
   answersQuestion = false,
   approvalBusy,
+  busyCardId = null,
   approvalError,
   onApproval,
   onDecision,
@@ -104,7 +117,13 @@ export function ChatMessage({
   attachmentFor = () => null,
   onOpenFile = () => {},
   continued = false,
+  items,
+  actions,
+  runApprovalFor = () => null,
 }: {
+  runApprovalFor?: (toolCallId: string) => RunRef | null;
+  items?: readonly FoldedItem[];
+  actions?: ReactNode;
   conversationId?: string;
   message: UiMessage;
   messageIndex: number;
@@ -117,6 +136,7 @@ export function ChatMessage({
   onChoice: (id: string, answer: ChoiceAnswer) => void;
   answersQuestion?: boolean;
   approvalBusy: boolean;
+  busyCardId?: string | null;
   approvalError: boolean;
   onApproval: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   onDecision: (toolCallId: string, approved: boolean) => void;
@@ -154,14 +174,11 @@ export function ChatMessage({
       </ChatBubble>
     );
   };
-  const aside = (key: string, node: ReactNode) =>
-    side === "subkit" ? (
-      <div key={key} className="mt-2 min-w-0 pl-10">
-        {node}
-      </div>
-    ) : (
-      <Fragment key={key}>{node}</Fragment>
-    );
+  const aside = (key: string, node: ReactNode) => (
+    <div key={key} className={`${CHAT_INNER_GAP} min-w-0 ${CHAT_INDENT}`}>
+      {node}
+    </div>
+  );
   if (isRunContinuation(message))
     return (
       <p
@@ -174,10 +191,13 @@ export function ChatMessage({
         <span aria-hidden="true" className="h-px flex-1 bg-border" />
       </p>
     );
-  const groups = groupMessageParts(message.parts, pendingApprovalId).filter(
-    (group) => group.kind !== "part" || Boolean(textFromPart(group.part)?.trim()),
+  const shown = (items ?? defaultItems(message.parts, pendingApprovalId)).filter(
+    (item) =>
+      item.kind !== "group" ||
+      item.group.kind !== "part" ||
+      Boolean(textFromPart(item.group.part)?.trim()),
   );
-  if (groups.length === 0) return null;
+  if (shown.length === 0) return null;
   const sources = from === "assistant" ? answerSources(message) : { shown: [], more: 0 };
   return (
     <Message
@@ -206,7 +226,18 @@ export function ChatMessage({
             {t("chat.text.answerTo")}
           </span>
         ) : null}
-        {groups.map((group) => {
+        {shown.map((item) => {
+          if (item.kind === "steps")
+            return aside(
+              `${message.id}-${item.key}`,
+              <ChatCardBoundary
+                kind="activity"
+                resetKey={item.tools.map((tool) => `${tool.toolCallId}:${tool.state}`).join("|")}
+                testId={`chat-message-${messageIndex}-${item.key}-card`}
+                render={() => renderSteps(item.tools, item.key)}
+              />,
+            );
+          const group = item.group;
           const isText = group.kind === "part" && !recordedDecisionKey(group.part);
           if (isText) return renderGroup(group);
           return aside(
@@ -225,11 +256,12 @@ export function ChatMessage({
               <SourcesLine sources={sources} testId={`chat-message-${messageIndex}-sources`} />,
             )
           : null}
+        {actions}
       </MessageContent>
     </Message>
   );
 
-  function cardKind(group: (typeof groups)[number]): ChatCardKind {
+  function cardKind(group: TranscriptGroup): ChatCardKind {
     if (group.kind === "background") return "activity";
     if (group.kind === "part") return "decision";
     const id = group.tool.toolCallId;
@@ -239,40 +271,26 @@ export function ChatMessage({
     return "result";
   }
 
-  function cardResetKey(group: (typeof groups)[number]): string {
+  function cardResetKey(group: TranscriptGroup): string {
     if (group.kind === "background")
       return group.tools.map((tool) => `${tool.toolCallId}:${tool.state}`).join("|");
     if (group.kind === "part") return `part:${group.index}`;
     return `${group.tool.toolCallId}:${group.tool.state}`;
   }
 
-  function renderGroup(group: (typeof groups)[number]): ReactNode {
-    if (group.kind === "background") {
-      return (
-        <BackgroundTools
-          key={`${message.id}-bg-${group.index}`}
-          testId={`chat-message-${messageIndex}-background-${group.index}`}
-          lines={dedupeBackground(group.tools).map((line) => ({
-            label: backgroundLabel(t, line.toolName, line.running),
-            count: line.count,
-            running: line.running,
-          }))}
-        />
-      );
-    }
+  function renderGroup(group: TranscriptGroup): ReactNode {
+    if (group.kind === "background") return renderSteps(group.tools, `bg-${group.index}`);
     if (group.kind === "part") {
       const raw = textFromPart(group.part);
       if (!raw) return null;
       const recorded = recordedDecisionKey(group.part);
       if (recorded)
         return (
-          <p
+          <Receipt
             key={`${message.id}-decision-${group.index}`}
-            className="text-sm text-muted-foreground"
-            data-testid={`chat-message-${messageIndex}-decision`}
-          >
-            {t("chat.decision.recorded", { verdict: t(recorded) })}
-          </p>
+            text={t("chat.receipt.decided", { verdict: t(recorded) })}
+            testId={`chat-message-${messageIndex}-decision`}
+          />
         );
       const split = from === "user" ? splitFileSentinels(raw) : { text: raw, fileIds: [] };
       const text = split.text;
@@ -314,7 +332,7 @@ export function ChatMessage({
             />
           ) : (
             <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>
-              {nameIdentifiers(text, nameFor, t("chat.referenceUnnamed"))}
+              {nameIdentifiers(text, nameFor, t("tool.referenceHiddenInline"))}
             </MessageResponse>
           )}
           {files ? <div className={text ? "mt-2" : undefined}>{files}</div> : null}
@@ -329,7 +347,8 @@ export function ChatMessage({
           key={`${message.id}-approval-${partIndex}`}
           approval={withWorkflowName(approval, workflowNameFor)}
           conversationId={conversationId}
-          busy={approvalBusy}
+          busy={busyCardId === approval.id}
+          locked={approvalBusy && busyCardId !== approval.id}
           error={approvalError}
           onDecision={onApproval}
           testId={`chat-message-${messageIndex}-approval`}
@@ -341,7 +360,8 @@ export function ChatMessage({
         <ChatFormCard
           key={`${message.id}-form-${partIndex}`}
           form={form}
-          busy={approvalBusy}
+          busy={busyCardId === form.id}
+          locked={approvalBusy && busyCardId !== form.id}
           error={approvalError}
           onAnswer={onForm}
           testId={`chat-message-${messageIndex}-form`}
@@ -355,7 +375,7 @@ export function ChatMessage({
           data-testid={`chat-message-${messageIndex}-question`}
         >
           <MessageResponse components={CHAT_MARKDOWN_COMPONENTS}>
-            {nameIdentifiers(text.question, nameFor, t("chat.referenceUnnamed"))}
+            {nameIdentifiers(text.question, nameFor, t("tool.referenceHiddenInline"))}
           </MessageResponse>
         </div>
       );
@@ -364,7 +384,8 @@ export function ChatMessage({
         <ChatChoiceCard
           key={`${message.id}-choice-${partIndex}`}
           choice={choice}
-          busy={approvalBusy}
+          busy={busyCardId === choice.id}
+          locked={approvalBusy && busyCardId !== choice.id}
           error={approvalError}
           onAnswer={onChoice}
           testId={`chat-message-${messageIndex}-choice`}
@@ -437,7 +458,73 @@ export function ChatMessage({
           testId={`chat-message-${messageIndex}-findings-${partIndex}`}
         />
       );
-    const candidateId = patchCandidateId(tool);
+    if (abstained(tool)) return renderAbstention(tool, partIndex);
+    const meta = toolMeta(tool);
+    const question = questionText(tool, t("tool.referenceHiddenInline"));
+    if (isQuestionStep(tool) && meta.outcomeKey !== null) {
+      const text = question
+        ? meta.outcomeKey === "chat.outcome.answered"
+          ? t("chat.receipt.answered", { question: question.short })
+          : `${t(meta.outcomeKey)}: ${question.short}`
+        : t(meta.outcomeKey);
+      return (
+        <Receipt
+          key={`${message.id}-asked-${partIndex}`}
+          text={text}
+          detail={question && question.short !== question.full ? question.full : null}
+          testId={`chat-message-${messageIndex}-asked-${partIndex}`}
+        />
+      );
+    }
+    if (tool.state === "approval-requested")
+      return (
+        <Fragment key={`${message.id}-tool-${partIndex}`}>
+          <Tool defaultOpen data-testid={`chat-message-${messageIndex}-tool-${partIndex}`}>
+            <ToolHeader
+              type="dynamic-tool"
+              state={tool.state}
+              toolName={toolNameOf(tool)}
+              title={meta.title}
+              outcomeKey={meta.headerOutcomeKey}
+              data-testid={`chat-message-${messageIndex}-tool-${partIndex}-toggle`}
+            />
+            <ToolContent>{toolDetails(tool, partIndex, meta)}</ToolContent>
+          </Tool>
+          <ToolPolicyNote
+            conversationId={conversationId}
+            toolCallId={tool.toolCallId}
+            testId={`chat-message-${messageIndex}-tool-${partIndex}-policy`}
+          />
+        </Fragment>
+      );
+    const results = toolResults(tool, partIndex, meta);
+    if (results) return results;
+    return renderSteps([tool], `tool-${partIndex}`);
+  }
+
+  function renderAbstention(tool: ToolPart, partIndex: number): ReactNode {
+    const target = runApprovalFor(tool.toolCallId);
+    const testId = `chat-message-${messageIndex}-cannot-help-${partIndex}`;
+    return (
+      <div
+        key={`${message.id}-cannot-help-${partIndex}`}
+        className="grid gap-2"
+        data-testid={testId}
+      >
+        <p className="text-sm" data-testid={`${testId}-line`}>
+          {t("tool.cannotHelp.line")}
+        </p>
+        {target ? <RunApprovalCard target={target} testId={`${testId}-approval`} /> : null}
+        <TechnicalDetails testId={`${testId}-technical`}>
+          <ToolInput input={tool.input} />
+          <ToolOutput output={tool.output} errorText={tool.errorText} />
+        </TechnicalDetails>
+      </div>
+    );
+  }
+
+  function toolMeta(tool: ToolPart) {
+    const name = toolNameOf(tool);
     const verdict = toolPartVerdict(tool);
     const stale = isStaleCall({
       messageCreatedAt: message.created_at,
@@ -448,12 +535,7 @@ export function ChatMessage({
       isStreaming: false,
       now: Date.now(),
     });
-    const answeredQuestion =
-      tool.type === "dynamic-tool" &&
-      (tool.toolName === "ask_user_choice" ||
-        tool.toolName === "ask_user_text" ||
-        tool.toolName === "ask_user_form") &&
-      verdict.outcome === "ok";
+    const answeredQuestion = isQuestionStep(tool) && verdict.outcome === "ok";
     const choiceStatus =
       tool.type === "dynamic-tool"
         ? (tool.output as { status?: string } | undefined)?.status
@@ -471,118 +553,86 @@ export function ChatMessage({
                 stale,
               });
     const notRun = didNotRun(verdict);
-    const runKind =
-      notRun || !isWorkflowRunTool(toolNameOf(tool)) ? null : workflowRunKind(tool.output);
+    const runKind = notRun || !isWorkflowRunTool(name) ? null : workflowRunKind(tool.output);
     const refusalKey = runKind === "refused" ? workflowRefusalKey(tool.output) : null;
-    const headerOutcomeKey = refusalKey ?? outcomeKey;
-    const askedQuestion =
-      tool.type === "dynamic-tool" && tool.toolName === "ask_user_text"
-        ? (tool.input as { question?: unknown } | undefined)?.question
-        : undefined;
-    if (typeof askedQuestion === "string" && askedQuestion.trim() && outcomeKey !== null)
-      return (
-        <div
-          key={`${message.id}-asked-${partIndex}`}
-          className="rounded-lg border bg-muted/40 px-3 py-2 text-sm"
-          data-testid={`chat-message-${messageIndex}-asked-${partIndex}`}
-        >
-          <p className="text-xs text-muted-foreground">
-            {t("chat.text.answeredQuestion")} · {t(outcomeKey)}
+    return {
+      name,
+      verdict,
+      stale,
+      outcomeKey,
+      headerOutcomeKey: refusalKey ?? outcomeKey,
+      runKind,
+      title: actionLabel(t, name, notRun, workflowNameFor, runKind, stale, tool.output),
+    } as const;
+  }
+
+  function toolDetails(tool: ToolPart, partIndex: number, meta: ReturnType<typeof toolMeta>) {
+    const candidateId = patchCandidateId(tool);
+    return (
+      <>
+        {meta.stale && (
+          <p
+            className="text-muted-foreground text-sm"
+            data-testid={`chat-message-${messageIndex}-tool-${partIndex}-stale`}
+          >
+            {t("tool.stale.description")}
           </p>
-          <p className="mt-1 whitespace-pre-line">
-            {hideTechnicalIdentifiers(askedQuestion, t("tool.referenceHiddenInline"))}
-          </p>
-        </div>
-      );
+        )}
+        <ToolInput input={tool.input} />
+        {candidateId && (
+          <PatchProposalDiff
+            candidateId={candidateId}
+            testId={`chat-message-${messageIndex}-tool-${partIndex}-diff`}
+          />
+        )}
+        {tool.approval && tool.state === "approval-requested" ? (
+          <ToolApprovalCard
+            testId={`chat-message-${messageIndex}-tool-${partIndex}`}
+            title={t("chat.approval.review")}
+            labels={{
+              approve: t("chat.approval.approve"),
+              decline: t("chat.approval.decline"),
+            }}
+            showPending={false}
+            footnote={null}
+            onDecision={(allow) => onDecision(tool.toolCallId, allow)}
+          />
+        ) : null}
+        <ToolOutput output={tool.output} errorText={tool.errorText} />
+        <ChatMcpApp
+          conversationId={conversationId}
+          callId={tool.toolCallId}
+          toolName={meta.name}
+          succeeded={tool.state === "output-available"}
+        />
+      </>
+    );
+  }
+
+  function toolResults(
+    tool: ToolPart,
+    partIndex: number,
+    meta: ReturnType<typeof toolMeta>,
+  ): ReactNode {
     const resultLink =
-      tool.type === "dynamic-tool" && verdict.outcome === "ok"
+      tool.type === "dynamic-tool" && meta.verdict.outcome === "ok"
         ? workflowResultLink(tool.output)
         : null;
-    const liveRunId = runKind === "live" ? liveRunExecutionId(tool.output) : null;
+    const liveRunId = meta.runKind === "live" ? liveRunExecutionId(tool.output) : null;
+    const runApproval = runApprovalFor(tool.toolCallId);
+    if (!resultLink && !liveRunId && !runApproval) return null;
     return (
-      <Fragment key={`${message.id}-tool-${partIndex}`}>
-        <Tool defaultOpen={false} data-testid={`chat-message-${messageIndex}-tool-${partIndex}`}>
-          {tool.type === "dynamic-tool" ? (
-            <ToolHeader
-              type={tool.type}
-              state={tool.state}
-              toolName={tool.toolName}
-              title={actionLabel(
-                t,
-                tool.toolName,
-                notRun,
-                workflowNameFor,
-                runKind,
-                stale,
-                tool.output,
-              )}
-              outcomeKey={headerOutcomeKey}
-              data-testid={`chat-message-${messageIndex}-tool-${partIndex}-toggle`}
-            />
-          ) : (
-            <ToolHeader
-              type={tool.type}
-              state={tool.state}
-              title={actionLabel(
-                t,
-                tool.type.replace(/^tool-/, ""),
-                notRun,
-                workflowNameFor,
-                runKind,
-                stale,
-                tool.output,
-              )}
-              outcomeKey={headerOutcomeKey}
-              data-testid={`chat-message-${messageIndex}-tool-${partIndex}-toggle`}
-            />
-          )}
-          <ToolContent>
-            {stale && (
-              <p
-                className="text-muted-foreground text-sm"
-                data-testid={`chat-message-${messageIndex}-tool-${partIndex}-stale`}
-              >
-                {t("tool.stale.description")}
-              </p>
-            )}
-            <ToolInput input={tool.input} />
-            {candidateId && (
-              <PatchProposalDiff
-                candidateId={candidateId}
-                testId={`chat-message-${messageIndex}-tool-${partIndex}-diff`}
-              />
-            )}
-            {tool.approval && tool.state === "approval-requested" ? (
-              <ToolApprovalCard
-                testId={`chat-message-${messageIndex}-tool-${partIndex}`}
-                title={t("chat.approval.review")}
-                labels={{
-                  approve: t("chat.approval.approve"),
-                  decline: t("chat.approval.decline"),
-                }}
-                showPending={false}
-                footnote={null}
-                onDecision={(allow) => onDecision(tool.toolCallId, allow)}
-              />
-            ) : null}
-            <ToolOutput output={tool.output} errorText={tool.errorText} />
-            <ChatMcpApp
-              conversationId={conversationId}
-              callId={tool.toolCallId}
-              toolName={toolNameOf(tool)}
-              succeeded={tool.state === "output-available"}
-            />
-          </ToolContent>
-        </Tool>
-        <ToolPolicyNote
-          conversationId={conversationId}
-          toolCallId={tool.toolCallId}
-          testId={`chat-message-${messageIndex}-tool-${partIndex}-policy`}
-        />
+      <div key={`${message.id}-result-${partIndex}`} className="grid gap-3">
         {resultLink ? (
           <ResultLink
             link={resultLink}
             testId={`chat-message-${messageIndex}-tool-${partIndex}-link`}
+          />
+        ) : null}
+        {runApproval ? (
+          <RunApprovalCard
+            target={runApproval}
+            testId={`chat-message-${messageIndex}-tool-${partIndex}-run-approval`}
           />
         ) : null}
         {liveRunId ? (
@@ -591,7 +641,67 @@ export function ChatMessage({
             testId={`chat-message-${messageIndex}-tool-${partIndex}-result`}
           />
         ) : null}
-      </Fragment>
+      </div>
     );
   }
+
+  function renderSteps(tools: readonly ToolPart[], key: string): ReactNode {
+    const lines: StepLine[] = tools.map((tool) => {
+      const meta = toolMeta(tool);
+      const running = stepIsRunning(tool);
+      const problem = stepHasProblem(tool);
+      const quiet = meta.headerOutcomeKey === null || meta.headerOutcomeKey === "tool.outcome.done";
+      const background = toolTier(meta.name) === "background";
+      return {
+        key: tool.toolCallId,
+        label: running && background ? backgroundLabel(t, meta.name, true) : meta.title,
+        state: problem
+          ? "problem"
+          : running
+            ? "running"
+            : didNotRun(meta.verdict)
+              ? "skipped"
+              : quiet
+                ? "ok"
+                : "neutral",
+        outcome: quiet || !meta.headerOutcomeKey ? null : t(meta.headerOutcomeKey),
+        testId: `chat-message-${messageIndex}-step-${tool.toolCallId}`,
+        details: background ? null : toolDetails(tool, 0, meta),
+      };
+    });
+    const watched = tools.filter((tool) => toolTier(toolNameOf(tool)) !== "background");
+    return (
+      <StepGroup
+        key={`${message.id}-${key}`}
+        steps={lines}
+        testId={`chat-message-${messageIndex}-${key}`}
+        after={watched.map((tool) => (
+          <ToolPolicyNote
+            key={tool.toolCallId}
+            conversationId={conversationId}
+            toolCallId={tool.toolCallId}
+            testId={`chat-message-${messageIndex}-tool-${tool.toolCallId}-policy`}
+          />
+        ))}
+      />
+    );
+  }
+}
+
+function defaultItems(parts: readonly unknown[], pendingApprovalId: string | null): FoldedItem[] {
+  return groupMessageParts(parts, pendingApprovalId).map((group) => ({ kind: "group", group }));
+}
+
+const QUESTION_SHORT = 90;
+
+function questionText(tool: ToolPart, hidden: string): { short: string; full: string } | null {
+  const input = tool.input as { question?: unknown } | undefined;
+  const raw = typeof input?.question === "string" ? input.question.trim() : "";
+  if (!raw) return null;
+  const full = hideTechnicalIdentifiers(raw, hidden);
+  const line = full.replace(/\s+/g, " ");
+  return {
+    short: line.length > QUESTION_SHORT ? `${line.slice(0, QUESTION_SHORT - 1).trimEnd()}…` : line,
+    full,
+  };
 }

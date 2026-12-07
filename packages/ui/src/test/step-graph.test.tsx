@@ -39,4 +39,22 @@ describe("StepGraph", () => {
     expect(many).not.toContain(":flex-row");
     expect(many).toContain('aria-current="step"');
   });
+
+  it("shows a waiting step with a hand and a failed one with a cross, both as current", () => {
+    const html = renderToStaticMarkup(
+      <StepGraph
+        label="Steps"
+        steps={[
+          { label: "A", state: "done" },
+          { label: "B", state: "waiting" },
+          { label: "C", state: "failed" },
+        ]}
+      />,
+    );
+    expect(html).toContain('data-state="waiting"');
+    expect(html).toContain('data-state="failed"');
+    expect(html).toContain("lucide-hand");
+    expect(html).toContain("lucide-x");
+    expect(html.match(/aria-current="step"/g)?.length).toBe(2);
+  });
 });

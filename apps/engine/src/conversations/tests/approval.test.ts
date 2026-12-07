@@ -8,6 +8,7 @@ import {
 import { openedElicitation } from "../../test-helpers/elicitations.ts";
 import { decidedByFor } from "../decided-by.ts";
 import { createElicitation, resolveElicitation } from "../elicitations.ts";
+import { PendingElicitationBlockedError } from "../errors.ts";
 import { buildModelMessages } from "../persistence/index.ts";
 import { createConversation, getConversation } from "../service/index.ts";
 import {
@@ -211,7 +212,7 @@ describe("conversations/elicitation", () => {
     });
   });
 
-  test("a typed yes never approves a write confirmation", async () => {
+  test("a typed yes is routed to the open write confirmation and approves nothing by itself", async () => {
     const outcome = await createConversationWithTurn(
       {
         tenant_id: ctx.tenant_id,
@@ -225,7 +226,7 @@ describe("conversations/elicitation", () => {
     const elicitationId = outcome.result.pending_elicitation_id;
     if (!elicitationId) throw new Error("no elicitation id");
 
-    await appendMessageWithTurn(
+    const typed = await appendMessageWithTurn(
       {
         tenant_id: ctx.tenant_id,
         conversation_id: outcome.conversation.id,
@@ -233,7 +234,8 @@ describe("conversations/elicitation", () => {
         message: "yes",
       },
       ctx.testDb.db,
-    );
+    ).catch((error: unknown) => error);
+    expect(typed).toBeInstanceOf(PendingElicitationBlockedError);
 
     const [row] = await ctx.testDb.db
       .select()

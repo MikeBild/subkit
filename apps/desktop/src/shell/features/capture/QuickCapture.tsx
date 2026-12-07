@@ -1,5 +1,8 @@
 import { AppMark } from "@ui/atoms/app-mark";
 import { Button } from "@ui/atoms/button";
+import { Label } from "@ui/atoms/label";
+import { Textarea } from "@ui/atoms/textarea";
+import { IconButton } from "@ui/molecules/icon-button";
 import { Inbox, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { canSend } from "../../../shared/quick-capture-model.ts";
@@ -36,22 +39,20 @@ export function QuickCapture() {
           <AppMark size="xs" />
           <h2 className="font-heading text-sm font-semibold">{t("quick.title")}</h2>
           <span className="ml-2 hidden text-xs text-muted-foreground sm:inline">{hints.hint}</span>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="-mr-2 ml-auto size-8"
-            aria-label={t("common.close")}
+          <IconButton
+            className="-mr-2 ml-auto"
+            label={t("common.close")}
             data-testid="quick-close"
             onClick={close}
           >
-            <X className="size-4" aria-hidden />
-          </Button>
+            <X />
+          </IconButton>
         </header>
         <div className="p-4">
-          <label htmlFor="quick-note" className="sr-only">
+          <Label htmlFor="quick-note" className="sr-only">
             {t("quick.label")}
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id="quick-note"
             ref={ref}
             rows={3}
@@ -68,7 +69,7 @@ export function QuickCapture() {
                 send();
               }
             }}
-            className="block w-full resize-none bg-transparent text-base leading-6 outline-none placeholder:text-muted-foreground"
+            className="min-h-0 resize-none rounded-none border-0 bg-transparent p-0 text-base leading-6 shadow-none outline-none md:text-base"
           />
         </div>
         <footer className="flex items-center justify-between gap-4 border-t px-4 py-2">
@@ -78,12 +79,13 @@ export function QuickCapture() {
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">
-              {s.online ? hints.keys : t("common.offline")}
+              {s.online ? null : t("common.offline")}
             </span>
           )}
           <Button
             size="sm"
             data-testid="quick-send"
+            title={hints.keys}
             disabled={!ready}
             aria-busy={s.capture.phase === "sending"}
             onClick={send}

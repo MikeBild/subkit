@@ -1,5 +1,8 @@
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import {
   ENGINE_DESKTOP_TARGET_NAMES,
+  ENGINE_DESKTOP_TARGETS,
   selectEngineDesktopTargets,
 } from "./engine-desktop-targets.ts";
 import {
@@ -265,6 +268,8 @@ export interface Check {
   readonly steps: (ctx: Context) => readonly Step[];
 }
 
+export const STORYBOOK_OUT = join(tmpdir(), `subkit-storybook-${basename(process.cwd())}`);
+
 const P = "push" as const;
 const S = "static" as const;
 const F = "full" as const;
@@ -306,6 +311,15 @@ export const GATE: readonly Check[] = [
     summary: "repository invariants and ratchets",
     profiles: [P, S, F, R],
     steps: () => [bun("invariants", "apps/engine/scripts/audit-invariants.ts")],
+  },
+  {
+    id: "specs",
+    summary: "feature specs, their proofs and the journey catalog",
+    profiles: [P, S, F, R],
+    steps: () => [
+      bun("specs", "qa/runner/cli.ts", "features"),
+      bun("journey specs", "qa/runner/cli.ts", "specs", "--check"),
+    ],
   },
   {
     id: "deps",
@@ -352,6 +366,15 @@ export const GATE: readonly Check[] = [
     summary: "cockpit builds and its icons are current",
     profiles: [S, F, R],
     steps: () => buildCockpit(true),
+  },
+  {
+    id: "ui",
+    summary: "Storybook builds and every story passes its tests",
+    profiles: [S, F, R],
+    steps: () => [
+      step("storybook build", ["bunx", "storybook", "build", "--quiet", "-o", STORYBOOK_OUT]),
+      step("storybook test", ["bunx", "vitest", "run", "--config", "vitest.storybook.config.ts"]),
+    ],
   },
   {
     id: "release-notes",
@@ -446,6 +469,17 @@ export const GATE: readonly Check[] = [
     summary: "onboarding surfaces smoke",
     profiles: [R],
     steps: () => [bun("test smoke", "tests/e2e/onboarding-surfaces.smoke.ts")],
+  },
+  {
+    id: "desktop-notices",
+    summary: "desktop engines with their third-party notices",
+    profiles: [R],
+    steps: () =>
+      ENGINE_DESKTOP_TARGETS.flatMap((target, index) =>
+        buildDesktopEngine(
+          parseArgs([...(index === 0 ? [] : ["--skip-deps"]), "--target", target.name]),
+        ),
+      ),
   },
   {
     id: "build",

@@ -30,6 +30,7 @@ import {
   observedMcpCredentialGeneration,
   observedMcpCredentialId,
 } from "./credential-observation.ts";
+import { LocalOAuthScope } from "./local-oauth-scope.ts";
 import { type RegistrationAuthMethod, registrationAuthMethod } from "./registration-method.ts";
 import type { McpAuthConfig } from "./registry.ts";
 import { updateMcpAuthConfig } from "./registry.ts";
@@ -56,6 +57,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   private readonly credentialSnapshots = new Map<string, CredentialUseSnapshot | null>();
   private snapshotCapacityReached = false;
   private readonly tokenEvidence: OAuthTokenEvidence;
+  private readonly localOAuthScope: LocalOAuthScope;
   private readonly responseCredentials = new Map<
     string,
     { generation: number | undefined; credential_id: string | undefined } | null
@@ -79,14 +81,16 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     const generation = observedMcpCredentialGeneration(this.connector_id);
     const credentialId = observedMcpCredentialId(this.connector_id);
     const tokenRequest = this.tokenEvidence.isTokenRequest(target, init);
+    const local_mcp = this.localOAuthScope.forTarget(target);
     const response = await guardedFetch(
       {
         tenant_id: this.tenant_id,
         exec: this.db,
-        ...(this.local_mcp ? { local_mcp: this.local_mcp } : { remote_origin: true }),
+        ...(local_mcp ? { local_mcp } : { remote_origin: true }),
       },
       getDriverFetch(),
     )(target, init);
+    await this.localOAuthScope.observeResponse(target, response);
     if (tokenRequest && response.ok) {
       const readJson = response.json.bind(response);
       response.json = async () => {
@@ -130,6 +134,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     this.supportedAuthMethods =
       state.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
     this.tokenEvidence.saveDiscoveryState(state);
+    this.localOAuthScope.restore(state);
     if (!this.interactive || this.callbackDiscoveryState) return;
     await this.db
       .update(mcpOauthStates)
@@ -180,6 +185,8 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
 
   constructor(input: McpDbOAuthClientProviderInput) {
     this.local_mcp = input.local_mcp;
+    this.localOAuthScope = new LocalOAuthScope(input.local_mcp);
+    this.localOAuthScope.restore(input.callback_discovery_state ?? undefined);
     this.tokenEvidence = new OAuthTokenEvidence(input.auth.issuer);
     this.db = input.db;
     this.tenant_id = input.tenant_id;

@@ -19,11 +19,13 @@ import { announceLaunch } from "@/features/pwa";
 import {
   browserPushRegistration,
   clearInstallationInput,
+  desktopHandlesNotifications,
   enableBrowserPush,
   installationCapabilities,
   installationWorkerController,
   mountInstallationManifest,
   pushDeviceId,
+  pushStep,
   rebindPushSubscription,
   registerInstallationWorker,
   releaseBrowserPush,
@@ -147,7 +149,7 @@ export function InstallationProvider({
     },
   );
   const [pushSubscribed, setPushSubscribed] = useState<boolean | null>(null);
-  const [handledByApp, setHandledByApp] = useState(false);
+  const [handledByApp, setHandledByApp] = useState(desktopHandlesNotifications);
   const generation = useRef(0);
   const stageIncoming = useCallback(
     (value: InstallationIncoming) => {
@@ -161,7 +163,7 @@ export function InstallationProvider({
   useEffect(() => {
     setIncoming(null);
     setPushSubscribed(null);
-    setHandledByApp(false);
+    setHandledByApp(desktopHandlesNotifications());
   }, [identity.tenantId, identity.userId]);
 
   useEffect(() => {
@@ -235,7 +237,7 @@ export function InstallationProvider({
       try {
         registration = await registerInstallationWorker();
       } catch {
-        if (current()) setIncomingError("unavailable");
+        if (current() && incomingId() && !requested) setIncomingError("unavailable");
         return;
       }
       if (!current()) return;
@@ -276,6 +278,7 @@ export function InstallationProvider({
     clearInstallationInput();
   }, []);
   const refreshPushSubscription = useCallback(async () => {
+    if (desktopHandlesNotifications()) return false;
     if (!available && !capabilities.push) return false;
     const status = await pushSubscriptionStatus(available ? null : pushDeviceId());
     setPushSubscribed(status.subscribed);
@@ -301,8 +304,8 @@ export function InstallationProvider({
       setPushSubscribed(false);
       return false;
     }
-    const registration = await registerInstallationWorker();
-    if (!registration) return false;
+    const registration = await pushStep("push_worker_unavailable", registerInstallationWorker);
+    if (!registration) throw new Error("push_worker_unavailable");
     const device = pushDeviceId();
     const { public_key } = await preparePushSubscription();
     const release = async () => {
@@ -322,10 +325,12 @@ export function InstallationProvider({
       void release();
       return true;
     }
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: vapidApplicationServerKey(public_key),
-    });
+    const subscription = await pushStep("push_service_unavailable", () =>
+      registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidApplicationServerKey(public_key),
+      }),
+    );
     try {
       await savePushSubscription(subscription, { device });
     } catch (error) {

@@ -138,3 +138,68 @@ describe("functional links survive identifier presentation", () => {
     );
   });
 });
+
+describe("nameIdentifiers — pointers and markers nobody can name", () => {
+  const CONV = "926d87ab-74cb-4473-acb1-c3b4d28ff42b";
+
+  test("a noun pointing at an unnamed conversation goes with it, no filler phrase", () => {
+    const out = nameIdentifiers(
+      `Damit ist mit Unterhaltung ${OTHER} ein Run verbunden.`,
+      known,
+      HIDDEN,
+    );
+    expect(out).toBe("Damit ist ein Run verbunden.");
+    expect(out).not.toContain(HIDDEN);
+    expect(out).not.toContain(OTHER);
+  });
+
+  test("the same holds for runs, in English too, article included", () => {
+    expect(nameIdentifiers(`Approve the run ${OTHER} first.`, known, HIDDEN)).toBe(
+      "Approve first.",
+    );
+    expect(nameIdentifiers(`Der Lauf ${OTHER} wartet.`, known, HIDDEN)).toBe("wartet.");
+  });
+
+  test("the preposition goes with the phrase, so the sentence stays grammatical", () => {
+    expect(
+      nameIdentifiers(`Der Wochenbericht ist mit dem Run ${OTHER} verbunden.`, known, HIDDEN),
+    ).toBe("Der Wochenbericht ist verbunden.");
+    expect(nameIdentifiers(`Die Antwort steht in Unterhaltung ${OTHER}.`, known, HIDDEN)).toBe(
+      "Die Antwort steht.",
+    );
+    expect(
+      nameIdentifiers(`The weekly report is linked with the run ${OTHER}.`, known, HIDDEN),
+    ).toBe("The weekly report is linked.");
+    expect(nameIdentifiers(`Details are in conversation ${OTHER} now.`, known, HIDDEN)).toBe(
+      "Details are now.",
+    );
+  });
+
+  test("a named pointer keeps its preposition and noun", () => {
+    expect(nameIdentifiers(`Siehe mit Unterhaltung ${ID} nach.`, known, HIDDEN)).toBe(
+      "Siehe mit Unterhaltung [Monatsreport](/cockpit/workflows/wf-1) nach.",
+    );
+  });
+
+  test("a named pointer keeps its noun", () => {
+    expect(nameIdentifiers(`Unterhaltung ${ID} ist offen.`, known, HIDDEN)).toBe(
+      "Unterhaltung [Monatsreport](/cockpit/workflows/wf-1) ist offen.",
+    );
+  });
+
+  test("a conversation marker becomes a link with the title when known", () => {
+    const titled = (id: string) =>
+      id === CONV ? { label: "Rechnungen ansehen", href: "/cockpit/chat/c1" } : null;
+    expect(nameIdentifiers(`Siehe [conv:${CONV}].`, titled, HIDDEN)).toBe(
+      "Siehe [Rechnungen ansehen](/cockpit/chat/c1).",
+    );
+    expect(nameIdentifiers(`Siehe \`[conv:${CONV}]\`.`, titled, HIDDEN)).toBe(
+      "Siehe [Rechnungen ansehen](/cockpit/chat/c1).",
+    );
+  });
+
+  test("an unknown marker is dropped, in prose and in backticks", () => {
+    expect(nameIdentifiers(`[conv:${CONV}] Hallo`, known, HIDDEN)).toBe("Hallo");
+    expect(nameIdentifiers(`Erledigt \`[conv:${CONV}]\`.`, known, HIDDEN)).toBe("Erledigt.");
+  });
+});

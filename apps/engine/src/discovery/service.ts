@@ -10,6 +10,8 @@ import { linkStoredFile } from "../files/links.ts";
 import { detectFormat, parseFileToChunks } from "../knowledge/parsers.ts";
 import { getContext } from "../logging/context.ts";
 import { logger } from "../logging/index.ts";
+import { capabilityGapKeys } from "./gap-key.ts";
+import { registeredToolForGap, registeredToolNames } from "./registered-tool.ts";
 import type {
   CreateDiscoveryRunParams,
   DiscoveryArtifactStatus,
@@ -379,14 +381,7 @@ export async function rejectDiscoveryArtifact(
 }
 
 const CAPABILITY_GAP_RUN_LABEL = "__capability_gaps__";
-
-function normalizeIntent(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/\s+/g, " ");
-}
+const UNRESOLVED_GAP_STATUSES: DiscoveryArtifactStatus[] = ["proposed", "approved"];
 
 type SuggestedGapKind = "connector" | "workflow" | "knowledge" | "unknown";
 
@@ -519,19 +514,30 @@ export async function recordGapCandidate(
   p: RecordGapCandidateParams,
   db: Executor,
 ): Promise<DiscoveryArtifactView | null> {
-  const dedupKey =
-    p.missing_capability && p.missing_capability.trim().length > 0
-      ? p.missing_capability.trim().toLowerCase()
-      : normalizeIntent(p.requested);
-  if (dedupKey.length === 0) return null;
-  const fingerprint = createHash("sha256")
-    .update(`${p.tenant_id}:${dedupKey}`)
-    .digest("hex")
-    .slice(0, 32);
+  const registeredTool = p.missing_capability
+    ? registeredToolForGap(p.missing_capability, await registeredToolNames())
+    : null;
+  if (registeredTool) {
+    logger.debug({
+      module: "discovery",
+      action: "capability_gap.registered_tool",
+      msg: "the missing capability names a registered tool hidden on this surface; no gap recorded",
+      tenant_id: p.tenant_id,
+      missing_capability: p.missing_capability,
+      tool: registeredTool,
+    });
+    return null;
+  }
+  const keys = capabilityGapKeys(p.tenant_id, p.missing_capability, p.requested);
+  if (!keys) return null;
+  const { dedup_key: dedupKey, fingerprint, legacy_fingerprint: legacyFingerprint } = keys;
   const suggested_kind: SuggestedGapKind = p.suggested_kind ?? "unknown";
 
   try {
     return await (db as Db).transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`capability_gap:${p.tenant_id}:${fingerprint}`}, 0))`,
+      );
       const [existing] = await tx
         .select()
         .from(discoveryArtifacts)
@@ -539,20 +545,26 @@ export async function recordGapCandidate(
           and(
             eq(discoveryArtifacts.tenant_id, p.tenant_id),
             eq(discoveryArtifacts.kind, "capability_gap"),
-            eq(discoveryArtifacts.status, "proposed"),
-            sql`${discoveryArtifacts.draft}->>'fingerprint' = ${fingerprint}`,
+            inArray(discoveryArtifacts.status, UNRESOLVED_GAP_STATUSES),
+            sql`${discoveryArtifacts.draft}->>'fingerprint' IN (${fingerprint}, ${legacyFingerprint})`,
           ),
         )
+        .orderBy(discoveryArtifacts.created_at)
         .limit(1);
 
       if (existing) {
         const [bumped] = await tx
           .update(discoveryArtifacts)
           .set({
-            draft: sql`jsonb_set(${discoveryArtifacts.draft}, '{occurrences}', to_jsonb(COALESCE((${discoveryArtifacts.draft}->>'occurrences')::int, 1) + 1))`,
+            draft: sql`jsonb_set(jsonb_set(${discoveryArtifacts.draft}, '{occurrences}', to_jsonb(COALESCE((${discoveryArtifacts.draft}->>'occurrences')::int, 1) + 1)), '{fingerprint}', to_jsonb(${fingerprint}::text))`,
             updated_at: new Date(),
           })
-          .where(eq(discoveryArtifacts.id, existing.id))
+          .where(
+            and(
+              eq(discoveryArtifacts.tenant_id, p.tenant_id),
+              eq(discoveryArtifacts.id, existing.id),
+            ),
+          )
           .returning();
         assertInsertRow(bumped, "discovery_artifacts");
         return toArtifactView(bumped);

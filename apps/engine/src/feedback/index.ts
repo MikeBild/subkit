@@ -25,7 +25,14 @@ export {
   FEEDBACK_MAX_ATTACHMENTS,
   FEEDBACK_MAX_SCREENSHOT_BYTES,
 } from "./core/attachments.ts";
-export { FEEDBACK_KINDS, FEEDBACK_MAX_RECENT_ERRORS, FEEDBACK_MESSAGE_MAX } from "./core/report.ts";
+export type { FeedbackDiagnostics } from "./core/redaction.ts";
+export { redactFeedbackDiagnostics, redactFeedbackText } from "./core/redaction.ts";
+export {
+  FEEDBACK_KINDS,
+  FEEDBACK_MAX_RECENT_ERRORS,
+  FEEDBACK_MESSAGE_MAX,
+  SUPPORT_CATEGORY,
+} from "./core/report.ts";
 export type { AnonymousFeedbackRateLimiter, FeedbackRateLimiter } from "./rate-limit.ts";
 export {
   ANONYMOUS_FEEDBACK_LIMITS,
