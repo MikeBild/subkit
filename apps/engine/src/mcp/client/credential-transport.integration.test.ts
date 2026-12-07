@@ -221,6 +221,10 @@ test("the initial SDK authorization code exchange retains the token endpoint sub
     code_verifier: "fixture-code-verifier",
     redirect_uri: redirectUri,
     discovery_state: {
+      resourceMetadata: {
+        resource: `${remote.baseUrl}/mcp`,
+        authorization_servers: [oauth.baseUrl],
+      },
       authorizationServerUrl: oauth.baseUrl,
       authorizationServerMetadata: {
         issuer: oauth.baseUrl,
@@ -232,6 +236,7 @@ test("the initial SDK authorization code exchange retains the token endpoint sub
     expires_at: new Date("2999-01-01T00:00:00.000Z"),
   });
   const provider = makeMcpOAuthProvider({
+    local_mcp: { origin: `${remote.baseUrl}/mcp` },
     db: db.db,
     tenant_id: tenantId,
     connector_id: connector.id,
@@ -423,6 +428,7 @@ for (const replacement of ["rotate", "recreate"] as const)
       );
     await store("original-before-refresh");
     const provider = makeMcpOAuthProvider({
+      local_mcp: { origin: `${remote.baseUrl}/mcp` },
       db: db.db,
       tenant_id: tenantId,
       connector_id: connector.id,
@@ -508,6 +514,7 @@ test("SDK refresh without a provider subject rotates with unknown identity", asy
     db.db,
   );
   const provider = makeMcpOAuthProvider({
+    local_mcp: { origin: `${remote.baseUrl}/mcp` },
     db: db.db,
     tenant_id: tenantId,
     connector_id: connector.id,

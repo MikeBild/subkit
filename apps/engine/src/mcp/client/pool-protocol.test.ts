@@ -138,13 +138,19 @@ describe("capabilities", () => {
       },
       async close() {},
     };
-    __setMcpPoolFactoriesForTests({ makeClient: () => silent });
+    __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+      makeClient: () => silent,
+    });
     __resetMcpClientPoolForTests();
     const sets = await getTenantMcpTools(ctx.db, tenantId, {
       environment: "prod",
     });
     expect(sets[0]?.capabilities).toBeNull();
-    __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+    __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+      makeClient: () => fakeClient,
+    });
   });
 });
 
@@ -333,6 +339,7 @@ describe("enterprise managed actor isolation", () => {
     }
     let nextClient = 0;
     __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
       makeClient: () => {
         const label = ++nextClient;
         return {

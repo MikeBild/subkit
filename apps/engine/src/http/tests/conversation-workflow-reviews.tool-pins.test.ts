@@ -52,7 +52,10 @@ const fakeClient: McpClientLike = {
 };
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   srv = await createHttpTestServer("conversation-workflow-reviews-tool-pins");
   const server = await seedMcpConnector(srv.db, {
     tenant_id: srv.tenantId,
