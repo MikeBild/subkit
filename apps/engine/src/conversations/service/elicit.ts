@@ -70,6 +70,7 @@ export interface RespondElicitationParams {
   surface?: Parameters<typeof runLoop>[0]["surface"];
   locale?: "de" | "en";
   local_confirmations?: LocalConfirmationPort;
+  boss?: Parameters<typeof finalRunFollowUp>[1];
   now?: Date;
 }
 
@@ -391,7 +392,7 @@ async function settleFinalRunPick(
       principal,
     },
     exec,
-    await finalRunFollowUp(exec),
+    await finalRunFollowUp(exec, p.boss),
   );
   if (!receipt) return null;
   const { resolveElicitation } = await import("../elicitations.ts");
