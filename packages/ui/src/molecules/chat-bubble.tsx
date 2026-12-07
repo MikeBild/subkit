@@ -8,9 +8,9 @@ import type { ReactNode } from "react";
 function AuthorAvatar({ author }: { author?: string | undefined }) {
   const name = author?.trim();
   return (
-    <Avatar aria-hidden data-slot="chat-bubble-author" className="mt-2 size-7">
-      <AvatarFallback className="text-xs font-semibold text-muted-foreground">
-        {name ? initialsOf(name) : <UserRound className="size-4" />}
+    <Avatar aria-hidden data-slot="chat-bubble-author" className="mt-2 size-7 shrink-0 rounded-md">
+      <AvatarFallback className="rounded-md bg-accent text-[11px] font-semibold tracking-wide text-accent-foreground">
+        {name ? initialsOf(name) : <UserRound className="size-[18px]" strokeWidth={2.2} />}
       </AvatarFallback>
     </Avatar>
   );
