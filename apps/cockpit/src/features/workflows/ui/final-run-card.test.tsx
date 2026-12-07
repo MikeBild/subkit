@@ -160,12 +160,8 @@ describe("final run card", () => {
         ],
       }),
     );
-    expect(text).toContain(
-      de["finalRun.prodBlocked"].replace(
-        "{reason}",
-        de["finalRun.block.connector_missing"].replace("{name}", "Open-Meteo"),
-      ),
-    );
+    expect(text).toContain(de["finalRun.prodBlocked"]);
+    expect(text).toContain(de["finalRun.block.connector_missing"].replace("{name}", "Open-Meteo"));
     expect(text).toContain(de["finalRun.turnOnDev"]);
     expect(html).toContain('data-testid="card-prod-blocked"');
   });
