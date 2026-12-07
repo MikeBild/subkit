@@ -25,6 +25,7 @@ import {
 import { TEST_WORKSPACE_REGISTRATION } from "../../../test-helpers/workspace-registration.ts";
 import {
   beginLogin,
+  browserHeaders,
   ctx,
   login,
   mock,
@@ -451,7 +452,7 @@ describe("signing out discards a pending registration", () => {
     ).toHaveLength(0);
   });
 
-  test("when the provider offers no sign-out, the next sign-in asks which account to use", async () => {
+  test("when the provider offers no sign-out, the next sign-in asks for credentials again", async () => {
     const pending = await beginLogin("access-logout-choice");
     const landed = await pending.adapter.finishLogin?.(new Request(pending.callback));
     if (!landed) throw new Error("callback missing");
@@ -478,8 +479,8 @@ describe("signing out discards a pending registration", () => {
       await setConfigKey("auth.providers", hostedProvider(mock.url));
     }
     expect(logout.status).toBe(204);
-    const choice = responseCookie(logout, "subkit_login_account_choice");
-    expect(choice).toBe("subkit_login_account_choice=1");
+    const choice = responseCookie(logout, "subkit_login_fresh");
+    expect(choice).toBe("subkit_login_fresh=1");
 
     const loginState = await signLoginState({ redirect_to: "/cockpit" });
     const startUrl = `${ctx.baseUrl}/v1/identity/login/start?provider=${providerId}&login_state=${encodeURIComponent(loginState)}`;
@@ -488,16 +489,45 @@ describe("signing out discards a pending registration", () => {
       redirect: "manual",
     });
     expect(chosen.status).toBe(302);
-    expect(new URL(chosen.headers.get("location") ?? "").searchParams.get("prompt")).toBe(
-      "select_account",
-    );
+    const authorize = new URL(chosen.headers.get("location") ?? "");
+    expect(authorize.searchParams.get("prompt")).toBe("login");
+    expect(authorize.searchParams.get("max_age")).toBe("0");
     expect(
-      chosen.headers
-        .getSetCookie()
-        .some((value) => value.startsWith("subkit_login_account_choice=;")),
+      chosen.headers.getSetCookie().some((value) => value.startsWith("subkit_login_fresh=;")),
     ).toBe(true);
     const plain = await fetch(startUrl, { redirect: "manual" });
     expect(plain.status).toBe(302);
     expect(new URL(plain.headers.get("location") ?? "").searchParams.get("prompt")).toBeNull();
+  });
+});
+
+describe("signing out of a hosted workspace ends the provider session", () => {
+  async function signOut(session: Awaited<ReturnType<typeof login>>) {
+    const logout = await fetch(`${ctx.baseUrl}/v1/identity/logout`, {
+      method: "POST",
+      headers: browserHeaders(session),
+    });
+    expect(logout.status).toBe(200);
+    const { end_session_url: endSessionUrl } = (await logout.json()) as {
+      end_session_url: string;
+    };
+    const url = new URL(endSessionUrl);
+    expect(`${url.origin}${url.pathname}`).toBe(`${mock.url}/logout`);
+    expect(url.searchParams.get("client_id")).toBe("mock-client");
+    expect(url.searchParams.get("post_logout_redirect_uri")).toBe(`${ctx.baseUrl}/cockpit`);
+    expect(responseCookie(logout, "subkit_login_fresh")).toBe("subkit_login_fresh=1");
+  }
+
+  test("the session from the registration returns the provider's logout URL", async () => {
+    const session = await login("access-logout-registered");
+    expect(session.payload.login_provider).toBe(providerId);
+    await signOut(session);
+  });
+
+  test("the session from a returning sign-in returns the provider's logout URL", async () => {
+    await login("access-logout-returning");
+    const session = await login("access-logout-returning");
+    expect(session.payload.login_provider).toBe(providerId);
+    await signOut(session);
   });
 });

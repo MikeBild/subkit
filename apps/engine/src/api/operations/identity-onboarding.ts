@@ -354,6 +354,7 @@ export async function completeOnboarding(
       identity_id: completed.identity.id,
       created: completed.created,
       redirect_to: redirectTo,
+      login_provider: proof.context.login_provider ?? null,
     };
   } catch (error) {
     if (error instanceof PendingRegistrationError) {

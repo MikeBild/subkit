@@ -54,15 +54,16 @@ export function parseCookies(header: string | null): Record<string, string> {
   return out;
 }
 
-const ACCOUNT_CHOICE_COOKIE = "subkit_login_account_choice";
+const FRESH_SIGN_IN_COOKIE = "subkit_login_fresh";
+const FRESH_SIGN_IN_TTL_SECONDS = 24 * 60 * 60;
 
-export function accountChoiceCookie(requested: boolean): string {
+export function freshSignInCookie(requested: boolean): string {
   const secure = readEnv("NODE_ENV") !== "development" ? "; Secure" : "";
-  return `${ACCOUNT_CHOICE_COOKIE}=${requested ? "1" : ""}; Path=/v1/identity/login; HttpOnly; SameSite=Lax; Max-Age=${requested ? 600 : 0}${secure}`;
+  return `${FRESH_SIGN_IN_COOKIE}=${requested ? "1" : ""}; Path=/v1/identity/login; HttpOnly; SameSite=Lax; Max-Age=${requested ? FRESH_SIGN_IN_TTL_SECONDS : 0}${secure}`;
 }
 
-export function accountChoiceRequested(req: Request): boolean {
-  return parseCookies(req.headers.get("cookie"))[ACCOUNT_CHOICE_COOKIE] === "1";
+export function freshSignInRequested(req: Request): boolean {
+  return parseCookies(req.headers.get("cookie"))[FRESH_SIGN_IN_COOKIE] === "1";
 }
 
 export async function signSessionCookie(
