@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-662 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
+669 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -666,3 +666,10 @@
 | [chat-first-10-audit-entry-of-deleted-workflow](chat-first-10-audit-entry-of-deleted-workflow.md) | Read an audit entry whose workflow was deleted | spec only |
 | [chat-first-13-report-problem-from-failed-run](chat-first-13-report-problem-from-failed-run.md) | Report a problem from a failed run inside the chat | spec only |
 | [chat-first-13-offline-feedback-queues-and-sends](chat-first-13-offline-feedback-queues-and-sends.md) | Report a problem while SubKit is unreachable | automated |
+| [chat-composer-writable-after-seeded-reference-turn](chat-composer-writable-after-seeded-reference-turn.md) | Keep writing in a chat that was started with an @ reference | spec only |
+| [chat-composer-writable-when-seeded-reference-cannot-load](chat-composer-writable-when-seeded-reference-cannot-load.md) | Write in a chat whose @ reference cannot be loaded | spec only |
+| [chat-message-during-running-turn-is-queued-and-sent-once](chat-message-during-running-turn-is-queued-and-sent-once.md) | Send a message while SubKit is still answering | spec only |
+| [chat-transcript-order-matches-time-live-and-after-reload](chat-transcript-order-matches-time-live-and-after-reload.md) | Read a conversation in the order it happened | spec only |
+| [chat-reauth-card-is-the-only-sign-in-link](chat-reauth-card-is-the-only-sign-in-link.md) | Reconnect a connector from the chat with one clear action | spec only |
+| [connector-oauth-start-refuses-missing-client-secret](connector-oauth-start-refuses-missing-client-secret.md) | Learn why a connector cannot sign in before leaving SubKit | spec only |
+| [account-sign-out-asks-for-credentials-again](account-sign-out-asks-for-credentials-again.md) | Sign out so that the next person must sign in | spec only |

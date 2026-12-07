@@ -35795,6 +35795,158 @@
         "The tray entry opens the feedback dialog",
         "The report carries client_kind desktop and is filed once"
       ]
+    },
+    {
+      "id": "chat-composer-writable-after-seeded-reference-turn",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Keep writing in a chat that was started with an @ reference",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A chat link carries ?prompt=…&references=connector:<id> for an existing connector.",
+      "action": "Open the link, send the prefilled message, wait until the turn ends, type a follow-up and press Enter.",
+      "expected": "The input stays enabled through the whole turn; the follow-up is sent as the second turn.",
+      "readback": "Cockpit DOM (textarea not disabled) and GET /v1/conversations/{id} over an independent API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "The first message carries the connector reference exactly once",
+        "During and after the first turn the message input is never disabled",
+        "The follow-up is persisted as the next user message and answered by one new turn"
+      ]
+    },
+    {
+      "id": "chat-composer-writable-when-seeded-reference-cannot-load",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Write in a chat whose @ reference cannot be loaded",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A chat link references a connector id that the user cannot read or that was deleted.",
+      "action": "Open the link and type a message.",
+      "expected": "The input accepts text; a short notice offers to retry loading the reference.",
+      "readback": "Cockpit DOM and browser network (the reference lookup fails, no send is blocked).",
+      "channel": "Cockpit and browser network",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "The message input is enabled within 2 seconds of opening the link",
+        "Typed text appears in the input",
+        "A retry for the reference is offered and nothing is sent without the user pressing Enter"
+      ]
+    },
+    {
+      "id": "chat-message-during-running-turn-is-queued-and-sent-once",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Send a message while SubKit is still answering",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A conversation with a turn that is still running.",
+      "action": "Type a message during the running turn and press Enter; wait for the turn to end.",
+      "expected": "The message is shown as waiting, then sent exactly once after the turn ends, in the order it was typed.",
+      "readback": "Cockpit DOM and GET /v1/conversations/{id}: one persisted user message with the text.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "The input is never disabled while the turn runs",
+        "The waiting message is visible as queued until the turn ends",
+        "It is persisted exactly once and appears after the answer of the running turn"
+      ]
+    },
+    {
+      "id": "chat-transcript-order-matches-time-live-and-after-reload",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Read a conversation in the order it happened",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A conversation with user messages, assistant text, a card (sign-in, approval or choice) and assistant text after the card in the same turn.",
+      "action": "Watch the turn live, then reload the page.",
+      "expected": "Messages and cards appear in the order they were created, live and after the reload, each exactly once.",
+      "readback": "Cockpit DOM order compared with created_at order from GET /v1/conversations/{id}.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "Every message and card appears in created_at order, user messages included",
+        "A card appears directly after the assistant text that introduced it and before text written after it",
+        "Live view and reloaded view show the same sequence with no duplicates and no missing item"
+      ]
+    },
+    {
+      "id": "chat-reauth-card-is-the-only-sign-in-link",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Reconnect a connector from the chat with one clear action",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A connector marked as needing sign-in again.",
+      "action": "Ask the chat to fix the connector.",
+      "expected": "The answer shows one sign-in card for that connector; the assistant does not repeat the link as text.",
+      "readback": "Cockpit DOM: one chat-reauth-card, no text link to /v1/connectors/{id}/oauth/start in the same turn.",
+      "channel": "Cockpit",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "Exactly one sign-in card per request for a connector",
+        "No assistant text in the same turn repeats the sign-in URL",
+        "An expired card offers “Request new link” and the new card replaces the old one in place"
+      ]
+    },
+    {
+      "id": "connector-oauth-start-refuses-missing-client-secret",
+      "surface": "cockpit",
+      "persona": "Workspace owner",
+      "goal": "Learn why a connector cannot sign in before leaving SubKit",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. An OAuth connector configured as a confidential client without PKCE and without a stored client secret.",
+      "action": "Press “Sign in again” on the connector or on its chat card.",
+      "expected": "SubKit says the client secret is missing and how to add it, without sending the user to the provider.",
+      "readback": "POST /v1/connectors/{id}/oauth/start returns 400 oauth_client_secret_missing; no OAuth state row is written.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The user stays in SubKit and sees the missing client secret named in plain words",
+        "No request reaches the provider and no OAuth state is stored",
+        "After the secret is stored the same button starts the provider sign-in"
+      ]
+    },
+    {
+      "id": "connector-oauth-refused-exchange-names-provider-reason",
+      "surface": "http",
+      "persona": "Workspace owner",
+      "goal": "Find out why a provider refused the sign-in",
+      "given": "SubKit with a mock OAuth provider that refuses the token exchange with error and error_description.",
+      "action": "Complete the provider sign-in so the callback runs, then open the audit entry.",
+      "expected": "The failed-sign-in audit entry names the provider's error code and description; the authorization code never appears.",
+      "readback": "GET /v1/audit for connector.oauth.callback_failed and the engine log line oauth.callback.exchange_failed.",
+      "channel": "Engine HTTP API and engine log",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The audit entry carries reason token_exchange_failed and the provider error",
+        "Neither the audit entry nor the log contains the authorization code",
+        "The connector keeps its previous credential and stays marked for sign-in"
+      ]
+    },
+    {
+      "id": "account-sign-out-asks-for-credentials-again",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Sign out so that the next person must sign in",
+      "given": "SubKit Cloud with account sign-in through the external identity provider, signed in to the Cockpit.",
+      "action": "Choose “Sign out”, then “Sign in with account” on the signed-out page.",
+      "expected": "The identity provider asks for credentials again; SubKit does not sign the user back in silently.",
+      "readback": "Browser network: the authorize request after sign-out carries prompt=login or the provider session was ended; GET /v1/me returns 401 until new credentials are entered.",
+      "channel": "Cockpit, identity provider page and browser network",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "After sign-out every Cockpit API call answers 401",
+        "“Sign in with account” shows the provider's credential form instead of returning straight to the Cockpit",
+        "Signing in with credentials restores access to the same workspace"
+      ]
     }
   ]
 }
