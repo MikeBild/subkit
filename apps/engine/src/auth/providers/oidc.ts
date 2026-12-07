@@ -631,6 +631,7 @@ export function createOidcProvider(opts: OidcProviderOptions): AuthProvider {
             authIdentityId: resolved.identity.id,
             redirectTo: redirectTo ?? "/cockpit",
             via: "oidc_auth_code",
+            loginProvider: adapterId,
             metadata: { provider_id: adapterId },
           });
           session.headers.append("set-cookie", clearPendingRegistrationCookie());
