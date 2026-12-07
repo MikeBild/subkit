@@ -9630,7 +9630,7 @@ Configured labels are diagnostic metadata only. The common `mcp-auth` surface de
 
 # Connector & recipe catalog
 
-Find the connector templates and recipes that ship with SubKit. There are **62 connector templates** in **16 categories**, carrying **250 recipes**: complete, runnable workflows you clone instead of starting from a blank page.
+Find the connector templates and recipes that ship with SubKit. There are **64 connector templates** in **16 categories**, carrying **250 recipes**: complete, runnable workflows you clone instead of starting from a blank page.
 
 A **template** connects a system: base URL, sign-in flow, endpoint schema and a vendor-basics skill. A **recipe** is a complete workflow built on that template. Say what you want in a conversation, and SubKit clones the closest recipe as your first draft.
 
@@ -9697,6 +9697,8 @@ Some recipes ask for **install inputs** when you install them, such as a GA4 pro
 | **Google Workspace** | `google-workspace` | http | oauth2 | Google Workspace APIs (Gmail, Calendar, Drive) |
 | **HTTP API** | `http` | http | none | Any HTTP or REST API that has no dedicated template: set the base URL, pick how it authenticates, and every request step against it is governed like the rest. |
 | **Notion** | `notion` | http | bearer | Notion API |
+| **Open-Meteo** | `open-meteo` | http | none | Open-Meteo weather forecast API: free, keyless, global hourly and daily forecasts. |
+| **Open-Meteo Geocoding** | `open-meteo-geocoding` | http | none | Open-Meteo geocoding API: resolve a place name to latitude, longitude and timezone. |
 | **Web Scraper** | `web-scraper` | http | none | Fetch public web pages and convert to markdown / extract structured data. |
 
 ### File storage
