@@ -1,6 +1,6 @@
 import { Skeleton } from "@ui/atoms/skeleton";
 import { useState } from "react";
-import { Button, Loadable, SectionHeading } from "@/components/cockpit/patterns";
+import { Button, Loadable, SectionHeading, SectionSubheading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { ruleCoverageLines } from "./external-approvals-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
@@ -43,11 +43,11 @@ export function RuleCoverage({
   connectorName: (id: string) => string | undefined;
   uses: Readonly<Record<string, number>>;
 }) {
-  const { t, tn } = useI18n();
+  const { t } = useI18n();
   if (rules.length === 0) return null;
   return (
     <div className="flex flex-col gap-1" data-testid="external-approvals-coverage">
-      <h3 className="text-sm font-medium">{t("workspace.approvals.covers.title")}</h3>
+      <SectionSubheading>{t("workspace.approvals.covers.title")}</SectionSubheading>
       <p className={HELP}>{t("workspace.approvals.covers.help")}</p>
       <ul className="flex flex-col divide-y">
         {ruleCoverageLines(rules, connectorName, uses, t).map((line) => (
@@ -59,9 +59,11 @@ export function RuleCoverage({
           >
             <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">{line.text}</span>
             <span className="text-xs text-muted-foreground tabular-nums">
-              {line.uses > 0
-                ? tn("workspace.approvals.covers.uses", line.uses)
-                : t("workspace.approvals.covers.unused")}
+              {line.uses === 0
+                ? t("workspace.approvals.covers.unused")
+                : line.uses === 1
+                  ? t("workspace.approvals.covers.usedOnce")
+                  : t("workspace.approvals.covers.usedTimes", { count: line.uses })}
             </span>
           </li>
         ))}

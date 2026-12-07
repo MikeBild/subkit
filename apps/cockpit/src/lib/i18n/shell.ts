@@ -45,7 +45,7 @@ export const shellEn = {
   "workspace.approvals.task": "Task",
   "workspace.approvals.covers.title": "What your rules cover",
   "workspace.approvals.covers.help":
-    "A write that a rule allows runs without a question, in chat, in workflow runs and when you run a workflow for the first time.",
+    "A write that a rule allows runs without a question, in chat and when you start a saved workflow from chat.",
   "workspace.approvals.covers.unknownConnector": "(removed connector)",
   "workspace.approvals.covers.allowWorkspace": "Every write in this workspace runs without asking.",
   "workspace.approvals.covers.askWorkspace": "Every write in this workspace asks first.",
@@ -55,8 +55,8 @@ export const shellEn = {
   "workspace.approvals.covers.askConnector": "Writes to {connector} ask first.",
   "workspace.approvals.covers.allowOperation": "{operation} on {connector} runs without asking.",
   "workspace.approvals.covers.askOperation": "{operation} on {connector} asks first.",
-  "workspace.approvals.covers.uses.one": "Applied once",
-  "workspace.approvals.covers.uses.other": "Applied {count} times",
+  "workspace.approvals.covers.usedOnce": "Applied once",
+  "workspace.approvals.covers.usedTimes": "Applied {count} times",
   "workspace.approvals.covers.unused": "Not applied yet",
   "workspace.mcpChanges.label": "Allow changes to SubKit from AI clients without asking",
   "workspace.mcpChanges.covers":
@@ -262,7 +262,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.loadFailed": "Freigaben konnten nicht geladen werden.",
   "workspace.approvals.covers.title": "Was deine Regeln abdecken",
   "workspace.approvals.covers.help":
-    "Ein Schreibzugriff, den eine Regel erlaubt, läuft ohne Rückfrage – im Chat, in Workflow-Läufen und beim ersten Lauf eines Workflows.",
+    "Ein Schreibzugriff, den eine Regel erlaubt, läuft ohne Rückfrage – im Chat und wenn du einen gespeicherten Workflow aus dem Chat startest.",
   "workspace.approvals.covers.unknownConnector": "(entfernter Konnektor)",
   "workspace.approvals.covers.allowWorkspace":
     "Jeder Schreibzugriff in diesem Arbeitsbereich läuft ohne Rückfrage.",
@@ -276,8 +276,8 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
     "Vor Schreibzugriffen auf {connector} fragt SubKit nach.",
   "workspace.approvals.covers.allowOperation": "{operation} auf {connector} läuft ohne Rückfrage.",
   "workspace.approvals.covers.askOperation": "Vor {operation} auf {connector} fragt SubKit nach.",
-  "workspace.approvals.covers.uses.one": "Einmal angewendet",
-  "workspace.approvals.covers.uses.other": "{count}-mal angewendet",
+  "workspace.approvals.covers.usedOnce": "Einmal angewendet",
+  "workspace.approvals.covers.usedTimes": "{count}-mal angewendet",
   "workspace.approvals.covers.unused": "Noch nicht angewendet",
   "workspace.approvals.inheritAllow": "Standard · ohne Rückfrage",
   "workspace.approvals.inheritAsk": "Standard · vor dem Schreiben fragen",
