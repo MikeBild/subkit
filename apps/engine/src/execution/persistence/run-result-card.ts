@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { Executor } from "../../db/client.ts";
-import { chatCards } from "../../db/schema/index.ts";
+import { chatCards, type Executor } from "../../db/index.ts";
 import type { TerminalExecutionStatus } from "../core/status.ts";
 
 export const RUN_RESULT_SUBJECT = "execution";

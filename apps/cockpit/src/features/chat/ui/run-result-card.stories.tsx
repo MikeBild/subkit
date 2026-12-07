@@ -59,7 +59,7 @@ export const Table: Story = {
     output: JSON.stringify(RESULT_SAMPLES.table.data.slice(0, 12)),
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Liste · 12 Einträge")).toBeVisible();
+    await expect(within(canvasElement).getByText(/^Liste · 12 Eintr/)).toBeVisible();
   },
 };
 

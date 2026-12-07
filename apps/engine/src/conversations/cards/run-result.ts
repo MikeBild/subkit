@@ -1,13 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
-import { type ChatCardRow, chatCards, type Executor, executions } from "../../db/index.ts";
-import {
-  type ExecutionStatus,
-  isTerminalExecutionStatus,
-  RUN_RESULT_SUBJECT,
-  settleRunResultCard,
-} from "../../execution/index.ts";
+import type { ChatCardRow, Executor } from "../../db/index.ts";
+import { type ExecutionStatus, isTerminalExecutionStatus } from "../../execution/index.ts";
 import { errorFields, logger } from "../../logging/index.ts";
-import { findCardBySubject } from "./persistence/store.ts";
+import { openRunResultRow } from "./persistence/run-result-rows.ts";
 
 export type RunResultPhase = "running" | "final";
 
@@ -34,49 +28,20 @@ export function runResultPayload(subject: RunResultSubject): Record<string, unkn
   };
 }
 
-async function openCard(
-  exec: Executor,
-  p: { tenant_id: string; conversation_id: string; subject: RunResultSubject },
-): Promise<ChatCardRow | null> {
-  await exec
-    .insert(chatCards)
-    .values({
-      tenant_id: p.tenant_id,
-      conversation_id: p.conversation_id,
-      kind: "result",
-      payload: runResultPayload(p.subject),
-      subject_type: RUN_RESULT_SUBJECT,
-      subject_id: p.subject.execution_id,
-    })
-    .onConflictDoNothing({
-      target: [chatCards.tenant_id, chatCards.subject_type, chatCards.subject_id],
-      where: sql`${chatCards.subject_type} = 'execution'`,
-    });
-  const [run] = await exec
-    .select({ status: executions.status })
-    .from(executions)
-    .where(and(eq(executions.tenant_id, p.tenant_id), eq(executions.id, p.subject.execution_id)))
-    .limit(1);
-  if (run && isTerminalExecutionStatus(run.status))
-    await settleRunResultCard(exec, {
-      tenant_id: p.tenant_id,
-      execution_id: p.subject.execution_id,
-      status: run.status,
-    });
-  return findCardBySubject(exec, {
-    tenant_id: p.tenant_id,
-    subject_type: RUN_RESULT_SUBJECT,
-    subject_id: p.subject.execution_id,
-  });
-}
-
 export async function openRunResultCard(
   exec: Executor,
   p: { tenant_id: string; conversation_id: string; subject: RunResultSubject },
 ): Promise<ChatCardRow | null> {
   if (!p.conversation_id) return null;
   try {
-    return await exec.transaction((tx) => openCard(tx, p));
+    return await exec.transaction((tx) =>
+      openRunResultRow(tx, {
+        tenant_id: p.tenant_id,
+        conversation_id: p.conversation_id,
+        execution_id: p.subject.execution_id,
+        payload: runResultPayload(p.subject),
+      }),
+    );
   } catch (error) {
     logger.warn({
       module: "conversation_cards",

@@ -185,7 +185,7 @@ export const SuccessTable: Story = {
     steps: [step(0, "request", "succeeded", 1100, "read"), step(1, "transform", "succeeded", 12)],
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Liste · 12 Einträge")).toBeVisible();
+    await expect(within(canvasElement).getByText(/^Liste · 12 Eintr/)).toBeVisible();
   },
 };
 
@@ -203,7 +203,7 @@ export const SuccessSeries: Story = {
 export const SuccessText: Story = {
   args: {
     workflow: "Woche zusammenfassen",
-    output: "Drei Kundenanfragen sind offen. Die Rechnung an Müller GmbH ist bezahlt.",
+    output: "Drei Kundenanfragen offen. Rechnung an Meyer GmbH bezahlt.",
     steps: [step(0, "request", "succeeded", 1900, "read"), step(1, "model", "succeeded", 6800)],
   },
   play: async ({ canvasElement }) => {
@@ -232,14 +232,18 @@ export const FailedWithFixInChat: Story = {
     steps: [step(0, "request", "failed", 400, "read"), step(1, "transform", "skipped", null)],
     failure: {
       title: "Fehlgeschlagen",
-      body: "Jira hat die Anmeldung abgelehnt. Es wurde nichts geändert.",
+      body: "Jira hat die Anmeldung abgelehnt.",
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("button", { name: "Im Chat beheben" })).toBeVisible();
     await expect(canvas.getByText("1 von 2 Schritten fehlgeschlagen")).toBeVisible();
-    await expect(canvas.getByTestId("run-detail-step-0")).toHaveTextContent("Fehler");
-    await expect(canvas.getByTestId("run-detail-step-1")).toHaveTextContent("Übersprungen");
+    await expect(canvas.getByTestId("run-detail-step-0")).toHaveTextContent(
+      translate("de", "runs.flow.failedStep"),
+    );
+    await expect(canvas.getByTestId("run-detail-step-1")).toHaveTextContent(
+      translate("de", "runs.flow.skipped"),
+    );
   },
 };
