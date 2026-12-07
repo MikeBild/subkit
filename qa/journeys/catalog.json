@@ -35968,6 +35968,27 @@
         "After a user answers a question, preparation continues in the same turn until a preview with output exists",
         "Saving for TEST or PROD and running again are offered on the card; nothing is saved or activated without that click"
       ]
+    },
+    {
+      "id": "chat-first-turn-builds-agent-and-shows-first-result",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Get a working agent with its first result in the first answer",
+      "given": "SubKit Cloud or a fresh SubKit with a live model and AI access, signed in to the Cockpit.",
+      "action": "Ask in a new chat: “Every morning, summarize the open GitHub issues of a public repository for me.”",
+      "expected": "The first answer shows one card with the prepared agent (goal, schedule, the workflows it uses), the stated assumptions, the real result of a first trial and the choices to save and switch on for TEST or PROD; no question is asked.",
+      "readback": "GET /v1/conversations/{id} and GET /v1/tasks: the first turn prepared the agent and its workflows and contains a successful trial output; nothing is active before the user’s click.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "The first turn asks no question when every missing input has a sensible default",
+        "The same turn prepares the agent with goal, schedule and the workflows it needs and checks AI access",
+        "A first trial runs and its real output is shown on the card",
+        "After a user answers a question, preparation continues in the same turn until a trial result exists",
+        "Saving and switching on for TEST or PROD are offered on the card; nothing is active without that click"
+      ]
     }
   ]
 }
