@@ -37,7 +37,11 @@ export function ClosedNoteLine({ note }: { note: ClosedNote }) {
       case "cancelled":
         return t("card.cancelled");
       case "fulfilled":
-        return note.typed ? t("card.typed", { text: note.typed }) : t("card.fulfilled");
+        return note.rule
+          ? t("finalRun.confirmedByRule", { name: note.rule })
+          : note.typed
+            ? t("card.typed", { text: note.typed })
+            : t("card.fulfilled");
     }
   })();
   return (

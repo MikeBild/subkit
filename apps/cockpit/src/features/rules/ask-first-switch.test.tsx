@@ -30,7 +30,7 @@ describe("always ask first", () => {
   test("the switch names the rule and what still runs without a question", () => {
     const html = shown(false);
     expect(html).toContain("Immer vorher fragen");
-    expect(html).toContain("Lesen läuft weiter ohne Frage.");
+    expect(html).toContain("Lesen fragt nie.");
     expect(shown(false, "en")).toContain("Always ask first");
   });
 

@@ -466,6 +466,10 @@ export const chatEn = {
     "Prepare the exact external actions for review before the single run.",
   "chat.liveTest.prepare": "Prepare single run",
   "chat.liveTest.succeeded": "Change applied. The single run succeeded.",
+  "chat.liveTest.held":
+    "Change applied. The single run wrote nothing because its writes were held back. Run it again to send them.",
+  "chat.liveTest.runAgain": "Run again",
+  "chat.liveTest.runAgainPrompt": "Run the workflow again now.",
   "chat.liveTest.running": "Change applied. The single run is running.",
   "chat.liveTest.failed": "Change applied. The single run failed; inspect the run.",
   "chat.liveTest.blocked":
@@ -1034,6 +1038,10 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
     "Bereite die konkreten externen Aktionen vor dem Einzel-Run zur Prüfung vor.",
   "chat.liveTest.prepare": "Einzel-Run vorbereiten",
   "chat.liveTest.succeeded": "Änderung übernommen. Der Einzel-Run war erfolgreich.",
+  "chat.liveTest.held":
+    "Änderung übernommen. Der Einzel-Run hat nichts geschrieben, weil seine Schreibzugriffe zurückgehalten wurden. Starte ihn noch einmal, um sie zu senden.",
+  "chat.liveTest.runAgain": "Noch einmal ausführen",
+  "chat.liveTest.runAgainPrompt": "Führe den Workflow jetzt noch einmal aus.",
   "chat.liveTest.running": "Änderung übernommen. Der Einzel-Run läuft.",
   "chat.liveTest.failed":
     "Änderung übernommen. Der Einzel-Run ist fehlgeschlagen. Prüfe das Run-Ergebnis.",

@@ -173,6 +173,7 @@ interface CreateConnectorParams {
   actor_id: string | null;
   actor?: Actor | { kind: "unknown" } | null;
   actor_type?: AuditActorType;
+  audit?: { reason?: string | null; metadata?: Record<string, unknown> };
 }
 
 function connectorAuditActor(p: {
@@ -349,7 +350,9 @@ export async function createConnectorOutcome(
         resource_type: "connector",
         resource_id: row.id,
         result: "success",
+        ...(p.audit?.reason ? { reason: p.audit.reason } : {}),
         metadata: {
+          ...p.audit?.metadata,
           slug,
           driver: effective.driver,
           environment,

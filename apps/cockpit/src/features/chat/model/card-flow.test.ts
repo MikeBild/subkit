@@ -153,7 +153,35 @@ describe("closed card notes", () => {
       { type: "settled", card: serverCard({ state: "fulfilled", updated_at: later(1) }) },
     ]);
     const entry = flow.cards[id];
-    expect(entry && closedNote(flow, entry)).toEqual({ kind: "fulfilled", typed: "ja" });
+    expect(entry && closedNote(flow, entry)).toEqual({
+      kind: "fulfilled",
+      typed: "ja",
+      rule: null,
+    });
+  });
+
+  test("a card a workspace rule confirmed names the rule", () => {
+    const flow = run([
+      {
+        type: "received",
+        cards: [
+          serverCard({
+            state: "fulfilled",
+            answer: {
+              confirmed: true,
+              approval_source: "rule",
+              approval_rule: { name: "POST https://notes.example.test/notes" },
+            },
+          }),
+        ],
+      },
+    ]);
+    const entry = flow.cards[id];
+    expect(entry && closedNote(flow, entry)).toEqual({
+      kind: "fulfilled",
+      typed: null,
+      rule: "POST https://notes.example.test/notes",
+    });
   });
 });
 

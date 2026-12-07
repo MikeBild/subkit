@@ -9,6 +9,7 @@ import {
   conversationToolCalls,
   executions,
 } from "../../db/schema/index.ts";
+import { heldExecutionIds } from "../../execution/index.ts";
 import { stripFileSentinelsForDisplay } from "../../files/sentinel.ts";
 import { loadDraft } from "../draft.ts";
 import { type ToolCallPolicyView, toolCallPolicyView } from "../instruction-cover/view.ts";
@@ -275,7 +276,14 @@ export async function getConversation(
         draft,
         pendingElicitation,
         liveTestExecution: liveTestExecution
-          ? { execution_id: liveTestExecution.execution_id, status: liveTestExecution.status }
+          ? {
+              execution_id: liveTestExecution.execution_id,
+              status: liveTestExecution.status,
+              held:
+                liveTestExecution.status === "succeeded" &&
+                (await heldExecutionIds(exec, tenant_id, [liveTestExecution.execution_id])).size >
+                  0,
+            }
           : null,
       })
     : null;

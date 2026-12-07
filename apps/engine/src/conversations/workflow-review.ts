@@ -934,7 +934,13 @@ export async function finalizeConfirmedReview(
         {
           tenant_id: p.tenant_id,
           id: elicitation.id,
-          output: { confirmed: true, receipt_id: receipt.id, workflow_id },
+          output: {
+            confirmed: true,
+            receipt_id: receipt.id,
+            workflow_id,
+            approval_source,
+            ...(approval_rule ? { approval_rule: { name: approval_rule.name } } : {}),
+          },
           decided_by: { kind: "user", id: p.principal.id },
         },
         tx,

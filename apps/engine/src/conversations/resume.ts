@@ -24,6 +24,7 @@ export interface ResumeSummary {
   live_test: {
     execution_id: string;
     status: string;
+    held: boolean;
   } | null;
   last_successful_probe: string | null;
   last_successful_preview: string | null;
@@ -64,7 +65,7 @@ export interface BuildResumeSummaryParams {
     summary?: string | null;
     expires_at: string;
   } | null;
-  liveTestExecution?: { execution_id: string; status: string } | null;
+  liveTestExecution?: { execution_id: string; status: string; held: boolean } | null;
 }
 
 export function shouldShowResumeSummary(params: BuildResumeSummaryParams): boolean {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { connectors, conversations, tenants, vaultItems } from "../../db/schema/index.ts";
+import { AuditAction } from "../../audit/types.ts";
+import { auditLog, connectors, conversations, tenants, vaultItems } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import {
@@ -145,5 +146,60 @@ describe("persistence/save-connector vs tool wrapper", () => {
     expect(credA?.mode).toBe("bearer");
     expect(credB?.mode).toBe("bearer");
     expect(credA?.environment).toBe(credB?.environment);
+  });
+});
+
+describe("connector.created audit", () => {
+  async function createdEntries(connector_id: string) {
+    return ctx.db
+      .select({ reason: auditLog.reason, metadata: auditLog.metadata })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.tenant_id, tenant_id),
+          eq(auditLog.action, AuditAction.CONNECTOR_CREATED),
+          eq(auditLog.resource_id, connector_id),
+        ),
+      );
+  }
+
+  test("an explicit chat save writes exactly one connector.created entry", async () => {
+    const conversation = await seedConversation();
+    const draftRef = { current: readyDraft("ps-audit-tool") };
+    const res = await saveConnectorDraftTool.execute(buildToolCtx(conversation, draftRef), {
+      credential: { mode: "bearer", token: "audit-token" },
+      environment: "dev",
+    });
+    expect(res.ok).toBe(true);
+    const id = (res.data as { connector: { id: string } }).connector.id;
+
+    const entries = await createdEntries(id);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.reason).toBe("manual_re_issue");
+    expect(entries[0]?.metadata).toMatchObject({ source: "tool_call", slug: "ps-audit-tool" });
+  });
+
+  test("an auto-persisted save writes exactly one connector.created entry", async () => {
+    const conversation = await seedConversation();
+    const draftRef = { current: readyDraft("ps-audit-auto") };
+    const res = await saveConnectorAtomic({
+      ctx: buildToolCtx(conversation, draftRef),
+      environment: "dev",
+      credential: { mode: "bearer", token: "audit-token" },
+      emitAutoPersistAudit: true,
+      commitIntentKind: "save_connector_draft",
+    });
+    expect(res.ok).toBe(true);
+    const id = (res.data as { connector: { id: string } }).connector.id;
+
+    const entries = await createdEntries(id);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.reason).toBe("auto_persist_on_confirmation");
+    expect(entries[0]?.metadata).toMatchObject({
+      source: "harness_auto_persist",
+      commit_intent_kind: "save_connector_draft",
+    });
   });
 });

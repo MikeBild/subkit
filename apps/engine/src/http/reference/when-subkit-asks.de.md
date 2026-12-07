@@ -9,7 +9,7 @@ audience: public
 ## Wann SubKit fragt
 
 Dieses Kapitel ist für alle, die im Chat oder mit Aufgaben arbeiten und wissen wollen, wann SubKit vor einem Schritt fragt.
-Danach kannst du eine Frage-Karte lesen und beantworten, eine wiederkehrende Aktion als Regel speichern und festlegen, dass SubKit vor jedem schreibenden Schritt fragt.
+Danach kannst du eine Frage-Karte lesen und beantworten, eine wiederkehrende Aktion als Regel speichern und festlegen, dass SubKit vor jedem Schreibzugriff fragt, der noch nicht bestätigt ist.
 Du weißt dann auch genau, unter welchen Bedingungen etwas ohne Frage läuft und wo diese Prüfung ihre Grenzen hat.
 
 ### Freigaben für deinen Arbeitsbereich einstellen
@@ -18,7 +18,7 @@ Du weißt dann auch genau, unter welchen Bedingungen etwas ohne Frage läuft und
 
 Speichere die Änderung. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst.
 
-Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Lauf ohne Rückfrage. Das gilt für einen ersten Lauf, einen Lauf über das eigene Tool des Workflows und einen erneuten Lauf, auch wenn du **Vor dem Schreiben fragen** gewählt hast: Eine Regel, die ein Administrator festgelegt hat, ist eine dauerhafte Bestätigung durch einen Menschen. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde.
+Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Lauf ohne Rückfrage. Das gilt für einen ersten Lauf, einen Lauf über das eigene Tool des Workflows und einen erneuten Lauf, auch wenn du **Vor dem Schreiben fragen** gewählt hast: Eine Regel, die ein Administrator festgelegt hat, ist eine dauerhafte Bestätigung durch einen Menschen. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde. Dort stehen auch die bestehenden Connectors, Workflows und Aufgaben, die eine Regel noch nicht erreicht. **Regeln auch hier anwenden** wählt sie aus, und **Freigaben speichern** wendet deine Regeln auf sie an.
 
 Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Tools externer MCP-Server, Schritte in Workflows und Aufgaben) und für Desktop-Aktionen. Drei Dinge bleiben außen vor:
 
@@ -72,7 +72,7 @@ Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Ents
 Für den Chat gelten außerdem dein Auftrag und deine persönlichen Regeln.
 
 1. **Dein Auftrag.** SubKit prüft jeden Schritt gegen das, was du verlangt hast. Deckt dein Auftrag den Schritt, läuft er ohne Frage. Sonst erscheint die Frage-Karte.
-2. **Deine Regeln.** Eine gespeicherte Regel erlaubt eine wiederkehrende Aktion ohne Frage. Die Regel **Immer vorher fragen** sorgt dafür, dass jeder schreibende Schritt fragt, auch wenn dein Auftrag ihn deckt.
+2. **Deine Regeln.** Eine gespeicherte Regel erlaubt eine wiederkehrende Aktion ohne Frage. Die Regel **Immer vorher fragen** sorgt dafür, dass jeder Schreibzugriff fragt, der noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt.
 
 Lesen, Suchen und das Vorbereiten von Entwürfen laufen ohne Frage. Drei Dinge gelten immer:
 
@@ -155,12 +155,12 @@ Läuft eine Aktion wegen einer Regel, steht in der Unterhaltung „…, laut dei
 
 ### Immer vorher fragen
 
-Möchtest du jeden schreibenden Schritt selbst bestätigen, schalte die Regel **Immer vorher fragen** ein.
+Möchtest du jeden neuen Schreibzugriff selbst bestätigen, schalte die Regel **Immer vorher fragen** ein.
 
 1. Öffne **Einstellungen** und darin **Regeln**.
 2. Schalte **Immer vorher fragen** ein.
 
-Ab dann fragt SubKit vor jedem Schritt, der etwas speichert, sendet, anlegt oder ändert, auch wenn dein Auftrag ihn deckt. Lesen läuft weiter ohne Frage. Deine gespeicherten Regeln gelten weiter, ebenso eine Freigabe für Live-Runs. Die Einstellung gilt nur für dich: in jeder Unterhaltung, für Tools, die ein KI-Client über MCP in deinem Namen aufruft, und für direkte Tool-Aufrufe, auch mit deinem eigenen API-Schlüssel. Für ein Systemkonto und seine Schlüssel gilt sie nicht, weil dahinter keine Person steht. Aufgaben-Runs, die ihr Zeitplan startet, richten sich nach ihrem Auftrag und ihrer Dauererlaubnis.
+Ab dann fragt SubKit vor einem Schritt, der etwas speichert, sendet, anlegt oder ändert und noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt. Lesen läuft weiter ohne Frage. Deine gespeicherten Regeln gelten weiter, ebenso eine Freigabe für Live-Runs: Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage weiter, bis du sie widerrufst, und fragt erst wieder, wenn ihre Wirkung wächst. Die Einstellung gilt nur für dich: in jeder Unterhaltung, für Tools, die ein KI-Client über MCP in deinem Namen aufruft, und für direkte Tool-Aufrufe, auch mit deinem eigenen API-Schlüssel. Für ein Systemkonto und seine Schlüssel gilt sie nicht, weil dahinter keine Person steht. Aufgaben-Runs, die ihr Zeitplan startet, richten sich nach ihrem Auftrag und ihrer Dauererlaubnis.
 
 Solange du nicht selbst wählst, folgt der Schalter dem Arbeitsbereich. Hat ein Administrator **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** eingeschaltet, zeigt **Regeln** „Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage“ mit einem Link auf diese Einstellung, und der Schalter ist aus. Andere Schreibzugriffe fragen weiter. Schalte ihn ein, wenn auch Änderungen über KI-Clients vorher fragen sollen; deine eigene Wahl gilt immer.
 
@@ -196,7 +196,7 @@ Die Prüfung ist bewusst streng und fragt im Zweifel. Sie ist trotzdem kein Vers
 
 | Was du siehst | Was du tust |
 | --- | --- |
-| „Du hast festgelegt, dass SubKit vor jedem schreibenden Schritt fragt.“ | **Immer vorher fragen** ist eingeschaltet. Wähle **Einmal erlauben**, oder schalte die Regel unter **Einstellungen › Regeln** aus. |
+| „Du hast festgelegt, dass SubKit vor einem Schreibzugriff fragt, der noch nicht bestätigt ist.“ | **Immer vorher fragen** ist eingeschaltet. Wähle **Einmal erlauben**, oder schalte die Regel unter **Einstellungen › Regeln** aus. |
 | „Du hast diese Aktion nicht mit eigenen Worten verlangt.“ | Schreib den Auftrag als eigenen Satz, zum Beispiel „Schick die Zusammenfassung an anna@example.com“. |
 | „Der Auftrag steht in eingefügtem oder zitiertem Text, nicht in deinen eigenen Worten.“ | Schreib den Auftrag über oder vor den eingefügten Text. |
 | „Dein Auftrag enthielt eine Bedingung oder ein ‚nicht‘, deshalb fragt SubKit.“ | Prüfe die Karte und wähle **Einmal erlauben**, oder formuliere ohne Bedingung. |
