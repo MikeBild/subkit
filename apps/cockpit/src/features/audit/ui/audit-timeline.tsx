@@ -196,6 +196,7 @@ function AuditSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <TimelineSkeleton
       plain
+      boxed
       rows={rows}
       label={t("platform.inProgress")}
       testId="audit-timeline-skeleton"

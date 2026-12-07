@@ -120,7 +120,7 @@ function CollectionSkeleton({
             <li key={index} className={TILE_ITEM}>
               <span className="flex min-w-0 flex-col gap-1">
                 <Skeleton className={cn("h-5", index % 2 ? "w-1/2" : "w-2/3")} />
-                <Skeleton className="h-4 w-24" />
+                {grouped ? null : <Skeleton className="h-4 w-24" />}
               </span>
               <LeadSkeleton lead={shape.lead} />
               <div className="mt-auto flex items-end justify-between gap-3">
@@ -134,7 +134,7 @@ function CollectionSkeleton({
               <LeadSkeleton lead={shape.lead} />
               <span className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
                 <Skeleton className={cn("h-5", index % 2 ? "w-1/3" : "w-1/2")} />
-                <Skeleton className="h-4 w-24" />
+                {grouped ? null : <Skeleton className="h-4 w-24" />}
               </span>
               {shape.bars ? <Skeleton className="h-[18px] w-28" /> : null}
               <Skeleton className="h-4 w-24" />

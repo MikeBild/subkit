@@ -62,12 +62,14 @@ export function TimelineSkeleton({
   groups = 1,
   rows = 4,
   plain = false,
+  boxed = false,
   label,
   testId,
 }: {
   groups?: number;
   rows?: number;
   plain?: boolean;
+  boxed?: boolean;
   label: string;
   testId?: string | undefined;
 }) {
@@ -94,13 +96,15 @@ export function TimelineSkeleton({
                     <div
                       className={cn(
                         "flex w-full min-w-0 flex-1 flex-col gap-1",
-                        plain && "rounded-panel border bg-card px-3 py-2.5",
+                        plain && boxed && "rounded-panel border bg-card px-3 py-2.5",
                       )}
                     >
-                      <Skeleton className={cn("h-5", row % 2 ? "w-1/2" : "w-2/3")} />
-                      <Skeleton className="h-4 w-40 max-w-full" />
+                      <Skeleton className={cn("h-5", row % 2 ? "w-1/4" : "w-1/3")} />
+                      <Skeleton className="h-4 w-56 max-w-full" />
                     </div>
-                    <Skeleton className={cn(TIME, plain && PLAIN_TIME, "h-4 w-11")} />
+                    <span className={cn(TIME, plain && PLAIN_TIME)}>
+                      <Skeleton className="h-4 w-10" />
+                    </span>
                   </div>
                 </div>
               </li>

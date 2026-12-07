@@ -115,3 +115,8 @@ export const LoadingFramed: Story = {
   tags: ["visual"],
   render: () => <TimelineSkeleton rows={3} label="Wird geladen …" />,
 };
+
+export const LoadingBoxed: Story = {
+  tags: ["visual"],
+  render: () => <TimelineSkeleton plain boxed groups={2} rows={3} label="Wird geladen …" />,
+};
