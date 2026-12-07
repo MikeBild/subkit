@@ -1,6 +1,6 @@
 {
-  "id": "bd2398b4-190c-45e6-bb7b-ad0df18a54a4",
-  "prevId": "a5101c4c-a6e5-4777-9d25-6aa2877753da",
+  "id": "ea6c669a-1ec6-41c4-a20f-a9201a4fd45f",
+  "prevId": "bd2398b4-190c-45e6-bb7b-ad0df18a54a4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1932,6 +1932,34 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "chat_cards_execution_subject_uidx": {
+          "name": "chat_cards_execution_subject_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"chat_cards\".\"subject_type\" = 'execution'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1973,7 +2001,7 @@
         },
         "chat_cards_kind_check": {
           "name": "chat_cards_kind_check",
-          "value": "\"chat_cards\".\"kind\" IN ('confirm', 'choice', 'multi', 'text', 'form', 'support', 'status')"
+          "value": "\"chat_cards\".\"kind\" IN ('confirm', 'choice', 'multi', 'text', 'form', 'support', 'status', 'result')"
         },
         "chat_cards_action_length_check": {
           "name": "chat_cards_action_length_check",

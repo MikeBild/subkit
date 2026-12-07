@@ -241,6 +241,7 @@ async function run(slug,input={},bound=false){
     await timeline.waitFor();
     entry.visible=await timeline.innerText();
     await timeline.screenshot({path:join(evidence,definition.slug+'-result.png')});
+    const stepsToggle = page.getByTestId('run-detail-steps-toggle'); if (await stepsToggle.getAttribute('aria-expanded') === 'false') await stepsToggle.click();
     await page.getByTestId('run-detail-step-0').click();
     const technical=page.getByTestId('run-step-technical');
     await technical.getByText('Technical details',{exact:true}).first().click();

@@ -76,6 +76,16 @@ describe("ERROR_CODE_ALTERNATIVES · authoring-gate recovery recipes", () => {
     expect(hint).toContain("human approval");
     expect(hint).toContain("Do not retry");
   });
+  it("connector_missing points to moving the existing connector, not creating a second one", () => {
+    const hint = ERROR_CODE_ALTERNATIVES.connector_missing ?? "";
+    expect(hint).toContain("never create a second one");
+    expect(hint).toContain("auth none");
+    expect(hint).toContain("approved for Production");
+    expect(hint).toContain('promote_connector(strategy:"move")');
+    expect(hint.indexOf("promote_connector")).toBeLessThan(
+      hint.indexOf("start_connector_from_description"),
+    );
+  });
   it("workflow_version_not_active requires a review of the current exact version", () => {
     const hint = ERROR_CODE_ALTERNATIVES.workflow_version_not_active;
     expect(hint).toContain("get_workflow");

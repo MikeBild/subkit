@@ -1,6 +1,7 @@
 import { Actions, type CardChild, CardText, LinkButton, Table } from "chat";
 import { assertNever } from "../cards/kinds.ts";
 import type { CardLabels } from "../cards/labels.ts";
+import type { ValueFormat } from "../catalog/record.ts";
 import type { ResultFile, ResultPayload } from "../catalog/result.ts";
 import { detectResult, formatBytes, type ResultTable } from "../catalog/result-detect.ts";
 import { chartChildren } from "./viz-card.ts";
@@ -32,6 +33,15 @@ function tableOf(table: ResultTable, labels: CardLabels, caption?: string): Card
       ? [CardText(labels.result.rows(rows.length, table.rows.length), { style: "muted" })]
       : []),
   ];
+}
+
+function withUnit(value: unknown, format: ValueFormat): string {
+  if (typeof value !== "number") return cell(value);
+  const style = format.format?.style;
+  if (style === "percent") return `${value} %`;
+  if (style === "currency") return `${value} ${format.format?.currency ?? ""}`.trim();
+  if (style === "duration") return `${value} ms`;
+  return format.unit ? `${value} ${format.unit}` : String(value);
 }
 
 const code = (text: string, language = "") =>
@@ -70,6 +80,16 @@ export function resultChildren(payload: ResultPayload, labels: CardLabels): Card
           ? tableOf({ columns, rows: sheet.rows }, labels, sheet.name)
           : [CardText(`${sheet.name}: ${labels.empty}`, { style: "muted" })];
       });
+    case "record": {
+      const { headline, stats, fields } = shape.view;
+      const lines = [...stats, ...fields].map(
+        (entry) => `${entry.label}: ${withUnit(entry.value, entry.format)}`,
+      );
+      return [
+        ...(headline ? [CardText(headline.text, { style: "bold" })] : []),
+        ...(lines.length > 0 ? [CardText(clip(lines.join("\n"), CHANNEL_TEXT))] : []),
+      ];
+    }
     case "json":
       return [code(JSON.stringify(shape.value, null, 2), "json")];
     case "scalar":

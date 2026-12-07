@@ -11,6 +11,7 @@ import { retryTransient } from "../../db/transient.ts";
 import { log } from "../../logging/index.ts";
 import { findSecretSpans, scrubString } from "../../logging/scrub-secrets.ts";
 import { resolveAttachmentSlugsInText } from "../attachments.ts";
+import { clearDeniedIntentOnNewMessage } from "../declined-intent.ts";
 import { withholdPaymentData } from "../payment-data-guard.ts";
 import { captureDraftCredentialFromChatText } from "../persistence/auto-persist/credential-cache.ts";
 import { appendMessage } from "../persistence/index.ts";
@@ -155,6 +156,13 @@ export async function appendUserMessage(
       shouldRetry: (error) => hostedQuotaError(error)?.code === "40001",
     },
   );
+  await clearDeniedIntentOnNewMessage({
+    tenant_id: p.tenant_id,
+    conversation_id: p.conversation_id,
+    draft: conv.draft,
+    message: p.message,
+    db: exec,
+  });
 
   return {
     conversation: conv.conversation,

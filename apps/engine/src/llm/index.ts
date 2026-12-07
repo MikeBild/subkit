@@ -102,6 +102,7 @@ export {
   readModelList,
 } from "./runtime/connection-model-response.ts";
 export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connection-pricing.ts";
+export { isLocalModelServer } from "./runtime/connection-transport.ts";
 export * from "./runtime/context-assembler.ts";
 export {
   CREATION_DONE_TOOLS,

@@ -17,6 +17,7 @@ import {
   type WorkflowToolDescriptor,
 } from "../../../workflows/catalog.ts";
 import { workflowExecutionEnvironment } from "../../../workflows/execution-environment.ts";
+import { openRunResultCard } from "../../cards/run-result.ts";
 import {
   type GateRecordInput,
   gateRecordFor,
@@ -246,6 +247,17 @@ async function executeSyntheticRun(
       dispatch: { mode: "inline", trace_id: null },
     });
     const { admitted, result } = completedRun(outcome);
+    await openRunResultCard(db, {
+      tenant_id: ctx.tenant_id,
+      conversation_id: ctx.conversation_id,
+      subject: {
+        execution_id: admitted.execution_id,
+        workflow_id: entry.workflow_id,
+        workflow_name: entry.name,
+        environment,
+        status: result.status,
+      },
+    });
     for (const step of result.steps) {
       const errMsg =
         step.error && typeof step.error === "object" && step.error !== null

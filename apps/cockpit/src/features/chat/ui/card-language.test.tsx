@@ -171,7 +171,10 @@ const CARDS: [string, () => ReactNode][] = [
   ],
   ["preview", () => <ChatSensitivePreviewCard preview={preview} testId="p" />],
   ["test run", () => <ChatTestRunCard run={testRun} saved={null} latest testId="t" />],
-  ["run result", () => <ChatRunResultView executionId="run-7" detail={runDetail} testId="r" />],
+  [
+    "run result",
+    () => <ChatRunResultView executionId="run-7" detail={runDetail} testId="r" timeZone="UTC" />,
+  ],
   [
     "run approval",
     () => <RunApprovalCardView name="N-TASK" href="/cockpit/tasks/t1" testId="ra" />,

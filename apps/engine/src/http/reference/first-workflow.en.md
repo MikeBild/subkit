@@ -83,6 +83,8 @@ If the chat offers an approval, it opens the same dialog.
 
 **When SubKit asks again without a new version.** An approval is tied to the connectors as they were reviewed. If a connector is signed in again or its configuration changes, the workflow needs a new review today, even though its steps are the same.
 
+**A connector that exists only in Test.** If it needs no sign-in, such as a public weather API, approving for **Production** moves it there. The workflow keeps its version, nothing has to be created twice, and the audit trail records the move. The connector is then no longer in Test, also for other workflows that use it. Whoever may approve the workflow may make this move; the audit trail names them. A connector with a sign-in or a key stays in Test until someone with the permission `connector:promote` moves it.
+
 **When Approve is missing.** A step needs a limit before an approval can cover it. A limit says where the step may send or store something, which values may change, and how much it may send. When a limit is missing, the status reads **Change needed before approval** and offers **Set limits**.
 
 1. Select **Set limits**. SubKit reads what the step did in earlier runs and lists the limits it suggests.

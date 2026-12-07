@@ -8,10 +8,14 @@ export function SetupSample({
   job,
   busy = false,
   persist = (next) => next(),
+  label,
+  quiet = false,
 }: {
   job: SetupJob;
   busy?: boolean;
   persist?(next: () => void): void;
+  label?: string;
+  quiet?: boolean;
 }) {
   const {
     t,
@@ -123,15 +127,15 @@ export function SetupSample({
   }
   return (
     <Button
-      className="mt-3"
-      variant="outline"
+      className={quiet ? "h-auto px-0 text-muted-foreground hover:text-foreground" : "mt-3"}
+      variant={quiet ? "link" : "outline"}
       size="sm"
       pending={preview.isPending}
       disabled={busy}
       onClick={() => preview.mutate()}
       data-testid="setup-sample"
     >
-      {t("setup.sample.try")}
+      {label ?? t("setup.sample.try")}
     </Button>
   );
 }

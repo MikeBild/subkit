@@ -96,7 +96,7 @@ export function modelFailureCause(
   code: string | null | undefined,
   kind?: unknown,
   retry_at?: unknown,
-  options: { now?: number; timeout_ms?: unknown } = {},
+  options: { now?: number; timeout_ms?: unknown; phase?: unknown } = {},
 ): ModelFailureCause | null {
   const failure = code ? modelFailureKind(code, kind) : null;
   if (!failure) return null;
@@ -111,7 +111,8 @@ export function modelFailureCause(
   if (failure === "provider_quota_exhausted" && retryAt)
     sentence = "chat.cause.provider_quota_exhaustedUntil";
   if (failure === "provider_timeout" && timeoutSeconds !== null)
-    sentence = "chat.cause.provider_timeout";
+    sentence =
+      options.phase === "chunk" ? "chat.cause.provider_stalled" : "chat.cause.provider_timeout";
   if (wait && (next === "modelFailure.next.retrySoon" || next === "modelFailure.next.quota"))
     next = "modelFailure.next.retryIn";
   return { kind: failure, retryAt, wait, timeoutSeconds, sentence, next };

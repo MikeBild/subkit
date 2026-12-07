@@ -7,21 +7,17 @@ import {
   resumeNotifications,
   useNotificationPause,
 } from "@/api/notification-pause";
-import { useSetup } from "@/api/setup";
-import { useSession } from "@/app/session";
+import { useDisplayTimeZone } from "@/app/display-time-zone";
 import { LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { browserTimeZone } from "@/lib/timezones";
 import { type PauseOption, pauseLabel, pauseRequest } from "./pause-model";
 
 export function usePauseControl() {
   const { t, locale } = useI18n();
   const { now } = useUi();
-  const session = useSession();
-  const setup = useSetup();
   const client = useQueryClient();
   const query = useNotificationPause();
-  const zone = setup.data?.timezone ?? session.tenant.timezone ?? browserTimeZone();
+  const zone = useDisplayTimeZone();
   const store = (stored: NotificationPause) => client.setQueryData(NOTIFICATION_PAUSE_KEY, stored);
   const pause = useMutation({
     mutationFn: (option: PauseOption) => pauseNotifications(pauseRequest(option, now(), zone)),

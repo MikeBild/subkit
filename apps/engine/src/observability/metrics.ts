@@ -406,7 +406,7 @@ function buildRegistry(): MetricsRegistry {
   });
   reg.registerCounter({
     name: METRIC_NAMES.LLM_STEP_TIMEOUT_TOTAL,
-    help: "Converse streams aborted by the typed SDK timeout. `phase` is `total` for the turn budget and `first_chunk` for a provider that sent nothing; `step` and `chunk` are reserved for the per-step timers.",
+    help: "Converse streams aborted by the typed SDK timeout. `phase` is `total` for the turn budget, `first_chunk` for a provider that sent nothing and `chunk` for a provider that went silent after it started answering; `step` is reserved for the per-step timer.",
     labels: ["phase"],
   });
   reg.registerCounter({

@@ -8,6 +8,7 @@ export const SERVER_CARD_KINDS = [
   "form",
   "support",
   "status",
+  "result",
 ] as const;
 export const SERVER_CARD_STATES = [
   "open",

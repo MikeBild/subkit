@@ -17,6 +17,29 @@ const invoices = Array.from({ length: 240 }, (_, index) => ({
 }));
 
 export const RESULT_SAMPLES = {
+  record: {
+    mime: "application/json",
+    data: {
+      datum: "2026-12-08",
+      wetterlage: "Leichter Regen",
+      tiefsttemperatur_c: 0.7,
+      hoechsttemperatur_c: 6.1,
+      maximale_niederschlagswahrscheinlichkeit_prozent: 100,
+    },
+  },
+  nested: {
+    mime: "application/json",
+    name: "order.json",
+    data: {
+      id: "ord_7",
+      customer: { name: "Acme GmbH", city: "Berlin" },
+      lines: [
+        { sku: "A-1", quantity: 2 },
+        { sku: "B-4", quantity: 1 },
+      ],
+      shipping: { carrier: "DHL", tracking: "00340434161094042557" },
+    },
+  },
   object: {
     mime: "application/json",
     name: "customer.json",
@@ -99,6 +122,23 @@ export const RESULT_SAMPLES = {
   },
   text: { data: "Run finished without output changes." },
 } as const satisfies Record<string, ResultPayload>;
+
+export const RECORD_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    datum: { type: "string", "x-title": { de: "Datum", en: "Date" } },
+    wetterlage: { type: "string", "x-title": { de: "Wetterlage", en: "Conditions" } },
+    tiefsttemperatur_c: { type: "number", "x-title": { de: "Tiefsttemperatur", en: "Low" } },
+    hoechsttemperatur_c: {
+      type: "number",
+      "x-title": { de: "H\u00f6chsttemperatur", en: "High" },
+    },
+    maximale_niederschlagswahrscheinlichkeit_prozent: {
+      type: "number",
+      "x-title": { de: "Regenrisiko", en: "Chance of rain" },
+    },
+  },
+} as const;
 
 export const VAULT_SAMPLES = {
   card: {

@@ -1,3 +1,4 @@
+export { useOutputTitles } from "./hooks/use-output-titles";
 export { runRecordLinks, runStepTally } from "./model/record-links";
 export {
   payloadEvidence,
@@ -10,6 +11,7 @@ export {
   stoppingStep,
   truncatedSteps,
 } from "./model/run-outcome";
+export { environmentLabelKey } from "./model/run-result-view";
 export {
   failedStatusesFor,
   formatRunDuration,
@@ -48,6 +50,12 @@ export {
 export { RunOutputView } from "./ui/run-output-view";
 export { RunOverlays, useRun } from "./ui/run-overlays";
 export { RunRailLine } from "./ui/run-rail-line";
-export { RunRecordsCard, RunResultCard } from "./ui/run-result-card";
-export { RerunAction, RunDetail, RunDetailSkeleton } from "./ui/runs-detail";
+export { RunRecordButtons, RunRecordsCard, RunResultCard } from "./ui/run-result-card";
+export {
+  CompactResult,
+  RunLink,
+  RunMetaLine,
+  RunResultPanel,
+} from "./ui/run-result-surface";
+export { RerunAction, RunDetail, RunDetailSkeleton, RunHeaderMeta } from "./ui/runs-detail";
 export { isStoppableRun, StopRunAction } from "./ui/runs-stop";
