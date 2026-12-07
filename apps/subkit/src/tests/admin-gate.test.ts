@@ -12,16 +12,13 @@ describe("isAdminFromPermissions", () => {
     expect(isAdminFromPermissions(["vault:write"])).toBe(true);
     expect(isAdminFromPermissions(["vault:delete"])).toBe(true);
     expect(isAdminFromPermissions(["discovery:approve"])).toBe(true);
+    expect(isAdminFromPermissions(["connector:promote"])).toBe(true);
     expect(isAdminFromPermissions(["system:restart"])).toBe(true);
   });
 
   test("package export and import are member-scoped and do NOT light up the Admin tab", () => {
     expect(isAdminFromPermissions(["package:export"])).toBe(false);
     expect(isAdminFromPermissions(["package:import"])).toBe(false);
-  });
-
-  test("connector promotion is member-scoped and does NOT light up the Admin tab", () => {
-    expect(isAdminFromPermissions(["connector:promote"])).toBe(false);
   });
 
   test("vault:read stays a member-scoped permission and does NOT light up the Admin tab", () => {

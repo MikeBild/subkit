@@ -1,7 +1,6 @@
 import type { ResolvedPrincipal } from "../auth/index.ts";
 import { ConnectorPromotionError, promoteConnector } from "../connectors/index.ts";
 import type { Executor } from "../db/index.ts";
-import { can } from "../rbac/index.ts";
 import {
   type ProductionConnectorPromotion,
   productionConnectorPromotions,
@@ -36,20 +35,6 @@ export async function promotePublicConnectorsForProduction(
     workflow_id,
     workflow_version_id: input.workflow_version_id,
   });
-  for (const candidate of candidates) {
-    const decision = await can(tx, {
-      tenant_id: principal.tenant_id,
-      principal,
-      permission: "connector:promote",
-      resource: { type: "connector", id: candidate.connector_id },
-    });
-    if (!decision.allow)
-      fail(
-        "authority_permission_denied",
-        `connector:promote permission is required to move ${candidate.display_name} to Production`,
-        { required: "connector:promote", connector_id: candidate.connector_id },
-      );
-  }
   const promoted: PublicConnectorPromotionResult[] = [];
   for (const candidate of candidates) {
     try {

@@ -12,6 +12,7 @@ function memberAllows(name: string): boolean {
   if (name === "api_key:write") return false;
   if (name === "api_key:rotate") return false;
   if (name === "api_key:revoke") return false;
+  if (name === "connector:promote") return false;
   if (name === "connector:confirm_local_command") return false;
   if (name.startsWith("vault:") && name !== "vault:read" && name !== "vault:use") return false;
   if (name === "discovery:approve") return false;
@@ -46,7 +47,7 @@ describe("stats:read:all — catalog and seed invariants", () => {
     expect(memberAllows("execution:read")).toBe(true);
     expect(memberAllows("connector:read")).toBe(true);
     expect(memberAllows("connector:write")).toBe(true);
-    expect(memberAllows("connector:promote")).toBe(true);
+    expect(memberAllows("connector:promote")).toBe(false);
   });
 
   it("member role still allows vault:read (the one credential permission members keep)", () => {

@@ -219,23 +219,20 @@ test("a connector with a secret still needs its own promotion step", async () =>
   expect(await promotionAudits(f.connector.id)).toHaveLength(0);
 });
 
-test("a person without connector:promote cannot move the connector by activating", async () => {
-  const f = await fixture();
-  await draft(f);
+async function personHeaders(name: string, role: "member" | readonly string[]) {
   const n = nextCounter();
-  const role = await createRole(ctx.db, ctx.tenantId, `activator-without-promote-${n}`);
-  for (const permission of ["workflow:read", "workflow:write", "connector:read"])
-    await grantPermissionToRole(ctx.db, ctx.tenantId, role.id, permission);
+  const role_id =
+    role === "member"
+      ? await builtinRoleId(ctx.db, "member")
+      : (await createRole(ctx.db, ctx.tenantId, `${name}-${n}`)).id;
+  if (role !== "member")
+    for (const permission of role)
+      await grantPermissionToRole(ctx.db, ctx.tenantId, role_id, permission);
   const [user] = await ctx.db
     .insert(users)
-    .values({
-      tenant_id: ctx.tenantId,
-      email: `activator-without-promote-${n}@test.local`,
-      role_id: await builtinRoleId(ctx.db, "member"),
-    })
+    .values({ tenant_id: ctx.tenantId, email: `${name}-${n}@test.local`, role_id })
     .returning();
   if (!user) throw new Error("missing user fixture");
-  await ctx.db.update(users).set({ role_id: role.id }).where(eq(users.id, user.id));
   const [session] = await ctx.db
     .insert(sessions)
     .values({
@@ -247,13 +244,19 @@ test("a person without connector:promote cannot move the connector by activating
     .returning();
   if (!session) throw new Error("missing session fixture");
   const payload = { tenant_id: ctx.tenantId, user_id: user.id, session_id: session.id };
-  const headers = {
-    cookie: browserSessionCookie(await signBrowserSession(payload)),
-    "x-subkit-csrf": await signBrowserCsrf(payload),
-    "content-type": "application/json",
+  return {
+    user_id: user.id,
+    headers: {
+      cookie: browserSessionCookie(await signBrowserSession(payload)),
+      "x-subkit-csrf": await signBrowserCsrf(payload),
+      "content-type": "application/json",
+    },
   };
+}
+
+async function activateInProduction(f: Fixture, headers: Record<string, string>) {
   const review = await prodReview(f);
-  const response = await app.request(`${f.base}/activate-draft`, {
+  return app.request(`${f.base}/activate-draft`, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -263,9 +266,33 @@ test("a person without connector:promote cannot move the connector by activating
       execution_environment: "prod",
     }),
   });
+}
+
+test("a person who may not approve the workflow cannot move its connector", async () => {
+  const f = await fixture();
+  await draft(f);
+  const reader = await personHeaders("workflow-reader", ["workflow:read", "connector:read"]);
+  const response = await activateInProduction(f, reader.headers);
   expect(response.status).toBe(403);
-  expect(await response.json()).toMatchObject({ code: "authority_permission_denied" });
+  expect(await response.json()).toMatchObject({ details: { required: "workflow:write" } });
   expect((await connectorRow(f.connector.id))?.environment).toBe("dev");
+  expect(await promotionAudits(f.connector.id)).toHaveLength(0);
   const [workflow] = await ctx.db.select().from(workflows).where(eq(workflows.id, f.workflow.id));
   expect(workflow?.current_version_id).toBeNull();
+});
+
+test("a member who may approve the workflow moves its public connector with the approval", async () => {
+  const f = await fixture();
+  await draft(f);
+  const member = await personHeaders("member-approver", "member");
+  const response = await activateInProduction(f, member.headers);
+  expect(response.status).toBe(200);
+  expect((await connectorRow(f.connector.id))?.environment).toBe("prod");
+  const audits = await promotionAudits(f.connector.id);
+  expect(audits).toHaveLength(1);
+  expect(audits[0]).toMatchObject({
+    actor_type: "user",
+    actor_id: member.user_id,
+    metadata: { strategy: "move", request_source: "workflow_activation" },
+  });
 });

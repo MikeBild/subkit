@@ -4,12 +4,10 @@ import { createConnector } from "../../connectors/index.ts";
 import { upsertCredential } from "../../credentials/index.ts";
 import { apiKeys, users } from "../../db/schema/index.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
-import { emptyRoleId } from "../../test-helpers/roles.ts";
 import { createHttpTestServer, type HttpTestServer } from "./setup.ts";
 
 let ctx: HttpTestServer;
 const memberKey = "wf_live_member_connector_promotion_key";
-const noPromoteKey = "wf_live_nopromote_connector_promotion_key";
 
 beforeAll(async () => {
   ctx = await createHttpTestServer("connector-promotion");
@@ -27,22 +25,6 @@ beforeAll(async () => {
     user_id: member.id,
     prefix: memberKey.slice(0, 12),
     token_sha256: createHash("sha256").update(memberKey).digest("hex"),
-    scopes: ["*"],
-  });
-  const [noPromote] = await ctx.db
-    .insert(users)
-    .values({
-      tenant_id: ctx.tenantId,
-      email: "no-promote-connector-promotion@test.local",
-      role_id: await emptyRoleId(ctx.db, ctx.tenantId),
-    })
-    .returning({ id: users.id });
-  if (!noPromote) throw new Error("seed user without connector:promote failed");
-  await ctx.db.insert(apiKeys).values({
-    tenant_id: ctx.tenantId,
-    user_id: noPromote.id,
-    prefix: noPromoteKey.slice(0, 12),
-    token_sha256: createHash("sha256").update(noPromoteKey).digest("hex"),
     scopes: ["*"],
   });
 });
@@ -137,26 +119,11 @@ describe("POST /v1/connectors/:id/promote", () => {
     expect(wrongTarget.status).toBe(400);
   });
 
-  test("lets the built-in member role move a connector to PROD", async () => {
+  test("denies the built-in member role", async () => {
     const source = await seedSource("http-rbac");
     const response = await fetch(`${ctx.baseUrl}/v1/connectors/${source.id}/promote`, {
       method: "POST",
-      headers: headers(memberKey, "member-move-key"),
-      body: JSON.stringify({ target_environment: "prod", strategy: "move" }),
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      source_connector_id: source.id,
-      target_connector_id: source.id,
-      source_retained: false,
-    });
-  });
-
-  test("denies a role without connector:promote", async () => {
-    const source = await seedSource("http-rbac-denied");
-    const response = await fetch(`${ctx.baseUrl}/v1/connectors/${source.id}/promote`, {
-      method: "POST",
-      headers: headers(noPromoteKey, "no-promote-denied-key"),
+      headers: headers(memberKey, "member-denied-key"),
       body: JSON.stringify({ target_environment: "prod", strategy: "copy" }),
     });
     expect(response.status).toBe(403);
