@@ -2,6 +2,7 @@ import { Skeleton } from "@ui/atoms/skeleton";
 import { useState } from "react";
 import { Button, Loadable, SectionHeading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
+import { ruleCoverageLines } from "./external-approvals-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
 
 type Target = Omit<Rule, "mode">;
@@ -30,6 +31,42 @@ export function ExternalApprovalsSkeleton({ rows = 4 }: { rows?: number }) {
         </div>
       ))}
     </section>
+  );
+}
+
+export function RuleCoverage({
+  rules,
+  connectorName,
+  uses,
+}: {
+  rules: readonly Rule[];
+  connectorName: (id: string) => string | undefined;
+  uses: Readonly<Record<string, number>>;
+}) {
+  const { t, tn } = useI18n();
+  if (rules.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1" data-testid="external-approvals-coverage">
+      <h3 className="text-sm font-medium">{t("workspace.approvals.covers.title")}</h3>
+      <p className={HELP}>{t("workspace.approvals.covers.help")}</p>
+      <ul className="flex flex-col divide-y">
+        {ruleCoverageLines(rules, connectorName, uses, t).map((line) => (
+          <li
+            key={line.id}
+            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm"
+            data-testid="external-approvals-coverage-rule"
+            data-rule-mode={line.mode}
+          >
+            <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">{line.text}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {line.uses > 0
+                ? tn("workspace.approvals.covers.uses", line.uses)
+                : t("workspace.approvals.covers.unused")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -109,6 +146,11 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     <section className={PANEL}>
       <SectionHeading>{t("workspace.approvals.title")}</SectionHeading>
       <p className={HELP}>{t("workspace.approvals.help")}</p>
+      <RuleCoverage
+        rules={view.rules}
+        connectorName={(id) => view.catalog.find((c) => c.id === id)?.name}
+        uses={view.uses ?? {}}
+      />
       <input
         className={SEARCH}
         type="search"

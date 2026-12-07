@@ -3200,6 +3200,8 @@ As an administrator, open **Settings → Workspace → Request and device approv
 
 Save the change. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings. People who explicitly choose to be asked before writing still receive a prompt.
 
+When you run a saved workflow from chat, SubKit compares its declared requests with these rules. If an **Allow without asking** rule covers every write and no request falls under **Always ask**, the run starts without a question. The audit trail records `workspace.external_approval_used` with `approval_kind: rule`, the ids of the rules that applied, and the rule revision. Under **What your rules cover** the list says in plain words what each rule allows and how often it applied.
+
 These rules only cover requests to external systems (connector calls, external MCP tools, workflow and task steps) and desktop actions. Three things stay outside them:
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.

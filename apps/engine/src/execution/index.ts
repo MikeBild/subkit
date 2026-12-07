@@ -91,6 +91,7 @@ export {
   runWorkflow,
 } from "./use-cases/run-workflow.ts";
 export { findVisibleExecution } from "./visible-reads.ts";
+export { workflowApprovalDecision } from "./workflow-approval-decision.ts";
 export {
   captureWorkflowPermission,
   matchingWorkflowPermission,

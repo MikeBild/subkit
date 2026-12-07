@@ -43,6 +43,21 @@ export const shellEn = {
   "workspace.approvals.reload": "Reload",
   "workspace.approvals.computer": "Desktop · computer",
   "workspace.approvals.task": "Task",
+  "workspace.approvals.covers.title": "What your rules cover",
+  "workspace.approvals.covers.help":
+    "A write that a rule allows runs without a question, in chat, in workflow runs and when you run a workflow for the first time.",
+  "workspace.approvals.covers.unknownConnector": "(removed connector)",
+  "workspace.approvals.covers.allowWorkspace": "Every write in this workspace runs without asking.",
+  "workspace.approvals.covers.askWorkspace": "Every write in this workspace asks first.",
+  "workspace.approvals.covers.allowArea": "Writes through {area} run without asking.",
+  "workspace.approvals.covers.askArea": "Writes through {area} ask first.",
+  "workspace.approvals.covers.allowConnector": "Writes to {connector} run without asking.",
+  "workspace.approvals.covers.askConnector": "Writes to {connector} ask first.",
+  "workspace.approvals.covers.allowOperation": "{operation} on {connector} runs without asking.",
+  "workspace.approvals.covers.askOperation": "{operation} on {connector} asks first.",
+  "workspace.approvals.covers.uses.one": "Applied once",
+  "workspace.approvals.covers.uses.other": "Applied {count} times",
+  "workspace.approvals.covers.unused": "Not applied yet",
   "workspace.mcpChanges.label": "Allow changes to SubKit from AI clients without asking",
   "workspace.mcpChanges.covers":
     "Covers reversible changes an AI client such as Claude or ChatGPT makes directly, such as saving a task or changing a workflow. The audit records every skipped approval.",
@@ -245,6 +260,25 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "palette.agent": "Agent",
   "palette.conversation": "Unterhaltung",
   "workspace.approvals.loadFailed": "Freigaben konnten nicht geladen werden.",
+  "workspace.approvals.covers.title": "Was deine Regeln abdecken",
+  "workspace.approvals.covers.help":
+    "Ein Schreibzugriff, den eine Regel erlaubt, läuft ohne Rückfrage – im Chat, in Workflow-Läufen und beim ersten Lauf eines Workflows.",
+  "workspace.approvals.covers.unknownConnector": "(entfernter Konnektor)",
+  "workspace.approvals.covers.allowWorkspace":
+    "Jeder Schreibzugriff in diesem Arbeitsbereich läuft ohne Rückfrage.",
+  "workspace.approvals.covers.askWorkspace":
+    "Vor jedem Schreibzugriff in diesem Arbeitsbereich fragt SubKit nach.",
+  "workspace.approvals.covers.allowArea": "Schreibzugriffe über {area} laufen ohne Rückfrage.",
+  "workspace.approvals.covers.askArea": "Vor Schreibzugriffen über {area} fragt SubKit nach.",
+  "workspace.approvals.covers.allowConnector":
+    "Schreibzugriffe auf {connector} laufen ohne Rückfrage.",
+  "workspace.approvals.covers.askConnector":
+    "Vor Schreibzugriffen auf {connector} fragt SubKit nach.",
+  "workspace.approvals.covers.allowOperation": "{operation} auf {connector} läuft ohne Rückfrage.",
+  "workspace.approvals.covers.askOperation": "Vor {operation} auf {connector} fragt SubKit nach.",
+  "workspace.approvals.covers.uses.one": "Einmal angewendet",
+  "workspace.approvals.covers.uses.other": "{count}-mal angewendet",
+  "workspace.approvals.covers.unused": "Noch nicht angewendet",
   "workspace.approvals.inheritAllow": "Standard · ohne Rückfrage",
   "workspace.approvals.inheritAsk": "Standard · vor dem Schreiben fragen",
   "workspace.approvals.ask": "Jedes Mal fragen",

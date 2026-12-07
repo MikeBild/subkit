@@ -1,9 +1,12 @@
+import type { ResolvedPrincipal } from "../../../../auth/index.ts";
 import type { Executor } from "../../../../db/client.ts";
+import { workflowApprovalDecision } from "../../../../execution/index.ts";
 import { type RunCoverageSubject, readRunCoverage } from "../../../../execution/run-coverage.ts";
 import { logger } from "../../../../logging/index.ts";
 import type { ToolPolicies } from "../../../../tools/types.ts";
 import { workflowExecutionEnvironment } from "../../../../workflows/execution-environment.ts";
 import { resolveWorkflowByIdOrSlug } from "../../../../workflows/lookup.ts";
+import type { WorkspaceRuleCover } from "../../../confirmation.ts";
 import { WORKFLOW_TOOL_PREFIX } from "../../authoring-palette.ts";
 import type { ToolContext } from "../../index.ts";
 
@@ -103,4 +106,38 @@ export function runWorkflowToolCoverage(
       hold_writes: args.execute_writes !== undefined && args.execute_writes !== true,
     };
   });
+}
+
+export interface RuleCoverSubject {
+  readonly tenant_id: string;
+  readonly workflow_id: string;
+  readonly workflow_version_id?: string | undefined;
+  readonly execution_environment: "dev" | "prod";
+  readonly principal: ResolvedPrincipal | null;
+}
+
+export async function loadRuleCover(
+  db: Executor,
+  subject: () => RuleCoverSubject | null | Promise<RuleCoverSubject | null>,
+): Promise<WorkspaceRuleCover | null> {
+  try {
+    const resolved = await subject();
+    if (!resolved) return null;
+    const decision = await workflowApprovalDecision(db, resolved);
+    return decision.reason === "rule" && decision.rule_ids && decision.revision !== undefined
+      ? {
+          rule_ids: decision.rule_ids,
+          revision: decision.revision,
+          workflow_id: resolved.workflow_id,
+        }
+      : null;
+  } catch (error) {
+    logger.warn({
+      module: "conversation_tool",
+      action: "rule_cover.unresolved",
+      msg: "could not establish whether a workspace approval rule covers the run; the question stays",
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
 }
