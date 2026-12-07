@@ -1,0 +1,21 @@
+import { describe, expect, test } from "bun:test";
+import { asksToRun } from "./final-run-open.ts";
+
+describe("asking to run a declined creation again", () => {
+  test("plain run requests count", () => {
+    for (const text of [
+      "F\u00fchre ihn jetzt aus.",
+      "Starte ihn jetzt",
+      "Run it now",
+      "Mach ihn an",
+      "Schalte ihn ein",
+      "Frag mich erneut: \u201eSpeichern, im Echtbetrieb einschalten, einmal ausf\u00fchren?\u201c",
+    ])
+      expect(asksToRun(text)).toBe(true);
+  });
+
+  test("thanks, a bare yes and a refusal do not", () => {
+    for (const text of ["Danke, das war alles.", "ja", "", null, "Do not run it.", "Don't run it."])
+      expect(asksToRun(text)).toBe(false);
+  });
+});

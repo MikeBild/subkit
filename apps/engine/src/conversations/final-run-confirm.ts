@@ -13,6 +13,7 @@ import { logger } from "../logging/index.ts";
 import type { WorkflowReviewReceipt } from "../workflows/index.ts";
 import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
 import { connectorNames, insertFinalRunPick } from "./persistence/final-run-store.ts";
+import { appendMessage } from "./persistence/index.ts";
 import type { FinalizeFollowUp } from "./persistence/workflow-review-run.ts";
 import {
   type ApprovalRuleCover,
@@ -168,8 +169,25 @@ export async function answerTypedFinalRun(
   );
   const cards = open.filter(isFinalRunCard);
   if (cards.length === 0) return null;
+  let said = false;
+  const say = async () => {
+    if (said) return;
+    said = true;
+    await appendMessage(db, p.tenant_id, p.conversation_id, "user", { text: p.message });
+  };
   const [only] = open;
   if (open.length === 1 && only) {
+    const resume = after?.resume;
+    const ordered: FinalizeFollowUp | undefined =
+      after && resume
+        ? {
+            ...after,
+            resume: async (request) => {
+              await say();
+              return resume(request);
+            },
+          }
+        : after;
     const receipt = await confirmFinalRunCard(
       {
         tenant_id: p.tenant_id,
@@ -180,10 +198,13 @@ export async function answerTypedFinalRun(
         source: "typed",
       },
       db,
-      after,
+      ordered,
     );
-    return receipt ? { kind: "confirmed", receipt } : null;
+    if (!receipt) return null;
+    await say();
+    return { kind: "confirmed", receipt };
   }
+  await say();
   const asked = open.find(isFinalRunPick);
   if (asked) return { kind: "asked", elicitation_id: asked.id };
   const choices = open.filter((question) => !isFinalRunPick(question));

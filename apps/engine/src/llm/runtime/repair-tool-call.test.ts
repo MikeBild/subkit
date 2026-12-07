@@ -66,6 +66,65 @@ describe("repairToolCall — missing-tool draft-run rewrite", () => {
     expect(repairFired).toBe(true);
   });
 
+  test("run_workflow naming another saved workflow is never rewritten into a draft run", async () => {
+    const call = (input: Record<string, unknown>) => ({
+      type: "tool-call" as const,
+      toolCallId: "call_other",
+      toolName: "run_workflow",
+      input: JSON.stringify(input),
+    });
+    const asked: string[] = [];
+    const isOtherWorkflow = async (reference: string) => {
+      asked.push(reference);
+      return reference === "notiz-save";
+    };
+    const toFind = await repairToolCall({
+      toolCall: call({ workflow: "notiz-save", input: {} }),
+      tools: { dry_run_workflow: STUB_TOOL, find_workflow: STUB_TOOL } as never,
+      messages: [],
+      system: "",
+      isOtherWorkflow,
+      error: noSuchToolError("run_workflow"),
+      model: UNUSED_MODEL,
+    });
+    expect(toFind?.toolName).toBe("find_workflow");
+    expect(JSON.parse(toFind!.input as string).query).toBe("notiz save");
+
+    const refused = await repairToolCall({
+      toolCall: call({ workflow: "notiz-save" }),
+      tools: { dry_run_workflow: STUB_TOOL } as never,
+      messages: [],
+      system: "",
+      isOtherWorkflow,
+      error: noSuchToolError("run_workflow"),
+      model: UNUSED_MODEL,
+    });
+    expect(refused).toBeNull();
+
+    const ownDraft = await repairToolCall({
+      toolCall: call({ workflow: "Notiz zwei" }),
+      tools: { dry_run_workflow: STUB_TOOL } as never,
+      messages: [],
+      system: "",
+      isOtherWorkflow,
+      error: noSuchToolError("run_workflow"),
+      model: UNUSED_MODEL,
+    });
+    expect(ownDraft?.toolName).toBe("dry_run_workflow");
+
+    const unnamed = await repairToolCall({
+      toolCall: call({ input: {} }),
+      tools: { dry_run_workflow: STUB_TOOL } as never,
+      messages: [],
+      system: "",
+      isOtherWorkflow,
+      error: noSuchToolError("run_workflow"),
+      model: UNUSED_MODEL,
+    });
+    expect(unnamed?.toolName).toBe("dry_run_workflow");
+    expect(asked).toEqual(["notiz-save", "notiz-save", "Notiz zwei"]);
+  });
+
   test("wf_<slug> with run_workflow present → existing run_workflow rewrite (precedence)", async () => {
     let repairFired = false;
     const result = await repairToolCall({

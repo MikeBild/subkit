@@ -85,6 +85,7 @@ export {
   findCurrentVersionScopeIndex,
   findLiveWorkflowByRef,
   findWorkflowLabel,
+  resolveWorkflowByIdOrSlug,
 } from "./lookup.ts";
 export * from "./owned-resources.ts";
 export {

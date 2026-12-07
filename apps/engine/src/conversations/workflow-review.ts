@@ -938,6 +938,7 @@ export async function finalizeConfirmedReview(
             confirmed: true,
             receipt_id: receipt.id,
             workflow_id,
+            saved_only: input.save_only === true,
             approval_source,
             ...(approval_rule ? { approval_rule: { name: approval_rule.name } } : {}),
           },

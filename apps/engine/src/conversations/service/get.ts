@@ -1,3 +1,4 @@
+import { isFinalRunCard } from "@shared/typed-reply.ts";
 import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
@@ -253,6 +254,28 @@ export async function getConversation(
         expires_at: pendingElicitationRows[0].expires_at.toISOString(),
       }
     : null;
+  const [lastConfirm] = await exec
+    .select({
+      tool_name: conversationElicitations.tool_name,
+      input: conversationElicitations.input,
+      status: conversationElicitations.status,
+      output: conversationElicitations.output,
+    })
+    .from(conversationElicitations)
+    .where(
+      and(
+        eq(conversationElicitations.tenant_id, tenant_id),
+        eq(conversationElicitations.conversation_id, id),
+        eq(conversationElicitations.tool_name, "ask_user_confirm"),
+      ),
+    )
+    .orderBy(desc(conversationElicitations.created_at))
+    .limit(1);
+  const finalRunUnconfirmed =
+    lastConfirm !== undefined &&
+    isFinalRunCard(lastConfirm) &&
+    lastConfirm.status !== "pending" &&
+    (lastConfirm.output as { confirmed?: unknown } | null)?.confirmed !== true;
   const liveTest = draft?.session?.live_test;
   const [liveTestExecution] = liveTest
     ? await exec
@@ -275,6 +298,7 @@ export async function getConversation(
         conversation: conversationRecord,
         draft,
         pendingElicitation,
+        finalRunUnconfirmed,
         liveTestExecution: liveTestExecution
           ? {
               execution_id: liveTestExecution.execution_id,

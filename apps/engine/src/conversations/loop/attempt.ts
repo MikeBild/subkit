@@ -45,6 +45,7 @@ import {
   toolSpanAttributes,
 } from "../../observability/tracing.ts";
 import { now } from "../../utils/clock.ts";
+import { resolveWorkflowByIdOrSlug } from "../../workflows/index.ts";
 import { abortTimeout, isLateStage, repairAttribution, turnBudgetMs } from "../core/loop.ts";
 import { turnToolChoice } from "../intent-detector.ts";
 import { withNamedConnectionTrust } from "../model-trust.ts";
@@ -414,6 +415,11 @@ async function streamAttempt(
         system,
         error,
         model: resolvedModel,
+        isOtherWorkflow: async (reference) => {
+          const named = await resolveWorkflowByIdOrSlug(p.db, p.tenant_id, reference);
+          const own = env.ctx.getDraft().workflow?.slug ?? null;
+          return named !== null && named.id !== env.workflowIdForTurn && named.slug !== own;
+        },
         accounting: {
           tenant_id: p.tenant_id,
           conversation_id: p.conversation_id,
