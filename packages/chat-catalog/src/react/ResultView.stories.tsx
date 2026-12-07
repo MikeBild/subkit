@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { de } from "@ui/i18n/de";
 import { en } from "@ui/i18n/en";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { RESULT_SAMPLES } from "../cards/result-samples.ts";
+import { RECORD_OUTPUT_SCHEMA, RESULT_SAMPLES } from "../cards/result-samples.ts";
 import { cardToSurface } from "../cards/to-surface.ts";
+import { schemaFieldTitles } from "../catalog/record.ts";
 import { ResultViewer } from "./ResultView.tsx";
 import { SurfacePlayer } from "./SurfacePlayer.tsx";
 
@@ -29,6 +30,35 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const view = (canvasElement: HTMLElement) => within(canvasElement);
+
+export const RecordWithDeclaredTitles: Story = {
+  args: {
+    payload: RESULT_SAMPLES.record,
+    label: r.heading,
+    fieldTitles: schemaFieldTitles(RECORD_OUTPUT_SCHEMA, "de"),
+  },
+  play: async ({ canvasElement }) => {
+    const stats = view(canvasElement).getByRole("list", { name: r.stats });
+    await expect(within(stats).getByText("H\u00f6chsttemperatur")).toBeVisible();
+    await expect(within(stats).getByText("Regenrisiko")).toBeVisible();
+    await expect(within(stats).getByText(/^6,1\s\u00b0C$/)).toBeVisible();
+    await expect(within(stats).queryByText("Hoechsttemperatur")).toBeNull();
+  },
+};
+
+export const RecordWithDeclaredTitlesEnglish: Story = {
+  globals: { locale: "en" },
+  args: {
+    payload: RESULT_SAMPLES.record,
+    label: en.catalog.result.heading,
+    fieldTitles: schemaFieldTitles(RECORD_OUTPUT_SCHEMA, "en"),
+  },
+  play: async ({ canvasElement }) => {
+    const stats = view(canvasElement).getByRole("list", { name: en.catalog.result.stats });
+    await expect(within(stats).getByText("High")).toBeVisible();
+    await expect(within(stats).getByText("Chance of rain")).toBeVisible();
+  },
+};
 
 export const Record: Story = {
   args: { payload: RESULT_SAMPLES.record, label: r.heading },

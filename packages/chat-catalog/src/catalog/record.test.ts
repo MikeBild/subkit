@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { fieldLabel, fieldMeaning, isRecordLike, keyWords, recordView } from "./record.ts";
+import {
+  fieldLabel,
+  fieldMeaning,
+  isRecordLike,
+  keyWords,
+  recordView,
+  schemaFieldTitles,
+} from "./record.ts";
 import { detectResult } from "./result-detect.ts";
 
 const weather = {
@@ -103,5 +110,53 @@ describe("record detection", () => {
     expect(detectResult({ data: weather }).format).toBe("record");
     expect(detectResult({ data: JSON.stringify(weather) }).format).toBe("record");
     expect(detectResult({ data: { id: 1, nested: { a: [1, 2] } } }).format).toBe("json");
+  });
+});
+
+describe("field titles from the output schema", () => {
+  const HIGH_DE = "H\u00f6chsttemperatur";
+  const schema = {
+    type: "object",
+    properties: {
+      hoechsttemperatur_c: { type: "number", title: "Max temperature", "x-title": { de: HIGH_DE } },
+      tiefsttemperatur_c: { type: "number", title: "Tiefsttemperatur" },
+      wetterlage: { type: "string", description: "Wetterlage" },
+      notiz: {
+        type: "string",
+        description: "A long explanation of what this field holds in detail.",
+      },
+      datum: { type: "string" },
+    },
+  };
+
+  test("the title in the person's language wins, then the title, then a short description", () => {
+    expect(schemaFieldTitles(schema, "de")).toEqual({
+      hoechsttemperatur_c: HIGH_DE,
+      tiefsttemperatur_c: "Tiefsttemperatur",
+      wetterlage: "Wetterlage",
+    });
+    expect(schemaFieldTitles(schema, "en").hoechsttemperatur_c).toBe("Max temperature");
+  });
+
+  test("a list schema reads the titles of its items", () => {
+    expect(schemaFieldTitles({ type: "array", items: schema }, "de").tiefsttemperatur_c).toBe(
+      "Tiefsttemperatur",
+    );
+  });
+
+  test("no schema or a schema without titles gives no titles", () => {
+    expect(schemaFieldTitles(null, "de")).toEqual({});
+    expect(schemaFieldTitles({ type: "string" }, "en")).toEqual({});
+  });
+
+  test("a record uses the declared title and keeps the unit inferred from the key", () => {
+    const view = recordView(weather, schemaFieldTitles(schema, "de"));
+    const high = view.stats.find((stat) => stat.key === "hoechsttemperatur_c");
+    expect(high?.label).toBe(HIGH_DE);
+    expect(high?.format.unit).toBe("\u00b0C");
+    expect(
+      view.stats.find((stat) => stat.key === "maximale_niederschlagswahrscheinlichkeit_prozent")
+        ?.label,
+    ).toBe("Maximale Niederschlagswahrscheinlichkeit");
   });
 });

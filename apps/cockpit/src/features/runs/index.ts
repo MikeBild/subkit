@@ -1,3 +1,4 @@
+export { useOutputTitles } from "./hooks/use-output-titles";
 export { runRecordLinks, runStepTally } from "./model/record-links";
 export {
   payloadEvidence,

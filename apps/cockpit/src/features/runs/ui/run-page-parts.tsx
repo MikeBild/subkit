@@ -1,3 +1,4 @@
+import type { FieldTitles } from "@catalog/catalog/record.ts";
 import type { components } from "@cli-core/engine-api/openapi";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@ui/atoms/collapsible";
 import { IconTile } from "@ui/atoms/icon-tile";
@@ -24,12 +25,14 @@ export function RunResultSection({
   outputLabel,
   contract,
   empty,
+  fieldTitles,
 }: {
   report: { text: string; truncated: boolean } | null;
   output: string | null;
   outputLabel: string;
   contract: ReactNode;
   empty: string;
+  fieldTitles?: FieldTitles | undefined;
 }) {
   const { t } = useI18n();
   const heading = useId();
@@ -58,6 +61,7 @@ export function RunResultSection({
           value={output}
           label={report ? t("runs.result.data") : outputLabel}
           heading="h2"
+          fieldTitles={fieldTitles}
           testId="run-detail-output-view"
         />
       ) : null}

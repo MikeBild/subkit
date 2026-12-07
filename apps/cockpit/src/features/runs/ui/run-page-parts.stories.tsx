@@ -1,4 +1,5 @@
-import { RESULT_SAMPLES } from "@catalog/cards/result-samples.ts";
+import { RECORD_OUTPUT_SCHEMA, RESULT_SAMPLES } from "@catalog/cards/result-samples.ts";
+import { schemaFieldTitles } from "@catalog/catalog/record.ts";
 import type { components } from "@cli-core/engine-api/openapi";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@ui/atoms/button";
@@ -60,10 +61,20 @@ interface RunPageProps {
   output: unknown;
   steps: ExecutionStep[];
   failure?: { title: string; body: string } | undefined;
+  outputSchema?: unknown;
 }
 
-function RunPageView({ workflow, state, duration, trigger, output, steps, failure }: RunPageProps) {
-  const { t } = useI18n();
+function RunPageView({
+  workflow,
+  state,
+  duration,
+  trigger,
+  output,
+  steps,
+  failure,
+  outputSchema,
+}: RunPageProps) {
+  const { t, locale } = useI18n();
   const summary = stepsSummary(steps);
   return (
     <div className="flex flex-col gap-6">
@@ -74,12 +85,19 @@ function RunPageView({ workflow, state, duration, trigger, output, steps, failur
             state={state}
             startedAt="2026-12-07T10:36:02Z"
             parts={[duration, t("authority.production"), trigger]}
+            timeZone="Europe/Berlin"
             testId="story-meta"
           />
         </div>
         <div className="flex gap-2">
-          <Button variant="outline">{t("runs.rerun.open")}</Button>
-          <ActionMenu alwaysMenu items={[{ label: t("runs.menu.openWorkflow"), href: "#" }]} />
+          <Button variant="outline" data-testid="story-rerun">
+            {t("runs.rerun.open")}
+          </Button>
+          <ActionMenu
+            alwaysMenu
+            testId="story-menu"
+            items={[{ label: t("runs.menu.openWorkflow"), href: "#" }]}
+          />
         </div>
       </header>
       {failure ? (
@@ -97,6 +115,7 @@ function RunPageView({ workflow, state, duration, trigger, output, steps, failur
         outputLabel={t("runs.result.heading")}
         contract={null}
         empty={t("ops.run.resultNone")}
+        fieldTitles={schemaFieldTitles(outputSchema, locale)}
       />
       <RunStepsDisclosure
         summary={summary ? t(summary.key, summary.values) : t("runs.detail.noSteps")}
@@ -164,6 +183,16 @@ export const SuccessRecord: Story = {
     await userEvent.click(canvas.getByTestId("run-detail-steps-toggle"));
     await expect(canvas.getByTestId("run-detail-step-1")).toHaveTextContent("Liest nur");
     await expect(canvas.queryByText(/step_1/)).toBeNull();
+  },
+};
+
+export const SuccessRecordWithTitles: Story = {
+  args: { outputSchema: RECORD_OUTPUT_SCHEMA },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("H\u00f6chsttemperatur")).toBeVisible();
+    await expect(canvas.getByText("Regenrisiko")).toBeVisible();
+    await expect(canvas.getByTestId("story-meta")).toHaveTextContent("07.12.2026, 11:36");
   },
 };
 

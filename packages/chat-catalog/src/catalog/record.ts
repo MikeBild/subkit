@@ -149,24 +149,63 @@ function headlineKey(value: JsonObject): string | null {
   );
 }
 
-export function recordView(value: JsonObject): RecordView {
+export type FieldTitles = Readonly<Record<string, string>>;
+
+const MAX_TITLE = 40;
+
+const asObject = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+const shortText = (value: unknown, max: number): string | null => {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text && text.length <= max && !text.includes("\n") ? text : null;
+};
+
+function propertyTitle(property: Record<string, unknown>, lang: string): string | null {
+  const localized = asObject(property["x-title"]);
+  return (
+    shortText(localized?.[lang], MAX_TITLE * 2) ??
+    shortText(property.title, MAX_TITLE * 2) ??
+    shortText(property.description, MAX_TITLE)
+  );
+}
+
+export function schemaFieldTitles(schema: unknown, lang: string): FieldTitles {
+  const root = asObject(schema);
+  const object = root?.type === "array" ? asObject(root.items) : root;
+  const properties = asObject(object?.properties);
+  if (!properties) return {};
+  const titles: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(properties)) {
+    const property = asObject(raw);
+    const title = property ? propertyTitle(property, lang) : null;
+    if (title) titles[key] = title;
+  }
+  return titles;
+}
+
+export function recordView(value: JsonObject, titles: FieldTitles = {}): RecordView {
   const headKey = headlineKey(value);
   const stats: RecordStat[] = [];
   const fields: RecordField[] = [];
   for (const [key, entry] of Object.entries(value)) {
     if (key === headKey) continue;
     const meaning = fieldMeaning(key);
+    const label = titles[key] ?? meaning.label;
     if (isNumber(entry) && stats.length < MAX_STATS) {
-      stats.push({ key, label: meaning.label, value: entry, format: meaning.format });
+      stats.push({ key, label, value: entry, format: meaning.format });
       continue;
     }
-    fields.push({ key, label: meaning.label, value: entry, format: meaning.format });
+    fields.push({ key, label, value: entry, format: meaning.format });
   }
   const headText = headKey ? value[headKey] : null;
   return {
     headline:
       headKey && typeof headText === "string"
-        ? { key: headKey, label: fieldLabel(headKey), text: headText.trim() }
+        ? { key: headKey, label: titles[headKey] ?? fieldLabel(headKey), text: headText.trim() }
         : null,
     stats,
     fields,

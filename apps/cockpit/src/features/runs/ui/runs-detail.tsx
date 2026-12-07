@@ -11,6 +11,7 @@ import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 import { useActorDirectory } from "@/app/actor-directory";
 import { actorDirectoryName } from "@/app/actor-directory-model";
+import { useDisplayTimeZone } from "@/app/display-time-zone";
 import { absolute, runHref, workflowHref } from "@/app/links";
 import { useSession } from "@/app/session";
 import { useNameIndex } from "@/app/use-decisions";
@@ -50,6 +51,7 @@ import { LabelText } from "@/lib/machine-label";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { remedyFor } from "@/lib/remedy";
 import { statusLabel } from "@/lib/status-label";
+import { useOutputTitles } from "../hooks/use-output-titles";
 import {
   payloadEvidence,
   runDurationMs,
@@ -258,6 +260,7 @@ export function RunDetailSkeleton() {
 
 export function RunHeaderMeta({ run }: { run: Execution }) {
   const { t, locale } = useI18n();
+  const timeZone = useDisplayTimeZone();
   const directory = useActorDirectory(true);
   const caller = runCaller(run, directory, t);
   const ms = runDurationMs(run);
@@ -273,6 +276,7 @@ export function RunHeaderMeta({ run }: { run: Execution }) {
         environment ? t(environment) : null,
         caller.who,
       ]}
+      timeZone={timeZone}
       testId="run-detail-meta"
     />
   );
@@ -359,6 +363,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     : outcome?.cause_class === "connector_unavailable"
       ? refusedSignIn(outcome.connector)
       : null;
+  const fieldTitles = useOutputTitles(current.workflow_id);
   const rerun = useRerun(current, (next) => router.history.push(absolute(runHref(next))));
   const rerunnable =
     current.source_kind === "saved" &&
@@ -601,6 +606,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
                 ) : null
               }
               empty={t(isLive(current.status) ? "ops.run.resultPending" : "ops.run.resultNone")}
+              fieldTitles={fieldTitles}
             />
             <RunRecordsCard
               detail={detail.data}

@@ -15,7 +15,12 @@ import { Check, Copy, FileImage, FileSpreadsheet, FileText, Film, Music } from "
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { assertNever } from "../cards/kinds.ts";
 import type { CardLabels } from "../cards/labels.ts";
-import { fieldLabel, type RecordField, type RecordView } from "../catalog/record.ts";
+import {
+  type FieldTitles,
+  fieldLabel,
+  type RecordField,
+  type RecordView,
+} from "../catalog/record.ts";
 import { type ResultFile, type ResultPayload, ResultPayloadSchema } from "../catalog/result.ts";
 import {
   detectResult,
@@ -40,6 +45,7 @@ type Labels = CardLabels;
 
 interface Formatter {
   readonly labels: Labels;
+  readonly titles: FieldTitles;
   readonly lang: VizLang;
   readonly locale: string;
   readonly currency?: string | undefined;
@@ -169,7 +175,9 @@ function Grid({ table, label, f }: { table: ResultTable; label: string; f: Forma
       columns={table.columns.map((key) => ({
         key,
         label:
-          key === "value" && table.columns.length === 1 ? f.labels.result.value : fieldLabel(key),
+          key === "value" && table.columns.length === 1
+            ? f.labels.result.value
+            : (f.titles[key] ?? fieldLabel(key)),
         align: numeric(key) ? "right" : "left",
       }))}
       rows={table.rows}
@@ -310,7 +318,7 @@ function RecordBody({ view, f }: { view: RecordView; f: Formatter }) {
         <StatRow
           label={f.labels.result.stats}
           stats={view.stats.map((stat) => ({
-            label: stat.label,
+            label: f.titles[stat.key] ?? stat.label,
             value: stat.value,
             unit: stat.format.unit,
             format: stat.format.format,
@@ -324,7 +332,9 @@ function RecordBody({ view, f }: { view: RecordView; f: Formatter }) {
         >
           {view.fields.map((field) => (
             <div key={field.key} className="contents">
-              <dt className="min-w-0 break-words text-muted-foreground">{field.label}</dt>
+              <dt className="min-w-0 break-words text-muted-foreground">
+                {f.titles[field.key] ?? field.label}
+              </dt>
               <dd className="mb-2 min-w-0 break-words sm:mb-0">
                 <FieldValue field={field} f={f} />
               </dd>
@@ -338,12 +348,13 @@ function RecordBody({ view, f }: { view: RecordView; f: Formatter }) {
 
 type SeriesChart = Extract<ResultShape, { format: "series" }>["chart"];
 
-function labelledChart(chart: SeriesChart): SeriesChart {
+function labelledChart(chart: SeriesChart, titles: FieldTitles): SeriesChart {
   if (chart.type !== "bar" && chart.type !== "line" && chart.type !== "area") return chart;
+  const label = (key: string) => titles[key] ?? fieldLabel(key);
   return {
     ...chart,
-    ...(chart.xLabel ? { xLabel: fieldLabel(chart.xLabel) } : {}),
-    series: chart.series.map((series) => ({ ...series, name: fieldLabel(series.name) })),
+    ...(chart.xLabel ? { xLabel: label(chart.xLabel) } : {}),
+    series: chart.series.map((series) => ({ ...series, name: label(series.name) })),
   };
 }
 
@@ -401,6 +412,7 @@ function Body({ shape, payload, f }: { shape: ResultShape; payload: ResultPayloa
             <ChartFigure
               chart={labelledChart(
                 shape.chart.title ? shape.chart : { ...shape.chart, title: name },
+                f.titles,
               )}
             />
           </TabsContent>
@@ -524,12 +536,14 @@ export function ResultViewer({
   label,
   heading,
   compact = false,
+  fieldTitles,
   className,
 }: {
   payload: ResultPayload;
   label?: string | undefined;
   heading?: "h2" | "h3" | undefined;
   compact?: boolean | undefined;
+  fieldTitles?: FieldTitles | undefined;
   className?: string | undefined;
 }): ReactNode {
   const { t, lang } = useI18n();
@@ -539,6 +553,7 @@ export function ResultViewer({
   const raw = useMemo(() => rawText(payload), [payload]);
   const f: Formatter = {
     labels,
+    titles: fieldTitles ?? {},
     lang,
     locale: lang === "de" ? "de-DE" : "en-US",
     currency: payload.currency,

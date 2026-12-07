@@ -3,6 +3,7 @@ import { translate } from "@/lib/i18n";
 import {
   environmentLabelKey,
   fullTimestamp,
+  runStartedText,
   runStepRole,
   stepEnd,
   stepsOpenByDefault,
@@ -55,11 +56,22 @@ test("the step role prefers what the run recorded over the definition", () => {
   expect(runStepRole("compute", null, true)).toBe("agent");
 });
 
-test("the full timestamp names the weekday and the time zone", () => {
-  const text = fullTimestamp("de", "2026-12-07T10:36:02Z");
+test("the full timestamp names the weekday and the time zone of the display zone", () => {
+  const text = fullTimestamp("de", "2026-12-07T10:36:02Z", "Europe/Berlin");
   expect(text).toContain("Montag");
-  expect(text).toContain("2026");
-  expect(fullTimestamp("en", "not a date")).toBe("not a date");
+  expect(text).toContain("11:36:02");
+  expect(text).toContain("Mitteleurop\u00e4ische");
+  expect(fullTimestamp("en", "not a date", "UTC")).toBe("not a date");
+});
+
+test("the start time reads as date and minute in the display zone", () => {
+  expect(runStartedText("de", "2026-12-07T10:36:02.000Z", "Europe/Berlin")).toBe(
+    "07.12.2026, 11:36",
+  );
+  expect(runStartedText("en", "2026-12-07T10:36:02.000Z", "America/New_York")).toMatch(
+    /^Dec 7, 2026(,| at) 5:36\sAM$/,
+  );
+  expect(runStartedText("de", "kaputt", "UTC")).toBe("kaputt");
 });
 
 test("the environment of a run maps to its label", () => {

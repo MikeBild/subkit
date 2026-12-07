@@ -1,4 +1,6 @@
+import type { FieldTitles } from "@catalog/catalog/record.ts";
 import { fromExecution } from "@ui/lib/status-vocabulary";
+import { useDisplayTimeZone } from "@/app/display-time-zone";
 import { Button } from "@/components/cockpit/patterns";
 import { runResultMarkdown } from "@/features/operations";
 import {
@@ -10,9 +12,16 @@ import {
   RunRecordButtons,
   RunResultPanel,
   runDurationMs,
+  useOutputTitles,
 } from "@/features/runs";
 import { useI18n } from "@/lib/i18n-context";
 import { useChatRunResult } from "../hooks/run-result";
+
+function workflowIdOf(detail: unknown): string | null {
+  if (!detail || typeof detail !== "object") return null;
+  const id = (detail as { workflow_id?: unknown }).workflow_id;
+  return typeof id === "string" && id ? id : null;
+}
 
 interface RunDetailLike {
   status?: unknown;
@@ -27,12 +36,16 @@ export function ChatRunResultView({
   detail,
   output = null,
   testId,
+  timeZone,
+  fieldTitles,
   onFix,
 }: {
   executionId: string;
   detail: unknown;
   output?: string | null;
   testId: string;
+  timeZone: string;
+  fieldTitles?: FieldTitles | undefined;
   onFix?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
@@ -65,11 +78,14 @@ export function ChatRunResultView({
             ms === null ? null : formatRunDuration(locale, ms),
             environment ? t(environment) : null,
           ]}
+          timeZone={timeZone}
           testId={`${testId}-meta`}
         />
       }
     >
-      {value ? <CompactResult value={value} testId={`${testId}-output`} /> : null}
+      {value ? (
+        <CompactResult value={value} fieldTitles={fieldTitles} testId={`${testId}-output`} />
+      ) : null}
       <RunRecordButtons detail={detail} testId={testId} />
       <div className="flex flex-wrap items-center gap-3">
         {state === "failed" && onFix ? (
@@ -93,6 +109,8 @@ export function ChatRunResultCard({
   onFix?: (() => void) | undefined;
 }) {
   const result = useChatRunResult(executionId);
+  const timeZone = useDisplayTimeZone();
+  const fieldTitles = useOutputTitles(workflowIdOf(result?.detail));
   if (!result) return null;
   return (
     <ChatRunResultView
@@ -100,6 +118,8 @@ export function ChatRunResultCard({
       detail={result.detail}
       output={result.output}
       testId={testId}
+      timeZone={timeZone}
+      fieldTitles={fieldTitles}
       onFix={onFix}
     />
   );

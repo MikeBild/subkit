@@ -67,13 +67,27 @@ export const ROLE_KEYS: Readonly<Record<StepRole, TranslationKey>> = {
   agent: "runs.role.agent",
 };
 
-export function fullTimestamp(locale: Locale, iso: string): string {
+function formatIn(
+  locale: Locale,
+  iso: string,
+  timeZone: string,
+  style: Pick<Intl.DateTimeFormatOptions, "dateStyle" | "timeStyle">,
+): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return iso;
-  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
-    dateStyle: "full",
-    timeStyle: "long",
-  }).format(at);
+  try {
+    return new Intl.DateTimeFormat(LOCALE_TAGS[locale], { ...style, timeZone }).format(at);
+  } catch {
+    return new Intl.DateTimeFormat(LOCALE_TAGS[locale], style).format(at);
+  }
+}
+
+export function fullTimestamp(locale: Locale, iso: string, timeZone: string): string {
+  return formatIn(locale, iso, timeZone, { dateStyle: "full", timeStyle: "full" });
+}
+
+export function runStartedText(locale: Locale, iso: string, timeZone: string): string {
+  return formatIn(locale, iso, timeZone, { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function environmentLabelKey(environment: unknown): TranslationKey | null {

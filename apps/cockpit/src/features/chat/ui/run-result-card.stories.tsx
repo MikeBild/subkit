@@ -1,4 +1,5 @@
-import { RESULT_SAMPLES } from "@catalog/cards/result-samples.ts";
+import { RECORD_OUTPUT_SCHEMA, RESULT_SAMPLES } from "@catalog/cards/result-samples.ts";
+import { schemaFieldTitles } from "@catalog/catalog/record.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { withI18n } from "@/lib/story-i18n";
@@ -29,6 +30,7 @@ const meta = {
   args: {
     executionId: RUN_ID,
     detail,
+    timeZone: "Europe/Berlin",
     output: JSON.stringify(RESULT_SAMPLES.record.data),
     testId: "card",
   },
@@ -50,6 +52,19 @@ export const RecordEnglish: Story = {
   globals: { locale: "en" },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/^6\.1\s°C$/)).toBeVisible();
+  },
+};
+
+export const RecordWithTitles: Story = {
+  args: {
+    detail: { ...detail, execution_environment: "prod" },
+    fieldTitles: schemaFieldTitles(RECORD_OUTPUT_SCHEMA, "de"),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("H\u00f6chsttemperatur")).toBeVisible();
+    await expect(canvas.getByTestId("card-meta")).toHaveTextContent("07.12.2026, 11:36");
+    await expect(canvas.getByTestId("card-meta")).toHaveTextContent("Echtbetrieb");
   },
 };
 

@@ -25,7 +25,13 @@ function wrap(locale: Locale, node: React.ReactNode): string {
 function render(locale: Locale, detail: unknown, output: string | null = null): string {
   return wrap(
     locale,
-    <ChatRunResultView executionId="run-7" detail={detail} output={output} testId="t" />,
+    <ChatRunResultView
+      executionId="run-7"
+      detail={detail}
+      output={output}
+      testId="t"
+      timeZone="Europe/Berlin"
+    />,
   );
 }
 
@@ -112,14 +118,50 @@ test("a failed chat run offers to fix it in the chat; a successful one does not"
   const failed = { ...detail, status: "failed", record_links: [] };
   const withFix = wrap(
     "de",
-    <ChatRunResultView executionId="run-7" detail={failed} testId="t" onFix={() => undefined} />,
+    <ChatRunResultView
+      executionId="run-7"
+      detail={failed}
+      testId="t"
+      timeZone="UTC"
+      onFix={() => undefined}
+    />,
   );
   expect(withFix).toContain('data-testid="t-fix"');
   expect(withFix).toContain(translate("de", "remedy.chat"));
   const succeeded = wrap(
     "de",
-    <ChatRunResultView executionId="run-7" detail={detail} testId="t" onFix={() => undefined} />,
+    <ChatRunResultView
+      executionId="run-7"
+      detail={detail}
+      testId="t"
+      timeZone="UTC"
+      onFix={() => undefined}
+    />,
   );
   expect(succeeded).not.toContain('data-testid="t-fix"');
   expect(render("de", failed)).not.toContain('data-testid="t-fix"');
+});
+
+test("the chat run start reads as date and minute in the display zone with the full time as title", () => {
+  const de = render("de", { ...detail, started_at: "2026-12-07T10:36:02.000Z" });
+  expect(de).toContain(">07.12.2026, 11:36</time>");
+  expect(de).not.toContain(">2026-12-07T10:36:02.000Z<");
+  expect(de).toMatch(/title="Montag, 7\. Dezember 2026 um 11:36:02 [^"]+"/);
+});
+
+test("a chat run labels its fields with the titles its output schema declares", () => {
+  const high = `H${String.fromCodePoint(0xf6)}chsttemperatur`;
+  const html = wrap(
+    "de",
+    <ChatRunResultView
+      executionId="run-7"
+      detail={{ ...detail, record_links: [] }}
+      output={weather}
+      testId="t"
+      timeZone="UTC"
+      fieldTitles={{ hoechsttemperatur_c: high }}
+    />,
+  );
+  expect(html).toContain(high);
+  expect(html).not.toContain(">Hoechsttemperatur<");
 });

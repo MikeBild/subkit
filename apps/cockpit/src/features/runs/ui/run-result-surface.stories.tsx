@@ -19,6 +19,7 @@ const meta = {
         state="done"
         startedAt="2026-12-07T10:36:02Z"
         parts={["156 ms", "Echtbetrieb"]}
+        timeZone="Europe/Berlin"
         testId="surface-meta"
       />
     ),
@@ -45,7 +46,15 @@ export const Done: Story = {
 
 export const Failed: Story = {
   args: {
-    line: <RunMetaLine state="failed" startedAt={null} parts={["0,4 s"]} testId="surface-meta" />,
+    line: (
+      <RunMetaLine
+        state="failed"
+        startedAt={null}
+        parts={["0,4 s"]}
+        timeZone="Europe/Berlin"
+        testId="surface-meta"
+      />
+    ),
     children: <RunLink executionId={RUN} testId="surface-run" />,
   },
   play: async ({ canvasElement }) => {

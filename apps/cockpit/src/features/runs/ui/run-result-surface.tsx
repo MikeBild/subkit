@@ -1,3 +1,4 @@
+import type { FieldTitles } from "@catalog/catalog/record.ts";
 import { StatusBadge } from "@ui/atoms/status-badge";
 import type { StatusState } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
@@ -5,21 +6,23 @@ import { Fragment, type ReactNode, useId } from "react";
 import { contextualHref } from "@/app/installation-context";
 import { absolute, runHref } from "@/app/links";
 import { useI18n } from "@/lib/i18n-context";
-import { fullTimestamp } from "../model/run-result-view";
+import { fullTimestamp, runStartedText } from "../model/run-result-view";
 import { RunOutputView } from "./run-output-view";
 
 export function RunMetaLine({
   state,
   startedAt,
   parts,
+  timeZone,
   testId,
 }: {
   state: StatusState;
   startedAt: string | null | undefined;
   parts: readonly (string | null | undefined)[];
+  timeZone: string;
   testId?: string;
 }) {
-  const { dateTime, locale } = useI18n();
+  const { locale } = useI18n();
   const rest = parts.filter((part): part is string => Boolean(part));
   return (
     <span
@@ -28,8 +31,8 @@ export function RunMetaLine({
     >
       <StatusBadge state={state} />
       {startedAt ? (
-        <time dateTime={startedAt} title={fullTimestamp(locale, startedAt)}>
-          {dateTime(startedAt)}
+        <time dateTime={startedAt} title={fullTimestamp(locale, startedAt, timeZone)}>
+          {runStartedText(locale, startedAt, timeZone)}
         </time>
       ) : null}
       {rest.map((part, index) => (
@@ -86,7 +89,23 @@ export function RunLink({ executionId, testId }: { executionId: string; testId: 
   );
 }
 
-export function CompactResult({ value, testId }: { value: unknown; testId: string }) {
+export function CompactResult({
+  value,
+  fieldTitles,
+  testId,
+}: {
+  value: unknown;
+  fieldTitles?: FieldTitles | undefined;
+  testId: string;
+}) {
   const { t } = useI18n();
-  return <RunOutputView value={value} label={t("runs.result.heading")} compact testId={testId} />;
+  return (
+    <RunOutputView
+      value={value}
+      label={t("runs.result.heading")}
+      compact
+      fieldTitles={fieldTitles}
+      testId={testId}
+    />
+  );
 }
