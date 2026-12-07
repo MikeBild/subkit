@@ -22,9 +22,16 @@ export const TableOutput: Story = {
 };
 
 export const JsonTextOutput: Story = {
-  args: { value: JSON.stringify(RESULT_SAMPLES.object.data) },
+  args: { value: JSON.stringify(RESULT_SAMPLES.nested.data) },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("button", { name: "address" })).toBeVisible();
+    await expect(within(canvasElement).getByRole("button", { name: "customer" })).toBeVisible();
+  },
+};
+
+export const RecordTextOutput: Story = {
+  args: { value: JSON.stringify(RESULT_SAMPLES.record.data), label: de.catalog.result.heading },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText("Leichter Regen")).toBeVisible();
   },
 };
 

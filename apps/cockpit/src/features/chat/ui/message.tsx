@@ -57,6 +57,7 @@ import {
   type ChatInstruction,
   type ChatWorkflowRef,
   chatJudgeFindings,
+  chatPreviewOutput,
   chatSensitivePreview,
 } from "../model/preview-cards";
 import { type ChatReauth, chatReauth } from "../model/reauth";
@@ -84,7 +85,7 @@ import { ToolPolicyNote } from "./policy";
 import { ChatReauthCard } from "./reauth-card";
 import { CHAT_INDENT, CHAT_INNER_GAP } from "./rhythm";
 import { RunApprovalCard } from "./run-approval-card";
-import { ChatRunResultCard } from "./run-result-card";
+import { ChatPreviewResultView, ChatRunResultCard } from "./run-result-card";
 import { ChatSensitivePreviewCard } from "./sensitive-preview-card";
 import { SourcesLine } from "./sources-line";
 import { Receipt, StepGroup, type StepLine } from "./step-group";
@@ -634,7 +635,8 @@ export function ChatMessage({
         : null;
     const liveRunId = meta.runKind === "live" ? liveRunExecutionId(tool.output) : null;
     const runApproval = runApprovalFor(tool.toolCallId);
-    if (!resultLink && !liveRunId && !runApproval) return null;
+    const preview = chatPreviewOutput(tool);
+    if (!resultLink && !liveRunId && !runApproval && !preview) return null;
     return (
       <div key={`${message.id}-result-${partIndex}`} className="grid gap-3">
         {resultLink ? (
@@ -653,6 +655,14 @@ export function ChatMessage({
           <ChatRunResultCard
             executionId={liveRunId}
             testId={`chat-message-${messageIndex}-tool-${partIndex}-result`}
+            onFix={() => onInstruction({ message: t("remedy.chatPrompt"), references: [] })}
+          />
+        ) : null}
+        {preview ? (
+          <ChatPreviewResultView
+            output={preview.output}
+            executionId={preview.executionId}
+            testId={`chat-message-${messageIndex}-tool-${partIndex}-preview-result`}
           />
         ) : null}
       </div>

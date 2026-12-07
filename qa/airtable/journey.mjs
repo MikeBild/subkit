@@ -324,9 +324,11 @@ async function changedRecordBoundary() {
           await operator.goto(base.origin+'/cockpit/runs/'+id);
           const result=operator.getByTestId('run-detail-result');
           await result.waitFor();
-          const graph=operator.getByTestId('run-detail-graph');
+          const stepsToggle=operator.getByTestId('run-detail-steps-toggle');
+          if(await stepsToggle.getAttribute('aria-expanded')==='false') await stepsToggle.click();
+          const chain=operator.getByTestId('run-detail-step-chain');
           control.cockpit={result_text:await result.innerText(),
-            graph_completed_steps:await graph.locator('svg.lucide-check').count(),
+            graph_completed_steps:await chain.locator('[data-done="true"]').count(),
             step_details:await operator.getByTestId('run-detail-steps').innerText(),
             result_links:await result.getByRole('link').evaluateAll(links=>links.map(a=>({
               text:a.textContent,href:a.getAttribute('href'),target:a.getAttribute('target')}))),

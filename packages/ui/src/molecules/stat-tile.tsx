@@ -52,7 +52,9 @@ export function StatTile({
       data-slot="stat-tile"
       className={cn("flex min-w-0 flex-col gap-1 rounded-panel border bg-card p-3", className)}
     >
-      <p className="truncate text-xs text-muted-foreground">{stat.label}</p>
+      <p className="line-clamp-2 break-words text-xs text-muted-foreground" title={stat.label}>
+        {stat.label}
+      </p>
       <p className="truncate text-2xl font-semibold leading-8">
         {stat.value === null ? "–" : fmt(stat.value)}
       </p>

@@ -1,0 +1,3 @@
+ALTER TABLE "chat_cards" DROP CONSTRAINT "chat_cards_kind_check";--> statement-breakpoint
+CREATE UNIQUE INDEX "chat_cards_execution_subject_uidx" ON "chat_cards" USING btree ("tenant_id","subject_type","subject_id") WHERE "chat_cards"."subject_type" = 'execution';--> statement-breakpoint
+ALTER TABLE "chat_cards" ADD CONSTRAINT "chat_cards_kind_check" CHECK ("chat_cards"."kind" IN ('confirm', 'choice', 'multi', 'text', 'form', 'support', 'status', 'result'));

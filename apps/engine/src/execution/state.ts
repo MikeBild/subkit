@@ -28,11 +28,13 @@ import type { RefusedConnector } from "./core/outcome.ts";
 import {
   EXECUTION_STATUSES,
   type ExecutionOutcome,
+  isTerminalExecutionStatus,
   NON_TERMINAL_EXECUTION_STATUSES,
   type OutcomeTransition,
   outcomeTransition,
   transitionSources,
 } from "./core/status.ts";
+import { settleRunResultCard } from "./persistence/run-result-card.ts";
 import type { ResultMarkdown } from "./result-markdown.ts";
 import {
   isSensitivePayload,
@@ -224,6 +226,12 @@ export async function transitionExecution(
       request_source: executions.request_source,
       started_at: executions.started_at,
       finished_at: executions.finished_at,
+    });
+  if (row && isTerminalExecutionStatus(transition.to))
+    await settleRunResultCard(db, {
+      tenant_id: transition.tenant_id,
+      execution_id: transition.execution_id,
+      status: transition.to,
     });
   return row ?? null;
 }

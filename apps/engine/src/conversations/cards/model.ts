@@ -44,6 +44,7 @@ const ACTIONS = {
   form: ["answer", "cancel"],
   support: ["send", "dismiss"],
   status: [],
+  result: [],
 } as const satisfies Record<ChatCardKind, readonly CardAction[]>;
 
 export function actionsFor(kind: ChatCardKind): readonly CardAction[] {

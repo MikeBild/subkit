@@ -13,7 +13,7 @@ import {
   RerunAction,
   RunDetail,
   RunDetailSkeleton,
-  runCauseLinks,
+  RunHeaderMeta,
   runName,
   StopRunAction,
   useRun,
@@ -28,9 +28,7 @@ export function RunPage() {
   const id = runId ? decodeURIComponent(runId) : null;
   const allowed = session.permissions.includes("execution:read");
   const { run, failed, retry } = useRun(id, allowed);
-  const back = run?.workflow_id
-    ? { to: workflowHref(run.workflow_id), label: runName(run, t) }
-    : { to: "/workflows", label: t("nav.workflows") };
+  const back = { to: "/workflows", label: t("nav.workflows") };
 
   if (!allowed)
     return (
@@ -68,12 +66,13 @@ export function RunPage() {
     Boolean(run.workflow_id) &&
     Boolean(run.workflow_version_id);
   const canStop = session.permissions.includes("execution:abort");
-  const auditLinks = runCauseLinks(run.id, session.permissions, t);
   return (
     <DetailPage
       testId="run-page"
       back={back}
-      title={t("ops.run.page")}
+      title={runName(run, t)}
+      purpose={<RunHeaderMeta run={run} />}
+      purposeLines={1}
       action={
         canStop && isStoppableRun(run.status) ? (
           <StopRunAction runId={run.id} workflowName={runName(run, t)} />
@@ -85,13 +84,17 @@ export function RunPage() {
         ) : undefined
       }
       menu={
-        auditLinks.length > 0 ? (
+        run.workflow_id ? (
           <ActionMenu
-            items={auditLinks.map((link) => ({
-              label: link.label,
-              href: absolute(link.href),
-              testId: "run-detail-audit",
-            }))}
+            alwaysMenu
+            testId="run-page-menu"
+            items={[
+              {
+                label: t("runs.menu.openWorkflow"),
+                href: absolute(workflowHref(run.workflow_id)),
+                testId: "run-page-open-workflow",
+              },
+            ]}
           />
         ) : undefined
       }

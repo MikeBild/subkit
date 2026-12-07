@@ -28,6 +28,14 @@ describe("resultChildren", () => {
     expect(children.map((child) => child.type)).toEqual(["chart", "table"]);
   });
 
+  test("a record shows its headline and labelled values with units", () => {
+    const text = asJson(resultChildren(RESULT_SAMPLES.record, labels));
+    expect(text).toContain("Leichter Regen");
+    expect(text).toContain("Hoechsttemperatur: 6.1 °C");
+    expect(text).toContain("Maximale Niederschlagswahrscheinlichkeit: 100 %");
+    expect(text).not.toContain("hoechsttemperatur_c");
+  });
+
   test("HTML is shown as code, never as markup", () => {
     const text = asJson(resultChildren(RESULT_SAMPLES.html, labels));
     expect(text).toContain("```html");
