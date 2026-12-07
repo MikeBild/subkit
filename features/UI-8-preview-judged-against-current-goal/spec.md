@@ -19,6 +19,7 @@ Target: Chat
 ## Out of scope
 
 - Changes to the judge prompt beyond the requirement it reads.
+- Showing the verdict on the final-run card as advice that never blocks the save; target 14.11.1, see UI-24.
 
 ## Open questions
 

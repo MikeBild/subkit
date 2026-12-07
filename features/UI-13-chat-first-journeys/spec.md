@@ -1,6 +1,6 @@
 # UI-13: Chat-first journeys with Playwright Test
 
-The 13 chat-first journeys of the plan, each with a main path and an error path, are in `qa/journeys/catalog.json`. The automated ones run as `@playwright/test` specs against a real engine with the mock LLM, write one receipt per journey, and run per tier.
+The 19 chat-first journeys of the plan, each with a main path and an error path, are in `qa/journeys/catalog.json`. The automated ones run as `@playwright/test` specs against a real engine with the mock LLM, write one receipt per journey, and run per tier.
 
 Target: Principles; Chat; Support from the chat
 
@@ -27,7 +27,7 @@ Target: Principles; Chat; Support from the chat
 
 ## Out of scope
 
-- Automating the spec-only chat-first journeys; each follows with its page in UI-16 to UI-23.
+- Automating the spec-only chat-first journeys; each follows with its page in UI-16 to UI-23, and journeys 14 to 19 follow with the approval model in UI-24.
 
 ## Open questions
 

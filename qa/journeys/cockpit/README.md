@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-671 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -42,7 +42,7 @@
 | [chat-composer-rejects-oversized-attachment-without-creating-file](chat-composer-rejects-oversized-attachment-without-creating-file.md) | Einen zu großen Chat-Anhang ohne Teilwirkung abweisen | spec only |
 | [chat-composer-remove-one-pending-entry-without-deleting-original](chat-composer-remove-one-pending-entry-without-deleting-original.md) | Nur ausgewählte bereitgestellte Datei entfernen | spec only |
 | [chat-composer-restage-renews-without-duplicate](chat-composer-restage-renews-without-duplicate.md) | Wieder bereitgestellte Datei ohne Duplikat verlängern | spec only |
-| [chat-first-workflow-does-not-save-before-draft-review](chat-first-workflow-does-not-save-before-draft-review.md) | Ersten Workflow erst nach ausdrücklicher Entwurfsfreigabe speichern | spec only |
+| [chat-first-draft-saved-automatically-before-final-run](chat-first-draft-saved-automatically-before-final-run.md) | Get the workflow draft saved automatically while nothing turns on or runs before the final-run card | spec only |
 | [chat-mcp-declines-task-save-and-retries-with-new-approval](chat-mcp-declines-task-save-and-retries-with-new-approval.md) | Speichern einer Assistenten-Aufgabe ablehnen und nur nach neuer Freigabe zulassen | spec only |
 | [chat-member-decline-or-allow-one-held-note](chat-member-decline-or-allow-one-held-note.md) | Einmalig über einen Schreibvorgang im Chat entscheiden | automated |
 | [chat-member-delete-selected-conversation-preserving-sibling](chat-member-delete-selected-conversation-preserving-sibling.md) | Ausgewählten Chat dauerhaft löschen und den ähnlich benannten Chat behalten | spec only |
@@ -644,7 +644,7 @@
 | [workspace-zone-preserves-existing-personal-override](workspace-zone-preserves-existing-personal-override.md) | Persönliche Zeitzone nach Workspace-Änderung behalten | automated |
 | [chat-first-01-first-turn-github-starter-saved-and-run](chat-first-01-first-turn-github-starter-saved-and-run.md) | Get a running workflow from the first chat turn | spec only |
 | [chat-first-01-first-turn-probe-fails-card-stays-usable](chat-first-01-first-turn-probe-fails-card-stays-usable.md) | Recover when the probe of the first turn fails | spec only |
-| [chat-first-02-gmail-oauth-inline-same-card](chat-first-02-gmail-oauth-inline-same-card.md) | Connect Gmail inside the card and save the workflow | spec only |
+| [chat-first-02-gmail-oauth-inline-same-card](chat-first-02-gmail-oauth-inline-same-card.md) | Connect Gmail inside the card and finish the workflow with one confirmation | spec only |
 | [chat-first-02-gmail-login-cancelled-card-stays-usable](chat-first-02-gmail-login-cancelled-card-stays-usable.md) | Keep working when the Gmail login is cancelled | spec only |
 | [chat-first-03-agent-failed-run-repaired-in-chat](chat-first-03-agent-failed-run-repaired-in-chat.md) | Create an agent, let it fail once and repair it from the chat | spec only |
 | [chat-first-03-agent-permission-declined-run-stays-stopped](chat-first-03-agent-permission-declined-run-stays-stopped.md) | Decline an agent's permission and see it stop safely | spec only |
@@ -666,6 +666,18 @@
 | [chat-first-10-audit-entry-of-deleted-workflow](chat-first-10-audit-entry-of-deleted-workflow.md) | Read an audit entry whose workflow was deleted | spec only |
 | [chat-first-13-report-problem-from-failed-run](chat-first-13-report-problem-from-failed-run.md) | Report a problem from a failed run inside the chat | spec only |
 | [chat-first-13-offline-feedback-queues-and-sends](chat-first-13-offline-feedback-queues-and-sends.md) | Report a problem while SubKit is unreachable | automated |
+| [chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click](chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click.md) | Finish a new workflow with exactly one click on the final-run card | spec only |
+| [chat-first-14-final-run-card-blocked-in-production-changes-nothing](chat-first-14-final-run-card-blocked-in-production-changes-nothing.md) | See why production is not possible yet, with nothing turned on or run | spec only |
+| [chat-first-14-expired-final-run-card-asks-again](chat-first-14-expired-final-run-card-asks-again.md) | Pick up an expired final-run card without losing the prepared workflow | spec only |
+| [chat-first-15-typed-yes-confirms-the-single-final-run-card](chat-first-15-typed-yes-confirms-the-single-final-run-card.md) | Confirm the one open final-run card by typing a short yes | spec only |
+| [chat-first-15-typed-yes-with-two-final-run-cards-asks-once](chat-first-15-typed-yes-with-two-final-run-cards-asks-once.md) | Type yes while two final-run cards are open and get asked once which one | spec only |
+| [chat-first-16-workspace-rule-confirms-the-final-run](chat-first-16-workspace-rule-confirms-the-final-run.md) | Let a workspace approval rule confirm the final run without a click | spec only |
+| [chat-first-16-rule-that-misses-an-effect-keeps-the-card-open](chat-first-16-rule-that-misses-an-effect-keeps-the-card-open.md) | A workspace rule that does not cover every effect leaves the confirmation to the person | spec only |
+| [chat-first-17-read-only-workflow-confirmed-once-then-runs-freely](chat-first-17-read-only-workflow-confirmed-once-then-runs-freely.md) | Confirm a read-only workflow once and run it later without another question | spec only |
+| [chat-first-17-read-only-workflow-without-confirmation-does-not-run](chat-first-17-read-only-workflow-without-confirmation-does-not-run.md) | A read-only workflow whose first run is not confirmed does not run | spec only |
+| [chat-first-18-confirmed-write-runs-on-schedule-without-a-new-question](chat-first-18-confirmed-write-runs-on-schedule-without-a-new-question.md) | Let a confirmed workflow that writes run on its schedule without asking again | spec only |
+| [chat-first-18-write-never-executes-without-confirmation](chat-first-18-write-never-executes-without-confirmation.md) | Make sure no write reaches an external system without a human confirmation | spec only |
+| [chat-first-19-public-connector-promoted-with-the-final-run](chat-first-19-public-connector-promoted-with-the-final-run.md) | Get a new public connector moved to production together with the final run | spec only |
 | [chat-composer-writable-after-seeded-reference-turn](chat-composer-writable-after-seeded-reference-turn.md) | Keep writing in a chat that was started with an @ reference | spec only |
 | [chat-composer-writable-when-seeded-reference-cannot-load](chat-composer-writable-when-seeded-reference-cannot-load.md) | Write in a chat whose @ reference cannot be loaded | spec only |
 | [chat-message-during-running-turn-is-queued-and-sent-once](chat-message-during-running-turn-is-queued-and-sent-once.md) | Send a message while SubKit is still answering | spec only |

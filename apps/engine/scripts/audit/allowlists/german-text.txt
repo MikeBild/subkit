@@ -668,7 +668,6 @@ qa/journeys/cockpit/chat-composer-reject-stale-selection-atomically.md          
 qa/journeys/cockpit/chat-composer-rejects-oversized-attachment-without-creating-file.md                                1
 qa/journeys/cockpit/chat-composer-remove-one-pending-entry-without-deleting-original.md                                4
 qa/journeys/cockpit/chat-composer-restage-renews-without-duplicate.md                                                  4
-qa/journeys/cockpit/chat-first-workflow-does-not-save-before-draft-review.md                                           2
 qa/journeys/cockpit/chat-mcp-declines-task-save-and-retries-with-new-approval.md                                       2
 qa/journeys/cockpit/chat-member-decline-or-allow-one-held-note.md                                                      4
 qa/journeys/cockpit/chat-member-delete-selected-conversation-preserving-sibling.md                                     5
