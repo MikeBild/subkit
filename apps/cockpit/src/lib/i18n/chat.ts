@@ -309,6 +309,13 @@ export const chatEn = {
   "chat.reauth.open": "Sign in again",
   "chat.reauth.renew": "Request new link",
   "chat.reauth.prompt": "Please create a new sign-in link for the referenced connection.",
+  "chat.reauth.signedIn":
+    "I signed in again to the referenced connection. Please continue where you stopped.",
+  "chat.askAgain.title": "Expired request",
+  "chat.askAgain.expired": "Nobody answered this request in time. Nothing was changed.",
+  "chat.askAgain.action": "Ask again",
+  "chat.askAgain.prompt": "Please ask me again: “{question}”",
+  "chat.askAgain.promptGeneric": "Please ask me again for the request that expired.",
   "chat.testRun.succeeded": "Trial run succeeded",
   "chat.testRun.failed": "Trial run failed",
   "chat.testRun.confidential":
@@ -919,6 +926,14 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.findings.fixAllIn":
     "Behebe diese Befunde der Vorschau in {workflow} und prüfe die Vorschau danach erneut:\n{findings}",
   "chat.reauth.prompt": "Bitte erstelle einen neuen Anmeldelink für die referenzierte Verbindung.",
+  "chat.reauth.signedIn":
+    "Ich habe mich bei der referenzierten Verbindung neu angemeldet. Bitte mach dort weiter, wo du aufgehört hast.",
+  "chat.askAgain.title": "Abgelaufene Anfrage",
+  "chat.askAgain.expired":
+    "Diese Anfrage wurde nicht rechtzeitig beantwortet. Es wurde nichts geändert.",
+  "chat.askAgain.action": "Neu anfragen",
+  "chat.askAgain.prompt": "Bitte frag mich noch einmal: „{question}“",
+  "chat.askAgain.promptGeneric": "Bitte frag mich noch einmal nach der abgelaufenen Anfrage.",
   "chat.activity.details": "Technische Angaben",
   "chat.activity.responding": "Ich schreibe die Antwort …",
   "chat.activity.model": "Wartet auf das Modell",

@@ -44,6 +44,7 @@ import {
 import { bubbleSide } from "../model/bubble-model";
 import type { ChatChoice, ChoiceAnswer } from "../model/choice";
 import { answerSources } from "../model/citations";
+import { type ExpiredRequest, expiredRequest } from "../model/expired-request";
 import type { ChatForm } from "../model/form";
 import {
   actionLabel,
@@ -72,6 +73,7 @@ import { ChatApprovalCard } from "./approval-card";
 import { useChatAuthor } from "./author";
 import { ChatCardBoundary, type ChatCardKind } from "./card-boundary";
 import { ChatChoiceCard } from "./choice-card";
+import { ChatExpiredRequestCard } from "./expired-request-card";
 import { ChatFormCard } from "./form-card";
 import { ChatJudgeFindingsCard } from "./judge-findings-card";
 import { ChatMcpApp } from "./mcp-app";
@@ -106,6 +108,8 @@ export function ChatMessage({
   onApproval,
   onDecision,
   onReauth,
+  askAgainCallId = null,
+  onAskAgain = () => {},
   onAutomationAdjust,
   onAutomationSingleRun,
   onInstruction,
@@ -141,6 +145,8 @@ export function ChatMessage({
   onApproval: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   onDecision: (toolCallId: string, approved: boolean) => void;
   onReauth: (action: ChatReauth) => void;
+  askAgainCallId?: string | null;
+  onAskAgain?: (request: ExpiredRequest) => void;
   onAutomationAdjust: (workflowId: string) => void;
   onAutomationSingleRun: (workflowId: string) => void;
   onInstruction: (instruction: ChatInstruction) => void;
@@ -397,6 +403,17 @@ export function ChatMessage({
           conversationId={conversationId}
           onAdjust={onAutomationAdjust}
           onPrepareSingleRun={onAutomationSingleRun}
+        />
+      );
+    const expired = askAgainCallId === tool.toolCallId ? expiredRequest(tool) : null;
+    if (expired)
+      return (
+        <ChatExpiredRequestCard
+          key={`${message.id}-ask-again-${partIndex}`}
+          request={expired}
+          busy={approvalBusy}
+          onAskAgain={onAskAgain}
+          testId={`chat-message-${messageIndex}-ask-again`}
         />
       );
     const reauth = chatReauth(tool, window.location.origin);

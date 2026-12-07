@@ -8,6 +8,7 @@ import {
   chatApproval,
   conversationRefreshInterval,
   OPEN_QUESTION_REFRESH_MS,
+  oauthSignInCompletes,
   pendingApprovalSubject,
   recordedDecisionKey,
   waitsForPerson,
@@ -391,4 +392,40 @@ test("the approval line marks only structured values as the ones to check", () =
       .map((part) => part.text)
       .join(""),
   ).toBe(approvalLine(subject, en, same));
+});
+
+test("a finished sign-in for the same connection completes the open sign-in card by itself", () => {
+  const detail = fixture();
+  detail.tool_calls[0]!.tool = "authenticate_oauth";
+  detail.tool_calls[0]!.input = { connector_id: "connection-1" };
+  detail.resume_summary!.pending_approval!.prompt = {
+    question: "Have you completed the authorization?",
+    intent_kind: "oauth_completed",
+    authorization_url: "https://provider.example/authorize?state=fixture",
+  };
+  const approval = chatApproval(detail);
+  expect(approval?.oauthConnectorId).toBe("connection-1");
+  expect(
+    oauthSignInCompletes(approval, { connectorId: "connection-1", outcome: "succeeded" }),
+  ).toBe(true);
+  expect(oauthSignInCompletes(approval, { connectorId: "connection-1", outcome: "failed" })).toBe(
+    false,
+  );
+  expect(oauthSignInCompletes(approval, { connectorId: "other", outcome: "succeeded" })).toBe(
+    false,
+  );
+  expect(oauthSignInCompletes(approval, null)).toBe(false);
+  detail.tool_calls[0]!.input = {};
+  (detail as { conversation?: unknown }).conversation = { target_connector_id: "connection-2" };
+  expect(chatApproval(detail)?.oauthConnectorId).toBe("connection-2");
+  detail.resume_summary!.pending_approval!.prompt = {
+    question: "Policy requires confirmation before running authenticate_oauth. Proceed?",
+    intent_kind: "execute_tool",
+  };
+  expect(
+    oauthSignInCompletes(chatApproval(detail), {
+      connectorId: "connection-2",
+      outcome: "succeeded",
+    }),
+  ).toBe(false);
 });

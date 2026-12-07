@@ -3,6 +3,8 @@ import type { ModelMessage } from "ai";
 import { isRecord } from "../../utils/index.ts";
 import { findPlaceholderDestinations } from "../../workflows/index.ts";
 
+type Guidance = "example" | "submitted_destination" | null;
+
 function hasExample(value: unknown): boolean {
   return (
     typeof value === "string" &&
@@ -10,15 +12,11 @@ function hasExample(value: unknown): boolean {
   );
 }
 
-export function exampleDestinationGuidance(
-  userText: string | null,
-  messages: ModelMessage[],
-): "example" | "submitted_destination" | null {
-  if (userText !== null) return hasExample(userText) ? "example" : null;
-  const latest = messages.at(-1);
-  if (latest?.role === "user") return hasExample(latest.content) ? "example" : null;
+function formAnswerGuidance(
+  latest: ModelMessage | undefined,
+  question: ModelMessage | undefined,
+): Guidance {
   if (latest?.role !== "tool") return null;
-  const question = messages.at(-2);
   for (const part of latest.content) {
     if (
       part.type !== "tool-result" ||
@@ -59,4 +57,23 @@ export function exampleDestinationGuidance(
     return "example";
   }
   return null;
+}
+
+function alreadyAskedAgain(messages: ModelMessage[]): boolean {
+  for (let i = messages.length - 3; i >= 1; i--) {
+    if (formAnswerGuidance(messages[i], messages[i - 1]) === "submitted_destination") return true;
+  }
+  return false;
+}
+
+export function exampleDestinationGuidance(
+  userText: string | null,
+  messages: ModelMessage[],
+): Guidance {
+  if (userText !== null) return hasExample(userText) ? "example" : null;
+  const latest = messages.at(-1);
+  if (latest?.role === "user") return hasExample(latest.content) ? "example" : null;
+  const guidance = formAnswerGuidance(latest, messages.at(-2));
+  if (guidance === "submitted_destination" && alreadyAskedAgain(messages)) return "example";
+  return guidance;
 }
