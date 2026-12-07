@@ -120,7 +120,7 @@ function flagHallucinatedAbsence(env: TurnEnv): void {
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
     tool: verdict.toolName,
-    pattern: verdict.pattern,
+    capability: verdict.capability,
   });
 }
 

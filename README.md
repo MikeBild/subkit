@@ -102,7 +102,7 @@
 [![Result of a run: succeeded, one step in 36 seconds, with the sections “Why it was allowed” and “Technical details” and a link to the audit trail](.github/readme/cockpit-run-result.webp)](https://subkit.mikebild.dev/en/documentation/first-workflow/)
 
 <p align="center">
-  <strong>62 connector templates</strong> and <strong>250 ready-made recipes</strong>: GitHub, Slack, Notion, Jira, Linear,<br />
+  <strong>64 connector templates</strong> and <strong>250 ready-made recipes</strong>: GitHub, Slack, Notion, Jira, Linear,<br />
   HubSpot, Salesforce, Stripe, Shopify, Google Workspace, Airtable, Supabase, AWS and more.<br />
   <a href="https://subkit.mikebild.dev/en/use-cases/">More use cases</a>
 </p>
@@ -427,7 +427,7 @@ SubKit is in Preview. Everything for self-hosting, from the Compose file to SubK
 
 1. Open [subkit-cloud.mikebild.dev](https://subkit-cloud.mikebild.dev) and select **Sign in with an account**.
 2. Select **Create an account** and confirm your email address with the link you receive.
-3. Confirm your workspace details to open the chat. You can try the example with sample data immediately.
+3. Confirm your workspace details to open the chat. Until your workspace connects an AI provider or saves a workflow, the empty chat offers **Try it with sample data**: a sample workflow runs on fictional tickets without an AI key.
 
 **Then connect your tools.** Install the `subkit` CLI for the terminal ([guide](https://subkit.mikebild.dev/en/documentation/use-the-subkit-cli-on-your-machine/)).
 

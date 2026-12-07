@@ -136,13 +136,43 @@ describe("a typed yes answers the one open approval card", () => {
     expect(typedReply(question, "ja")).toEqual({ kind: "message" });
   });
 
-  test("an option that releases an approval is not chosen by typing", () => {
+  test("a typed yes approves the single open save-and-run card", () => {
+    const question = {
+      tool_name: "ask_user_choice",
+      input: {
+        ...choice.input,
+        default: "tomorrow",
+        commit_intent: { kind: "execute_confirmed_tool_call" },
+      },
+    };
+    expect(questionClass(question)).toBe("authority");
+    for (const text of ["ja", "los", "passt", "mach", "ja, speichern", "go ahead"])
+      expect(typedReply(question, text), text).toEqual({
+        kind: "answer",
+        output: { value: "tomorrow" },
+      });
+    expect(typedReply(question, "today")).toEqual({ kind: "answer", output: { value: "today" } });
+    expect(typedReply(question, "ja, aber nur heute")).toEqual({ kind: "message" });
+  });
+
+  test("a typed yes without a recommended option stays a message", () => {
     const question = {
       tool_name: "ask_user_choice",
       input: { ...choice.input, commit_intent: { kind: "execute_confirmed_tool_call" } },
     };
-    expect(questionClass(question)).toBe("button_only");
-    expect(typedReply(question, "today")).toEqual({ kind: "message" });
+    expect(typedReply(question, "ja")).toEqual({ kind: "message" });
+  });
+
+  test("a typed yes approves a run form whose inputs all have values", () => {
+    const form = (fields: unknown[]) => ({
+      tool_name: "ask_user_form",
+      input: { question: "Run it?", fields, commit_intent: { kind: "run_workflow" } },
+    });
+    expect(typedReply(form([{ name: "day", type: "text", default: "tomorrow" }]), "los")).toEqual({
+      kind: "answer",
+      output: { day: "tomorrow" },
+    });
+    expect(typedReply(form([{ name: "day", type: "text" }]), "ja")).toEqual({ kind: "message" });
   });
 
   test("a plain question with nothing attached takes typed answers", () => {

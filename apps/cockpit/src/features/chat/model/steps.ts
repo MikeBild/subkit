@@ -9,7 +9,7 @@ import {
 } from "@/lib/tool-presentation";
 import { isQuestionTool } from "./choice";
 import { didNotRun } from "./labels";
-import { chatJudgeFindings, chatSensitivePreview } from "./preview-cards";
+import { chatJudgeFindings, chatPreviewOutput, chatSensitivePreview } from "./preview-cards";
 import { chatReauth } from "./reauth";
 import { abstained } from "./run-approval";
 import { chatSensitiveTestRun } from "./test-run";
@@ -23,6 +23,7 @@ export interface ToolRoleContext {
   liveReviews: ReadonlySet<string>;
   origin: string;
   runApprovals?: ReadonlySet<string>;
+  askAgainCallId?: string | null;
 }
 
 export function isQuestionStep(tool: ToolPart): boolean {
@@ -39,6 +40,7 @@ export function toolRole(tool: ToolPart, ctx: ToolRoleContext): ToolRole {
   if (ctx.pendingToolCallIds.has(tool.toolCallId)) return "card";
   if (ctx.liveReviews.has(tool.toolCallId)) return "card";
   if (chatReauth(tool, ctx.origin)) return "card";
+  if (ctx.askAgainCallId === tool.toolCallId) return "card";
   if (noteResultOf(toolNameOf(tool), tool.state, tool.output)) return "card";
   if (chatSensitiveTestRun(tool) || chatSensitivePreview(tool) || chatJudgeFindings(tool))
     return "card";
@@ -53,6 +55,7 @@ export function hasVisibleResult(tool: ToolPart): boolean {
   const verdict = toolPartVerdict(tool);
   if (tool.type === "dynamic-tool" && verdict.outcome === "ok" && workflowResultLink(tool.output))
     return true;
+  if (chatPreviewOutput(tool)) return true;
   if (didNotRun(verdict) || !isWorkflowRunTool(toolNameOf(tool))) return false;
   return workflowRunKind(tool.output) === "live" && liveRunExecutionId(tool.output) !== null;
 }

@@ -229,6 +229,22 @@ export const en: UiDict = {
       none: "empty",
       value: "Value",
       sheets: "Sheets",
+      heading: "Result",
+      stats: "Key figures",
+      details: "Fields",
+      shape: {
+        record: (n) => `Object · ${n === 1 ? "1 field" : `${n.toLocaleString("en-US")} fields`}`,
+        list: (n) => `List · ${n === 1 ? "1 item" : `${n.toLocaleString("en-US")} items`}`,
+        timeSeries: (n) => `Time series · ${n.toLocaleString("en-US")} values`,
+        series: (n) => `Series · ${n.toLocaleString("en-US")} values`,
+        sheets: (n) => `Spreadsheet · ${n === 1 ? "1 sheet" : `${n} sheets`}`,
+        structure: "Structure",
+        value: "Value",
+        text: "Text",
+        page: "Web page",
+        file: "File",
+        empty: "No result",
+      },
     },
     vault: {
       kind: {

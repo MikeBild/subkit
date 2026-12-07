@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ToolPart } from "@/components/ai-elements/tool";
-import { chatReauth } from "./reauth";
+import { chatReauth, reauthToResume } from "./reauth";
 
 const origin = "https://engine.example.test";
 const id = "5f47b19e-e8ec-42c7-b757-6dd4f1121ac1";
@@ -54,4 +54,14 @@ test("an MCP server's link opens its own sign-in route and is a sign-in button t
   });
   const inspect = `${origin}/v1/connectors/${id}/mcp/inspect?grant=x`;
   expect(chatReauth(part({ ...data, reauth_url: inspect }), origin)).toBeNull();
+});
+
+test("a finished sign-in for the latest reconnect card continues the conversation", () => {
+  const card = part(data);
+  const succeeded = { connectorId: id, outcome: "succeeded" as const };
+  expect(reauthToResume([card], origin, succeeded)?.connectorId).toBe(id);
+  expect(reauthToResume([card], origin, { ...succeeded, outcome: "failed" })).toBeNull();
+  expect(reauthToResume([card], origin, { ...succeeded, connectorId: "other" })).toBeNull();
+  const later = { ...part({ ok: true }), toolName: "dry_run_workflow", toolCallId: "later" };
+  expect(reauthToResume([card, later as ToolPart], origin, succeeded)).toBeNull();
 });

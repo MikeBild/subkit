@@ -7,7 +7,7 @@ import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/index
 import { logger } from "../../logging/index.ts";
 import { zodToJsonSchema7 } from "../../mcp/json-schema.ts";
 import { readMemoryUsage, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
-import { hasPersistedWorkflow, toMegabytes } from "../core/loop.ts";
+import { hasBoundSavedWorkflowTarget, hasPersistedWorkflow, toMegabytes } from "../core/loop.ts";
 import { elideWithinTurnToolOutputs } from "../tool-output-elision.ts";
 import {
   applyExecutionToolGate,
@@ -85,9 +85,15 @@ async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt):
     ]),
   ];
   const intakeItemsNow = intakeReviewInProgress(ctx.getDraft());
+  const savedThisTurn =
+    !env.executionGate.exposeExecution &&
+    env.executionGate.reason === "authoring_no_target" &&
+    hasBoundSavedWorkflowTarget(env.workflowIdForTurn, ctx.getDraft());
+  if (savedThisTurn) env.executionGate = { exposeExecution: true, reason: "bound_saved_workflow" };
   if (
     nextSkills.length === state.paletteSkills.length &&
-    intakeItemsNow === state.paletteIntakeItems
+    intakeItemsNow === state.paletteIntakeItems &&
+    !savedThisTurn
   )
     return [];
   state.paletteIntakeItems = intakeItemsNow;

@@ -26,7 +26,9 @@ import { DiffCard } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
 import type { ChatLookups } from "../hooks/lookups";
 import type { ChatQuestions } from "../hooks/questions";
+import { useSignInFinished } from "../hooks/sign-in-finished";
 import type { ChatTurn } from "../hooks/turn";
+import { oauthSignInCompletes } from "../model/approval";
 import {
   answerPhase,
   type BubbleSide,
@@ -34,7 +36,9 @@ import {
   bubbleSide,
   previousSides,
 } from "../model/bubble-model";
+import { askAgainCallId } from "../model/expired-request";
 import { NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
+import { reauthToResume } from "../model/reauth";
 import { runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
 import { skillFromAnswerPrompt } from "../model/skill-from-answer";
@@ -147,13 +151,29 @@ export function ChatTranscript({
     role: message.role,
     groups: groupMessageParts(message.parts, pendingApprovalId),
   }));
-  const runApprovals = runApprovalAnchors(
-    grouped.flatMap((message) =>
-      message.groups.flatMap((group) =>
-        group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
-      ),
+  const transcriptTools = grouped.flatMap((message) =>
+    message.groups.flatMap((group) =>
+      group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
     ),
   );
+  const runApprovals = runApprovalAnchors(transcriptTools);
+  const askAgainId = pendingToolCallIds.size > 0 ? null : askAgainCallId(transcriptTools);
+  useSignInFinished((finished) => {
+    if (pendingDecision && oauthSignInCompletes(pendingDecision, finished)) {
+      submitApproval(pendingDecision.id, true);
+      return;
+    }
+    if (pendingToolCallIds.size > 0 || busy) return;
+    const reauth = reauthToResume(transcriptTools, window.location.origin, finished);
+    if (reauth)
+      void submitTurn(t("chat.reauth.signedIn"), [
+        {
+          type: "connector",
+          id: reauth.connectorId,
+          label: reauth.label || t("chat.reauth.title"),
+        },
+      ]);
+  });
   const runApprovalCalls = new Set(runApprovals.keys());
   const folded = foldTranscript(grouped, (tool) =>
     toolRole(tool, {
@@ -161,6 +181,7 @@ export function ChatTranscript({
       liveReviews: liveReviewCalls,
       origin: window.location.origin,
       runApprovals: runApprovalCalls,
+      askAgainCallId: askAgainId,
     }),
   );
   const lastUser = messages.reduce(
@@ -326,6 +347,14 @@ export function ChatTranscript({
                         savedPreviews={savedPreviews}
                         onInstruction={(instruction) =>
                           void submitTurn(instruction.message, instruction.references)
+                        }
+                        askAgainCallId={askAgainId}
+                        onAskAgain={(request) =>
+                          void submitTurn(
+                            request.question
+                              ? t("chat.askAgain.prompt", { question: request.question })
+                              : t("chat.askAgain.promptGeneric"),
+                          )
                         }
                         onReauth={(action) =>
                           void submitTurn(t("chat.reauth.prompt"), [
