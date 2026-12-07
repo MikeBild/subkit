@@ -114,7 +114,7 @@ export function planTurnRouting(args: {
         intent: "author_workflow",
         confidence: "medium",
         action:
-          "Continue workflow authoring on stated defaults until dry_run_workflow shows the real output. Ask only for a missing secret, login or destination.",
+          "Continue workflow authoring on stated defaults until dry_run_workflow shows the real output. Ask before that only for a missing secret or login; ask for a missing destination on the result.",
         question: null,
         required_grounding: ["inspect_workflow_draft", "validate_draft", "dry_run_workflow"],
         notes: ["Keep the workflow grounded in real connectors and preview before commit."],
@@ -412,7 +412,7 @@ export function planTurnRouting(args: {
       intent: "author_agent",
       confidence: "medium",
       action:
-        "Fill missing non-secret inputs with stated defaults, check AI access with ai_connection_status, build and preview the workflows the agent needs with dry_run_workflow, store the agent with goal, done-when, workflows and schedule through save_task in this turn, then show the real trial output, the assumptions and the choice to activate it for TEST or PROD. Call ask_user_form only for a missing secret or login, or a delivery destination that cannot be assumed.",
+        "Fill missing non-secret inputs with stated defaults, check AI access with ai_connection_status, build and preview the workflows the agent needs with dry_run_workflow, store the agent with goal, done-when, workflows and schedule through save_task in this turn, then show the real trial output, the assumptions and the choice to activate it for TEST or PROD. Call ask_user_form before building only for a missing secret or login; ask for a missing delivery destination on the result after the trial.",
       question: null,
       required_grounding: [
         "ai_connection_status",
@@ -464,7 +464,7 @@ export function planTurnRouting(args: {
       intent: "author_workflow",
       confidence: mode === "workflow_authoring" ? "high" : "medium",
       action:
-        "Fill missing non-secret inputs with stated defaults (a public source that needs no key, input parameters with defaults), build the draft and preview it with dry_run_workflow in this turn, then show the real output and the assumptions. Call ask_user_form only for a missing secret or login, or a delivery destination that cannot be assumed, with one field per missing value. An explanatory statement about missing values leaves the user without a question.",
+        "Fill missing non-secret inputs with stated defaults (a public source that needs no key, input parameters with defaults), build the draft and preview it with dry_run_workflow in this turn, then show the real output and the assumptions. Call ask_user_form before building only for a missing secret or login. A missing delivery destination becomes a workflow input without a default; the preview holds the write, and you ask for it with one ask_user_form field per missing value on the result. An explanatory statement about missing values leaves the user without a question.",
       question: null,
       required_grounding: [
         "author_workflow",

@@ -45,6 +45,7 @@ import {
   decideAuthorityExtension,
   reusableOpenEndedSuccessor,
 } from "./core/authority-extension.ts";
+import { refuseUnboundEffect } from "./destination-readiness.ts";
 import { assertDeviceApproval } from "./device-binding.ts";
 import { resolveWorkflowEffectManifest } from "./effect-resolution.ts";
 import type { WorkflowReadFacts } from "./read-facts.ts";
@@ -445,7 +446,7 @@ export async function grantWorkflowAuthorityLocked(
   const workflow = await lockWorkflowForVersionWrite(tx, principal.tenant_id, workflow_id);
   if (!workflow) fail("workflow_version_unavailable", "workflow version unavailable");
   const [version] = await tx
-    .select({ id: workflowVersions.id })
+    .select({ id: workflowVersions.id, dag: workflowVersions.dag })
     .from(workflowVersions)
     .where(
       and(
@@ -482,11 +483,7 @@ export async function grantWorkflowAuthorityLocked(
       "authority_manifest_changed",
       "the reviewed version, target or permissions changed; review again",
     );
-  if (!preview.eligible_for_repeated_runs)
-    fail(
-      "authority_effect_unbound",
-      "the workflow requires concrete-run review for an unbound or unavailable effect",
-    );
+  if (!preview.eligible_for_repeated_runs) refuseUnboundEffect(executableDefinition(version.dag));
   await assertDeviceApproval(tx, proof, preview.manifest);
   if (origin.tool_pins !== "compared" && preview.manifest.effects.some((effect) => effect.mcp))
     fail(

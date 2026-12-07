@@ -137,6 +137,8 @@ export const authorityEn = {
   "authority.maskedDescription":
     "Credentials are hidden. Expand a request to inspect its contents.",
   "authority.grantFailed": "The grant could not be confirmed",
+  "authority.destinationMissing":
+    "The recipient is not set yet, so nothing would be delivered. Enter the real recipient in the chat, then activate again.",
   "authority.grantFailedDescription":
     "The boundary may have changed, your session may lack permission, or the response may have been lost. Check the authority history before preparing another grant; this review is not retried automatically.",
   "authority.prepare": "Check again",
@@ -594,6 +596,8 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.maskedDescription":
     "Zugangsdaten sind verborgen. Anfrage aufklappen, um ihren Inhalt zu prüfen.",
   "authority.grantFailed": "Die Freigabe konnte nicht bestätigt werden",
+  "authority.destinationMissing":
+    "Der Empfänger fehlt noch, deshalb würde nichts zugestellt. Gib im Chat den echten Empfänger an und aktiviere dann erneut.",
   "authority.grantFailedDescription":
     "Die Grenzen könnten sich geändert haben, deiner Sitzung könnte die Berechtigung fehlen oder die Antwort könnte verloren gegangen sein. Prüfe den Freigabeverlauf vor einer neuen Freigabe; diese Anfrage wird nicht automatisch wiederholt.",
   "authority.prepare": "Erneut prüfen",

@@ -717,15 +717,19 @@ export function GrantWorkflowAuthority({
     if (!disabled) openDialog(true);
   }, [openRequest]);
   const pairProblem = pairFailure(grant.error);
+  const destinationMissing =
+    actionError instanceof ApiError && actionError.code === "workflow_destination_missing";
   const failure = pairProblem
     ? t(`ops.pair.failure.${pairProblem}` as TranslationKey)
-    : refusal
-      ? t(deviceRefusalKey(refusal), { device: device?.label ?? t("authority.device.unnamed") })
-      : actionError
-        ? `${t(sessionExpired ? "authority.sessionExpired" : "authority.grantFailed")} ${t(
-            sessionExpired ? "authority.sessionExpiredHint" : "authority.grantFailedDescription",
-          )}`
-        : null;
+    : destinationMissing
+      ? t("authority.destinationMissing")
+      : refusal
+        ? t(deviceRefusalKey(refusal), { device: device?.label ?? t("authority.device.unnamed") })
+        : actionError
+          ? `${t(sessionExpired ? "authority.sessionExpired" : "authority.grantFailed")} ${t(
+              sessionExpired ? "authority.sessionExpiredHint" : "authority.grantFailedDescription",
+            )}`
+          : null;
   const confirmable = !blocked && !unsupported && !carriesOver;
   return (
     <>

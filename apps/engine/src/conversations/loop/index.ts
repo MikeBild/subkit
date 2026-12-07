@@ -26,6 +26,7 @@ import { reviewTurnReply } from "./review.ts";
 import { resolveTurnSkills } from "./skills.ts";
 import {
   abstainedStopCondition,
+  askedQuestionStopCondition,
   automationReviewStopCondition,
   committedStopCondition,
   noProgressRepairStopCondition,
@@ -60,8 +61,8 @@ function turnStopConditions(budget: number): TurnStopConditions {
     stepCountIs(budget),
     hasToolCall("ask_user_choice"),
     hasToolCall("ask_user_multi"),
-    hasToolCall("ask_user_text"),
-    hasToolCall("ask_user_form"),
+    askedQuestionStopCondition("ask_user_text"),
+    askedQuestionStopCondition("ask_user_form"),
     hasToolCall("schedule_task_check"),
     abstainedStopCondition,
     pausedStopCondition,
