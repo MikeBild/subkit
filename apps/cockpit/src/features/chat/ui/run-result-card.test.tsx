@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
+import { UiProvider } from "@ui/lib/ui-context";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type Locale, translate, translatePlural } from "@/lib/i18n";
 import { I18nContext, type I18nValue } from "@/lib/i18n-context";
 import { liveRunExecutionId } from "@/lib/tool-presentation";
-import { ChatRunResultView } from "./run-result-card";
+import { ChatPreviewResultView, ChatRunResultView } from "./run-result-card";
 
-function render(locale: Locale, detail: unknown): string {
+function wrap(locale: Locale, node: React.ReactNode): string {
   const i18n = {
     locale,
     preference: locale,
@@ -15,14 +16,22 @@ function render(locale: Locale, detail: unknown): string {
     dateTime: (date) => String(date),
   } as I18nValue;
   return renderToStaticMarkup(
-    <I18nContext.Provider value={i18n}>
-      <ChatRunResultView executionId="run-7" detail={detail} testId="t" />
-    </I18nContext.Provider>,
+    <UiProvider lang={locale}>
+      <I18nContext.Provider value={i18n}>{node}</I18nContext.Provider>
+    </UiProvider>,
+  );
+}
+
+function render(locale: Locale, detail: unknown, output: string | null = null): string {
+  return wrap(
+    locale,
+    <ChatRunResultView executionId="run-7" detail={detail} output={output} testId="t" />,
   );
 }
 
 const detail = {
   status: "succeeded",
+  workflow_name: "Berlin Wetter nach Tag",
   started_at: "2026-03-02T08:00:00.000Z",
   finished_at: "2026-03-02T08:00:02.000Z",
   outcome: { steps: { succeeded: 1, total: 1 } },
@@ -37,6 +46,14 @@ const detail = {
   ],
 };
 
+const weather = JSON.stringify({
+  datum: "2026-12-08",
+  wetterlage: "Leichter Regen",
+  tiefsttemperatur_c: 0.7,
+  hoechsttemperatur_c: 6.1,
+  maximale_niederschlagswahrscheinlichkeit_prozent: 100,
+});
+
 test("a live chat run shows the compact result card with the source system button", () => {
   const de = render("de", detail);
   expect(de).toContain(translate("de", "runs.result.recordsLine.one", { systems: "Linear" }));
@@ -45,8 +62,37 @@ test("a live chat run shows the compact result card with the source system butto
   expect(render("en", detail)).toContain("View in Linear");
 });
 
-test("a chat run without links shows nothing", () => {
-  expect(render("de", { ...detail, record_links: [] })).toBe("");
+test("a chat run whose output is one object shows labelled stat tiles without record links", () => {
+  const de = render("de", { ...detail, record_links: [] }, weather);
+  expect(de).not.toBe("");
+  expect(de).toContain("Berlin Wetter nach Tag");
+  expect(de).toContain("Leichter Regen");
+  expect(de).toContain("Hoechsttemperatur");
+  expect(de).toMatch(/6,1\s°C/);
+  expect(de).toMatch(/100\s%/);
+  expect(de).not.toContain("hoechsttemperatur_c");
+  expect(de).toContain(translate("de", "chat.liveTest.openRun"));
+  expect(de).toContain('href="/cockpit/runs/run-7"');
+  const en = render("en", { ...detail, record_links: [] }, weather);
+  expect(en).toMatch(/6\.1\s°C/);
+  expect(en).toContain("Result");
+});
+
+test("a chat run without output or links still names its outcome and links the run", () => {
+  const html = render("de", { ...detail, record_links: [] });
+  expect(html).toContain(translate("de", "chat.liveTest.openRun"));
+  expect(html).toContain("Berlin Wetter nach Tag");
+});
+
+test("the test-run preview shows its output through the same result surface", () => {
+  const html = wrap(
+    "de",
+    <ChatPreviewResultView output={JSON.parse(weather)} executionId="run-8" testId="p" />,
+  );
+  expect(html).toContain(translate("de", "runs.result.preview"));
+  expect(html).toContain(translate("de", "runs.result.previewLine"));
+  expect(html).toMatch(/6,1\s°C/);
+  expect(html).toContain('href="/cockpit/runs/run-8"');
 });
 
 test("only a live workflow run hands its execution to the card", () => {

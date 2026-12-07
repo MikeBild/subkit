@@ -6,10 +6,14 @@ import { runResultPayload } from "../model/run-result";
 export function RunOutputView({
   value,
   label,
+  heading,
+  compact = false,
   testId,
 }: {
   value: unknown;
   label: string;
+  heading?: "h2" | "h3" | undefined;
+  compact?: boolean | undefined;
   testId: string;
 }) {
   const payload = runResultPayload(value);
@@ -17,7 +21,7 @@ export function RunOutputView({
   return (
     <div data-testid={testId} className="min-w-0">
       <VaultRevealProvider value={revealVault}>
-        <ResultViewer payload={payload} label={label} />
+        <ResultViewer payload={payload} label={label} heading={heading} compact={compact} />
       </VaultRevealProvider>
     </div>
   );

@@ -240,6 +240,24 @@ export const de = {
       none: "leer",
       value: "Wert",
       sheets: "Blätter",
+      heading: "Ergebnis",
+      stats: "Kennzahlen",
+      details: "Felder",
+      shape: {
+        record: (n: number) =>
+          `Objekt · ${n === 1 ? "1 Feld" : `${n.toLocaleString("de-DE")} Felder`}`,
+        list: (n: number) =>
+          `Liste · ${n === 1 ? "1 Eintrag" : `${n.toLocaleString("de-DE")} Einträge`}`,
+        timeSeries: (n: number) => `Zeitreihe · ${n.toLocaleString("de-DE")} Werte`,
+        series: (n: number) => `Zahlenreihe · ${n.toLocaleString("de-DE")} Werte`,
+        sheets: (n: number) => `Tabelle · ${n === 1 ? "1 Blatt" : `${n} Blätter`}`,
+        structure: "Struktur",
+        value: "Wert",
+        text: "Text",
+        page: "Webseite",
+        file: "Datei",
+        empty: "Kein Ergebnis",
+      },
     },
     vault: {
       kind: {

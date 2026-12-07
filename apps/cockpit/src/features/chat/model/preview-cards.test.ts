@@ -3,6 +3,7 @@ import type { ToolPart } from "@/components/ai-elements/tool";
 import { translate } from "@/lib/i18n";
 import {
   chatJudgeFindings,
+  chatPreviewOutput,
   chatSensitivePreview,
   findingsInstruction,
   latestDryRunCallId,
@@ -244,4 +245,23 @@ test("other verifications, pending, failed or anonymous saves mark no preview as
       call("p", "dry_run_workflow", preview, 2),
     ]).size,
   ).toBe(0);
+});
+
+test("a test run with output hands its result and run to the preview card", () => {
+  const output = { wetterlage: "Leichter Regen", hoechsttemperatur_c: 6.1 };
+  expect(
+    chatPreviewOutput(
+      dryRun({
+        ok: true,
+        data: { final_output: output, dry_run_summary: { execution_id: "r-1" } },
+      }),
+    ),
+  ).toEqual({ output, executionId: "r-1" });
+  expect(chatPreviewOutput(dryRun({ ok: true, data: { dry_run_summary: {} } }))).toBeNull();
+  expect(
+    chatPreviewOutput(dryRun({ ok: true, data: { final_output: 1, sensitive_test_run: {} } })),
+  ).toBeNull();
+  expect(
+    chatPreviewOutput(dryRun({ ok: true, data: { final_output: 1 } }, "input-available")),
+  ).toBeNull();
 });

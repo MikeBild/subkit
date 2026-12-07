@@ -28,7 +28,6 @@
   "apps/cockpit/src/features/chat/ui/question-dock.tsx",
   "apps/cockpit/src/features/chat/ui/reauth-card.tsx",
   "apps/cockpit/src/features/chat/ui/run-approval-card.tsx",
-  "apps/cockpit/src/features/chat/ui/run-result-card.tsx",
   "apps/cockpit/src/features/chat/ui/sensitive-preview-card.tsx",
   "apps/cockpit/src/features/chat/ui/sources-line.tsx",
   "apps/cockpit/src/features/chat/ui/start.tsx",

@@ -211,6 +211,8 @@ async function chatToRun(locale: Locale) {
   await follow(app, "chat-live-test-run");
   app.at(`/runs/${RUN}`);
   expect(app.text()).toContain(runDetail.result_markdown);
+  expect(app.find("run-detail-audit")).toBeNull();
+  await app.click("run-detail-technical-toggle");
   expect(app.find("run-detail-audit")?.textContent).toBe(app.t("runs.detail.audit"));
   await follow(app, "run-detail-audit");
   app.at("/audit");

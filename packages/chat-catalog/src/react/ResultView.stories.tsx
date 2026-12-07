@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { de } from "@ui/i18n/de";
+import { en } from "@ui/i18n/en";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { RESULT_SAMPLES } from "../cards/result-samples.ts";
 import { cardToSurface } from "../cards/to-surface.ts";
@@ -8,6 +9,7 @@ import { SurfacePlayer } from "./SurfacePlayer.tsx";
 
 const labels = de.catalog;
 const r = labels.result;
+const rEn = en.catalog.result;
 
 const meta = {
   title: "Catalog/ResultView",
@@ -28,18 +30,64 @@ type Story = StoryObj<typeof meta>;
 
 const view = (canvasElement: HTMLElement) => within(canvasElement);
 
-export const JsonObject: Story = {
+export const Record: Story = {
+  args: { payload: RESULT_SAMPLES.record, label: r.heading },
   play: async ({ canvasElement }) => {
     const canvas = view(canvasElement);
-    await expect(canvas.getByText("Acme GmbH")).toBeVisible();
-    const address = canvas.getByRole("button", { name: "address" });
-    await expect(address).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByText(r.shape.record(5))).toBeVisible();
+    await expect(canvas.getByTestId("result-record-headline")).toHaveTextContent("Leichter Regen");
+    const stats = canvas.getByRole("list", { name: r.stats });
+    await expect(within(stats).getAllByRole("listitem")).toHaveLength(3);
+    await expect(within(stats).getByText("Hoechsttemperatur")).toBeVisible();
+    await expect(within(stats).getByText(/^6,1\s°C$/)).toBeVisible();
+    await expect(within(stats).getByText(/^100\s%$/)).toBeVisible();
+    await expect(canvas.getByText("Datum")).toBeVisible();
+    await expect(canvas.queryByText(/hoechsttemperatur_c/)).toBeNull();
+    await userEvent.click(canvas.getByRole("radio", { name: r.raw }));
+    const raw = canvas.getByRole("textbox", { name: r.raw }) as HTMLTextAreaElement;
+    await expect(raw.value).toContain('"hoechsttemperatur_c": 6.1');
+  },
+};
+
+export const RecordEnglish: Story = {
+  args: { payload: RESULT_SAMPLES.record, label: rEn.heading },
+  globals: { locale: "en" },
+  play: async ({ canvasElement }) => {
+    const canvas = view(canvasElement);
+    await expect(canvas.getByText(rEn.shape.record(5))).toBeVisible();
+    const stats = canvas.getByRole("list", { name: rEn.stats });
+    await expect(within(stats).getByText(/^6\.1\s°C$/)).toBeVisible();
+    await expect(within(stats).getByText(/^100\s?%$/)).toBeVisible();
+  },
+};
+
+export const RecordWithNestedFields: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = view(canvasElement);
+    await expect(canvas.getByTestId("result-record-headline")).toHaveTextContent("Acme GmbH");
+    await expect(canvas.getByText("Revenue")).toBeVisible();
+    await expect(canvas.getByText(r.yes)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /\{3\}/ }));
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = await body.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByText("Berlin")).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+  },
+};
+
+export const JsonObject: Story = {
+  args: { payload: RESULT_SAMPLES.nested },
+  play: async ({ canvasElement }) => {
+    const canvas = view(canvasElement);
+    await expect(canvas.getByText(r.shape.structure)).toBeVisible();
+    await expect(canvas.getByText("ord_7")).toBeVisible();
+    const customer = canvas.getByRole("button", { name: "customer" });
+    await expect(customer).toHaveAttribute("aria-expanded", "true");
     await expect(canvas.getByText("Berlin")).toBeVisible();
-    await userEvent.click(address);
+    await userEvent.click(customer);
     await expect(canvas.queryByText("Berlin")).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "0" }));
-    await expect(canvas.getByText("Kim Lee")).toBeVisible();
-    await expect(canvas.getByText(r.yes)).toBeVisible();
+    await expect(canvas.getByText("A-1")).toBeVisible();
   },
 };
 
@@ -49,13 +97,14 @@ export const ArrayOfObjectsVirtualized: Story = {
     const canvas = view(canvasElement);
     const region = canvas.getByRole("region", { name: "invoices.json" });
     await expect(region.querySelectorAll("tbody tr[aria-rowindex]").length).toBeLessThan(80);
+    await expect(canvas.getByText(r.shape.list(240))).toBeVisible();
     await expect(canvas.getByText(r.rows(240, 240))).toBeVisible();
     await userEvent.type(canvas.getByRole("searchbox", { name: r.filter }), "INV-1239");
     await waitFor(() => expect(canvas.getByText(r.rows(1, 240))).toBeVisible());
     await userEvent.clear(canvas.getByRole("searchbox", { name: r.filter }));
-    await userEvent.click(canvas.getByRole("button", { name: r.sortBy("amount") }));
-    await userEvent.click(canvas.getByRole("button", { name: r.sortBy("amount") }));
-    const header = canvas.getByRole("button", { name: r.sortBy("amount") }).closest("th");
+    await userEvent.click(canvas.getByRole("button", { name: r.sortBy("Amount") }));
+    await userEvent.click(canvas.getByRole("button", { name: r.sortBy("Amount") }));
+    const header = canvas.getByRole("button", { name: r.sortBy("Amount") }).closest("th");
     await expect(header).toHaveAttribute("aria-sort", "descending");
     await expect(canvas.getAllByRole("button", { name: /\[2\]/ }).length).toBeGreaterThan(0);
   },
@@ -86,6 +135,44 @@ export const SeriesAsChart: Story = {
     await expect(canvas.getByRole("figure")).toBeVisible();
     await userEvent.click(canvas.getByRole("tab", { name: r.table }));
     await expect(canvas.getByRole("region", { name: "Revenue per month" })).toBeVisible();
+  },
+};
+
+export const TableEnglish: Story = {
+  args: { payload: RESULT_SAMPLES.table, label: rEn.heading },
+  globals: { locale: "en" },
+  play: async ({ canvasElement }) => {
+    const canvas = view(canvasElement);
+    await expect(canvas.getByText(rEn.shape.list(240))).toBeVisible();
+    await expect(canvas.getByRole("button", { name: rEn.sortBy("Customer") })).toBeVisible();
+  },
+};
+
+export const SeriesEnglish: Story = {
+  args: { payload: RESULT_SAMPLES.series, label: rEn.heading },
+  globals: { locale: "en" },
+  play: async ({ canvasElement }) => {
+    const canvas = view(canvasElement);
+    await expect(canvas.getByText(rEn.shape.timeSeries(5))).toBeVisible();
+    await expect(canvas.getByRole("figure")).toBeVisible();
+  },
+};
+
+export const MarkdownEnglish: Story = {
+  args: { payload: RESULT_SAMPLES.markdown, label: rEn.heading },
+  globals: { locale: "en" },
+  play: async ({ canvasElement }) => {
+    await expect(view(canvasElement).getByText(rEn.shape.text)).toBeVisible();
+  },
+};
+
+export const FileEnglish: Story = {
+  args: { payload: RESULT_SAMPLES.file, label: rEn.heading },
+  globals: { locale: "en" },
+  play: async ({ canvasElement }) => {
+    const canvas = view(canvasElement);
+    await expect(canvas.getByText(rEn.shape.file)).toBeVisible();
+    await expect(canvas.getByText(/4\.5 MB/)).toBeVisible();
   },
 };
 

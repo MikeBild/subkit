@@ -17,6 +17,29 @@ const invoices = Array.from({ length: 240 }, (_, index) => ({
 }));
 
 export const RESULT_SAMPLES = {
+  record: {
+    mime: "application/json",
+    data: {
+      datum: "2026-12-08",
+      wetterlage: "Leichter Regen",
+      tiefsttemperatur_c: 0.7,
+      hoechsttemperatur_c: 6.1,
+      maximale_niederschlagswahrscheinlichkeit_prozent: 100,
+    },
+  },
+  nested: {
+    mime: "application/json",
+    name: "order.json",
+    data: {
+      id: "ord_7",
+      customer: { name: "Acme GmbH", city: "Berlin" },
+      lines: [
+        { sku: "A-1", quantity: 2 },
+        { sku: "B-4", quantity: 1 },
+      ],
+      shipping: { carrier: "DHL", tracking: "00340434161094042557" },
+    },
+  },
   object: {
     mime: "application/json",
     name: "customer.json",
