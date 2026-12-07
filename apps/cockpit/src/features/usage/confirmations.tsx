@@ -1,4 +1,5 @@
-import { ActionButton, Section, TileSkeleton } from "@/components/cockpit/patterns";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { ActionButton, Section } from "@/components/cockpit/patterns";
 import type { ConfirmationSummary, Read } from "@/features/usage/model/operations-figures";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -12,6 +13,26 @@ export function confirmationLineParts(summary: ConfirmationSummary): {
     medianPerRun: summary.runs > 0 ? summary.medianPerRun : null,
     covered: summary.covered,
   };
+}
+
+export function ConfirmationsSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className="flex flex-col gap-3"
+      data-testid="usage-confirmations-loading"
+    >
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      <span aria-hidden className="flex h-5 items-center">
+        <Skeleton className="h-4 w-80" />
+      </span>
+      <span aria-hidden className="flex h-5 items-center">
+        <Skeleton className="h-4 w-28" />
+      </span>
+    </div>
+  );
 }
 
 export function ConfirmationsSection({
@@ -29,7 +50,7 @@ export function ConfirmationsSection({
   });
   const summary = read.state === "answered" ? read.value : null;
   const body = () => {
-    if (pending) return <TileSkeleton />;
+    if (pending) return <ConfirmationsSkeleton />;
     if (summary === null)
       return (
         <p

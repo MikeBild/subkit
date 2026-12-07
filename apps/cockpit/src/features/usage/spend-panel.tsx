@@ -12,6 +12,8 @@ import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
 import type { SpendIntent, SpendPanel } from "./spend-model";
 
+const SPEND_BODY = "flex flex-col gap-3";
+
 export function SpendPanelView({
   panel,
   loading = false,
@@ -55,10 +57,16 @@ export function SpendPanelView({
         )}
       </div>
       {loading ? (
-        <div className="flex flex-col gap-3" data-testid="us-spend-loading">
+        <div role="status" aria-busy="true" className={SPEND_BODY} data-testid="us-spend-loading">
+          <span className="sr-only">{t("platform.inProgress")}</span>
           <Skeleton className="h-8 w-28" />
-          <Skeleton className="h-2 w-full" />
-          <Skeleton className="h-4 w-20" />
+          <div aria-hidden className="flex min-w-0 flex-col gap-1.5" data-slot="meter-skeleton">
+            <div className="flex h-4 items-center justify-between gap-3">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-2 w-full rounded-full" />
+          </div>
         </div>
       ) : failed ? (
         <ErrorNotice
@@ -68,7 +76,7 @@ export function SpendPanelView({
           primary={{ label: t("kn.retry"), onClick: onRetry }}
         />
       ) : panel ? (
-        <div className="flex flex-col gap-3" data-testid="us-spend">
+        <div className={SPEND_BODY} data-testid="us-spend">
           <p className="font-mono text-2xl font-semibold" data-testid="us-spend-spent">
             {usd(panel.spent)}
           </p>

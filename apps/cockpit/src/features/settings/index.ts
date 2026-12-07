@@ -229,7 +229,7 @@ export { BrandingAppearance, BrandingAttribution, BrandingWordmark } from "./ui/
 export { NotificationSettings, useNotificationActions } from "./ui/notification-settings";
 export { PackageExportDialog, PackageImportDialog, usePackageActions } from "./ui/package-dialogs";
 export { AiArea } from "./ui/settings-ai";
-export { AreaList } from "./ui/settings-area-list";
+export { AreaList, AreaListSkeleton } from "./ui/settings-area-list";
 export { DevicesArea } from "./ui/settings-devices";
 export type { GuidedContext } from "./ui/settings-guided";
 export { HelpArea } from "./ui/settings-help";

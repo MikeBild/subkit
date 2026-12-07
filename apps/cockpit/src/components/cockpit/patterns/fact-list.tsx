@@ -11,11 +11,42 @@ export interface Fact {
   testId?: string;
 }
 
-const GRID = "grid grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm";
 const LINE = "flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm [&>div>dt]:min-w-[7.5rem]";
 const BOX = "@container/facts overflow-hidden rounded-lg border text-sm";
 const ROW =
   "grid min-w-0 gap-0.5 border-t px-3.5 py-2.5 first:border-t-0 @md/facts:grid-cols-[minmax(6rem,10rem)_minmax(0,1fr)] @md/facts:gap-x-4";
+
+const STACKED = "space-y-3";
+
+export function FactListSkeleton({
+  rows = 4,
+  layout = "default",
+}: {
+  rows?: number;
+  layout?: "default" | "stacked";
+}) {
+  const stacked = layout === "stacked";
+  const single = !stacked && rows === 1;
+  return (
+    <div
+      aria-hidden
+      data-slot="fact-list-skeleton"
+      data-shape={stacked ? "stacked" : single ? "line" : "box"}
+      className={stacked ? STACKED : single ? LINE : BOX}
+    >
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className={stacked ? undefined : single ? "contents" : ROW}>
+          <span className={cn("flex items-center", stacked ? "h-4" : "h-5 min-w-[7.5rem]")}>
+            <Skeleton className={stacked ? "h-3 w-20" : "h-3.5 w-24"} />
+          </span>
+          <span className={cn("flex h-5 items-center", stacked && "mt-1")}>
+            <Skeleton className={cn("h-3.5", index % 2 ? "w-1/3" : "w-1/2")} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function FactList({
   items,
@@ -38,18 +69,9 @@ export function FactList({
         data-loading-phase={phase}
         role="status"
         aria-busy="true"
-        className={cn(GRID, phase === "reserve" ? "invisible" : "sk-fade-in")}
+        className={phase === "reserve" ? "invisible" : "sk-fade-in"}
       >
-        {Array.from({ length: rows }, (_, index) => (
-          <div key={index} className="contents">
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-24" />
-            </span>
-            <span className="flex h-5 items-center">
-              <Skeleton className={cn("h-3.5", index % 2 ? "w-1/3" : "w-1/2")} />
-            </span>
-          </div>
-        ))}
+        <FactListSkeleton rows={rows} layout={layout} />
       </div>
     );
   }
@@ -60,7 +82,7 @@ export function FactList({
       data-slot="fact-list"
       data-testid={testId}
       data-shape={stacked ? "stacked" : single ? "line" : "box"}
-      className={stacked ? "space-y-3" : single ? LINE : BOX}
+      className={stacked ? STACKED : single ? LINE : BOX}
     >
       {items.map((item, index) => (
         <div

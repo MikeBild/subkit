@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel, Pill } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { BookOpenCheck } from "lucide-react";
@@ -28,6 +29,41 @@ import { reportFailure } from "@/lib/action-failure";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
 
+const RULES_AREA = "flex flex-col gap-4";
+const RULES_PANEL = "py-1";
+const RULE_ROW = "grid gap-2.5 py-3";
+const RULE_HEAD = "flex flex-wrap items-start justify-between gap-3";
+
+export function RuleRowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <Panel className={RULES_PANEL}>
+      <ul aria-hidden className="divide-y" data-slot="rule-rows-skeleton">
+        {Array.from({ length: rows }, (_, index) => (
+          <li key={index} className={RULE_ROW}>
+            <div className={RULE_HEAD}>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Skeleton className="size-8 shrink-0 rounded-lg" />
+                <Skeleton className={index % 2 ? "h-5 w-32" : "h-5 w-48"} />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <div className="flex gap-2">
+                <Skeleton className="h-10 w-20 rounded-control" />
+                <Skeleton className="h-10 w-20 rounded-control" />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Skeleton className="h-6 w-28 rounded-full" />
+              <Skeleton className="h-6 w-36 rounded-full" />
+              <Skeleton className="h-6 w-24 rounded-full" />
+            </div>
+            <Skeleton className="h-3 w-40" />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 export function RuleRow({
   rule,
   busy,
@@ -50,12 +86,12 @@ export function RuleRow({
   const expired = active && rule.expired;
   return (
     <li
-      className="grid gap-2.5 py-3"
+      className={RULE_ROW}
       data-testid={`settings-rule-${rule.state}`}
       data-rule-state={rule.state}
       data-rule-expired={expired ? "true" : undefined}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={RULE_HEAD}>
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <IconTile>
             <BookOpenCheck />
@@ -183,20 +219,31 @@ export function RulesArea() {
         rows={errorRows(rules.error, t)}
       />
     );
-  if (!rules.data) return <DataState state="loading" testId="settings-rules-loading" />;
+  if (!rules.data)
+    return (
+      <div className={RULES_AREA} data-testid="settings-area-rules">
+        <AskFirstSwitch />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          testId="settings-rules-loading"
+          skeleton={<RuleRowsSkeleton />}
+        />
+      </div>
+    );
   const { active, offered } = splitRules(
     rules.data.map((rule) => namedConnector(rule, (id) => names.get(id))),
   );
   const busy = revoke.isPending || decide.isPending || renew.isPending;
   return (
-    <div className="flex flex-col gap-4" data-testid="settings-area-rules">
+    <div className={RULES_AREA} data-testid="settings-area-rules">
       <AskFirstSwitch />
       {active.length + offered.length === 0 ? (
         <div data-testid="settings-rules-empty">
           <EmptyState icon={BookOpenCheck} title={t("rules.empty")} text={t("rules.emptyText")} />
         </div>
       ) : (
-        <Panel className="py-1">
+        <Panel className={RULES_PANEL}>
           <ul className="divide-y" data-testid="settings-rules-list">
             {[...offered, ...active].map((rule) => (
               <RuleRow

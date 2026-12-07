@@ -61,6 +61,7 @@ export function AppsTab() {
         <RecordTable
           collectionId="apps-list"
           columns={columns}
+          pending={query.isPending}
           data={items}
           onOpen={(row) => setOpenedId(row.id)}
           rowLabel={(row) => t("apps.openRow", { id: row.id })}

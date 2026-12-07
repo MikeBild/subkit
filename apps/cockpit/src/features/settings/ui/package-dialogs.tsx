@@ -1,7 +1,7 @@
 import { formatBytes } from "@shared/file-kinds.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ListRowsSkeleton } from "@ui/atoms/skeleton";
+import { Skeleton } from "@ui/atoms/skeleton";
 import type { DataTableColumn } from "@ui/lib/table";
 import { DropZone } from "@ui/molecules/drop-zone";
 import {
@@ -324,12 +324,12 @@ export function PackageExportChoice({
           </search>
         ) : null}
         {shown.length > 0 ? (
-          <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto text-sm @md:grid-cols-2 @3xl:grid-cols-3">
+          <div className={CATEGORY_GRID}>
             {shown.map(({ category, count }) => (
               <label
                 key={category}
                 htmlFor={`settings-packages-category-${category}`}
-                className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2"
+                className={CATEGORY_CHIP}
               >
                 <Checkbox
                   id={`settings-packages-category-${category}`}
@@ -346,7 +346,7 @@ export function PackageExportChoice({
             ))}
           </div>
         ) : categoriesPending ? (
-          <Loadable loading skeleton={<ListRowsSkeleton rows={2} />}>
+          <Loadable loading skeleton={<CategoryChipsSkeleton />}>
             {null}
           </Loadable>
         ) : (
@@ -369,6 +369,24 @@ export function PackageExportChoice({
       <p className="text-xs text-muted-foreground">
         {t("settings.packages.export.dependencies")}. {t("settings.packages.export.scope")}
       </p>
+    </div>
+  );
+}
+
+const CATEGORY_GRID =
+  "grid max-h-64 grid-cols-1 gap-2 overflow-y-auto text-sm @md:grid-cols-2 @3xl:grid-cols-3";
+const CATEGORY_CHIP = "flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2";
+
+export function CategoryChipsSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div aria-hidden data-slot="category-chips-skeleton" className={CATEGORY_GRID}>
+      {Array.from({ length: count }, (_, index) => (
+        <span key={index} className={CATEGORY_CHIP}>
+          <Skeleton className="size-4 shrink-0 rounded-[4px]" />
+          <Skeleton className={index % 2 ? "h-4 w-20" : "h-4 w-28"} />
+          <Skeleton className="ml-auto h-3 w-4" />
+        </span>
+      ))}
     </div>
   );
 }

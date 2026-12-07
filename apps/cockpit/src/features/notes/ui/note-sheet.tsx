@@ -1,4 +1,5 @@
 import { Pill } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { absolute } from "@/app/links";
 import {
   ActionMenu,
@@ -43,6 +44,37 @@ const MENU_LABEL: Record<Exclude<NoteAction, "confirm" | "restore">, NotesKey> =
   archive: "notes.archive",
   forget: "notes.forget",
 };
+
+export function NoteSheetSkeleton() {
+  const nt = useNotesText();
+  const { t } = useI18n();
+  return (
+    <div className="grid gap-6" data-slot="note-sheet-skeleton">
+      <div aria-hidden className="grid gap-1">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+      <section className="grid gap-2">
+        <SectionHeading>{nt("notes.sheet.why")}</SectionHeading>
+        <div aria-hidden className="grid gap-1.5">
+          <div className="grid gap-1">
+            <Skeleton className="h-3 w-16" />
+            <div className="grid gap-1 border-s-2 ps-3">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-3/4" />
+            </div>
+          </div>
+          <Skeleton className="h-3 w-40" />
+        </div>
+      </section>
+      <div aria-hidden className="flex h-8 items-center gap-1.5 text-base font-semibold">
+        <Skeleton className="size-4" />
+        {t("common.technical")}
+      </div>
+    </div>
+  );
+}
 
 function Sources({ sources }: { sources: readonly PersonalNoteSource[] }) {
   const nt = useNotesText();
@@ -211,6 +243,7 @@ export function NoteSheet({
         ) : undefined
       }
       loading={loading}
+      skeleton={<NoteSheetSkeleton />}
       testId="notes-sheet"
     >
       {note ? (

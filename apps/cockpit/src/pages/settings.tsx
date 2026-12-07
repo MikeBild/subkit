@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
+import { SettingsRowSkeleton } from "@ui/molecules/settings-row";
 import { RotateCw } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -33,6 +35,7 @@ import {
   AiPage,
   AiRoleRoutes,
   AreaList,
+  AreaListSkeleton,
   applySettingsPatch,
   areaStatus,
   changedSettings,
@@ -490,7 +493,7 @@ export function SettingsPage() {
       : []),
   ]);
   const frame = (area: SettingAreaId, children: ReactNode) => (
-    <div className="flex min-w-0 flex-col gap-4" data-testid="settings-area-frame">
+    <div className={AREA_FRAME} data-testid="settings-area-frame">
       {area === "operations" ? (
         <p className="text-xs text-muted-foreground" data-testid="settings-area-audience">
           {t("settings.area.operations.audience")}
@@ -632,7 +635,20 @@ export function SettingsPage() {
         ) : !engineShown ? (
           frame("notifications", <NotificationRules />)
         ) : view === "loading" ? (
-          <DataState state="loading" testId="settings-loading" />
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            testId="settings-loading"
+            skeleton={
+              level.kind === "all" ? (
+                <AllSettingsSkeleton />
+              ) : (
+                <div className={AREA_FRAME}>
+                  <AreaListSkeleton area={level.area} />
+                </div>
+              )
+            }
+          />
         ) : view === "error" ? (
           <LoadFailed
             title={t("resource.loadFailed", {
@@ -799,6 +815,50 @@ function GuidedArea({
   return <AreaList area={area} ctx={ctx} />;
 }
 
+const AREA_FRAME = "flex min-w-0 flex-col gap-4";
+const ALL_SETTINGS = "flex flex-col gap-4";
+const ALL_GRID =
+  "grid grid-cols-[minmax(0,1fr)] gap-6 @min-[720px]/settings:grid-cols-[200px_minmax(0,1fr)]";
+
+function AllSettingsSkeleton() {
+  return (
+    <div aria-hidden className={ALL_SETTINGS} data-slot="settings-all-skeleton">
+      <div className="flex flex-col gap-4">
+        <span className="flex h-5 w-72 items-center">
+          <Skeleton className="h-4 w-full" />
+        </span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-3">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-10 w-48 rounded-control" />
+        </div>
+      </div>
+      <div className="@container/settings grid gap-5">
+        <div className={ALL_GRID}>
+          <div className="hidden flex-col gap-1 @min-[720px]/settings:flex">
+            {Array.from({ length: 8 }, (_, index) => (
+              <Skeleton key={index} className={index % 3 ? "h-7 w-32" : "h-7 w-40"} />
+            ))}
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <Skeleton className="h-10 w-full rounded-control @min-[720px]/settings:hidden" />
+            <Skeleton className="h-6 w-40" />
+            <div className="@container/settings-panel overflow-hidden rounded-lg border">
+              {Array.from({ length: 5 }, (_, index) => (
+                <SettingsRowSkeleton
+                  key={index}
+                  control="select"
+                  className="border-t px-4 py-2.5 first:border-t-0"
+                  controlClassName="w-full @min-[560px]/settings-panel:w-80"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AllSettings({
   data,
   items: allItems,
@@ -926,7 +986,7 @@ function AllSettings({
     allItems.filter((item) => settingSectionOf(item.path) === section);
 
   return (
-    <div className="flex flex-col gap-4" data-testid="settings-all">
+    <div className={ALL_SETTINGS} data-testid="settings-all">
       <SettingsSummary
         total={allItems.length}
         changed={changedCount}
@@ -949,7 +1009,7 @@ function AllSettings({
             {t("settings.leafMissing", { path: leaf })}
           </p>
         ) : null}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @min-[720px]/settings:grid-cols-[200px_minmax(0,1fr)]">
+        <div className={ALL_GRID}>
           <div
             className="hidden min-w-0 self-start overflow-x-hidden @min-[720px]/settings:sticky @min-[720px]/settings:top-0 @min-[720px]/settings:block @min-[720px]/settings:max-h-[calc(100dvh-7rem)] @min-[720px]/settings:overflow-y-auto"
             data-testid="settings-section-list"

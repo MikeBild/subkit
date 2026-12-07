@@ -163,6 +163,7 @@ export function GroupsTab({ action }: { action: ReactNode }) {
         <RecordTable
           collectionId="groups-list"
           columns={columns}
+          pending={query.isPending}
           data={items}
           onOpen={(row) => setOpenedId(row.id)}
           rowLabel={(row) => t("groups.openRow", { name: row.name })}
