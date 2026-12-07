@@ -1,3 +1,5 @@
+import { FINAL_RUN_SAVE_ONLY } from "./i18n/final-run-pick.ts";
+
 export interface OpenQuestion {
   readonly tool_name: string;
   readonly input?: unknown;
@@ -127,6 +129,15 @@ function yesWithAction(text: string): boolean {
     (YES.has(first) || YES_ACTION_WORDS.has(first)) &&
     rest.every((word) => YES_ACTION_WORDS.has(word))
   );
+}
+
+export type FinalRunReply = "run" | "save";
+
+export function finalRunReply(text: string): FinalRunReply | null {
+  const said = normalized(text).replace(/,/gu, "").replace(/’/gu, "'");
+  if (!said || said.length > 60) return null;
+  if (FINAL_RUN_SAVE_ONLY.has(said)) return "save";
+  return typedYesNo(text) === true ? "run" : null;
 }
 
 export function typedYesNo(text: string): boolean | null {

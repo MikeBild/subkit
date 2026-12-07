@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ERROR_CATALOG, ERROR_CAUSE_LABELS } from "@shared/error-catalog.ts";
+import { RETIRED_ENGLISH, RETIRED_GERMAN } from "@shared/i18n/retired-terms.ts";
 import { de as uiGerman } from "@ui/i18n/de";
 import { en as uiEnglish } from "@ui/i18n/en";
 import { CATALOGS } from "@/lib/i18n";
@@ -66,33 +67,6 @@ const ALL_ENGLISH: Record<string, string> = {
   ...errorTexts("en"),
   ...DESKTOP_ENGLISH,
 };
-
-const RETIRED_GERMAN = [
-  /Reparatur/,
-  /reparier/i,
-  /Live-Test/,
-  /Entwicklungstest/,
-  /Testlauf/,
-  /Ausführungsrecht/,
-  /Ausführungsfreigabe/,
-  /in Betrieb/i,
-  /(^|[^a-zäöüß])gespeicherte Änderung/i,
-  /vorbereitete Version/i,
-  /Zugriff freigeben/,
-  /Ausweich/,
-  /(?<!Client-)\bSecret\b/,
-  /\bAdmin\b/,
-];
-
-const RETIRED_ENGLISH = [
-  /\brepair/i,
-  /live test/i,
-  /development test/i,
-  /execution authority/i,
-  /execution approval/i,
-  /into service/i,
-  /(^|[^a-z])saved change/i,
-];
 
 const STANDING_APPROVAL_VERBS = new Set([
   "authority.review.approve",

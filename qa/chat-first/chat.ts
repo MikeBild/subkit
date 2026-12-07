@@ -18,7 +18,9 @@ interface ConversationDetail {
 }
 
 export const approveButton = (page: Page): Locator =>
-  page.locator('[data-testid$="-approval-approve"]').last();
+  page.locator('[data-testid$="-approval-approve"], [data-testid$="-approval-run-now"]').last();
+export const saveOnlyButton = (page: Page): Locator =>
+  page.locator('[data-testid$="-approval-save-only"]').last();
 export const approvalCard = (page: Page): Locator =>
   page.locator('[data-testid$="-approval"]').last();
 export const composer = (page: Page): Locator => page.getByTestId("chat-composer-input");
@@ -78,11 +80,10 @@ export async function startCardConversation(page: Page, journey: Journey): Promi
 
 export async function saveThroughCard(page: Page, journey: Journey, id: string): Promise<void> {
   await journey.step(
-    "Approve the card with “Review” and “Save draft” (reviewWorkflow.open, reviewWorkflow.confirmSave)",
+    "Choose “Only save” on the card (finalRun.saveOnly)",
     "Exactly one inactive list-users draft is saved and no approval stays pending",
     async () => {
-      await approveButton(page).click();
-      await page.getByTestId("workflow-review-confirm").click();
+      await saveOnlyButton(page).click();
       await expect.poll(() => savedWorkflows(journey.admin).then((rows) => rows.length)).toBe(1);
       await expect.poll(() => pendingApproval(journey.person, id)).toBeNull();
       return "One list-users workflow saved, pending approval cleared";

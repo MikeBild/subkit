@@ -9808,11 +9808,13 @@
       "id": "chat-typed-yes-keeps-action-card-open-without-saving",
       "surface": "cockpit",
       "persona": "Workspace member",
-      "goal": "Offene Freigabekarte beim Tippen von „yes“ beibehalten",
+      "goal": "A typed “yes” confirms the one open final-run card",
       "channel": "Cockpit",
       "status": "spec-only",
       "criteria": [
-        "Offene Freigabekarte beim Tippen von „yes“ beibehalten"
+        "With exactly one open final-run card, a typed “yes” confirms it: saved, turned on and one run",
+        "A typed “only save” saves without turning it on or starting a run",
+        "With several open cards, SubKit asks once which one is meant and saves nothing"
       ],
       "issue": 635
     },
@@ -35334,10 +35336,10 @@
       "id": "chat-first-04-typed-yes-answers-open-card",
       "surface": "cockpit",
       "persona": "Workspace owner on a fresh SubKit with the mock LLM",
-      "goal": "Answer the one open card by typing “ja”",
-      "given": "Person setting ask_before_writing; a users API connector; the mock plan for “please list users from the api” ends with one card “Workflow-Entwurf speichern”.",
+      "goal": "Confirm the one open final-run card by typing “ja”",
+      "given": "Person setting ask_before_writing; a users API connector; the mock plan for “please list users from the api” ends with one final-run card after the trial run.",
       "action": "Type “ja” in the composer while the card is open.",
-      "expected": "The open card is fulfilled: one list-users draft is saved and no approval stays pending.",
+      "expected": "The final-run card is confirmed: the list-users workflow is saved, turned on and runs once; no approval stays pending.",
       "readback": "Workflow list over the system API key and the conversation's pending approval over a second personal API key.",
       "channel": "Cockpit and independent HTTP readback",
       "source": {
@@ -35347,9 +35349,9 @@
       "status": "known-failing",
       "tier": "full",
       "criteria": [
-        "A typed “ja”, “speichern” or “freigeben” answers the one open card",
-        "Exactly one list-users draft is saved and no approval stays pending",
-        "The card shows its fulfilled state and offers no further decision"
+        "A typed “ja” confirms the one open final-run card",
+        "The list-users workflow is saved and active, exactly one run starts and no approval stays pending",
+        "The card shows its confirmed state, names the typed reply as the source and offers no further decision"
       ],
       "suite": "chat-first",
       "severity": "major",

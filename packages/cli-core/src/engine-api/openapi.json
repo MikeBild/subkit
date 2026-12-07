@@ -46919,6 +46919,105 @@
               "schedule"
             ]
           },
+          "run_input_available": {
+            "type": "boolean",
+            "description": "True when the dry run left an input the first real run can reuse."
+          },
+          "environment_blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "dev",
+                    "prod"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "connector_missing",
+                    "connector_without_sign_in",
+                    "connector_needs_sign_in_again",
+                    "connector_switched_off"
+                  ]
+                },
+                "step_id": {
+                  "type": "string"
+                },
+                "connector_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "environment",
+                "code",
+                "step_id",
+                "connector_name"
+              ]
+            },
+            "description": "Why an environment cannot run this workflow yet, per connector step."
+          },
+          "public_connectors_to_promote": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connector_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "connector_id",
+                "slug",
+                "display_name"
+              ]
+            },
+            "default": [],
+            "description": "Public connectors that move from test to production when this run is confirmed."
+          },
+          "approval": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "rule",
+                  "confirmed",
+                  "read_only",
+                  "none"
+                ]
+              },
+              "rule_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "revision": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "required",
+              "reason"
+            ]
+          },
           "result": {
             "type": [
               "object",
@@ -46958,6 +47057,82 @@
                   "null"
                 ],
                 "format": "uuid"
+              },
+              "approval_source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "click",
+                  "typed",
+                  "rule",
+                  null
+                ],
+                "description": "How the final run was confirmed: a click, a typed short reply or a rule."
+              },
+              "approval_rule": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ids",
+                  "revision",
+                  "name"
+                ],
+                "description": "The workspace rule that confirmed the final run instead of the person."
+              },
+              "run": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "not_requested",
+                      "blocked",
+                      "queued",
+                      "running",
+                      "succeeded",
+                      "failed"
+                    ]
+                  },
+                  "execution_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "execution_id",
+                  "reason"
+                ]
               }
             },
             "required": [
@@ -46967,7 +47142,9 @@
               "saved",
               "activated",
               "granted",
-              "pair_request_id"
+              "pair_request_id",
+              "approval_source",
+              "run"
             ]
           }
         },
@@ -46986,7 +47163,11 @@
           "affected_triggers",
           "actions",
           "suggested_actions",
-          "result"
+          "run_input_available",
+          "environment_blocks",
+          "approval",
+          "result",
+          "public_connectors_to_promote"
         ]
       },
       "SuggestNextFeedbackResponse": {
@@ -89130,6 +89311,18 @@
                   },
                   "save_only": {
                     "type": "boolean"
+                  },
+                  "start_run": {
+                    "type": "boolean",
+                    "description": "Start one run with the dry-run input right after the approval."
+                  },
+                  "approval_source": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "typed"
+                    ],
+                    "description": "How the person confirmed: a click on the card or a typed short reply."
                   }
                 },
                 "required": [

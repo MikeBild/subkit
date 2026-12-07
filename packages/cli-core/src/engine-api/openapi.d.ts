@@ -25669,6 +25669,13 @@ export interface paths {
                     "application/json": {
                         expected_snapshot_digest: string;
                         save_only?: boolean;
+                        /** @description Start one run with the dry-run input right after the approval. */
+                        start_run?: boolean;
+                        /**
+                         * @description How the person confirmed: a click on the card or a typed short reply.
+                         * @enum {string}
+                         */
+                        approval_source?: "click" | "typed";
                     };
                 };
             };
@@ -44485,6 +44492,34 @@ export interface components {
                     paused?: boolean;
                 } | null;
             };
+            /** @description True when the dry run left an input the first real run can reuse. */
+            run_input_available: boolean;
+            /** @description Why an environment cannot run this workflow yet, per connector step. */
+            environment_blocks: {
+                /** @enum {string} */
+                environment: "dev" | "prod";
+                /** @enum {string} */
+                code: "connector_missing" | "connector_without_sign_in" | "connector_needs_sign_in_again" | "connector_switched_off";
+                step_id: string;
+                connector_name: string | null;
+            }[];
+            /**
+             * @description Public connectors that move from test to production when this run is confirmed.
+             * @default []
+             */
+            public_connectors_to_promote: {
+                /** Format: uuid */
+                connector_id: string;
+                slug: string;
+                display_name: string;
+            }[];
+            approval: {
+                required: boolean;
+                /** @enum {string} */
+                reason: "rule" | "confirmed" | "read_only" | "none";
+                rule_ids?: string[];
+                revision?: number;
+            };
             result: {
                 /** Format: uuid */
                 workflow_id: string;
@@ -44497,6 +44532,24 @@ export interface components {
                 granted: boolean;
                 /** Format: uuid */
                 pair_request_id: string | null;
+                /**
+                 * @description How the final run was confirmed: a click, a typed short reply or a rule.
+                 * @enum {string|null}
+                 */
+                approval_source: "click" | "typed" | "rule" | null;
+                /** @description The workspace rule that confirmed the final run instead of the person. */
+                approval_rule?: {
+                    ids: string[];
+                    revision: number;
+                    name: string;
+                } | null;
+                run: {
+                    /** @enum {string} */
+                    state: "not_requested" | "blocked" | "queued" | "running" | "succeeded" | "failed";
+                    /** Format: uuid */
+                    execution_id: string | null;
+                    reason: string | null;
+                } | null;
             } | null;
         };
         SuggestNextFeedbackResponse: {
