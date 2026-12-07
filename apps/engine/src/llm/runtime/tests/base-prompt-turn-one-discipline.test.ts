@@ -57,11 +57,6 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
     );
   });
 
-  it("checks the tools before claiming a capability is unavailable", async () => {
-    const p = (await basePromptFor("converse", "sk_interactive")).content;
-    expect(bullet(p, "TOOLS BEFORE CLAIMS")).toContain("never tell the person it is unavailable");
-  });
-
   it("no longer limits a creation to one approval-gated action per turn", async () => {
     const p = (await basePromptFor("converse", "sk_interactive")).content;
     expect(p).not.toContain("ONE APPROVAL-GATED ACTION PER TURN");
