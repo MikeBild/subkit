@@ -70,6 +70,7 @@ import type { ChatText } from "../model/text";
 import { patchCandidateId, toolNameOf, toolPartVerdict } from "../model/tool-parts";
 import { groupMessageParts, type TranscriptGroup } from "../model/transcript";
 import { ChatApprovalCard } from "./approval-card";
+import { useChatAuthor } from "./author";
 import { ChatCardBoundary, type ChatCardKind } from "./card-boundary";
 import { ChatChoiceCard } from "./choice-card";
 import { ChatFormCard } from "./form-card";
@@ -154,6 +155,7 @@ export function ChatMessage({
   continued?: boolean;
 }) {
   const { t, locale } = useI18n();
+  const author = useChatAuthor();
   const from = messageAuthor(message.role);
   const side = bubbleSide(message.role);
   let bubbles = 0;
@@ -167,7 +169,7 @@ export function ChatMessage({
         </Bubble>
       );
     return (
-      <ChatBubble key={key} answer={side === "answer"} continued={joined}>
+      <ChatBubble key={key} answer={side === "answer"} continued={joined} author={author}>
         <div className="min-w-0 [overflow-wrap:anywhere]" data-testid={testId}>
           {body}
         </div>

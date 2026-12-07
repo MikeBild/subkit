@@ -4,6 +4,7 @@ import { ErrorNotice } from "@ui/molecules/error-notice";
 import { useEffect, useRef, useState } from "react";
 import type { Setup } from "@/api/setup";
 import { useSession } from "@/app/session";
+import { principalName } from "@/app/session-context";
 import { Button, SectionHeading, StandalonePage } from "@/components/cockpit/patterns";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
@@ -26,7 +27,9 @@ export function About({
   onLater(): void;
 }) {
   const { t } = useI18n();
-  const { permissions } = useSession();
+  const session = useSession();
+  const { permissions } = session;
+  const author = principalName(session.principal, t("common.member"));
   const a = useSetupFlow(stored, { onDone, onLater });
   const offered = isSetupJob(job) ? job : null;
   const [setup, setSetup] = useState<SetupAnswers>(
@@ -48,6 +51,7 @@ export function About({
     else setAnswered(answered + 1);
   };
   const current = editing ?? keys[answered];
+  const shownAnswers = (done ? [] : keys.slice(0, answered)).filter((k) => k !== editing);
 
   if (a.invitation)
     return (
@@ -103,19 +107,17 @@ export function About({
         <div data-testid="setup-intro">
           <Bubble>{t("setup.intro")}</Bubble>
         </div>
-        {(done ? [] : keys.slice(0, answered))
-          .filter((k) => k !== editing)
-          .map((k) => (
-            <div key={k} data-testid={`setup-answered-${k}`}>
-              <Bubble continued>{t(`setup.question.${k}`)}</Bubble>
-              <Bubble answer>
-                <span data-testid={`setup-answer-${k}`}>{setupValue(k, setup, t)}</span>
-              </Bubble>
-            </div>
-          ))}
+        {shownAnswers.map((k, index) => (
+          <div key={k} data-testid={`setup-answered-${k}`}>
+            <Bubble continued={index === 0}>{t(`setup.question.${k}`)}</Bubble>
+            <Bubble answer author={author}>
+              <span data-testid={`setup-answer-${k}`}>{setupValue(k, setup, t)}</span>
+            </Bubble>
+          </div>
+        ))}
         {current && !done && (
           <div data-testid="setup-current">
-            <Bubble continued>{t(`setup.question.${current}`)}</Bubble>
+            <Bubble continued={shownAnswers.length === 0}>{t(`setup.question.${current}`)}</Bubble>
             <div className="mb-3 mt-3">
               <SetupQuestion
                 key={current}

@@ -49,11 +49,11 @@ import {
   wantsJson,
 } from "./oidc-responses.ts";
 import {
-  accountChoiceCookie,
-  accountChoiceRequested,
   buildCookieHeader,
   clearCookieHeader,
   deriveSessionSecret,
+  freshSignInCookie,
+  freshSignInRequested,
   parseCookies,
   purgeExpiredOidcLoginStates,
   resolveOidcSession,
@@ -190,7 +190,7 @@ export function createOidcProvider(opts: OidcProviderOptions): AuthProvider {
           LOGIN_START_PATH,
         );
       }
-      const chooseAccount = accountChoiceRequested(req);
+      const freshSignIn = freshSignInRequested(req);
       const reauth = url.searchParams.get("reauth") === "1";
       const exec = db;
       let installation = null;
@@ -269,11 +269,9 @@ export function createOidcProvider(opts: OidcProviderOptions): AuthProvider {
         nonce,
         code_challenge,
         code_challenge_method: "S256",
-        ...((hostedSignup && redirectTo === "/v1/identity/recovery") || reauth
+        ...((hostedSignup && redirectTo === "/v1/identity/recovery") || reauth || freshSignIn
           ? { prompt: "login", max_age: "0" }
-          : chooseAccount
-            ? { prompt: "select_account" }
-            : {}),
+          : {}),
       });
 
       if (hostedSignup && redirectTo === "/v1/identity/recovery") {
@@ -287,12 +285,12 @@ export function createOidcProvider(opts: OidcProviderOptions): AuthProvider {
           },
         });
       }
-      if (chooseAccount) {
+      if (freshSignIn) {
         return new Response(null, {
           status: 302,
           headers: {
             location: authUrl.toString(),
-            "set-cookie": accountChoiceCookie(false),
+            "set-cookie": freshSignInCookie(false),
             "cache-control": "no-store",
           },
         });
@@ -633,6 +631,7 @@ export function createOidcProvider(opts: OidcProviderOptions): AuthProvider {
             authIdentityId: resolved.identity.id,
             redirectTo: redirectTo ?? "/cockpit",
             via: "oidc_auth_code",
+            loginProvider: adapterId,
             metadata: { provider_id: adapterId },
           });
           session.headers.append("set-cookie", clearPendingRegistrationCookie());
