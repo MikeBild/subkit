@@ -1,5 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { absolute, runHref, settingsHref, workflowHref } from "@/app/links";
@@ -36,6 +37,24 @@ const CONNECT_PATH: Readonly<Record<ChatPlatform, string>> = {
   google_chat: settingsHref(null, { area: "channels" }),
   teams: settingsHref(null, { area: "channels" }),
 };
+
+function ApprovalRowsSkeleton() {
+  return (
+    <Panel className="px-4 py-1">
+      <div className="divide-y">
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className={ROW}>
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className={index % 2 ? "h-4 w-36" : "h-4 w-52"} />
+              <Skeleton className="h-3 w-28" />
+            </div>
+            <Skeleton className="h-8 w-20 rounded-control" />
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
 
 export function ConfirmedWorkflows() {
   const { t, dateTime } = useI18n();
@@ -79,6 +98,7 @@ export function ConfirmedWorkflows() {
         <DataState
           state="loading"
           line={t("platform.inProgress")}
+          skeleton={<ApprovalRowsSkeleton />}
           testId="settings-confirmed-loading"
         />
       ) : items.length === 0 ? (
@@ -175,7 +195,12 @@ export function HeldRuns() {
           {t("approvalSettings.held.loadFailed")}
         </p>
       ) : !held.data || !settled ? (
-        <DataState state="loading" line={t("platform.inProgress")} testId="settings-held-loading" />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          skeleton={<ApprovalRowsSkeleton />}
+          testId="settings-held-loading"
+        />
       ) : waiting.length === 0 ? (
         <p className={HINT} data-testid="settings-held-empty">
           {t("approvalSettings.held.empty")}
