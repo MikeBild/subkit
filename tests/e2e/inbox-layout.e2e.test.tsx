@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { chromium } from "playwright";
 import { renderInRouter } from "../../apps/cockpit/src/components/cockpit/patterns/test-utils";
@@ -8,7 +8,10 @@ import { InboxPage } from "../../apps/cockpit/src/pages/inbox";
 
 const FIXED_NOW = Date.parse("2026-09-28T00:00:00Z");
 
+afterEach(() => setSystemTime());
+
 test("bug #1189: dated retirement details remain fully readable on mobile", async () => {
+  setSystemTime(FIXED_NOW);
   const assets = new URL("../../assets/cockpit/", import.meta.url);
   const index = await Bun.file(new URL("index.html", assets)).text();
   const styles = [...index.matchAll(/<link[^>]+rel="stylesheet"[^>]*>/g)].join("\n");
@@ -18,15 +21,18 @@ test("bug #1189: dated retirement details remain fully readable on mobile", asyn
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
     client.setQueryData(["attention"], {
-      items: [10, 31].map((days) =>
+      items: ([10, 31, -1, null, "gone"] as const).map((days) =>
         item({
           id: `connector:days-${days}`,
           kind: "connector",
-          class: "decide",
-          severity: days === 10 ? "urgent" : "notice",
+          class: days === -1 || days === "gone" ? "failing" : "decide",
+          severity: days === 31 || days === null ? "notice" : "urgent",
           reason: "needs_update",
           subject: { kind: "connector", id: `days-${days}`, name: `Vendor ${days}` },
-          deadline: new Date(Date.now() + days * 86_400_000).toISOString(),
+          deadline:
+            days === null
+              ? null
+              : new Date(FIXED_NOW + (days === "gone" ? 10 : days) * 86_400_000).toISOString(),
         }),
       ),
       snoozed: [],
@@ -75,6 +81,20 @@ test("bug #1189: dated retirement details remain fully readable on mobile", asyn
             }),
           );
         }
+        for (const [id, key, date] of [
+          [-1, "ibx.retirement.past", "2026-09-27T00:00:00Z"],
+          [null, "ibx.retirement.undated", null],
+        ] as const) {
+          const row = page.locator(`li[id$="attention:connector:days-${id}"]`);
+          expect(await row.textContent()).toContain(
+            translate(locale, key, date ? { date: formatDate(locale, date) } : undefined),
+          );
+        }
+        const gone = page.locator('li[id$="attention:connector:days-gone"]');
+        expect(await gone.textContent()).toContain(
+          translate(locale, "connectors.healthState.needsUpdate"),
+        );
+        expect(await gone.textContent()).not.toContain(formatDate(locale, "2026-10-08T00:00:00Z"));
         for (const detail of await details.all()) {
           const box = await detail.evaluate((el) => ({
             width: el.clientWidth,
