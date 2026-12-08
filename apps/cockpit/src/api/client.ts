@@ -377,10 +377,14 @@ async function toolCallCardId(conversationId: string, toolCallId: string): Promi
   });
   const cardId = cardOfToolCall(cards, toolCallId);
   if (cardId) return cardId;
-  throw new ApiError(404, {
-    code: "card_not_found",
-    message: "This step has no question to answer any more.",
-  });
+  throw new ApiError(
+    404,
+    {
+      code: "card_not_found",
+      message: "This step has no question to answer any more.",
+    },
+    null,
+  );
 }
 
 export async function respondToToolCallStream(

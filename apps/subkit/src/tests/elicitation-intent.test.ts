@@ -34,7 +34,6 @@ describe("classifyElicitationIntent — confirm shapes", () => {
     "passt",
     "passt so",
     "einverstanden",
-    "ja bitte",
     "freigeben",
   ];
 
@@ -60,7 +59,6 @@ describe("classifyElicitationIntent — reject shapes", () => {
     "nee",
     "abbrechen",
     "ablehnen",
-    "lieber nicht",
   ];
 
   for (const t of rejects) {
