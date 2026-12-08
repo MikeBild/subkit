@@ -168,9 +168,9 @@ async function stage(scene: Scene, props: Record<string, unknown> = {}) {
         return json(
           preview(
             version,
-            url.searchParams.get("environment") ?? "dev",
+            url.searchParams.get("environment") ?? "prod",
             scene.eligibleVersions?.includes(version) ?? false,
-            scene.choice ?? false,
+            scene.choice ?? true,
           ),
         );
       if (url.pathname.endsWith("/prepare-authority")) return json(scene.prepare ?? {});
@@ -304,7 +304,7 @@ isolated("the suggested limits are listed in plain words before anything is writ
     expect(dialog.find("authority-repair-apply")).not.toBeNull();
     expect(dialog.find("authority-proposals-trial")).toBeNull();
     const read = dialog.calls.find((call) => call.path.endsWith("/boundary-proposals"));
-    expect(read?.search).toBe("?environment=dev");
+    expect(read?.search).toBe("?environment=prod");
     expect(dialog.calls.some((call) => call.method === "POST")).toBe(false);
   } finally {
     await dialog.close();
@@ -357,7 +357,7 @@ isolated(
         base_version_id: "version-1",
         proposals_digest: DIGEST,
         step_ids: ["read_news"],
-        environment: "dev",
+        environment: "prod",
       });
       const reviewed = dialog.calls.filter((call) => call.path.endsWith("/authority-preview"));
       expect(reviewed.at(-1)?.path).toContain("/versions/version-2/");
@@ -394,7 +394,7 @@ isolated(
       const trial = dialog.calls.find((call) => call.path.endsWith("/prepare-authority"));
       expect(trial?.method).toBe("POST");
       expect(trial?.path).toContain("/versions/version-1/");
-      expect(trial?.body).toEqual({ environment: "dev" });
+      expect(trial?.body).toEqual({ environment: "prod" });
       expect(dialog.find("authority-repair-apply")).not.toBeNull();
       expect(dialog.find("authority-proposals-trial")).toBeNull();
       expect(dialog.find("authority-proposals-trial-none")).toBeNull();
@@ -515,6 +515,26 @@ isolated("a new dialog for the saved version starts closed, no request is left o
     await dialog.close();
   }
 });
+
+isolated(
+  "the standard review stays blocked when only the test environment is available",
+  async () => {
+    const dialog = await stage({
+      proposals: () => ({ ...pinned }),
+      eligibleVersions: ["version-1"],
+      choice: false,
+    });
+    try {
+      await dialog.click("authority-grant-open");
+      await dialog.shown("authority-decision-blocked");
+      expect(dialog.find("authority-grant-confirm")).toBeNull();
+      expect(dialog.calls.some((call) => call.search === "?environment=dev")).toBe(false);
+      expect(dialog.calls.some((call) => call.method === "POST")).toBe(false);
+    } finally {
+      await dialog.close();
+    }
+  },
+);
 
 isolated("a version changed by someone else closes the open review", async () => {
   const dialog = await stage({ proposals: () => ({ ...pinned }), eligibleVersions: ["version-1"] });
