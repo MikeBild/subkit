@@ -5,7 +5,13 @@ import { RUN_DAYS, type RunOutcome } from "@ui/lib/run-history";
 import type { Translate, TranslationKey } from "@/lib/i18n";
 import { cronWords } from "./cron-words";
 import { humanizeCategory } from "./workflow-category";
-import { READ_VERBS, readStepDefinition, type WorkflowStepDefinition } from "./workflow-steps";
+import {
+  definitionKind,
+  READ_VERBS,
+  readStepDefinition,
+  stepDisplayLabel,
+  type WorkflowStepDefinition,
+} from "./workflow-steps";
 
 export type WorkflowListItem = components["schemas"]["WorkflowListItem"];
 export type WorkflowRecord = components["schemas"]["Workflow"];
@@ -70,24 +76,25 @@ export function stepRole(definition: WorkflowStepDefinition): StepRole {
   return READ_VERBS.has((essence.verb ?? "GET").toUpperCase()) ? "read" : "write";
 }
 
-function stepLabel(
+export function definitionLabel(
   definition: WorkflowStepDefinition,
   names: ReadonlyMap<string, string>,
-  aiLabel: string,
+  t: Translate,
 ): { label: string; detail: string | undefined } {
-  const service =
-    definition.connector ?? (definition.connectorId ? names.get(definition.connectorId) : null);
+  const connector =
+    (definition.connectorId ? names.get(definition.connectorId) : null) ?? definition.connector;
   const target =
     definition.essence.kind === "request" ? (definition.essence.target ?? undefined) : undefined;
-  if (service) return { label: service, detail: target };
-  if (definition.essence.kind === "model") return { label: aiLabel, detail: undefined };
-  return { label: definition.kind || definition.id, detail: target };
+  return {
+    label: stepDisplayLabel(connector, definitionKind(definition, null), t),
+    detail: target,
+  };
 }
 
 export function workflowChain(
   item: Pick<WorkflowListItem, "steps" | "connector_references">,
   trigger: string,
-  aiLabel: string,
+  t: Translate,
 ): FlowStep[] {
   const names = new Map(
     item.connector_references.flatMap((entry) =>
@@ -97,7 +104,7 @@ export function workflowChain(
   const steps = item.steps.map((raw, index) => {
     const definition = readStepDefinition(raw, index);
     const role = stepRole(definition);
-    const named = stepLabel(definition, names, aiLabel);
+    const named = definitionLabel(definition, names, t);
     const step: FlowStep = {
       id: definition.id,
       label: named.label,
@@ -200,11 +207,7 @@ export function workflowRow(
     title: item.name,
     category: humanizeCategory(item.category, input.t("catalog.categoryOther")),
     state: workflowState(item),
-    chain: workflowChain(
-      item,
-      triggerLabel(item, input.t, input.localeTag),
-      input.t("catalog.createdBy.ai"),
-    ),
+    chain: workflowChain(item, triggerLabel(item, input.t, input.localeTag), input.t),
     bars: input.stats?.bars ?? [],
     fresh: input.now.getTime() - new Date(item.created_at).getTime() < NEW_FOR_MS,
   };

@@ -5,6 +5,7 @@ import { scrubSecrets } from "../logging/scrub-secrets.ts";
 import type { RequestSource } from "../observability/service-metadata.ts";
 import { type AuditKindFacet, auditKindFacet } from "./kind-facets.ts";
 import { projectAuditEntry } from "./projection.ts";
+import { type AuditRunContext, auditEntryExecutionId } from "./run-context.ts";
 import { sanitizeForAudit } from "./sanitize.ts";
 import type { AuditActorType, AuditEntry, AuditResult } from "./types.ts";
 
@@ -386,6 +387,10 @@ export async function* streamAuditLog(
   }
 }
 
-export function serializeAuditEntry(entry: AuditEntry): Record<string, unknown> {
-  return projectAuditEntry(entry);
+export function serializeAuditEntry(
+  entry: AuditEntry,
+  runs: ReadonlyMap<string, AuditRunContext> = new Map(),
+): Record<string, unknown> {
+  const executionId = auditEntryExecutionId(entry);
+  return projectAuditEntry(entry, executionId ? (runs.get(executionId) ?? null) : null);
 }

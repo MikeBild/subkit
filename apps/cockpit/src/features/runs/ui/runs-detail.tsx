@@ -5,7 +5,7 @@ import { Skeleton } from "@ui/atoms/skeleton";
 import { STATUS_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ErrorNotice } from "@ui/molecules/error-notice";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
@@ -32,7 +32,6 @@ import {
 } from "@/components/cockpit/patterns";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { MISSING } from "@/components/cockpit/table-columns";
-import { connectorService, useConnectorRecords } from "@/features/connectors";
 import { connectorAuthState } from "@/features/connectors/model";
 import { refusedSignIn } from "@/features/grants";
 import {
@@ -43,8 +42,7 @@ import {
   runResultMarkdown,
   useDeviceSteps,
 } from "@/features/operations";
-import { stepRole, useCurrentVersionDag } from "@/features/workflows";
-import { definitionKind, stepDefinitionsOf, stepKindKey } from "@/features/workflows/model";
+import { useRunStepVocabulary } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
@@ -59,18 +57,12 @@ import {
   runHeaderBadge,
   runPermissionEvidence,
   runVerdict,
-  stepEffectKind,
   stepWasHeld,
   stoppingStep,
   truncatedSteps,
 } from "../model/run-outcome";
 import { runIsLive, runRail } from "../model/run-rail";
-import {
-  environmentLabelKey,
-  runStepRole,
-  stepsOpenByDefault,
-  stepsSummary,
-} from "../model/run-result-view";
+import { environmentLabelKey, stepsOpenByDefault, stepsSummary } from "../model/run-result-view";
 import {
   formatRunDuration,
   isExecutionRecord,
@@ -104,7 +96,6 @@ import {
   RunStepChain,
   RunStepsDisclosure,
   type StepKindOf,
-  type StepRoleOf,
 } from "./run-page-parts";
 import { RunRecordsCard } from "./run-result-card";
 import { RunMetaLine } from "./run-result-surface";
@@ -304,7 +295,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     queryFn: () => apiCall("get", "/v1/executions/{id}/cost", { path: { id: run.id } }),
   });
   const current: Execution = isExecutionRecord(detail.data) ? detail.data : run;
-  const { kindOf, roleOf } = useRunStepKind(current);
+  const { kindOf, roleOf, nameOf: stepNameOf } = useRunStepVocabulary(current);
   const outcome =
     isExecutionRecord(detail.data) && (detail.data as ExecutionDetail).outcome
       ? (detail.data as ExecutionDetail).outcome
@@ -475,8 +466,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     nameOf: (index) => {
       const item = stepItems[index];
       if (!item) return t("workflowFlow.stepNumber", { number: index + 1 });
-      const connector = stepConnectorId(item);
-      return (connector ? stepNames.connector.get(connector) : null) ?? t(kindOf(item));
+      return stepNameOf(item);
     },
   });
   const stateWord = held ? verdict.label : statusStateWord(t, rail.state);
@@ -784,39 +774,6 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
       )}
     </div>
   );
-}
-
-function useRunStepKind(run: Pick<Execution, "workflow_id" | "workflow_version_id">): {
-  kindOf: StepKindOf;
-  roleOf: StepRoleOf;
-} {
-  const session = useSession();
-  const records = useConnectorRecords();
-  const version = useCurrentVersionDag(
-    run.workflow_id ?? "",
-    run.workflow_version_id,
-    null,
-    session.permissions.includes("workflow:read"),
-  );
-  const definitions = useMemo(() => stepDefinitionsOf(version.data), [version.data]);
-  const kindOf: StepKindOf = (step) => {
-    const id = stepConnectorId(step);
-    const record = id ? records.find((item) => item.id === id) : undefined;
-    const service = record ? connectorService(record) : null;
-    const definition = definitions.get(step.step_key);
-    return stepKindKey(
-      definition ? definitionKind(definition, service) : { kind: step.kind, service },
-    );
-  };
-  const roleOf: StepRoleOf = (step) => {
-    const definition = definitions.get(step.step_key);
-    return runStepRole(
-      definition ? stepRole(definition) : null,
-      stepEffectKind(step),
-      kindOf(step) === "workflow.kind.askAi" || step.kind === "model",
-    );
-  };
-  return { kindOf, roleOf };
 }
 
 export function RunStepIdentityFacts({

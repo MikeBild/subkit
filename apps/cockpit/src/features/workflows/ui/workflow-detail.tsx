@@ -255,11 +255,7 @@ export function WorkflowDetail({
   );
   const stepLists = steps.map((query) => query.data?.items ?? []);
   const averages = stepAverages(stepLists);
-  const chain = workflowChain(
-    workflow,
-    triggerLabel(workflow, t, LOCALE_TAGS[locale]),
-    t("catalog.createdBy.ai"),
-  );
+  const chain = workflowChain(workflow, triggerLabel(workflow, t, LOCALE_TAGS[locale]), t);
   const diagram: FlowDiagramStep[] = chain.map((step) => {
     const effect = effectOf(step);
     return {

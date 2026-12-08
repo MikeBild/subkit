@@ -9,5 +9,6 @@ export * from "./kind-facets.ts";
 export * from "./query.ts";
 export * from "./recorders/index.ts";
 export * from "./request-source.ts";
+export * from "./run-context.ts";
 export * from "./sanitize.ts";
 export * from "./types.ts";
