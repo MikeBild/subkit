@@ -1,3 +1,4 @@
+import type { Tone } from "@ui/atoms/pill";
 import type { CollectionConfig } from "@ui/lib/collection";
 import type { FlowStep } from "@ui/lib/flow-vocabulary";
 import { RUN_DAYS, type RunOutcome } from "@ui/lib/run-history";
@@ -5,12 +6,13 @@ import { cronWords, dayIndex, humanizeCategory } from "@/features/workflows";
 import type { Translate, TranslationKey } from "@/lib/i18n";
 import { type TaskRun, type TaskStatusKind, type TaskView, taskStatus } from "./tasks-model";
 
-export const AGENT_STATES = ["needs", "running", "paused"] as const;
+export const AGENT_STATES = ["needs", "running", "planned", "paused"] as const;
 export type AgentState = (typeof AGENT_STATES)[number];
 
 export const AGENT_STATE_KEYS = {
   needs: "col.filter.needs",
   running: "agc.state.running",
+  planned: "agc.state.planned",
   paused: "agc.state.paused",
 } as const satisfies Record<AgentState, TranslationKey>;
 
@@ -28,7 +30,8 @@ export function agentStatus(task: TaskView) {
 export function agentState(task: TaskView): AgentState {
   const kind = agentStatus(task).kind;
   if (kind === "paused") return "paused";
-  return NEEDS_KINDS.has(kind) ? "needs" : "running";
+  if (NEEDS_KINDS.has(kind)) return "needs";
+  return kind === "running" ? "running" : "planned";
 }
 
 export function agentStateLabel(task: TaskView): TranslationKey {
@@ -37,7 +40,22 @@ export function agentStateLabel(task: TaskView): TranslationKey {
   if (kind === "failed") return "agc.state.failed";
   if (kind === "grant_required") return "agc.state.waiting";
   if (NEEDS_KINDS.has(kind)) return "col.filter.needs";
-  return "agc.state.running";
+  return AGENT_STATE_KEYS[agentState(task)];
+}
+
+export interface AgentBadge {
+  label: TranslationKey;
+  tone: Tone;
+  hint?: TranslationKey;
+}
+
+export function agentBadge(task: TaskView): AgentBadge | undefined {
+  const state = agentState(task);
+  if (state === "running") return undefined;
+  const label = agentStateLabel(task);
+  if (state === "paused") return { label, tone: "neutral" };
+  if (state === "planned") return { label, tone: "info", hint: agentStatus(task).line };
+  return { label, tone: "danger", hint: agentReason(task) };
 }
 
 export function agentReason(task: TaskView): TranslationKey {
@@ -47,13 +65,25 @@ export function agentReason(task: TaskView): TranslationKey {
   return status.line;
 }
 
+export function onceAt(at: string, localeTag: string, timeZone: string): string | null {
+  const date = new Date(at);
+  if (Number.isNaN(date.valueOf())) return null;
+  return new Intl.DateTimeFormat(localeTag, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  }).format(date);
+}
+
 export function agentTrigger(
   task: Pick<TaskView, "schedule_cron" | "schedule_run_at">,
   t: Translate,
   localeTag: string,
+  timeZone: string,
 ): string {
   if (task.schedule_cron) return cronWords(task.schedule_cron, t, localeTag);
-  if (task.schedule_run_at) return t("agc.onEvent");
+  const at = task.schedule_run_at ? onceAt(task.schedule_run_at, localeTag, timeZone) : null;
+  if (at) return t("agc.once", { at });
   return t("agc.manual");
 }
 
@@ -72,11 +102,11 @@ export function agentUses(
 
 export function agentChain(
   task: TaskView,
-  input: { t: Translate; localeTag: string; uses: readonly string[] },
+  input: { t: Translate; localeTag: string; timeZone: string; uses: readonly string[] },
 ): FlowStep[] {
   const { t } = input;
   return [
-    { label: agentTrigger(task, t, input.localeTag), role: "trigger" },
+    { label: agentTrigger(task, t, input.localeTag, input.timeZone), role: "trigger" },
     {
       label: t("agc.agent"),
       detail: t("agc.goal", { goal: task.goal }),
@@ -122,6 +152,35 @@ export interface AgentRow {
   bars: RunOutcome[];
 }
 
+export function agentRow(
+  task: TaskView,
+  input: {
+    t: Translate;
+    localeTag: string;
+    timeZone: string;
+    category: string;
+    workflows: ReadonlyMap<string, string>;
+    runs: readonly Pick<TaskRun, "state" | "created_at">[];
+    now: Date;
+  },
+): AgentRow {
+  const { t } = input;
+  return {
+    id: task.id,
+    task,
+    title: task.name,
+    category: input.category,
+    state: agentState(task),
+    chain: agentChain(task, {
+      t,
+      localeTag: input.localeTag,
+      timeZone: input.timeZone,
+      uses: agentUses(task, { workflows: input.workflows, web: t("agc.web") }),
+    }),
+    bars: taskRunBars(input.runs, input.now),
+  };
+}
+
 export function agentCollectionConfig(t: Translate): CollectionConfig<AgentRow> {
   return {
     id: (row) => row.id,
@@ -139,6 +198,12 @@ export function agentCollectionConfig(t: Translate): CollectionConfig<AgentRow> 
         label: t("col.filter.running"),
         test: (row) => row.state === "running",
         dot: "bg-success",
+      },
+      {
+        id: "planned",
+        label: t("col.filter.planned"),
+        test: (row) => row.state === "planned",
+        dot: "bg-info-ink",
       },
       {
         id: "paused",
