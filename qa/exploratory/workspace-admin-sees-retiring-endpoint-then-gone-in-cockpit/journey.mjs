@@ -56,7 +56,7 @@ const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] }
 async function cockpit(admin, names, shot) {
   const views = {};
   for (const language of LANGUAGES) {
-    const seen = await readOverview({ browser, base, admin, language, names, results: env.QA_RESULTS, shot });
+    const seen = await readOverview({ browser, base, admin, language, names, results: env.QA_RESULTS, shot, surface: "inbox" });
     check(`F-9 Cockpit UI language ${language}`, language, String(seen.lang).slice(0, 2));
     views[language] = seen.rows;
   }

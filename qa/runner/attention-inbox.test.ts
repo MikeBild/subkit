@@ -9,7 +9,7 @@ const { decide, goneView } = await import(
     import.meta.url,
   ).href
 );
-const { overviewRows, readOverview, rowByName } = await import(
+const { inboxRows, readOverview, rowByName } = await import(
   new URL("../lib/attention-journey.mjs", import.meta.url).href
 );
 
@@ -29,14 +29,14 @@ function pageFixture(precedingRows = "") {
 }
 
 test("bug #1190: shared reader finds connector rows in the Inbox collection", async () => {
-  const rows = await overviewRows(pageFixture());
+  const rows = await inboxRows(pageFixture());
   expect(rows).toHaveLength(1);
   expect(rows[0].name).toBe("Vendor");
   expect(rows[0].hint).toBe("The connector “Vendor” needs an update — for 3 days.");
 });
 
 test("bug #1190: same-title approval ahead of a connector cannot hide its gone state", async () => {
-  const rows = await overviewRows(
+  const rows = await inboxRows(
     pageFixture(`<li id="search-attention:approval:a-1">
       <span><button><span title="Vendor">Vendor</span></button>
       <span>Approval needed</span></span><button>Review</button></li>`),
@@ -79,6 +79,7 @@ for (const cockpit of ["/cockpit", "/cockpit/i/local/chat"]) {
       base: "http://localhost",
       admin: { cockpit, cookies: [], report: {} },
       language: "en",
+      surface: "inbox",
       names: ["Vendor"],
     });
     expect(target).toEndWith("/intake");
@@ -99,7 +100,7 @@ function observed() {
   for (const phase of ["retiring", "gone"]) {
     for (const lang of ["en", "de"]) {
       const row = value.cockpit[phase][lang];
-      const current = inboxRows.find(
+      const current = modelInboxRows.find(
         (candidate: { phase: string; locale: string }) =>
           candidate.phase === phase && candidate.locale === lang,
       );
@@ -162,4 +163,4 @@ function currentInboxRows() {
   return JSON.parse(result.stdout.toString());
 }
 
-const inboxRows = currentInboxRows();
+const modelInboxRows = currentInboxRows();
