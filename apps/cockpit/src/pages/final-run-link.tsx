@@ -95,7 +95,12 @@ export function FinalRunLinkPage() {
         state="empty"
         line={t("finalRunLink.declined")}
         action={
-          <a href={absolute(conversationHref(conversationId))}>{t("finalRunLink.openChat")}</a>
+          <a
+            data-testid="final-run-link-open-chat"
+            href={absolute(conversationHref(conversationId))}
+          >
+            {t("finalRunLink.openChat")}
+          </a>
         }
         testId="final-run-link-state"
       />,
