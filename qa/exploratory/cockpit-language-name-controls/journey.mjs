@@ -86,22 +86,26 @@ try {
   const zone=page.getByTestId('settings-workspace-timezone');
   const language=page.getByTestId('settings-workspace-language');
   await goal('cockpit-browser-language-survives-reload',
-    'apps/engine/src/api/workspace-schemas.ts:23-27; apps/cockpit/src/app/shell.tsx:453-462. The account menu changes the browser language independently of workspace language.',async row=>{
+    'packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language.',async row=>{
     const before=await getTenant();
     const nav=page.getByTestId('nav-settings');
-    const prior=await nav.innerText();
+    const prior=await nav.getAttribute('aria-label');
+    const documentBefore=await page.evaluate(()=>document.documentElement.lang);
     await page.getByTestId('account-menu-trigger').click();
     await page.getByTestId('account-language-menu').hover();
     await page.getByTestId('account-language-de').click();
     await browserResponse(await page.reload());
     await nav.waitFor();
-    const rendered=await nav.innerText();
+    const rendered=await nav.getAttribute('aria-label');
+    const documentAfter=await page.evaluate(()=>document.documentElement.lang);
     const after=await getTenant();
-    row.actual={prior,rendered,before:before.language,after:after.language};
+    row.actual={prior,rendered,before:before.language,after:after.language,documentBefore,documentAfter};
     await nav.screenshot({path:out+'/german-settings-label.png'});
     assert.match(prior,/Settings/);
     assert.match(rendered,/Einstellungen/);
     assert.equal(after.language,before.language);
+    assert.equal(documentBefore,'en');
+    assert.equal(documentAfter,'de');
   });
   await goal('cockpit-workspace-name-input-stops-at-limit',
     'apps/engine/src/api/workspace-schemas.ts:10-15; apps/cockpit/src/features/settings/ui/settings-workspace.tsx:88-101. The name control accepts at most 120 characters and saves the visible value.',async row=>{
