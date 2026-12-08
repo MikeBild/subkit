@@ -38,7 +38,7 @@ const row = {
   expected_urls: [`${SRC}apps/cockpit/src/app/release-notes.generated.ts#L2614`, `${SRC}apps/engine/src/operator/core/connector-placement.ts#L15-L20`,
     `${SRC}apps/cockpit/src/lib/i18n/overview.ts#L302-L303`],
   contract: 'features/QA-12-1331-attention-overview/spec.md AC-1, AC-3',
-  expected: 'A connector whose deprecated endpoint is later removed now moves from ‘retiring’ to ‘gone’. (Retiring: decide/notice, deadline = Sunset, “Retires on {date} – update now.” / „Läuft am {Datum} aus – jetzt aktualisieren.“, badge “Retirement announced”; gone: failing/urgent, “The endpoint no longer exists”, badge “Endpoint gone”, health_error_code endpoint_removed; a 404 is no “gone”.)',
+  expected: 'A connector whose deprecated endpoint is later removed now moves from ‘retiring’ to ‘gone’. (Retiring: decide/notice, deadline = Sunset, “Retires on {date} – update now.” / „Läuft am {Datum} aus – jetzt aktualisieren.“, badge “Retirement announced”; gone: failing/urgent, the established localized needs-update error sentence, badge “Endpoint gone”, health_error_code endpoint_removed; a 404 is no “gone”.)',
   checks: [],
 };
 report.attempts.push(row);

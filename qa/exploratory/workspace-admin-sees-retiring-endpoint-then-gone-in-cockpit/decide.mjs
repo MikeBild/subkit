@@ -7,9 +7,9 @@ import { cockpitDate, httpDate } from '../../lib/retiring-vendor.mjs';
 
 // Owner decision on #1189: Inbox retirement sentences and existing connector badges.
 export const WORDING = {
-  en: { retiring: date => `Retires on ${date} – update now.`, gone: 'The endpoint no longer exists',
+  en: { retiring: date => `Retires on ${date} – update now.`, gone: 'needs an update',
     retiringBadge: 'Retirement announced', goneBadge: 'Endpoint gone' },
-  de: { retiring: date => `Läuft am ${date} aus – jetzt aktualisieren.`, gone: 'Den Endpunkt gibt es nicht mehr',
+  de: { retiring: date => `Läuft am ${date} aus – jetzt aktualisieren.`, gone: 'braucht eine Aktualisierung',
     retiringBadge: 'Abschaltung angekündigt', goneBadge: 'Endpunkt gibt es nicht mehr' },
 };
 export const LANGUAGES = ['en', 'de'];
@@ -26,7 +26,7 @@ export const EXPECTATION = {
 export const FLIPPED = { ...EXPECTATION, retiring: { ...EXPECTATION.retiring, class: 'failing', severity: 'urgent' } };
 
 const has = (row, text) => typeof row?.text === 'string' && row.text.includes(text);
-// A badge is a line of its own in the row (NeedRow `state`); matching the whole line keeps the German
+// A badge is a line of its own in the row (Collection status); matching the whole line keeps the German
 // gone badge „Endpunkt gibt es nicht mehr“ apart from the reason „Den Endpunkt gibt es nicht mehr“.
 const badge = (row, text) => typeof row?.text === 'string' && row.text.split('\n').some(line => line.trim() === text);
 const placement = item => item ? { class: item.class, severity: item.severity, reason: item.reason } : null;
@@ -59,7 +59,7 @@ export function rows(observed, expectation = EXPECTATION) {
       { connector_id: observed.retiring.connector_id, sunset: httpDate(observed.sunset_ms) }, observed.retiring.log],
   ];
   for (const language of LANGUAGES) {
-    out.push([`AC-1 R-4 Cockpit overview (${language}) shows the retirement date and badge, not the gone wording`,
+    out.push([`AC-1 R-4 Cockpit Inbox (${language}) shows the retirement date and badge, not the gone wording`,
       { listed: true, reason: true, badge: true, gone_wording: false },
       retiringView(observed.cockpit.retiring[language], language, deadline)]);
   }
@@ -69,7 +69,7 @@ export function rows(observed, expectation = EXPECTATION) {
     ['AC-3 G-2 readback with a separate admin key: health_error_code', { status: 200, health_error_code: g.health_error_code }, observed.gone.readback],
   );
   for (const language of LANGUAGES) {
-    out.push([`AC-3 G-3 Cockpit overview (${language}) shows the gone wording and badge, not "Retirement announced"`,
+    out.push([`AC-3 G-3 Cockpit Inbox (${language}) shows the gone wording and badge, not "Retirement announced"`,
       { listed: true, reason: true, badge: true, retiring_badge: false }, goneView(observed.cockpit.gone[language], language)]);
   }
   out.push(['AC-3 N-1 negative control: a 404 is no "gone" (no endpoint_removed, no gone wording in the Cockpit)',
