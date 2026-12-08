@@ -75,19 +75,21 @@ export const SAMPLE_CARDS = {
     values: { repo: "subkit/demo" },
     link,
   },
-  approve: {
-    id: "card-approve-0001",
-    ref: "a1",
-    kind: "approve",
+  "final-run": {
+    id: "card-final-run-0001",
+    ref: "f1",
+    kind: "final-run",
     state: "open",
-    title: "Save the invoice workflow?",
+    title: "Run the invoice workflow?",
     summary: "Runs on every new invoice email and adds a row to Finance 2026.",
     effects: [
       { kind: "read", label: "Gmail", target: "Invoices label" },
       { kind: "write", label: "Google Sheets", target: "Finance 2026" },
     ],
     steps: SAMPLE_STEPS,
-    canEnable: true,
+    phase: "ready",
+    canRun: true,
+    canTurnOn: true,
     link,
   },
   preview: {

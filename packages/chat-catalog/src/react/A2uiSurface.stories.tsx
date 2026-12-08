@@ -15,16 +15,16 @@ import { SurfacePlayer } from "./SurfacePlayer.tsx";
 import { createSurfaceStore } from "./surface-store.ts";
 
 const labels = de.catalog;
-const approve = SAMPLE_CARDS.approve;
+const finalRun = SAMPLE_CARDS["final-run"];
 const form = SAMPLE_CARDS.form;
 const status = SAMPLE_CARDS.status;
-const progressive = cardToProgressiveSurface(approve, labels);
+const progressive = cardToProgressiveSurface(finalRun, labels);
 
 const meta = {
   title: "Catalog/A2uiSurface",
   component: SurfacePlayer,
   tags: ["visual"],
-  args: { messages: [cardToSurface(approve, labels)], surfaceId: approve.id, onAction: fn() },
+  args: { messages: [cardToSurface(finalRun, labels)], surfaceId: finalRun.id, onAction: fn() },
 } satisfies Meta<typeof SurfacePlayer>;
 
 export default meta;
@@ -33,8 +33,21 @@ type Story = StoryObj<typeof meta>;
 export const Complete: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(approve.title)).toBeVisible();
+    await expect(canvas.getByText(finalRun.title)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: labels.actions.run })).toBeEnabled();
     await expect(canvas.getByRole("button", { name: labels.actions.save })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: labels.actions.not_now })).toBeEnabled();
+  },
+};
+
+export const FinalRunActing: Story = {
+  args: {
+    messages: [cardToSurface({ ...finalRun, phase: "acting" }, labels)],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(labels.finalRun.phase.acting)).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: labels.actions.run })).toBeNull();
   },
 };
 
@@ -49,7 +62,7 @@ export const ProgressiveComponentsWithoutData: Story = {
   args: { messages: progressive, step: 2 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(approve.title)).toBeVisible();
+    await expect(canvas.getByText(finalRun.title)).toBeVisible();
     await expect(canvas.getAllByText(labels.loading).length).toBeGreaterThan(0);
   },
 };
@@ -59,7 +72,7 @@ export const ProgressiveDone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByText(labels.loading)).toBeNull();
-    await expect(canvas.getByText(SAMPLE_CARDS.approve.steps[0]?.label ?? "")).toBeVisible();
+    await expect(canvas.getByText(finalRun.steps[0]?.label ?? "")).toBeVisible();
   },
 };
 
@@ -80,8 +93,8 @@ export const LiveStepStatus: Story = {
 export const Superseded: Story = {
   args: {
     messages: [
-      cardToSurface(approve, labels),
-      ...cardStateUpdate(approve.id, "superseded", "card-approve-0002"),
+      cardToSurface(finalRun, labels),
+      ...cardStateUpdate(finalRun.id, "superseded", "card-final-run-0002"),
     ],
   },
   play: async ({ args, canvasElement }) => {

@@ -19,7 +19,6 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import type { z } from "zod";
 import {
-  ApprovalBar,
   AuditTimeline,
   Chart,
   DataTable,
@@ -45,7 +44,7 @@ import {
   TableDataSchema,
 } from "../catalog/values.ts";
 import { toDisplayString } from "../protocol/functions.ts";
-import { type Scope, useFlag, useLabels, useSurface, useText, useValue } from "./context.tsx";
+import { type Scope, useLabels, useSurface, useText, useValue } from "./context.tsx";
 import { entry, type RegistryEntry } from "./registry.tsx";
 
 export function useData<S extends z.ZodType>(
@@ -326,43 +325,6 @@ const SecretOnceView = entry(SecretOnce, ({ node, scope }) => {
   );
 });
 
-const ApprovalBarView = entry(ApprovalBar, ({ node, scope }) => {
-  const runtime = useSurface();
-  const labels = useLabels();
-  const busy = useFlag(node.busy ?? false, scope);
-  const disabled = runtime.closed || busy;
-  return (
-    <div className="flex flex-wrap items-center gap-2" aria-busy={busy}>
-      {node.saveAndEnable ? (
-        <UiButton
-          type="button"
-          disabled={disabled}
-          onClick={() => runtime.fire(node, scope, node.saveAndEnable)}
-        >
-          {busy ? <Spinner aria-label={labels.loading} /> : null}
-          {labels.actions.save_enable}
-        </UiButton>
-      ) : null}
-      <UiButton
-        type="button"
-        variant={node.saveAndEnable ? "outline" : "default"}
-        disabled={disabled}
-        onClick={() => runtime.fire(node, scope, node.save)}
-      >
-        {labels.actions.save}
-      </UiButton>
-      <UiButton
-        type="button"
-        variant="ghost"
-        disabled={disabled}
-        onClick={() => runtime.fire(node, scope, node.rephrase)}
-      >
-        {labels.actions.rephrase}
-      </UiButton>
-    </div>
-  );
-});
-
 const McpAppView = entry(McpApp, ({ node, scope }) => {
   const labels = useLabels();
   const url = useText(node.url, scope);
@@ -389,6 +351,5 @@ export const SUBKIT_REGISTRY: readonly RegistryEntry[] = [
   DiffChipsView,
   AuditTimelineView,
   SecretOnceView,
-  ApprovalBarView,
   McpAppView,
 ];

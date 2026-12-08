@@ -41,7 +41,6 @@ export type ConfirmationState =
   | "confirmed"
   | "partial"
   | "declined"
-  | "auto_declined"
   | "expired"
   | "oauth_success"
   | "oauth_failure";
@@ -61,8 +60,6 @@ function transcriptMarkerFor(state: ConfirmationState, tool: string | undefined)
       return `✗ Declined: ${label}`;
     case "partial":
       return `◐ Partially approved: ${label}`;
-    case "auto_declined":
-      return `✗ Auto-declined: ${label} (superseded by a later message)`;
     case "oauth_success":
       return `✓ OAuth completed: ${label}`;
     case "oauth_failure":
@@ -144,7 +141,6 @@ export function isTerminalState(s: ConfirmationState): boolean {
     s === "confirmed" ||
     s === "partial" ||
     s === "declined" ||
-    s === "auto_declined" ||
     s === "expired" ||
     s === "oauth_success" ||
     s === "oauth_failure"

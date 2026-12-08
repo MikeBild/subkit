@@ -139,7 +139,6 @@ export function didNotRun(verdict: {
     verdict.outcome === "denied" ||
     verdict.outcome === "expired" ||
     verdict.confirmationState === "declined" ||
-    verdict.confirmationState === "auto_declined" ||
     verdict.confirmationState === "expired"
   );
 }

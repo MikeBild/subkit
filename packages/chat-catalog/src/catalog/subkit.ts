@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  DataBindingSchema,
-  DynamicBooleanSchema,
-  DynamicStringSchema,
-  EventActionSchema,
-} from "../protocol/schema.ts";
+import { DataBindingSchema, DynamicStringSchema, EventActionSchema } from "../protocol/schema.ts";
 import { BASIC_CATALOG, BASIC_COMPONENTS } from "./basic.ts";
 import { type CatalogDefinition, defineComponent } from "./define.ts";
 import { ResultPayloadSchema } from "./result.ts";
@@ -139,16 +134,6 @@ export const SecretOnce = defineComponent(
     acknowledge: EventActionSchema,
   },
 );
-export const ApprovalBar = defineComponent(
-  "ApprovalBar",
-  "The single write gate: save, save and enable, or describe differently. Never in a Modal.",
-  {
-    save: EventActionSchema,
-    saveAndEnable: EventActionSchema.optional(),
-    rephrase: EventActionSchema,
-    busy: DynamicBooleanSchema.optional(),
-  },
-);
 export const McpApp = defineComponent(
   "McpApp",
   "An MCP app in a sandboxed iframe. Web only; channels get a link.",
@@ -179,7 +164,6 @@ export const SUBKIT_COMPONENTS = [
   DiffChips,
   AuditTimeline,
   SecretOnce,
-  ApprovalBar,
   McpApp,
   ResultView,
   VaultItemView,

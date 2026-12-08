@@ -138,7 +138,7 @@ The levels are `native` (fully interactive), `reduced` (interactive in a simpler
 | choice | native | native | native | reduced (buttons) |
 | multi | native | link | link | link |
 | form | native | link | link | link |
-| approve | native | native | native | native |
+| final-run | native | text (typed yes or link) | text (typed yes or link) | text (typed yes or link) |
 | preview | native | native | native | text |
 | result | native | native | native | text |
 | status | native | text | text | text |
@@ -146,7 +146,7 @@ The levels are `native` (fully interactive), `reduced` (interactive in a simpler
 | secret-once | native | link | link | link |
 | support | native | reduced | reduced | reduced |
 
-The visualisations `FlowDiagram`, `RunHistory`, `DataTable`, `Chart`, `StatTile`, `StatRow`, `Meter`, `MeterList`, `Sparkline`, `KindIcon`, `RoleIcon`, `StatusBadge`, `Graph`, `Timeline`, `Dashboard`, `EffectChips`, `DiffChips`, `AuditTimeline`, `ApprovalBar`, `SecretOnce`, `McpApp`, `ResultView` and `VaultItemView` have their own row each in `COMPONENT_FALLBACK`.
+The visualisations `FlowDiagram`, `RunHistory`, `DataTable`, `Chart`, `StatTile`, `StatRow`, `Meter`, `MeterList`, `Sparkline`, `KindIcon`, `RoleIcon`, `StatusBadge`, `Graph`, `Timeline`, `Dashboard`, `EffectChips`, `DiffChips`, `AuditTimeline`, `SecretOnce`, `McpApp`, `ResultView` and `VaultItemView` have their own row each in `COMPONENT_FALLBACK`.
 
 ### Figures (charts, statistics, icons, diagrams, reports)
 
