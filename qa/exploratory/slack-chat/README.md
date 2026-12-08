@@ -16,4 +16,4 @@ Tagged contract: [External Chat reference](https://github.com/MikeBild/subkit/bl
 Two more cases run with `chat-typed-approval.mjs` in the Cockpit chat:
 
 - `chat-draft-save-contract` checks that a completed draft is saved automatically as an inactive version, with no draft-save card waiting for a click. This follows the approval model of 2026-12-07: everything before the final run happens without asking.
-- `chat-typed-approval` checks that a typed “yes” on a draft-save card is stored as an ordinary message and saves nothing. Its report carries `validUntil: "14.11.1"`: from that release a typed yes confirms the one open final-run card on every surface, and this case must be replaced.
+- `chat-typed-approval` checks that a typed “yes” confirms the one open final-run card like a click: the prepared workflow is turned on in production, runs exactly once, the grant records `approval_source: typed` and the card says “Confirmed by your reply in the chat.” Its report carries the id `chat-first-15-typed-yes-confirms-the-single-final-run-card` and needs release v14.11.0 or later.
