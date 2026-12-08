@@ -136,10 +136,40 @@ describe("channel safety", () => {
   });
 
   test("closed cards keep their content but offer no buttons", () => {
-    const card: Card = { ...SAMPLE_CARDS.approve, state: "superseded" };
+    const card: Card = { ...SAMPLE_CARDS["final-run"], state: "superseded" };
     const blocks = JSON.stringify(cardToBlockKit(toChatSdkCard(card, "slack", labels)));
     expect(blocks).not.toContain('"type":"button"');
     expect(blocks).toContain(labels.state.superseded);
+  });
+
+  test("a final-run card links to the same card in Cockpit and takes a typed yes, never a button", async () => {
+    const card = SAMPLE_CARDS["final-run"];
+    const outputs = [
+      JSON.stringify(cardToBlockKit(toChatSdkCard(card, "slack", labels))),
+      JSON.stringify(cardToGoogleCard(toChatSdkCard(card, "gchat", labels))),
+      JSON.stringify(await telegram(toChatSdkCard(card, "telegram", labels))).replaceAll(
+        "\\\\",
+        "",
+      ),
+    ];
+    for (const output of outputs) {
+      expect(output).toContain(card.link);
+      expect(output).toContain(card.summary);
+      expect(output).toContain(labels.finalRun.phase.ready);
+      expect(output).toContain(JSON.stringify(labels.finalRun.typed).slice(1, -1));
+      expect(output).not.toContain("sk.");
+    }
+    const done = JSON.stringify(
+      cardToBlockKit(
+        toChatSdkCard(
+          { ...card, state: "fulfilled", phase: "done", outcome: "saved" },
+          "slack",
+          labels,
+        ),
+      ),
+    );
+    expect(done).toContain(labels.finalRun.outcome.saved);
+    expect(done).not.toContain(JSON.stringify(labels.finalRun.typed).slice(1, -1));
   });
 
   test("Telegram turns a choice into one button per option", async () => {
@@ -176,6 +206,7 @@ describe("channel actions", () => {
 
   test("foreign and malformed actions are refused", () => {
     expect(decodeChannelAction("approve", "c1").ok).toBe(false);
+    expect(decodeChannelAction("sk.save_enable", "c1").ok).toBe(false);
     expect(decodeChannelAction("sk.delete_everything", "c1").ok).toBe(false);
     expect(decodeChannelAction("sk.save", "../../etc").ok).toBe(false);
   });

@@ -7,7 +7,6 @@ describe("confirmation state machine", () => {
       "confirmed",
       "partial",
       "declined",
-      "auto_declined",
       "expired",
       "oauth_success",
       "oauth_failure",

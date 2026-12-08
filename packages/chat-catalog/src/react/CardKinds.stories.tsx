@@ -33,7 +33,7 @@ function kind(card: Card): Story {
 export const Choice = kind(SAMPLE_CARDS.choice);
 export const Multi = kind(SAMPLE_CARDS.multi);
 export const Form = kind(SAMPLE_CARDS.form);
-export const Approve = kind(SAMPLE_CARDS.approve);
+export const FinalRun = kind(SAMPLE_CARDS["final-run"]);
 export const Preview = kind(SAMPLE_CARDS.preview);
 export const Result = kind(SAMPLE_CARDS.result);
 export const Status = kind(SAMPLE_CARDS.status);

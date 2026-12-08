@@ -81,16 +81,44 @@ export const FormCardSchema = z
   })
   .meta({ description: "Inputs bound to /inputs/<id>; values survive remounts." });
 
-export const ApproveCardSchema = z
+export const FINAL_RUN_CHOICES = ["run", "turn_on", "save"] as const;
+export type FinalRunChoice = (typeof FINAL_RUN_CHOICES)[number];
+export const FINAL_RUN_PHASES = [
+  "preparing",
+  "ready",
+  "acting",
+  "done",
+  "changed",
+  "error",
+] as const;
+export type FinalRunPhase = (typeof FINAL_RUN_PHASES)[number];
+export const FINAL_RUN_OUTCOMES = ["saved", "pair", "on", "running", "run_blocked"] as const;
+export type FinalRunOutcome = (typeof FINAL_RUN_OUTCOMES)[number];
+
+export const FinalRunCardSchema = z
   .strictObject({
     ...base,
-    kind: z.literal("approve"),
+    kind: z.literal("final-run"),
     summary: z.string().min(1).max(300),
     effects: z.array(EffectChipSchema).max(12),
     steps: z.array(FlowStepSchema).max(20).optional(),
-    canEnable: z.boolean(),
+    phase: z.enum(FINAL_RUN_PHASES),
+    canRun: z.boolean(),
+    canTurnOn: z.boolean(),
+    outcome: z.enum(FINAL_RUN_OUTCOMES).optional(),
   })
-  .meta({ description: "The one write gate: save, save and enable, or describe differently." });
+  .meta({
+    description:
+      "The one confirmation per creation, at the final run: run now (or turn on when no run is possible), only save, or not now. Covers saving, turning on, the schedule and the first run.",
+  });
+
+export function finalRunMain(card: { canRun: boolean; canTurnOn: boolean }): "run" | "turn_on" {
+  return !card.canRun && card.canTurnOn ? "turn_on" : "run";
+}
+
+export function finalRunActs(phase: FinalRunPhase): boolean {
+  return phase === "ready" || phase === "changed";
+}
 
 export const PreviewCardSchema = z
   .strictObject({
@@ -172,7 +200,7 @@ export const CardSchema = z.discriminatedUnion("kind", [
   ChoiceCardSchema,
   MultiCardSchema,
   FormCardSchema,
-  ApproveCardSchema,
+  FinalRunCardSchema,
   PreviewCardSchema,
   ResultCardSchema,
   StatusCardSchema,
@@ -190,7 +218,7 @@ export const CARD_ACTIONS = {
   choice: ["choose", "not_now", "rephrase"],
   multi: ["submit", "not_now"],
   form: ["submit", "not_now"],
-  approve: ["save", "save_enable", "rephrase"],
+  "final-run": ["run", "turn_on", "save", "not_now"],
   preview: ["looks_good", "rephrase"],
   result: ["report"],
   status: ["stop"],
