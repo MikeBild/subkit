@@ -188,7 +188,7 @@ jobs:
 
   linux:
     needs: prepare
-    if: ${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && fromJSON(needs.prepare.outputs.linux).include[0] != null }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -276,7 +276,7 @@ jobs:
 
   desktop:
     needs: prepare
-    if: ${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && fromJSON(needs.prepare.outputs.desktop).include[0] != null }}
     runs-on: macos-15
     timeout-minutes: 45
     permissions:
@@ -359,14 +359,43 @@ jobs:
           TARGET: ${{ needs.prepare.outputs.target }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
           DESKTOP_TARGET: ${{ needs.prepare.outputs.desktop_target }}
+          LINUX_PLANNED: ${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}
+          LINUX_RESULT: ${{ needs.linux.result }}
+          DESKTOP_PLANNED: ${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
         run: |
           set -euo pipefail
-          mapfile -t reports < <(find "$REPORT_DIR/reports" -name reports.json)
-          (( ${#reports[@]} )) || { echo "No shard wrote a report" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          missing=""
+          if [[ "$LINUX_PLANNED" == true && "$LINUX_RESULT" != success && "$LINUX_RESULT" != failure ]]; then
+            missing+=" linux ($LINUX_RESULT)"
+          fi
+          if [[ "$DESKTOP_PLANNED" == true && "$DESKTOP_RESULT" != success && "$DESKTOP_RESULT" != failure ]]; then
+            missing+=" desktop ($DESKTOP_RESULT)"
+          fi
+          if [[ -n "$missing" ]]; then
+            echo "::error title=journeys-not-run::prepare planned these matrices but they did not run:$missing"
+            echo "Planned journeys did not run:$missing" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          reports=()
+          if [[ -d "$REPORT_DIR/reports" ]]; then
+            while IFS= read -r report; do reports+=("$report"); done < <(find "$REPORT_DIR/reports" -name reports.json)
+          fi
+          if (( ${#reports[@]} == 0 )); then
+            if [[ -n "$missing" ]]; then exit 1; fi
+            if [[ "$LINUX_PLANNED" != true && "$DESKTOP_PLANNED" != true ]]; then
+              echo "::notice title=journeys-none-planned::prepare planned no linux or desktop journeys for $TARGET ($TRIGGER); see the prepare notices"
+              echo "No journeys were planned for $TARGET ($TRIGGER)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "::error title=journeys-no-report::linux ($LINUX_RESULT) and desktop ($DESKTOP_RESULT) ran but no shard wrote a report"
+            echo "No shard wrote a report: linux $LINUX_RESULT, desktop $DESKTOP_RESULT" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           bun qa/runner/cli.ts summary --digest "$REPORT_DIR/digest.json" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
           digest=$(jq -c --arg target "$TARGET" --arg trigger "$TRIGGER" --arg desktop "$DESKTOP_TARGET" --arg sha "$GITHUB_SHA" \
             '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$REPORT_DIR/digest.json")
           echo "::notice title=journeys-digest::$digest"
+          if [[ -n "$missing" ]]; then exit 1; fi
 
   grow:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'grow'
