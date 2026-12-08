@@ -1,6 +1,6 @@
 // QA-12 AC-1 and AC-3 (features/QA-12-1331-attention-overview/spec.md, design.md next to it):
 // a workspace administrator's connector meets a vendor that announces the endpoint's retirement
-// 60 days ahead; the overview shows the date as a decision. The same connector is later answered
+// 60 days ahead; the Inbox shows the date as a decision. The same connector is later answered
 // with 410 Gone and moves from "retiring" to "gone". A second connector answered with 404 is the
 // negative control.
 //
