@@ -87,3 +87,66 @@ test("compaction leaves bounded integers and custom patterns untouched", () => {
     pattern: "^x$",
   });
 });
+
+describe("AC-5 compaction normalises tool schemas for strict providers", () => {
+  test("compaction rewrites const, enum anyOf and missing types", () => {
+    expect(
+      compactToolJsonSchema({
+        type: "object",
+        properties: {
+          kind: { const: "user" },
+          sort: {
+            anyOf: [
+              { type: "string", const: "asc" },
+              { type: "string", const: "desc" },
+            ],
+          },
+          tags: { items: { enum: ["a", "b"] } },
+        },
+      }),
+    ).toEqual({
+      type: "object",
+      properties: {
+        kind: { enum: ["user"], type: "string" },
+        sort: { type: "string", enum: ["asc", "desc"] },
+        tags: { items: { enum: ["a", "b"], type: "string" }, type: "array" },
+      },
+    });
+  });
+
+  test("MCP and workflow alias tools are sent normalised and keep their own validation", async () => {
+    const validate = (value: unknown) => ({ success: true as const, value });
+    const external = tool({
+      inputSchema: jsonSchema(
+        { type: "object", properties: { mode: { const: "fast" } }, required: ["mode"] },
+        { validate },
+      ),
+    });
+    const alias = tool({
+      inputSchema: jsonSchema({ properties: { level: { anyOf: [{ const: 1 }, { const: 2 }] } } }),
+    });
+    const result = await compatibleToolPalette({ external, alias });
+    expect(result.omitted).toEqual([]);
+    expect(await asSchema(result.tools.external?.inputSchema).jsonSchema).toEqual({
+      type: "object",
+      properties: { mode: { enum: ["fast"], type: "string" } },
+      required: ["mode"],
+    });
+    expect(await asSchema(result.tools.alias?.inputSchema).jsonSchema).toEqual({
+      type: "object",
+      properties: { level: { type: "integer", enum: [1, 2] } },
+    });
+    expect(asSchema(result.tools.external?.inputSchema).validate).toBe(validate);
+  });
+
+  test("conversation tools still validate arguments against the original schema", async () => {
+    const input = z.object({ kind: z.literal("eq"), value: z.string() });
+    const result = await compatibleToolPalette({ native: tool({ inputSchema: input }) });
+    const sent = asSchema(result.tools.native?.inputSchema);
+    const schema = (await sent.jsonSchema) as { properties: Record<string, unknown> };
+    expect(schema.properties.kind).toEqual({ type: "string", enum: ["eq"] });
+    expect((await sent.validate?.({ kind: "eq", value: "a" }))?.success).toBe(true);
+    expect((await sent.validate?.({ kind: "ne", value: "a" }))?.success).toBe(false);
+    expect((await sent.validate?.({ kind: "eq" }))?.success).toBe(false);
+  });
+});
