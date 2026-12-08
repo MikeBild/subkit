@@ -113,6 +113,7 @@ export function ConfirmedWorkflows() {
                 <div className="min-w-0 flex-1">
                   <a
                     className={`font-medium ${LINK}`}
+                    data-testid="settings-confirmed-workflow-link"
                     href={absolute(workflowHref(item.workflowId))}
                   >
                     {item.name}
