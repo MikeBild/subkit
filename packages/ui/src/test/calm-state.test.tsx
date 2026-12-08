@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { StatusDot } from "@ui/atoms/status-dot";
 import { useCollection } from "@ui/hooks/use-collection";
 import { EntityCell } from "@ui/molecules/entity-cell";
 import { Collection, type CollectionEntry } from "@ui/organisms/collection";
@@ -12,9 +13,18 @@ function occurrences(html: string, state: string) {
   return (
     text.split(state).length -
     1 +
-    [...doc.querySelectorAll("[aria-label], [role=img][title]")].filter(
-      (el) => (el.getAttribute("aria-label") ?? el.getAttribute("title")) === state,
-    ).length
+    [...doc.querySelectorAll("[aria-label], [title], .rounded-full")].filter((el) => {
+      const name = el.getAttribute("aria-label") ?? el.getAttribute("title");
+      if (name) return name === state && !el.textContent?.includes(state);
+      const badge = el.parentElement?.closest(".rounded-full.border");
+      if (badge?.textContent?.includes(state)) return false;
+      return (
+        text.includes(state) &&
+        el.classList.contains("rounded-full") &&
+        [...el.classList].some((token) => token.startsWith("bg-")) &&
+        !el.textContent?.trim()
+      );
+    }).length
   );
 }
 const items: CollectionEntry[] = [
@@ -112,4 +122,39 @@ test("AC-4/9: aria-hidden does not hide a second visual state", () => {
     '<span>Ready</span><span aria-hidden="true" aria-label="Ready"></span>',
   ])
     expect(occurrences(html, "Ready")).toBe(2);
+});
+
+test("AC-4/9: rejects an unnamed row StatusDot and a title-only EntityCell dot", () => {
+  expect(
+    occurrences(
+      renderToStaticMarkup(
+        <Fixture
+          view="rows"
+          entries={[
+            {
+              title: "Item",
+              state: { label: "Ready", tone: "success" },
+            },
+          ]}
+        />,
+      ).replace("</li>", `${renderToStaticMarkup(<StatusDot tone="success" />)}</li>`),
+      "Ready",
+    ),
+  ).toBe(2);
+  expect(
+    occurrences(
+      renderToStaticMarkup(
+        <EntityCell
+          name="Item"
+          meta={
+            <>
+              <span>Ready</span>
+              <span title="Ready" className="inline-block size-2 rounded-full bg-warning" />
+            </>
+          }
+        />,
+      ),
+      "Ready",
+    ),
+  ).toBe(2);
 });

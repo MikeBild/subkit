@@ -105,3 +105,51 @@ test("AC-5/9: open-state technical siblings are outside the disclosed panel", ()
     expect(check(sibling)).toContain("escaped technical content");
   }
 });
+
+test("AC-5/9: rejects native duplicate disclosures and semantic monospace escapes", () => {
+  const valid = '<div><button aria-expanded="false">Technical details</button></div>';
+  for (const extra of [
+    "<details><summary>Technical details</summary>HTTP 501</details>",
+    ...["kbd", "samp", "tt"].map((tag) => `<${tag}>raw</${tag}>`),
+  ]) {
+    expect(
+      technicalErrors(new JSDOM(valid + extra).window.document, "Technical details").length,
+    ).toBeGreaterThan(0);
+  }
+});
+
+for (const locale of ["de", "en"] as const)
+  domTest(
+    `AC-6/7: audit UTC copy is rendered only inside technical details in ${locale}`,
+    async () => {
+      const dom = await setupDom();
+      const original = i18nValue(locale);
+      const marker = "HTTP {reason}";
+      try {
+        await dom.render(
+          <UiProvider lang={locale}>
+            <I18nContext.Provider
+              value={{
+                ...original,
+                t: (key, values) =>
+                  key === "audit.timeline.utc" ? marker : original.t(key, values),
+              }}
+            >
+              <AuditKindDetail kind="error" entry={ENTRY} />
+            </I18nContext.Provider>
+          </UiProvider>,
+        );
+        expect(dom.document.body.textContent).not.toContain(marker);
+        const toggle = dom.document.querySelector<HTMLButtonElement>("button[aria-expanded]");
+        if (!toggle) throw new Error("Missing disclosure");
+        await act(async () => toggle.click());
+        const panel = toggle.parentElement?.querySelector(":scope > [data-layout]");
+        expect(panel?.textContent).toContain(marker);
+        panel?.remove();
+        expect(dom.document.body.textContent).not.toContain(marker);
+      } finally {
+        await dom.unmount();
+        dom.window.close();
+      }
+    },
+  );

@@ -1,3 +1,5 @@
+import { renderedAuditTechnicalKeys } from "./calm-audit-layers.test-support";
+
 export const technicalCopySources = {
   "authority.digest": "apps/cockpit/src/features/workflows/ui/workflow-grants.tsx",
   "authorityProposals.technical.sample":
@@ -100,4 +102,7 @@ export const technicalCopySources = {
     "apps/cockpit/src/features/workflows/ui/workflow-steps-list.tsx (TECHNICAL_FACTS)",
 };
 
-export const technicalCopyKeys = new Set(Object.keys(technicalCopySources));
+export const technicalCopyKeys = new Set([
+  ...Object.keys(technicalCopySources),
+  ...renderedAuditTechnicalKeys,
+]);

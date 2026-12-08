@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { auditTechnicalKeys } from "./calm-audit-layers.test-support";
 import baseline from "./calm-copy.allowed.json";
 import ceiling from "./calm-copy.baseline.json";
 import { baselineErrors, copy, violations } from "./calm-copy.test-support";
@@ -117,4 +118,27 @@ test("AC-6/7: standalone AI copy producers reach both rules in both locales", ()
         expect(violations([{ ...entry, text }], rule)).toHaveLength(1);
       }
     }
+});
+
+for (const rule of ["R7", "R8"] as const)
+  test(`AC-6/7: ${rule} accepts audit technical rendering and rejects ordinary audit copy`, () => {
+    for (const locale of ["de", "en"]) {
+      const text = rule === "R7" ? "{reason}" : "HTTP";
+      expect(
+        violations([{ catalog: "cockpit", locale, key: "audit.timeline.utc", text }], rule),
+      ).toEqual([]);
+      for (const key of ["audit.detail.what", "audit.timeline.trace", "audit.timeline.actorId"])
+        expect(violations([{ catalog: "cockpit", locale, key, text }], rule)).toHaveLength(1);
+    }
+  });
+
+test("AC-6/7: audit layer classification follows rows and filtered facts, excluding shared keys", () => {
+  const direct = `const tech = [[t("audit.fixture.utc"), "now"]]; const view = <TechDetail rows={tech} />;`;
+  const filtered = `const facts = [{ tech: true, label: t("audit.fixture.utc"), value: "now" }, { label: t("audit.fixture.local"), value: "now" }]; const view = <TechDetail rows={facts.filter(fact => fact.tech).map(fact => [fact.label, fact.value])} />;`;
+  expect([...auditTechnicalKeys([direct, filtered])]).toEqual(["audit.fixture.utc"]);
+  expect([
+    ...auditTechnicalKeys([direct, filtered, 'const label = t("audit.fixture.utc");']),
+  ]).toEqual([]);
+  expect([...auditTechnicalKeys([direct.replace("TechDetail", "FactList")])]).toEqual([]);
+  expect([...auditTechnicalKeys([filtered.replace("tech: true", "tech: false")])]).toEqual([]);
 });
