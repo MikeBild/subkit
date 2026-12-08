@@ -214,7 +214,7 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
   "settings.help.auth.hosted.registration_enabled":
     "Erlaubt neuen Identitäten, einen Arbeitsbereich anzulegen. Bestehende Mitgliedschaften und geprüfte Einladungen bleiben bei geschlossener Registrierung nutzbar.",
   "settings.help.auth.hosted.admission.tenant_creations_per_minute":
-    "Globale Grenze neuer Self-Service-Arbeitsbereiche pro Minute. Wiederholte identische Rückrufe verbrauchen das Kontingent nicht.",
+    "Globale Grenze neuer Self-Service-Arbeitsbereiche pro Minute. Wiederholte identische Callbacks verbrauchen das Kontingent nicht.",
   "settings.help.auth.hosted.admission.retained_tenants":
     "Grenze aufbewahrter Arbeitsbereichsdatensätze einschließlich gelöschter Eigentumsnachweise. Null sperrt neue Arbeitsbereiche.",
   "settings.help.auth.hosted.admission.mcp_clients_per_peer_per_minute":
@@ -238,7 +238,7 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
   "settings.help.auth.mcp_oauth.dynamic_registration_enabled":
     "Lässt diese Clients sich beim ersten Verbinden selbst registrieren. Aus: jeder Client muss von Hand eingetragen werden.",
   "settings.help.auth.mcp_oauth.enabled":
-    "Lässt KI-Clients wie ChatGPT, Claude oder Cursor per Anmeldung verbinden. Aus: sie brauchen einen API-Schlüssel.",
+    "Lässt KI-Clients wie ChatGPT, Claude oder Cursor per Anmeldung verbinden. Aus: sie brauchen einen API-Key.",
   "settings.help.auth.mcp_oauth.refresh_token_ttl_seconds":
     "Wie lange ein Client verbunden bleibt, ohne dass sich jemand erneut anmeldet.",
   "settings.help.auth.mcp_oauth.scopes_supported":
@@ -333,7 +333,7 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
   "settings.help.llm.providers.vertex.api_key":
     "Schlüssel für Google Vertex AI. Nur nötig, wenn Google Vertex AI Haupt-, Ersatz- oder Zusammenfassungsanbieter ist.",
   "settings.help.llm.providers.vertex.client_email":
-    "E-Mail des Dienstkontos; mit dessen privatem Schlüssel eine Alternative zum API-Schlüssel.",
+    "E-Mail des Dienstkontos; mit dessen privatem Schlüssel eine Alternative zum API-Key.",
   "settings.help.llm.providers.vertex.google_application_credentials":
     "Pfad zu einer Dienstkonto-Schlüsseldatei auf dem Rechner der Engine, statt E-Mail und Schlüssel.",
   "settings.help.llm.providers.vertex.location":

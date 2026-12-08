@@ -22,7 +22,7 @@ import { authorityConnectorDigest } from "../../../workflows/authority-configura
 import { outboxSourceFacts } from "../../../workflows/outbox-delivery-boundary.ts";
 import { combineSignals } from "../../abort.ts";
 import { SYSTEM_CLOCK } from "../../clock.ts";
-import { connectorStepRefusal } from "../../connector-availability.ts";
+import { connectorStepRefusal, heldWriteMayUseFallback } from "../../connector-availability.ts";
 import { appendCredentialSnapshot } from "../../credential-snapshots.ts";
 import { resolveScopeForJsonata } from "../../jsonata-bindings.ts";
 import type { MaterializedRequest } from "../../prepared-request.ts";
@@ -54,6 +54,7 @@ import {
   requestApprovalOperation,
   requestRequiresPreparationHold,
 } from "./side-effects.ts";
+import { stepLeavesRunWritten } from "./write-retry.ts";
 
 export {
   type ResolvedMultipartPart,
@@ -102,6 +103,8 @@ export async function runRequestStep(p: RunRequestStepParams): Promise<StepResul
       },
       result,
     );
+  if (p.ctx.run_writes && stepLeavesRunWritten(dispatchedEffects, result))
+    p.ctx.run_writes.wrote = true;
   if (!dispatchedEffects.length) return result;
   const metadata: RequestMeta = result.request_meta ?? { driver: "error", url: null };
   return {
@@ -205,7 +208,12 @@ async function resolveConnector(
       });
     } catch {}
   }
-  const refusal = connectorStepRefusal(connector, p.step, p.ctx.execution_mode);
+  const refusal = connectorStepRefusal(
+    connector,
+    p.step,
+    p.ctx.execution_mode,
+    await heldWriteMayUseFallback(p.ctx.db, p.ctx.tenant_id, connector, state.holdThisStep),
+  );
   if (refusal) return { result: failedStep(d, refusal) };
   if (connector.circuit_state === "open") {
     if (isCircuitOpenBlocking(connector)) {

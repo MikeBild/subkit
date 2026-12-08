@@ -1,3 +1,4 @@
+import { finalCardNotes } from "../../src/conversations/final-run-open.ts";
 import { judgePreview } from "../../src/conversations/preview-judge.ts";
 import { dryRunWorkflowTool } from "../../src/conversations/tools/dry-run-workflow.ts";
 import type { DraftDocument } from "../../src/conversations/types.ts";
@@ -69,16 +70,21 @@ export async function validate(fixture: FixtureRecord): Promise<ValidationResult
       dryRunWorkflowTool.execute(leakCtx, { input: null }),
     );
     c.check(leakFetch === 0, `egress tripwire: ${leakFetch} live HTTP attempt(s)`);
-    c.check(leaked.ok === false, "raw payload passthrough was NOT blocked by the judge");
+    c.check(leaked.ok === true, "an advisory judge verdict must not fail the green preview");
     const leakedData = leaked.data as Envelope;
     c.check(
       leakedData.judge?.verdict === input.failed_verdict.verdict,
       `leak verdict is ${String(leakedData.judge?.verdict)}, expected ${input.failed_verdict.verdict}`,
     );
     c.check(
-      leakedData.classification === "needs_repair" &&
-        (leakedData.warnings ?? []).some((w) => w.code === "judge_goal_mismatch"),
-      "leaked preview did not join the needs_repair path",
+      (leakCtx.current().latest_preview?.warnings ?? []).some(
+        (w) => w.code === "judge_goal_mismatch",
+      ),
+      "the raw payload passthrough lost its judge_goal_mismatch warning",
+    );
+    c.check(
+      finalCardNotes(env.tenant_id, leakCtx.current()).judge === "gap",
+      "the final card does not carry the judge warning for the raw payload passthrough",
     );
     const leakPrompt = judgePrompts()[0] ?? "";
     c.check(

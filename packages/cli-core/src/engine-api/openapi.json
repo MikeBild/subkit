@@ -6306,7 +6306,11 @@
             "type": "string"
           },
           "timezone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IANA time zone of the workspace; null until someone chooses one"
           },
           "language": {
             "type": "string",
@@ -6345,7 +6349,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "IANA time zone, e.g. Europe/Berlin"
+            "description": "IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone"
           },
           "language": {
             "type": "string",
@@ -8053,8 +8057,11 @@
                 "type": "string"
               },
               "timezone": {
-                "type": "string",
-                "description": "IANA time zone of the workspace"
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "IANA time zone of the workspace; null until someone chooses one"
               },
               "language": {
                 "type": "string",
@@ -11524,6 +11531,7 @@
                   "schedule",
                   "inbound_hook",
                   "existing_approval",
+                  "previous_approval",
                   "started_manually",
                   "none_possible"
                 ]
@@ -25186,10 +25194,155 @@
                   "steps"
                 ],
                 "additionalProperties": {}
+              },
+              "authority_environments": {
+                "type": "object",
+                "properties": {
+                  "dev": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "approved",
+                          "not_yet_valid",
+                          "expired",
+                          "revoked",
+                          "superseded",
+                          "exhausted",
+                          "invalidated",
+                          "unavailable"
+                        ]
+                      },
+                      "ready_for_new_run": {
+                        "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
+                    ]
+                  },
+                  "prod": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "approved",
+                          "not_yet_valid",
+                          "expired",
+                          "revoked",
+                          "superseded",
+                          "exhausted",
+                          "invalidated",
+                          "unavailable"
+                        ]
+                      },
+                      "ready_for_new_run": {
+                        "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
+                    ]
+                  }
+                },
+                "required": [
+                  "dev",
+                  "prod"
+                ],
+                "description": "The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more."
               }
             },
             "required": [
-              "definition"
+              "definition",
+              "authority_environments"
             ]
           }
         ]
@@ -25734,11 +25887,50 @@
                       },
                       "ready_for_new_run": {
                         "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "state",
-                      "ready_for_new_run"
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
                     ]
                   },
                   "prod": {
@@ -25762,18 +25954,58 @@
                       },
                       "ready_for_new_run": {
                         "type": "boolean"
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "state",
-                      "ready_for_new_run"
+                      "ready_for_new_run",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
                     ]
                   }
                 },
                 "required": [
                   "dev",
                   "prod"
-                ]
+                ],
+                "description": "The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more."
               }
             },
             "required": [
@@ -35051,7 +35283,7 @@
               "conversation_id",
               "tool_call_id"
             ],
-            "description": "The paused chat step this payment belongs to. Answer it right away with POST /v1/conversations/{conversation_id}/tool-calls/{tool_call_id}/respond and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself."
+            "description": "The paused chat step this payment belongs to. Answer it right away on its card: find the card whose tool_call_id matches in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself."
           }
         },
         "required": [
@@ -39070,6 +39302,12 @@
               "null"
             ],
             "maxLength": 300
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRunStep"
+            }
           }
         },
         "required": [
@@ -39098,7 +39336,50 @@
           "ended_at",
           "created_at",
           "updated_at",
-          "pending_question"
+          "pending_question",
+          "steps"
+        ]
+      },
+      "TaskRunStep": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "workflow_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "input_truncated": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "tool",
+          "workflow_slug",
+          "input",
+          "input_truncated",
+          "outcome",
+          "at"
         ]
       },
       "TaskAuthorityPreview": {
@@ -44101,11 +44382,15 @@
                   },
                   "status": {
                     "type": "string"
+                  },
+                  "held": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "execution_id",
-                  "status"
+                  "status",
+                  "held"
                 ]
               },
               "last_successful_probe": {
@@ -44359,6 +44644,7 @@
                           "save_workflow_draft",
                           "external_write",
                           "generic",
+                          "authorization",
                           "partial_diff_approval",
                           "mcp_local_command",
                           "local_confirmation"
@@ -46918,6 +47204,105 @@
               "schedule"
             ]
           },
+          "run_input_available": {
+            "type": "boolean",
+            "description": "True when the dry run left an input the first real run can reuse."
+          },
+          "environment_blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "dev",
+                    "prod"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "connector_missing",
+                    "connector_without_sign_in",
+                    "connector_needs_sign_in_again",
+                    "connector_switched_off"
+                  ]
+                },
+                "step_id": {
+                  "type": "string"
+                },
+                "connector_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "environment",
+                "code",
+                "step_id",
+                "connector_name"
+              ]
+            },
+            "description": "Why an environment cannot run this workflow yet, per connector step."
+          },
+          "public_connectors_to_promote": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connector_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "connector_id",
+                "slug",
+                "display_name"
+              ]
+            },
+            "default": [],
+            "description": "Public connectors that move from test to production when this run is confirmed."
+          },
+          "approval": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "rule",
+                  "confirmed",
+                  "read_only",
+                  "none"
+                ]
+              },
+              "rule_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "revision": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "required",
+              "reason"
+            ]
+          },
           "result": {
             "type": [
               "object",
@@ -46957,6 +47342,82 @@
                   "null"
                 ],
                 "format": "uuid"
+              },
+              "approval_source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "click",
+                  "typed",
+                  "rule",
+                  null
+                ],
+                "description": "How the final run was confirmed: a click, a typed short reply or a rule."
+              },
+              "approval_rule": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ids",
+                  "revision",
+                  "name"
+                ],
+                "description": "The workspace rule that confirmed the final run instead of the person."
+              },
+              "run": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "not_requested",
+                      "blocked",
+                      "queued",
+                      "running",
+                      "succeeded",
+                      "failed"
+                    ]
+                  },
+                  "execution_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "execution_id",
+                  "reason"
+                ]
               }
             },
             "required": [
@@ -46966,7 +47427,9 @@
               "saved",
               "activated",
               "granted",
-              "pair_request_id"
+              "pair_request_id",
+              "approval_source",
+              "run"
             ]
           }
         },
@@ -46985,7 +47448,11 @@
           "affected_triggers",
           "actions",
           "suggested_actions",
-          "result"
+          "run_input_available",
+          "environment_blocks",
+          "approval",
+          "result",
+          "public_connectors_to_promote"
         ]
       },
       "SuggestNextFeedbackResponse": {
@@ -53127,6 +53594,13 @@
                 "kind"
               ]
             }
+          },
+          "uses": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "required": [
@@ -53135,7 +53609,8 @@
           "rules",
           "areas",
           "catalog",
-          "legacy"
+          "legacy",
+          "uses"
         ]
       },
       "WorkspaceMcpChangeApprovals": {
@@ -54852,6 +55327,9 @@
             },
             "description": "Safe recorded facts of this action (versions, environment, validity, operation); never contents."
           },
+          "run": {
+            "$ref": "#/components/schemas/AuditRunContext"
+          },
           "metadata": {
             "type": "object",
             "additionalProperties": {}
@@ -54893,8 +55371,86 @@
           "reason",
           "reason_redacted",
           "details",
+          "run",
           "metadata"
         ]
+      },
+      "AuditRunContext": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "workflow_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "workflow_version": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "person",
+              "system_account",
+              "schedule",
+              "webhook",
+              "approval",
+              "engine",
+              "unknown"
+            ]
+          },
+          "actor_type": {
+            "type": "string",
+            "enum": [
+              "user",
+              "system_account",
+              "system",
+              "unknown"
+            ]
+          },
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "execution_id",
+          "workflow_id",
+          "workflow_name",
+          "workflow_version_id",
+          "workflow_version",
+          "trigger",
+          "actor_type",
+          "actor_id"
+        ],
+        "description": "The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run."
       },
       "AuditKindFacet": {
         "type": "object",
@@ -56499,9 +57055,11 @@
                     "type": "string"
                   }
                 }
-              ]
+              ],
+              "description": "Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`."
             },
             "required": false,
+            "description": "Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`.",
             "name": "group_by",
             "in": "query"
           },
@@ -67108,7 +67666,7 @@
           "devices"
         ],
         "summary": "List the steps on one of the person's devices that wait for their confirmation",
-        "description": "Only the device's person sees them. Answer one through the tool-call respond route of its conversation.",
+        "description": "Only the device's person sees them. Answer one on its card: find the card whose tool_call_id is the confirmation_id in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed}.",
         "parameters": [
           {
             "schema": {
@@ -74178,7 +74736,7 @@
           "executions"
         ],
         "summary": "Rerun an execution with lineage to the original",
-        "description": "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=.",
+        "description": "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=. A rerun of a workflow that writes is held, except `hold_writes:false` on a succeeded run whose writes were all held: that sends them once under the version's approval (a repeat replays the same run) or is refused when no approval covers it.",
         "security": [
           {
             "bearerAuth": []
@@ -89121,6 +89679,18 @@
                   },
                   "save_only": {
                     "type": "boolean"
+                  },
+                  "start_run": {
+                    "type": "boolean",
+                    "description": "Start one run with the dry-run input right after the approval."
+                  },
+                  "approval_source": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "typed"
+                    ],
+                    "description": "How the person confirmed: a click on the card or a typed short reply."
                   }
                 },
                 "required": [

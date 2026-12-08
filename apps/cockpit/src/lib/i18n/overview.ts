@@ -502,8 +502,7 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
     "Das KI-Budget dieses Monats ist ausgegeben; Chat, Aufgaben und Modellschritte pausieren",
   "overview.reason.spend_limit_unset":
     "Dieser Arbeitsbereich hat noch kein monatliches KI-Budget; leg eins fest",
-  "overview.reason.ai_access_missing":
-    "Ohne API-Schlüssel können Chat und Workflows nicht arbeiten",
+  "overview.reason.ai_access_missing": "Ohne API-Key können Chat und Workflows nicht arbeiten",
   "overview.reason.ai_test_responses":
     "Der KI-Testmodus ist ausgewählt. Wechsle für echte Antworten zu einem KI-Anbieter.",
   "overview.reason.model_tools_missing":
@@ -692,8 +691,7 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.short.spend_warning": "80 % des KI-Budgets ausgegeben",
   "overview.short.spend_limit_reached": "KI-Budget erreicht, Modellarbeit pausiert",
   "overview.short.spend_limit_unset": "Monatliches KI-Budget festlegen",
-  "overview.short.ai_access_missing":
-    "Ohne API-Schlüssel können Chat und Workflows nicht arbeiten.",
+  "overview.short.ai_access_missing": "Ohne API-Key können Chat und Workflows nicht arbeiten.",
   "overview.short.ai_test_responses": "Der KI-Testmodus ist ausgewählt.",
   "overview.short.model_tools_missing":
     "Chat ist verfügbar. Aktionen brauchen ein Modell mit Werkzeugaufrufen.",

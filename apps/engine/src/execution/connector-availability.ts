@@ -1,5 +1,10 @@
+import { publicConnectorWithoutSecrets } from "../connectors/index.ts";
 import type { ConnectorView } from "../connectors/types.ts";
-import type { CredentialAuthorityMetadata } from "../credentials/authority-metadata.ts";
+import {
+  type CredentialAuthorityMetadata,
+  getCredentialAuthorityMetadata,
+} from "../credentials/authority-metadata.ts";
+import type { Executor } from "../db/index.ts";
 import type { RequestStep } from "../workflows/types.ts";
 import { CONNECTOR_DISABLED_CODE } from "./core/classify.ts";
 import type { RefusedConnector } from "./state.ts";
@@ -76,12 +81,29 @@ export function disabledConnectorRefusal(
 
 const CONNECTOR_ENVIRONMENT_MISMATCH_CODE = "connector_environment_mismatch";
 
+export async function heldWriteMayUseFallback(
+  db: Executor,
+  tenant_id: string,
+  connector: Pick<ConnectorView, "id" | "environment" | "auth_type" | "driver">,
+  held: boolean,
+): Promise<boolean> {
+  if (!held || !publicConnectorWithoutSecrets(connector, null)) return false;
+  const credentials = await getCredentialAuthorityMetadata(
+    tenant_id,
+    connector.id,
+    connector.environment,
+    db,
+  );
+  return publicConnectorWithoutSecrets(connector, credentials);
+}
+
 export function environmentMismatchRefusal(
   connector: Pick<ConnectorView, "slug" | "environment" | "base_url">,
   step: RequestStep,
   execution_mode: "dev" | "prod",
+  held_public_fallback = false,
 ): StepErrorDetail | null {
-  if (connector.environment === execution_mode) return null;
+  if (connector.environment === execution_mode || held_public_fallback) return null;
   if (classifyRequestStepSideEffects(step, undefined, undefined, connector.base_url) !== "write")
     return null;
   return {
@@ -99,9 +121,10 @@ export function connectorStepRefusal(
   >,
   step: RequestStep,
   execution_mode: "dev" | "prod",
+  held_public_fallback = false,
 ): StepErrorDetail | null {
   return (
-    environmentMismatchRefusal(connector, step, execution_mode) ??
+    environmentMismatchRefusal(connector, step, execution_mode, held_public_fallback) ??
     disabledConnectorRefusal(connector, step.id)
   );
 }

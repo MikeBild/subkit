@@ -229,6 +229,32 @@ describe("answering pending conversation questions", () => {
     }) as unknown as typeof fetch;
     await sendConversationTurn({
       conversationId: "conversation-1",
+      message: "ja",
+      pendingElicitation: {
+        ...question,
+        tool_name: "ask_user_confirm",
+        input: {
+          question: "Send the reminder?",
+          commit_intent: { kind: "execute_confirmed_tool_call" },
+        },
+      },
+    });
+    expect(calls).toEqual([
+      {
+        path: "/v1/conversations/conversation-1/cards/question-1/act",
+        body: { action: "answer", output: { confirmed: true } },
+      },
+    ]);
+  });
+
+  test("a typed yes on the final-run card goes to the conversation, which saves, turns on and runs", async () => {
+    const calls: { path: string; body: unknown }[] = [];
+    globalThis.fetch = mock(async (path: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
+      return outcomeResponse();
+    }) as unknown as typeof fetch;
+    await sendConversationTurn({
+      conversationId: "conversation-1",
       message: "ja, speichern",
       pendingElicitation: {
         ...question,
@@ -237,10 +263,7 @@ describe("answering pending conversation questions", () => {
       },
     });
     expect(calls).toEqual([
-      {
-        path: "/v1/conversations/conversation-1/cards/question-1/act",
-        body: { action: "answer", output: { confirmed: true } },
-      },
+      { path: "/v1/conversations/conversation-1/messages", body: { message: "ja, speichern" } },
     ]);
   });
 
@@ -485,13 +508,32 @@ describe("card act route", () => {
     }) as unknown as typeof fetch;
     await sendConversationTurn({
       conversationId: "conversation-1",
-      message: "passt",
+      message: "so machen wir es",
       pendingElicitation: { id: "question-1", tool_name: "ask_user_confirm" },
     });
     expect(calls[1]).toEqual({
       path: "/v1/conversations/conversation-1/cards/question-1/act",
       body: { action: "answer", output: { confirmed: true } },
     });
+  });
+
+  test("a short yes for the shown question goes straight through the act route", async () => {
+    const calls: { path: string; body: unknown }[] = [];
+    globalThis.fetch = mock(async (path: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
+      return outcomeResponse(path);
+    }) as unknown as typeof fetch;
+    await sendConversationTurn({
+      conversationId: "conversation-1",
+      message: "passt",
+      pendingElicitation: { id: "question-1", tool_name: "ask_user_confirm" },
+    });
+    expect(calls).toEqual([
+      {
+        path: "/v1/conversations/conversation-1/cards/question-1/act",
+        body: { action: "answer", output: { confirmed: true } },
+      },
+    ]);
   });
 
   test("a typed answer for a question the reader never saw is not applied", async () => {

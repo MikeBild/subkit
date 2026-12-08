@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import type { UiMessage } from "@/api/client";
 import { MessageResponse } from "@/components/ai-elements/message";
 import {
+  resultRepeatsInput,
   Tool,
   ToolContent,
   ToolHeader,
@@ -15,6 +16,7 @@ import {
 import {
   Bubble,
   BubbleContent,
+  Button,
   Message,
   MessageContent,
   TechnicalDetails,
@@ -62,9 +64,15 @@ import {
 } from "../model/preview-cards";
 import { type ChatReauth, chatReauth } from "../model/reauth";
 import { referencesFromPart } from "../model/references";
-import { abstained, type RunRef } from "../model/run-approval";
+import { abstained, abstentionOf, type RunRef } from "../model/run-approval";
 import { messageAuthor } from "../model/session";
-import { type FoldedItem, isQuestionStep, stepHasProblem, stepIsRunning } from "../model/steps";
+import {
+  type FoldedItem,
+  isQuestionStep,
+  stepHasProblem,
+  stepIsRunning,
+  stepWasStopped,
+} from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
 import { chatSensitiveTestRun } from "../model/test-run";
 import type { ChatText } from "../model/text";
@@ -125,8 +133,10 @@ export function ChatMessage({
   items,
   actions,
   runApprovalFor = () => null,
+  onSuggest,
 }: {
   runApprovalFor?: (toolCallId: string) => RunRef | null;
+  onSuggest?: (text: string) => void;
   items?: readonly FoldedItem[];
   actions?: ReactNode;
   conversationId?: string;
@@ -520,6 +530,7 @@ export function ChatMessage({
   function renderAbstention(tool: ToolPart, partIndex: number): ReactNode {
     const target = runApprovalFor(tool.toolCallId);
     const testId = `chat-message-${messageIndex}-cannot-help-${partIndex}`;
+    const { reason, suggestion } = abstentionOf(tool);
     return (
       <div
         key={`${message.id}-cannot-help-${partIndex}`}
@@ -527,11 +538,32 @@ export function ChatMessage({
         data-testid={testId}
       >
         <p className="text-sm" data-testid={`${testId}-line`}>
-          {t("tool.cannotHelp.line")}
+          {reason ?? t("tool.cannotHelp.line")}
         </p>
+        {suggestion ? (
+          <div className="grid justify-items-start gap-1" data-testid={`${testId}-suggestion`}>
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("tool.cannotHelp.suggestion")}
+            </p>
+            {onSuggest ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-auto min-h-8 justify-start whitespace-normal py-1.5 text-left text-sm"
+                aria-label={t("tool.cannotHelp.useSuggestion", { text: suggestion })}
+                data-testid={`${testId}-suggestion-use`}
+                onClick={() => onSuggest(suggestion)}
+              >
+                {suggestion}
+              </Button>
+            ) : (
+              <p className="text-sm">{suggestion}</p>
+            )}
+          </div>
+        ) : null}
         {target ? <RunApprovalCard target={target} testId={`${testId}-approval`} /> : null}
         <TechnicalDetails testId={`${testId}-technical`}>
-          <ToolInput input={tool.input} />
           <ToolOutput output={tool.output} errorText={tool.errorText} />
         </TechnicalDetails>
       </div>
@@ -593,7 +625,7 @@ export function ChatMessage({
             {t("tool.stale.description")}
           </p>
         )}
-        <ToolInput input={tool.input} />
+        {resultRepeatsInput(tool.input, tool.output) ? null : <ToolInput input={tool.input} />}
         {candidateId && (
           <PatchProposalDiff
             candidateId={candidateId}
@@ -674,6 +706,7 @@ export function ChatMessage({
       const meta = toolMeta(tool);
       const running = stepIsRunning(tool);
       const problem = stepHasProblem(tool);
+      const stopped = stepWasStopped(tool);
       const quiet = meta.headerOutcomeKey === null || meta.headerOutcomeKey === "tool.outcome.done";
       const background = toolTier(meta.name) === "background";
       return {
@@ -681,14 +714,20 @@ export function ChatMessage({
         label: running && background ? backgroundLabel(t, meta.name, true) : meta.title,
         state: problem
           ? "problem"
-          : running
-            ? "running"
-            : didNotRun(meta.verdict)
-              ? "skipped"
-              : quiet
-                ? "ok"
-                : "neutral",
-        outcome: quiet || !meta.headerOutcomeKey ? null : t(meta.headerOutcomeKey),
+          : stopped
+            ? "stopped"
+            : running
+              ? "running"
+              : didNotRun(meta.verdict)
+                ? "skipped"
+                : quiet
+                  ? "ok"
+                  : "neutral",
+        outcome: stopped
+          ? t("chat.steps.stopped")
+          : quiet || !meta.headerOutcomeKey
+            ? null
+            : t(meta.headerOutcomeKey),
         testId: `chat-message-${messageIndex}-step-${tool.toolCallId}`,
         details: background ? null : toolDetails(tool, 0, meta),
       };

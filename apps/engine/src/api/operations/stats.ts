@@ -32,7 +32,7 @@ type ConnectorsQuery = z.infer<typeof ConnectorsStatsQuery>;
 type EventsQuery = z.infer<typeof EventsStatsQuery>;
 type QualityQuery = z.infer<typeof StatsQualityQuery>;
 
-const EXEC_DIMS: readonly string[] = ["workflow_id", "status", "request_source"];
+const EXEC_DIMS: readonly string[] = ["workflow_id", "status", "outcome", "request_source"];
 const CONNECTOR_DIMS: readonly string[] = [
   "connector_id",
   "connector_slug",

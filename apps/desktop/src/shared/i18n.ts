@@ -68,6 +68,15 @@ const MESSAGES = {
   "report.fact.server": { de: "Server-Version", en: "Server version" },
   "report.fact.errors": { de: "Fehler und Abstürze", en: "Errors and crashes" },
   "report.fact.log": { de: "Protokollzeilen", en: "Log lines" },
+  "report.fact.memory": { de: "Speicherprofil", en: "Memory profile" },
+  "report.memory.standard": {
+    de: "Standard ({size} Arbeitsspeicher)",
+    en: "Standard ({size} of memory)",
+  },
+  "report.memory.light": {
+    de: "Sparsam ({size} Arbeitsspeicher)",
+    en: "Light ({size} of memory)",
+  },
   "report.send": { de: "Senden", en: "Send" },
   "report.sending": { de: "Wird gesendet …", en: "Sending…" },
   "report.retry": { de: "Noch einmal senden", en: "Send again" },
@@ -598,7 +607,7 @@ const MESSAGES = {
   "chip.version": { de: "Version {version}", en: "Version {version}" },
 
   "err.retry": { de: "Erneut versuchen", en: "Try again" },
-  "err.tech": { de: "Technische Angaben", en: "Technical details" },
+  "err.tech": { de: "Details", en: "Details" },
   "err.copy": { de: "Kopieren", en: "Copy" },
   "err.copied": { de: "Kopiert", en: "Copied" },
   "err.code": { de: "Fehlercode", en: "Error code" },
@@ -902,7 +911,7 @@ const MESSAGES = {
   "workspace.providerKey": { de: "Anbieter-Schlüssel", en: "Provider key" },
   "workspace.model": { de: "Lokaler Modell-Server", en: "Local model server" },
   "workspace.provider": { de: "Anbieter", en: "Provider" },
-  "workspace.key": { de: "API-Schlüssel", en: "API key" },
+  "workspace.key": { de: "API-Key", en: "API key" },
   "workspace.keyHint": {
     de: "Der Schlüssel wird verschlüsselt in deinem lokalen Arbeitsbereich gespeichert.",
     en: "The key is stored encrypted in your local workspace.",

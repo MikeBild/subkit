@@ -155,7 +155,7 @@ export const requestConnectorReauthTool: ConversationTool = {
           tool_name: "ask_user_confirm",
           summary: `Reconnect ${connector.display_name ?? connector.slug} in the secure browser flow.`,
           input: {
-            kind: "external_write",
+            kind: "authorization",
             question: "Did you complete the credential setup in the browser?",
             summary:
               `Open the secure credential setup for ${connector.display_name ?? connector.slug}, ` +
@@ -284,7 +284,7 @@ export const requestConnectorReauthTool: ConversationTool = {
         tool_name: "ask_user_confirm",
         summary: `Reconnect ${connector.display_name ?? connector.slug} with OAuth.`,
         input: {
-          kind: "external_write",
+          kind: "authorization",
           question: "Did you complete the OAuth authorization in the browser?",
           summary:
             `Authorize ${connector.display_name ?? connector.slug} in the secure browser flow, ` +

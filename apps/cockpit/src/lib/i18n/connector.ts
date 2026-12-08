@@ -609,7 +609,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorWizard.serviceMissing": "Wähle zuerst einen Dienst.",
   "connectorWizard.theService": "dem Dienst",
   "connectorWizard.signIn.accountLine": "Du meldest dich bei {service} an.",
-  "connectorWizard.signIn.keyLine": "Du fügst einen API-Schlüssel von {service} ein.",
+  "connectorWizard.signIn.keyLine": "Du fügst einen API-Key von {service} ein.",
   "connectorWizard.signIn.noneLine": "Nur für öffentliche Dienste.",
   "connectorWizard.review.state": "Noch nicht angemeldet",
   "connectorWizard.review.account":

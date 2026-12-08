@@ -1,5 +1,69 @@
-import type { ToolContext } from "../../index.ts";
+import {
+  FINAL_RUN_CARD_FOLLOWS,
+  finalRunCardFollows,
+  finalRunDraftDigest,
+  rendersFinalRunCard,
+} from "../../../final-run-draft.ts";
+import { workflowStillNew } from "../../../persistence/final-run-store.ts";
+import { principalReviewSession } from "../../../persistence/workflow-review-view.ts";
+import { dryRunWorkflowTool } from "../../dry-run-workflow.ts";
+import type { ToolContext, ToolResult } from "../../index.ts";
+import { openWorkflowDraftTool } from "../../open-workflow-draft.ts";
+import { resolveConversationPrincipal } from "../../permission-gate.ts";
 import { buildAutomationReview } from "../../review-workflow-automation.ts";
+
+export async function finalRunCardInstead(
+  ctx: ToolContext,
+  versions: {
+    workflow_id: string;
+    draft_version_id: string | null;
+    current_version_id: string | null;
+  },
+): Promise<Record<string, unknown> | null> {
+  const follows = finalRunCardFollows({
+    surface: ctx.surface,
+    principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
+    draft: ctx.getDraft(),
+    workflow_id: versions.workflow_id,
+    active: versions.current_version_id !== null,
+  });
+  return follows ? { ...FINAL_RUN_CARD_FOLLOWS, ...versions } : null;
+}
+
+async function holdsOwnCreation(ctx: ToolContext): Promise<boolean> {
+  const draft = ctx.getDraft();
+  if (finalRunDraftDigest(draft) === null) return false;
+  const own = draft.state?.persisted_resources.find((resource) => resource.kind === "workflow");
+  return workflowStillNew(ctx.db, ctx.tenant_id, own?.id ?? null);
+}
+
+export async function finalRunCardAfterTrial(
+  ctx: ToolContext,
+  versions: {
+    workflow_id: string;
+    draft_version_id: string | null;
+    current_version_id: string | null;
+  },
+  input: unknown,
+): Promise<ToolResult | null> {
+  if (versions.current_version_id !== null || !rendersFinalRunCard(ctx.surface)) return null;
+  const principal = ctx.principal ?? (await resolveConversationPrincipal(ctx));
+  if (!principalReviewSession(principal)) return null;
+  const bound = ctx
+    .getDraft()
+    .state?.persisted_resources.some(
+      (resource) => resource.kind === "workflow" && resource.id === versions.workflow_id,
+    );
+  if (!bound) {
+    if (await holdsOwnCreation(ctx)) return null;
+    const opened = await openWorkflowDraftTool.execute(ctx, { workflow: versions.workflow_id });
+    if (!opened.ok) return null;
+  }
+  const trial = await dryRunWorkflowTool.execute(ctx, input === undefined ? {} : { input });
+  const follows = await finalRunCardInstead(ctx, versions);
+  if (follows) return { ok: true, data: follows };
+  return trial.ok ? null : trial;
+}
 
 export async function activationRequiredRefusal(
   ctx: ToolContext,
@@ -12,9 +76,9 @@ export async function activationRequiredRefusal(
   const review = await buildAutomationReview(ctx, versions.workflow_id);
   const where =
     review?.presentation === "automation_readiness_card"
-      ? "The review card for it is shown in this chat with this result: there the person applies it and allows bounded runs. Point to that card in one short sentence. "
+      ? "The review card for it is shown in this chat with this result: one confirmation there applies it, and the confirmed version runs until someone revokes it. Point to that card in one short sentence. "
       : review?.review_url
-        ? "Give the person review_url: there, signed in, they apply it and allow bounded runs. "
+        ? "Give the person review_url: there, signed in, one confirmation applies it, and the confirmed version runs until someone revokes it. "
         : "";
   return {
     error_code: "workflow_activation_required",

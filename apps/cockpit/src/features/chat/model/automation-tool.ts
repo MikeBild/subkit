@@ -22,8 +22,9 @@ function savedChange(
 }
 
 function reviewData(tool: ToolPart): Record<string, unknown> | null {
-  if (tool.state !== "output-available" || !record(tool.output)) return null;
   const name = toolNameOf(tool);
+  const refused = name === "run_workflow" && tool.state === "output-error";
+  if ((tool.state !== "output-available" && !refused) || !record(tool.output)) return null;
   if (name === "review_workflow_automation") {
     if (tool.output.ok === false) return null;
     return record(tool.output.data) ? tool.output.data : tool.output;
@@ -62,11 +63,15 @@ export function chatAutomationTool(tool: ToolPart) {
   return { workflowId: data.workflow_id, environments };
 }
 
-export function liveAutomationReviews(tools: Iterable<ToolPart>): Map<string, string> {
+export function liveAutomationReviews(
+  tools: Iterable<ToolPart>,
+  createdHere: ReadonlySet<string> = new Set(),
+): Map<string, string> {
   const live = new Map<string, string>();
   for (const tool of tools) {
     const review = chatAutomationTool(tool);
-    if (review && review.environments.length > 0) live.set(review.workflowId, tool.toolCallId);
+    if (review && review.environments.length > 0 && !createdHere.has(review.workflowId))
+      live.set(review.workflowId, tool.toolCallId);
   }
   return live;
 }

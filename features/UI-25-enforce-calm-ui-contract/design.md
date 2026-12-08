@@ -51,3 +51,7 @@ Exercise Collection's `status` input in both views, treating its adjacent decora
 ## Responsive regression correction
 
 Compile Cockpit's real CSS entry through its Vite configuration and Tailwind plugin in a shared test utility. Load that result for both real components and injected responsive negative controls. Count Collection status labels per rendered item in Chromium at 375 and 1280 px; use computed visibility instead of removing .hidden nodes. Keep the existing accessible-name tests. The R6 browser assertion must reject a desktop-only arbitrary monospace utility outside the closed disclosure. Add a non-error change reason regression before narrowing the error-only reason filter. No UI reference changes.
+
+## Review of de35a9f4
+
+Merge current main and keep its release-approved Details title in both locales (the owner's latest instruction supersedes AC-5's old title). Count visible decorative dots alongside text on each real Collection item with compiled Cockpit CSS; coalesce only the first adjacent dot with its label. Exercise duplicate text, StatusDot and Pill controls at 375, 1280 and 1440 × 900. Detect platform named monospace families as well as generic monospace in computed CSS; retain the generic escape and add Courier New. Preserve audit change reasons, disclosure accessibility and interaction checks. No production UI redesign or reference change. Full Audit reference comparison remains release coordination work.

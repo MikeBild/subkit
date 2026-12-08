@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Pill } from "@ui/atoms/pill";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { useCollection } from "@ui/hooks/use-collection";
 import { EntityCell } from "@ui/molecules/entity-cell";
@@ -249,31 +250,69 @@ test.each(["tiles", "rows"] as const)(
                   continue;
                 count += (node.textContent ?? "").split(state).length - 1;
               }
+              const visible = (el: Element) =>
+                el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) &&
+                [...el.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0);
+              const dots = [...row.querySelectorAll(".rounded-full")].filter(
+                (el) =>
+                  visible(el) &&
+                  !el.textContent?.trim() &&
+                  [...el.classList].some((token) => token.startsWith("bg-")),
+              );
+              const grouped = new Set<Element>();
+              for (const dot of dots) {
+                const parent = dot.parentElement;
+                // The first dot and its adjacent label form one indicator, including Pill.
+                if (
+                  parent?.matches(".inline-flex") &&
+                  parent.textContent?.trim() === state &&
+                  !grouped.has(parent)
+                ) {
+                  grouped.add(parent);
+                  continue;
+                }
+                const name = dot.getAttribute("aria-label") ?? dot.getAttribute("title");
+                if (name ? name === state : row.textContent?.includes(state)) count++;
+              }
               return count;
             }),
           label,
         );
-      for (const width of [375, 1280]) {
-        await page.setViewportSize({ width, height: 800 });
+      for (const width of [375, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
         await styledContent(page, html, css);
         expect(await counts("Ready"), `R4 ${view} at ${width}px`).toEqual([1, 1, 0, 0]);
         expect(await counts("Paused")).toEqual([0, 0, 1, 0]);
-        await page
-          .locator("li")
-          .first()
-          .evaluate((item) => {
-            const duplicate = document.createElement("span");
-            duplicate.className = "hidden md:inline";
-            duplicate.textContent = "Ready";
-            item.append(duplicate);
+        if (width === 1440 && process.env.SOFAKIT_WORK)
+          await page.screenshot({
+            path: `${process.env.SOFAKIT_WORK}/evidence/collection-${view}-1440.jpg`,
+            type: "jpeg",
+            quality: 70,
           });
-        const actual = await counts("Ready");
-        if (width === 375) expect(actual).toEqual([1, 1, 0, 0]);
-        else {
-          expect(actual).toEqual([2, 1, 0, 0]);
-          expect(() =>
-            expect(actual, `R4 ${view} at 1280px: one status per item`).toEqual([1, 1, 0, 0]),
-          ).toThrow();
+
+        for (const markup of [
+          "Ready",
+          renderToStaticMarkup(<StatusDot tone="success" />),
+          renderToStaticMarkup(<Pill tone="success">Ready</Pill>),
+        ]) {
+          await styledContent(page, html, css);
+          await page
+            .locator("li")
+            .first()
+            .evaluate((item, markup) => {
+              const duplicate = document.createElement("span");
+              duplicate.className = "hidden md:inline";
+              duplicate.innerHTML = markup;
+              item.append(duplicate);
+            }, markup);
+          const actual = await counts("Ready");
+          if (width === 375) expect(actual).toEqual([1, 1, 0, 0]);
+          else {
+            expect(actual).toEqual([2, 1, 0, 0]);
+            expect(() =>
+              expect(actual, `R4 ${view} at 1280px: one status per item`).toEqual([1, 1, 0, 0]),
+            ).toThrow();
+          }
         }
       }
     } finally {

@@ -372,6 +372,14 @@ export async function assessVersionEnvironments(
   return assessAuthorityEnvironments(db, input.tenant_id, await versionDag(db, input));
 }
 
+export async function draftConnectorPromotions(
+  db: Executor,
+  tenant_id: string,
+  dag: unknown,
+): Promise<ProductionConnectorPromotion[]> {
+  return (await assessEnvironments(db, tenant_id, dag)).promotions;
+}
+
 export async function productionConnectorPromotions(
   db: Executor,
   input: { tenant_id: string; workflow_id: string; workflow_version_id: string },

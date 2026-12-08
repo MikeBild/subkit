@@ -4,9 +4,11 @@ import { z } from "zod";
 import { LOCAL_SOURCE_REFUSALS } from "../devices/core/run-source.ts";
 import { scrubSecrets } from "../logging/scrub-secrets.ts";
 import { RequestSourceSchema } from "../observability/service-metadata.ts";
+import { confirmationDetails } from "./confirmation-projection.ts";
 import { DEVICE_LOSS_CODES } from "./device-metadata.ts";
 import { deviceDetails } from "./device-projection.ts";
 import { auditResourceName } from "./resource-name.ts";
+import type { AuditRunContext } from "./run-context.ts";
 import { sanitizeForAudit } from "./sanitize.ts";
 import type { AuditEntry } from "./types.ts";
 
@@ -391,7 +393,10 @@ function provenChanges(entry: AuditEntry): Array<{
   });
 }
 
-export function projectAuditEntry(entry: AuditEntry): Record<string, unknown> {
+export function projectAuditEntry(
+  entry: AuditEntry,
+  run: AuditRunContext | null = null,
+): Record<string, unknown> {
   const source = RequestSourceSchema.safeParse(entry.metadata.request_source);
   const origin = RequestSourceSchema.safeParse(entry.metadata.origin_source);
   const execution = RequestSourceSchema.safeParse(entry.metadata.execution_source);
@@ -482,7 +487,8 @@ export function projectAuditEntry(entry: AuditEntry): Record<string, unknown> {
     reason_redacted: Boolean(entry.reason && !reason),
     changed_fields: changes.map((change) => change.field),
     changes,
-    details: recordedDetails(entry),
+    details: { ...recordedDetails(entry), ...confirmationDetails(entry) },
+    run,
     metadata: {
       ...(requestSource ? { request_source: requestSource } : {}),
       ...(originSource ? { origin_source: originSource } : {}),

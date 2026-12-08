@@ -48,12 +48,16 @@ function buildEntry(entry: Partial<AuditEntry>): AuditEntry {
   if (ctx.conversation_id) metadata.conversation_id = ctx.conversation_id;
   if (ctx.api_key_id) metadata.api_key_id = ctx.api_key_id;
   if (ctx.session_id) metadata.session_id = ctx.session_id;
+  const runActor =
+    entry.actor_type === "unknown" && ctx.audit_run_actor?.actor_type !== "unknown"
+      ? ctx.audit_run_actor
+      : undefined;
   const scrubbed = scrubAuditEntry({
     id: entry.id ?? crypto.randomUUID(),
     ts: entry.ts ?? new Date(),
     tenant_id: tenantId,
-    actor_type: entry.actor_type ?? "system",
-    actor_id: normalizeAuditActorId(entry.actor_id),
+    actor_type: runActor?.actor_type ?? entry.actor_type ?? "system",
+    actor_id: normalizeAuditActorId(runActor ? runActor.actor_id : entry.actor_id),
     action: entry.action ?? ("system.startup" as AuditEntry["action"]),
     resource_type: entry.resource_type ?? "system",
     resource_id: entry.resource_id ?? null,

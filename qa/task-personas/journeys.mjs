@@ -710,7 +710,7 @@ try {
     const button=decisionPage.getByRole('button',{name:decision==='permit'?/^(Allow once|Run once)$/:/^Decline$/}).filter({visible:true}).first();
     await button.waitFor();
     await shot(decisionPage,row.id+'-pending');
-    const choice=await action(decisionPage,'POST',/\/elicitations\/[^/]+\/respond$/,()=>button.click());
+    const choice=await action(decisionPage,'POST',/\/cards\/[^/]+\/act$/,()=>button.click());
     row.decision={http:choice.http,code:choice.data?.code,choice:decision,
       responseFields:Object.keys(choice.data??{}),events:choice.events,answer:choice.answer};
     assert.equal(choice.http,200);

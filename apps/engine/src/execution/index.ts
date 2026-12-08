@@ -42,6 +42,7 @@ export {
   type OutputSheet,
   outputDownloadPath,
 } from "./output-payload.ts";
+export { loadAuditRunContexts } from "./persistence/audit-run-contexts.ts";
 export { finishWaitingMcpSteps, settleExternalMcpStep } from "./persistence/external-mcp-step.ts";
 export * from "./persistence/external-mcp-task-input.ts";
 export {
@@ -91,6 +92,7 @@ export {
   runWorkflow,
 } from "./use-cases/run-workflow.ts";
 export { findVisibleExecution } from "./visible-reads.ts";
+export { draftApprovalDecision, workflowApprovalDecision } from "./workflow-approval-decision.ts";
 export {
   captureWorkflowPermission,
   matchingWorkflowPermission,

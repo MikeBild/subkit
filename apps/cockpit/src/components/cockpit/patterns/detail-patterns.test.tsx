@@ -95,7 +95,7 @@ describe("tab body", () => {
       'data-slot="summary-line"',
       'data-x="main"',
       'data-x="more"',
-      "Technische Angaben",
+      'data-slot="quiet-disclosure"',
     ].map((marker) => html.indexOf(marker));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -108,9 +108,20 @@ describe("tab body", () => {
         <span>id</span>
       </TechnicalDetails>,
     );
-    expect(html).toContain("Technische Angaben");
+    expect(html).toContain(">Details</button>");
     expect(html).toContain('data-state="closed"');
-    expect(render(<TechnicalDetails>x</TechnicalDetails>, "en")).toContain("Technical details");
+    expect(render(<TechnicalDetails>x</TechnicalDetails>, "en")).toContain(">Details</button>");
+    expect(render(<TechnicalDetails more>x</TechnicalDetails>)).toContain(
+      ">Weitere Details</button>",
+    );
+  });
+
+  test("technical details are a quiet disclosure, never a heading", () => {
+    const html = render(<TechnicalDetails>x</TechnicalDetails>);
+    expect(html).not.toMatch(/<h[1-6]/);
+    expect(html).toContain('data-slot="quiet-disclosure"');
+    expect(html).toContain("sk-quiet-disclosure");
+    expect(html).toContain("text-muted-foreground");
   });
 });
 

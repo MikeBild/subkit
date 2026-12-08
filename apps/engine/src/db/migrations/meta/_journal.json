@@ -379,6 +379,20 @@
       "when": 1796643507315,
       "tag": "0053_chat_card_results",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796662157967,
+      "tag": "0054_tenant_timezone_unset",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796745600000,
+      "tag": "0055_confirmation_auto_declined",
+      "breakpoints": true
     }
   ]
 }

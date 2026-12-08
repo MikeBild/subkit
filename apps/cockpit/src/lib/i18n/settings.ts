@@ -274,7 +274,7 @@ export const settingsDe: Record<keyof typeof settingsEn, string> = {
     "OIDC-Provider sind öffentliche Clients mit Authorization Code und PKCE. Hier wird kein Client-Secret gespeichert.",
   "settings.auth.unnamedProvider": "Unbenannter Provider",
   "settings.auth.oidcPublicClient": "OIDC · Öffentlicher Client mit PKCE",
-  "settings.auth.apiKey": "API-Schlüssel",
+  "settings.auth.apiKey": "API-Key",
   "settings.auth.moveUp": "Provider nach oben verschieben",
   "settings.auth.moveDown": "Provider nach unten verschieben",
   "settings.auth.remove": "Provider entfernen",
@@ -383,7 +383,7 @@ export const settingsDe: Record<keyof typeof settingsEn, string> = {
   "settings.question.access.egressHelp":
     "Die Einschränkung verhindert, dass Daten an unbekannte Adressen gehen.",
   "settings.question.access.people": "Personen und Rollen verwaltest du unter Personen",
-  "settings.question.access.api": "API-Schlüssel stehen unter API-Zugang",
+  "settings.question.access.api": "API-Keys stehen unter API-Zugang",
   "settings.question.connections.connectors": "Verbindungen zu Diensten",
   "settings.question.connections.connectorsHelp":
     "Die einzelnen Dienste verwaltest du unter Konnektoren.",

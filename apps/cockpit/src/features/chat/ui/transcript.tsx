@@ -75,6 +75,7 @@ export function ChatTranscript({
   playbookPlacement,
   playbookSummary,
   dock,
+  onSuggest,
 }: {
   turn: ChatTurn;
   questions: ChatQuestions;
@@ -93,6 +94,7 @@ export function ChatTranscript({
   playbookPlacement: { inlineIndex: number | null; atEnd: boolean };
   playbookSummary: React.ReactNode;
   dock: React.ReactNode;
+  onSuggest?: (text: string) => void;
 }) {
   const { t } = useI18n();
   const { now } = useUi();
@@ -325,6 +327,7 @@ export function ChatTranscript({
                         onOpenFile={openStoredFile}
                         liveReviews={liveReviewCalls}
                         runApprovalFor={(callId) => runApprovals.get(callId) ?? null}
+                        onSuggest={onSuggest}
                         onAutomationAdjust={(workflowId) =>
                           void submitTurn(t("authority.adjustPrompt"), [
                             {

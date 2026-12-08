@@ -66,7 +66,7 @@ describe("EngineClient.respondElicitation recovery", () => {
       fetchImpl: async () => {
         attempt++;
         if (attempt === 1) throw makeEconnResetError();
-        return jsonResponse(200, successOutcome);
+        return jsonResponse(200, { card: {}, replayed: false, outcome: successOutcome });
       },
     });
 
@@ -77,7 +77,7 @@ describe("EngineClient.respondElicitation recovery", () => {
     expect((out as { __recovered?: boolean }).__recovered).toBeUndefined();
   });
 
-  test("ECONNRESET + 409 elicitation_already_resolved → synthesised recovered outcome", async () => {
+  test("ECONNRESET + 409 card_already_answered → synthesised recovered outcome", async () => {
     const { EngineClient } = await import("../engine-client.ts");
     const conversationDetail = {
       conversation: {
@@ -105,13 +105,13 @@ describe("EngineClient.respondElicitation recovery", () => {
       tenant: "t1",
       fetchImpl: async (input) => {
         const url = typeof input === "string" ? input : (input as URL).toString();
-        if (url.includes("/respond")) {
+        if (url.endsWith("/cards/elicit-1/act")) {
           postAttempts++;
           if (postAttempts === 1) throw makeEconnResetError();
           return jsonResponse(409, {
-            code: "elicitation_already_resolved",
-            message: "elicitation already resolved",
-            details: { previous_status: "approved" },
+            code: "card_already_answered",
+            message: "The card is fulfilled.",
+            details: { card: { state: "fulfilled" } },
           });
         }
         if (url.endsWith("/v1/conversations/c1")) {
@@ -129,6 +129,46 @@ describe("EngineClient.respondElicitation recovery", () => {
     expect(out.conversation.id).toBe("c1");
     expect(out.events.length).toBe(1);
     expect((out.events[0] as { type: string }).type).toBe("completed");
+  });
+
+  test("a replayed answer without an outcome is read back from the conversation", async () => {
+    const { EngineClient } = await import("../engine-client.ts");
+    const conversationDetail = {
+      conversation: {
+        id: "c1",
+        tenant_id: "t1",
+        target_workflow_id: null,
+        target_connector_id: null,
+        status: "awaiting_input",
+        owner_id: null,
+        model: null,
+        title: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:01Z",
+      },
+      messages: [],
+      tool_calls: [],
+      draft: null,
+      approvals: [],
+    };
+    const paths: string[] = [];
+    const client = new EngineClient({
+      engine_url: "http://engine.local",
+      api_key: "wf_live_x",
+      tenant: "t1",
+      fetchImpl: async (input) => {
+        const url = typeof input === "string" ? input : (input as URL).toString();
+        paths.push(new URL(url).pathname);
+        if (url.endsWith("/cards/elicit-1/act"))
+          return jsonResponse(200, { card: { state: "fulfilled" }, replayed: true, outcome: null });
+        return jsonResponse(200, conversationDetail);
+      },
+    });
+
+    const out = await client.respondElicitation("c1", "elicit-1", { confirmed: true });
+    expect(paths).toEqual(["/v1/conversations/c1/cards/elicit-1/act", "/v1/conversations/c1"]);
+    expect((out as { __recovered?: boolean }).__recovered).toBe(true);
+    expect(out.status).toBe("awaiting_input");
   });
 
   test("non-transient errors propagate without retry (e.g. 500)", async () => {

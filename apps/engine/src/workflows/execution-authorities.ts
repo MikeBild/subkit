@@ -22,7 +22,6 @@ import {
   REQUEST_TIMEOUT_DEFAULT_MS,
 } from "../execution/steps/request.ts";
 import { WORKFLOW_TIMEOUT_DEFAULT_MS } from "../execution/timeouts.ts";
-import { pairApprovalRequired } from "../identity/approval-policy.ts";
 import { invalidateTenantState } from "../operator/index.ts";
 import { emitResourceChange } from "../pubsub/resource-changes.ts";
 import { can } from "../rbac/evaluator.ts";
@@ -55,6 +54,7 @@ import {
   reportBoundariesFromManifest,
 } from "./report-delivery-proposal.ts";
 import { normalizeWorkflowRunInput } from "./run-input.ts";
+import { refuseSinglePersonApproval } from "./single-person-approval.ts";
 import { executableDefinition } from "./stored-definition.ts";
 import { assertPreviewedToolPinsCurrent } from "./tool-pin-review.ts";
 import { lockWorkflowForVersionWrite } from "./version-write-lock.ts";
@@ -81,6 +81,7 @@ function fail(code: string, message: string): never {
 }
 
 export { workflowAuthorityExecutionOptions } from "./core/authority.ts";
+export { PAIR_APPROVAL_REQUIRED_MESSAGE } from "./single-person-approval.ts";
 
 export function previewWorkflowAuthority(
   input: {
@@ -417,18 +418,11 @@ export async function grantWorkflowAuthority(
     const proof = await lockLiveSession(tx, session);
     return grantWorkflowAuthorityLocked(tx, proof, workflow_id, input, principal, {
       tool_pins: options.tool_pins === "refuse" ? "refuse" : "compared",
+      approval_source: "click",
     });
   });
   invalidateTenantState(principal.tenant_id);
   return result;
-}
-
-export const PAIR_APPROVAL_REQUIRED_MESSAGE =
-  "this workspace needs two people to approve a workflow; start a pair approval with POST /v1/workflows/{id}/pair-approvals";
-
-async function refuseSinglePersonApproval(tx: Executor, tenant_id: string) {
-  if (await pairApprovalRequired(tx, tenant_id))
-    fail("pair_approval_required", PAIR_APPROVAL_REQUIRED_MESSAGE);
 }
 
 export async function grantWorkflowAuthorityLocked(
@@ -441,6 +435,8 @@ export async function grantWorkflowAuthorityLocked(
     task_grant_id?: string;
     tool_pins?: "compared" | "refuse";
     pair_request_id?: string;
+    approval_source?: "click" | "typed" | "rule";
+    approval_rule_ids?: readonly string[] | null;
   } = {},
 ) {
   assertHumanSessionProof(tx, proof, principal);
@@ -580,7 +576,10 @@ export async function grantWorkflowAuthorityLocked(
         valid_until: until?.toISOString() ?? null,
         max_runs: maxRuns,
         open_ended: until === null && maxRuns === null,
+        ...(input.conversation_id ? { conversation_id: input.conversation_id } : {}),
         ...(origin.task_grant_id ? { task_grant_id: origin.task_grant_id } : {}),
+        ...(origin.approval_source ? { approval_source: origin.approval_source } : {}),
+        ...(origin.approval_rule_ids ? { approval_rule_ids: [...origin.approval_rule_ids] } : {}),
       },
     },
     tx,

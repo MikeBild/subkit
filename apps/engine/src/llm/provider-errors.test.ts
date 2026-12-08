@@ -5,6 +5,7 @@ import {
   buildProviderErrorDetails,
   classifyProviderError,
   isFallbackEligible,
+  isToolSchemaError,
   shouldFallBack,
   toLlmProviderError,
 } from "./provider-errors.ts";
@@ -127,5 +128,22 @@ describe("provider-errors", () => {
     const typed = new LlmProviderError("context_length_exceeded", "mock: context too large");
     expect(classifyProviderError(typed)).toBe("context_length_exceeded");
     expect(shouldFallBack(typed, "mock", "mock")).toBe(true);
+  });
+});
+
+describe("AC-6 strict provider tool schema rejections", () => {
+  it.each([
+    "Invalid JSON payload received. Unknown name \"const\" at 'tools[0].function_declarations[4].parameters.properties[1].value': Cannot find field.",
+    "GenerateContentRequest.tools[0].function_declarations[12].parameters.properties[mode].enum: only allowed for STRING type",
+    "Invalid JSON payload received. Proto field is not repeating, cannot start list.",
+    'Unknown name "anyOf" at tools.function_declarations',
+  ])("recognises %s", (message) => {
+    expect(isToolSchemaError(providerCallError(400, message))).toBe(true);
+    expect(isToolSchemaError(toLlmProviderError(providerCallError(400, message)))).toBe(true);
+  });
+
+  it("does not mistake an unrelated failure for a schema rejection", () => {
+    expect(isToolSchemaError(new Error("connect ECONNREFUSED 127.0.0.1:443"))).toBe(false);
+    expect(isToolSchemaError(new Error("model overloaded, retry later"))).toBe(false);
   });
 });

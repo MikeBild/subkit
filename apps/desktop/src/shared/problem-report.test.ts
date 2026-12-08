@@ -167,6 +167,19 @@ describe("reportPreview", () => {
   });
 });
 
+describe("reportPreview memory profile", () => {
+  test("shows the chosen memory profile with the total memory", () => {
+    const facts = reportPreview(
+      bundle({ memory: { profile: "light", total_bytes: 8 * 1024 ** 3 } }),
+    );
+    expect(facts.at(-1)).toEqual({
+      label: "report.fact.memory",
+      value: "8 GB",
+      valueKey: "report.memory.light",
+    });
+  });
+});
+
 describe("reportOutcome", () => {
   test("a filed report returns its id", () => {
     expect(reportOutcome({ status: 201, json: { id: "r1" }, traceId: "t1" })).toEqual({

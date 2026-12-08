@@ -15,6 +15,10 @@ export const chatEn = {
   "chat.activation.scheduleKept": "The existing schedule is kept.",
   "chat.activation.scheduleChanged":
     "This change also updates when the workflow runs. Check the schedule in the draft before applying it.",
+  "chat.heldWrites.title": "Approve previewed changes?",
+  "chat.externalWrite.title": "Approve external changes?",
+  "chat.decision.externalWriteTool":
+    "{connector}: run the tool “{tool}”? This may change external data.",
   "chat.singleRun.title": "Run once now?",
   "chat.singleRun.effect": "Run “{name}” once, with all its external actions — this time only.",
   "chat.singleRun.thisWorkflow": "this workflow",
@@ -198,7 +202,7 @@ export const chatEn = {
   "chat.resume.stage.connectorSaved": "Connector saved",
   "chat.resume.stage.workflowDrafting": "Workflow in draft",
   "chat.resume.stage.workflowReadyToCommit": "Workflow ready to commit",
-  "chat.resume.engineWording": "Technical details",
+  "chat.resume.engineWording": "Details",
   "chat.toolActivity": "Governed action completed",
   "chat.stop": "Stop",
   "chat.toggleContext": "Toggle working context",
@@ -367,7 +371,7 @@ export const chatEn = {
   "chat.findings.fixAll": "Fix these preview findings and check the preview again:\n{findings}",
   "chat.findings.fixAllIn":
     "Fix these preview findings in {workflow} and check the preview again:\n{findings}",
-  "chat.activity.details": "Technical details",
+  "chat.activity.details": "Details",
   "chat.activity.responding": "Writing the response…",
   "chat.activity.model": "Waiting for the model",
   "chat.activity.step.reads": "Reading data in {connector}",
@@ -466,6 +470,10 @@ export const chatEn = {
     "Prepare the exact external actions for review before the single run.",
   "chat.liveTest.prepare": "Prepare single run",
   "chat.liveTest.succeeded": "Change applied. The single run succeeded.",
+  "chat.liveTest.held":
+    "Change applied. The single run wrote nothing because its writes were held back. Run it again to send them.",
+  "chat.liveTest.runAgain": "Run again",
+  "chat.liveTest.runAgainPrompt": "Run the workflow again now.",
   "chat.liveTest.running": "Change applied. The single run is running.",
   "chat.liveTest.failed": "Change applied. The single run failed; inspect the run.",
   "chat.liveTest.blocked":
@@ -542,6 +550,7 @@ export const chatEn = {
   "chat.steps.count.other": "{count} steps",
   "chat.steps.problems.one": "1 problem",
   "chat.steps.problems.other": "{count} problems",
+  "chat.steps.stopped": "stopped",
   "chat.steps.list": "Steps of this answer",
   "chat.receipt.answered": "Answered: {question}",
   "chat.receipt.decided": "Decided: {verdict}",
@@ -569,6 +578,10 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.activation.scheduleKept": "Der bestehende Zeitplan bleibt erhalten.",
   "chat.activation.scheduleChanged":
     "Diese Änderung passt auch den Ausführungszeitpunkt an. Prüfe den Zeitplan im Entwurf vor der Übernahme.",
+  "chat.heldWrites.title": "Vorgeprüfte Änderungen freigeben?",
+  "chat.externalWrite.title": "Externe Änderungen freigeben?",
+  "chat.decision.externalWriteTool":
+    "{connector}: Werkzeug „{tool}“ ausführen? Dies kann externe Daten ändern.",
   "chat.singleRun.title": "Jetzt einmal ausführen?",
   "chat.singleRun.effect":
     "„{name}“ einmal mit allen externen Aktionen ausführen – nur dieses eine Mal.",
@@ -758,7 +771,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.resume.stage.connectorSaved": "Konnektor gespeichert",
   "chat.resume.stage.workflowDrafting": "Workflow im Entwurf",
   "chat.resume.stage.workflowReadyToCommit": "Workflow bereit zur Übernahme",
-  "chat.resume.engineWording": "Technische Angaben",
+  "chat.resume.engineWording": "Details",
   "chat.toolActivity": "Gesteuerte Aktion abgeschlossen",
   "chat.stop": "Stoppen",
   "chat.toggleContext": "Arbeitskontext ein- oder ausblenden",
@@ -796,7 +809,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.secretOnce.done": "Kopiert, ausblenden",
   "chat.secretOnce.hidden": "Ausgeblendet. Wenn du ihn verlierst, erstelle einen neuen Key.",
   "chat.cause.ai_access_missing": "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet.",
-  "chat.cause.key_rejected": "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt.",
+  "chat.cause.key_rejected": "Der KI-Anbieter hat deinen API-Key abgelehnt.",
   "chat.cause.provider_timeout": "Zeitüberschreitung nach {seconds} s",
   "chat.cause.provider_stalled": "Das Modell hat {seconds} s lang nicht mehr geantwortet.",
   "chat.cause.provider_timeoutUnknown": "Der KI-Anbieter hat nicht rechtzeitig geantwortet.",
@@ -935,7 +948,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.askAgain.action": "Neu anfragen",
   "chat.askAgain.prompt": "Bitte frag mich noch einmal: „{question}“",
   "chat.askAgain.promptGeneric": "Bitte frag mich noch einmal nach der abgelaufenen Anfrage.",
-  "chat.activity.details": "Technische Angaben",
+  "chat.activity.details": "Details",
   "chat.activity.responding": "Ich schreibe die Antwort …",
   "chat.activity.model": "Wartet auf das Modell",
   "chat.activity.step.reads": "Liest Daten in {connector}",
@@ -1034,6 +1047,10 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
     "Bereite die konkreten externen Aktionen vor dem Einzel-Run zur Prüfung vor.",
   "chat.liveTest.prepare": "Einzel-Run vorbereiten",
   "chat.liveTest.succeeded": "Änderung übernommen. Der Einzel-Run war erfolgreich.",
+  "chat.liveTest.held":
+    "Änderung übernommen. Der Einzel-Run hat nichts geschrieben, weil seine Schreibzugriffe zurückgehalten wurden. Starte ihn noch einmal, um sie zu senden.",
+  "chat.liveTest.runAgain": "Noch einmal ausführen",
+  "chat.liveTest.runAgainPrompt": "Führe den Workflow jetzt noch einmal aus.",
   "chat.liveTest.running": "Änderung übernommen. Der Einzel-Run läuft.",
   "chat.liveTest.failed":
     "Änderung übernommen. Der Einzel-Run ist fehlgeschlagen. Prüfe das Run-Ergebnis.",
@@ -1111,6 +1128,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.steps.count.other": "{count} Schritte",
   "chat.steps.problems.one": "1 Problem",
   "chat.steps.problems.other": "{count} Probleme",
+  "chat.steps.stopped": "gestoppt",
   "chat.steps.list": "Schritte zu dieser Antwort",
   "chat.receipt.answered": "Beantwortet: {question}",
   "chat.receipt.decided": "Entschieden: {verdict}",

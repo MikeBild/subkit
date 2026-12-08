@@ -22,6 +22,9 @@ Target: Collections: Inbox, Workflows, Agents
 ## Edge cases
 
 - With 40 workflows, search, filter and grouping keep the URL in sync, and navigating back restores them.
+- "Run" on a version that was confirmed at its final run starts without a card; read-only workflows included (#1170).
+- A version whose effects grow beyond the confirmed ones, for example a new write target, asks once again before it writes there.
+- A workflow turned on with "Turn on in production" shows no second run card, and its schedule runs on the same grant; target 14.11.1.
 
 ## Out of scope
 

@@ -2,7 +2,6 @@ import type { ApprovalDecisionDenialCode } from "../../tools/index.ts";
 import type { AuthLocale } from "../routes/oauth/ui.ts";
 
 const en = {
-  context: "Allow once",
   pending: "Decision pending",
   title: "Allow this action once?",
   requester: "Requested by",
@@ -99,7 +98,7 @@ const en = {
   step: "Step",
   method: "Operation",
   target: "Target (sensitive URL parts hidden)",
-  details: "Technical details",
+  details: "Details",
   via: "Requested via",
   signed: "Signed in as",
   attribution: "Your decision is recorded against this account.",
@@ -139,7 +138,6 @@ const en = {
 };
 
 const de: typeof en = {
-  context: "Einmal erlauben",
   pending: "Entscheidung ausstehend",
   title: "Diese Aktion einmal erlauben?",
   requester: "Angefragt von",
@@ -239,7 +237,7 @@ const de: typeof en = {
   step: "Schritt",
   method: "Operation",
   target: "Ziel (sensible URL-Bestandteile verborgen)",
-  details: "Technische Details",
+  details: "Details",
   via: "Angefordert über",
   signed: "Angemeldet als",
   attribution: "Deine Entscheidung wird diesem Konto zugeordnet.",
@@ -260,7 +258,7 @@ const de: typeof en = {
     "Ein gültiger Link und eine Entscheidung sind erforderlich. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
   signTitle: "Zum Entscheiden anmelden",
   signMessage:
-    "Öffne den Link erneut und melde dich an. Diese Übermittlung hat keine Entscheidung gespeichert; ein API-Schlüssel ersetzt keine menschliche Browsersitzung.",
+    "Öffne den Link erneut und melde dich an. Diese Übermittlung hat keine Entscheidung gespeichert; ein API-Key ersetzt keine menschliche Browsersitzung.",
   csrfTitle: "Diese Übermittlung konnte nicht geprüft werden",
   csrfMessage:
     "Öffne den Link erneut und entscheide dort. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",

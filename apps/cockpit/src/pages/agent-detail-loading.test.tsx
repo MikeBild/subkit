@@ -10,7 +10,11 @@ import { translate } from "@/lib/i18n";
 import { AgentDetailPage } from "@/pages/agent-detail";
 
 const ALL = ["task:read", "task:write", "task:run", "task:grant", "task_run:read", "workflow:read"];
-const SESSION = { principal: { id: "viewer" }, permissions: ALL } as unknown as Bootstrap;
+const SESSION = {
+  principal: { id: "viewer" },
+  permissions: ALL,
+  tenant: { id: "5eed0001-0000-4000-8000-000000000001", timezone: "Europe/Berlin" },
+} as unknown as Bootstrap;
 const t = (key: Parameters<typeof translate>[1]) => translate("de", key);
 
 function cache(): QueryClient {

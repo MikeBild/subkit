@@ -1,24 +1,30 @@
+import { QuietDisclosure } from "@ui/molecules/quiet-disclosure";
 import { isValidElement, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n-context";
-import { CollapsibleSection } from "./section";
 import { SummaryLine } from "./summary-line";
 
 export function TechnicalDetails({
   children,
   defaultOpen = false,
+  more = false,
   testId = "technical-details",
 }: {
   children: ReactNode;
   defaultOpen?: boolean;
+  more?: boolean;
   testId?: string;
 }) {
   const { t } = useI18n();
   return (
-    <CollapsibleSection label={t("common.technical")} defaultOpen={defaultOpen} testId={testId}>
+    <QuietDisclosure
+      label={t(more ? "common.technicalMore" : "common.technical")}
+      defaultOpen={defaultOpen}
+      testId={testId}
+    >
       <div className="flex flex-col gap-3" data-slot="technical-details">
         {children}
       </div>
-    </CollapsibleSection>
+    </QuietDisclosure>
   );
 }
 

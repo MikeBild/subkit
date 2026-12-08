@@ -26,6 +26,7 @@ const EnvSchema = z.object({
   STATE_DIRECTORY: text,
   JOURNAL_STREAM: text,
   SUBKIT_DEPLOYMENT_MODE: text,
+  SUBKIT_DEVICE_PROFILE: text,
   SUBKIT_LOCAL_PORT: text,
   SUBKIT_REPLICA_ID: text,
   SUBKIT_BINARIES_DIR: text,
@@ -148,6 +149,7 @@ const BootEnvSchema = z.object({
   OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(["true", "false", "1", "0"]).optional(),
   OBJECT_STORAGE_BACKEND: z.enum(["s3", "filesystem"]).optional(),
   SUBKIT_DEPLOYMENT_MODE: z.enum(["server", "local_workspace"]).optional(),
+  SUBKIT_DEVICE_PROFILE: z.enum(["standard", "light"]).optional(),
 });
 
 const RETIRED_ENV_KEYS = new Set([

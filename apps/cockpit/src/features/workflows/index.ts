@@ -20,6 +20,7 @@ export {
   workflowReviewFailure,
   workflowReviewStorageKey,
 } from "./api/workflow-review";
+export { useRunStepVocabulary } from "./hooks/use-run-step-vocabulary";
 export {
   type ChangeTestResult,
   chatApprovalOutput,
@@ -43,6 +44,11 @@ export {
   templateSignIn,
 } from "./model/create-template-model";
 export { cronWords } from "./model/cron-words";
+export {
+  type RunStepRecord,
+  type RunStepVocabulary,
+  runStepVocabulary,
+} from "./model/run-step-vocabulary";
 export { humanizeCategory } from "./model/workflow-category";
 export {
   dayIndex,
@@ -72,6 +78,7 @@ export {
 } from "./ui/create-from-template";
 export { DiffCard, DiffCardSkeleton, FocusedDiff } from "./ui/diff-card";
 export { type ConnectorEnvironment, EnvironmentChip } from "./ui/environment-chip";
+export { FinalRunCard, FinalRunCardView } from "./ui/final-run-card";
 export { PreparedChanges } from "./ui/prepared-changes";
 export { RunWorkflowDialog } from "./ui/run-workflow-dialog";
 export { workflowSchedulesQuery } from "./ui/schedule-auto-pause";
@@ -92,6 +99,5 @@ export {
 } from "./ui/workflow-diagnosis";
 export { WorkflowOnboarding } from "./ui/workflow-onboarding";
 export { WorkflowPage, WorkflowPageLoading } from "./ui/workflow-page";
-export { WorkflowReview } from "./ui/workflow-review";
 export { TRIGGER_ICONS } from "./ui/workflow-steps-list";
 export { useCurrentVersionDag } from "./ui/workflow-versions";

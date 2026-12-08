@@ -60,15 +60,18 @@
   <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/heading-approval-dark.webp" /><img src=".github/readme/heading-approval.webp" alt="In your words, on your approval" width="100%" /></picture>
 </p>
 
-<p align="center">The AI helps you design. It never decides what a workflow may do.<br />A person does, in writing, before the first run.</p>
+<p align="center">The AI helps you design. It never decides what a workflow may do.<br />A person does, once, before the first run.</p>
 
-<p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/lifecycle-dark.webp" /><img src=".github/readme/lifecycle.webp" alt="Four steps: Design, describe the task in your own words and the AI drafts a workflow. Review, read every step and what it reads or writes. Approve, a person approves the environment, the validity and the boundary. Run, fixed steps with only the approved permissions, and every run is recorded." width="100%" /></picture>
-</p>
+<table>
+  <tr>
+    <td width="25%" valign="top"><strong>1 · Describe.</strong><br />Say what should happen in your own words. The AI drafts a workflow with fixed steps.</td>
+    <td width="25%" valign="top"><strong>2 · Try.</strong><br />A trial run reads for real and holds back every write. You see what it reads, writes and reaches.</td>
+    <td width="25%" valign="top"><strong>3 · Confirm once.</strong><br />One card saves it, turns it on and runs it. A click, a typed “yes” or a workspace rule confirms it.</td>
+    <td width="25%" valign="top"><strong>4 · Run.</strong><br />On demand, on a schedule or by webhook, until you revoke it. Every run is recorded.</td>
+  </tr>
+</table>
 
-[![Approval dialog for the workflow “Invoice export v1”: environment Test, validity until revoked, 1 read, 0 writes, 1 service, with the sentence “Only reads from report at Sales reporting API. Changes nothing.”](.github/readme/cockpit-approval.webp)](https://subkit.mikebild.dev/en/documentation/first-workflow/)
-
-<p align="center">See what it reads, writes and reaches before anything runs.<br />Approve it for one environment, for as long as you choose.</p>
+<p align="center">See what it reads, writes and reaches before anything runs.<br />Confirm it once. It asks again only when it reaches further.</p>
 
 <br />
 
@@ -86,7 +89,7 @@
 
 <table>
   <tr>
-    <td width="50%" valign="top"><strong>Workflows with fixed steps.</strong><br />Every change is a new version that needs a new approval.</td>
+    <td width="50%" valign="top"><strong>Workflows with fixed steps.</strong><br />Every change is a new version. It asks again only when it reaches further.</td>
     <td width="50%" valign="top"><strong>Schedules and webhooks.</strong><br />Runs start on demand, on time or when an event arrives.</td>
   </tr>
   <tr>
@@ -232,7 +235,7 @@
 
 - **SubKit Cloud, your server or your computer.** You choose where it runs and can move later.
 - **Your model.** Anthropic, OpenAI, Google Gemini, Azure, Amazon Bedrock or Vertex AI, with your own key.
-- **The approved boundary.** An approval names environment, validity, reads, writes and the vault items it uses.
+- **The approved boundary.** An approval names the environment, the reads, the writes and the vault items it uses, and it holds until you revoke it.
 - **One vault for every secret.** Workspace, personal and device secrets. Values reach only approved runs and their connector, never the model.
 - **Device secrets stay on the device.** SubKit Desktop keeps them in the operating system’s secure storage.
 - **“Always ask first.”** Turn it on, and every write asks you, in chat, in tasks and on your computer.
@@ -291,8 +294,8 @@ sequenceDiagram
   You->>SubKit: Describe the task in your own words
   SubKit->>AI: Draft a workflow from it
   AI-->>SubKit: Steps, connectors, trigger
-  SubKit-->>You: Preview with reads, writes and services
-  You->>SubKit: Approve environment, validity and boundary
+  SubKit-->>You: Trial run with reads, writes and services, writes held back
+  You->>SubKit: Confirm once: click, typed yes or workspace rule
   Note over SubKit,Systems: From here on the steps are fixed
   SubKit->>Systems: Run the steps with the approved permissions
   Systems-->>SubKit: Results
@@ -305,7 +308,7 @@ sequenceDiagram
 stateDiagram-v2
   direction LR
   [*] --> Draft: describe or write
-  Draft --> Active: a person approves
+  Draft --> Active: a person confirms once
   Active --> Draft: a change becomes a new version
   Active --> Archived: retire
   Archived --> [*]
@@ -491,6 +494,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Finish a new workflow on one card that saves, turns it on and runs it once, confirm by typing “yes” or with an approval rule, and run confirmed workflows from the workflow page | 14.11.0 |
 | Start every job in the chat: the first answer brings a tested workflow, agent or connection you save with one click, and every other page is a visual second way in | 14.10.0 |
 | Add a service that signs in through its own login page right from the chat | 14.9.2 |
 | See each item that needs you with one state and the reason or next step under it | 14.9.1 |

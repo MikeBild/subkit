@@ -15,6 +15,7 @@ export const ENVIRONMENT_RECOMMENDATION_REASONS = [
   "schedule",
   "inbound_hook",
   "existing_approval",
+  "previous_approval",
   "started_manually",
   "none_possible",
 ] as const;

@@ -23,8 +23,13 @@ import { APPROVAL_TTL_MS, openApprovalCoversRequest } from "../tools/approval.ts
 import { type CONVERSATION_ABANDONED, canOpenElicitation } from "./core/conversation-status.ts";
 import { type ElicitationStatus, elicitationSources } from "./core/elicitation-status.ts";
 import { type DecidedBy, decidedByAuditActor } from "./decided-by.ts";
-import { elicitationDecidedAction, elicitationRequestedAction } from "./elicitation-log.ts";
+import {
+  elicitationDecidedAction,
+  elicitationRequestedAction,
+  elicitationRequestMetadata,
+} from "./elicitation-log.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
+import { pickedChoiceLabel } from "./picked-option.ts";
 import { applyPlaybookDecision } from "./playbook.ts";
 import { humanConfirmationContextFingerprint } from "./playbook-evidence.ts";
 import { approvalHandleOf, asksForSameApproval } from "./same-approval.ts";
@@ -470,11 +475,7 @@ async function insertElicitation(
       resource_type: "conversation_elicitation",
       resource_id: inserted.id,
       result: "success",
-      metadata: {
-        tool_name: p.tool_name,
-        summary: p.summary,
-        conversation_id: p.conversation_id,
-      },
+      metadata: elicitationRequestMetadata(p),
     },
     exec,
   );
@@ -679,26 +680,6 @@ export async function cancelPendingElicitations(
   return cancelled;
 }
 
-function selectedChoiceLabel(input: unknown, output: unknown): string | null {
-  const value =
-    output && typeof output === "object" && !Array.isArray(output)
-      ? (output as { value?: unknown }).value
-      : null;
-  const options =
-    input && typeof input === "object" && !Array.isArray(input)
-      ? (input as { options?: unknown }).options
-      : null;
-  if (typeof value !== "string" || !Array.isArray(options)) return null;
-  const option = options.find(
-    (item): item is { value: string; label: string } =>
-      item !== null &&
-      typeof item === "object" &&
-      (item as { value?: unknown }).value === value &&
-      typeof (item as { label?: unknown }).label === "string",
-  );
-  return option?.label ?? null;
-}
-
 function requestAuditAction(tool_name: string, input: unknown): AuditActionValue {
   if (isWorkflowInputForm(tool_name, input)) return AuditAction.CONVERSATION_UPDATED;
   return elicitationRequestedAction(tool_name);
@@ -825,7 +806,7 @@ async function resolveElicitationWithin(
       row.input && typeof row.input === "object" && !Array.isArray(row.input)
         ? (row.input as { question?: unknown; playbook_step_id?: unknown })
         : {};
-    const answerLabel = selectedChoiceLabel(row.input, p.output);
+    const answerLabel = pickedChoiceLabel(row.input, p.output);
     if (answerLabel && typeof input.question === "string") {
       const revision = await applyPlaybookDecision(
         exec,

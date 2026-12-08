@@ -215,7 +215,7 @@
       "enforced_by": ["apps/cockpit/src/lib/i18n-budget.test.ts"]
     },
     "CALM-R6": {
-      "rule": "Three layers, always collapsed (`packages/ui/src/templates/detail-page.tsx` and `apps/cockpit/src/features/audit/ui/audit-kind-detail.tsx`): everyday language, then details, then “Technical details” (`audit.detail.technical`); IDs, slugs, paths, JSON and HTTP codes appear only in the third layer.",
+      "rule": "Three layers, always collapsed (`packages/ui/src/templates/detail-page.tsx` and `apps/cockpit/src/features/audit/ui/audit-kind-detail.tsx`): everyday language, then details, then “Details” (`audit.detail.technical`); IDs, slugs, paths, JSON and HTTP codes appear only in the third layer.",
       "enforced_by": ["apps/cockpit/src/features/audit/ui/calm-technical.test.tsx"]
     },
     "CALM-R7": {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { de as uiDe } from "@ui/i18n/de";
+import { runOutcomeOf } from "@ui/lib/run-history";
 import type { ReactElement } from "react";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
 import { WorkflowDetail, WorkflowDetailSkeleton, workflowServerCounts } from "@/features/workflows";
@@ -13,8 +14,11 @@ import {
 } from "@/features/workflows/model/workflow-collection";
 import { NOW, workflow } from "@/features/workflows/model/workflow-collection-fixtures";
 import {
+  authorityKey,
+  confirmedRun,
   latestResultValue,
   opensFullWorkflowPage,
+  runEnvironmentOf,
   stepAverages,
 } from "@/features/workflows/model/workflow-detail";
 import { translate } from "@/lib/i18n";
@@ -37,7 +41,7 @@ describe("workflow collection model", () => {
   });
 
   test("the chain starts with the trigger and names the service of each step", () => {
-    const chain = workflowChain(workflow(), "Bei Webhook", "KI");
+    const chain = workflowChain(workflow(), "Bei Webhook", t);
     expect(chain.map((step) => [step.label, step.role])).toEqual([
       ["Bei Webhook", "trigger"],
       ["GitHub", "read"],
@@ -226,5 +230,115 @@ describe("workflow detail route", () => {
     ])
       expect(opensFullWorkflowPage({ search, hash: "" })).toBe(false);
     expect(opensFullWorkflowPage({ search: "?runs=all&edit=1", hash: "" })).toBe(true);
+  });
+});
+
+const UNTIL_REVOKED = {
+  state: "approved" as const,
+  ready_for_new_run: true,
+  workflow_version_id: "v1",
+  version: 1,
+  valid_until: null,
+  max_runs: null,
+  remaining_runs: null,
+};
+
+function run(id: string, held_effects: boolean) {
+  return {
+    id,
+    status: "succeeded",
+    held_effects,
+    created_at: NOW,
+    started_at: NOW,
+    finished_at: "2026-12-05T08:00:01.000Z",
+  };
+}
+
+describe("a confirmed workflow on its detail page", () => {
+  test("details name production and the approval until revoked, not test and no approval", async () => {
+    const client = cache();
+    const item = workflow({
+      current_version_id: "v1",
+      authority_environments: { dev: null, prod: UNTIL_REVOKED },
+    });
+    client.setQueryData(["workflow", item.id, "detail-runs"], { items: [], total: 0 });
+    client.setQueryData(["workflow", item.id, "versions", "chain"], { items: [] });
+    client.setQueryData(workflowCollectionKeys.stats(item.id), { groups: [] });
+    const markup = await show(<WorkflowDetail workflow={item} canWrite canRun />, client);
+    expect(markup).toContain(t("wfc.env.prod"));
+    expect(markup).toContain(t("wfc.authority.untilRevoked"));
+    expect(markup).toContain(`${t("wfc.authority.untilRevoked")} · ${t("wfc.version", { n: 1 })}`);
+    expect(markup).toMatch(
+      new RegExp(`${t("wfc.environment")}</[^>]+>(<[^>]+>)*${t("wfc.env.prod")}<`),
+    );
+  });
+
+  test("a run whose writes were held is listed as held and stays out of the success rate", async () => {
+    const client = cache();
+    const item = workflow({ current_version_id: "v1" });
+    client.setQueryData(["workflow", item.id, "detail-runs"], {
+      items: [run("held", true), run("sent", false)],
+      total: 2,
+    });
+    client.setQueryData(["workflow", item.id, "versions", "chain"], { items: [] });
+    client.setQueryData(workflowCollectionKeys.stats(item.id), { groups: [] });
+    const markup = await show(<WorkflowDetail workflow={item} canWrite canRun />, client);
+    expect(markup).toContain(t("runs.list.held"));
+    expect(markup).toContain(uiDe.runs.outcome.held);
+    expect(markup).toContain("100 %");
+    const onlyHeld = cache();
+    onlyHeld.setQueryData(["workflow", item.id, "detail-runs"], {
+      items: [run("held", true)],
+      total: 1,
+    });
+    onlyHeld.setQueryData(["workflow", item.id, "versions", "chain"], { items: [] });
+    onlyHeld.setQueryData(workflowCollectionKeys.stats(item.id), { groups: [] });
+    const heldOnly = await show(<WorkflowDetail workflow={item} canWrite canRun />, onlyHeld);
+    expect(heldOnly).not.toContain("100 %");
+    expect(heldOnly).not.toContain(`>${uiDe.runs.outcome.success}<`);
+  });
+
+  test("the confirmed version runs in its environment; another version or a revoked one does not", () => {
+    const confirmed = { dev: null, prod: UNTIL_REVOKED };
+    expect(confirmedRun(confirmed, "v1")).toEqual({
+      environment: "prod",
+      versionId: "v1",
+      version: 1,
+    });
+    expect(runEnvironmentOf(confirmed, "v1", null)).toBe("prod");
+    expect(runEnvironmentOf(confirmed, "v2", null)).toBeNull();
+    expect(runEnvironmentOf(confirmed, "v2", "dev")).toBe("dev");
+    const revoked = {
+      dev: null,
+      prod: { ...UNTIL_REVOKED, state: "revoked" as const, ready_for_new_run: false },
+    };
+    expect(confirmedRun(revoked, "v1")).toBeNull();
+    expect(authorityKey(revoked.prod)).toBe("wfc.authority.lapsed");
+    expect(authorityKey(UNTIL_REVOKED)).toBe("wfc.authority.untilRevoked");
+    expect(authorityKey({ ...UNTIL_REVOKED, max_runs: 3 })).toBe("wfc.authority.approved");
+    expect(authorityKey(null)).toBe("wfc.authority.none");
+  });
+
+  test("held runs read as held in the run list and in the 14-day bars", () => {
+    expect(runOutcomeOf({ status: "succeeded", held_effects: true })).toBe("held");
+    expect(runOutcomeOf({ status: "succeeded", held_effects: false })).toBe("success");
+    const stats = runStatsByWorkflow(
+      {
+        groups: [
+          {
+            key: { workflow_id: "w", outcome: "succeeded" },
+            buckets: [{ ts: NOW, executions: 1, duration_ms: duration(1000) }],
+            totals: { executions: 1, duration_ms: duration(1000) },
+          },
+          {
+            key: { workflow_id: "w", outcome: "held" },
+            buckets: [{ ts: NOW, executions: 1, duration_ms: duration(1000) }],
+            totals: { executions: 1, duration_ms: duration(1000) },
+          },
+        ],
+      },
+      new Date(NOW),
+    );
+    expect(stats.get("w")?.bars.at(-1)).toBe("held");
   });
 });

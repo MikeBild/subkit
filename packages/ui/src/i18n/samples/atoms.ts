@@ -19,7 +19,7 @@ const de = {
   panelBody: "Holt neue Rechnungen aus Gmail und gleicht sie mit Lexoffice ab.",
   checkbox: { notify: "Bei Fehlern benachrichtigen", archive: "Alte Läufe archivieren" },
   collapsible: {
-    trigger: "Technische Angaben",
+    trigger: "Details",
     content: "Lauf 4821 · HTTP 502 · Lexoffice antwortete nicht rechtzeitig.",
   },
   input: {
@@ -76,7 +76,7 @@ export const atomsSamples: Record<UiLang, typeof de> = {
     panelBody: "Fetches new invoices from Gmail and reconciles them with Lexoffice.",
     checkbox: { notify: "Notify on failures", archive: "Archive old runs" },
     collapsible: {
-      trigger: "Technical details",
+      trigger: "Details",
       content: "Run 4821 · HTTP 502 · Lexoffice did not respond in time.",
     },
     input: {

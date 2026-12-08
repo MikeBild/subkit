@@ -27,10 +27,10 @@ function promised() {
     },
     missing: { connector_id: 'c-2', attention: null, readback: { status: 200, health_error_code: null } },
     cockpit: {
-      retiring: { en: row('QA-12 retiring', 'Retirement announced', 'Endpoint retires on Mar 10, 2028 · 1 min ago'),
-        de: row('QA-12 retiring', 'Abschaltung angekündigt', 'Endpunkt wird am 10.03.2028 abgeschaltet') },
-      gone: { en: row('QA-12 retiring', 'Endpoint gone', 'The endpoint no longer exists'),
-        de: row('QA-12 retiring', 'Endpunkt gibt es nicht mehr', 'Den Endpunkt gibt es nicht mehr') },
+      retiring: { en: row('QA-12 retiring', 'The connector “QA-12 retiring” needs an update — for 3 days.'),
+        de: row('QA-12 retiring', 'Der Konnektor „QA-12 retiring“ braucht eine Aktualisierung — seit 3 Tagen.') },
+      gone: { en: row('QA-12 retiring', 'The connector “QA-12 retiring” needs an update — for 3 days.'),
+        de: row('QA-12 retiring', 'Der Konnektor „QA-12 retiring“ braucht eine Aktualisierung — seit 3 Tagen.') },
       missing: { en: null, de: null },
     },
   };
@@ -45,29 +45,31 @@ test('the promised observation passes and fails with the main expectation flippe
   assert.match(flipped.deviation.row, /^AC-1 R-1 /);
 });
 
-test('the recorded run on v13.4.0 passes and fails with the main expectation flipped', () => {
+test('the historical overview recording is rejected by the current Inbox contract', () => {
   const recorded = () => JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
-  assert.equal(decide(recorded(), EXPECTATION).status, 'passed');
+  assert.equal(decide(recorded(), EXPECTATION).status, 'failed');
+  assert.match(decide(recorded()).deviation.row, /^AC-1 R-4 /);
   const flipped = decide(recorded(), FLIPPED);
   assert.equal(flipped.status, 'failed');
   assert.match(flipped.deviation.row, /^AC-1 R-1 /);
 });
 
-test('the German gone badge is its own line, not the reason that contains the same words', () => {
-  const reasonOnly = row('QA-12 retiring', 'Den Endpunkt gibt es nicht mehr');
-  assert.deepEqual(goneView(reasonOnly, 'de'), { listed: true, reason: true, badge: false, retiring_badge: false });
+test('the German Inbox sentence needs no overview badge', () => {
+  const reasonOnly = row('QA-12 retiring', 'Der Konnektor „QA-12 retiring“ braucht eine Aktualisierung — seit 3 Tagen.');
+  assert.deepEqual(goneView(reasonOnly, 'de'), { listed: true, reason: true, retiring_badge: false });
 });
 
-test('the date in the Cockpit wording is the Sunset day in the UI language', () => {
-  assert.deepEqual(retiringView(promised().cockpit.retiring.en, 'en', DEADLINE), { listed: true, reason: true, badge: true, gone_wording: false });
+test('Inbox requires the localized update sentence for the named connector', () => {
+  assert.deepEqual(retiringView(promised().cockpit.retiring.en, 'en', DEADLINE), { listed: true, reason: true, gone_wording: false });
   assert.deepEqual(retiringView(promised().cockpit.retiring.de, 'de', DEADLINE).reason, true);
   assert.equal(retiringView(row('x', 'Endpoint retires on Mar 11, 2028'), 'en', DEADLINE).reason, false);
-  assert.equal(WORDING.de.retiring('10.03.2028'), 'Endpunkt wird am 10.03.2028 abgeschaltet');
+  assert.equal(retiringView(row('Other', 'The connector “Vendor” needs an update'), 'en').reason, false);
+  assert.equal(goneView(row('Vendor', 'Der Konnektor „Vendor“ braucht eine Aktualisierung'), 'en').reason, false);
 });
 
 test('a missing row is reported as not listed, never as a pass', () => {
-  assert.deepEqual(retiringView(null, 'en', DEADLINE), { listed: false, reason: false, badge: false, gone_wording: false });
-  assert.deepEqual(goneView(undefined, 'de'), { listed: false, reason: false, badge: false, retiring_badge: false });
+  assert.deepEqual(retiringView(null, 'en', DEADLINE), { listed: false, reason: false, gone_wording: false });
+  assert.deepEqual(goneView(undefined, 'de'), { listed: false, reason: false, retiring_badge: false });
 });
 
 const deviations = [
@@ -77,15 +79,13 @@ const deviations = [
   ['readback without endpoint_deprecated', o => { o.retiring.readback.health_error_code = null; }, /^AC-1 R-2 /],
   ['Engine log without the deprecation event', o => { o.retiring.log = null; }, /^AC-1 R-3 /],
   ['Engine log with another sunset', o => { o.retiring.log.sunset = 'Sat, 11 Mar 2028 00:00:00 GMT'; }, /^AC-1 R-3 /],
-  ['English row reads "no longer exists"', o => { o.cockpit.retiring.en.text += '\nThe endpoint no longer exists'; }, /^AC-1 R-4 Cockpit overview \(en\)/],
+  ['English row reads "no longer exists"', o => { o.cockpit.retiring.en.text += '\nThe endpoint no longer exists'; }, /^AC-1 R-4 Cockpit Inbox \(en\)/],
   ...['en', 'de'].map(lang => [`retiring row (${lang}) also carries the gone badge`,
-    o => { o.cockpit.retiring[lang].text += '\n' + WORDING[lang].goneBadge; }, new RegExp(`^AC-1 R-4 Cockpit overview \\(${lang}\\)`)]),
-  ['German row without the badge', o => { o.cockpit.retiring.de.text = o.cockpit.retiring.de.text.replace('Abschaltung angekündigt', ''); }, /^AC-1 R-4 Cockpit overview \(de\)/],
+    o => { o.cockpit.retiring[lang].text += '\n' + WORDING[lang].goneBadge; }, new RegExp(`^AC-1 R-4 Cockpit Inbox \\(${lang}\\)`)]),
   ['410 leaves the connector a decision', o => { o.gone.attention.class = 'decide'; o.gone.attention.severity = 'notice'; }, /^AC-3 G-1 /],
   ['410 readback stays endpoint_deprecated', o => { o.gone.readback.health_error_code = 'endpoint_deprecated'; }, /^AC-3 G-2 /],
-  ['gone row still shows "Retirement announced"', o => { o.cockpit.gone.en.text += '\nRetirement announced'; }, /^AC-3 G-3 Cockpit overview \(en\)/],
-  ['German gone row without the badge line', o => { o.cockpit.gone.de = row('QA-12 retiring', 'Den Endpunkt gibt es nicht mehr'); }, /^AC-3 G-3 Cockpit overview \(de\)/],
-  ['German gone row missing', o => { o.cockpit.gone.de = null; }, /^AC-3 G-3 Cockpit overview \(de\)/],
+  ['gone row still shows "Retirement announced"', o => { o.cockpit.gone.en.text += '\nRetirement announced'; }, /^AC-3 G-3 Cockpit Inbox \(en\)/],
+  ['German gone row missing', o => { o.cockpit.gone.de = null; }, /^AC-3 G-3 Cockpit Inbox \(de\)/],
   ['404 readback failed', o => { o.missing.readback = { status: 500, health_error_code: null }; }, /^AC-3 N-1 /],
   ...['de', 'en'].map(lang => ['404 row has the gone badge in ' + lang, o => { o.cockpit.missing[lang] = row('QA-12 missing', WORDING[lang].goneBadge); }, /^AC-3 N-1 /]),
   ['404 turns into endpoint_removed', o => { o.missing.readback.health_error_code = 'endpoint_removed'; }, /^AC-3 N-1 /],

@@ -25,3 +25,8 @@ test("a yes with a condition still reaches the agent as a message", () => {
   for (const text of ["ja, aber nur für Ada", "yes but only to Ada"])
     expect(typedYesNo(text), text).toBeNull();
 });
+
+test("short go-ahead words count as a yes", () => {
+  for (const text of ["los", "na los", "leg los", "passt", "mach", "mach das", "go ahead", "lgtm"])
+    expect(typedYesNo(text), text).toBe(true);
+});

@@ -4,7 +4,7 @@ export const OAUTH_AUTHORIZATION_URL_FIELD = "authorization_url";
 
 export const OAuthApprovalInputSchema = z
   .object({
-    kind: z.literal("external_write"),
+    kind: z.enum(["authorization", "external_write"]),
     question: z.string().min(1),
     summary: z.string().min(1),
     [OAUTH_AUTHORIZATION_URL_FIELD]: z

@@ -7,6 +7,8 @@ import {
   foldTranscript,
   hiddenHandoffFillers,
   isHandoffFiller,
+  stepHasProblem,
+  stepWasStopped,
   summarizeSteps,
   toolRole,
 } from "./steps";
@@ -142,7 +144,26 @@ describe("summarizeSteps", () => {
     ]).flatMap((group) =>
       group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
     ) as ToolPart[];
-    expect(summarizeSteps(tools)).toEqual({ total: 2, problems: 1, running: 0 });
+    expect(summarizeSteps(tools)).toEqual({ total: 2, problems: 1, stopped: 0, running: 0 });
+  });
+
+  test("a step the person stopped counts as stopped, not as a problem", () => {
+    const tools = groupMessageParts([
+      call("c1", "switch_authoring_focus"),
+      result(
+        "c1",
+        { ok: false, error: "conversation_cancelled", error_code: "tool_execution_failed" },
+        "error",
+      ),
+      call("c2", "probe_connector"),
+      result("c2", { ok: false, error_code: "conversation_cancelled" }, "error"),
+      call("c3", "get_connector"),
+    ]).flatMap((group) =>
+      group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
+    ) as ToolPart[];
+    expect(summarizeSteps(tools)).toEqual({ total: 3, problems: 0, stopped: 2, running: 1 });
+    expect(tools.map(stepWasStopped)).toEqual([true, true, false]);
+    expect(tools.map(stepHasProblem)).toEqual([false, false, false]);
   });
 });
 

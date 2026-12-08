@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "9d2a98924c8dbc2047d63854f7f98b9b9e6e5134",
+  "source": "2e124c2789806db50cf066b5514547a7dce21366",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2714,6 +2714,20 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "The audit log, schedule history and run history load in the same timeline layout they show when loaded.",
         "The chat no longer offers “Try with sample data” among its starters. The sample stays available during setup."
       ]
+    },
+    {
+      "version": "v14.10.4",
+      "notes": [],
+      "highlights": [
+        "A request for a workflow, an agent or a connector now gets the finished draft and the real output of a trial run in the first answer. SubKit fills gaps with sensible defaults and names them; it asks only for a missing login, secret or recipient. Nothing is saved or switched on before your click.",
+        "Signing out also ends your session at the sign-in provider, and the next sign-in asks for your credentials again. Sign in once after this update for it to apply.",
+        "The chat input never locks anymore. A chat started with an @ reference stays writable, also when the reference cannot be loaded.",
+        "Your own messages in the chat show your avatar, mirroring the SubKit mark on the other side.",
+        "When a connector needs you to sign in again, the sign-in card is the only sign-in link in the chat.",
+        "Signing in to a service that needs a client secret now says up front that the secret is missing, instead of failing after the provider’s sign-in page.",
+        "When a provider refuses a sign-in, the audit log names the provider’s reason.",
+        "Creating an account from the sign-in page continues on the public address of your SubKit."
+      ]
     }
   ],
   "unpublished": {
@@ -3018,6 +3032,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Signing in to a service that needs a client secret now says up front that the secret is missing, instead of failing after the provider’s sign-in page.",
       "When a provider refuses a sign-in, the audit log names the provider’s reason.",
       "Creating an account from the sign-in page continues on the public address of your SubKit."
+    ],
+    "14.11.0": [
+      "One card finishes a new workflow: after the trial run, “Save and run now” saves it, turns it on in production and runs it once, and the chat carries on with the result. “Save only” and “Not now” sit on the same card, a typed “yes” does the same as the click, and an approval rule that covers every effect confirms it for you and names the rule.",
+      "Changed: “Ask before writing” now asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking, scheduled runs included, until you revoke it. Reading never asks.",
+      "Workspace approval rules now take effect in the chat and in saved workflows. Settings shows what each rule covers, lists resources created before your first rule so you can add them, and accepts a path on a connector, such as POST /notes.",
+      "Confirmed workflows run from the workflow page and the run page, not only from the chat. A run whose writes were held shows as held, never as successful, stays out of the success rate and offers “Send now” once your approval covers it.",
+      "Run results are easy to read: the run page shows the result first as tiles, a list, a table or a chart. Public connectors without a sign-in move to production with the workflow approval, and other workflows on them keep their trial runs.",
+      "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
+      "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
     ]
   }
 };

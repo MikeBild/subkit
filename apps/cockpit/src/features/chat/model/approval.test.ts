@@ -47,6 +47,14 @@ test("binds distinct request and tool ids and describes the inactive save", () =
     expiresAt: "2099-01-01T00:00:00Z",
   });
 });
+test("the final card carries the engine's model-trust and judge notes", () => {
+  const detail = fixture();
+  const call = detail.tool_calls[0] as { input: Record<string, unknown> };
+  call.input = { ...call.input, model_trust: "unchecked", judge: "gap" };
+  expect(chatApproval(detail)).toMatchObject({ modelUnchecked: true, judgeGap: true });
+  call.input = { ...call.input, commit_intent: { kind: "run_workflow" } };
+  expect(chatApproval(detail)).not.toHaveProperty("modelUnchecked");
+});
 test("never guesses a tool call or turns text/form questions into grants", () => {
   for (const detail of [
     undefined,
@@ -144,7 +152,7 @@ test("renders a policy confirmation attached to the actual OAuth tool", () => {
   expect(chatApproval(detail)).toBeNull();
 });
 
-test("held writes use a native single-run decision bound to the original pending call", () => {
+test("held writes use a preview-scoped decision bound to the original pending call", () => {
   const detail = fixture();
   detail.tool_calls[0]!.tool = "wf_daily_report";
   detail.resume_summary!.pending_approval!.prompt = {
@@ -152,7 +160,7 @@ test("held writes use a native single-run decision bound to the original pending
     intent_kind: "commit_held_workflow_writes",
   };
   expect(chatApproval(detail)).toMatchObject({
-    singleRun: true,
+    heldWrites: true,
     toolCallId: "call-1",
     id: "elicitation-2",
     savesInactiveWorkflow: false,
@@ -245,7 +253,7 @@ test("a queued or running live test keeps its result fresh until completion", ()
   const detail = gatedConnectorCall();
   detail.resume_summary!.pending_approval = null;
   for (const status of ["queued", "running", "succeeded", "failed", "cancelled"]) {
-    detail.resume_summary!.live_test = { execution_id: "execution", status };
+    detail.resume_summary!.live_test = { execution_id: "execution", status, held: false };
     expect(conversationRefreshInterval(detail)).toBe(
       status === "queued" || status === "running" ? OPEN_QUESTION_REFRESH_MS : false,
     );
@@ -392,6 +400,38 @@ test("the approval line marks only structured values as the ones to check", () =
       .map((part) => part.text)
       .join(""),
   ).toBe(approvalLine(subject, en, same));
+});
+
+test("both card and context preserve the confirmation kind and preview scope", () => {
+  const detail = fixture();
+  const pending = detail.resume_summary!.pending_approval!;
+  for (const kind of ["external_write", "generic"] as const) {
+    pending.prompt = {
+      question: "Perform previewed writes?",
+      kind,
+      intent_kind: "commit_held_workflow_writes",
+    };
+    expect(chatApproval(detail)).toMatchObject({ kind, heldWrites: true });
+    expect(chatApproval(detail)?.singleRun).toBeUndefined();
+    expect(pendingApprovalSubject(pending, null)).toMatchObject({ kind, heldWrites: true });
+    expect(pendingApprovalSubject(pending, null).singleRun).toBeUndefined();
+  }
+});
+
+test("connector authorization prompts use completion copy even outside authenticate_oauth", () => {
+  const detail = fixture();
+  detail.tool_calls[0]!.tool = "request_connector_reauth";
+  const pending = detail.resume_summary!.pending_approval!;
+  pending.prompt = {
+    kind: "authorization",
+    question: "Have you reconnected?",
+    authorization_url: "https://example.test/reconnect",
+  };
+  expect(chatApproval(detail)).toMatchObject({
+    oauth: "complete",
+    authorizationUrl: "https://example.test/reconnect",
+  });
+  expect(pendingApprovalSubject(pending, null)).toMatchObject({ oauth: "complete" });
 });
 
 test("a finished sign-in for the same connection completes the open sign-in card by itself", () => {

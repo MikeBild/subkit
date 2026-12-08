@@ -86,6 +86,10 @@ describe("converse base prompt — authoring focus blocks", () => {
       "author_workflow, then dry_run_workflow, and show its real output",
     );
     expect(prompt.content).toContain("After the user answers a question, continue");
+    expect(prompt.content).toContain(
+      "the engine shows the one final card that saves, turns on and runs it; never call review_workflow_automation or run_workflow for it",
+    );
+    expect(prompt.content).not.toContain("End with one review_workflow_automation card");
   });
 
   it("renders the connector focus block when connector authoring is active", async () => {

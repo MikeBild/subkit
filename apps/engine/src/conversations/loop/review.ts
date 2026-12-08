@@ -1,10 +1,9 @@
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { resolveActor } from "../../audit/recorders/types.ts";
-import { type CriticVerdict, runCritic, summarizeToolResult } from "../../llm/critic/index.ts";
+import { runCritic, summarizeToolResult } from "../../llm/critic/index.ts";
 import { logger } from "../../logging/index.ts";
 import { type Citation, harvestCitations } from "../citations.ts";
 import {
-  abstentionRequest,
   commitAbstains,
   elicitationActorType,
   failedChecks,
@@ -15,7 +14,6 @@ import {
 import { checkSourceFaithful, keepResolvableCitations } from "../source-faithful.ts";
 import { getTool } from "../tools/index.ts";
 import { abstentionDecision } from "./abstention-gate.ts";
-import { askUserText, replyLocale } from "./shared.ts";
 import type { TurnEnv, TurnState } from "./types.ts";
 
 type FaithfulVerdict = Awaited<ReturnType<typeof checkSourceFaithful>>;
@@ -86,69 +84,6 @@ async function checkFaithfulness(
   }
 }
 
-async function raiseAbstention(
-  env: TurnEnv,
-  artifact: ReviewArtifact,
-  criticVerdict: CriticVerdict,
-  faithfulVerdict: FaithfulVerdict | undefined,
-  criticFailedChecks: string[],
-  faithfulnessAbstains: boolean,
-): Promise<void> {
-  const { p, signals } = env;
-  const abstain = abstentionRequest({
-    faithfulness: faithfulnessAbstains && faithfulVerdict ? faithfulVerdict : null,
-    critic: criticVerdict,
-    criticFailedChecks,
-    locale: await replyLocale(p, env.ingestedUserMessage),
-  });
-  try {
-    const opening = await askUserText(p, {
-      summary: abstain.summary,
-      input: {
-        question: abstain.question,
-        placeholder: abstain.placeholder,
-        metadata: {
-          source: abstain.source,
-          reason: abstain.reason,
-          detail: abstain.detail,
-          critic_kind: artifact.kind,
-          confidence: abstain.confidence,
-          failed_checks: abstain.checks,
-        },
-      },
-    });
-    if (!opening.ok) return;
-    const elicitation = opening.elicitation;
-    signals.pendingChildElicitationIds.push(elicitation.id);
-    env.events.push({
-      type: "activity",
-      phase: "idle",
-      label: `${abstain.source} · ${abstain.summary}`,
-    });
-    logger.info({
-      module: "llm",
-      action: "critic.abstention.elicited",
-      msg: faithfulnessAbstains
-        ? "source_faithful failure produced an ask_user_text follow-up"
-        : "low-confidence commit produced an ask_user_text follow-up",
-      conversation_id: p.conversation_id,
-      tenant_id: p.tenant_id,
-      elicitation_id: elicitation.id,
-      source: abstain.source,
-      confidence: abstain.confidence,
-      failed_checks: abstain.checks,
-    });
-  } catch (err) {
-    logger.warn({
-      module: "llm",
-      action: "critic.abstention.elicit_failed",
-      msg: "could not create abstention elicitation — verdict still logged",
-      conversation_id: p.conversation_id,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-}
-
 async function critique(env: TurnEnv, artifact: ReviewArtifact, harvested: Citation[]) {
   const { p, signals, events, tools } = env;
   const guardContext = outputGuardContext(env.engineUrl, p.runtime_context?.tenant_slug);
@@ -202,15 +137,16 @@ async function critique(env: TurnEnv, artifact: ReviewArtifact, harvested: Citat
       tenant_id: p.tenant_id,
       source: faithfulnessAbstains ? "source_faithful.abstention" : "critic.abstention",
     });
-  } else if (abstention === "raise") {
-    await raiseAbstention(
-      env,
-      artifact,
-      criticVerdict,
-      faithfulVerdict,
-      criticFailedChecks,
-      faithfulnessAbstains,
-    );
+  } else if (abstention === "note") {
+    logger.info({
+      module: "llm",
+      action: "critic.abstention.noted",
+      msg: "failed verdict noted for the next turn; the human is not asked",
+      conversation_id: p.conversation_id,
+      tenant_id: p.tenant_id,
+      source: faithfulnessAbstains ? "source_faithful.abstention" : "critic.abstention",
+      failed_checks: criticFailedChecks,
+    });
   }
 }
 

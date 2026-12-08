@@ -2,6 +2,9 @@ import type { components } from "@cli-core/engine-api/openapi";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, within } from "storybook/test";
+import type { Bootstrap } from "@/api/client";
+import { SessionContext } from "@/app/session-context";
+import { buildNameIndex } from "@/lib/name-index";
 import { withI18n } from "@/lib/story-i18n";
 import { AuditKindDetail } from "./audit-kind-detail";
 
@@ -45,6 +48,7 @@ const BASE: AuditEntry = {
   after: null,
   reason: null,
   reason_redacted: false,
+  run: null,
   metadata: {},
 };
 
@@ -53,30 +57,95 @@ const entry = (patch: Partial<AuditEntry>): AuditEntry => ({ ...BASE, ...patch }
 const EXECUTION = "018f4b4a-6d33-7b3a-9c2d-eeeeeeeeeeee";
 const WORKFLOW = "018f4b4a-6d33-7b3a-9c2d-ffffffffffff";
 
+function session(permissions: readonly string[]): Bootstrap {
+  return {
+    principal: {
+      id: "22222222-2222-4222-8222-222222222222",
+      kind: "user",
+      email: "mira@example.com",
+      display_name: "Mira",
+      role_name: "owner",
+      is_owner: true,
+      provider: "browser_session",
+    },
+    tenant: {
+      id: "11111111-1111-4111-8111-111111111111",
+      slug: "acme",
+      display_name: "Acme",
+      timezone: "Europe/Berlin",
+      language: "de",
+      origin: "self_hosted",
+      engine_operator: false,
+    },
+    session: { expires_at: "2026-12-23T10:00:00.000Z", absolute_expires_at: null },
+    start_steps: {
+      hidden: true,
+      connector: true,
+      workflow: true,
+      run: true,
+      people: true,
+      client: true,
+    },
+    ai_access: { configured: true, provider: "anthropic", model: null, own_key: false },
+    identity_memberships: false,
+    local_sign_in: true,
+    permissions: [...permissions],
+    csrf_token: "csrf",
+    version: "14.9.2",
+    oauth_callback_url: null,
+    recent_conversations: [],
+  };
+}
+
+const VERSION = "018f4b4a-6d33-7b3a-9c2d-dddddddddddd";
+
 const withSteps: Decorator = (Story) => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(["run-steps", EXECUTION], {
     items: [
-      { id: "s1", step_key: "fetch", status: "completed", duration_ms: 420 },
-      { id: "s2", step_key: "transform", status: "completed", duration_ms: 80 },
-      { id: "s3", step_key: "send", status: "failed", duration_ms: 1300 },
+      {
+        id: "s1",
+        step_key: "fetch",
+        kind: "request",
+        status: "completed",
+        duration_ms: 420,
+        request_meta: { connector: { connector_id: "c1" } },
+      },
+      { id: "s2", step_key: "transform", kind: "transform", status: "completed", duration_ms: 80 },
+      {
+        id: "s3",
+        step_key: "send",
+        kind: "request",
+        status: "failed",
+        duration_ms: 1300,
+        request_meta: { connector: { connector_id: "c2" } },
+      },
     ],
   });
-  client.setQueryData(["audit-run-workflow", WORKFLOW], {
+  client.setQueryData(["workflow", WORKFLOW, "current-definition", VERSION], {
     steps: [
       { id: "fetch", kind: "request", connector_id: "c1", method: "GET" },
       { id: "transform", kind: "transform", expression: "$" },
       { id: "send", kind: "request", connector_id: "c2", method: "POST" },
     ],
-    connector_references: [
-      { step_id: "fetch", connector_id: "c1", slug: "paypal", name: "PayPal", reason: "available" },
-      { step_id: "send", connector_id: "c2", slug: "gmail", name: "Gmail", reason: "available" },
-    ],
   });
+  client.setQueryData(
+    ["decisions", "names", true, true],
+    buildNameIndex(
+      [],
+      [
+        { id: "c1", display_name: "PayPal" },
+        { id: "c2", display_name: "Gmail" },
+      ],
+    ),
+  );
+  client.setQueryData(["connectors", "lookup"], { items: [] });
   return (
-    <QueryClientProvider client={client}>
-      <Story />
-    </QueryClientProvider>
+    <SessionContext.Provider value={session(["workflow:read", "connector:read", "audit:read"])}>
+      <QueryClientProvider client={client}>
+        <Story />
+      </QueryClientProvider>
+    </SessionContext.Provider>
   );
 };
 
@@ -99,7 +168,17 @@ export const Run: Story = {
       kind: "run",
       resource_type: "workflow",
       execution_id: EXECUTION,
-      workflow_id: WORKFLOW,
+      workflow_id: null,
+      run: {
+        execution_id: EXECUTION,
+        workflow_id: WORKFLOW,
+        workflow_name: "PayPal abgleichen",
+        workflow_version_id: VERSION,
+        workflow_version: 2,
+        trigger: "schedule",
+        actor_type: "system",
+        actor_id: null,
+      },
       details: { execution_environment: "production" },
     }),
   },
@@ -109,7 +188,9 @@ export const Run: Story = {
     await expect(steps).toBeVisible();
     await expect(within(steps).getByText("PayPal")).toBeVisible();
     await expect(within(steps).getByText("Gmail")).toBeVisible();
+    await expect(within(steps).getByText("Code")).toBeVisible();
     await expect(within(steps).queryByText("fetch")).toBeNull();
+    await expect(within(steps).queryByText("transform")).toBeNull();
     await expect(canvas.getByTestId("audit-jump-run")).toBeVisible();
   },
 };

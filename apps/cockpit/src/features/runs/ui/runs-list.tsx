@@ -20,11 +20,11 @@ import { type Relation, tableColumns } from "@/components/cockpit/table-columns"
 import { causeClassLabel } from "@/lib/cause-class";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
-import { statusLabel } from "@/lib/status-label";
+import { runStateLabel, statusLabel } from "@/lib/status-label";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useInfiniteList } from "@/lib/use-infinite-list";
 import { windowFilterLabel } from "@/lib/window-filter";
-import { runDisplayState, runDurationMs } from "../model/run-outcome";
+import { runDurationMs } from "../model/run-outcome";
 import {
   failedStatusesFor,
   formatRunDuration,
@@ -279,9 +279,7 @@ export function RunsList({ onShowRun }: { onShowRun(id: string): void }) {
               : {
                   getKey: (run) =>
                     groupMode === "status"
-                      ? runDisplayState(run.status, undefined, run.held_effects) === "held"
-                        ? t("runs.list.held")
-                        : statusLabel(t, run.status)
+                      ? runStateLabel(t, run)
                       : requestSourceLabel(run.request_source, t).text,
                 }
           }

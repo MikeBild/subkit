@@ -1,6 +1,5 @@
 import { classifyHttpSideEffect, type SideEffect } from "@shared/index.ts";
 import { requestProtocolDriver } from "@shared/request-protocol.ts";
-import { inferGraphqlOperation } from "@shared/side-effects.ts";
 import { resolveGraphqlStepEndpoint } from "../../../connectors/drivers/graphql-endpoint.ts";
 import { scrubString, scrubStringsDeep } from "../../../logging/scrub-secrets.ts";
 import { now } from "../../../utils/clock.ts";
@@ -8,6 +7,7 @@ import type { RequestStep } from "../../../workflows/types.ts";
 import type { Clock } from "../../clock.ts";
 import type { HeldRequest, RequestMeta, StepResult } from "../../types.ts";
 import { SAFE_HEADER_DENYLIST } from "../error-detail.ts";
+import { graphqlOperationOf } from "./write-retry.ts";
 
 type StepSideEffects = SideEffect;
 
@@ -65,7 +65,7 @@ const REDACTED_HEADER_MARKER = "***REDACTED:auth_header***";
 export function requestApprovalOperation(step: RequestStep, path = step.path) {
   const write = requestRequiresPreparationHold(step);
   const operation = step.graphql
-    ? (inferGraphqlOperation(step.graphql.query) ?? "mutation")
+    ? graphqlOperationOf(step.graphql.query)
     : step.sql
       ? classifyRequestStepSideEffects({ ...step, side_effects: undefined })
       : step.s3 || step.sftp

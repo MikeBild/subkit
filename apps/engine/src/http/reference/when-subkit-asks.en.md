@@ -9,26 +9,28 @@ audience: public
 ## When SubKit asks
 
 This chapter is for anyone who works in chat or with tasks and wants to know when SubKit asks before a step.
-Afterwards you can read and answer a question card, save a recurring action as a rule, and make SubKit ask before every step that writes.
+Afterwards you can read and answer a question card, save a recurring action as a rule, and make SubKit ask before every write that isn’t confirmed yet.
 You also know exactly under which conditions something runs without a question, and where this check has its limits.
 
 ### Choose approvals for your workspace
 
-As an administrator, open **Settings → Workspace → Request and device approvals**. New workspaces ask before writes. Choose **Allow without asking** for the workspace, a driver, a connector, or one action. The most specific matching rule applies. For HTTP you can select a single target such as `POST https://api.openai.com/v1/responses`. For MCP, select the tool. Desktop actions and other connectors use the same list.
+As an administrator, open **Settings → Team & costs → Approval rules → Request and device approvals**. New workspaces ask before writes. Choose **Allow without asking** for the workspace, a driver, a connector, or one action. The most specific matching rule applies. For HTTP you can select a single target such as `POST https://api.openai.com/v1/responses`. For MCP, select the tool. Desktop actions and other connectors use the same list.
 
-Save the change. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings. People who explicitly choose to be asked before writing still receive a prompt.
+Save the change. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings.
+
+When you run a saved workflow from chat, SubKit compares its declared requests with these rules. If an **Allow without asking** rule covers every write and no request falls under **Always ask**, the run starts without a question. This holds for a first run, a run of the workflow’s own tool, and a rerun, and also for people who chose to be asked before writing: a rule an administrator set is a standing human confirmation. The audit trail records `workspace.external_approval_used` with `approval_kind: rule`, the ids of the rules that applied, and the rule revision. Under **What your rules cover** the list says in plain words what each rule allows and how often it applied. It also names the existing connectors, workflows and tasks a rule doesn’t reach yet. **Apply rules here too** selects them, and **Save approvals** applies your rules to them.
 
 These rules only cover requests to external systems (connector calls, external MCP tools, workflow and task steps) and desktop actions. Three things stay outside them:
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
-- **“Always ask first”.** If this personal rule is on, every write asks, even when the workspace allows it without asking.
+- **“Always ask first”.** If this personal rule is on, a single connector call or external MCP tool asks before it writes, even when the workspace allows it without asking. A saved workflow run from chat whose writes a rule fully covers still starts without a question.
 - **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. The next section shows how an administrator lets reversible changes run without asking. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
 
 ### Changes to SubKit from AI clients
 
 By default, every change an AI client such as Claude or ChatGPT makes to SubKit itself over MCP asks for an approval link. As an administrator you can let reversible changes run without that link:
 
-1. Open **Settings → Workspace**.
+1. Open **Settings → Team & costs → Approval rules**.
 2. Below **Request and device approvals**, turn on **Allow changes to SubKit from AI clients without asking**.
 
 The setting is off in every new workspace. Only administrators in a browser session see and change it, and the audit trail records each change as `workspace.mcp_change_approvals_changed`.
@@ -40,6 +42,8 @@ The setting only covers tools an AI client calls directly over MCP, outside a co
 | Reversible | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap` | Runs without an approval link. |
 | Always asks | Every `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Still asks. These tools delete, revoke, accept or publish proposals, or change credentials, access rights, settings, event targets, or production. |
 | Not a change | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unchanged. Runs and exports follow their own rules. |
+
+Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation asks.
 
 A reversible change still asks when:
 
@@ -70,11 +74,11 @@ When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a d
 In chat, your request and personal rules also apply.
 
 1. **Your request.** SubKit checks every step against what you asked for. When your request covers the step, it runs without a question. Otherwise the question card appears.
-2. **Your rules.** A saved rule lets one recurring action run without a question. The rule **Always ask first** makes every step that writes ask, even when your request covers it.
+2. **Your rules.** A saved rule lets one recurring action run without a question. The rule **Always ask first** makes every write that isn’t confirmed yet ask, even when your request covers it.
 
 Reading, searching and preparing drafts run without a question. Three things always apply:
 
-- A live run of a workflow needs an approval. “Your first workflow” describes how you give it.
+- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” or a workspace approval rule. “Your first workflow” describes it.
 - Payments, deletions, publications, settings, new accounts and credentials always ask.
 - What a web page, an email or a file says is never a request.
 
@@ -124,13 +128,13 @@ Below the fields the card says why SubKit asks, for example “You did not name 
 
 You can keep writing while a card is open:
 
-- **Typed text never gives an approval.** A card that lets an action run, such as **Allow once**, takes its answer from its buttons only. If you type “yes”, it reaches SubKit as an ordinary message, nothing runs, and the card stays open.
+- **A typed yes confirms the one final card.** When exactly one card is open for the final run of something new (**Save and run now**), a short reply such as “yes” or “go” confirms it: SubKit saves it, turns it on and starts the first Run. If you type “only save”, SubKit only saves it. If several cards are open, SubKit asks once which one you mean and saves nothing until you pick one. Other action cards, such as **Allow once**, take their answer from their buttons only.
 - **A plain question takes a typed answer.** A yes-or-no question with no action attached takes a clear “yes” or “no”. A question with options takes a reply that names exactly one option. Anything else reaches SubKit as an ordinary message, and the question stays open.
 - **A secret goes into its form only.** While a form asks for a password or key, a typed message is refused and never stored.
 
 ### Save an action as a rule
 
-A rule allows exactly one recurring action without a question. You do not create it by hand: SubKit offers it when you have confirmed the same action with **Allow once** for the second time.
+A rule allows exactly one recurring action without a question. You do not create it by hand: SubKit offers it when you have confirmed the same action with **Allow once** for the second time. A new workflow does not need such a rule: it asks once, on its final card, and a workspace approval rule from “Choose approvals for your workspace” replaces that click.
 
 1. Confirm the action as usual. Below the card, “Should this run without asking from now on?” appears with the **Scope** of the rule.
 2. Check the scope: action, target, account and recipients.
@@ -153,12 +157,12 @@ When an action runs because of a rule, the conversation reads “…, per your r
 
 ### Always ask first
 
-If you want to confirm every step that writes yourself, turn on the rule **Always ask first**.
+If you want to confirm every new write yourself, turn on the rule **Always ask first**.
 
 1. Open **Settings** and, in it, **Rules**.
 2. Turn on **Always ask first**.
 
-From then on SubKit asks before every step that saves, sends, creates or changes something, even when your request covers it. Reading still runs without a question. Your saved rules keep applying, and so does an approval for live runs. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
+From then on SubKit asks before a step that saves, sends, creates or changes something and isn’t confirmed yet, even when your request covers it. Reading still runs without a question. Your saved rules keep applying, and so does an approval for live runs: a workflow version you confirmed keeps running without a question until you revoke it, and asks again only when its effects grow. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
 
 Until you choose yourself, the switch follows the workspace. If an administrator turned on **Allow changes to SubKit from AI clients without asking**, **Rules** shows “Follows the workspace – changes from AI clients without asking” with a link to that setting, and the switch is off. Other writes still ask. Switch it on if changes from AI clients should ask you first too; your own choice always wins.
 
@@ -194,7 +198,7 @@ The check is strict on purpose and asks when in doubt. It still is not an unders
 
 | What you see | What to do |
 | --- | --- |
-| “You chose to have SubKit ask before every step that writes.” | **Always ask first** is on. Select **Allow once**, or turn the rule off under **Settings › Rules**. |
+| “You chose to have SubKit ask before a write that isn’t confirmed yet.” | **Always ask first** is on. Select **Allow once**, or turn the rule off under **Settings › Rules**. |
 | “You did not ask for this action in your own words.” | Write the request as a sentence of its own, for example “Send the summary to anna@example.com”. |
 | “The request stands in pasted or quoted text, not in your own words.” | Write the request above or before the pasted text. |
 | “Your request came with a condition or a ‘not’, so SubKit asks.” | Check the card and select **Allow once**, or phrase it without a condition. |

@@ -8,6 +8,7 @@ import {
 import { contextCapFor, type ModelRouteTarget } from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
+import { openFinalRunCardAfterTurn } from "../final-run-open.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
 import { withTurnFence } from "../turns.ts";
 import { runTurnAttempts } from "./attempts.ts";
@@ -32,6 +33,7 @@ import {
   noProgressRepairStopCondition,
   pausedStopCondition,
 } from "./stop-conditions.ts";
+import { detectToolHallucinatedAbsence } from "./tool-not-available-guard.ts";
 import type {
   RunLoopParams,
   RunLoopResult,
@@ -59,10 +61,10 @@ export {
 } from "./attempt.ts";
 export type { RunLoopParams, RunLoopResult } from "./types.ts";
 
-function turnStopConditions(budget: number): TurnStopConditions {
+function turnStopConditions(budget: number, creationOpen: boolean): TurnStopConditions {
   return [
     stepCountIs(budget),
-    hasToolCall("ask_user_choice"),
+    askedQuestionStopCondition("ask_user_choice"),
     hasToolCall("ask_user_multi"),
     askedQuestionStopCondition("ask_user_text"),
     askedQuestionStopCondition("ask_user_form"),
@@ -70,7 +72,7 @@ function turnStopConditions(budget: number): TurnStopConditions {
     abstainedStopCondition,
     pausedStopCondition,
     automationReviewStopCondition,
-    committedStopCondition,
+    ...(creationOpen ? [] : [committedStopCondition]),
     turnLoopBudgetStopCondition,
     noProgressRepairStopCondition,
   ];
@@ -157,17 +159,30 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
       prompt,
       contextCap: preflight.contextCap,
       estimatedPromptTokens: preflight.estimatedPromptTokens,
-      stopWhen: turnStopConditions(base.budget),
+      stopWhen: turnStopConditions(base.budget, base.creationRequest !== null),
     };
     return { env, messages: preflight.messages };
   };
   const first = await runTurnAttempts(base, state, prepare, { require_tools: requiresTools });
-  const env = await continueCreationRequest(base, state, first, prepare);
+  const continued = await continueCreationRequest(base, state, first, prepare);
+  const env = await retryDeniedAvailableTool(base, state, continued, prepare);
   await closeTurnReply(env, state);
   await settleHostedTrialMessageSlot(env);
   await reviewTurnReply(env, state);
   const outcome = await resolveTurnOutcome(env, state);
-  return finalizeTurn(env, state, outcome);
+  return openFinalRunCardAfterTurn(
+    {
+      db: p.db,
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      principal: p.principal ?? null,
+      ...(p.locale ? { locale: p.locale } : {}),
+      ...(p.surface ? { surface: p.surface } : {}),
+      ...(p.onEvent ? { onEvent: p.onEvent } : {}),
+      user_message: p.user_message ?? null,
+    },
+    await finalizeTurn(env, state, outcome),
+  );
 }
 
 async function continueCreationRequest(
@@ -182,7 +197,11 @@ async function continueCreationRequest(
     !creationUnfinished({
       kind: base.creationRequest,
       events: env.events,
-      paletteTools: Object.keys(env.tools),
+      canAuthor:
+        !env.textOnly &&
+        base.p.surface !== "chat" &&
+        base.p.principal?.provider !== "chat" &&
+        env.executionGate.reason !== "explicit_no_run",
       pendingElicitation: Boolean(env.signals.pendingElicitation),
       committed: Boolean(env.signals.committed),
       stopped: state.cancelled || env.abort.signal.aborted,
@@ -201,5 +220,39 @@ async function continueCreationRequest(
     kind: base.creationRequest,
   });
   base.stepRouterSignals.continueCreationRequest = base.creationRequest;
+  return runTurnAttempts(base, state, prepare, { require_tools: true });
+}
+
+async function retryDeniedAvailableTool(
+  base: TurnBase,
+  state: TurnState,
+  env: TurnEnv,
+  prepare: Parameters<typeof runTurnAttempts>[2],
+): Promise<TurnEnv> {
+  if (
+    base.route.funded_trial ||
+    base.stepRouterSignals.deniedAvailableTool !== undefined ||
+    env.signals.pendingElicitation ||
+    env.signals.committed ||
+    env.signals.outputCut ||
+    state.cancelled ||
+    env.abort.signal.aborted
+  )
+    return env;
+  const verdict = detectToolHallucinatedAbsence({
+    assistantText: env.signals.lastAssistantText ?? "",
+    palette: new Set(Object.keys(env.tools)),
+  });
+  if (!verdict.hallucinated || !verdict.toolName) return env;
+  logger.info({
+    module: "conversation",
+    action: "loop.denied_available_tool_retried",
+    msg: "reply called an available capability unavailable — retrying once with that tool",
+    conversation_id: base.p.conversation_id,
+    tenant_id: base.p.tenant_id,
+    tool: verdict.toolName,
+    capability: verdict.capability,
+  });
+  base.stepRouterSignals.deniedAvailableTool = verdict.toolName;
   return runTurnAttempts(base, state, prepare, { require_tools: true });
 }

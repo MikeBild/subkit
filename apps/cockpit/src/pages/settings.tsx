@@ -123,6 +123,7 @@ import { SpendSettings } from "@/features/usage";
 import { PreparedChanges } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
+import { browserTimeZone } from "@/lib/timezones";
 import { useDirtyGuard } from "@/lib/use-dirty-guard";
 
 const SYSTEM_TENANT_ID = "00000000-0000-0000-0000-000000000000";
@@ -561,24 +562,10 @@ export function SettingsPage() {
         ) : personalArea === "help" ? (
           frame("help", <HelpArea />)
         ) : personalArea === "rules" ? (
-          frame("rules", <RulesArea />)
-        ) : personalArea === "usage" ? (
-          frame("usage", <SpendSettings />)
-        ) : personalArea === "workspace" ? (
           frame(
-            "workspace",
+            "rules",
             <>
-              <WorkspaceArea
-                name={personal.workspaceName ?? session.tenant.display_name}
-                nameInvalid={personalChange.invalid.includes("workspaceName")}
-                onName={(workspaceName) => editPersonal({ workspaceName })}
-                timezone={personal.timezone ?? session.tenant.timezone}
-                onTimezone={(timezone) => editPersonal({ timezone })}
-                language={personal.language ?? session.tenant.language}
-                onLanguage={(language) => editPersonal({ language })}
-                disabled={save.isPending}
-                onBrandingDraft={setBranding}
-              />
+              <RulesArea />
               {session.principal.role_name === "admin" && permissions.includes("rbac:write") && (
                 <>
                   <ExternalApprovals key={tenantId} tenant={tenantId} />
@@ -586,6 +573,23 @@ export function SettingsPage() {
                 </>
               )}
             </>,
+          )
+        ) : personalArea === "usage" ? (
+          frame("usage", <SpendSettings />)
+        ) : personalArea === "workspace" ? (
+          frame(
+            "workspace",
+            <WorkspaceArea
+              name={personal.workspaceName ?? session.tenant.display_name}
+              nameInvalid={personalChange.invalid.includes("workspaceName")}
+              onName={(workspaceName) => editPersonal({ workspaceName })}
+              timezone={personal.timezone ?? session.tenant.timezone ?? browserTimeZone()}
+              onTimezone={(timezone) => editPersonal({ timezone })}
+              language={personal.language ?? session.tenant.language}
+              onLanguage={(language) => editPersonal({ language })}
+              disabled={save.isPending}
+              onBrandingDraft={setBranding}
+            />,
           )
         ) : workspaceAi &&
           level.kind === "area" &&

@@ -73,13 +73,13 @@ import {
   entryKind,
 } from "../model/audit-kinds";
 import { accessLabel, sourceLabel } from "../model/audit-labels";
+import { auditActorLine, auditRunFacts } from "../model/audit-run-actor";
 import { auditTaskFacts } from "../model/audit-task";
 import {
   AUDIT_GROUPS,
   type AuditGroup,
   type AuditNameBook,
   auditAccessSubject,
-  auditActorDisplay,
   auditExecutionSubject,
   auditIdentityOptions,
   auditInitiatingSource,
@@ -171,16 +171,11 @@ export function unverifiedApiKeyClient(entry: TimelineEntry): boolean {
   );
 }
 function actorName(
-  entry: Pick<TimelineEntry, "actor_type" | "actor_id">,
+  entry: Pick<TimelineEntry, "actor_type" | "actor_id" | "run">,
   identities: readonly IdentityOption[],
   t: ReturnType<typeof useI18n>["t"],
 ): string {
-  return auditActorDisplay(
-    entry,
-    identities,
-    (kind) => actorTypeLabel(kind, t).text,
-    t("audit.timeline.notRecorded"),
-  );
+  return auditActorLine(entry, identities, t);
 }
 function objectName(
   entry: Pick<TimelineEntry, "resource_type" | "resource_name">,
@@ -354,6 +349,7 @@ function AuditDetail({
     );
   const missing = t("audit.timeline.notRecorded");
   const actor = actorName(current, identities, t);
+  const runFacts = auditRunFacts(current, identities, t);
   const reason = auditReasonLabel(current.reason, t);
   const recordedAccess = auditRecordedAccess(current);
   const facts: { label: string; value: string; tech?: boolean }[] = [
@@ -361,13 +357,17 @@ function AuditDetail({
     { label: t("audit.timeline.local"), value: `${dateTime(current.ts)} · ${zone}` },
     { tech: true, label: t("audit.timeline.utc"), value: new Date(current.ts).toISOString() },
     { tech: true, label: t("audit.timeline.eventId"), value: current.id },
-    { label: t("audit.column.actor"), value: actor },
-    {
-      label: t("audit.timeline.actorType"),
-      value: current.actor_type ? actorTypeLabel(current.actor_type, t).text : missing,
-    },
+    ...(runFacts ?? [
+      { label: t("audit.column.actor"), value: actor },
+      {
+        label: t("audit.timeline.actorType"),
+        value: current.actor_type ? actorTypeLabel(current.actor_type, t).text : missing,
+      },
+    ]),
     { tech: true, label: t("audit.timeline.actorId"), value: current.actor_id || missing },
-    { label: t("audit.timeline.accessType"), value: accessLabel(current.access_type, t) },
+    ...(runFacts && !current.access_type
+      ? []
+      : [{ label: t("audit.timeline.accessType"), value: accessLabel(current.access_type, t) }]),
     { tech: true, label: t("audit.timeline.apiKey"), value: current.api_key_id || missing },
     ...(recordedAccess.apiKeyId
       ? [{ tech: true, label: t("audit.timeline.recordedApiKey"), value: recordedAccess.apiKeyId }]
@@ -387,13 +387,17 @@ function AuditDetail({
       label: t("audit.timeline.oauthClient"),
       value: current.oauth_client_id || missing,
     },
-    {
-      label: t("audit.timeline.credentialOrigin"),
-      value:
-        current.credential_origin === "cli_oauth_session"
-          ? t("audit.timeline.credentialOrigin.cliOAuthSession")
-          : missing,
-    },
+    ...(runFacts && !current.credential_origin
+      ? []
+      : [
+          {
+            label: t("audit.timeline.credentialOrigin"),
+            value:
+              current.credential_origin === "cli_oauth_session"
+                ? t("audit.timeline.credentialOrigin.cliOAuthSession")
+                : missing,
+          },
+        ]),
     ...(unverifiedApiKeyClient(current)
       ? [
           {

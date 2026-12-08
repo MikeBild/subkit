@@ -383,7 +383,8 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
         UUID_RE.test(raw.session.live_test.workflow_id) &&
         typeof raw.session.live_test.workflow_version_id === "string" &&
         UUID_RE.test(raw.session.live_test.workflow_version_id) &&
-        raw.session.live_test.environment === "dev" &&
+        (raw.session.live_test.environment === "dev" ||
+          raw.session.live_test.environment === "prod") &&
         typeof raw.session.live_test.input_digest === "string" &&
         /^[a-f0-9]{64}$/.test(raw.session.live_test.input_digest) &&
         typeof raw.session.live_test.idempotency_key === "string" &&
@@ -398,7 +399,7 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
         session.live_test = {
           workflow_id: raw.session.live_test.workflow_id,
           workflow_version_id: raw.session.live_test.workflow_version_id,
-          environment: "dev",
+          environment: raw.session.live_test.environment,
           input: raw.session.live_test.input,
           input_digest: raw.session.live_test.input_digest,
           idempotency_key: raw.session.live_test.idempotency_key,
@@ -884,7 +885,9 @@ export function bindPersistedWorkflow(
 ): RefreshedDraft {
   const normalized = normalizeDraftDocument(now, draft);
   let state = cloneState(normalized.state);
-  state.judge_breaker = null;
+  state.judge_breaker = state.judge_breaker
+    ? { ...state.judge_breaker, blocks_since_commit: 0 }
+    : null;
   state.latest_workflow_save_error = null;
   state = addPersistedResource(state, resource);
   state = recordCheckpoint(

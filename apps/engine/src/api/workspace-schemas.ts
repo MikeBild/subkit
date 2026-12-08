@@ -3,7 +3,7 @@ import { DEFAULT_WORKSPACE_LANGUAGE, WORKSPACE_LANGUAGES } from "@shared/workspa
 
 export const WORKSPACE_SETTING_DEFAULTS = {
   display_name: null,
-  timezone: "UTC",
+  timezone: null,
   language: DEFAULT_WORKSPACE_LANGUAGE,
 } as const;
 
@@ -18,7 +18,9 @@ const WorkspaceTimezoneSchema = z
   .string()
   .min(1)
   .max(64)
-  .describe("IANA time zone, e.g. Europe/Berlin");
+  .describe(
+    "IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone",
+  );
 
 export const WorkspaceLanguageSchema = z
   .enum(WORKSPACE_LANGUAGES)
@@ -39,7 +41,10 @@ export const WorkspaceSchema = z
   .object({
     id: z.string().uuid(),
     display_name: z.string(),
-    timezone: z.string(),
+    timezone: z
+      .string()
+      .nullable()
+      .describe("IANA time zone of the workspace; null until someone chooses one"),
     language: WorkspaceLanguageSchema,
     origin: z.enum(["self_hosted", "self_service"]),
   })

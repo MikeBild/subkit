@@ -16,10 +16,6 @@ import {
 } from "./output-format.ts";
 import { canonicalJson } from "./text-line-diff.ts";
 
-export const JUDGE_BREAKER_MAX_BLOCKS = 2;
-
-export const JUDGE_BREAKER_ESCALATE_AFTER = 2;
-
 const ARTIFACTS_TOTAL_BUDGET_CHARS = 6_000;
 const FINAL_OUTPUT_BUDGET_CHARS = 3_000;
 

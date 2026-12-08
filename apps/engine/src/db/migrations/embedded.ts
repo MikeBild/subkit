@@ -71,6 +71,8 @@ import sql0050LlmConnectionPreset from "./0050_llm_connection_preset.sql" with {
 import sql0051ChatCards from "./0051_chat_cards.sql" with { type: "text" };
 import sql0052ChatSdkState from "./0052_chat_sdk_state.sql" with { type: "text" };
 import sql0053ChatCardResults from "./0053_chat_card_results.sql" with { type: "text" };
+import sql0054TenantTimezoneUnset from "./0054_tenant_timezone_unset.sql" with { type: "text" };
+import sql0055ConfirmationAutoDeclined from "./0055_confirmation_auto_declined.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -149,6 +151,8 @@ const SQL_BY_TAG: Record<string, string> = {
   "0051_chat_cards": sql0051ChatCards,
   "0052_chat_sdk_state": sql0052ChatSdkState,
   "0053_chat_card_results": sql0053ChatCardResults,
+  "0054_tenant_timezone_unset": sql0054TenantTimezoneUnset,
+  "0055_confirmation_auto_declined": sql0055ConfirmationAutoDeclined,
 };
 
 const journal = journalMeta as unknown as Journal;

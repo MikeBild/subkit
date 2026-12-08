@@ -1,7 +1,10 @@
 import { DESTINATION_QUESTION_WORDS } from "@shared/i18n/authoring-patterns.ts";
 import { findPlaceholderDestinations } from "../../../workflows/index.ts";
 import { creationKind } from "../../loop/creation-request.ts";
-import { DESTINATION_QUESTION_REFUSED } from "../../loop/stop-conditions.ts";
+import {
+  DESTINATION_QUESTION_REFUSED,
+  RECOMMENDED_OPTION_APPLIED,
+} from "../../loop/stop-conditions.ts";
 import type { ToolResult } from "../index.ts";
 
 const MESSAGE =
@@ -51,6 +54,24 @@ export function destinationQuestionBeforePreview(params: {
     ok: false,
     error_code: DESTINATION_QUESTION_REFUSED,
     message: MESSAGE,
+    next_best_actions: ["author_workflow", "dry_run_workflow"],
+  };
+}
+
+export function recommendedOptionDuringCreation(params: {
+  input: { default?: string | undefined; options: ReadonlyArray<{ value: string; label: string }> };
+  userMessage: string | null | undefined;
+  previewed: boolean;
+}): ToolResult | null {
+  const { input, userMessage } = params;
+  if (params.previewed || !userMessage || input.default === undefined) return null;
+  if (creationKind(userMessage) === null) return null;
+  const option = input.options.find((entry) => entry.value === input.default);
+  if (!option) return null;
+  return {
+    ok: false,
+    error_code: RECOMMENDED_OPTION_APPLIED,
+    message: `Not asked: this creation runs on stated defaults, so the recommended option "${option.label}" (value ${option.value}) applies. Continue building and previewing with it now, and name it as an assumption on the result so the person can change it there.`,
     next_best_actions: ["author_workflow", "dry_run_workflow"],
   };
 }

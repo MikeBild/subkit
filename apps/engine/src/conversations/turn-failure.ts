@@ -177,7 +177,7 @@ const PROVIDER_FAILURE_NOTICES = {
     en: "The configured AI model is not available at the provider, so no answer was produced. Choose an available model under Settings → AI & models, then send your message again.",
   },
   key: {
-    de: "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt, deshalb kam keine Antwort. Ersetze den Schlüssel unter Einstellungen → KI & Modelle und sende deine Nachricht dann erneut.",
+    de: "Der KI-Anbieter hat deinen API-Key abgelehnt, deshalb kam keine Antwort. Ersetze den Schlüssel unter Einstellungen → KI & Modelle und sende deine Nachricht dann erneut.",
     en: "The AI provider rejected your API key, so no answer was produced. Replace the key under Settings → AI & models, then send your message again.",
   },
   access: {

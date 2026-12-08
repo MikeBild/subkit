@@ -186,9 +186,7 @@ describe("the settings view a link opens", () => {
       text: "Externes MCP · Seiten der Werkzeugliste",
       machine: false,
     });
-    expect(settingLabel("llm.providers.anthropic.api_key", de).text).toBe(
-      "Anthropic · API-Schlüssel",
-    );
+    expect(settingLabel("llm.providers.anthropic.api_key", de).text).toBe("Anthropic · API-Key");
   });
 });
 
@@ -585,6 +583,6 @@ describe("a secret another secret stands in for", () => {
       de("settings.secret.covered", {
         setting: settingLabel("llm.providers.anthropic.api_key", de).text,
       }),
-    ).toBe("Nicht nötig · Anthropic · API-Schlüssel ist hinterlegt");
+    ).toBe("Nicht nötig · Anthropic · API-Key ist hinterlegt");
   });
 });

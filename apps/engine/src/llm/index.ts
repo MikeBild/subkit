@@ -18,6 +18,7 @@ export {
   reservationEstimateSeconds,
   settledAudioSeconds,
 } from "./core/transcription-reservation.ts";
+export { detectFalseToolAbsence, type FalseToolAbsence } from "./critic/tool-absence.ts";
 export * from "./errors.ts";
 export { LlmAccessMissing, WORKSPACE_AI_ACCESS_MISSING } from "./errors.ts";
 export { runExtractFlow } from "./flows/extract.ts";
@@ -25,7 +26,14 @@ export { runGenerateFlow } from "./flows/generate.ts";
 export type { PatchProposal } from "./flows/repair.ts";
 export { PatchProposalSchema, runRepairFlow } from "./flows/repair.ts";
 export { runSummarizeFlow } from "./flows/summarize.ts";
-export { getMockProvider, resetMockProvider } from "./mock-provider.ts";
+export {
+  cannedConnectorWorkflowPlan,
+  cannedListPrivateGithubReposPlan,
+  cannedListUsersPlan,
+  cannedOpenMeteoBerlinPlan,
+  getMockProvider,
+  resetMockProvider,
+} from "./mock-provider.ts";
 export {
   CATALOG_MODEL_PROVIDERS,
   type CatalogModelEntry,
@@ -106,7 +114,6 @@ export { isLocalModelServer } from "./runtime/connection-transport.ts";
 export * from "./runtime/context-assembler.ts";
 export {
   CREATION_DONE_TOOLS,
-  CREATION_REQUIRED_TOOL,
   type CreationKind,
   creationDelivered,
 } from "./runtime/creation-deliverable.ts";
@@ -125,6 +132,7 @@ export {
 export { namedModelRoute } from "./runtime/role-route.ts";
 export { isNoSuchTool } from "./runtime/sdk-errors.ts";
 export { prepareStep, type StepRouterSignals, withStepNudge } from "./runtime/step-router.ts";
+export { loadVisibleCatalog } from "./runtime/tenant-summary.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
 export { createToolSelection } from "./runtime/tool-selection.ts";
 export * from "./runtime/transcription.ts";

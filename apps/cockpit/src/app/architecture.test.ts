@@ -181,7 +181,6 @@ const INTERNAL_DEBT = new Set<string>([
   "features/overview/model/overview-model.ts -> @/features/workflows/model",
   "features/pwa/ui/installation-import-dialog.tsx -> @/features/workflows/model",
   "features/runs/ui/runs-detail.tsx -> @/features/connectors/model",
-  "features/runs/ui/runs-detail.tsx -> @/features/workflows/model",
   "features/settings/ui/package-dialogs.tsx -> @/features/workflows/model",
   "features/setup/invitation.tsx -> @/features/admin/model",
   "features/tasks/model/tasks-history.ts -> @/features/audit/model",
@@ -202,7 +201,7 @@ const INTERNAL_DEBT = new Set<string>([
 ]);
 
 const DEBT_CEILING = 7;
-const INTERNAL_DEBT_CEILING = 55;
+const INTERNAL_DEBT_CEILING = 54;
 
 const INLINE_QUERY = /\buse(?:Query|Mutation)\s*\(/g;
 const INLINE_QUERY_CEILING = 291;

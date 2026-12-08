@@ -86,6 +86,61 @@ function buttons(card: CardElement) {
   );
 }
 
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+function graphemes(value: string): string[] {
+  return Array.from(segmenter.segment(value), (part) => part.segment);
+}
+
+function collect(node: unknown, key: string, out: string[] = []): string[] {
+  if (Array.isArray(node)) for (const item of node) collect(item, key, out);
+  else if (node && typeof node === "object")
+    for (const [name, value] of Object.entries(node)) {
+      if (name === key && typeof value === "string") out.push(value);
+      collect(value, key, out);
+    }
+  return out;
+}
+
+async function platformButtons(card: CardView, channel: MessagingChannel): Promise<string[]> {
+  const { element } = render(card, channel);
+  if (channel === "telegram")
+    return ((await telegram(element)).reply_markup?.inline_keyboard ?? [])
+      .flat()
+      .map((key) => (key as { text?: string }).text ?? "");
+  if (channel === "slack") {
+    const blocks = cardToBlockKit(JSON.parse(JSON.stringify(element)) as SlackCardElement);
+    return collect(
+      blocks.filter((block) => block.type === "actions"),
+      "text",
+    );
+  }
+  const google = cardToGoogleCard(element) as unknown;
+  return collect(googleButtons(google), "text");
+}
+
+function googleButtons(node: unknown, out: unknown[] = []): unknown[] {
+  if (Array.isArray(node)) for (const item of node) googleButtons(item, out);
+  else if (node && typeof node === "object")
+    for (const [name, value] of Object.entries(node)) {
+      if (name === "buttons" && Array.isArray(value)) out.push(...value);
+      else googleButtons(value, out);
+    }
+  return out;
+}
+
+async function platformText(card: CardView, channel: MessagingChannel): Promise<string> {
+  const { element } = render(card, channel);
+  if (channel === "telegram") return (await telegram(element)).text;
+  if (channel === "slack")
+    return JSON.stringify(
+      cardToBlockKit(JSON.parse(JSON.stringify(element)) as SlackCardElement).filter(
+        (block) => block.type !== "actions",
+      ),
+    );
+  return JSON.stringify(collect(cardToGoogleCard(element), "text"));
+}
+
 describe("every engine card kind renders on every channel", () => {
   for (const kind of CHAT_CARD_KINDS) {
     test(`${kind} renders on Slack, Google Chat and Telegram with its question`, async () => {
@@ -177,6 +232,81 @@ describe("choices, forms and fallbacks", () => {
     expect(modal.privateMetadata).toBe(REF);
     expect(JSON.stringify(modal)).toContain("City");
   });
+
+  test("choice buttons are numbered in the order the card shows on every channel", async () => {
+    const options = Array.from({ length: 7 }, (_, index) => ({
+      value: `slot-${index}`,
+      label: `Slot ${String.fromCharCode(65 + index)}`,
+    }));
+    const card = sample("choice", { input: { options } });
+    const expected = options.map((option, index) => `${index + 1}. ${option.label}`);
+    for (const channel of ["slack", "gchat", "telegram"] as const)
+      expect((await platformButtons(card, channel)).slice(0, 7)).toEqual(expected);
+  });
+
+  test("each option's description shows under the question on every channel", async () => {
+    const card = sample("choice", {
+      input: {
+        options: [
+          { value: "mon", label: "Team sync", description: "Mon 10:00" },
+          { value: "tue", label: "Team sync", description: "Tue 14:00" },
+        ],
+      },
+    });
+    for (const channel of ["slack", "gchat", "telegram"] as const) {
+      const shown = await platformText(card, channel);
+      expect(shown).toContain("Mon 10:00");
+      expect(shown).toContain("Tue 14:00");
+      expect(shown.indexOf("Mon 10:00")).toBeLessThan(shown.indexOf("Tue 14:00"));
+    }
+  });
+
+  const CLUSTERS = {
+    "family emoji": "👨‍👩‍👧‍👦",
+    flag: "🇩🇪",
+    "skin tone emoji": "👍🏽",
+    "combining mark": "e\u0301",
+  } as const;
+
+  for (const [name, cluster] of Object.entries(CLUSTERS)) {
+    for (const position of [59, 60]) {
+      test(`a ${name} at grapheme ${position} of a long button is kept whole or dropped whole`, async () => {
+        const filler = "a".repeat(position - 4);
+        const label = `${filler}${cluster}bb`;
+        const card = sample("choice", {
+          input: {
+            options: [
+              { value: "long", label },
+              { value: "short", label: "Short" },
+            ],
+          },
+        });
+        const full = `1. ${label}`;
+        const expected = position === 59 ? `1. ${filler}${cluster}…` : `1. ${filler}…`;
+        for (const channel of ["slack", "gchat", "telegram"] as const) {
+          const [first] = await platformButtons(card, channel);
+          expect(first).toBe(expected);
+          expect(graphemes(first ?? "").length).toBeLessThanOrEqual(60);
+          expect(graphemes(full).slice(0, 59).join("")).toStartWith(
+            (first ?? "").replace(/…$/u, ""),
+          );
+        }
+      });
+    }
+    test(`a button of exactly 60 graphemes ending in a ${name} stays whole`, async () => {
+      const label = `${"a".repeat(56)}${cluster}`;
+      const card = sample("choice", {
+        input: {
+          options: [
+            { value: "long", label },
+            { value: "short", label: "Short" },
+          ],
+        },
+      });
+      for (const channel of ["slack", "gchat", "telegram"] as const)
+        expect((await platformButtons(card, channel))[0]).toBe(`1. ${label}`);
+    });
+  }
 
   test("a secret answer never reaches a channel", () => {
     const secret = "sk-live-never-in-chat";

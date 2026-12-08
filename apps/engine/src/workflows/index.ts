@@ -8,6 +8,7 @@ export {
 export {
   assessAuthorityEnvironments,
   describeAuthorityEnvironments,
+  draftConnectorPromotions,
   recommendAuthorityEnvironment,
   reviewAuthorityEnvironments,
 } from "./authority-environments.ts";
@@ -84,8 +85,13 @@ export {
   findCurrentVersionScopeIndex,
   findLiveWorkflowByRef,
   findWorkflowLabel,
+  resolveWorkflowByIdOrSlug,
 } from "./lookup.ts";
 export * from "./owned-resources.ts";
+export {
+  loadWorkflowAuthorityEnvironments,
+  type WorkflowAuthorityEnvironments,
+} from "./persistence/authority-environment-summary.ts";
 export {
   loadWorkflowCollection,
   type WorkflowCollection,

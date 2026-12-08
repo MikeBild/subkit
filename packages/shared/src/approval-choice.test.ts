@@ -31,6 +31,7 @@ test("approval uses the complete public environment and explanation vocabularies
     "schedule",
     "inbound_hook",
     "existing_approval",
+    "previous_approval",
     "started_manually",
     "none_possible",
   ]);

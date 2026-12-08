@@ -11,6 +11,7 @@ import { logger } from "../logging/index.ts";
 import { setMcpTaskFailureIfNotTerminal } from "../mcp/tasks/store.ts";
 import { registerConversationAbort, unregisterConversationAbort } from "./abort.ts";
 import { ConversationTurnInProgressError } from "./errors.ts";
+import { closeStoppedToolCalls } from "./persistence/stopped-tool-calls.ts";
 import { runInTurnFence, type TurnFence } from "./persistence/turn-fence.ts";
 import { ConversationNotFoundError } from "./service/shared.ts";
 import { notifyConversationTurnReleased } from "./turn-listeners.ts";
@@ -586,6 +587,8 @@ export async function releaseConversationTurn(
         finished,
         owner.attempt,
       );
+    if (owner && finished === "cancelled")
+      await closeStoppedToolCalls(owner.db, tenantId, conversationId, owner.id);
   } catch (error) {
     logger.error({
       module: "conversation",

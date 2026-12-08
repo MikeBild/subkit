@@ -2,6 +2,7 @@ import { questionClass } from "@shared/typed-reply.ts";
 import type { Executor } from "../db/index.ts";
 import { draftGoal } from "./authoring-spec.ts";
 import { answersSinceLastAuthoring } from "./persistence/resolved-answers.ts";
+import { pickedOptionsText, pickedOptionText } from "./picked-option.ts";
 import type { WorkflowDraftDocument } from "./types.ts";
 
 const AUTHORING_TOOLS = ["author_workflow"];
@@ -28,12 +29,7 @@ function clip(text: string): string {
 
 function optionLabel(input: Record<string, unknown>, value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const options = Array.isArray(input.options) ? input.options : [];
-  for (const option of options) {
-    const entry = record(option);
-    if (entry?.value === value) return typeof entry.label === "string" ? entry.label : value;
-  }
-  return value;
+  return pickedOptionText(input.options, value) ?? value;
 }
 
 function answerText(toolName: string, input: unknown, output: unknown): string | null {
@@ -45,8 +41,10 @@ function answerText(toolName: string, input: unknown, output: unknown): string |
       return optionLabel(question, answer.value);
     case "ask_user_multi": {
       const values = Array.isArray(answer.values) ? answer.values : [];
-      const labels = values.flatMap((value) => optionLabel(question, value) ?? []);
-      return labels.length > 0 ? labels.join(", ") : null;
+      return pickedOptionsText(
+        question.options,
+        values.filter((value): value is string => typeof value === "string"),
+      );
     }
     case "ask_user_text":
       return typeof answer.text === "string" && answer.text.trim() ? answer.text : null;

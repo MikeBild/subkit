@@ -4,6 +4,7 @@ import {
   ProtocolErrorCode,
   SdkError,
   SdkErrorCode,
+  SdkHttpError,
 } from "@modelcontextprotocol/client";
 import { and, eq } from "drizzle-orm";
 import { upsertCredential } from "../../credentials/service.ts";
@@ -94,6 +95,34 @@ describe("an McpError is the remote answering, not the socket dying", () => {
   });
 });
 
+describe("an MCP call answered with HTTP 429 carries the status", () => {
+  test("an SDK HTTP error keeps its status and stays a remote error", async () => {
+    state.callTool = async () => {
+      throw new SdkHttpError(
+        SdkErrorCode.ClientHttpNotImplemented,
+        "Error POSTing to endpoint: Too Many Requests",
+        { status: 429, statusText: "Too Many Requests" },
+      );
+    };
+    await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    const res = await invoke();
+    expect(res.failure).toBe("remote_error");
+    expect(res.http_status).toBe(429);
+  });
+
+  test("a plain transport error naming HTTP 429 does not evict the client", async () => {
+    state.callTool = async () => {
+      throw new Error("Error POSTing to endpoint (HTTP 429): slow down");
+    };
+    await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    const closesBefore = state.closes;
+    const res = await invoke();
+    expect(res.failure).toBe("remote_error");
+    expect(res.http_status).toBe(429);
+    expect(state.closes).toBe(closesBefore);
+  });
+});
+
 describe("capabilities", () => {
   test("what the server declared is carried out of the pool", async () => {
     state.capabilities = { tools: {}, resources: {}, prompts: {} };
@@ -138,13 +167,19 @@ describe("capabilities", () => {
       },
       async close() {},
     };
-    __setMcpPoolFactoriesForTests({ makeClient: () => silent });
+    __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+      makeClient: () => silent,
+    });
     __resetMcpClientPoolForTests();
     const sets = await getTenantMcpTools(ctx.db, tenantId, {
       environment: "prod",
     });
     expect(sets[0]?.capabilities).toBeNull();
-    __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+    __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+      makeClient: () => fakeClient,
+    });
   });
 });
 
@@ -333,6 +368,7 @@ describe("enterprise managed actor isolation", () => {
     }
     let nextClient = 0;
     __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
       makeClient: () => {
         const label = ++nextClient;
         return {

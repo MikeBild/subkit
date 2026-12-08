@@ -158,7 +158,7 @@ export const vaultDe: Record<keyof typeof vaultEn, string> = {
   "vault.neverUsed": "Noch nie genutzt",
   "vault.empty.title": "Der Tresor ist leer",
   "vault.empty.body":
-    "Füge einen API-Schlüssel oder Login hinzu. Workflows nutzen ihn über seinen Handle, etwa {handle}, und sehen den Wert nie.",
+    "Füge einen API-Key oder Login hinzu. Workflows nutzen ihn über seinen Handle, etwa {handle}, und sehen den Wert nie.",
   "vault.empty.person":
     "Du hast noch keine eigenen Einträge. Füge einen hinzu und wähle „Nur ich“.",
   "vault.empty.workspace":

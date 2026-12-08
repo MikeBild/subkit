@@ -64,12 +64,12 @@ Du kannst diesen Workflow auch im Cockpit-Chat beschreiben. Der Chat kennt diese
 2. Speichere in der Quelle die UUID der Anfrage und die ursprünglichen Daten vor dem Senden.
 3. Sende die UUID im signierten Body und in `webhook-id`.
 4. Lass Version, Absender, Verbindung, signierte Quelle, Feldpfade, Byte-Grenze und Run-Grenzen vom Betreiber prüfen.
-5. Aktiviere den Workflow und gib ihn frei.
+5. Bestätige den Workflow einmal: im Chat mit **Speichern und jetzt ausführen** oder auf der Workflow-Seite mit **Echtbetrieb bestätigen**. **Speichern und jetzt ausführen** wiederholt den Probe-Run mit seinen Schreibzugriffen und sendet eine echte Antwort. Gib dem Probe-Run deshalb einen kontrollierten Empfänger.
 
 ### Die Antwort testen
 
 1. Sende eine Testanfrage an einen kontrollierten Empfänger.
-2. Prüfe, dass die signierte Quelle nach der Aktivierung noch existiert.
+2. Prüfe, dass die signierte Quelle nach der Bestätigung noch existiert.
 3. Verbinde das öffentliche Formular.
 4. Sende dieselbe Anfrage zweimal und prüfe, dass genau eine Nachricht ankommt.
 

@@ -61,7 +61,7 @@ export const en: UiDict = {
   },
   err: {
     overview: "Go to overview",
-    tech: "Technical details",
+    tech: "Details",
     cause: "Cause",
     code: "Code",
     http: "HTTP status",
@@ -134,8 +134,9 @@ export const en: UiDict = {
       not_now: "Not now",
       rephrase: "Describe differently",
       submit: "Apply",
+      run: "Save and run now",
+      turn_on: "Turn on",
       save: "Save only",
-      save_enable: "Save and turn on",
       looks_good: "Looks good",
       report: "Report a problem",
       stop: "Stop",
@@ -155,6 +156,24 @@ export const en: UiDict = {
     openInCockpit: "Open in Cockpit",
     outcome: { success: "Succeeded", partial: "Partly done", failure: "Failed" },
     phase: { running: "Running", done: "Done", failed: "Failed" },
+    finalRun: {
+      phase: {
+        preparing: "Checking what the first run does.",
+        ready: "Ready for the first run.",
+        acting: "Saving and turning on.",
+        done: "Done.",
+        changed: "Something changed since you opened this. Check it and click again.",
+        error: "That didn’t work. Open the card in Cockpit and try again.",
+      },
+      outcome: {
+        saved: "Saved as a draft. Nothing runs yet.",
+        pair: "Saved. A second person still has to approve before it runs.",
+        on: "Saved and turned on.",
+        running: "Saved and turned on. The first run has started.",
+        run_blocked: "Saved and turned on. The first run could not start.",
+      },
+      typed: "Reply “yes” or open the card in Cockpit.",
+    },
     delivery: {
       draft: "Draft",
       queued: "Saved offline",
@@ -353,7 +372,8 @@ export const en: UiDict = {
     uses: "Uses",
   },
   runs: {
-    summary: (days, success, fail) => `Last ${days} days: ${success} succeeded, ${fail} failed`,
+    summary: (days, success, fail, held = 0) =>
+      `Last ${days} days: ${success} succeeded, ${fail} failed${held > 0 ? `, ${held} held` : ""}`,
     none: (days) => `Last ${days} days: no runs`,
     title: "History",
     count: "Runs",
@@ -362,7 +382,7 @@ export const en: UiDict = {
     recent: "Recent runs",
     showAll: "Show all",
     empty: "No runs yet.",
-    outcome: { success: "Succeeded", fail: "Failed", none: "No run" },
+    outcome: { success: "Succeeded", fail: "Failed", held: "Held", none: "No run" },
   },
   collection: {
     search: "Search",

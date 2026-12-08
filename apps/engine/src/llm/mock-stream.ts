@@ -56,6 +56,10 @@ function findSystemLength(prompt: LanguageModelV4CallOptions["prompt"]): number 
   return 0;
 }
 
+function findSystemText(prompt: LanguageModelV4CallOptions["prompt"]): string {
+  return prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n");
+}
+
 function wirePromptCachePrefix(options: LanguageModelV4CallOptions): string {
   const head = options.prompt.find((message) => message.role === "system");
   return JSON.stringify({
@@ -227,6 +231,7 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         model: modelId,
         flow: "converse",
         system_length: findSystemLength(options.prompt),
+        system: findSystemText(options.prompt),
         last_user: lastUser,
         prompt_tokens_estimate: countPromptTextTokens(options.prompt),
         included_skill_ids: [],
@@ -242,7 +247,11 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
 
       if (step && typeof step === "object" && "tool" in step && typeof step.tool === "string") {
         chunks.push(
-          mockToolCallPart(step.tool, (step.args ?? {}) as Record<string, unknown>, nextId("tc")),
+          mockToolCallPart(
+            step.tool,
+            withSavedIds((step.args ?? {}) as Record<string, unknown>, options.prompt),
+            nextId("tc"),
+          ),
         );
         chunks.push(finishPart("tool-calls", promptTokens, 8));
       } else if (step && typeof step === "object" && "text" in step) {
@@ -275,4 +284,21 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
       };
     },
   });
+}
+
+export function withSavedIds(
+  args: Record<string, unknown>,
+  prompt: unknown,
+): Record<string, unknown> {
+  let serialized = JSON.stringify(args);
+  if (!serialized.includes("$saved_")) return args;
+  const seen = JSON.stringify(prompt);
+  for (const key of ["connector_id", "workflow_id"]) {
+    const token = `$saved_${key}`;
+    if (!serialized.includes(token)) continue;
+    const pattern = new RegExp(`${key}\\\\?":\\\\?"([0-9a-f]{8}-[0-9a-f-]{27})`, "g");
+    const id = [...seen.matchAll(pattern)].at(-1)?.[1];
+    if (id) serialized = serialized.replaceAll(token, id);
+  }
+  return JSON.parse(serialized) as Record<string, unknown>;
 }

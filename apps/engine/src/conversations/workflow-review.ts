@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { AuditAction, auditAwait } from "../audit/index.ts";
 import { browserSessionForPrincipal, verifyBrowserCsrf } from "../auth/browser-session.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import type { Db, Executor } from "../db/client.ts";
@@ -11,7 +12,8 @@ import {
   workflowReviewReceipts,
   workflows,
 } from "../db/schema/index.ts";
-import { pairApprovalRequired } from "../identity/approval-policy.ts";
+import { draftApprovalDecision, workflowApprovalDecision } from "../execution/index.ts";
+import { boundaryEffectsOf, pairApprovalRequired } from "../identity/index.ts";
 import { personalDefaultEnvironment } from "../identity/setup-preferences.ts";
 import { invalidateTenantState } from "../operator/index.ts";
 import { can } from "../rbac/evaluator.ts";
@@ -24,7 +26,7 @@ import { readDatabaseNow } from "../workflows/database-clock.ts";
 import {
   activateWorkflowDraftLocked,
   GrantWorkflowAuthoritySchema,
-  grantWorkflowAuthority,
+  grantWorkflowAuthorityLocked,
   lockLiveSession,
   previewWorkflowAuthority,
 } from "../workflows/execution-authorities.ts";
@@ -37,13 +39,31 @@ import {
   FinalizeWorkflowReviewSchema,
   PrepareWorkflowReviewSchema,
   type WorkflowReviewReceipt,
-  WorkflowReviewReceiptSchema,
 } from "../workflows/review-receipt.ts";
-import { readReviewTriggerState } from "../workflows/review-triggers.ts";
+
+import { heldScheduleOf, readReviewTriggerState } from "../workflows/review-triggers.ts";
+import { recordWorkspaceRuleApproval } from "./confirmation.ts";
 import { appendSnapshot, loadDraft } from "./draft.ts";
 import { resolveElicitation } from "./elicitations.ts";
 import { commitWorkflowAtomic, workflowDefFromDraft } from "./persistence/commit-workflow.ts";
+import { confirmedBoundaries } from "./persistence/confirmed-boundaries.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
+import {
+  completedRun,
+  connectorsToPromote,
+  environmentBlocks,
+  type FinalizedReview,
+  type FinalizeFollowUp,
+  followUpReview,
+  isRecord,
+  reviewedRunInput,
+} from "./persistence/workflow-review-run.ts";
+import {
+  type ConfirmedReviewInput,
+  type ReviewSession,
+  receiptView,
+  sameRuleCover,
+} from "./persistence/workflow-review-view.ts";
 import {
   assertConversationWriter,
   readTaskRunScope,
@@ -84,6 +104,7 @@ const REVIEW_ERROR_STATUS: Record<string, number> = {
   no_meaningful_change: 422,
   playground_no_persist: 422,
   sensitive_save_override_forbidden: 403,
+  run_input_unavailable: 422,
 };
 
 export class WorkflowReviewError extends Error {
@@ -147,38 +168,6 @@ function isPendingWorkflowSave(input: unknown): boolean {
     !Array.isArray(intent) &&
     (intent as { kind?: unknown }).kind === "save_workflow_draft"
   );
-}
-
-function receiptView(row: typeof workflowReviewReceipts.$inferSelect): WorkflowReviewReceipt {
-  const s = row.snapshot as Record<string, unknown>;
-  return WorkflowReviewReceiptSchema.parse({
-    receipt_id: row.id,
-    status: row.status,
-    snapshot_digest: row.snapshot_digest,
-    expires_at: row.expires_at.toISOString(),
-    workflow_name: s.workflow_name,
-    workflow_slug: s.workflow_slug,
-    reviewed_version_number: s.reviewed_version_number,
-    environment: s.environment,
-    description: s.description,
-    checks: s.checks,
-    effects: s.effects,
-    affected_triggers: s.affected_triggers,
-    actions: s.actions,
-    suggested_actions: s.suggested_actions,
-    result:
-      row.status === "completed" && row.workflow_id
-        ? {
-            workflow_id: row.workflow_id,
-            authority_id: row.authority_id,
-            schedule_id: row.schedule_id,
-            saved: true,
-            activated: row.authority_id !== null,
-            granted: row.authority_id !== null,
-            pair_request_id: typeof s.pair_request_id === "string" ? s.pair_request_id : null,
-          }
-        : null,
-  });
 }
 
 async function refuseInTaskRun(
@@ -334,7 +323,7 @@ export async function prepareWorkflowReview(
     const preferred =
       input.grant?.environment ?? (await personalDefaultEnvironment(tx, p.tenant_id, p.principal));
     const devEligible =
-      preferred === "dev" &&
+      (preferred === "dev" || (!input.grant && !manifest.eligible_for_repeated_runs)) &&
       (
         await resolveWorkflowReviewManifest(
           {
@@ -346,6 +335,21 @@ export async function prepareWorkflowReview(
           tx,
         )
       ).eligible_for_repeated_runs;
+    const approvalEnvironment = input.grant?.environment ?? "prod";
+    const approval = await draftApprovalDecision(tx, {
+      tenant_id: p.tenant_id,
+      workflow_id: saved?.id ?? null,
+      definition: saved_definition,
+      execution_environment: approvalEnvironment,
+      boundary: {
+        effects: boundaryEffectsOf(manifest.manifest) ?? [],
+        confirmed: await confirmedBoundaries(tx, {
+          tenant_id: p.tenant_id,
+          workflow_id: saved?.id ?? null,
+          environment: approvalEnvironment,
+        }),
+      },
+    });
     const snapshot = {
       elicitation_id: elicitation.id,
       conversation_draft_id: draft?.id ?? null,
@@ -387,11 +391,20 @@ export async function prepareWorkflowReview(
                 cron: trigger.cron,
                 timezone: typeof trigger.timezone === "string" ? trigger.timezone : "UTC",
               }
-            : null,
+            : heldScheduleOf(Boolean(saved?.current_version_id), trigger_state),
       },
       saved_definition,
       expected_current_version_id: saved?.current_version_id ?? null,
       expected_draft_version_id: saved?.draft_version_id ?? null,
+      run_input: reviewedRunInput(source as DraftDocument),
+      environment_blocks: await environmentBlocks(tx, p.tenant_id, saved_definition),
+      public_connectors_to_promote: await connectorsToPromote(tx, p.tenant_id, saved_definition),
+      approval: {
+        required: approval.reason !== "rule" && approval.reason !== "confirmed",
+        reason: approval.reason,
+        ...(approval.rule_ids ? { rule_ids: [...approval.rule_ids] } : {}),
+        ...(approval.revision !== undefined ? { revision: approval.revision } : {}),
+      },
     };
     const snapshot_digest = workflowJsonDigest(snapshot);
     await purgeSpentReviewReceipts(tx, p.tenant_id, await readDatabaseNow(tx));
@@ -502,6 +515,7 @@ export async function finalizeWorkflowReview(
     raw: unknown;
   },
   db: Db,
+  after?: FinalizeFollowUp,
 ): Promise<WorkflowReviewReceipt> {
   await refuseInTaskRun(db, p);
   const input = FinalizeWorkflowReviewSchema.parse(p.raw);
@@ -512,6 +526,43 @@ export async function finalizeWorkflowReview(
     !(await verifyBrowserCsrf(p.request.headers.get("x-subkit-csrf") ?? "", session))
   )
     fail("csrf_rejected", "a valid browser CSRF proof is required");
+  return finalizeConfirmedReview(
+    {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      receipt_id: p.receipt_id,
+      principal: p.principal,
+      session,
+      input: {
+        expected_snapshot_digest: input.expected_snapshot_digest,
+        save_only: input.save_only,
+        start_run: input.start_run,
+        approval_source: input.approval_source ?? "click",
+      },
+    },
+    db,
+    after,
+  );
+}
+
+export async function finalizeConfirmedReview(
+  p: {
+    tenant_id: string;
+    conversation_id: string;
+    receipt_id: string;
+    principal: ResolvedPrincipal;
+    session: ReviewSession;
+    input: ConfirmedReviewInput;
+  },
+  db: Db,
+  after?: FinalizeFollowUp,
+): Promise<WorkflowReviewReceipt> {
+  await refuseInTaskRun(db, p);
+  const { input, session } = p;
+  const approval_source = input.approval_source;
+  const approval_rule = approval_source === "rule" ? (input.approval_rule ?? null) : null;
+  if (approval_source === "rule" && !approval_rule)
+    fail("workflow_review_forbidden", "a rule confirmation names its rule");
   if (!input.save_only)
     await assertReviewedToolPinsCurrent(db, {
       tenant_id: p.tenant_id,
@@ -522,7 +573,7 @@ export async function finalizeWorkflowReview(
     }).catch(toolPinRefusal);
   return db
     .transaction(async (tx) => {
-      await lockLiveSession(tx, session);
+      const proof = await lockLiveSession(tx, session);
       const [conversation] = await tx
         .select({ id: conversations.id })
         .from(conversations)
@@ -557,7 +608,15 @@ export async function finalizeWorkflowReview(
         fail("authority_permission_denied", "workflow:write permission is required");
       if (receipt.snapshot_digest !== input.expected_snapshot_digest)
         fail("workflow_review_stale", "the review changed; prepare it again");
-      if (receipt.status === "completed") return { view: receiptView(receipt), pair: false };
+      if (receipt.status === "completed")
+        return {
+          view: receiptView(receipt),
+          pair: false,
+          first: false,
+          elicitation_id: null,
+          tool_call_id: null,
+          run: completedRun(receipt.snapshot as Record<string, unknown>, receipt.workflow_id),
+        } satisfies FinalizedReview;
       const clock = await tx.execute<{ now: Date }>(sql`SELECT clock_timestamp() AS now`);
       const clockValue = clock.rows[0]?.now;
       const now = clockValue ? new Date(clockValue) : null;
@@ -650,6 +709,11 @@ export async function finalizeWorkflowReview(
           "workflow_review_actions_invalid",
           "a schedule requires activation and a bounded execution authority",
         );
+      const runInput = isRecord(snapshot.run_input) ? snapshot.run_input : null;
+      if (input.start_run && (input.save_only || !actions.grant))
+        fail("workflow_review_actions_invalid", "a run needs the workflow turned on");
+      if (input.start_run && (!runInput || typeof runInput.digest !== "string"))
+        fail("run_input_unavailable", "the dry run left no input to start the first run with");
       const reviewedManifest = await resolveWorkflowReviewManifest(
         {
           tenant_id: p.tenant_id,
@@ -673,6 +737,23 @@ export async function finalizeWorkflowReview(
       );
       if (workflowReviewBoundaryDigest(manifest.manifest) !== snapshot.manifest_digest)
         fail("workflow_review_stale", "the saved effects differ from the reviewed effects");
+      if (approval_rule) {
+        const decision = await workflowApprovalDecision(tx, {
+          tenant_id: p.tenant_id,
+          workflow_id,
+          workflow_version_id,
+          execution_environment: actions.grant?.environment ?? "prod",
+        });
+        if (decision.reason !== "rule" || !sameRuleCover(decision, approval_rule))
+          fail("workflow_review_forbidden", "the workspace rule no longer covers this run");
+        await recordWorkspaceRuleApproval(tx as unknown as Db, {
+          tenant_id: p.tenant_id,
+          principal: p.principal,
+          tool: "save_workflow_draft",
+          conversation_id: p.conversation_id,
+          cover: { rule_ids: approval_rule.ids, revision: approval_rule.revision, workflow_id },
+        });
+      }
       let pair_request_id: string | null = null;
       const pair =
         !input.save_only && actions.grant ? await pairApprovalRequired(tx, p.tenant_id) : false;
@@ -707,9 +788,11 @@ export async function finalizeWorkflowReview(
         ).catch(asReviewError);
         pair_request_id = requested.id;
       } else if (!input.save_only && actions.grant) {
-        const granted = await grantWorkflowAuthority(
+        const granted = await grantWorkflowAuthorityLocked(
+          tx,
+          proof,
           workflow_id,
-          {
+          GrantWorkflowAuthoritySchema.parse({
             workflow_version_id,
             expected_manifest_digest: manifest.digest,
             execution_environment: actions.grant.environment,
@@ -726,9 +809,13 @@ export async function finalizeWorkflowReview(
                 }
               : {}),
             conversation_id: p.conversation_id,
+          }),
+          p.principal,
+          {
+            tool_pins: "compared",
+            approval_source,
+            approval_rule_ids: approval_rule?.ids ?? null,
           },
-          { db: tx as unknown as Db, principal: p.principal, request: p.request },
-          { tool_pins: "compared" },
         );
         authority_id = granted.id;
       } else if (!input.save_only && actions.activate) {
@@ -746,6 +833,33 @@ export async function finalizeWorkflowReview(
             conversation_id: p.conversation_id,
           },
           p.principal,
+        );
+      }
+      const run_requested = Boolean(
+        input.start_run && authority_id && actions.grant && runInput && !pair_request_id,
+      );
+      if (run_requested && actions.grant && runInput) {
+        const current = await loadDraft(p.tenant_id, p.conversation_id, tx, p.principal);
+        const digest = String(runInput.digest);
+        await appendSnapshot(
+          p.tenant_id,
+          p.conversation_id,
+          {
+            ...current,
+            session: {
+              ...(current.session ?? {}),
+              live_test: {
+                workflow_id,
+                workflow_version_id,
+                environment: actions.grant.environment,
+                input: runInput.value,
+                input_digest: digest,
+                idempotency_key: `conversation-live-test:${p.conversation_id}:${workflow_version_id}:${digest}`,
+                state: "pending",
+              },
+            },
+          },
+          tx,
         );
       }
       let schedule_id: string | null = null;
@@ -768,7 +882,15 @@ export async function finalizeWorkflowReview(
           workflow_id,
           authority_id,
           schedule_id,
-          ...(pair_request_id ? { snapshot: { ...snapshot, pair_request_id } } : {}),
+          snapshot: {
+            ...snapshot,
+            ...(pair_request_id ? { pair_request_id } : {}),
+            approval_source,
+            ...(approval_rule ? { approval_rule } : {}),
+            run_requested,
+            saved_version_id: workflow_version_id,
+            tool_call_id: elicitation.tool_call_id,
+          },
           status: "completed",
           completed_at: now,
           updated_at: now,
@@ -777,11 +899,49 @@ export async function finalizeWorkflowReview(
         .returning();
       if (!completed) throw new Error("review receipt completion failed");
       await purgeSpentReviewReceipts(tx, p.tenant_id, now, completed.id);
+      await auditAwait(
+        {
+          tenant_id: p.tenant_id,
+          actor_type: "user",
+          actor_id: p.principal.id,
+          action: AuditAction.WORKFLOW_REVIEW_COMPLETED,
+          resource_type: "workflow",
+          resource_id: workflow_id,
+          result: "success",
+          metadata: {
+            conversation_id: p.conversation_id,
+            receipt_id: receipt.id,
+            workflow_version_id,
+            environment: authority_id ? (actions.grant?.environment ?? null) : null,
+            authority_id,
+            schedule_id,
+            pair_request_id,
+            saved_only: input.save_only === true,
+            approval_source,
+            ...(approval_rule
+              ? {
+                  approval_rule_ids: approval_rule.ids,
+                  approval_rule_revision: approval_rule.revision,
+                }
+              : {}),
+            approval_reason: isRecord(snapshot.approval) ? snapshot.approval.reason : "none",
+            run_requested,
+          },
+        },
+        tx,
+      );
       const resolved = await resolveElicitation(
         {
           tenant_id: p.tenant_id,
           id: elicitation.id,
-          output: { confirmed: true, receipt_id: receipt.id, workflow_id },
+          output: {
+            confirmed: true,
+            receipt_id: receipt.id,
+            workflow_id,
+            saved_only: input.save_only === true,
+            approval_source,
+            ...(approval_rule ? { approval_rule: { name: approval_rule.name } } : {}),
+          },
           decided_by: { kind: "user", id: p.principal.id },
         },
         tx,
@@ -798,6 +958,11 @@ export async function finalizeWorkflowReview(
                 workflow_id,
                 workflow_version_id,
                 review_receipt_id: receipt.id,
+                activated: authority_id !== null,
+                environment: authority_id ? (actions.grant?.environment ?? null) : null,
+                approval_source,
+                ...(approval_rule ? { approval_rule } : {}),
+                run_requested,
                 ...(pair_request_id ? { pair_request_id } : {}),
               },
             },
@@ -816,11 +981,18 @@ export async function finalizeWorkflowReview(
         to: "active",
         set: { updated_at: now },
       });
-      return { view: receiptView(completed), pair: pair_request_id !== null };
+      return {
+        view: receiptView(completed),
+        pair: pair_request_id !== null,
+        first: true,
+        elicitation_id: elicitation.id,
+        tool_call_id: elicitation.tool_call_id,
+        run: run_requested ? { workflow_id, workflow_version_id } : null,
+      } satisfies FinalizedReview;
     })
-    .then(({ view, pair }) => {
-      if (pair) invalidateTenantState(p.tenant_id);
-      return view;
+    .then((finalized) => {
+      if (finalized.pair || finalized.first) invalidateTenantState(p.tenant_id);
+      return followUpReview(p, db, finalized, after, receiptView);
     })
     .catch(toolPinRefusal);
 }

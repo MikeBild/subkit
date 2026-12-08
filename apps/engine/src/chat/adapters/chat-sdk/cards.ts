@@ -7,6 +7,7 @@ import {
   toChatSdkCard,
   toLinkCard,
 } from "@catalog/channels/to-chat-sdk-card.ts";
+import { clipGraphemes } from "@shared/clip-graphemes.ts";
 import {
   Actions,
   Button,
@@ -30,6 +31,8 @@ import {
 export const FORM_ACTION_ID = "sk.form";
 export const FORM_MODAL_ID = "sk.form";
 const MAX_OPTIONS = 8;
+const BUTTON_MAX = 60;
+const DESCRIPTION_MAX = 120;
 
 export interface CardRenderContext {
   readonly channel: MessagingChannel;
@@ -48,6 +51,7 @@ export interface RenderedCard {
 interface Option {
   readonly value: string;
   readonly label: string;
+  readonly description?: string | undefined;
 }
 
 interface Field {
@@ -58,9 +62,6 @@ interface Field {
   readonly placeholder?: string | undefined;
   readonly options: readonly Option[];
 }
-
-const clip = (text: string, max: number) =>
-  text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -79,7 +80,8 @@ export function cardOptions(card: CardView): Option[] {
     const option = record(entry);
     const value = typeof option.value === "string" ? option.value : null;
     if (!value) return [];
-    return [{ value, label: text(option.label) ?? value }];
+    const description = text(option.description);
+    return [{ value, label: text(option.label) ?? value, ...(description ? { description } : {}) }];
   });
 }
 
@@ -115,12 +117,12 @@ function cardFields(card: CardView): Field[] {
 }
 
 function title(card: CardView): string {
-  return clip(card.question ?? card.summary ?? card.kind, 80);
+  return clipGraphemes(card.question ?? card.summary ?? card.kind, 80);
 }
 
 function body(card: CardView): string | undefined {
   const raw = text(record(card.input).body);
-  return raw ? clip(raw, 600) : undefined;
+  return raw ? clipGraphemes(raw, 600) : undefined;
 }
 
 function approvalOptions(card: CardView, ctx: CardRenderContext): ApprovalCardOptions {
@@ -147,7 +149,10 @@ function choiceCard(card: CardView, ctx: CardRenderContext): CatalogCard | null 
     ...(ctx.link ? { link: ctx.link } : {}),
     options: options.map((option, index) => ({
       value: `o${index}`,
-      label: clip(option.label, 60),
+      label: clipGraphemes(`${index + 1}. ${option.label}`, BUTTON_MAX),
+      ...(option.description
+        ? { description: clipGraphemes(option.description, DESCRIPTION_MAX) }
+        : {}),
     })),
     escape: "not_now",
   };
@@ -213,22 +218,22 @@ function resolvedLine(card: CardView, ctx: CardRenderContext, labels: CardLabels
 export function formModal(card: CardView, ref: string, labels: CardLabels): ModalElement {
   return Modal({
     callbackId: FORM_MODAL_ID,
-    title: clip(title(card), 24),
+    title: clipGraphemes(title(card), 24),
     submitLabel: labels.actions.submit,
     privateMetadata: ref,
     children: cardFields(card).map((field) =>
       field.options.length > 0
         ? Select({
             id: field.name,
-            label: clip(field.label, 48),
+            label: clipGraphemes(field.label, 48),
             optional: !field.required,
             options: field.options.map((option) =>
-              SelectOption({ label: clip(option.label, 75), value: option.value }),
+              SelectOption({ label: clipGraphemes(option.label, 75), value: option.value }),
             ),
           })
         : TextInput({
             id: field.name,
-            label: clip(field.label, 48),
+            label: clipGraphemes(field.label, 48),
             optional: !field.required,
             multiline: field.type === "textarea",
             ...(field.placeholder ? { placeholder: field.placeholder } : {}),

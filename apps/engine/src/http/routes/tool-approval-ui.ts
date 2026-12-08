@@ -32,9 +32,9 @@ export function approvalDisplayTarget(value: string | null): string | null {
 
 type ApprovalCopy = ReturnType<typeof approvalCopy>;
 
-export const WORKSPACE_APPROVALS_HREF = "/cockpit/settings?area=workspace";
+export const WORKSPACE_APPROVALS_HREF = "/cockpit/settings?area=rules";
 export const ASK_FIRST_HREF = "/cockpit/settings?area=rules";
-export const MCP_CHANGES_HREF = "/cockpit/settings?area=workspace#mcp-change-approvals";
+export const MCP_CHANGES_HREF = "/cockpit/settings?area=rules#mcp-change-approvals";
 
 export function approvalReason(
   tool: string,
@@ -132,7 +132,6 @@ function portalPage(look: PageLook, body: string, opts: { wide?: boolean; footer
   return renderSinglePage({
     look,
     surface: "auth",
-    context: approvalCopy(look.locale).context,
     body,
     attributes: ' data-approval-product="subkit"',
     ...opts,

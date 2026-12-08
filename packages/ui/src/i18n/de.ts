@@ -71,7 +71,7 @@ export const de = {
   },
   err: {
     overview: "Zur Übersicht",
-    tech: "Technische Angaben",
+    tech: "Details",
     cause: "Ursache",
     code: "Code",
     http: "HTTP-Status",
@@ -145,8 +145,9 @@ export const de = {
       not_now: "Nicht jetzt",
       rephrase: "Anders beschreiben",
       submit: "Übernehmen",
+      run: "Speichern und jetzt ausführen",
+      turn_on: "Einschalten",
       save: "Nur speichern",
-      save_enable: "Speichern und einschalten",
       looks_good: "Passt so",
       report: "Problem melden",
       stop: "Stoppen",
@@ -166,6 +167,24 @@ export const de = {
     openInCockpit: "Im Cockpit öffnen",
     outcome: { success: "Erfolgreich", partial: "Teilweise", failure: "Fehlgeschlagen" },
     phase: { running: "Läuft", done: "Fertig", failed: "Fehlgeschlagen" },
+    finalRun: {
+      phase: {
+        preparing: "Prüfe, was der erste Run tut.",
+        ready: "Bereit für den ersten Run.",
+        acting: "Wird gespeichert und eingeschaltet.",
+        done: "Erledigt.",
+        changed: "Seit dem Öffnen hat sich etwas geändert. Prüfe es und klicke erneut.",
+        error: "Das hat nicht geklappt. Öffne die Karte im Cockpit und versuche es erneut.",
+      },
+      outcome: {
+        saved: "Als Entwurf gespeichert. Noch läuft nichts.",
+        pair: "Gespeichert. Eine zweite Person muss noch zustimmen, bevor er läuft.",
+        on: "Gespeichert und eingeschaltet.",
+        running: "Gespeichert und eingeschaltet. Der erste Run ist gestartet.",
+        run_blocked: "Gespeichert und eingeschaltet. Der erste Run konnte nicht starten.",
+      },
+      typed: "Antworte mit „ja“ oder öffne die Karte im Cockpit.",
+    },
     delivery: {
       draft: "Entwurf",
       queued: "Offline gespeichert",
@@ -372,8 +391,8 @@ export const de = {
     uses: "Nutzt",
   },
   runs: {
-    summary: (days: number, success: number, fail: number) =>
-      `Letzte ${days} Tage: ${success} erfolgreich, ${fail} fehlgeschlagen`,
+    summary: (days: number, success: number, fail: number, held = 0) =>
+      `Letzte ${days} Tage: ${success} erfolgreich, ${fail} fehlgeschlagen${held > 0 ? `, ${held} zurückgehalten` : ""}`,
     none: (days: number) => `Letzte ${days} Tage: keine Runs`,
     title: "Verlauf",
     count: "Runs",
@@ -382,10 +401,12 @@ export const de = {
     recent: "Letzte Runs",
     showAll: "Alle anzeigen",
     empty: "Noch keine Runs.",
-    outcome: { success: "Erfolgreich", fail: "Fehlgeschlagen", none: "Kein Run" } satisfies Record<
-      RunOutcome,
-      string
-    >,
+    outcome: {
+      success: "Erfolgreich",
+      fail: "Fehlgeschlagen",
+      held: "Zurückgehalten",
+      none: "Kein Run",
+    } satisfies Record<RunOutcome, string>,
   },
   collection: {
     search: "Suchen",

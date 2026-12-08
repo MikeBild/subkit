@@ -5,6 +5,8 @@ import { ErrorSchema, FacetsFlagSchema, IdParam } from "../../api/index.ts";
 import type { AuditActorType, AuditResult } from "../../audit/index.ts";
 import {
   AUDIT_CURSOR_PATTERN,
+  AUDIT_RUN_TRIGGERS,
+  type AuditEntry,
   type AuditQueryFilters,
   countAuditKinds,
   getAuditRowById,
@@ -13,18 +15,37 @@ import {
   serializeAuditEntry,
   streamAuditLog,
 } from "../../audit/index.ts";
+import { loadAuditRunContexts } from "../../execution/index.ts";
 import { RequestSourceSchema } from "../../observability/index.ts";
 import { NotFoundError } from "../errors.ts";
 import { requireAuth } from "../middleware/auth.ts";
 import { requirePermission } from "../middleware/require-permission.ts";
 import { type AppEnv, validationFailedResponse } from "../openapi.ts";
 
+const ActorTypeSchema = z.enum(["user", "system_account", "system", "unknown"]);
+
+const AuditRunSchema = z
+  .object({
+    execution_id: z.string().uuid(),
+    workflow_id: z.string().uuid().nullable(),
+    workflow_name: z.string().nullable(),
+    workflow_version_id: z.string().uuid().nullable(),
+    workflow_version: z.number().int().nullable(),
+    trigger: z.enum(AUDIT_RUN_TRIGGERS),
+    actor_type: ActorTypeSchema,
+    actor_id: z.string().uuid().nullable(),
+  })
+  .openapi("AuditRunContext", {
+    description:
+      "The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run.",
+  });
+
 const AuditEntrySchema = z
   .object({
     id: z.string(),
     ts: z.string(),
     tenant_id: z.string(),
-    actor_type: z.enum(["user", "system_account", "system", "unknown"]),
+    actor_type: ActorTypeSchema,
     actor_id: z.string().nullable(),
     api_key_id: z.string().uuid().nullable(),
     session_id: z.string().uuid().nullable(),
@@ -82,6 +103,7 @@ const AuditEntrySchema = z
         description:
           "Safe recorded facts of this action (versions, environment, validity, operation); never contents.",
       }),
+    run: AuditRunSchema.nullable(),
     metadata: z.record(z.string(), z.unknown()),
   })
   .openapi("AuditEntry");
@@ -343,9 +365,20 @@ export function registerAuditLogRoutes(app: OpenAPIHono<AppEnv>): void {
     c.header("Transfer-Encoding", "chunked");
     return honoStream(c, async (s) => {
       const encoder = new TextEncoder();
+      const flush = async (rows: AuditEntry[]) => {
+        const runs = await loadAuditRunContexts(db, principal.tenant_id, rows);
+        for (const row of rows)
+          await s.write(encoder.encode(`${JSON.stringify(serializeAuditEntry(row, runs))}\n`));
+      };
+      let batch: AuditEntry[] = [];
       for await (const row of streamAuditLog(db, filters)) {
-        await s.write(encoder.encode(`${JSON.stringify(serializeAuditEntry(row))}\n`));
+        batch.push(row);
+        if (batch.length === 500) {
+          await flush(batch);
+          batch = [];
+        }
       }
+      if (batch.length > 0) await flush(batch);
     });
   });
 
@@ -362,9 +395,12 @@ export function registerAuditLogRoutes(app: OpenAPIHono<AppEnv>): void {
       queryAuditLog(db, filters, opts),
       wantsFacets ? countAuditKinds(db, filters) : Promise.resolve(null),
     ]);
+    const runs = await loadAuditRunContexts(db, principal.tenant_id, items);
     return c.json(
       {
-        items: items.map(serializeAuditEntry) as z.infer<typeof AuditEntrySchema>[],
+        items: items.map((item) => serializeAuditEntry(item, runs)) as z.infer<
+          typeof AuditEntrySchema
+        >[],
         next_cursor,
         ...(kind ? { facets: { kind } } : {}),
       },
@@ -391,6 +427,7 @@ export function registerAuditLogRoutes(app: OpenAPIHono<AppEnv>): void {
     const { id } = c.req.valid("param");
     const row = await getAuditRowById(db, principal.tenant_id, id);
     if (!row) throw new NotFoundError("audit_entry");
-    return c.json(serializeAuditEntry(row) as z.infer<typeof AuditEntrySchema>, 200);
+    const runs = await loadAuditRunContexts(db, principal.tenant_id, [row]);
+    return c.json(serializeAuditEntry(row, runs) as z.infer<typeof AuditEntrySchema>, 200);
   });
 }

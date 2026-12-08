@@ -21,6 +21,7 @@ import {
   patchCandidates as patchCandidatesTable,
   workflows as workflowsTable,
 } from "../db/schema/index.ts";
+import { loadAuditRunContexts } from "../execution/index.ts";
 import { type ListExecutionsOptions, listExecutions } from "../execution/list.ts";
 import { loadExecutionOutcome } from "../execution/outcome.ts";
 import * as identitySvc from "../identity/service.ts";
@@ -398,6 +399,8 @@ export class EngineClient {
       opts?: Parameters<typeof queryAuditLog>[2],
     ) => queryAuditLog(this.db, { ...(filters ?? {}), tenant_id: this.tenant_id }, opts),
     get: (id: string) => getAuditRowById(this.db, this.tenant_id, id),
+    runs: (entries: Parameters<typeof loadAuditRunContexts>[2]) =>
+      loadAuditRunContexts(this.db, this.tenant_id, entries),
   };
 
   metrics = {

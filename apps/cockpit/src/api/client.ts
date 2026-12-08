@@ -1,6 +1,6 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { createSseParser } from "@shared/sse.ts";
-import { type OpenQuestion, typedReply } from "@shared/typed-reply.ts";
+import { finalRunCardReply, type OpenQuestion, typedReply } from "@shared/typed-reply.ts";
 import { cockpitApiHref } from "@/app/installation-context";
 import { apiCall } from "./call";
 import { tenantContextHeaders } from "./tenant-context";
@@ -256,9 +256,13 @@ export async function sendConversationTurn(
 ): Promise<ConversationRun> {
   if (input.conversationId) {
     const path = `/v1/conversations/${encodeURIComponent(input.conversationId)}`;
-    const reply = input.pendingElicitation
-      ? typedReply(input.pendingElicitation, input.message)
+    const finalRun = input.pendingElicitation
+      ? finalRunCardReply(input.pendingElicitation, input.message)
       : null;
+    const reply =
+      input.pendingElicitation && !finalRun
+        ? typedReply(input.pendingElicitation, input.message)
+        : null;
     if (input.pendingElicitation && reply?.kind === "refused") {
       throw new ApiError(
         409,
@@ -284,7 +288,9 @@ export async function sendConversationTurn(
         onEvent,
       );
     } catch (error) {
-      const typed = engineTypedAnswer(error, input.pendingElicitation?.id ?? null);
+      const typed = finalRun
+        ? null
+        : engineTypedAnswer(error, input.pendingElicitation?.id ?? null);
       if (!typed) throw error;
       return actOnCardStream(
         input.conversationId,
@@ -358,17 +364,37 @@ function respondToChatElicitation(
   return actOnCardStream(conversationId, elicitationId, { action: "answer", output }, onEvent);
 }
 
-export function respondToToolCallStream(
+type ToolCallCard = { id: string; tool_call_id: string | null; state: string };
+
+export function cardOfToolCall(cards: readonly ToolCallCard[], toolCallId: string): string | null {
+  const own = cards.filter((card) => card.tool_call_id === toolCallId);
+  return (own.find((card) => card.state === "open") ?? own.at(-1))?.id ?? null;
+}
+
+async function toolCallCardId(conversationId: string, toolCallId: string): Promise<string> {
+  const { cards } = await apiCall("get", "/v1/conversations/{id}/cards", {
+    path: { id: conversationId },
+  });
+  const cardId = cardOfToolCall(cards, toolCallId);
+  if (cardId) return cardId;
+  throw new ApiError(
+    404,
+    {
+      code: "card_not_found",
+      message: "This step has no question to answer any more.",
+    },
+    null,
+  );
+}
+
+export async function respondToToolCallStream(
   conversationId: string,
   toolCallId: string,
   output: Readonly<Record<string, unknown>>,
   onEvent?: (event: ConversationStreamEvent) => void,
 ): Promise<ConversationRun> {
-  return streamConversation(
-    `/v1/conversations/${encodeURIComponent(conversationId)}/tool-calls/${encodeURIComponent(toolCallId)}/respond`,
-    { output },
-    onEvent,
-  );
+  const cardId = await toolCallCardId(conversationId, toolCallId);
+  return actOnCardStream(conversationId, cardId, { action: "answer", output }, onEvent);
 }
 
 export function respondToChatApproval(
@@ -399,10 +425,7 @@ export function respondToToolCall(
   toolCallId: string,
   approved: boolean,
 ): Promise<ConversationRun> {
-  return apiCall("post", "/v1/conversations/{id}/tool-calls/{tool_call_id}/respond", {
-    path: { id: conversationId, tool_call_id: toolCallId },
-    body: { output: { approved } },
-  });
+  return respondToToolCallStream(conversationId, toolCallId, { approved });
 }
 
 export async function logout(): Promise<{ endSessionUrl: string | null }> {

@@ -2,10 +2,10 @@ import type { components } from "@cli-core/engine-api/openapi";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Skeleton } from "@ui/atoms/skeleton";
-import { fromExecution, STATUS_TONE } from "@ui/lib/status-vocabulary";
+import { STATUS_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ErrorNotice } from "@ui/molecules/error-notice";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
@@ -32,7 +32,6 @@ import {
 } from "@/components/cockpit/patterns";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { MISSING } from "@/components/cockpit/table-columns";
-import { connectorService, useConnectorRecords } from "@/features/connectors";
 import { connectorAuthState } from "@/features/connectors/model";
 import { refusedSignIn } from "@/features/grants";
 import {
@@ -43,32 +42,27 @@ import {
   runResultMarkdown,
   useDeviceSteps,
 } from "@/features/operations";
-import { stepRole, useCurrentVersionDag } from "@/features/workflows";
-import { definitionKind, stepDefinitionsOf, stepKindKey } from "@/features/workflows/model";
+import { useRunStepVocabulary } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { remedyFor } from "@/lib/remedy";
 import { statusLabel } from "@/lib/status-label";
+import { useHeldRunAction } from "../hooks/use-held-run";
 import { useOutputTitles } from "../hooks/use-output-titles";
 import {
   payloadEvidence,
   runDurationMs,
+  runHeaderBadge,
   runPermissionEvidence,
   runVerdict,
-  stepEffectKind,
   stepWasHeld,
   stoppingStep,
   truncatedSteps,
 } from "../model/run-outcome";
 import { runIsLive, runRail } from "../model/run-rail";
-import {
-  environmentLabelKey,
-  runStepRole,
-  stepsOpenByDefault,
-  stepsSummary,
-} from "../model/run-result-view";
+import { environmentLabelKey, stepsOpenByDefault, stepsSummary } from "../model/run-result-view";
 import {
   formatRunDuration,
   isExecutionRecord,
@@ -102,7 +96,6 @@ import {
   RunStepChain,
   RunStepsDisclosure,
   type StepKindOf,
-  type StepRoleOf,
 } from "./run-page-parts";
 import { RunRecordsCard } from "./run-result-card";
 import { RunMetaLine } from "./run-result-surface";
@@ -267,9 +260,10 @@ export function RunHeaderMeta({ run }: { run: Execution }) {
   const environment = environmentLabelKey(
     (run as Execution & { execution_environment?: string }).execution_environment,
   );
+  const badge = runHeaderBadge(run as Execution & { outcome?: { kind?: string } | null });
   return (
     <RunMetaLine
-      state={fromExecution(run.status) ?? "stopped"}
+      state={badge.state}
       startedAt={run.started_at}
       parts={[
         ms === null ? null : formatRunDuration(locale, ms),
@@ -301,7 +295,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     queryFn: () => apiCall("get", "/v1/executions/{id}/cost", { path: { id: run.id } }),
   });
   const current: Execution = isExecutionRecord(detail.data) ? detail.data : run;
-  const { kindOf, roleOf } = useRunStepKind(current);
+  const { kindOf, roleOf, nameOf: stepNameOf } = useRunStepVocabulary(current);
   const outcome =
     isExecutionRecord(detail.data) && (detail.data as ExecutionDetail).outcome
       ? (detail.data as ExecutionDetail).outcome
@@ -387,6 +381,15 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           prompt: t("remedy.chatPrompt"),
         })
       : null;
+  const heldAction = useHeldRunAction(
+    current,
+    {
+      held,
+      canRun: session.permissions.includes("workflow:run") && rerunnable,
+      canReadWorkflows,
+    },
+    (href) => router.history.push(absolute(href)),
+  );
   const succeeded = current.status === "succeeded" && !held && !failed;
   const payloadLabel = payload?.preview
     ? t("runs.detail.preview")
@@ -463,8 +466,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     nameOf: (index) => {
       const item = stepItems[index];
       if (!item) return t("workflowFlow.stepNumber", { number: index + 1 });
-      const connector = stepConnectorId(item);
-      return (connector ? stepNames.connector.get(connector) : null) ?? t(kindOf(item));
+      return stepNameOf(item);
     },
   });
   const stateWord = held ? verdict.label : statusStateWord(t, rail.state);
@@ -519,20 +521,32 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
               {stepGuidance(failing) ? (
                 <span className="text-xs">{stepGuidance(failing)}</span>
               ) : null}
+              {heldAction?.hintKey ? (
+                <span className="text-xs" data-testid="run-detail-held-hint">
+                  {t(heldAction.hintKey)}
+                </span>
+              ) : null}
             </span>
           }
           primary={
-            remedy
+            heldAction
               ? {
-                  label: t(remedy.labelKey),
-                  onClick: () =>
-                    remedy.kind === "retry"
-                      ? rerun.mutation.mutate()
-                      : router.history.push(absolute(remedy.href)),
-                  pending: remedy.kind === "retry" && rerun.pending,
-                  testId: "run-detail-cause-remedy",
+                  label: t(heldAction.labelKey),
+                  onClick: heldAction.run,
+                  pending: heldAction.pending,
+                  testId: "run-detail-held-action",
                 }
-              : undefined
+              : remedy
+                ? {
+                    label: t(remedy.labelKey),
+                    onClick: () =>
+                      remedy.kind === "retry"
+                        ? rerun.mutation.mutate()
+                        : router.history.push(absolute(remedy.href)),
+                    pending: remedy.kind === "retry" && rerun.pending,
+                    testId: "run-detail-cause-remedy",
+                  }
+                : undefined
           }
           rows={runFailureRows(
             {
@@ -760,39 +774,6 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
       )}
     </div>
   );
-}
-
-function useRunStepKind(run: Pick<Execution, "workflow_id" | "workflow_version_id">): {
-  kindOf: StepKindOf;
-  roleOf: StepRoleOf;
-} {
-  const session = useSession();
-  const records = useConnectorRecords();
-  const version = useCurrentVersionDag(
-    run.workflow_id ?? "",
-    run.workflow_version_id,
-    null,
-    session.permissions.includes("workflow:read"),
-  );
-  const definitions = useMemo(() => stepDefinitionsOf(version.data), [version.data]);
-  const kindOf: StepKindOf = (step) => {
-    const id = stepConnectorId(step);
-    const record = id ? records.find((item) => item.id === id) : undefined;
-    const service = record ? connectorService(record) : null;
-    const definition = definitions.get(step.step_key);
-    return stepKindKey(
-      definition ? definitionKind(definition, service) : { kind: step.kind, service },
-    );
-  };
-  const roleOf: StepRoleOf = (step) => {
-    const definition = definitions.get(step.step_key);
-    return runStepRole(
-      definition ? stepRole(definition) : null,
-      stepEffectKind(step),
-      kindOf(step) === "workflow.kind.askAi" || step.kind === "model",
-    );
-  };
-  return { kindOf, roleOf };
 }
 
 export function RunStepIdentityFacts({

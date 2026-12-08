@@ -27,7 +27,6 @@ import { UsageMeter } from "./usage-meter";
 
 export function ChatComposerArea({
   turn,
-  activeId,
   conversationFailed,
   busy,
   status,
@@ -48,7 +47,6 @@ export function ChatComposerArea({
   keepHistory = true,
 }: {
   turn: ChatTurn;
-  activeId: string | null;
   conversationFailed: boolean;
   busy: boolean;
   status: "streaming" | "ready";
@@ -69,7 +67,7 @@ export function ChatComposerArea({
   keepHistory?: boolean;
 }) {
   const { t } = useI18n();
-  const { sessionKey, cancel, submitTurn } = turn;
+  const { sessionKey, stop, submitTurn } = turn;
   const tray = useComposerTray(sessionKey);
   const [queued, dispatch] = useReducer(queueReducer, null);
   const sending = useRef<QueuedTurn | null>(null);
@@ -180,7 +178,7 @@ export function ChatComposerArea({
                   : { fileId: attachment.id, contentType: attachment.contentType }),
               })
             }
-            onStop={() => cancel.mutate(activeId ?? "")}
+            onStop={stop}
             tray={tray.chips}
             onOpenTray={(chip) =>
               setPreview({

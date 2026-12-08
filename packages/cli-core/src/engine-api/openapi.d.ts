@@ -860,6 +860,7 @@ export interface paths {
                     status?: string | string[];
                     request_source?: string | string[];
                     execution_mode?: "dev" | "prod";
+                    /** @description Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`. */
                     group_by?: string | string[];
                     /** @description zero (default): every bucket of the window is listed, empty ones with zeros. none: only buckets with data. */
                     fill?: "zero" | "none";
@@ -9130,7 +9131,7 @@ export interface paths {
         };
         /**
          * List the steps on one of the person's devices that wait for their confirmation
-         * @description Only the device's person sees them. Answer one through the tool-call respond route of its conversation.
+         * @description Only the device's person sees them. Answer one on its card: find the card whose tool_call_id is the confirmation_id in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed}.
          */
         get: {
             parameters: {
@@ -14073,7 +14074,7 @@ export interface paths {
         put?: never;
         /**
          * Rerun an execution with lineage to the original
-         * @description Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=.
+         * @description Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=. A rerun of a workflow that writes is held, except `hold_writes:false` on a succeeded run whose writes were all held: that sends them once under the version's approval (a repeat replays the same run) or is refused when no approval covers it.
          */
         post: {
             parameters: {
@@ -25669,6 +25670,13 @@ export interface paths {
                     "application/json": {
                         expected_snapshot_digest: string;
                         save_only?: boolean;
+                        /** @description Start one run with the dry-run input right after the approval. */
+                        start_run?: boolean;
+                        /**
+                         * @description How the person confirmed: a click on the card or a typed short reply.
+                         * @enum {string}
+                         */
+                        approval_source?: "click" | "typed";
                     };
                 };
             };
@@ -34234,7 +34242,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             display_name: string;
-            timezone: string;
+            /** @description IANA time zone of the workspace; null until someone chooses one */
+            timezone: string | null;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
              * @enum {string}
@@ -34246,7 +34255,7 @@ export interface components {
         UpdateWorkspaceBody: {
             /** @description Name of the workspace */
             display_name?: string;
-            /** @description IANA time zone, e.g. Europe/Berlin */
+            /** @description IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone */
             timezone?: string;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
@@ -34703,8 +34712,8 @@ export interface components {
                 id: string;
                 slug: string;
                 display_name: string;
-                /** @description IANA time zone of the workspace */
-                timezone: string;
+                /** @description IANA time zone of the workspace; null until someone chooses one */
+                timezone: string | null;
                 /**
                  * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
                  * @enum {string}
@@ -35499,7 +35508,7 @@ export interface components {
                 /** @enum {string|null} */
                 environment: "dev" | "prod" | null;
                 /** @enum {string} */
-                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "started_manually" | "none_possible";
+                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "previous_approval" | "started_manually" | "none_possible";
             };
             schedules: {
                 cron: string;
@@ -39091,6 +39100,37 @@ export interface components {
             } & {
                 [key: string]: unknown;
             };
+            /** @description The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more. */
+            authority_environments: {
+                dev: {
+                    /** @enum {string} */
+                    state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
+                    ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
+                } | null;
+                prod: {
+                    /** @enum {string} */
+                    state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
+                    ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
+                } | null;
+            };
         };
         /** @enum {string} */
         CatalogMetadataSource: "human" | "llm";
@@ -39200,16 +39240,35 @@ export interface components {
         };
         WorkflowListItem: components["schemas"]["Workflow"] & {
             connectors: string[];
+            /** @description The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more. */
             authority_environments: {
                 dev: {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
                 } | null;
                 prod: {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
                 } | null;
             };
         };
@@ -41612,7 +41671,7 @@ export interface components {
         };
         VaultPaymentDecision: {
             payment: components["schemas"]["VaultPayment"];
-            /** @description The paused chat step this payment belongs to. Answer it right away with POST /v1/conversations/{conversation_id}/tool-calls/{tool_call_id}/respond and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself. */
+            /** @description The paused chat step this payment belongs to. Answer it right away on its card: find the card whose tool_call_id matches in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself. */
             resume: {
                 conversation_id: string;
                 tool_call_id: string;
@@ -42642,6 +42701,18 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             pending_question: string | null;
+            steps: components["schemas"]["TaskRunStep"][];
+        };
+        TaskRunStep: {
+            tool: string;
+            workflow_slug: string | null;
+            input: {
+                [key: string]: unknown;
+            } | null;
+            input_truncated: boolean;
+            outcome: string | null;
+            /** Format: date-time */
+            at: string;
         };
         TaskAuthorityPreview: {
             /** Format: uuid */
@@ -43835,6 +43906,7 @@ export interface components {
                 live_test: {
                     execution_id: string;
                     status: string;
+                    held: boolean;
                 } | null;
                 last_successful_probe: string | null;
                 last_successful_preview: string | null;
@@ -43895,7 +43967,7 @@ export interface components {
                          * @description Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card.
                          * @enum {string}
                          */
-                        kind?: "save_workflow_draft" | "external_write" | "generic" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation";
+                        kind?: "save_workflow_draft" | "external_write" | "generic" | "authorization" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation";
                         /** @description Changes the person approves one by one (kind partial_diff_approval), as in the live prompt. */
                         diffs?: {
                             label: string;
@@ -44485,6 +44557,34 @@ export interface components {
                     paused?: boolean;
                 } | null;
             };
+            /** @description True when the dry run left an input the first real run can reuse. */
+            run_input_available: boolean;
+            /** @description Why an environment cannot run this workflow yet, per connector step. */
+            environment_blocks: {
+                /** @enum {string} */
+                environment: "dev" | "prod";
+                /** @enum {string} */
+                code: "connector_missing" | "connector_without_sign_in" | "connector_needs_sign_in_again" | "connector_switched_off";
+                step_id: string;
+                connector_name: string | null;
+            }[];
+            /**
+             * @description Public connectors that move from test to production when this run is confirmed.
+             * @default []
+             */
+            public_connectors_to_promote: {
+                /** Format: uuid */
+                connector_id: string;
+                slug: string;
+                display_name: string;
+            }[];
+            approval: {
+                required: boolean;
+                /** @enum {string} */
+                reason: "rule" | "confirmed" | "read_only" | "none";
+                rule_ids?: string[];
+                revision?: number;
+            };
             result: {
                 /** Format: uuid */
                 workflow_id: string;
@@ -44497,6 +44597,24 @@ export interface components {
                 granted: boolean;
                 /** Format: uuid */
                 pair_request_id: string | null;
+                /**
+                 * @description How the final run was confirmed: a click, a typed short reply or a rule.
+                 * @enum {string|null}
+                 */
+                approval_source: "click" | "typed" | "rule" | null;
+                /** @description The workspace rule that confirmed the final run instead of the person. */
+                approval_rule?: {
+                    ids: string[];
+                    revision: number;
+                    name: string;
+                } | null;
+                run: {
+                    /** @enum {string} */
+                    state: "not_requested" | "blocked" | "queued" | "running" | "succeeded" | "failed";
+                    /** Format: uuid */
+                    execution_id: string | null;
+                    reason: string | null;
+                } | null;
             } | null;
         };
         SuggestNextFeedbackResponse: {
@@ -45900,6 +46018,9 @@ export interface components {
                 name: string;
                 kind: string;
             }[];
+            uses: {
+                [key: string]: number;
+            };
         };
         WorkspaceMcpChangeApprovals: {
             /** @description True when reversible changes to SubKit that an AI client makes over MCP run without an approval link. */
@@ -46300,10 +46421,28 @@ export interface components {
             details: {
                 [key: string]: string | number | boolean | null;
             };
+            run: components["schemas"]["AuditRunContext"];
             metadata: {
                 [key: string]: unknown;
             };
         };
+        /** @description The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run. */
+        AuditRunContext: {
+            /** Format: uuid */
+            execution_id: string;
+            /** Format: uuid */
+            workflow_id: string | null;
+            workflow_name: string | null;
+            /** Format: uuid */
+            workflow_version_id: string | null;
+            workflow_version: number | null;
+            /** @enum {string} */
+            trigger: "person" | "system_account" | "schedule" | "webhook" | "approval" | "engine" | "unknown";
+            /** @enum {string} */
+            actor_type: "user" | "system_account" | "system" | "unknown";
+            /** Format: uuid */
+            actor_id: string | null;
+        } | null;
         AuditKindFacet: {
             all: number;
             approval: number;

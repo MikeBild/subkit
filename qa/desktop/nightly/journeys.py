@@ -69,6 +69,7 @@ class Journey:
     restore: list[dict] = field(default_factory=list)
     # Documented promise this journey covers: {"chapter", "section", "line"} of a reference chapter.
     doc: dict | None = None
+    blocked: str | None = None
 
 
 # ---------------------------------------------------------------- steps
@@ -1547,6 +1548,7 @@ journey(
 FOLDER_FILE = ("synthetic-report.txt", "Synthetic QA file.\n")
 DEVICE_WORKFLOW = "qa-device-read"
 REFUSAL = ("does not allow this folder", "Nothing was changed", "outside_allowance")
+GRANT_DIALOG_REWORK = "waiting for the grant dialog rework"
 
 
 def local_workspace_setup(name):
@@ -1568,20 +1570,18 @@ def device_step(position, name, connector, method, path, body):
 
 
 def device_workflow(name, purpose, steps):
-    """Create a manual workflow by hand with request steps on this Mac's device connectors and approve it.
+    """Create a manual workflow by hand with request steps on this Mac's device connectors and open its approval.
 
-    Labels: Cockpit create-choice.tsx, workflow-steps-list.tsx, workflow-step-editor.tsx and
-    workflow-review-dialog.tsx at the release commit; the step bodies follow "Reference: workflow
-    steps on your device". A workflow with a device is approved on that device, here the app itself.
+    Labels: Cockpit create-choice.tsx, workflow-steps-list.tsx, workflow-step-editor.tsx and the “Approve”
+    action of the pending version in workflow-grants.tsx; the step bodies follow "Reference: workflow steps
+    on your device". “Approve” opens the grant dialog (grant-workflow-authority.tsx), which is being
+    reworked, so the journeys that use this stay blocked (GRANT_DIALOG_REWORK) until its steps are added.
     """
     added = [item for index, step in enumerate(steps, 1) for item in device_step(index, *step)]
     return [press("Workflows"), press("Create workflow"), press("Set up by hand", contains=True),
             field_(["Name"], name), field_(["Purpose"], purpose), press("Next"), press("Next"), press("Create"),
             text("Add a step", timeout=15), *added, press("Save"), text("saved", timeout=15, assert_=True),
-            press("Approve"), text("Review workflow", timeout=15),
-            {"op": "toggle", "any": ["Activate this version and allow runs"], "state": True, "optional": True},
-            press("Save and allow runs"), {**press("Close", timeout=15), "optional": True},
-            shot("device-workflow-approved.png")]
+            press("Approve"), shot("device-workflow-approval-open.png")]
 
 
 def start_workflow(name):
@@ -1639,7 +1639,7 @@ journey(
            (LOCAL_STEPS, 36, "| `files.read_text` | `{folder_id, path}` | `text`, `size`, `sha256` (at most 256 KiB). |"),
            (LOCAL_STEPS, 96, "| `outside_allowance`, `origin_not_allowed`, `private_address` | The device does not allow this folder, website or app. |")],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 25},
-    folder=True, timeout=240,
+    folder=True, timeout=240, blocked=GRANT_DIALOG_REWORK,
     phases=[[attach(), *local_workspace_setup("Device Step QA"), *LOCAL, *ENABLE_LOCAL, tab("Folders"),
              press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8, assert_=True),
              shot("folder-allowed.png")],
@@ -1696,7 +1696,7 @@ journey(
            (LOCAL_STEPS, 52, "| `browser.wait` | `{for: \"load\", state?}`, `{for: \"text\", text}` or `{for: \"ms\", ms}` (at most 30 s) |"),
            (COPY, 1242, STOPPED_STATUS)],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 28},
-    receiver={"mode": "fixture", "fixture": {}}, timeout=240,
+    receiver={"mode": "fixture", "fixture": {}}, timeout=240, blocked=GRANT_DIALOG_REWORK,
     phases=[[attach(), *local_workspace_setup("Device Stop QA"), *LOCAL, *ENABLE_LOCAL, tab("Websites"),
              field_(["Website", "https://host:port"], "{origin}"), press("Add"), text("{host}", timeout=8, assert_=True),
              shot("website-allowed.png")],

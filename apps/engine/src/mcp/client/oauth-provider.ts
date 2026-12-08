@@ -86,7 +86,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       {
         tenant_id: this.tenant_id,
         exec: this.db,
-        ...(local_mcp ? { local_mcp } : {}),
+        ...(local_mcp ? { local_mcp } : { remote_origin: true }),
       },
       getDriverFetch(),
     )(target, init);
@@ -488,7 +488,11 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
 
   async discoveryState(): Promise<OAuthDiscoveryState | undefined> {
     if (!this.interactive) return undefined;
-    if (this.callbackDiscoveryState) return this.callbackDiscoveryState;
+    if (this.callbackDiscoveryState) {
+      this.tokenEvidence.saveDiscoveryState(this.callbackDiscoveryState);
+      this.localOAuthScope.restore(this.callbackDiscoveryState);
+      return this.callbackDiscoveryState;
+    }
     const rows = await this.db
       .select({ discovery_state: mcpOauthStates.discovery_state })
       .from(mcpOauthStates)
@@ -502,7 +506,12 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       )
       .orderBy(desc(mcpOauthStates.expires_at))
       .limit(1);
-    return rows[0]?.discovery_state ?? undefined;
+    const state = rows[0]?.discovery_state ?? undefined;
+    if (state) {
+      this.tokenEvidence.saveDiscoveryState(state);
+      this.localOAuthScope.restore(state);
+    }
+    return state;
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {

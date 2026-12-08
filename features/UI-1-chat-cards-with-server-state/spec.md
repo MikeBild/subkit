@@ -1,12 +1,12 @@
 # UI-1: Chat cards with server state and the act route
 
-Every write the agent proposes in a chat becomes one card whose state lives on the engine. A card is open, fulfilled, superseded, expired or cancelled, and one idempotent route decides it, so a reload, a double click or a second device always sees the same card.
+Every decision that waits for the person in a chat becomes one card whose state lives on the engine. Preparation before the final run (connector drafts, dry runs, draft saves) asks nothing, and a new creation asks exactly once, on its final-run card (UI-24). A card is open, fulfilled, superseded, expired or cancelled, and one idempotent route decides it, so a reload, a double click or a second device always sees the same card.
 
 Target: Principles; Chat
 
 ## User stories
 
-- As a workspace member I want each proposed write to appear as one card with a clear state, so that I always know what still waits for me.
+- As a workspace member I want each decision that waits for me to appear as one card with a clear state, so that I always know what still waits for me.
 - As a workspace member I want a reload or a second click to keep the decision I already made, so that nothing runs twice.
 
 ## Acceptance criteria

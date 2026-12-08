@@ -1,7 +1,15 @@
 import { Skeleton } from "@ui/atoms/skeleton";
 import { useState } from "react";
-import { Button, Loadable, SectionHeading } from "@/components/cockpit/patterns";
+import { ApiError } from "@/api/client";
+import { Button, Loadable, SectionHeading, SectionSubheading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
+import {
+  type ExistingResource,
+  type ExistingResources,
+  existingOutsideRules,
+  httpRuleTarget,
+  ruleCoverageLines,
+} from "./external-approvals-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
 
 type Target = Omit<Rule, "mode">;
@@ -33,6 +41,125 @@ export function ExternalApprovalsSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
+function AdoptAction({
+  items,
+  selected,
+  disabled,
+  onAdopt,
+  testId,
+}: {
+  items: readonly ExistingResource[];
+  selected: readonly string[];
+  disabled: boolean;
+  onAdopt: (ids: string[]) => void;
+  testId: string;
+}) {
+  const { t } = useI18n();
+  const chosen = items.every((item) => selected.includes(item.id));
+  return chosen ? (
+    <span className="text-xs text-muted-foreground" role="status" data-testid={`${testId}-chosen`}>
+      {t("workspace.approvals.covers.adoptSelected")}
+    </span>
+  ) : (
+    <Button
+      variant="outline"
+      size="sm"
+      type="button"
+      disabled={disabled}
+      onClick={() => onAdopt(items.map((item) => item.id))}
+      data-testid={testId}
+    >
+      {t("workspace.approvals.covers.adopt")}
+    </Button>
+  );
+}
+
+export function RuleCoverage({
+  rules,
+  connectorName,
+  uses,
+  existing,
+  selected = [],
+  disabled = false,
+  onAdopt,
+}: {
+  rules: readonly Rule[];
+  connectorName: (id: string) => string | undefined;
+  uses: Readonly<Record<string, number>>;
+  existing?: ExistingResources;
+  selected?: readonly string[];
+  disabled?: boolean;
+  onAdopt?: (ids: string[]) => void;
+}) {
+  const { t } = useI18n();
+  if (rules.length === 0) return null;
+  const others = existingOutsideRules(existing);
+  const names = (items: readonly ExistingResource[]) => items.map((item) => item.name).join(", ");
+  return (
+    <div className="flex flex-col gap-1" data-testid="external-approvals-coverage">
+      <SectionSubheading>{t("workspace.approvals.covers.title")}</SectionSubheading>
+      <p className={HELP}>{t("workspace.approvals.covers.help")}</p>
+      <ul className="flex flex-col divide-y">
+        {ruleCoverageLines(rules, connectorName, uses, t, existing).map((line) => (
+          <li
+            key={line.id}
+            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm"
+            data-testid="external-approvals-coverage-rule"
+            data-rule-mode={line.mode}
+          >
+            <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">{line.text}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {line.uses === 0
+                ? t("workspace.approvals.covers.unused")
+                : line.uses === 1
+                  ? t("workspace.approvals.covers.usedOnce")
+                  : t("workspace.approvals.covers.usedTimes", { count: line.uses })}
+            </span>
+            {line.notYet.length > 0 ? (
+              <div
+                className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1"
+                data-testid="external-approvals-coverage-not-yet"
+              >
+                <span className="text-muted-foreground [overflow-wrap:anywhere]">
+                  {t("workspace.approvals.covers.notYet", { names: names(line.notYet) })}
+                </span>
+                {onAdopt ? (
+                  <AdoptAction
+                    items={line.notYet}
+                    selected={selected}
+                    disabled={disabled}
+                    onAdopt={onAdopt}
+                    testId="external-approvals-coverage-adopt"
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {others.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+          data-testid="external-approvals-coverage-others"
+        >
+          <span className="text-muted-foreground [overflow-wrap:anywhere]">
+            {t("workspace.approvals.covers.notYetOthers", { names: names(others) })}
+          </span>
+          {onAdopt ? (
+            <AdoptAction
+              items={others}
+              selected={selected}
+              disabled={disabled}
+              onAdopt={onAdopt}
+              testId="external-approvals-coverage-adopt-others"
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ExternalApprovals({ tenant }: { tenant: string }) {
   const { t } = useI18n();
   const {
@@ -49,6 +176,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [manual, setManual] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
+  const [invalid, setInvalid] = useState<string | null>(null);
   if (!view)
     return query.isError ? (
       <p role="status">{t("workspace.approvals.loadFailed")}</p>
@@ -109,6 +237,21 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     <section className={PANEL}>
       <SectionHeading>{t("workspace.approvals.title")}</SectionHeading>
       <p className={HELP}>{t("workspace.approvals.help")}</p>
+      <RuleCoverage
+        rules={view.rules}
+        connectorName={(id) => view.catalog.find((c) => c.id === id)?.name}
+        uses={view.uses ?? {}}
+        existing={{
+          legacy: view.legacy,
+          areaOf: (id) => view.catalog.find((c) => c.id === id)?.area,
+        }}
+        selected={current.adopt}
+        disabled={save.isPending}
+        onAdopt={(ids) => {
+          setSelectLegacy(true);
+          setDraft({ ...current, adopt: [...new Set([...current.adopt, ...ids])] });
+        }}
+      />
       <input
         className={SEARCH}
         type="search"
@@ -183,10 +326,17 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
                       <input
                         className="min-w-48 flex-1 rounded-md border bg-background px-2 py-1 text-sm"
                         aria-label={t("workspace.approvals.httpTarget")}
+                        aria-invalid={invalid === c.id ? true : undefined}
+                        aria-describedby={
+                          invalid === c.id ? `external-approvals-target-error-${c.id}` : undefined
+                        }
                         placeholder="POST /…"
                         title={`POST ${c.origin ?? "https://example.com"}/…`}
                         value={manual[c.id] ?? ""}
-                        onChange={(e) => setManual({ ...manual, [c.id]: e.target.value })}
+                        onChange={(e) => {
+                          setManual({ ...manual, [c.id]: e.target.value });
+                          if (invalid === c.id) setInvalid(null);
+                        }}
                       />
                       <Button
                         data-testid="external-approvals-add-action"
@@ -195,13 +345,29 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
                         type="button"
                         disabled={!manual[c.id]?.trim()}
                         onClick={() => {
-                          const value = manual[c.id]!.trim();
+                          const value = httpRuleTarget(manual[c.id] ?? "", c.origin);
+                          if (!value) {
+                            setInvalid(c.id);
+                            return;
+                          }
                           setExtra({ ...extra, [c.id]: [...(extra[c.id] ?? []), value] });
                           setManual({ ...manual, [c.id]: "" });
                         }}
                       >
                         {t("workspace.approvals.add")}
                       </Button>
+                      {invalid === c.id ? (
+                        <p
+                          id={`external-approvals-target-error-${c.id}`}
+                          role="alert"
+                          className="basis-full text-sm text-destructive"
+                          data-testid="external-approvals-target-error"
+                        >
+                          {t("workspace.approvals.httpTargetInvalid", {
+                            origin: c.origin ?? "https://example.com",
+                          })}
+                        </p>
+                      ) : null}
                     </div>
                   )}
                   {area === "mcp" && (
@@ -298,8 +464,12 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
       </Button>
       {save.isSuccess && !draft && <p role="status">{t("workspace.approvals.saved")}</p>}
       {save.isError && (
-        <p role="alert">
-          {t("workspace.approvals.saveFailed")}{" "}
+        <p role="alert" data-testid="external-approvals-save-error">
+          {t(
+            save.error instanceof ApiError && save.error.status === 422
+              ? "workspace.approvals.saveInvalid"
+              : "workspace.approvals.saveFailed",
+          )}{" "}
           <Button
             data-testid="external-approvals-reload"
             variant="outline"

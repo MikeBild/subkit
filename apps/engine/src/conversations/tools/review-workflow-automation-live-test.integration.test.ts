@@ -4,6 +4,7 @@ import type { ResolvedPrincipal } from "../../auth/types.ts";
 import {
   conversationMessages,
   conversations,
+  webhooksInbound,
   workflows,
   workflowsSchedules,
   workflowVersions,
@@ -253,4 +254,33 @@ test("a no-live-effects preparation never seeds a DEV test intent", async () => 
   });
   expect(await review(f)).toMatchObject({ ok: true });
   expect(f.draft().session?.live_test).toBeUndefined();
+});
+
+test("a workflow started in both environments still reports its waiting saved change", async () => {
+  const f = await fixture();
+  await ctx.testDb.db.insert(workflowsSchedules).values({
+    tenant_id: ctx.tenant_id,
+    workflow_id: f.workflow.id,
+    cron: "0 10 * * *",
+    execution_mode: "dev",
+  });
+  await ctx.testDb.db.insert(webhooksInbound).values({
+    tenant_id: ctx.tenant_id,
+    workflow_id: f.workflow.id,
+    slug: `${f.workflow.slug}-hook`,
+    verifier: "standard",
+    secret_ciphertext: Buffer.alloc(1),
+    secret_iv: Buffer.alloc(1),
+    secret_auth_tag: Buffer.alloc(1),
+    active: true,
+  });
+  const result = (await review(f)) as {
+    ok: boolean;
+    data?: { saved_change: { workflow_version_id: string; environment: string } | null };
+  };
+  expect(result.ok).toBe(true);
+  expect(result.data?.saved_change).toMatchObject({
+    workflow_version_id: f.draftVersion.id,
+    environment: "prod",
+  });
 });

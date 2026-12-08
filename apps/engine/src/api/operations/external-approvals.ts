@@ -1,10 +1,9 @@
 import { z } from "@hono/zod-openapi";
-
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { DriverEnum } from "../../connectors/index.ts";
-
-import { withTenantScope } from "../../db/index.ts";
+import { type Executor, withTenantScope } from "../../db/index.ts";
 import {
+  connectorBaseUrls,
   externalPolicyView,
   httpOperation,
   lockApprovalWorkspace,
@@ -24,6 +23,35 @@ const validMcpOperation = (operation: string) =>
     "prompts/list",
     "prompts/get",
   ].includes(operation);
+const RELATIVE_HTTP_OPERATION = /^(GET|HEAD|POST|PUT|PATCH|DELETE) (\/\S*)$/;
+
+async function withConnectorUrls<R extends z.infer<typeof rule>>(
+  db: Executor,
+  tenant: string,
+  rules: readonly R[],
+): Promise<R[]> {
+  const ids = [
+    ...new Set(
+      rules.flatMap((r) =>
+        r.area === "http" &&
+        r.connector_id &&
+        r.operation &&
+        RELATIVE_HTTP_OPERATION.test(r.operation)
+          ? [r.connector_id]
+          : [],
+      ),
+    ),
+  ];
+  if (ids.length === 0) return [...rules];
+  const bases = await connectorBaseUrls(db, tenant, ids);
+  return rules.map((r) => {
+    const relative = r.operation ? RELATIVE_HTTP_OPERATION.exec(r.operation) : null;
+    const base = r.connector_id ? bases.get(r.connector_id) : undefined;
+    if (r.area !== "http" || !relative || !base) return r;
+    const operation = httpOperation(base, relative[1]!, relative[2]!);
+    return operation ? { ...r, operation } : r;
+  });
+}
 const path = "/v1/workspace/approval-rules";
 const tags = ["settings"];
 const rule = z.object({
@@ -49,6 +77,7 @@ const output = z
       }),
     ),
     legacy: z.array(z.object({ id: z.string().uuid(), name: z.string(), kind: z.string() })),
+    uses: z.record(z.string(), z.number().int().nonnegative()),
   })
   .openapi("WorkspaceExternalApprovals");
 const update = z.object({
@@ -106,8 +135,9 @@ export const putExternalApprovals = defineOperation<z.infer<typeof update>, View
       if (current.revision !== input.revision)
         return reject.conflict("Workspace approvals changed. Reload before saving.");
       const view = await externalPolicyView(tx, tenant);
-      for (const [i, r] of input.rules.entries()) {
-        if (input.rules.slice(0, i).some((other) => sameAction(other, r)))
+      const rules = await withConnectorUrls(tx, tenant, input.rules);
+      for (const [i, r] of rules.entries()) {
+        if (rules.slice(0, i).some((other) => sameAction(other, r)))
           return reject.unprocessable("Duplicate approval rule");
         const connector = view.catalog.find((c) => c.id === r.connector_id && c.area === r.area);
         if ((r.connector_id && !connector) || (r.operation && !connector))
@@ -138,7 +168,7 @@ export const putExternalApprovals = defineOperation<z.infer<typeof update>, View
       const values = {
         legacy_before: current.legacy_before,
         revision: current.revision + 1,
-        rules: input.rules,
+        rules,
         adopted: [...new Set([...current.adopted, ...input.adopt])],
       };
       if (values.adopted.length > 65536)

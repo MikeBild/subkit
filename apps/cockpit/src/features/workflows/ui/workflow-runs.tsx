@@ -10,7 +10,6 @@ import { useActorDirectory } from "@/app/actor-directory";
 import { DataState, FilterBar, statusTone, TabBody } from "@/components/cockpit/patterns";
 import { DurationBars, durationBars } from "@/features/operations";
 import {
-  failedStatusesFor,
   formatRunDuration,
   isExecutionRecord,
   RUN_STATUSES,
@@ -24,18 +23,32 @@ import {
   type DayLabel,
   groupRunsByDay,
   runStartedAt,
-  successRate,
 } from "@/features/workflows/model/workflow-flow";
+import {
+  type WeekCountKind,
+  weekCountQuery,
+  weekSuccessRate,
+} from "@/features/workflows/model/workflow-run-views";
 import { causeClassLabel } from "@/lib/cause-class";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { statusLabel } from "@/lib/status-label";
+import { runStateLabel, statusLabel } from "@/lib/status-label";
 import { useInfiniteList } from "@/lib/use-infinite-list";
 
 type ExecutionListItem = components["schemas"]["ExecutionListItem"];
 
 const PAGE_SIZE = 25;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+function useWeekCount(workflowId: string, from: string, kind: WeekCountKind) {
+  return useQuery({
+    queryKey: ["workflow-runs-week", workflowId, from, kind],
+    queryFn: () =>
+      apiCall("get", "/v1/executions", {
+        query: { workflow_id: workflowId, started_from: from, ...weekCountQuery(kind), limit: 1 },
+      }),
+  });
+}
 
 function useWeek(workflowId: string): {
   total: number | undefined;
@@ -46,33 +59,10 @@ function useWeek(workflowId: string): {
 } {
   const { t } = useI18n();
   const [from] = useState(() => new Date(Date.now() - WEEK_MS).toISOString());
-  const scope = { workflow_id: workflowId, started_from: from };
-  const week = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from],
-    queryFn: () => apiCall("get", "/v1/executions", { query: { ...scope, limit: 1 } }),
-  });
-  const failedStatuses = failedStatusesFor("all");
-  const failed = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from, failedStatuses],
-    queryFn: () =>
-      apiCall("get", "/v1/executions", {
-        query: { ...scope, status: failedStatuses ?? "", limit: 1 },
-      }),
-  });
-  const finished = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from, "finished"],
-    queryFn: () =>
-      apiCall("get", "/v1/executions", {
-        query: { ...scope, status: "succeeded,failed,aborted,timed_out", limit: 1 },
-      }),
-  });
-  const held = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from, "held"],
-    queryFn: () =>
-      apiCall("get", "/v1/executions", {
-        query: { ...scope, status: "succeeded", held_effects: "true", limit: 1 },
-      }),
-  });
+  const week = useWeekCount(workflowId, from, "total");
+  const failed = useWeekCount(workflowId, from, "failed");
+  const finished = useWeekCount(workflowId, from, "finished");
+  const held = useWeekCount(workflowId, from, "held");
   const summary = weekSummary(week.data?.total, failed.data?.total);
   return {
     total: week.data?.total,
@@ -168,7 +158,7 @@ export function WorkflowRuns({
     [locale],
   );
   const average = averageDurationMs(rows.map((run) => runDurationMs(run)));
-  const rate = successRate(week.finished, week.failed, week.held);
+  const rate = weekSuccessRate(week);
   const days = groupRunsByDay(rows, new Date());
   const dayOfRun = new Map(
     days.flatMap((group) => group.items.map((run) => [run.id, group] as const)),
@@ -189,7 +179,7 @@ export function WorkflowRuns({
         testId,
         content: (
           <TimelineRow
-            title={displayState === "held" ? t("runs.list.held") : statusLabel(t, displayState)}
+            title={runStateLabel(t, run)}
             meta={cause && cause !== "ok" ? causeClassLabel(cause, t).text : undefined}
             aside={
               <>
@@ -204,7 +194,7 @@ export function WorkflowRuns({
             onOpen={() => sheets.run(run.id)}
             label={t("workflowRuns.open", {
               when: dateTime(started),
-              status: displayState === "held" ? t("runs.list.held") : statusLabel(t, displayState),
+              status: runStateLabel(t, run),
             })}
             testId={testId}
           />

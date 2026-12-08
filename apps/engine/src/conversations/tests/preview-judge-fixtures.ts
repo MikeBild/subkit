@@ -14,13 +14,6 @@ export interface JudgeEnvelope {
   auto_committed?: boolean;
   classification?: string;
   judge?: { verdict: string; reason: string; missing?: string[]; next_action?: string };
-  judge_done?: {
-    committed_as_is?: boolean;
-    escalate?: boolean;
-    attempts?: number;
-    missing?: string[];
-    next_action?: string;
-  };
   error_code?: string;
   warnings?: Array<{ code: string; message: string }>;
   next_best_actions?: string[];

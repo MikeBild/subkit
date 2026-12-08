@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { setConfigKey } from "../../config/loader.ts";
-import { connectors, conversations } from "../../db/schema/index.ts";
+import { auditLog, connectors, conversations } from "../../db/schema/index.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { type ConversationTestCtx, createConversationTestCtx } from "../tests/setup.ts";
 import type { ToolContext } from "./index.ts";
@@ -166,6 +167,14 @@ describe("request_connector_reauth — MCP surface routes to a secure setup URL 
     expect(data.status).toBe("awaiting_input");
     expect("setup_url" in data).toBe(false);
     const pauseInput = result.pause?.input as Record<string, unknown>;
+    expect(pauseInput.kind).toBe("authorization");
+    const audits = await ctx.testDb.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, result.pause!.elicitation_id));
+    expect(audits.find((row) => row.action === "approval.requested")?.metadata).toMatchObject({
+      confirmation_kind: "authorization",
+    });
     expect(String(pauseInput.setup_url)).toMatch(
       new RegExp(
         `^https://engine\\.test/v1/connectors/${connector_id}/credentials/setup\\?grant=sksg_`,
@@ -222,6 +231,14 @@ describe("request_connector_reauth — MCP surface routes to a secure setup URL 
     expect(data.status).toBe("awaiting_input");
     expect("reauth_url" in data).toBe(false);
     const pauseInput = result.pause?.input as Record<string, unknown>;
+    expect(pauseInput.kind).toBe("authorization");
+    const audits = await ctx.testDb.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, result.pause!.elicitation_id));
+    expect(audits.find((row) => row.action === "approval.requested")?.metadata).toMatchObject({
+      confirmation_kind: "authorization",
+    });
     expect(String(pauseInput.authorization_url)).toContain(
       `/v1/connectors/${connector_id}/oauth/start?grant=skog_`,
     );
@@ -299,6 +316,14 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
     });
 
     const pauseInput = result.pause?.input as Record<string, unknown>;
+    expect(pauseInput.kind).toBe("authorization");
+    const audits = await ctx.testDb.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, result.pause!.elicitation_id));
+    expect(audits.find((row) => row.action === "approval.requested")?.metadata).toMatchObject({
+      confirmation_kind: "authorization",
+    });
     expect(String(pauseInput.authorization_url)).toContain(
       `/v1/connectors/${connector_id}/mcp/authorize?grant=skog_`,
     );

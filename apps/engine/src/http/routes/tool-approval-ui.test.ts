@@ -203,7 +203,8 @@ test("the decision page is one wide single page with a status chip and the §8.4
   expect(html).toContain('<span class="dot warning"></span>Entscheidung ausstehend</span>');
   expect(html).toContain('value="approve">Einmal erlauben</button>');
   expect(html).toContain('value="decline">Ablehnen</button>');
-  expect(html.match(/SubKit · Einmal erlauben/g)?.length).toBe(1);
+  expect(html).toContain('<footer class="foot" data-sk-slot="auth-meta"><span>SubKit</span>');
+  expect(html).not.toContain("SubKit · ");
   expect(html).not.toContain("<a ");
 });
 
@@ -237,7 +238,7 @@ test("the German portal carries none of the English copy", () => {
     alreadyDecidedPage({ ...view, state: "declined" }, { locale: "de", scheme: null }).html,
   ].join("");
   const leaks = Object.entries(english)
-    .filter(([key]) => !["tool", "workflow", "method", "language"].includes(key))
+    .filter(([key]) => !["tool", "workflow", "method", "language", "details"].includes(key))
     .filter(([, text]) => german.includes(text.split("{")[0] ?? text));
   expect(leaks).toEqual([]);
 });

@@ -101,8 +101,9 @@ async function heldRunContinues(locale: Locale) {
   expect(app.text()).toContain(TITLE);
   await app.clickText(app.t("overview.action.answer"));
   app.at(`/chat/${CONVERSATION}`);
-  expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.singleRun.title"));
-  expect(app.find("chat-approval-approve")?.textContent).toBe(app.t("chat.singleRun.confirm"));
+  expect(app.find("chat-approval")?.textContent).toContain(app.t("chat.heldWrites.title"));
+  expect(app.find("chat-approval")?.textContent).toContain(QUESTION);
+  expect(app.find("chat-approval-approve")?.textContent).toBe(app.t("chat.approval.approve"));
   expect(app.find("chat-live-test-result")?.textContent).toContain(app.t("chat.liveTest.pending"));
   expect(app.missingKeys()).toEqual([]);
 
@@ -130,3 +131,22 @@ isolated("Held run (de) › Braucht dich › release › the run continues", () 
 );
 
 isolated("Held run (en) › Needs you › release › the run continues", () => heldRunContinues("en"));
+
+isolated("Held run › the run page header shows the held run as waiting, not done", async () => {
+  const app = await mount(`/runs/${RUN}`, {
+    routes: {
+      [`/v1/executions/${RUN}`]: () => ({
+        ...runDetail,
+        status: "succeeded",
+        outcome: {
+          ...runDetail.outcome,
+          kind: "held",
+          steps: { total: 1, succeeded: 0, failed: 0, held: 1, skipped: 0 },
+        },
+      }),
+    },
+  });
+  const badge = app.find("run-detail-meta")?.querySelector('[data-slot="status-badge"]');
+  expect(badge?.getAttribute("data-state")).toBe("you");
+  expect(badge?.textContent).toBe("Wartet auf dich");
+});

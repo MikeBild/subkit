@@ -5,6 +5,7 @@ import { FlowDiagram, type FlowDiagramStep } from "@ui/organisms/flow-diagram";
 import { RunHistory, type RunHistoryRun } from "@ui/organisms/run-history";
 import { DetailPage, DetailPageSkeleton } from "@ui/templates/detail-page";
 import { useState } from "react";
+import { useDisplayTimeZone } from "@/app/display-time-zone";
 import { recordHref, taskHref } from "@/app/links";
 import { LeadText } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
@@ -73,6 +74,7 @@ function AgentDetailSkeleton({ canWrite }: { canWrite: boolean }) {
 
 function AgentDetail({ task, permissions }: { task: TaskView; permissions: readonly string[] }) {
   const { t, dateTime, locale } = useI18n();
+  const timeZone = useDisplayTimeZone();
   const navigate = useNavigate();
   const [granting, setGranting] = useState(false);
   const runs = useTaskRuns(task.id, true);
@@ -99,7 +101,7 @@ function AgentDetail({ task, permissions }: { task: TaskView; permissions: reado
     });
   };
   const steps: FlowDiagramStep[] = [
-    { label: agentTrigger(task, t, LOCALE_TAGS[locale]), role: "trigger" },
+    { label: agentTrigger(task, t, LOCALE_TAGS[locale], timeZone), role: "trigger" },
     { label: task.done_when, role: "agent", kind: "agent" },
     ...(uses.length > 0
       ? [

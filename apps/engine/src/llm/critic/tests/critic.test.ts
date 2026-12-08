@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { TOOL_ABSENCE_SAMPLES_DE } from "@shared/i18n/tool-absence-phrases.ts";
 import { runCritic, summarizeToolResult } from "../index.ts";
 
 describe("save_workflow_draft rubric", () => {
@@ -434,5 +435,29 @@ describe("chat rubric schema", () => {
       checks,
     });
     expect(parsed.checks).toEqual(checks);
+  });
+});
+
+describe("critic — false claims that a capability is unavailable", () => {
+  const claim = TOOL_ABSENCE_SAMPLES_DE.connectorFunctionMissing;
+
+  it("fails a reply that denies a capability whose tool is in the turn's palette", async () => {
+    const v = await runCritic({
+      artifact: { kind: "chat", payload: claim },
+      toolResults: [],
+      availableTools: ["start_connector_from_description", "probe_connector_draft"],
+    });
+    expect(v.verdict).toBe("fail");
+    expect(v.checks?.no_false_tool_absence).toBe(false);
+    expect(v.hint).toContain("start_connector_from_description");
+  });
+
+  it("passes the same reply when the palette really lacks the capability", async () => {
+    const v = await runCritic({
+      artifact: { kind: "chat", payload: claim },
+      toolResults: [],
+      availableTools: ["list_workflows"],
+    });
+    expect(v.checks?.no_false_tool_absence).toBe(true);
   });
 });

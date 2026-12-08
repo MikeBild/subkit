@@ -145,7 +145,7 @@ const pendingConfirmationsRoute = createRoute({
   tags: ["devices"],
   summary: "List the steps on one of the person's devices that wait for their confirmation",
   description:
-    "Only the device's person sees them. Answer one through the tool-call respond route of its conversation.",
+    "Only the device's person sees them. Answer one on its card: find the card whose tool_call_id is the confirmation_id in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed}.",
   request: { params: DeviceId },
   responses: {
     200: {

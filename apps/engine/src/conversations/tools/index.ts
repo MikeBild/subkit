@@ -125,7 +125,7 @@ export interface ToolResultPause {
     | "ask_user_text"
     | "ask_user_form"
     | "ask_user_confirm";
-  kind?: "save_workflow_draft" | "external_write" | "generic";
+  kind?: "save_workflow_draft" | "external_write" | "authorization" | "generic";
   summary: string;
   elicitation_id: string;
   input?: unknown;

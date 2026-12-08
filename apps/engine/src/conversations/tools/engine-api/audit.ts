@@ -113,7 +113,11 @@ export const queryAuditTool: ConversationTool = {
       ...(args.limit !== undefined ? { limit: args.limit } : {}),
       ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
     });
-    return { ok: true, data: { entries: items.map(serializeAuditEntry), next_cursor } };
+    const runs = await ctx.engineClient.audit.runs(items);
+    return {
+      ok: true,
+      data: { entries: items.map((item) => serializeAuditEntry(item, runs)), next_cursor },
+    };
   },
 };
 
@@ -125,7 +129,8 @@ export const getAuditEntryTool: ConversationTool = {
   async execute(ctx, args: z.infer<typeof GetInput>) {
     const entry = await ctx.engineClient.audit.get(args.id);
     if (!entry) return { ok: false, data: { error: "audit_entry_not_found" } };
-    return { ok: true, data: { entry: serializeAuditEntry(entry) } };
+    const runs = await ctx.engineClient.audit.runs([entry]);
+    return { ok: true, data: { entry: serializeAuditEntry(entry, runs) } };
   },
 };
 

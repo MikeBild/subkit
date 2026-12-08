@@ -13,13 +13,7 @@ mock.module("../../preview-judge-gate.ts", () => ({
         ? { goal: p.goal }
         : { goal: p.goal, goal_confirmed: p.goal_confirmed },
     );
-    return {
-      judgeOutcome: null,
-      judgeBlocked: false,
-      nextJudgeBreaker: undefined,
-      warning: null,
-      doneSignal: null,
-    };
+    return { judgeOutcome: null, nextJudgeBreaker: undefined, warning: null };
   },
 }));
 

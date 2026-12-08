@@ -228,10 +228,10 @@ describe("run replies", () => {
       ok: false,
       held_preview: true,
       reply:
-        "Vorschau für wf: Es wurde nichts geschrieben. Prüfe vor einem Live-Lauf die Ausführungsfreigabe des Workflows.",
+        "Vorschau für wf: Es wurde nichts geschrieben. Prüfe vor einem Run die Freigabe des Workflows.",
     });
     expect(runReply("wf", "run wf", run, HELD).reply).toBe(
-      "Preview of wf: Nothing was written. Review the workflow's execution authority before a live run.",
+      "Preview of wf: Nothing was written. Review the workflow's approval before a live run.",
     );
     expect(runReply("wf", "Starte wf", run, HELD).reply.startsWith("Vorschau")).toBe(true);
     expect(runReply("wf", "javascript", run, HELD).reply.startsWith("Preview")).toBe(true);

@@ -962,7 +962,7 @@ def skip_reason(journey, skips: dict) -> str | None:
 
 
 def blocked_receipt(journey, gate: dict) -> dict:
-    """The receipt of a vault case that cannot run (vault_browser.precheck): blocked, never failed, never admitted.
+    """The receipt of a case that cannot run (vault_browser.precheck or Journey.blocked): blocked, never failed, never admitted.
     It carries no diagnosis, so ledger.finalize does not list it as a harness gap for the night audit."""
     return {"id": journey.id, "title": journey.title, "status": "blocked", "reason": gate["reason"],
             "source": gate["source"], "expected": journey.expected, "action": journey.action,
@@ -1015,15 +1015,16 @@ def main():
         skips = expected.get("skip") or {}
     for journey_id in ids:
         journey = journeys[journey_id]
-        if journey.vault_plan:
+        gate = {"status": "blocked", "reason": journey.blocked, "source": "journey_blocked"} if journey.blocked else None
+        if journey.vault_plan and not gate:
             pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
             gate = vault_browser.precheck(journey_id, pin, version)
-            if gate:
-                blocked = blocked_receipt(journey, gate)
-                (out / journey_id).mkdir(exist_ok=True)
-                (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
-                results.append(blocked)
-                continue
+        if gate:
+            blocked = blocked_receipt(journey, gate)
+            (out / journey_id).mkdir(exist_ok=True)
+            (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
+            results.append(blocked)
+            continue
         reason = skip_reason(journey, skips)
         if reason:
             skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}

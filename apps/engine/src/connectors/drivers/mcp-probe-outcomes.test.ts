@@ -61,7 +61,10 @@ function expectSaneLatency(latency_ms: number): void {
 }
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: (row) => makeProbeClient(row.url) });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: (row) => makeProbeClient(row.url),
+  });
   ctx = await createTestDb("mcp-driver-probe-outcomes");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;
