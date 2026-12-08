@@ -1,23 +1,19 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@ui/atoms/button";
 import { EmptyState } from "@ui/molecules/empty-state";
-import { Collection, type CollectionEntry } from "@ui/organisms/collection";
 import { CollectionPage } from "@ui/templates/collection-page";
 import { useMemo } from "react";
+import { useDisplayTimeZone } from "@/app/display-time-zone";
 import { chatNewHref, taskHref } from "@/app/links";
 import { Page } from "@/components/cockpit/patterns/page";
 import { useUrlCollection } from "@/components/cockpit/use-url-collection";
 import { ForbiddenState } from "@/components/failure-state";
 import {
+  AgentCollection,
   type AgentRow,
   agentCategory,
-  agentChain,
   agentCollectionConfig,
-  agentReason,
-  agentState,
-  agentStateLabel,
-  agentUses,
-  taskRunBars,
+  agentRow,
   useAgentRunLists,
   useTasks,
 } from "@/features/tasks";
@@ -31,7 +27,8 @@ export function AgentsPage({ permissions }: { permissions: readonly string[] }) 
 }
 
 function Agents({ canReadWorkflows }: { canReadWorkflows: boolean }) {
-  const { t, dateTime, locale } = useI18n();
+  const { t, locale } = useI18n();
+  const timeZone = useDisplayTimeZone();
   const navigate = useNavigate();
   const tasks = useTasks("", true);
   const workflows = useWorkflowCollection(canReadWorkflows);
@@ -50,40 +47,20 @@ function Agents({ canReadWorkflows }: { canReadWorkflows: boolean }) {
         return task && page ? [[task.id, page.items] as const] : [];
       }),
     );
-    return items.map(
-      (task): AgentRow => ({
-        id: task.id,
-        task,
-        title: task.name,
+    return items.map((task) =>
+      agentRow(task, {
+        t,
+        localeTag: LOCALE_TAGS[locale],
+        timeZone,
         category: agentCategory(task, t("catalog.categoryOther")),
-        state: agentState(task),
-        chain: agentChain(task, {
-          t,
-          localeTag: LOCALE_TAGS[locale],
-          uses: agentUses(task, { workflows: names, web: t("agc.web") }),
-        }),
-        bars: taskRunBars(byTask.get(task.id) ?? [], now),
+        workflows: names,
+        runs: byTask.get(task.id) ?? [],
+        now,
       }),
     );
-  }, [items, runData, workflows.data, t, locale]);
+  }, [items, runData, workflows.data, t, locale, timeZone]);
   const model = useUrlCollection(rows, config);
   const open = (row: AgentRow) => void navigate({ to: taskHref(row.id) });
-  const entry = (row: AgentRow): CollectionEntry => ({
-    title: row.title,
-    sub: row.category,
-    chain: row.chain,
-    bars: row.bars,
-    meta: row.task.next_start_at ? dateTime(row.task.next_start_at) : undefined,
-    state:
-      row.state === "running"
-        ? undefined
-        : {
-            label: t(agentStateLabel(row.task)),
-            tone: row.state === "paused" ? "neutral" : "danger",
-            hint: row.state === "needs" ? t(agentReason(row.task)) : undefined,
-          },
-    onOpen: () => open(row),
-  });
   const loading = tasks.isPending || runs.some((query) => query.isPending);
   return (
     <Page kind="workspace" scroll="page" testId="agents-page" header={null}>
@@ -117,7 +94,7 @@ function Agents({ canReadWorkflows }: { canReadWorkflows: boolean }) {
             }
           />
         ) : (
-          <Collection model={model} entry={entry} loading={loading} />
+          <AgentCollection model={model} loading={loading} onOpen={open} />
         )}
       </CollectionPage>
     </Page>

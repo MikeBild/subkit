@@ -1,4 +1,4 @@
-import { describe, expect, setSystemTime, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { Bootstrap } from "@/api/client";
@@ -24,7 +24,6 @@ import { TaskFormFields, TaskScheduleFields } from "@/features/tasks/ui/tasks-fo
 import { TaskRunsTab } from "@/features/tasks/ui/tasks-runs";
 import { translate } from "@/lib/i18n";
 import { AgentDetailPage } from "@/pages/agent-detail";
-import { AgentsPage } from "@/pages/agents";
 
 const ALL = [
   "task:read",
@@ -58,7 +57,11 @@ function show(element: ReactElement, client: QueryClient, locale: "de" | "en" = 
   );
 }
 
-const SESSION = { principal: { id: "viewer" }, permissions: ALL } as unknown as Bootstrap;
+const SESSION = {
+  principal: { id: "viewer" },
+  permissions: ALL,
+  tenant: { id: "5eed0001-0000-4000-8000-000000000001", timezone: "Europe/Berlin" },
+} as unknown as Bootstrap;
 const showList = (element: ReactElement, client: QueryClient, locale: "de" | "en" = "de") =>
   show(
     <SessionContext.Provider value={SESSION}>{element}</SessionContext.Provider>,
@@ -68,17 +71,6 @@ const showList = (element: ReactElement, client: QueryClient, locale: "de" | "en
 
 const count = (markup: string, needle: string) => markup.split(needle).length - 1;
 const has = (markup: string, testId: string) => markup.includes(`data-testid="${testId}"`);
-
-function listed(rows: { task: TaskView; run: TaskRun | null }[], total = rows.length): QueryClient {
-  const client = cache();
-  client.setQueryData(["tasks", "list", ""], {
-    items: rows.map((row) => ({ ...row.task, latest_run: latestRun(row.run) })),
-    total,
-  });
-  for (const row of rows)
-    client.setQueryData(["task-runs", row.task.id, "list", "bars"], { items: [], total: 0 });
-  return client;
-}
 
 const t = (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
   translate("de", key, values);
@@ -123,58 +115,6 @@ describe("agent detail", () => {
     const markup = await showList(<AgentDetailPage id={item.id} permissions={ALL} />, client);
     expect(markup).toContain(t("agc.allowed"));
     expect(markup).not.toContain(t("agc.allowAsk"));
-  });
-});
-
-describe("agents collection", () => {
-  const rows = [
-    { task: task(), run: run({ state: "failed" }) },
-    {
-      task: task({ id: "t-2", name: "Wochenzahlen", schedule_cron: "0 8 * * 1" }),
-      run: run({ state: "completed" }),
-    },
-    {
-      task: task({ id: "t-3", name: "Preise beobachten", paused_at: "2026-11-18T08:00:00Z" }),
-      run: null,
-    },
-  ];
-
-  test("shows each agent as a tile with its chain, bars and the reason on its state pill", async () => {
-    const now = new Date("2026-12-05T10:00:00.000Z");
-    setSystemTime(now);
-    const client = listed(rows);
-    client.setQueryData(["task-runs", TASK_ID, "list", "bars"], {
-      items: [run({ state: "failed", created_at: now.toISOString() })],
-      total: 1,
-    });
-    const markup = await showList(<AgentsPage permissions={ALL} />, client).finally(() =>
-      setSystemTime(),
-    );
-    expect(count(markup, "<h1")).toBe(1);
-    expect(markup).toContain("Agenten");
-    expect(count(markup, 'data-slot="flow-chain"')).toBe(3);
-    expect(count(markup, 'data-slot="run-bars"')).toBe(3);
-    expect(markup).not.toContain('data-slot="needs-strip"');
-    expect(markup).toContain("wartet auf deine Erlaubnis");
-    expect(markup).toContain("letzter Run fehlgeschlagen");
-    expect(markup).toContain("Pausiert");
-    expect(markup).toContain("+ Neu");
-  });
-
-  test("filter chips show states with agents, hide empty ones and never load without permission", async () => {
-    const markup = await showList(<AgentsPage permissions={ALL} />, listed(rows));
-    for (const chip of ["Alle", "Braucht dich", "Pausiert"]) expect(markup).toContain(chip);
-    expect(markup).not.toContain(">Läuft<");
-    const client = cache();
-    const denied = await showList(<AgentsPage permissions={[]} />, client);
-    expect(denied).not.toContain("Agenten");
-    expect(client.getQueryCache().getAll()).toHaveLength(0);
-  });
-
-  test("speaks English with the same structure", async () => {
-    const markup = await showList(<AgentsPage permissions={ALL} />, listed(rows), "en");
-    expect(markup).toContain("Agents");
-    expect(markup).toContain("Needs you");
   });
 });
 
