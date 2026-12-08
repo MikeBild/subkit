@@ -512,7 +512,7 @@
 | [workspace-admin-rejects-invalid-zone-without-changing-language](workspace-admin-rejects-invalid-zone-without-changing-language.md) | Reject an invalid workspace zone without changing the language | spec only |
 | [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | Declared by launcher-workspace-admin-sees-one-overview-refresh-per-event-burst | automated |
 | [workspace-admin-sees-retirement-boundaries-in-cockpit](workspace-admin-sees-retirement-boundaries-in-cockpit.md) | Declared by launcher-workspace-admin-sees-retirement-boundaries-in-cockpit | automated |
-| [workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit](workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit.md) | Declared by launcher-workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit | automated |
+| [workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit](workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit.md) | The administrator sees retirement and removal in the Cockpit Inbox. | automated |
 | [workspace-admin-snoozes-and-restores-an-entry-in-step](workspace-admin-snoozes-and-restores-an-entry-in-step.md) | Declared by launcher-workspace-admin-snoozes-and-restores-an-entry-in-step | automated |
 | [workspace-scoped-setting-write-requires-explicit-tenant](workspace-scoped-setting-write-requires-explicit-tenant.md) | Require the workspace target for a scoped overlay write | spec only |
 | [chat-first-09-role-without-capability-refused](chat-first-09-role-without-capability-refused.md) | A role assignment without the capability is refused | spec only |

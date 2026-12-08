@@ -31679,7 +31679,12 @@
       "surface": "http",
       "suite": "launcher-workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit",
       "status": "automated",
-      "goal": "Declared by launcher-workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit"
+      "goal": "The administrator sees retirement and removal in the Cockpit Inbox.",
+      "criteria": [
+        "A Sunset 60 days ahead is decide/notice with its deadline, the localized Retires on date – update now sentence and Retirement announced badge in the Inbox.",
+        "After HTTP 410 the same connector is failing/urgent with endpoint_removed, The endpoint no longer exists and the Endpoint gone badge in English and German.",
+        "Independent API readback and deprecation log assertions remain required; HTTP 404 never becomes endpoint_removed or shows gone wording or badges."
+      ]
     },
     {
       "id": "workspace-admin-snoozes-and-restores-an-entry-in-step",

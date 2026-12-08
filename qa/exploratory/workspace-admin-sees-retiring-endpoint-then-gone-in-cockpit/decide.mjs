@@ -5,11 +5,11 @@
 // cites for exact values and wording. Rows are compared in order; the first deviating row decides.
 import { cockpitDate, httpDate } from '../../lib/retiring-vendor.mjs';
 
-// Cockpit wording at the pinned commit (apps/cockpit/src/lib/i18n/overview.ts, connector.ts).
+// Owner decision on #1189: Inbox retirement sentences and existing connector badges.
 export const WORDING = {
-  en: { retiring: date => `Endpoint retires on ${date}`, gone: 'The endpoint no longer exists',
+  en: { retiring: date => `Retires on ${date} – update now.`, gone: 'The endpoint no longer exists',
     retiringBadge: 'Retirement announced', goneBadge: 'Endpoint gone' },
-  de: { retiring: date => `Endpunkt wird am ${date} abgeschaltet`, gone: 'Den Endpunkt gibt es nicht mehr',
+  de: { retiring: date => `Läuft am ${date} aus – jetzt aktualisieren.`, gone: 'Den Endpunkt gibt es nicht mehr',
     retiringBadge: 'Abschaltung angekündigt', goneBadge: 'Endpunkt gibt es nicht mehr' },
 };
 export const LANGUAGES = ['en', 'de'];
