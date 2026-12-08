@@ -191,10 +191,18 @@ test("retiring-to-gone journey requires the Inbox retirement sentence and badge"
   });
 });
 
-for (const [language, forbidden, wrongName] of [
-  ["en", "The endpoint no longer exists", "The connector “Other” needs an update"],
-  ["de", "Den Endpunkt gibt es nicht mehr", "Der Konnektor „Other“ braucht eine Aktualisierung"],
-]) {
+// The historical recording supplies the old error sentence independently of the verdict.
+const historical = JSON.parse(
+  readFileSync(
+    new URL(
+      "../exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtures/observed-v13.4.0.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+).observed;
+for (const language of ["en", "de"] as const) {
+  const forbidden = historical.cockpit.gone[language].hint.split(" · ")[0];
   test(`bug #1189: 404 rejects explicit gone wording independently in ${language}`, () => {
     const value = observed();
     value.cockpit.missing[language] = { name: "Missing", text: forbidden };
@@ -204,11 +212,9 @@ for (const [language, forbidden, wrongName] of [
 
   test(`bug #1189: 410 rejects another connector's error in ${language}`, () => {
     const value = observed();
-    value.cockpit.gone[language].text = value.cockpit.gone[language].text.replace(
-      language === "en"
-        ? "The connector “Vendor” needs an update"
-        : "Der Konnektor „Vendor“ braucht eine Aktualisierung",
-      wrongName,
+    value.cockpit.gone[language].text = value.cockpit.gone[language].text.replaceAll(
+      "Vendor",
+      "Other",
     );
     expect(decide(value).status).toBe("failed");
     expect(decide(value).deviation.row).toContain(`G-3 Cockpit Inbox (${language})`);
