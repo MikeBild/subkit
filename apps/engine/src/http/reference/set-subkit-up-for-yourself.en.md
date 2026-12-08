@@ -13,9 +13,9 @@ At first sign-in, choose the first task you want SubKit to handle. You need perm
 1. Choose a suggested task or describe your own.
 2. Review your choice and select **Apply these**. For a suggested task, SubKit saves the first relevant service if you have not chosen one yet. If you can view connections, you can open an existing one in the test environment. If you can also create connections, you can set one up here using the service template.
 
-For any of the six suggested tasks, choose **Try it with sample data first** to see the result on the same screen. Choose **Open draft in chat** to continue working on that draft. If that exact sample version is approved for you in Test, choose **Start approved sample in Test**. The chat opens with that run as its context.
+For any of the six suggested tasks, choose **Try it with sample data first** to see the result on the same screen. Choose **Open draft in chat** to continue working on that draft. As with every new workflow, the chat tries it out and ends in one card: **Save and run now** saves it, turns it on and starts the first run. [Your first workflow](setup.md#your-first-workflow) walks you through it.
 
-If you can create and approve workflows, select **Save reviewed draft** in an empty workspace and approve the displayed version for Test. With two-person approval, activate the draft first, then request approval. Leave setup open. The start button appears after the second person approves.
+In an empty workspace, **Save reviewed draft** saves the sample right here if you can create and approve workflows. Confirm the displayed version for Test, then choose **Start approved sample in Test**. The chat opens with that run as its context. With two-person approval, leave setup open: the start button appears after the second person approves.
 
 Choose **Not now** to skip this step. SubKit applies its defaults for any outstanding environment, approver and notification choices.
 

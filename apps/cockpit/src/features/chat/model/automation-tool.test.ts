@@ -83,6 +83,16 @@ test("the run refusal that promises the review dialog carries it", () => {
   });
   expect(chatAutomationTool(refused)).toEqual({ workflowId: id, environments: ["dev"] });
   expect(
+    chatAutomationTool({
+      ...refusal({
+        ok: false,
+        data: { error_code: "workflow_activation_required", automation_review },
+      }),
+      state: "output-error",
+      errorText: "workflow_activation_required",
+    } as ToolPart),
+  ).toEqual({ workflowId: id, environments: ["dev"] });
+  expect(
     chatAutomationTool(
       refusal({ ok: false, data: { error_code: "workflow_not_found", automation_review } }),
     ),
@@ -110,4 +120,10 @@ test("only the newest review of a workflow is a live card", () => {
     [id, "second"],
     [other, "other"],
   ]);
+});
+
+test("a workflow created in this chat never gets the automation card; its final-run card finishes it", () => {
+  const review = part({ ok: true, data });
+  expect(liveAutomationReviews([review])).toEqual(new Map([[id, "review"]]));
+  expect(liveAutomationReviews([review], new Set([id])).size).toBe(0);
 });

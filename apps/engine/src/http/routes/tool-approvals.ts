@@ -340,6 +340,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
           approval_id: view.approval_id,
           decision,
           approver_user_id: granted_by_user_id,
+          approver_session_id: approver.session_id,
           resume: (resume) =>
             enqueueApprovalElicitationResume(resume, db, c.get("boss") ?? getBoss()),
         },

@@ -1,6 +1,6 @@
-import { STATUS_WORDS, TURN_PHASE_WORDS } from "@ui/i18n/status-words";
 import type { LucideIcon } from "lucide-react";
 import { Check, Circle, Hand, Hourglass, Loader2, Square, X } from "lucide-react";
+import { STATUS_WORDS, TURN_PHASE_WORDS } from "../i18n/status-words";
 
 export { STATUS_WORDS, TURN_PHASE_WORDS };
 
@@ -17,6 +17,15 @@ export const STATUS_STATES = [
 export type StatusState = (typeof STATUS_STATES)[number];
 
 export type StatusTone = "info" | "accent" | "warn" | "ok" | "error" | "neutral";
+
+export const STATUS_PILL_TONE = {
+  info: "info",
+  accent: "info",
+  warn: "warning",
+  ok: "success",
+  error: "danger",
+  neutral: "neutral",
+} as const satisfies Record<StatusTone, "info" | "warning" | "success" | "danger" | "neutral">;
 
 export const STATUS_TONE: Record<StatusState, StatusTone> = {
   preparing: "info",

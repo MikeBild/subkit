@@ -76,6 +76,9 @@ export function createSignInStore(bridge: ConnectBridge, options: StoreOptions =
       case "reportProblem":
         void bridge.reportProblem();
         return;
+      case "openLiveView":
+        void bridge.openLiveView();
+        return;
       case "copyDiagnostics":
         void bridge.copyDiagnostics();
         return;

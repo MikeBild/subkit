@@ -1,4 +1,5 @@
 import { UNTRUSTED_CONTENT_NOTE } from "@shared/untrusted-content.ts";
+import { loadVisibleCatalog } from "../../llm/index.ts";
 import {
   isBusinessDecisionTool,
   pendingPermittedRemedy,
@@ -17,6 +18,7 @@ import {
   authoringSkillsForTurn,
   authoringStageOpen,
   collectSyntheticWorkflowSlugs,
+  creationAuthoringSkills,
   type ExecutionToolGateDecision,
   resolveExecutionToolGate,
   resolveNamedWorkflowSlug,
@@ -60,6 +62,17 @@ function freshSignals(): TurnSignals {
   };
 }
 
+async function namedSavedWorkflow(base: TurnBase, state: TurnState): Promise<string | null> {
+  const { p, ingestedUserMessage, detectedIntent } = base;
+  if (!p.principal || !ingestedUserMessage) return null;
+  if (detectedIntent.startNewWorkflow === true || detectsAuthoringRequest(ingestedUserMessage))
+    return null;
+  const own = state.draft.workflow?.slug ?? null;
+  const catalog = await loadVisibleCatalog(p.principal, p.db);
+  const slugs = new Set(catalog.workflows.map((row) => row.slug).filter((slug) => slug !== own));
+  return resolveNamedWorkflowSlug(ingestedUserMessage, slugs);
+}
+
 async function gateExecutionTools(
   base: TurnBase,
   state: TurnState,
@@ -74,7 +87,7 @@ async function gateExecutionTools(
     conversation_id: p.conversation_id,
     recent_user_message: ingestedUserMessage,
   });
-  const executionGate = resolveExecutionToolGate({
+  const gateState = {
     hasBoundSavedWorkflow: hasBoundSavedWorkflowTarget(base.workflowIdForTurn, state.draft),
     explicitlyNamedWorkflowSlug: namedWorkflowSlug,
     explicitExternalAction:
@@ -89,7 +102,13 @@ async function gateExecutionTools(
       detectedIntent.reason === "tool_capability_question" ||
       detectedIntent.reason === "explicit_connector_probe",
     suppressLiveExecution: executionSuppression.live,
-  });
+  };
+  const firstGate = resolveExecutionToolGate(gateState);
+  const savedName =
+    firstGate.reason === "authoring_no_target" ? await namedSavedWorkflow(base, state) : null;
+  const executionGate = savedName
+    ? resolveExecutionToolGate({ ...gateState, explicitlyNamedWorkflowSlug: savedName })
+    : firstGate;
   const readTool = detectedIntent.requestExternalRead === true ? tools.run_workflow : undefined;
   const removedExecutionTools = applyExecutionToolGate(
     tools,
@@ -202,11 +221,15 @@ export async function resolveTurnPalette(
       ...authoringSkillsForTurn({
         surface: p.surface,
         draft: state.draft,
-        userMessage: ingestedUserMessage,
-        startNewWorkflow: base.detectedIntent.startNewWorkflow === true,
+        userMessage: base.creationRequest ? base.currentUserText : ingestedUserMessage,
+        startNewWorkflow:
+          base.detectedIntent.startNewWorkflow === true ||
+          base.creationRequest === "workflow" ||
+          base.creationRequest === "agent",
         boundConnector: activeConnectorId !== null,
         boundWorkflow: workflowIdForTurn !== null,
       }),
+      ...(p.surface === "chat" ? [] : creationAuthoringSkills(base.creationRequest)),
     ]),
   ];
   logger.debug({

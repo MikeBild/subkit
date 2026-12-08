@@ -1,6 +1,6 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { createSseParser } from "@shared/sse.ts";
-import { type OpenQuestion, typedReply } from "@shared/typed-reply.ts";
+import { finalRunCardReply, type OpenQuestion, typedReply } from "@shared/typed-reply.ts";
 import { cockpitApiHref } from "@/app/installation-context";
 import { apiCall } from "./call";
 import { tenantContextHeaders } from "./tenant-context";
@@ -118,10 +118,23 @@ async function streamConversation(
     const errorBody = await response.json().catch(() => null);
     throw failure(response.status, errorBody, response.headers.get("x-trace-id"));
   }
+  if (response.headers.get("content-type")?.includes("application/json")) {
+    const replay = (await response.json().catch(() => null)) as {
+      outcome?: ConversationRun | null;
+      card?: { state?: string };
+    } | null;
+    if (replay?.outcome) return replay.outcome;
+    throw new ApiError(
+      409,
+      { code: cardRefusalCode(replay?.card?.state), message: "The card was already answered." },
+      response.headers.get("x-trace-id"),
+    );
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   const parse = createSseParser();
   let outcome: ConversationRun | null = null;
+  let refusedCard: string | null = null;
   const pathId = path.match(/^\/v1\/conversations\/([^/]+)/)?.[1];
   let expectedId = pathId ? decodeURIComponent(pathId) : null;
   while (true) {
@@ -161,13 +174,54 @@ async function streamConversation(
         );
       else if (eventName === "conversation_started")
         onEvent?.({ ...parsed, type: "conversation_started" });
-      else onEvent?.(parsed);
+      else {
+        if (parsed.type === "data_part" && parsed.data_type === "card") {
+          const state = (parsed.payload as { state?: unknown } | undefined)?.state;
+          refusedCard = typeof state === "string" ? state : refusedCard;
+        }
+        onEvent?.(parsed);
+      }
     }
     if (done) break;
   }
+  if (!outcome && refusedCard)
+    throw new ApiError(
+      409,
+      { code: cardRefusalCode(refusedCard), message: "The card is no longer open." },
+      null,
+    );
   if (!outcome)
     throw new ApiError(500, { message: "Conversation stream ended without an outcome" }, null);
   return outcome;
+}
+
+const CARD_REFUSALS: Readonly<Record<string, string>> = {
+  fulfilled: "card_already_answered",
+  superseded: "card_superseded",
+  expired: "card_expired",
+  cancelled: "card_cancelled",
+};
+
+export function cardRefusalCode(state: string | undefined): string {
+  return (state && CARD_REFUSALS[state]) || "card_busy";
+}
+
+export type CardActBody = {
+  action: "answer" | "cancel" | "send" | "dismiss";
+  output?: unknown;
+};
+
+export function cardActPath(conversationId: string, cardId: string): string {
+  return `/v1/conversations/${encodeURIComponent(conversationId)}/cards/${encodeURIComponent(cardId)}/act`;
+}
+
+function actOnCardStream(
+  conversationId: string,
+  cardId: string,
+  body: CardActBody,
+  onEvent?: (event: ConversationStreamEvent) => void,
+): Promise<ConversationRun> {
+  return streamConversation(cardActPath(conversationId, cardId), body, onEvent);
 }
 
 function withReferences(references?: readonly ConversationReference[]) {
@@ -202,9 +256,13 @@ export async function sendConversationTurn(
 ): Promise<ConversationRun> {
   if (input.conversationId) {
     const path = `/v1/conversations/${encodeURIComponent(input.conversationId)}`;
-    const reply = input.pendingElicitation
-      ? typedReply(input.pendingElicitation, input.message)
+    const finalRun = input.pendingElicitation
+      ? finalRunCardReply(input.pendingElicitation, input.message)
       : null;
+    const reply =
+      input.pendingElicitation && !finalRun
+        ? typedReply(input.pendingElicitation, input.message)
+        : null;
     if (input.pendingElicitation && reply?.kind === "refused") {
       throw new ApiError(
         409,
@@ -223,11 +281,24 @@ export async function sendConversationTurn(
         onEvent,
       );
     }
-    return streamConversation(
-      `${path}/messages`,
-      { message: input.message, ...withReferences(input.references) },
-      onEvent,
-    );
+    try {
+      return await streamConversation(
+        `${path}/messages`,
+        { message: input.message, ...withReferences(input.references) },
+        onEvent,
+      );
+    } catch (error) {
+      const typed = finalRun
+        ? null
+        : engineTypedAnswer(error, input.pendingElicitation?.id ?? null);
+      if (!typed) throw error;
+      return actOnCardStream(
+        input.conversationId,
+        typed.cardId,
+        { action: "answer", output: typed.output },
+        onEvent,
+      );
+    }
   }
   return streamConversation(
     "/v1/conversations",
@@ -243,6 +314,19 @@ export async function sendConversationTurn(
   );
 }
 
+export function engineTypedAnswer(
+  error: unknown,
+  shownQuestionId: string | null,
+): { cardId: string; output: Record<string, unknown> } | null {
+  if (!(error instanceof ApiError) || error.code !== "pending_elicitation_blocked") return null;
+  const output = error.details?.typed_answer;
+  const pending = error.details?.pending_elicitation;
+  const id = pending && typeof pending === "object" ? (pending as { id?: unknown }).id : undefined;
+  if (!output || typeof output !== "object" || Array.isArray(output)) return null;
+  if (typeof id !== "string" || id !== shownQuestionId) return null;
+  return { cardId: id, output: output as Record<string, unknown> };
+}
+
 export function renameConversation(id: string, title: string): Promise<Conversation> {
   return apiCall("patch", "/v1/conversations/{id}", { path: { id }, body: { title } });
 }
@@ -256,13 +340,10 @@ export type ChoiceAnswer =
   | { kind: "many"; values: string[] }
   | { kind: "dismiss" };
 
-export function choiceAnswerBody(answer: ChoiceAnswer): {
-  output: unknown;
-  status?: "cancelled";
-} {
-  if (answer.kind === "one") return { output: { value: answer.value } };
-  if (answer.kind === "many") return { output: { values: answer.values } };
-  return { output: null, status: "cancelled" };
+export function choiceAnswerBody(answer: ChoiceAnswer): CardActBody {
+  if (answer.kind === "one") return { action: "answer", output: { value: answer.value } };
+  if (answer.kind === "many") return { action: "answer", output: { values: answer.values } };
+  return { action: "cancel" };
 }
 
 export function respondToChatChoice(
@@ -271,11 +352,7 @@ export function respondToChatChoice(
   answer: ChoiceAnswer,
   onEvent?: (event: ConversationStreamEvent) => void,
 ): Promise<ConversationRun> {
-  return streamConversation(
-    `/v1/conversations/${encodeURIComponent(conversationId)}/elicitations/${encodeURIComponent(elicitationId)}/respond`,
-    choiceAnswerBody(answer),
-    onEvent,
-  );
+  return actOnCardStream(conversationId, elicitationId, choiceAnswerBody(answer), onEvent);
 }
 
 function respondToChatElicitation(
@@ -284,11 +361,7 @@ function respondToChatElicitation(
   output: Readonly<Record<string, unknown>>,
   onEvent?: (event: ConversationStreamEvent) => void,
 ): Promise<ConversationRun> {
-  return streamConversation(
-    `/v1/conversations/${encodeURIComponent(conversationId)}/elicitations/${encodeURIComponent(elicitationId)}/respond`,
-    { output },
-    onEvent,
-  );
+  return actOnCardStream(conversationId, elicitationId, { action: "answer", output }, onEvent);
 }
 
 export function respondToToolCallStream(
@@ -310,9 +383,10 @@ export function respondToChatApproval(
   confirmed: boolean,
   onEvent?: (event: ConversationStreamEvent) => void,
 ): Promise<ConversationRun> {
-  return streamConversation(
-    `/v1/conversations/${encodeURIComponent(conversationId)}/elicitations/${encodeURIComponent(elicitationId)}/respond`,
-    { output: { confirmed } },
+  return actOnCardStream(
+    conversationId,
+    elicitationId,
+    { action: "answer", output: { confirmed } },
     onEvent,
   );
 }
@@ -349,9 +423,5 @@ export function respondToChatForm(
   output: Record<string, unknown>,
   onEvent?: (event: ConversationStreamEvent) => void,
 ): Promise<ConversationRun> {
-  return streamConversation(
-    `/v1/conversations/${encodeURIComponent(conversationId)}/elicitations/${encodeURIComponent(elicitationId)}/respond`,
-    { output },
-    onEvent,
-  );
+  return actOnCardStream(conversationId, elicitationId, { action: "answer", output }, onEvent);
 }

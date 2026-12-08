@@ -1,3 +1,4 @@
+import { FAILED_RUN_STATUSES as FAILED } from "@ui/lib/run-history";
 export const RUNS_FILTER_PARAMS = {
   workflowId: "runs_workflow",
   status: "runs_status",
@@ -32,7 +33,7 @@ export const REQUEST_SOURCES = [
   "queue",
 ] as const;
 
-export const FAILED_RUN_STATUSES: ReadonlySet<string> = new Set(["failed", "timed_out", "aborted"]);
+export const FAILED_RUN_STATUSES: ReadonlySet<string> = new Set(FAILED);
 
 export interface RunsFilter {
   status: string;
@@ -133,10 +134,16 @@ export function runsSheetOpen(search: string): boolean {
   return new URLSearchParams(search).get("runs") === "all";
 }
 
-export function runsSheetSearch(search: string, open: boolean): string {
+export function runsSheetSearch(
+  search: string,
+  open: boolean,
+  filter: { workflowId?: string | null } = {},
+): string {
   const params = new URLSearchParams(search);
-  if (open) params.set("runs", "all");
-  else {
+  if (open) {
+    params.set("runs", "all");
+    if (filter.workflowId) params.set(RUNS_FILTER_PARAMS.workflowId, filter.workflowId);
+  } else {
     params.delete("runs");
     for (const key of RUNS_FILTER_KEYS) params.delete(key);
   }

@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { WORKFLOW_COLLECTION_STATES } from "@shared/collection-states.ts";
 import { WORKFLOW_OPERATING_STATUSES } from "@shared/workflow-operating-status.ts";
 import type { Executor } from "../../db/client.ts";
 import {
@@ -17,6 +18,7 @@ import {
 } from "../../workflows/recipe-origin.ts";
 import { TriggerSchema, type WorkflowDef } from "../../workflows/types.ts";
 import { CatalogSourceSchema } from "../catalog-metadata.ts";
+import { CountRecordSchema, NextCursorSchema, stateFacetSchema } from "../collection-facets.ts";
 import { type Rejection, reject } from "./index.ts";
 
 export const WorkflowSchema = z
@@ -77,44 +79,47 @@ export const WorkflowSchema = z
   })
   .openapi("Workflow");
 
+const AuthorityEnvironmentSchema = z
+  .object({
+    state: z.enum([
+      "approved",
+      "not_yet_valid",
+      "expired",
+      "revoked",
+      "superseded",
+      "exhausted",
+      "invalidated",
+      "unavailable",
+    ]),
+    ready_for_new_run: z.boolean(),
+    workflow_version_id: z
+      .string()
+      .nullable()
+      .describe("The workflow version this approval covers."),
+    version: z.number().int().nullable().describe("The version number this approval covers."),
+    valid_until: z
+      .string()
+      .nullable()
+      .describe("End of the approval; null when it applies until revoked."),
+    max_runs: z.number().int().nullable().describe("Run limit; null when there is none."),
+    remaining_runs: z.number().int().nullable(),
+  })
+  .nullable();
+
+const AuthorityEnvironmentsSchema = z
+  .object({ dev: AuthorityEnvironmentSchema, prod: AuthorityEnvironmentSchema })
+  .describe(
+    "The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more.",
+  );
+
 export const WorkflowDetailSchema = WorkflowSchema.extend({
   definition: z.object({ name: z.string(), steps: z.array(z.unknown()) }).passthrough(),
+  authority_environments: AuthorityEnvironmentsSchema,
 }).openapi("WorkflowDetail");
 
 const WorkflowListItemSchema = WorkflowSchema.extend({
   connectors: z.array(z.string()),
-  authority_environments: z.object({
-    dev: z
-      .object({
-        state: z.enum([
-          "approved",
-          "not_yet_valid",
-          "expired",
-          "revoked",
-          "superseded",
-          "exhausted",
-          "invalidated",
-          "unavailable",
-        ]),
-        ready_for_new_run: z.boolean(),
-      })
-      .nullable(),
-    prod: z
-      .object({
-        state: z.enum([
-          "approved",
-          "not_yet_valid",
-          "expired",
-          "revoked",
-          "superseded",
-          "exhausted",
-          "invalidated",
-          "unavailable",
-        ]),
-        ready_for_new_run: z.boolean(),
-      })
-      .nullable(),
-  }),
+  authority_environments: AuthorityEnvironmentsSchema,
 }).openapi("WorkflowListItem");
 
 export const WorkflowListResponse = z
@@ -122,6 +127,14 @@ export const WorkflowListResponse = z
     items: z.array(WorkflowListItemSchema),
     total: z.number().int().nonnegative(),
     categories: z.array(z.object({ category: z.string(), count: z.number().int().nonnegative() })),
+    next_cursor: NextCursorSchema,
+    facets: z
+      .object({
+        state: stateFacetSchema(WORKFLOW_COLLECTION_STATES),
+        category: CountRecordSchema,
+      })
+      .optional()
+      .describe("Present only with facets=true."),
   })
   .openapi("WorkflowListResponse");
 
@@ -170,6 +183,7 @@ export function serializeWorkflowDetail(w: svc.WorkflowView, binding: TriggerBin
   return {
     ...serializeWorkflow(w, binding),
     definition: w.definition as unknown as z.infer<typeof WorkflowDetailSchema>["definition"],
+    authority_environments: w.authority_environments ?? { dev: null, prod: null },
   };
 }
 
@@ -183,7 +197,14 @@ export function toWorkflowListItem(entry: WorkflowListEntry) {
 }
 
 export async function serializeOne(w: svc.WorkflowView, tenantId: string, db: Executor) {
-  return serializeWorkflowDetail(w, await loadWorkflowBinding(tenantId, w.id, db));
+  return serializeWorkflowDetail(
+    {
+      ...w,
+      authority_environments:
+        w.authority_environments ?? (await svc.loadWorkflowAuthorityEnvironments(db, tenantId, w)),
+    },
+    await loadWorkflowBinding(tenantId, w.id, db),
+  );
 }
 
 export function recipeOriginRejection(origin: RecipeOrigin, definition: unknown): Rejection | null {

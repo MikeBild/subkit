@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { setConfigKey } from "../../config/loader.ts";
 import {
   type MockOAuthServer,
   startMockOAuthServer,
 } from "../../credentials/oauth2/tests/mock-server.ts";
-import { connectors, conversations } from "../../db/schema/index.ts";
+import { auditLog, connectors, conversations, toolApprovals } from "../../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setup.ts";
 import { openedElicitation } from "../../test-helpers/elicitations.ts";
 import { requestApproval } from "../../tools/approval.ts";
@@ -125,6 +126,14 @@ for (const signIn of [false, true])
     );
     const followUp = await getElicitation(server.tenantId, pending!.id, server.db);
     expect(followUp).not.toBeNull();
+    expect(followUp!.input).toMatchObject({ kind: "authorization" });
+    const audits = await server.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, followUp!.id));
+    expect(audits.find((row) => row.action === "approval.requested")?.metadata).toMatchObject({
+      confirmation_kind: "authorization",
+    });
     const authorizationUrl = (followUp!.input as { authorization_url: string }).authorization_url;
     expect(authorizationUrl).not.toContain("REDACTED");
     expect(new URL(authorizationUrl).searchParams.get("state")).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -146,6 +155,10 @@ for (const signIn of [false, true])
       },
       server.db,
     );
+    const grantsBefore = await server.db
+      .select()
+      .from(toolApprovals)
+      .where(eq(toolApprovals.tenant_id, server.tenantId));
     const unfinished = await maybeAutoPersistFromElicitation({
       tenant_id: server.tenantId,
       conversation_id: conversation!.id,
@@ -157,5 +170,19 @@ for (const signIn of [false, true])
       db: server.db,
     });
     expect(unfinished.synthetic_result?.ok).toBe(signIn);
+    expect(JSON.stringify(unfinished)).not.toContain("write_not_dispatched");
+    expect(
+      await server.db
+        .select()
+        .from(toolApprovals)
+        .where(eq(toolApprovals.tenant_id, server.tenantId)),
+    ).toEqual(grantsBefore);
+    const completed = await getConversation(server.tenantId, conversation!.id, server.db);
+    expect(
+      completed?.tool_calls
+        .filter((call) => !detail?.tool_calls.some((previous) => previous.id === call.id))
+        .map((call) => call.tool),
+    ).toEqual(["authenticate_oauth"]);
+
     expect(unfinished.synthetic_result?.data).toMatchObject({ authenticated: signIn });
   });

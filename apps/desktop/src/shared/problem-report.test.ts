@@ -11,9 +11,12 @@ import {
   reportBody,
   reportOutcome,
   reportPreview,
+  reportRoute,
   reportTarget,
+  SUPPORT_HREF,
 } from "./problem-report.ts";
 import { emptyStore, type Profile, upsertProfile } from "./profiles.ts";
+import { cockpitUrl } from "./server-address.ts";
 
 const REPORT_ID = "3f2c1b9a-7d4e-4c1a-9b8e-2a6f0c5d1e77";
 const DEVICE = "9a1e5c7d-2b4f-4e6a-8c0d-1f3b5d7e9a2c";
@@ -224,6 +227,30 @@ describe("reportTarget", () => {
       deviceId: undefined,
     });
     expect(reportTarget(null, null)).toBeNull();
+  });
+});
+
+describe("reportRoute", () => {
+  const profile = (patch: Partial<Profile> = {}): Profile => ({
+    ...(upsertProfile(emptyStore(), "https://work.example", {}, DEVICE).profiles[0] as Profile),
+    ...patch,
+  });
+  const signedIn = profile({ installationId: "i1", cockpitPath: "/cockpit", feedbackPath: "/f" });
+
+  test("a signed-in, online server takes the report into the chat support card", () => {
+    expect(reportRoute(signedIn, "online")).toBe("chat");
+    expect(SUPPORT_HREF).toBe("/chat?feedback=1");
+    expect(cockpitUrl("https://work.example", "/cockpit", SUPPORT_HREF)).toBe(
+      "https://work.example/cockpit/chat?feedback=1",
+    );
+  });
+
+  test("offline, signed out or without feedback support it keeps the native report window", () => {
+    for (const connection of ["offline", "connecting", "expired", "revoked"] as const)
+      expect(reportRoute(signedIn, connection)).toBe("report");
+    expect(reportRoute(profile(), "online")).toBe("report");
+    expect(reportRoute({ ...signedIn, feedbackPath: null }, "online")).toBe("report");
+    expect(reportRoute(null, "online")).toBe("report");
   });
 });
 

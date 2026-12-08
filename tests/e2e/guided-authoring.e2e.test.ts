@@ -24,7 +24,7 @@ function bearer(): HeadersInit {
 }
 
 describe("guided authoring smoke", () => {
-  test("connector-first journey selects manual review, then saves an inert workflow draft", async () => {
+  test("connector-first journey saves the connector on its own, asks once, then saves an inert workflow draft", async () => {
     const turn1 = await cli(["--p", "subkit engine onboarding", "--output", "json"], {
       env,
       persona: "admin",
@@ -37,7 +37,7 @@ describe("guided authoring smoke", () => {
       tool_calls: Array<{ name: string }>;
       pending_elicitation?: { id: string; tool_name: string };
     }>(turn1);
-    expect(["awaiting_input", "completed"]).toContain(body1.status);
+    expect(body1.status).toBe("awaiting_input");
     expect(body1.pending_elicitation?.tool_name).toBe("ask_user_confirm");
     expect(body1.tool_calls.map((call) => call.name)).toEqual(
       expect.arrayContaining([
@@ -46,31 +46,13 @@ describe("guided authoring smoke", () => {
         "validate_connector_draft",
         "probe_connector_draft",
         "save_connector_draft",
+        "edit_workflow_patch",
+        "dry_run_step",
       ]),
     );
 
-    const approveConnectorSave = await fetch(
-      `${env.baseUrl}/v1/conversations/${body1.session_id}/elicitations/${body1.pending_elicitation?.id}/respond`,
-      {
-        method: "POST",
-        headers: {
-          ...bearer(),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ output: { confirmed: true } }),
-      },
-    );
-    expect(approveConnectorSave.status).toBe(200);
-    const resumedSave = (await approveConnectorSave.json()) as {
-      status: string;
-      pending_elicitation_id?: string;
-      committed_workflow_id?: string;
-    };
-    expect(["awaiting_input", "active"]).toContain(resumedSave.status);
-    expect(resumedSave.pending_elicitation_id).toBeDefined();
-
     const approveCommit = await fetch(
-      `${env.baseUrl}/v1/conversations/${body1.session_id}/elicitations/${resumedSave.pending_elicitation_id}/respond`,
+      `${env.baseUrl}/v1/conversations/${body1.session_id}/elicitations/${body1.pending_elicitation?.id}/respond`,
       {
         method: "POST",
         headers: {

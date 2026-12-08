@@ -7,7 +7,10 @@ import {
   serializeEvent,
   TASK_RUN_CONTINUATION_ORIGIN,
   type TurnEvent,
+  UI_MESSAGE_STREAM_FORMAT,
+  uiMessageStreamResponse,
 } from "../../../conversations/public/authoring.ts";
+import { cardsOf } from "../../../conversations/public/elicitation.ts";
 import { getConversation } from "../../../conversations/public/lifecycle.ts";
 import { withoutApprovalHandle } from "../../../conversations/public/tool-contract.ts";
 import { NotFoundError } from "../../errors.ts";
@@ -29,6 +32,18 @@ export function registerStreamRoutes(app: OpenAPIHono<AppEnv>): void {
       conversationLocale(c.req.header("cookie"), c.req.header("accept-language")),
     );
     if (!detail) throw new NotFoundError("conversation");
+    const cards = await cardsOf(db, { tenant_id: principal.tenant_id, conversation_id: id });
+    const cardEvents: TurnEvent[] = cards.map((card) => ({
+      type: "data_part",
+      data_type: "card",
+      payload: card,
+    }));
+
+    if (c.req.query("format") === UI_MESSAGE_STREAM_FORMAT)
+      return uiMessageStreamResponse(`resume-${id}`, [
+        ...cardEvents,
+        { type: "completed", status: detail.conversation.status },
+      ]);
 
     return streamSSE(c, async (stream) => {
       if (detail.playbook)
@@ -170,6 +185,7 @@ export function registerStreamRoutes(app: OpenAPIHono<AppEnv>): void {
       await flushTurnCitations();
       for (const call of orphanCalls) await emitCall(call);
       for (const elicit of orphanElicits) await emitElicit(elicit);
+      for (const event of cardEvents) await stream.writeSSE(serializeEvent(event));
       if (detail.conversation.status === "committed" && detail.conversation.target_workflow_id) {
         await stream.writeSSE(
           serializeEvent({

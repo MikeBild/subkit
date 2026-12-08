@@ -226,11 +226,16 @@ test("runs an authorized dev intent exactly once under concurrent resumes", asyn
   expect(reloaded?.resume_summary?.live_test).toEqual({
     execution_id: execution.id,
     status: "succeeded",
+    held: false,
   });
 });
 
 test("does not dispatch without authority, after a veto, or for a stale version", async () => {
-  for (const options of [{}, { authority: true, veto: true }, { authority: true, stale: true }]) {
+  for (const [options, reason] of [
+    [{}, "run_rejected"],
+    [{ authority: true, veto: true }, "execution_suppressed"],
+    [{ authority: true, stale: true }, "version_not_current"],
+  ] as const) {
     const f = await fixture(options);
     const result = await continueConversationDevLiveTest({
       db: ctx.testDb.db,
@@ -240,7 +245,7 @@ test("does not dispatch without authority, after a veto, or for a stale version"
       workflow_id: f.workflow.id,
       workflow_version_id: f.version.id,
     });
-    expect(result.state).toBe("blocked");
+    expect(result).toMatchObject({ state: "blocked", reason });
     const rows = await ctx.testDb.db
       .select()
       .from(executions)
@@ -317,7 +322,8 @@ test("retries a queued admission after enqueue failure and dispatches once", asy
     },
   } as unknown as PgBoss;
   const failedEnqueue = await continueConversationDevLiveTest({ ...input, boss: unavailable });
-  expect(failedEnqueue.state).toBe("blocked");
+  if (failedEnqueue.state !== "blocked")
+    throw new Error(`expected blocked, got ${failedEnqueue.state}`);
   expect(failedEnqueue.execution_id).toBeDefined();
   const executionId = failedEnqueue.execution_id;
   if (!executionId) throw new Error("execution");

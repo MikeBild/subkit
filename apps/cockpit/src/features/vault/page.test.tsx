@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { OverviewItem } from "@/api/vault";
 import { render } from "@/features/settings/model/settings-fixtures";
-import { groupByKind, type VaultItem } from "@/features/vault/model/vault";
+import type { VaultItem } from "@/features/vault/model/vault";
 import { overviewKey, overviewList } from "./model/overview";
-import { VaultActivityList, VaultDetail, VaultEmpty, VaultList, VaultRevealed } from "./page";
+import { vaultEntries } from "./model/view";
+import { VaultActivityList, VaultCollection, VaultDetail, VaultEmpty, VaultRevealed } from "./page";
 
 function handle(path: string): string {
   return `\${secret.${path}}`;
@@ -50,21 +51,37 @@ function detail(entry: VaultItem, permissions: readonly string[] = [], revealed 
 }
 
 describe("vault list", () => {
-  test("groups by kind and shows environment, version, scope and that it was never used", () => {
+  test("each entry shows its icon, name, kind with masked hint and last use", () => {
     const html = render(
-      <VaultList
-        groups={groupByKind([item(), item({ id: "2", name: "erp", kind: "login" })])}
+      <VaultCollection
+        entries={vaultEntries(
+          [
+            item(),
+            item({
+              id: "2",
+              name: "erp",
+              kind: "login",
+              metadata: { username_hint: "ad…" },
+              last_used_at: "2026-12-01T08:00:00.000Z",
+            }),
+          ],
+          [],
+          (entry) => ({ name: entry.name, description: "" }),
+        )}
+        permissions={["vault:read"]}
         onOpen={() => {}}
       />,
     );
-    expect(html).toContain('data-testid="vault-group-secret"');
-    expect(html).toContain('data-testid="vault-group-login"');
-    expect(html).toContain("API-Key oder Token");
-    expect(html).toContain("Version 2");
+    expect(html).toContain('data-testid="vault-list"');
+    expect(html).toContain('data-slot="vault-item"');
+    expect(html).toContain('data-variant="row"');
+    expect(html).toContain('data-slot="kind-icon"');
+    expect(html).toContain("crm-token");
+    expect(html).toContain("Login · ad…");
     expect(html).toContain("Noch nie genutzt");
-    expect(html).toContain("Echtbetrieb");
-    expect(html).toContain("Arbeitsbereich");
-    expect(html).toContain('data-testid="vault-item-crm-token-prod-open"');
+    expect(html).toContain("Zuletzt genutzt:");
+    expect(html).toContain("API-Key");
+    expect(html).not.toContain("s3cr3t");
   });
 
   test("the empty vault explains adding an entry and the handle", () => {
@@ -98,24 +115,20 @@ describe("vault overview", () => {
     const linked = item({ id: "linked", kind: "connector" });
     const direct = item();
     const sources = [entry, { ...entry, source: "vault" as const, id: direct.id }];
-    const view = overviewList([linked, direct], sources, "workspace", "all", "");
-    expect(view.groups.flatMap((group) => group.items)).toEqual([direct]);
+    const view = overviewList([linked, direct], sources, "workspace");
+    expect(view.stored).toEqual([direct]);
     expect(view.managed).toEqual([entry]);
-    expect([...view.sources].sort()).toEqual(["outbound_connection", "vault"]);
-    expect(overviewList([linked], undefined, "workspace", "all", "").groups[0]?.items).toEqual([
-      linked,
-    ]);
+    expect(overviewList([linked], undefined, "workspace").stored).toEqual([linked]);
   });
 
-  test("filters by source and scope before searching and distinguishes instance and workspace settings", () => {
+  test("filters by scope and distinguishes instance and workspace settings", () => {
     const local = { ...entry, source: "ai_setting" as const };
     const global = { ...local, scope: "instance" as const };
     expect(overviewKey(local)).not.toEqual(overviewKey(global));
     const records = [local, global, entry];
-    expect(overviewList([], records, "workspace", "ai_setting", " TEAM ").managed).toEqual([local]);
-    expect(overviewList([], records, "instance", "all", "").managed).toEqual([global]);
-    expect(overviewList([], records, "person", "all", "").managed).toEqual([]);
-    expect(overviewList([], records, "workspace", "ai_setting", "other").managed).toEqual([]);
+    expect(overviewList([], records, "workspace").managed).toEqual([local, entry]);
+    expect(overviewList([], records, "instance").managed).toEqual([global]);
+    expect(overviewList([], records, "person").managed).toEqual([]);
   });
 });
 
@@ -147,14 +160,14 @@ describe("vault detail", () => {
     );
     expect(html).toContain('data-testid="vault-connector-link"');
     expect(html).not.toContain('data-testid="vault-handle"');
-    expect(html).toContain("Connector HubSpot öffnen");
+    expect(html).toContain("Konnektor HubSpot öffnen");
     expect(html).not.toContain('data-testid="vault-rotate"');
     expect(html).toContain('data-testid="vault-delete"');
   });
 
   test("a template client names its template", () => {
     const html = detail(item({ kind: "template_client", template_slug: "google" }));
-    expect(html).toContain("Connector-Vorlage google");
+    expect(html).toContain("Konnektor-Vorlage google");
   });
 
   test("revealed values show with copy and the countdown", () => {

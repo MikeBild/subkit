@@ -1,16 +1,17 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { STATUS_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
 import { ErrorNotice } from "@ui/molecules/error-notice";
-import { Check, ChevronRight, Minus, X } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 import { useActorDirectory } from "@/app/actor-directory";
 import { actorDirectoryName } from "@/app/actor-directory-model";
+import { useDisplayTimeZone } from "@/app/display-time-zone";
 import { absolute, runHref, workflowHref } from "@/app/links";
 import { useSession } from "@/app/session";
 import { useNameIndex } from "@/app/use-decisions";
@@ -21,19 +22,13 @@ import {
   type Fact,
   FactList,
   RecordSheet,
-  RowsSkeleton,
   Section,
-  SideOverlayLayer,
-  SideStatus,
   StatusBadge,
   StatusRail,
   StatusStrip,
   SummaryLine,
   statusStateWord,
-  statusTone,
   TechnicalDetails,
-  useSheetDocked,
-  useSideDetailsAvailable,
 } from "@/components/cockpit/patterns";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { MISSING } from "@/components/cockpit/table-columns";
@@ -42,28 +37,26 @@ import { connectorAuthState } from "@/features/connectors/model";
 import { refusedSignIn } from "@/features/grants";
 import {
   DeviceStepTimeline,
-  RunResultDocument,
-  RunStepGraph,
   RunWhy,
   runFailureKind,
   runFailureRows,
-  runGraphSteps,
   runResultMarkdown,
   useDeviceSteps,
 } from "@/features/operations";
-import { useCurrentVersionDag } from "@/features/workflows";
+import { stepRole, useCurrentVersionDag } from "@/features/workflows";
 import { definitionKind, stepDefinitionsOf, stepKindKey } from "@/features/workflows/model";
 import { reportFailure } from "@/lib/action-failure";
-import { pluralKey, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { remedyFor } from "@/lib/remedy";
 import { statusLabel } from "@/lib/status-label";
-import type { BadgeTone } from "@/lib/status-tone";
+import { useHeldRunAction } from "../hooks/use-held-run";
+import { useOutputTitles } from "../hooks/use-output-titles";
 import {
   payloadEvidence,
   runDurationMs,
+  runHeaderBadge,
   runPermissionEvidence,
   runVerdict,
   stepEffectKind,
@@ -73,6 +66,12 @@ import {
 } from "../model/run-outcome";
 import { runIsLive, runRail } from "../model/run-rail";
 import {
+  environmentLabelKey,
+  runStepRole,
+  stepsOpenByDefault,
+  stepsSummary,
+} from "../model/run-result-view";
+import {
   formatRunDuration,
   isExecutionRecord,
   type OutcomeSentence,
@@ -81,6 +80,7 @@ import {
   type RunFact,
   rerunFailureText,
   runCaller,
+  runCauseLinks,
   runCostFacts,
   runOutcomeSentence,
   runStatusSentence,
@@ -98,7 +98,16 @@ import {
   uncertainStepKeys,
 } from "../model/uncertain-write";
 import { ExternalMcpTaskInput } from "./external-mcp-task-input";
+import { RunOutputView } from "./run-output-view";
+import {
+  RunResultSection,
+  RunStepChain,
+  RunStepsDisclosure,
+  type StepKindOf,
+  type StepRoleOf,
+} from "./run-page-parts";
 import { RunRecordsCard } from "./run-result-card";
+import { RunMetaLine } from "./run-result-surface";
 import { UncertainWrite } from "./uncertain-write";
 
 type Execution = components["schemas"]["Execution"];
@@ -183,8 +192,97 @@ export function RerunAction({ run, onStarted }: { run: Execution; onStarted(id: 
 
 const isLive = runIsLive;
 
-function Layer({ page, children }: { page: boolean; children: ReactNode }) {
-  return page ? children : <SideOverlayLayer>{children}</SideOverlayLayer>;
+const RUN_BODY = "flex min-w-0 flex-col gap-6";
+const STEP_CHAIN =
+  "relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[9px] before:w-px before:bg-border";
+const PANEL = "rounded-xl border bg-card p-6";
+const LOADING_STEPS = 3;
+
+function RunStepsSkeleton({ page }: { page: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className={RUN_BODY}
+      data-testid="run-detail-loading"
+      data-slot="run-steps-skeleton"
+    >
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      {page ? (
+        <div aria-hidden className={PANEL}>
+          <div className="flex flex-wrap gap-6">
+            {Array.from({ length: LOADING_STEPS }, (_, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <Skeleton className="size-8 rounded-full" />
+                <Skeleton className="h-4 w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div aria-hidden className={PANEL}>
+        <div className="mb-3 flex items-center gap-3">
+          <Skeleton className="size-8 rounded-lg" />
+          <Skeleton className="h-5 w-24" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      </div>
+      <div aria-hidden className="flex flex-col gap-3">
+        <Skeleton className="h-6 w-24" />
+        <ol className={STEP_CHAIN}>
+          {Array.from({ length: LOADING_STEPS }, (_, index) => (
+            <li key={index} className="relative flex w-full items-start gap-3 pb-3">
+              <Skeleton className="relative z-10 mt-0.5 size-5 shrink-0 rounded-full" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className={cn("h-5", index % 2 ? "w-1/3" : "w-1/2")} />
+                <Skeleton className="h-4 w-32" />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+export function RunDetailSkeleton() {
+  return (
+    <div className={RUN_BODY} data-slot="run-detail-skeleton">
+      <StatusStrip tone="info" line="" loading />
+      <SummaryLine text="" loading />
+      <FactList items={[]} loading={1} />
+      <RunStepsSkeleton page />
+    </div>
+  );
+}
+
+export function RunHeaderMeta({ run }: { run: Execution }) {
+  const { t, locale } = useI18n();
+  const timeZone = useDisplayTimeZone();
+  const directory = useActorDirectory(true);
+  const caller = runCaller(run, directory, t);
+  const ms = runDurationMs(run);
+  const environment = environmentLabelKey(
+    (run as Execution & { execution_environment?: string }).execution_environment,
+  );
+  const badge = runHeaderBadge(run as Execution & { outcome?: { kind?: string } | null });
+  return (
+    <RunMetaLine
+      state={badge.state}
+      startedAt={run.started_at}
+      parts={[
+        ms === null ? null : formatRunDuration(locale, ms),
+        environment ? t(environment) : null,
+        caller.who,
+      ]}
+      timeZone={timeZone}
+      testId="run-detail-meta"
+    />
+  );
 }
 
 export function RunDetail({ run, page = false }: { run: Execution; page?: boolean }) {
@@ -193,9 +291,6 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
   const session = useSession();
   const directory = useActorDirectory(true);
   const [openStep, setOpenStep] = useState<number | null>(null);
-  const docked = useSheetDocked();
-  const sideAvailable = useSideDetailsAvailable();
-  const sideStatus = sideAvailable && docked && !page;
   const detail = useQuery({
     queryKey: ["run", run.id],
     queryFn: () => apiCall("get", "/v1/executions/{id}", { path: { id: run.id } }),
@@ -209,7 +304,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     queryFn: () => apiCall("get", "/v1/executions/{id}/cost", { path: { id: run.id } }),
   });
   const current: Execution = isExecutionRecord(detail.data) ? detail.data : run;
-  const kindOf = useRunStepKind(current);
+  const { kindOf, roleOf } = useRunStepKind(current);
   const outcome =
     isExecutionRecord(detail.data) && (detail.data as ExecutionDetail).outcome
       ? (detail.data as ExecutionDetail).outcome
@@ -271,6 +366,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     : outcome?.cause_class === "connector_unavailable"
       ? refusedSignIn(outcome.connector)
       : null;
+  const fieldTitles = useOutputTitles(current.workflow_id);
   const rerun = useRerun(current, (next) => router.history.push(absolute(runHref(next))));
   const rerunnable =
     current.source_kind === "saved" &&
@@ -294,11 +390,21 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           prompt: t("remedy.chatPrompt"),
         })
       : null;
+  const heldAction = useHeldRunAction(
+    current,
+    {
+      held,
+      canRun: session.permissions.includes("workflow:run") && rerunnable,
+      canReadWorkflows,
+    },
+    (href) => router.history.push(absolute(href)),
+  );
+  const succeeded = current.status === "succeeded" && !held && !failed;
   const payloadLabel = payload?.preview
     ? t("runs.detail.preview")
-    : payload?.stepKey
-      ? t("runs.detail.outputOfStep", { step: payload.stepKey })
-      : t("tool.result");
+    : succeeded
+      ? t("runs.result.heading")
+      : t("runs.result.lastOutput");
   const duration =
     runDurationMs(current) === null ? null : formatRunDuration(locale, runDurationMs(current) ?? 0);
 
@@ -349,6 +455,16 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     ),
   });
   const caller = runCaller(current, directory, t);
+  facts.push({
+    label: t("runs.caller.label"),
+    value: (
+      <span className="inline-flex flex-wrap items-center gap-2" data-testid="run-detail-caller">
+        <span>{[caller.who, caller.channel].filter(Boolean).join(" · ")}</span>
+        <StatusBadge state={caller.state} label={t(caller.stateLabel)} />
+      </span>
+    ),
+  });
+  const auditLinks = runCauseLinks(current.id, session.permissions, t);
   const stepNames = useNameIndex(session.permissions, true);
   const step = openStep === null ? null : (stepItems[openStep] ?? null);
   const plannedSteps = (outcome as { planned_steps?: number | null } | null)?.planned_steps;
@@ -382,29 +498,10 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     [current.started_at ? dateTime(current.started_at) : null, duration]
       .filter(Boolean)
       .join(" · ") || undefined;
+  const report = runResultMarkdown(detail.data);
+  const summary = stepsSummary(stepItems);
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-testid="run-detail-body">
-      {sideStatus ? (
-        <Layer page={page}>
-          <SideStatus
-            testId="side-run-status"
-            tone={held ? "warn" : STATUS_TONE[rail.state]}
-            rail
-            line={
-              <StatusRail
-                state={held ? "service" : rail.state}
-                steps={rail.steps}
-                label={railLine}
-                size="sm"
-                live={false}
-                {...(railTitle ? { title: railTitle } : {})}
-                testId="side-run-rail"
-              />
-            }
-            more={sentence?.plain ?? railTitle}
-          />
-        </Layer>
-      ) : null}
+    <div className={RUN_BODY} data-testid="run-detail-body">
       {(failed || held) && sentence ? (
         <ErrorNotice
           testId="run-detail-cause"
@@ -434,20 +531,32 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
               {stepGuidance(failing) ? (
                 <span className="text-xs">{stepGuidance(failing)}</span>
               ) : null}
+              {heldAction?.hintKey ? (
+                <span className="text-xs" data-testid="run-detail-held-hint">
+                  {t(heldAction.hintKey)}
+                </span>
+              ) : null}
             </span>
           }
           primary={
-            remedy
+            heldAction
               ? {
-                  label: t(remedy.labelKey),
-                  onClick: () =>
-                    remedy.kind === "retry"
-                      ? rerun.mutation.mutate()
-                      : router.history.push(absolute(remedy.href)),
-                  pending: remedy.kind === "retry" && rerun.pending,
-                  testId: "run-detail-cause-remedy",
+                  label: t(heldAction.labelKey),
+                  onClick: heldAction.run,
+                  pending: heldAction.pending,
+                  testId: "run-detail-held-action",
                 }
-              : undefined
+              : remedy
+                ? {
+                    label: t(remedy.labelKey),
+                    onClick: () =>
+                      remedy.kind === "retry"
+                        ? rerun.mutation.mutate()
+                        : router.history.push(absolute(remedy.href)),
+                    pending: remedy.kind === "retry" && rerun.pending,
+                    testId: "run-detail-cause-remedy",
+                  }
+                : undefined
           }
           rows={runFailureRows(
             {
@@ -476,7 +585,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           executionId={current.id}
           canAnswer={session.permissions.includes("execution:abort")}
         />
-      ) : sideStatus ? null : isLive(current.status) ? (
+      ) : isLive(current.status) ? (
         <StatusStrip
           tone={STATUS_TONE[rail.state]}
           rail
@@ -492,55 +601,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
             />
           }
         />
-      ) : (
-        <StatusStrip
-          tone={STATUS_TONE[rail.state]}
-          rail
-          testId="run-detail-done"
-          line={
-            <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-              <StatusRail
-                state={rail.state}
-                steps={rail.steps}
-                label={stateWord}
-                live={false}
-                {...(railTitle ? { title: railTitle } : {})}
-                testId="run-detail-rail"
-              />
-              <span data-testid="run-detail-outcome">
-                {sentence && outcome?.output_contract === "violated" ? (
-                  <OutcomeText sentence={sentence} />
-                ) : (
-                  t(pluralKey("runs.strip.done", stepItems.length), {
-                    count: stepItems.length,
-                    duration: duration ?? MISSING,
-                  })
-                )}
-              </span>
-            </span>
-          }
-        />
-      )}
-      <SummaryLine
-        text={[current.started_at ? dateTime(current.started_at) : null, duration]
-          .filter(Boolean)
-          .join(" · ")}
-        testId="run-detail-summary"
-      />
-      <FactList
-        testId="run-detail-caller"
-        items={[
-          {
-            label: t("runs.caller.label"),
-            value: (
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <span>{[caller.who, caller.channel].filter(Boolean).join(" · ")}</span>
-                <StatusBadge state={caller.state} label={t(caller.stateLabel)} />
-              </span>
-            ),
-          },
-        ]}
-      />
+      ) : null}
       {detail.error || steps.error ? (
         <DataState
           state="error"
@@ -552,39 +613,41 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
           testId="run-detail-error-state"
         />
       ) : steps.isPending ? (
-        <RowsSkeleton count={2} testId="run-detail-loading" />
+        <RunStepsSkeleton page={page} />
       ) : (
         <>
-          {page ? (
-            <RunStepGraph
-              steps={runGraphSteps(
-                stepItems,
-                (outcome as { planned_steps?: number | null } | null)?.planned_steps ?? null,
-                current.status === "succeeded" && !held,
-              )}
-              testId="run-detail-graph"
+          <div
+            className="flex min-w-0 flex-col gap-4"
+            data-testid={succeeded && !isLive(current.status) ? "run-detail-done" : undefined}
+          >
+            <RunResultSection
+              report={report}
+              output={payload?.text ?? null}
+              outputLabel={payloadLabel}
+              contract={
+                sentence && outcome?.output_contract === "violated" && !failed ? (
+                  <OutcomeText sentence={sentence} />
+                ) : null
+              }
+              empty={t(isLive(current.status) ? "ops.run.resultPending" : "ops.run.resultNone")}
+              fieldTitles={fieldTitles}
             />
-          ) : null}
-          <RunRecordsCard
-            detail={detail.data}
-            title={verdict.label}
-            duration={duration}
-            testId="run-detail-result-card"
-          />
-          <RunResultDocument
-            result={runResultMarkdown(detail.data)}
-            empty={
-              page
-                ? t(isLive(current.status) ? "ops.run.resultPending" : "ops.run.resultNone")
-                : undefined
-            }
-            testId="run-detail-result"
-          />
-          <Section label={t("runs.detail.steps")} testId="run-detail-steps">
+            <RunRecordsCard
+              detail={detail.data}
+              title={verdict.label}
+              duration={duration}
+              testId="run-detail-result-card"
+            />
+          </div>
+          <RunStepsDisclosure
+            summary={summary ? t(summary.key, summary.values) : t("runs.detail.noSteps")}
+            defaultOpen={stepsOpenByDefault(stepItems)}
+          >
             <RunStepChain
               steps={stepItems}
               connectorNames={stepNames.connector}
               kindOf={kindOf}
+              roleOf={roleOf}
               onOpen={setOpenStep}
             />
             <DeviceStepTimeline
@@ -592,16 +655,32 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
               executionId={current.id}
               testId="run-detail-device-steps"
             />
-            {step && openStep !== null ? (
-              <RunStepSheet
-                step={step}
-                index={openStep}
-                kindOf={kindOf}
-                onClose={() => setOpenStep(null)}
-              />
+          </RunStepsDisclosure>
+          {step && openStep !== null ? (
+            <RunStepSheet
+              step={step}
+              index={openStep}
+              kindOf={kindOf}
+              onClose={() => setOpenStep(null)}
+            />
+          ) : null}
+          <TechnicalDetails testId="run-detail-technical">
+            <FactList items={facts} testId="run-detail-facts" />
+            {auditLinks.length > 0 ? (
+              <ul className="flex flex-col gap-1 text-sm">
+                {auditLinks.map((link) => (
+                  <li key={link.href}>
+                    <a
+                      href={absolute(link.href)}
+                      className="underline underline-offset-4"
+                      data-testid="run-detail-audit"
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             ) : null}
-          </Section>
-          <div className="flex flex-col gap-6">
             <RunWhy
               testId="run-detail-why"
               rows={caller.why
@@ -691,46 +770,26 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
                     : []),
                 ])}
             />
-            <TechnicalDetails testId="run-detail-technical">
-              <FactList items={facts} testId="run-detail-facts" />
-              {errorEvidence && failing ? (
-                <Copyable>
-                  <CodeBlock
-                    label={t("runs.detail.errorOfStep", { step: failing.step_key })}
-                    code={hideTechnicalIdentifiers(errorEvidence, t("tool.referenceHiddenInline"))}
-                    testId="run-detail-error"
-                  />
-                </Copyable>
-              ) : null}
-              {payload ? (
-                <Copyable>
-                  <CodeBlock
-                    label={payloadLabel}
-                    code={hideTechnicalIdentifiers(payload.text, t("tool.referenceHiddenInline"))}
-                    testId="run-detail-result"
-                  />
-                </Copyable>
-              ) : null}
-            </TechnicalDetails>
-          </div>
+            {errorEvidence && failing ? (
+              <Copyable>
+                <CodeBlock
+                  label={t("runs.detail.errorOfStep", { step: failing.step_key })}
+                  code={hideTechnicalIdentifiers(errorEvidence, t("tool.referenceHiddenInline"))}
+                  testId="run-detail-error"
+                />
+              </Copyable>
+            ) : null}
+          </TechnicalDetails>
         </>
       )}
     </div>
   );
 }
 
-const STEP_MARK: Record<BadgeTone, string> = {
-  ok: "bg-success/10 text-success-ink",
-  info: "bg-accent/10 text-info-ink",
-  accent: "bg-accent text-accent-foreground",
-  warn: "bg-warning/10 text-warning-ink",
-  error: "bg-destructive/10 text-destructive-ink",
-  neutral: "bg-muted text-muted-foreground",
-};
-
-type StepKindOf = (step: ExecutionStep) => TranslationKey;
-
-function useRunStepKind(run: Pick<Execution, "workflow_id" | "workflow_version_id">): StepKindOf {
+function useRunStepKind(run: Pick<Execution, "workflow_id" | "workflow_version_id">): {
+  kindOf: StepKindOf;
+  roleOf: StepRoleOf;
+} {
   const session = useSession();
   const records = useConnectorRecords();
   const version = useCurrentVersionDag(
@@ -740,7 +799,7 @@ function useRunStepKind(run: Pick<Execution, "workflow_id" | "workflow_version_i
     session.permissions.includes("workflow:read"),
   );
   const definitions = useMemo(() => stepDefinitionsOf(version.data), [version.data]);
-  return (step) => {
+  const kindOf: StepKindOf = (step) => {
     const id = stepConnectorId(step);
     const record = id ? records.find((item) => item.id === id) : undefined;
     const service = record ? connectorService(record) : null;
@@ -749,80 +808,15 @@ function useRunStepKind(run: Pick<Execution, "workflow_id" | "workflow_version_i
       definition ? definitionKind(definition, service) : { kind: step.kind, service },
     );
   };
-}
-
-function RunStepChain({
-  steps,
-  connectorNames,
-  kindOf,
-  onOpen,
-}: {
-  steps: readonly ExecutionStep[];
-  connectorNames: ReadonlyMap<string, string>;
-  kindOf: StepKindOf;
-  onOpen(index: number): void;
-}) {
-  const { t, locale } = useI18n();
-  if (steps.length === 0)
-    return <p className="text-sm text-muted-foreground">{t("runs.detail.noSteps")}</p>;
-  return (
-    <ol
-      className="relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[9px] before:w-px before:bg-border"
-      data-testid="run-detail-step-chain"
-    >
-      {steps.map((item, index) => {
-        const held = stepWasHeld(item);
-        const tone = held ? "warn" : statusTone(item.status);
-        const connector = stepConnectorId(item);
-        const effect = stepEffectKind(item);
-        const Mark = tone === "ok" ? Check : tone === "error" ? X : Minus;
-        return (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => onOpen(index)}
-              className="relative flex w-full items-start gap-3 rounded-md pb-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&:hover_[data-slot=step-title]]:underline"
-              data-testid={`run-detail-step-${index}`}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "relative z-10 mt-0.5 inline-grid size-5 shrink-0 place-items-center rounded-full [&_svg]:size-3",
-                  STEP_MARK[tone],
-                )}
-              >
-                <Mark />
-              </span>
-              <span className="min-w-0 flex-1 text-sm">
-                <span className="block font-medium underline-offset-4" data-slot="step-title">
-                  {[
-                    t("workflowFlow.stepNumber", { number: index + 1 }),
-                    t(kindOf(item)),
-                    connector ? (connectorNames.get(connector) ?? null) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  {[
-                    held ? t("workflow.preview.held") : statusLabel(t, item.status),
-                    effect ? t(effect === "read" ? "sideEffects.read" : "sideEffects.write") : null,
-                    item.duration_ms === null ? null : formatRunDuration(locale, item.duration_ms),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </span>
-              <ChevronRight
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-              />
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
+  const roleOf: StepRoleOf = (step) => {
+    const definition = definitions.get(step.step_key);
+    return runStepRole(
+      definition ? stepRole(definition) : null,
+      stepEffectKind(step),
+      kindOf(step) === "workflow.kind.askAi" || step.kind === "model",
+    );
+  };
+  return { kindOf, roleOf };
 }
 
 export function RunStepIdentityFacts({
@@ -927,6 +921,11 @@ function RunStepSheet({
       <Section label={t("connectorDetail.connection.speaksAs")} testId="run-step-identities">
         <RunStepIdentityFacts snapshots={snapshots} connectorNames={names.connector} />
       </Section>
+      <RunOutputView
+        value={step.output_preview ?? step.result_preview}
+        label={t("runs.step.output")}
+        testId="run-step-output-view"
+      />
       {evidence.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="run-step-nothing">
           {t("runs.step.nothingRecorded")}

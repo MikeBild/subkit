@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AuditAction, auditAwait, SYSTEM_TENANT_ID } from "../../audit/index.ts";
 import type { Executor } from "../../db/client.ts";
 import { errorFields, logger } from "../../logging/index.ts";
+import { pruneExpiredChatState } from "../adapters/chat-sdk/state.ts";
 
 export const CHAT_DEDUP_CLEANUP_BATCH_SIZE = 256;
 const REPLAY_GRACE = sql`interval '24 hours'`;
@@ -31,6 +32,7 @@ export async function runChatDedupCleanup(now: Date, db: Executor): Promise<void
         ) SELECT count(*)::int AS deleted FROM removed
       `);
       const count = deletedCountSchema.parse(result.rows)[0].deleted;
+      const expiredState = await pruneExpiredChatState(tx, now);
       await auditAwait(
         {
           tenant_id: SYSTEM_TENANT_ID,
@@ -44,6 +46,7 @@ export async function runChatDedupCleanup(now: Date, db: Executor): Promise<void
             request_source: "scheduler",
             sweep: "chat_events_seen",
             deleted: count,
+            expired_chat_state: expiredState,
             duration_ms: Date.now() - started,
           },
         },

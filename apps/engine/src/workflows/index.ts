@@ -8,6 +8,7 @@ export {
 export {
   assessAuthorityEnvironments,
   describeAuthorityEnvironments,
+  draftConnectorPromotions,
   recommendAuthorityEnvironment,
   reviewAuthorityEnvironments,
 } from "./authority-environments.ts";
@@ -37,6 +38,12 @@ export { runRequestProtocolV1Backfill } from "./backfills/request-protocol-v1.ts
 export * from "./boundary-proposal.ts";
 export { workflowJsonDigest } from "./canonical-json.ts";
 export * from "./catalog-view.ts";
+export {
+  WORKFLOW_COLLECTION_STATES,
+  WORKFLOW_STATE_DESCRIPTION,
+  type WorkflowCollectionState,
+  workflowCollectionState,
+} from "./collection-state.ts";
 export * from "./connector-refs.ts";
 export {
   contentBoundariesFromManifest,
@@ -69,6 +76,7 @@ export {
   requireHumanSession,
   revokeWorkflowAuthority,
 } from "./execution-authorities.ts";
+export { workflowExecutionEnvironment } from "./execution-environment.ts";
 export * from "./gate-diagnosis.ts";
 export * from "./gate-fix.ts";
 export * from "./input-schema-synth.ts";
@@ -77,8 +85,19 @@ export {
   findCurrentVersionScopeIndex,
   findLiveWorkflowByRef,
   findWorkflowLabel,
+  resolveWorkflowByIdOrSlug,
 } from "./lookup.ts";
 export * from "./owned-resources.ts";
+export {
+  loadWorkflowAuthorityEnvironments,
+  type WorkflowAuthorityEnvironments,
+} from "./persistence/authority-environment-summary.ts";
+export {
+  loadWorkflowCollection,
+  type WorkflowCollection,
+  type WorkflowCollectionInput,
+  type WorkflowFacets,
+} from "./persistence/collection.ts";
 export { prepareReportAuthority } from "./prepare-report-authority.ts";
 export { prepareWorkflowSave } from "./prepare-save.ts";
 export * from "./prior-workflows.ts";
@@ -95,7 +114,12 @@ export {
 export { reportBoundariesFromManifest } from "./report-delivery-proposal.ts";
 export type { RequestBoundary } from "./request-boundary.ts";
 export * from "./review-receipt.ts";
-export { normalizeWorkflowRunInput } from "./run-input.ts";
+export {
+  describeUnsetWriteInputs,
+  normalizeWorkflowRunInput,
+  type UnsetWriteInput,
+  unsetWriteInputs,
+} from "./run-input.ts";
 export { annotateRuntime } from "./runtime-annotation.ts";
 export * from "./service.ts";
 export * from "./stored-definition.ts";

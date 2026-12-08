@@ -128,6 +128,21 @@ describe("timeouts", () => {
     ).toBe("chunk");
   });
 
+  test("a stream that went silent says the model stopped responding and for how long", () => {
+    const error = new DOMException("Chunk timeout of 180000ms exceeded", "TimeoutError");
+    const failure = describeTurnFailure(error, now);
+    expect(failure).toEqual({
+      code: "llm_timeout",
+      message: "The model stopped responding for 180 s",
+      at: "2026-09-29T15:00:00.000Z",
+      timeout: { phase: "chunk", timeout_ms: 180_000 },
+    });
+    expect(new LlmTimeoutError("chunk", 1_800_000).message).toBe(
+      "The model stopped responding for 1800 s",
+    );
+    expect(failure.message).not.toMatch(/chunk|stream/i);
+  });
+
   test("AbortSignal.timeout's own reason is the total budget, whose size the reason does not carry", async () => {
     const signal = AbortSignal.timeout(1);
     await new Promise<void>((resolve) =>

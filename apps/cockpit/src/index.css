@@ -38,7 +38,7 @@
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #475569;
   --accent: #2563eb;
   --accent-foreground: #ffffff;
   --destructive: #dc2626;
@@ -156,9 +156,6 @@
 
 :root {
   --sk-panel-border: color-mix(in oklab, var(--border) 70%, transparent);
-  --sk-rail-width: 3.5rem;
-  --sk-side-panel-min: 320px;
-  --sk-side-panel-max: 560px;
 }
 
 @layer base {
@@ -405,8 +402,6 @@
   }
 }
 
-[data-cockpit-ui]
-  :is([data-slot="sidebar-container"], [data-slot="shell-header"], [data-slot="sidebar-header"]),
-[data-cockpit-ui] :is([data-testid="workspace-inspector"], [data-slot="side-panel"]) {
+[data-cockpit-ui] [data-testid="workspace-inspector"] {
   border-color: var(--sk-panel-border);
 }

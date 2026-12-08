@@ -144,12 +144,13 @@ function scenario() {
 
 async function restoreOlderVersion(locale: Locale) {
   const flow = scenario();
-  const app = await mount(`/workflows/${WORKFLOW}#workflow-section-build`, {
+  const app = await mount(`/workflows/${WORKFLOW}`, {
     locale,
     permissions: ALL_PERMISSIONS,
     routes: flow.routes,
   });
   app.at(`/workflows/${WORKFLOW}`);
+  expect(app.find("workflow-detail")).not.toBeNull();
   const automation = () => app.find("workflow-automation")?.getAttribute("data-state");
   expect(automation()).toBe("approved");
 
@@ -182,3 +183,16 @@ isolated("Workflow versions (de) › restoring an older version asks for approva
 isolated("Workflow versions (en) › restoring an older version asks for approval again", () =>
   restoreOlderVersion("en"),
 );
+
+isolated("Workflow detail › the form opens the full workflow page", async () => {
+  const app = await mount(`/workflows/${WORKFLOW}`, {
+    permissions: ALL_PERMISSIONS,
+    routes: scenario().routes,
+  });
+  expect(app.find("workflow-detail")).not.toBeNull();
+  await app.clickText(app.t("wfc.form"));
+  app.at(`/workflows/${WORKFLOW}`);
+  expect(app.dom.window.location.search).toBe("?edit=1");
+  expect(app.find("detail-workflows")).not.toBeNull();
+  expect(app.find("workflow-detail")).toBeNull();
+});

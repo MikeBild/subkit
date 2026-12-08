@@ -7,13 +7,9 @@ export type Connection = "signed-out" | "connecting" | "online" | "offline" | "e
 export interface TrayModel {
   locale: Locale;
   count: number;
-  approval?: VaultApproval | null;
   connection: Connection;
   mute: Mute | null;
-  update: MenuUpdateItem | null;
   quickCapture: string | null;
-  launchAtLogin: { checked: boolean; enabled: boolean };
-  liveView: boolean;
 }
 
 export interface MenuUpdateItem {
@@ -21,19 +17,18 @@ export interface MenuUpdateItem {
   enabled: boolean;
 }
 
-export type TrayAction =
-  | "open"
-  | "needsYou"
-  | "approval"
-  | "pause"
-  | "resume"
-  | "launchAtLogin"
-  | "update"
-  | "quickCapture"
-  | "liveView"
-  | "settings"
-  | "reportProblem"
-  | "quit";
+export const TRAY_ACTIONS = [
+  "open",
+  "inbox",
+  "quickCapture",
+  "reportProblem",
+  "pause",
+  "resume",
+  "settings",
+  "quit",
+] as const;
+
+export type TrayAction = (typeof TRAY_ACTIONS)[number];
 
 export type TrayMenuItem =
   | { kind: "separator" }
@@ -43,9 +38,18 @@ export type TrayMenuItem =
       label: string;
       sublabel?: string;
       enabled: boolean;
-      checked?: boolean;
       accelerator?: string;
     };
+
+export const INBOX_PATH = "/intake";
+
+export function inboxHref(approval: VaultApproval | null | undefined): string {
+  return approval?.href ?? INBOX_PATH;
+}
+
+function connected(connection: Connection): boolean {
+  return connection === "online" || connection === "connecting";
+}
 
 export function trayStatus(model: Pick<TrayModel, "locale" | "connection" | "count">): string {
   const { locale, connection, count } = model;
@@ -53,7 +57,7 @@ export function trayStatus(model: Pick<TrayModel, "locale" | "connection" | "cou
   if (connection === "signed-out") return t(locale, "tray.status.signedOut");
   if (connection === "expired" || connection === "revoked")
     return t(locale, "tray.status.reconnect");
-  return count > 0 ? t(locale, "tray.needsYou", { count }) : t(locale, "tray.needsYou.none");
+  return count > 0 ? t(locale, "tray.inbox", { count }) : t(locale, "tray.inbox.none");
 }
 
 export function muteLabel(locale: Locale, mute: Mute): string {
@@ -71,83 +75,45 @@ export function trayTooltip(appName: string, model: TrayModel): string {
 }
 
 export function trayTitle(model: Pick<TrayModel, "connection" | "count">): string {
-  return model.connection === "online" || model.connection === "connecting"
-    ? badgeLabel(model.count)
-    : "";
+  return connected(model.connection) ? badgeLabel(model.count) : "";
 }
 
 export function trayMenu(model: TrayModel): TrayMenuItem[] {
   const { locale, mute } = model;
-  const live = model.connection === "online" || model.connection === "connecting";
-  const items: TrayMenuItem[] = [
-    { kind: "item", action: "open", label: t(locale, "tray.open"), enabled: true },
-    { kind: "item", action: "needsYou", label: trayStatus(model), enabled: live },
-    ...(model.approval && live
-      ? [
-          {
-            kind: "item" as const,
-            action: "approval" as const,
-            label: t(locale, `tray.approval.${model.approval.kind}`, {
-              count: model.approval.count,
-            }),
-            enabled: true,
-          },
-        ]
-      : []),
-    ...(model.liveView
-      ? [
-          {
-            kind: "item" as const,
-            action: "liveView" as const,
-            label: t(locale, "tray.liveView"),
-            enabled: true,
-          },
-        ]
-      : []),
-    { kind: "separator" },
-  ];
+  const live = connected(model.connection);
   const paused = mute?.reason === "paused";
-  items.push({
-    kind: "item",
-    action: paused ? "resume" : "pause",
-    label: t(locale, paused ? "tray.resume" : "tray.pause"),
-    ...(mute ? { sublabel: muteLabel(locale, mute) } : {}),
-    enabled: true,
-  });
-  items.push({
-    kind: "item",
-    action: "launchAtLogin",
-    label: t(locale, "tray.launchAtLogin"),
-    enabled: model.launchAtLogin.enabled,
-    checked: model.launchAtLogin.checked,
-  });
-  if (model.update)
-    items.push({
-      kind: "item",
-      action: "update",
-      label: model.update.label,
-      enabled: model.update.enabled,
-    });
-  if (model.quickCapture)
-    items.push({
-      kind: "item",
-      action: "quickCapture",
-      label: t(locale, "tray.quickCapture"),
-      enabled: live,
-      accelerator: model.quickCapture,
-    });
-  items.push(
+  return [
+    { kind: "item", action: "open", label: t(locale, "tray.open"), enabled: true },
+    { kind: "item", action: "inbox", label: trayStatus(model), enabled: live },
+    ...(model.quickCapture
+      ? [
+          {
+            kind: "item" as const,
+            action: "quickCapture" as const,
+            label: t(locale, "tray.quickCapture"),
+            enabled: live,
+            accelerator: model.quickCapture,
+          },
+        ]
+      : []),
     { kind: "separator" },
-    { kind: "item", action: "settings", label: t(locale, "menu.settings"), enabled: true },
     {
       kind: "item",
       action: "reportProblem",
       label: t(locale, "menu.reportProblem"),
       enabled: true,
     },
+    {
+      kind: "item",
+      action: paused ? "resume" : "pause",
+      label: t(locale, paused ? "tray.resume" : "tray.pause"),
+      ...(mute ? { sublabel: muteLabel(locale, mute) } : {}),
+      enabled: true,
+    },
+    { kind: "item", action: "settings", label: t(locale, "menu.settings"), enabled: true },
+    { kind: "separator" },
     { kind: "item", action: "quit", label: t(locale, "tray.quit"), enabled: true },
-  );
-  return items;
+  ];
 }
 
 export function quickCaptureAccelerator(platform: string): string {

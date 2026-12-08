@@ -2,11 +2,11 @@ import { OUTPUT_CUT_NOTICE } from "@shared/i18n/output-cut.ts";
 import { engineClientActorType } from "../../llm/accounting/index.ts";
 import { log, logger } from "../../logging/index.ts";
 import { recordToolHallucinatedAbsence } from "../../observability/instrumentation.ts";
-import { handoffSummary, inferReplyLocale, turnHandoff } from "../handoff-summary.ts";
+import { handoffSummary, turnHandoff } from "../handoff-summary.ts";
 import { appendMessage, updateMessageContent } from "../persistence/index.ts";
 import { settlePlaybookAtTurnEnd } from "../playbook.ts";
 import { classifyFallbackSynthesis, completionEvidenceGuard } from "../turn-helpers.ts";
-import { appendSyntheticAssistant } from "./shared.ts";
+import { appendSyntheticAssistant, replyLocale } from "./shared.ts";
 import { isAutomationReviewCard } from "./stop-conditions.ts";
 import { detectToolHallucinatedAbsence } from "./tool-not-available-guard.ts";
 import type { TurnEnv, TurnState } from "./types.ts";
@@ -59,7 +59,7 @@ async function synthesizeHandoff(env: TurnEnv, state: TurnState): Promise<void> 
   ) {
     return;
   }
-  const locale = p.locale ?? inferReplyLocale(env.ingestedUserMessage);
+  const locale = await replyLocale(p, env.ingestedUserMessage);
   const closing = handoffSummary({ locale, handoff: handoff.handoff, evidence: handoff.evidence });
   state.handoffSummaryOnly = !signals.lastAssistantText;
   await appendSyntheticAssistant(p, events, signals, closing, "handoff_summary");
@@ -120,7 +120,7 @@ function flagHallucinatedAbsence(env: TurnEnv): void {
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
     tool: verdict.toolName,
-    pattern: verdict.pattern,
+    capability: verdict.capability,
   });
 }
 
@@ -153,7 +153,7 @@ async function noteOutputCut(env: TurnEnv): Promise<void> {
   const { p, signals, events } = env;
   if (!signals.outputCut || !signals.lastAssistantText) return;
   if (signals.pendingElicitation || env.abort.signal.aborted) return;
-  const text = OUTPUT_CUT_NOTICE[p.locale ?? inferReplyLocale(env.ingestedUserMessage)];
+  const text = OUTPUT_CUT_NOTICE[await replyLocale(p, env.ingestedUserMessage)];
   const id = await appendMessage(p.db, p.tenant_id, p.conversation_id, "assistant", {
     text,
     _synthetic: true,

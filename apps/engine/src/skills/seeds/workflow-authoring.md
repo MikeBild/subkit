@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring
 scope: global
-title: Authoring Workflows In A Conversation
+title: Authoring workflows in a conversation
 description: The canonical recipe for turning a user intent into a committed workflow draft: caller contract, grounding, author_workflow vs edit_workflow_patch, build vs run, failure caps and the repair signal.
 activates_when: [{"kind":"tool","tool":"author_workflow"},{"kind":"tool","tool":"edit_workflow_patch"},{"kind":"tool","tool":"approve_discovery_artifact"},{"kind":"tool","tool":"preview_attachment"},{"kind":"tool","tool":"inspect_workflow"},{"kind":"tool","tool":"list_schedules"},{"kind":"tool","tool":"review_workflow_automation"},{"kind":"tool","tool":"run_workflow"},{"kind":"tool","tool":"dry_run_workflow"},{"kind":"tool","tool":"save_workflow_draft"},{"kind":"intent_keyword","word":"create workflow"},{"kind":"intent_keyword","word":"build workflow"},{"kind":"intent_keyword","word":"new workflow"},{"kind":"intent_keyword","word":"workflow erstellen"},{"kind":"intent_keyword","word":"workflow bauen"},{"kind":"intent_keyword","word":"workflow anlegen"},{"kind":"intent_keyword","word":"neuen workflow"},{"kind":"intent_keyword","word":"automatisch"},{"kind":"intent_keyword","word":"automatic"},{"kind":"intent_keyword","word":"recurring"}]
 side_effects: read
@@ -9,10 +9,10 @@ idempotency: none
 maturity: stable
 tags: [authoring, workflow]
 audience: [authoring]
-version: 45
+version: 46
 ---
 
-# Authoring Workflows In A Conversation
+# Authoring workflows in a conversation
 
 This skill describes the happy path for building a workflow when the user is
 talking to you in a conversation. The process is design-once / emit-once:
@@ -265,6 +265,8 @@ Absence of a report-delivery boundary is missing evidence, NOT proof of malforme
 ## Model steps
 
 To classify, summarize, extract or draft text, use a `model` step: `prompt`, optional `system` and `input` (data, never instructions), required `output_schema`. Its answer is the step's `data`; it counts against the spend limit and `max_llm_tokens_per_run`. Never call a model provider with a raw request step; such calls are capped and accounted too.
+
+Give each workflow `output_schema` property a `title` and `x-title` `{"de","en"}` as Cockpit label.
 
 ## Focused authoring skills
 

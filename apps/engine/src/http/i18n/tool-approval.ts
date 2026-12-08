@@ -63,7 +63,7 @@ const en = {
   expiry: "Decide by",
   claim: "After allowing",
   claimHelp:
-    "The system has {minutes} minutes to use this one-time permission. This does not prove that execution starts or succeeds within that time.",
+    "The system has at least {minutes} minutes, or until the request expires if that is later, to use this one-time permission. This does not prove that execution starts or succeeds within that time.",
   why: "Why a decision is needed",
   whyHelp:
     "This call requested a separate human decision. It cannot allow itself or extend an existing approval.",
@@ -202,7 +202,7 @@ const de: typeof en = {
   expiry: "Entscheiden bis",
   claim: "Nach dem Erlauben",
   claimHelp:
-    "Das System hat {minutes} Minuten, um diese einmalige Erlaubnis zu nutzen. Das bestätigt weder den Start noch den Erfolg innerhalb dieses Zeitfensters.",
+    "Das System hat mindestens {minutes} Minuten oder bis die Anfrage abläuft, je nachdem, was später ist, um diese einmalige Erlaubnis zu nutzen. Das bestätigt weder den Start noch den Erfolg innerhalb dieses Zeitfensters.",
   why: "Warum eine Entscheidung nötig ist",
   whyHelp:
     "Dieser Aufruf hat eine eigene menschliche Entscheidung angefordert. Er kann sich weder selbst erlauben noch eine bestehende Freigabe erweitern.",

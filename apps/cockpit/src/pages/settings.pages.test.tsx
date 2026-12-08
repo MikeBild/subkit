@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, visibleMarkup } from "@/features/settings/model/settings-fixtures";
+import { de, render, visibleMarkup } from "@/features/settings/model/settings-fixtures";
 import {
   changedSettings,
   pendingSettingDrafts,
@@ -9,8 +9,8 @@ import {
   settingDraftTexts,
   settingsPatches,
 } from "@/features/settings/model/settings-model";
+import { visibleSettingsNav } from "@/features/settings/model/settings-nav";
 import { AiArea } from "@/features/settings/ui/settings-ai";
-import { SettingsAreaFrame, UsageNote } from "@/features/settings/ui/settings-frame";
 import type { GuidedContext } from "@/features/settings/ui/settings-guided";
 import {
   AuthProvidersEditor,
@@ -22,6 +22,7 @@ import {
   SettingsReadOnlyNotice,
   SettingsSaveBar,
 } from "@/features/settings/ui/settings-rows";
+import { SettingsNavFrame, UsageNote } from "@/features/settings/ui/settings-shell";
 import { translate } from "@/lib/i18n";
 
 describe("the page's frame", () => {
@@ -398,6 +399,22 @@ describe("the guided settings pages", () => {
     );
   });
 
+  test("workspace approval rules live under approval rules, not under name, logo and colors", () => {
+    const source = readFileSync(resolve(import.meta.dir, "settings.tsx"), "utf8");
+    const rules = source.slice(
+      source.indexOf('personalArea === "rules"'),
+      source.indexOf('personalArea === "usage"'),
+    );
+    const workspace = source.slice(
+      source.indexOf('personalArea === "workspace"'),
+      source.indexOf("workspaceAi &&"),
+    );
+    expect(rules).toContain("<ExternalApprovals");
+    expect(rules).toContain("<McpChangeApprovals");
+    expect(workspace).not.toContain("<ExternalApprovals");
+    expect(workspace).not.toContain("<McpChangeApprovals");
+  });
+
   test("drafts from the full list are always for all workspaces", () => {
     const source = readFileSync(resolve(import.meta.dir, "settings.tsx"), "utf8");
     expect(source).toContain('onDraft={(path, text) => setDraft(path, text, "global")}');
@@ -413,30 +430,31 @@ describe("the guided settings pages", () => {
     expect(source).toContain("settleSettings(");
   });
 
-  test("the area list is a column from 760px and a select below, never a sideways row", () => {
+  test("the area list is a grouped column from md and a select below, never a sideways row", () => {
     const html = render(
-      <SettingsAreaFrame
-        area="ai"
-        areas={["profile", "workspace", "ai", "notifications"]}
+      <SettingsNavFrame
+        active="ai"
+        groups={visibleSettingsNav({
+          permissions: ["settings:write:global", "settings:read"],
+          origin: "self_hosted",
+          isOwner: true,
+        })}
         expert
-        drafted={new Set()}
-        attention={new Set()}
         onNavigate={() => {}}
       >
         <AiArea ctx={ctx()} />
-      </SettingsAreaFrame>,
+      </SettingsNavFrame>,
     );
-    expect(html).toContain(
-      'class="hidden shrink-0 flex-col gap-4 @min-[760px]/settings:flex @min-[760px]/settings:w-56" data-testid="settings-area-nav"',
-    );
-    expect(html).toContain(
-      'class="@min-[760px]/settings:hidden" data-testid="settings-area-select"',
-    );
+    expect(html).toContain('class="hidden flex-col gap-4 md:flex" data-testid="settings-area-nav"');
+    expect(html).toContain('class="md:hidden" data-testid="settings-area-nav-compact"');
+    expect(html).toContain('data-testid="settings-area-select-trigger"');
     const areaNav = html.slice(0, html.indexOf('data-testid="settings-area-ai"'));
     expect(areaNav).not.toContain("overflow-x-auto");
     expect(html).not.toContain('data-testid="settings-all-areas"');
     expect(html).toContain('data-testid="settings-area-nav-expert"');
     expect(html).toContain(">KI &amp; Modelle<");
+    expect(html).toContain(`>${de("settingsNav.group.developers")}<`);
+    expect(html).toContain('data-testid="settings-area-nav-privacy"');
     const ai = render(<AiArea ctx={ctx()} />);
     expect(ai).toMatch(/class="grid gap-3 sm:grid-cols-2" data-testid="settings-ai-providers"/);
   });

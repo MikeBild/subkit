@@ -4,7 +4,6 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simp
 import type { Context } from "hono";
 import { z } from "zod";
 import {
-  accountChoiceCookie,
   authenticateLocalPassword,
   authenticationOptions,
   browserSessionFromRequest,
@@ -13,6 +12,7 @@ import {
   completeRegistration,
   createApiKeyProvider,
   createOidcProvider,
+  freshSignInCookie,
   isSafeBrowserRedirect,
   issueBrowserSession,
   oidcEndSessionUrl,
@@ -181,7 +181,10 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
         soleOidc.length === 1
       ) {
         const state = await signLoginState({ redirect_to: ACCOUNT_CONTINUATION_DESTINATION });
-        const target = new URL("/v1/identity/login/start", c.req.url);
+        const target = new URL(
+          "/v1/identity/login/start",
+          getConfig().server.public_base_url || c.req.url,
+        );
         target.searchParams.set("provider", soleOidc[0]!.id);
         target.searchParams.set("login_state", state);
         return c.redirect(target.toString(), 302);
@@ -471,10 +474,8 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
           postLogoutRedirectUri: `${getConfig().server.public_base_url}${DEFAULT_LOGIN_REDIRECT}`,
         })
       : null;
-    if (!endSessionUrl) {
-      if (loginProvider || abandoned) headers.append("set-cookie", accountChoiceCookie(true));
-      return new Response(null, { status: 204, headers });
-    }
+    if (loginProvider || abandoned) headers.append("set-cookie", freshSignInCookie(true));
+    if (!endSessionUrl) return new Response(null, { status: 204, headers });
     return Response.json({ end_session_url: endSessionUrl }, { status: 200, headers });
   });
 }

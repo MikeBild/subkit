@@ -1,11 +1,12 @@
 import { Button } from "@ui/atoms/button";
 import { Input } from "@ui/atoms/input";
 import { Panel } from "@ui/atoms/pill";
+import { Progress } from "@ui/atoms/progress";
 import { Switch } from "@ui/atoms/switch";
 import { SettingsRow } from "@ui/molecules/settings-row";
 import { StepFooter } from "@ui/molecules/step-footer";
 import { ToggleGroup, ToggleGroupItem } from "@ui/molecules/toggle-group";
-import { Cpu, Server } from "lucide-react";
+import { Cpu, MonitorPlay, Server } from "lucide-react";
 import { useSignIn } from "../../adapter/index.ts";
 import { type Command, quietHoursPatch, settingsFor } from "../../domain/index.ts";
 import { LocalWorkspace } from "../local-workspace/index.ts";
@@ -156,6 +157,17 @@ export function Settings() {
             </ToggleGroupItem>
           </ToggleGroup>
         </SettingsRow>
+        <SettingsRow icon={MonitorPlay} label={t("live.entry")} hint={t("settings.liveView.hint")}>
+          <Button
+            data-testid="settings-live-open"
+            size="sm"
+            variant="outline"
+            disabled={!model.liveActive}
+            onClick={() => onCommand({ type: "OpenLiveView" })}
+          >
+            {t("settings.liveView.open")}
+          </Button>
+        </SettingsRow>
         <SettingsRow icon={Cpu} label={t("local.title")} hint={t("local.explain")}>
           <Button
             data-testid="settings-local-open"
@@ -174,10 +186,10 @@ export function Settings() {
             {t(update.status.key, update.status.vars)}
           </p>
           {update.progress !== null && (
-            <progress
-              className="mt-2 h-1 w-full accent-primary"
-              max={100}
+            <Progress
+              className="mt-2 h-1"
               value={update.progress}
+              aria-label={t("updates.title")}
             />
           )}
         </div>

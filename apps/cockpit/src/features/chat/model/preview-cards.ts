@@ -67,6 +67,22 @@ export function workflowRefOf(data: Record<string, unknown>): ChatWorkflowRef | 
   return { id, label };
 }
 
+export interface ChatPreviewOutput {
+  output: unknown;
+  executionId: string | null;
+}
+
+export function chatPreviewOutput(tool: ToolPart): ChatPreviewOutput | null {
+  const data = dryRunData(tool);
+  if (!data || record(data.sensitive_test_run) || record(data.schema_only_preview)) return null;
+  if (data.final_output === undefined || data.final_output === null) return null;
+  const summary = record(data.dry_run_summary) ? data.dry_run_summary : null;
+  return {
+    output: data.final_output,
+    executionId: text(summary?.execution_id) ?? text(data.execution_id),
+  };
+}
+
 export function chatSensitivePreview(tool: ToolPart): ChatSensitivePreview | null {
   const data = dryRunData(tool);
   const summary = data && record(data.schema_only_preview) ? data.schema_only_preview : null;

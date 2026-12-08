@@ -52,6 +52,12 @@ export class ForbiddenError extends HttpError {
   }
 }
 
+export class ProductCallerForbiddenError extends HttpError {
+  constructor() {
+    super(403, "product_caller_forbidden", "product_caller_forbidden");
+  }
+}
+
 export class NotFoundError extends HttpError {
   constructor(resource = "resource") {
     super(404, "not_found", `${resource} not found`);

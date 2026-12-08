@@ -52,6 +52,8 @@ export function RunWorkflowDialog({
   disabled = false,
   disabledReason,
   approvedVersion,
+  approvedRun,
+  onRequestApproval,
   triggerLabel,
   triggerTestId = "workflow-run-open",
   openRequest,
@@ -63,6 +65,8 @@ export function RunWorkflowDialog({
   disabled?: boolean;
   disabledReason?: string;
   approvedVersion?: number | null;
+  approvedRun?: { versionId: string } | null;
+  onRequestApproval?: (() => void) | undefined;
   triggerLabel?: string;
   triggerTestId?: string;
   openRequest?: number;
@@ -115,7 +119,15 @@ export function RunWorkflowDialog({
 
   const queryClient = useQueryClient();
   const run = useMutation({
-    mutationFn: () => startWorkflowRun(workflowId, liveEnvironment, built.input),
+    mutationFn: () =>
+      startWorkflowRun(
+        workflowId,
+        liveEnvironment,
+        built.input,
+        approvedRun
+          ? { versionId: approvedRun.versionId, idempotencyKey: crypto.randomUUID() }
+          : undefined,
+      ),
     onSuccess: (result) => {
       setFailure(null);
       void invalidateWorkflowAutomation(queryClient, workflowId);
@@ -201,9 +213,11 @@ export function RunWorkflowDialog({
       description={
         wording
           ? wording.intro
-          : liveEnvironment && approvedVersion != null
-            ? t("run.consequenceVersion", { version: approvedVersion })
-            : t(liveEnvironment ? "run.consequenceLive" : "run.consequencePreview")
+          : liveEnvironment === "prod" && approvedRun && approvedVersion != null
+            ? t("run.consequenceConfirmed", { version: approvedVersion })
+            : liveEnvironment && approvedVersion != null
+              ? t("run.consequenceVersion", { version: approvedVersion })
+              : t(liveEnvironment ? "run.consequenceLive" : "run.consequencePreview")
       }
       submit={{
         label: run.isPending
@@ -218,6 +232,21 @@ export function RunWorkflowDialog({
         if (built.errors.length === 0) run.mutate();
       }}
       cancelTestId="workflow-run-cancel"
+      actions={
+        !liveEnvironment && onRequestApproval && !wording ? (
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="workflow-run-request-approval"
+            onClick={() => {
+              setOpen(false);
+              onRequestApproval();
+            }}
+          >
+            {t("run.requestApproval")}
+          </Button>
+        ) : undefined
+      }
       testId="workflow-run-dialog"
     >
       {schema.data?.source === "synthesized" && fields.length > 0 ? (

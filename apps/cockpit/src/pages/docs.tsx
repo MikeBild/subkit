@@ -158,11 +158,22 @@ export function DocsIndexPage() {
   );
 }
 
-const ENTRY_CLASS =
-  "group -mx-3 flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ENTRY_LAYOUT = "-mx-3 flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5";
 
-const STEP_CLASS =
-  "flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-medium tabular-nums text-muted-foreground transition-colors";
+const ENTRY_CLASS = cn(
+  "group transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  ENTRY_LAYOUT,
+);
+
+const STEP_LAYOUT =
+  "flex size-6 shrink-0 items-center justify-center rounded-full border bg-background";
+
+const STEP_CLASS = cn(
+  STEP_LAYOUT,
+  "text-xs font-medium tabular-nums text-muted-foreground transition-colors",
+);
+
+const ENTRY_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5";
 
 const OPTION_CLASS =
   "flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -238,7 +249,7 @@ function DocsEntry({ row, numbered }: { row: DocsRow; numbered: boolean }) {
           {row.step}
         </span>
       ) : null}
-      <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5", numbered && "pt-0.5")}>
+      <span className={cn(ENTRY_TEXT, numbered && "pt-0.5")}>
         <span className="text-sm font-medium leading-5 [overflow-wrap:anywhere]">{row.title}</span>
         <span className="truncate text-sm leading-5 text-muted-foreground">{row.summary}</span>
       </span>
@@ -274,21 +285,41 @@ function DocsSection({ group }: { group: DocsSectionGroup }) {
 }
 
 function DocsIndexSkeleton() {
+  const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-10" data-sk-state="loading" data-testid="docs-index-loading">
+    <div
+      role="status"
+      aria-busy="true"
+      className="flex flex-col gap-10"
+      data-sk-state="loading"
+      data-testid="docs-index-loading"
+    >
+      <span className="sr-only">{t("platform.inProgress")}</span>
       {[5, 4, 3].map((count, section) => (
-        <div key={section} className="flex flex-col gap-3">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-4/5" />
-          {Array.from({ length: count }, (_, index) => (
-            <div key={index} className="flex items-start gap-3 py-2.5">
-              {section === 0 ? <Skeleton className="size-6 rounded-full" /> : null}
-              <div className="flex flex-1 flex-col gap-1.5">
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-4 w-3/4" />
+        <div key={section} className="min-w-0">
+          <div className="mb-3">
+            <span className="flex h-6 items-center">
+              <Skeleton className="h-4 w-40" />
+            </span>
+            <span className="mt-0.5 flex h-5 items-center">
+              <Skeleton className="h-3.5 w-4/5" />
+            </span>
+          </div>
+          <div className="flex flex-col">
+            {Array.from({ length: count }, (_, index) => (
+              <div key={index} className={ENTRY_LAYOUT}>
+                {section === 0 ? <span className={STEP_LAYOUT} /> : null}
+                <span className={cn(ENTRY_TEXT, section === 0 && "pt-0.5")}>
+                  <span className="flex h-5 items-center">
+                    <Skeleton className="h-3.5 w-1/3" />
+                  </span>
+                  <span className="flex h-5 items-center">
+                    <Skeleton className="h-3.5 w-3/4" />
+                  </span>
+                </span>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       ))}
     </div>

@@ -5,6 +5,13 @@ export {
   testCandidateChange,
 } from "./api/change-review";
 export {
+  flattenWorkflows,
+  useWorkflowCollection,
+  useWorkflowRunStats,
+  workflowCollectionKeys,
+  workflowServerCounts,
+} from "./api/workflow-collection";
+export {
   type PairReview,
   pairRequestedLine,
   pairReview,
@@ -35,6 +42,22 @@ export {
   templateNeedsAddress,
   templateSignIn,
 } from "./model/create-template-model";
+export { cronWords } from "./model/cron-words";
+export { humanizeCategory } from "./model/workflow-category";
+export {
+  dayIndex,
+  needsReason,
+  runStatsByWorkflow,
+  stepRole,
+  type WorkflowListItem,
+  type WorkflowRecord,
+  type WorkflowRow,
+  workflowChain,
+  workflowCollectionConfig,
+  workflowRow,
+  workflowState,
+} from "./model/workflow-collection";
+export { latestResultValue, opensFullWorkflowPage, stepAverages } from "./model/workflow-detail";
 export { triggerLabelKey, withSection } from "./model/workflows-model";
 export { useWorkflowAutomation } from "./ui/automation-panel";
 export { ChangeReview, ChangeReviewActions, useChangeReview } from "./ui/change-review";
@@ -47,13 +70,20 @@ export {
   takenConnectorSlugs,
   useConnectorFinish,
 } from "./ui/create-from-template";
-export { DiffCard, FocusedDiff } from "./ui/diff-card";
+export { DiffCard, DiffCardSkeleton, FocusedDiff } from "./ui/diff-card";
 export { type ConnectorEnvironment, EnvironmentChip } from "./ui/environment-chip";
+export { FinalRunCard, FinalRunCardView } from "./ui/final-run-card";
 export { PreparedChanges } from "./ui/prepared-changes";
 export { RunWorkflowDialog } from "./ui/run-workflow-dialog";
 export { workflowSchedulesQuery } from "./ui/schedule-auto-pause";
 export { ScheduleHistory } from "./ui/schedule-history";
 export { ScheduleReviewCard } from "./ui/schedule-review-card";
+export {
+  WorkflowDetail,
+  WorkflowDetailRoute,
+  WorkflowDetailSkeleton,
+  WorkflowFlowSkeleton,
+} from "./ui/workflow-detail";
 export {
   REPAIR_NOTE_KEYS,
   repairReviewHref,
@@ -62,7 +92,6 @@ export {
   workflowDiagnosisQuery,
 } from "./ui/workflow-diagnosis";
 export { WorkflowOnboarding } from "./ui/workflow-onboarding";
-export { WorkflowPage } from "./ui/workflow-page";
-export { WorkflowReview } from "./ui/workflow-review";
+export { WorkflowPage, WorkflowPageLoading } from "./ui/workflow-page";
 export { TRIGGER_ICONS } from "./ui/workflow-steps-list";
 export { useCurrentVersionDag } from "./ui/workflow-versions";

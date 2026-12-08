@@ -1,6 +1,8 @@
+import { useInputHistory } from "@ui/hooks/use-input-history";
+import type { HistoryEntry } from "@ui/lib/input-history";
 import { IconButton } from "@ui/molecules/icon-button";
 import { FileText, Paperclip, SendHorizontal } from "lucide-react";
-import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { ConversationReference } from "@/api/client";
 import { chatSeedFromUrl } from "@/app/links";
 import { useSession } from "@/app/session";
@@ -33,12 +35,16 @@ import {
   pendingKey,
   takeAttachmentFiles,
 } from "../api/attachments";
+import { dropSendFlag } from "../hooks/chat-path";
+import { useComposerHistory } from "../hooks/composer-history";
 import type { RestoreComposer } from "../model/labels";
 import { type ChatText, composerAnswerAccepted } from "../model/text";
 import type { TrayChip } from "../model/tray-model";
 import { MentionPicker, useMentionInput } from "./mention-picker";
 import { AttachmentChip } from "./parts";
 import { ComposerTrayChips } from "./tray-view";
+
+const NO_SENT: readonly HistoryEntry[] = [];
 
 export function ChatComposer({
   disabled,
@@ -56,6 +62,11 @@ export function ChatComposer({
   tray = [],
   onOpenTray = () => {},
   onRemoveTray = () => {},
+  autoSend = false,
+  tools,
+  queueing = false,
+  sent = NO_SENT,
+  keepHistory = true,
 }: {
   disabled: boolean;
   status: React.ComponentProps<typeof PromptInputSubmit>["status"];
@@ -72,6 +83,11 @@ export function ChatComposer({
   tray?: readonly TrayChip[];
   onOpenTray?: (chip: TrayChip) => void;
   onRemoveTray?: (id: string) => void;
+  autoSend?: boolean;
+  tools?: ReactNode;
+  queueing?: boolean;
+  sent?: readonly HistoryEntry[];
+  keepHistory?: boolean;
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -86,13 +102,12 @@ export function ChatComposer({
     () => seeded.references.map((reference) => `${reference.type}:${reference.id}`).join(","),
     [seeded.references],
   );
-  const seedsApplied = seedReferences.every((seed) =>
-    references.some((reference) => reference.type === seed.type && reference.id === seed.id),
-  );
-  const seedPending = seeded.isBlocked || !seedsApplied;
+  const [seedSettled, setSeedSettled] = useState(seedReferences.length === 0);
+  const seedPending = !seedSettled && !seeded.failed;
   const appliedSeed = useRef<string | null>(null);
   const setInput = controller.textInput.setInput;
   const [answerRejected, setAnswerRejected] = useState(false);
+  const history = useComposerHistory(sent);
   const answerId = answer?.id ?? null;
   const answerDefault = answer?.initialValue ?? null;
   const currentInput = useRef(controller.textInput.value);
@@ -108,6 +123,7 @@ export function ChatComposer({
     const tokens = seeded.references.map(mentionTokenText).join(" ");
     const text = controller.textInput.value;
     setInput(text ? `${tokens} ${text}` : tokens);
+    setSeedSettled(true);
   }, [controller.textInput.value, seeded.references, seededKey, setInput]);
   useEffect(() => {
     restoreRef.current = (text, restored) => {
@@ -118,6 +134,34 @@ export function ChatComposer({
       restoreRef.current = null;
     };
   }, [restoreRef, setInput]);
+  const submit = async (text: string) => {
+    if (seedPending) return;
+    const trimmed = text.trim();
+    if (!trimmed && attachments.length === 0 && tray.length === 0) return;
+    if (!composerAnswerAccepted(answer, trimmed)) {
+      setAnswerRejected(true);
+      throw new Error("answer rejected");
+    }
+    setAnswerRejected(false);
+    const picked = reconcileReferences(trimmed, references);
+    const remembered = answer === null && keepHistory;
+    if (remembered) history.remember(trimmed);
+    controller.textInput.clear();
+    setReferences([]);
+    if (!(await onSend(trimmed, picked))) throw new Error("request handed back");
+    if (remembered) history.keep(trimmed);
+  };
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  const autoSent = useRef(false);
+  const autoText = controller.textInput.value;
+  useEffect(() => {
+    if (!autoSend || autoSent.current || seedPending || disabled || queueing || !autoText.trim())
+      return;
+    autoSent.current = true;
+    dropSendFlag();
+    submitRef.current(autoText).catch(() => undefined);
+  }, [autoSend, seedPending, disabled, queueing, autoText]);
   const [query, setQuery] = useState<string | null>(null);
   const { candidates, isLoading } = useMentionCandidates(query, session.permissions);
   const mentions = useMentionInput({
@@ -140,6 +184,12 @@ export function ChatComposer({
         },
       ]),
   });
+  const recall = useInputHistory({
+    entries: history.entries,
+    setValue: setInput,
+    blocked: mentions.open,
+  });
+  const recalled = useRef(false);
   const take = (files: readonly File[]) => {
     const taken = takeAttachmentFiles(files, t);
     if (taken.length > 0) onAttach(taken);
@@ -158,6 +208,14 @@ export function ChatComposer({
     });
   };
   useDirtyGuard(controller.textInput.value.trim().length > 0 || attachments.length > 0);
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || textarea.disabled) return;
+    const active = textarea.ownerDocument.activeElement;
+    if (active && active !== textarea.ownerDocument.body) return;
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    if (!coarse) textarea.focus({ preventScroll: true });
+  }, []);
   return (
     <Popover open={mentions.open} onOpenChange={(open) => !open && mentions.close()}>
       <PopoverAnchor asChild>
@@ -173,20 +231,7 @@ export function ChatComposer({
           <PromptInput
             data-testid="chat-composer"
             inputGroupClassName="h-auto gap-1.5 rounded-xl p-2 has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30"
-            onSubmit={async ({ text }) => {
-              if (seedPending) return;
-              const trimmed = text.trim();
-              if (!trimmed && attachments.length === 0 && tray.length === 0) return;
-              if (!composerAnswerAccepted(answer, trimmed)) {
-                setAnswerRejected(true);
-                throw new Error("answer rejected");
-              }
-              setAnswerRejected(false);
-              const sent = reconcileReferences(trimmed, references);
-              controller.textInput.clear();
-              setReferences([]);
-              if (!(await onSend(trimmed, sent))) throw new Error("request handed back");
-            }}
+            onSubmit={({ text }) => submit(text)}
           >
             {attachments.length > 0 || tray.length > 0 ? (
               <PromptInputHeader className="p-0" data-testid="chat-attachments">
@@ -213,9 +258,12 @@ export function ChatComposer({
                 aria-label={t("chat.composer.label")}
                 aria-describedby={describedBy}
                 aria-invalid={answerRejected || undefined}
-                disabled={disabled || seedPending}
+                disabled={disabled}
+                aria-keyshortcuts={history.entries.length > 0 ? "ArrowUp" : undefined}
                 onKeyDown={(event) => {
-                  mentions.onKeyDown(event);
+                  recalled.current = false;
+                  if (mentions.onKeyDown(event)) return;
+                  recalled.current = recall.onKeyDown(event);
                 }}
                 onChange={(event) => {
                   setAnswerRejected(false);
@@ -223,6 +271,7 @@ export function ChatComposer({
                 }}
                 onClick={(event) => mentions.onCaretMove(event.currentTarget.selectionStart)}
                 onKeyUp={(event) => {
+                  if (recalled.current) return;
                   if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End")
                     mentions.onCaretMove(event.currentTarget.selectionStart);
                 }}
@@ -247,7 +296,7 @@ export function ChatComposer({
                   <Paperclip />
                 </IconButton>
                 <DictationControl
-                  disabled={disabled || seedPending}
+                  disabled={disabled}
                   scopeRef={composerRef}
                   onTranscript={insertDictation}
                 />
@@ -265,17 +314,20 @@ export function ChatComposer({
                 }}
                 data-testid="chat-attach-input"
               />
-              <PromptInputSubmit
-                variant="outline"
-                status={status}
-                onStop={onStop}
-                disabled={streaming ? false : disabled || seedPending}
-                aria-label={t(streaming ? "chat.stop" : "chat.submit")}
-                tooltip={t(streaming ? "chat.stop" : "chat.submit")}
-                data-testid="chat-composer-submit"
-              >
-                {streaming ? undefined : <SendHorizontal className="size-4" />}
-              </PromptInputSubmit>
+              <span className="flex min-w-0 items-center justify-end gap-2">
+                {tools}
+                <PromptInputSubmit
+                  variant="outline"
+                  status={status}
+                  onStop={onStop}
+                  disabled={streaming ? false : disabled || seedPending}
+                  aria-label={t(streaming ? "chat.stop" : "chat.submit")}
+                  tooltip={t(streaming ? "chat.stop" : "chat.submit")}
+                  data-testid="chat-composer-submit"
+                >
+                  {streaming ? undefined : <SendHorizontal className="size-4" />}
+                </PromptInputSubmit>
+              </span>
             </PromptInputFooter>
           </PromptInput>
           {answerRejected ? (
@@ -287,7 +339,7 @@ export function ChatComposer({
               {t("chat.text.invalid")}
             </p>
           ) : null}
-          {seeded.isBlocked ? (
+          {seeded.failed ? (
             <div
               className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"
               data-testid="chat-reference-seed-pending"

@@ -66,7 +66,7 @@ Der Nutzungsbericht und das Monatsbudget verwenden bei benannten Verbindungen di
 
 ## Freigaben im Arbeitsbereich
 
-Zwei Einstellungen des Arbeitsbereichs legen fest, wann eine Person eine Aktion freigibt. Beide stehen unter **Einstellungen → Arbeitsbereich**, nur Administratoren ändern sie, und keine gehört zur Engine-Konfiguration unten:
+Zwei Einstellungen des Arbeitsbereichs legen fest, wann eine Person eine Aktion freigibt. Beide stehen unter **Einstellungen → Team & Kosten → Freigaberegeln**, nur Administratoren ändern sie, und keine gehört zur Engine-Konfiguration unten:
 
 | Einstellung | Gilt für | Standard |
 | --- | --- | --- |

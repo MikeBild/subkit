@@ -18,6 +18,7 @@ const bridge: ConnectBridge = {
   showView: (view) => ipcRenderer.invoke(CONNECT_CHANNELS.showView, view),
   updateAction: () => ipcRenderer.invoke(CONNECT_CHANNELS.updateAction),
   reportProblem: () => ipcRenderer.invoke(CONNECT_CHANNELS.reportProblem),
+  openLiveView: () => ipcRenderer.invoke(CONNECT_CHANNELS.openLiveView),
   copyDiagnostics: () => ipcRenderer.invoke(CONNECT_CHANNELS.copyDiagnostics),
   copyText: (text) => ipcRenderer.invoke(CONNECT_CHANNELS.copyText, String(text)),
   saveDiagnostics: () => ipcRenderer.invoke(CONNECT_CHANNELS.saveDiagnostics),

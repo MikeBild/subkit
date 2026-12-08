@@ -41,8 +41,8 @@ Jede Zeile sagt, was du bekommst, und verlinkt das Kapitel, das sie erklärt.
 
 | Funktion | Was du bekommst | Gilt | Mehr |
 | --- | --- | --- | --- |
-| Freigeben, worauf er zugreifen darf | Eine Person gibt Umgebung, Gültigkeit sowie Lese- und Schreibzugriffe und Dienste vor dem ersten echten Run frei. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
-| Freigabe bis auf Widerruf | Eine Freigabe gilt bis auf Widerruf oder endet an einem Datum oder nach einer Zahl von Runs. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
+| Einmal bestätigen | Nach einem bestandenen Probe-Run speichert eine Karte den Workflow, schaltet ihn ein und startet den ersten Run. Ein getipptes „ja“ oder eine Freigaberegel des Arbeitsbereichs zählt ebenso. Die bestätigte Version läuft, bis du sie widerrufst. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
+| Läuft bis auf Widerruf | Eine bestätigte Version läuft ohne Rückfrage weiter, auch nach Zeitplan, bis du sie widerrufst. Ein zurückgehaltener Run bietet **Jetzt senden** an, sobald die Bestätigung ihn deckt. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
 | Freigabe folgt neuer Version | Eine neue Version braucht keine neue Freigabe, solange sie nicht weiter reicht; sonst nennt SubKit den Unterschied. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
 | Vor dem Ende verlängern | SubKit meldet eine Freigabe drei Tage vor ihrem Ende, und du verlängerst sie. | Überall | [Zeitpläne im Blick behalten](setup.md#zeitpläne-im-blick-behalten) |
 | Freigabe zu zweit („gemeinsam freigeben“) | Jede Workflow-Freigabe braucht zwei verschiedene Personen, für Teams, in denen niemand sensible Workflows allein freigeben darf. Standardmäßig aus; die Einstellung erscheint erst, wenn mindestens zwei Personen im Arbeitsbereich freigeben dürfen, und nur Admins ändern sie. | Admin · Optional | [Referenz: Freigabe zu zweit, Einladungen, Offline-Berichte und Benachrichtigungspause](setup.md#referenz-freigabe-zu-zweit-einladungen-offline-berichte-und-benachrichtigungspause) |
@@ -77,8 +77,8 @@ Jede Zeile sagt, was du bekommst, und verlinkt das Kapitel, das sie erklärt.
 | Funktion | Was du bekommst | Gilt | Mehr |
 | --- | --- | --- | --- |
 | Chat im Cockpit | Du entwirfst Workflows, stellst Fragen und startest freigegebene Workflows im Gespräch. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
-| Wann SubKit fragt | Dein Auftrag entscheidet, was ohne Frage läuft; **Immer vorher fragen** lässt jeden schreibenden Schritt fragen. | Überall | [Wann SubKit fragt](setup.md#wann-subkit-fragt) |
-| Immer vorher fragen | Eine Regel nur für dich: Jeder Schritt, der schreibt, fragt dich vorher, im Chat, in Aufgaben und auf deinem Mac. | Überall | [Wann SubKit fragt](setup.md#wann-subkit-fragt) |
+| Wann SubKit fragt | Dein Auftrag entscheidet, was ohne Frage läuft; **Immer vorher fragen** lässt jeden Schreibzugriff fragen, der noch nicht bestätigt ist. | Überall | [Wann SubKit fragt](setup.md#wann-subkit-fragt) |
+| Immer vorher fragen | Eine Regel nur für dich: Jeder Schreibzugriff, der noch nicht bestätigt ist, fragt dich vorher, im Chat, in Aufgaben und auf deinem Mac. | Überall | [Wann SubKit fragt](setup.md#wann-subkit-fragt) |
 | Regeln | Nach dem zweiten **Einmal erlauben** für dieselbe Aktion speicherst du sie für 90 Tage als Regel. | Überall | [Wann SubKit fragt](setup.md#wann-subkit-fragt) |
 | Dateien im Chat | Du hängst Dateien an eine Nachricht, auch aus SubKit Desktop. | Überall | [Referenz: Dateien vom Desktop, Run-Ergebnisse und Anmeldesignale](setup.md#referenz-dateien-vom-desktop-run-ergebnisse-und-anmeldesignale) |
 | Slack und Google Chat | Du stellst Fragen und startest freigegebene Workflows dort, wo dein Team arbeitet; in SubKit Cloud erst, wenn die Inhaberschaft des Chat-Workspace geprüft ist. | Überall | [SubKit Cloud nutzen](setup.md#subkit-cloud-nutzen) |
@@ -117,8 +117,8 @@ Jede Zeile sagt, was du bekommst, und verlinkt das Kapitel, das sie erklärt.
 
 | Funktion | Was du bekommst | Gilt | Mehr |
 | --- | --- | --- | --- |
-| Übersicht und „Braucht dich“ | Du siehst, was lief, was scheiterte und was auf deine Entscheidung wartet. | Überall | [Was ist SubKit?](setup.md#was-ist-subkit) |
-| Zurechtfinden | Navigation, Seitenleiste, Fehlerhinweise mit Abhilfe und eine Markdown-Ansicht. | Überall | [Im Cockpit zurechtfinden](setup.md#im-cockpit-zurechtfinden) |
+| Eingang | Du siehst Freigaben, Rückfragen, Fehler und Ergebnisse, die auf dich warten. | Überall | [Was ist SubKit?](setup.md#was-ist-subkit) |
+| Zurechtfinden | Leiste, Suche, Chat-Feld, Fehlerhinweise mit Abhilfe und eine Markdown-Ansicht. | Überall | [Im Cockpit zurechtfinden](setup.md#im-cockpit-zurechtfinden) |
 | Erste Aufgabe auswählen | Probiere die Aufgabe mit Beispieldaten aus und starte die freigegebene Version im Test. | Überall | [SubKit auf dich einstellen](setup.md#subkit-auf-dich-einstellen) |
 | Deutsch und Englisch | Das Cockpit und diese Dokumentation gibt es in beiden Sprachen. | Überall | [Was ist SubKit?](setup.md#was-ist-subkit) |
 | Branding | Gib dem Cockpit das Logo und die Farben deiner Firma. | Admin | [Cockpit-Branding](setup.md#cockpit-branding) |

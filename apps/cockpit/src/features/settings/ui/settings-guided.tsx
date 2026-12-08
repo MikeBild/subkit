@@ -85,6 +85,9 @@ export function guidedIndex(ctx: GuidedContext, path: string): number {
   return ctx.items.findIndex((item) => item.path === path);
 }
 
+export const QUESTION_CARD = "grid gap-3 rounded-xl border bg-background p-4 sm:p-5";
+export const GUIDED_ROWS = "@container/settings-panel overflow-hidden rounded-lg border";
+
 export function Question({
   title,
   help,
@@ -102,11 +105,7 @@ export function Question({
 }) {
   const { t } = useI18n();
   return (
-    <section
-      className="grid gap-3 rounded-xl border bg-background p-4 sm:p-5"
-      data-slot="settings-question"
-      data-testid={testId}
-    >
+    <section className={QUESTION_CARD} data-slot="settings-question" data-testid={testId}>
       <div className="grid gap-1">
         <div className="flex items-start justify-between gap-3">
           <span className="flex min-w-0 items-center gap-1">
@@ -228,7 +227,7 @@ export function GuidedRows({ ctx, paths }: { ctx: GuidedContext; paths: readonly
   if (rows.length === 0) return null;
   return (
     <div className="grid gap-2">
-      <div className="@container/settings-panel overflow-hidden rounded-lg border">
+      <div className={GUIDED_ROWS}>
         {rows.map((item) => (
           <SettingField
             key={item.path}

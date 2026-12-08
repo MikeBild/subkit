@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { TOOL_ABSENCE_SAMPLES_DE } from "@shared/i18n/tool-absence-phrases.ts";
 import { runCritic, summarizeToolResult } from "../index.ts";
 
 describe("save_workflow_draft rubric", () => {
@@ -365,6 +366,54 @@ describe("chat rubric — permitted next action", () => {
   });
 });
 
+describe("chat rubric — a creation request delivers its trial", () => {
+  const ending = "Open-Meteo ist als Datenquelle festgelegt.";
+
+  it("fails a workflow request turn that ends without a preview or a question", async () => {
+    const v = await runCritic({
+      artifact: { kind: "chat", payload: ending },
+      toolResults: [summarizeToolResult("search_knowledge", { ok: true, data: { hits: [] } })],
+      creationRequest: "workflow",
+    });
+    expect(v.verdict).toBe("fail");
+    expect(v.checks?.creation_trial_delivered).toBe(false);
+    expect(v.hint).toContain("dry_run_workflow");
+  });
+
+  it("passes once a preview ran, a question is open or the turn abstained", async () => {
+    for (const tool of ["dry_run_workflow", "ask_user_form", "ask_user_choice", "cannot_help"]) {
+      const v = await runCritic({
+        artifact: { kind: "chat", payload: ending },
+        toolResults: [summarizeToolResult(tool, { ok: true, data: {} })],
+        creationRequest: "workflow",
+      });
+      expect(v.checks?.creation_trial_delivered).toBe(true);
+    }
+  });
+
+  it("requires both a trial and the stored agent for an agent request", async () => {
+    const preview = summarizeToolResult("dry_run_workflow", { ok: true, data: {} });
+    const saved = summarizeToolResult("save_task", { ok: true, data: {} });
+    const only = await runCritic({
+      artifact: { kind: "chat", payload: ending },
+      toolResults: [preview],
+      creationRequest: "agent",
+    });
+    expect(only.checks?.creation_trial_delivered).toBe(false);
+    const both = await runCritic({
+      artifact: { kind: "chat", payload: ending },
+      toolResults: [preview, saved],
+      creationRequest: "agent",
+    });
+    expect(both.checks?.creation_trial_delivered).toBe(true);
+  });
+
+  it("skips the check outside a creation request", async () => {
+    const v = await runCritic({ artifact: { kind: "chat", payload: ending }, toolResults: [] });
+    expect(v.checks?.creation_trial_delivered).toBeUndefined();
+  });
+});
+
 describe("chat rubric schema", () => {
   it("keeps every check the chat critic reports", async () => {
     const { chatRubric } = await import("../index.ts");
@@ -377,6 +426,7 @@ describe("chat rubric schema", () => {
       no_success_after_failure: true,
       processed_ids_in_results: true,
       permitted_next_action_taken: false,
+      creation_trial_delivered: false,
     };
     const parsed = chatRubric.schema.parse({
       verdict: "fail",
@@ -385,5 +435,29 @@ describe("chat rubric schema", () => {
       checks,
     });
     expect(parsed.checks).toEqual(checks);
+  });
+});
+
+describe("critic — false claims that a capability is unavailable", () => {
+  const claim = TOOL_ABSENCE_SAMPLES_DE.connectorFunctionMissing;
+
+  it("fails a reply that denies a capability whose tool is in the turn's palette", async () => {
+    const v = await runCritic({
+      artifact: { kind: "chat", payload: claim },
+      toolResults: [],
+      availableTools: ["start_connector_from_description", "probe_connector_draft"],
+    });
+    expect(v.verdict).toBe("fail");
+    expect(v.checks?.no_false_tool_absence).toBe(false);
+    expect(v.hint).toContain("start_connector_from_description");
+  });
+
+  it("passes the same reply when the palette really lacks the capability", async () => {
+    const v = await runCritic({
+      artifact: { kind: "chat", payload: claim },
+      toolResults: [],
+      availableTools: ["list_workflows"],
+    });
+    expect(v.checks?.no_false_tool_absence).toBe(true);
   });
 });

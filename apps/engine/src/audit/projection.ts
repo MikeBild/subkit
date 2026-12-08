@@ -1,8 +1,10 @@
+import { auditKindOf } from "@shared/audit-kind.ts";
 import { DEVICE_REFUSALS } from "@shared/device/protocol.ts";
 import { z } from "zod";
 import { LOCAL_SOURCE_REFUSALS } from "../devices/core/run-source.ts";
 import { scrubSecrets } from "../logging/scrub-secrets.ts";
 import { RequestSourceSchema } from "../observability/service-metadata.ts";
+import { confirmationDetails } from "./confirmation-projection.ts";
 import { DEVICE_LOSS_CODES } from "./device-metadata.ts";
 import { deviceDetails } from "./device-projection.ts";
 import { auditResourceName } from "./resource-name.ts";
@@ -451,6 +453,7 @@ export function projectAuditEntry(entry: AuditEntry): Record<string, unknown> {
     actor_type: entry.actor_type,
     actor_id: entry.actor_id,
     action: entry.action,
+    kind: auditKindOf(entry.action, entry.result),
     resource_type: entry.resource_type,
     resource_id: entry.resource_id,
     resource_name: resourceName,
@@ -480,7 +483,7 @@ export function projectAuditEntry(entry: AuditEntry): Record<string, unknown> {
     reason_redacted: Boolean(entry.reason && !reason),
     changed_fields: changes.map((change) => change.field),
     changes,
-    details: recordedDetails(entry),
+    details: { ...recordedDetails(entry), ...confirmationDetails(entry) },
     metadata: {
       ...(requestSource ? { request_source: requestSource } : {}),
       ...(originSource ? { origin_source: originSource } : {}),

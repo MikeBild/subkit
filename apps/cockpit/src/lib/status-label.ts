@@ -1,3 +1,4 @@
+import { type RunRecord, runWasHeld } from "@ui/lib/run-history";
 import type { TranslationKey } from "./i18n";
 
 const STATUS_KEYS: Partial<Record<string, TranslationKey>> = {
@@ -57,4 +58,8 @@ const STATUS_KEYS: Partial<Record<string, TranslationKey>> = {
 export function statusLabel(translate: (key: TranslationKey) => string, value: string): string {
   const key = STATUS_KEYS[value.toLowerCase()];
   return translate(key ?? "status.unknown");
+}
+
+export function runStateLabel(translate: (key: TranslationKey) => string, run: RunRecord): string {
+  return runWasHeld(run) ? translate("runs.list.held") : statusLabel(translate, run.status);
 }

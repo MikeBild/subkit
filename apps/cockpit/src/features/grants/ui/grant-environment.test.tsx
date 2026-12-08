@@ -65,11 +65,18 @@ describe("one possible environment", () => {
     expect(checked(html, "dev")).toBe(true);
     expect(disabled(html, "prod")).toBe(true);
     expect(disabled(html, "dev")).toBe(false);
-    expect(html).toContain("SubKit Support Admin gibt es im Echtbetrieb nicht.");
+    expect(html).toContain(
+      "SubKit Support Admin ist im Echtbetrieb noch nicht eingerichtet. Jede Umgebung hat eigene Konnektoren.",
+    );
+    expect(html).toContain("Im Echtbetrieb einrichten");
+    expect(html).toContain("/connectors/11111111-1111-4111-8111-111111111111");
     expect(html).not.toContain("löst sich auf");
     const en = show(onlyTest, "en");
     expect(en).toContain("Environment");
-    expect(en).toContain("SubKit Support Admin does not exist in Production.");
+    expect(en).toContain(
+      "SubKit Support Admin is not set up in Production yet. Each environment has its own connectors.",
+    );
+    expect(en).toContain("Set up in Production");
   });
 
   test("names the sign-in problem of the other environment", () => {
@@ -118,6 +125,7 @@ describe("one possible environment", () => {
   test.each([
     ["inbound_hook", "Aufrufe von außen starten ihn dort."],
     ["existing_approval", "Dort gibt es schon eine Freigabe."],
+    ["previous_approval", "Dort gab es schon einmal eine Freigabe."],
     ["schedule", "Der Zeitplan startet ihn dort."],
   ] as const)("%s", (reason, sentence) => {
     const html = show(
@@ -171,10 +179,10 @@ describe("no possible environment", () => {
   test("lists each reason, offers one remedy and no selector", () => {
     const html = show(none);
     expect(html).toContain("SubKit Support Admin hat im Test keine Anmeldung.");
-    expect(html).toContain("SubKit Support Admin gibt es im Echtbetrieb nicht.");
+    expect(html).toContain("SubKit Support Admin ist im Echtbetrieb noch nicht eingerichtet.");
     expect(html).not.toContain("authority-environment");
     expect(html.match(/authority-decision-remedy/g)?.length).toBe(1);
-    expect(html).toContain("Connector öffnen");
+    expect(html).toContain("Konnektor öffnen");
     expect(html).toContain("/connectors/11111111-1111-4111-8111-111111111111");
   });
 

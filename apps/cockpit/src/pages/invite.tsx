@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { apiCall } from "@/api/call";
 import { ApiError, bootstrap } from "@/api/client";
@@ -31,6 +32,7 @@ import { NAME_MAX } from "@/features/setup";
 import { nameFromEmail } from "@/features/setup/model";
 import { formatDate, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { FieldSkeleton } from "./welcome";
 
 function signInHref(): string {
   return loginHref({ pathname: "/cockpit", search: "" });
@@ -105,8 +107,32 @@ export function InvitePage() {
     );
   }
   return (
-    <StandalonePage title={t("invite.open.title")} busy testId="invite-loading">
-      <DataState state="loading" testId="invite-loading-rows" />
+    <StandalonePage
+      title={t("invite.open.title")}
+      lead={
+        <span aria-hidden className="flex flex-col">
+          <span className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-full" />
+          </span>
+          <span className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-2/3" />
+          </span>
+        </span>
+      }
+      busy
+      testId="invite-loading"
+      actions={{ primary: <Skeleton className="h-10 w-40 rounded-control" /> }}
+    >
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="invite-loading-rows"
+        skeleton={
+          <span className="flex h-4 items-center">
+            <Skeleton className="h-3 w-64" />
+          </span>
+        }
+      />
     </StandalonePage>
   );
 }
@@ -310,8 +336,19 @@ function InviteJoined() {
     );
   }
   return (
-    <StandalonePage title={t("invite.joined.title")} busy testId="invite-joining">
-      <DataState state="loading" testId="invite-joining-rows" />
+    <StandalonePage
+      title={t("invite.joined.title")}
+      busy
+      testId="invite-joining"
+      actions={{ primary: <Skeleton className="h-10 w-32 rounded-control" /> }}
+    >
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="invite-joining-rows"
+        className="flex flex-col gap-5"
+        skeleton={<FieldSkeleton />}
+      />
     </StandalonePage>
   );
 }

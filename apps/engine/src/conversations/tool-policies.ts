@@ -566,6 +566,7 @@ export function decideToolMode(args: {
   authority_covered?: boolean;
   instruction_covered?: boolean;
   rule_covered?: boolean;
+  workspace_rule_covered?: boolean;
   execution_data_transfer?: boolean;
   task_run?: boolean;
   model_checked?: boolean;
@@ -651,12 +652,18 @@ export function decideToolMode(args: {
   };
 }
 
+export const WORKSPACE_RULE_RUN_TOOLS: ReadonlySet<string> = new Set([
+  "run_workflow",
+  "rerun_execution",
+]);
+
 function askBeforeWritingMode(
   args: {
     tool: string;
     category: "draft_write" | "tenant_read" | "tenant_write";
     input: unknown;
     authority_covered?: boolean;
+    workspace_rule_covered?: boolean;
   },
   def: ToolPolicyDefinition | undefined,
   isDangerous: boolean,
@@ -670,6 +677,14 @@ function askBeforeWritingMode(
     overrides[tool] !== "confirm_before_execution"
   ) {
     return { mode: "no_confirm", rule: "authority_covered" };
+  }
+  if (
+    args.workspace_rule_covered === true &&
+    WORKSPACE_RULE_RUN_TOOLS.has(tool) &&
+    !isDangerous &&
+    overrides[tool] !== "confirm_before_execution"
+  ) {
+    return { mode: "no_confirm", rule: "workspace_external_rule" };
   }
   if (category === "tenant_write" || isDangerous) {
     return { mode: "confirm_before_execution", rule: "ask_before_writing" };
@@ -717,21 +732,3 @@ export function resolveToolMode(args: {
 }): ToolPolicyMode {
   return decideToolMode(args).mode;
 }
-
-type ApprovalMode = "auto" | "approval_before" | "approval_after";
-
-export function getApprovalMode(toolName: string): ApprovalMode {
-  if (toolName.startsWith("mcp_")) return "approval_before";
-  const def = TOOL_POLICIES[toolName];
-  if (!def) return "auto";
-  if (def.defaultMode === "confirm_before_execution") return "approval_before";
-  if (def.defaultMode === "confirm_after_execution") return "approval_after";
-  if (def.computeModeFromInput) return "approval_before";
-  return "auto";
-}
-
-export const APPROVAL_LABELS: Readonly<Record<ApprovalMode, string>> = {
-  auto: "Runs automatically",
-  approval_before: "Asks before running",
-  approval_after: "Review after run",
-};

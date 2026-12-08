@@ -153,6 +153,35 @@ export const ExecListResponse = z
   })
   .openapi("ExecutionListResponse");
 
+export const ExecutionResultPayloadSchema = z
+  .object({
+    mime: z.string().max(120).optional().describe("Content type when known."),
+    name: z.string().max(200).optional(),
+    data: z.unknown().optional().describe("Inline JSON value, or text for text formats."),
+    sheets: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(100),
+          rows: z.array(z.record(z.string(), z.unknown())),
+          truncated: z.boolean().optional(),
+        }),
+      )
+      .max(32)
+      .optional()
+      .describe("XLS and XLSX output parsed into at most 32 sheets of at most 200 rows."),
+    file: z
+      .object({
+        url: z.string().describe("Same-origin download path of the output file."),
+        name: z.string().min(1).max(200),
+        mime: z.string().max(120).optional(),
+        size: z.number().int().nonnegative().optional(),
+      })
+      .optional()
+      .describe("Reference for binary output instead of inline data."),
+    truncated: z.boolean().optional().describe("True when sheets beyond 32 were dropped."),
+  })
+  .openapi("ExecutionResultPayload");
+
 const StepRowSchema = z
   .object({
     id: z.string(),
@@ -170,6 +199,11 @@ const StepRowSchema = z
       .nullable(),
     result_preview: z.string().nullable(),
     output_preview: z.unknown().nullable(),
+    result: ExecutionResultPayloadSchema.nullable()
+      .optional()
+      .describe(
+        "The step output as a typed result: mime, inline data, parsed sheets or a file reference. Null when the step has no output.",
+      ),
     error: z.unknown().nullable(),
     request_meta: z.unknown().nullable(),
     credential_snapshots: z.array(CredentialUseSnapshotSchema),

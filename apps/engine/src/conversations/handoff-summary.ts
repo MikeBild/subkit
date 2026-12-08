@@ -25,29 +25,29 @@ export interface SaveVerificationEvidence {
 const SAVE_PREVIEW_RESULT: Record<ReplyLocale, Record<SavePreviewEvidence, string>> = {
   de: {
     passed:
-      "Ich habe den Entwurf angepasst und geprüft; der Testlauf ohne Wirkung war erfolgreich.",
+      "Ich habe den Entwurf angepasst und geprüft; der Probe-Run ohne Wirkung war erfolgreich.",
     failed:
-      "Ich habe den Entwurf angepasst; der letzte Testlauf ohne Wirkung ist fehlgeschlagen, das Speichern wäre eine bewusste Ausnahme.",
+      "Ich habe den Entwurf angepasst; der letzte Probe-Run ohne Wirkung ist fehlgeschlagen, das Speichern wäre eine bewusste Ausnahme.",
     passed_metadata:
-      "Ich habe den Entwurf angepasst und geprüft; der Testlauf ohne Wirkung war erfolgreich, Inhalte blieben dabei vertraulich.",
+      "Ich habe den Entwurf angepasst und geprüft; der Probe-Run ohne Wirkung war erfolgreich, Inhalte blieben dabei vertraulich.",
     passed_schema_only:
       "Ich habe den Entwurf angepasst und seine Struktur geprüft; Inhalte wurden nicht geprüft, die Live-Prüfung übernimmt die angemeldete Person im Cockpit.",
     skipped_by_user:
-      "Ich habe den Entwurf angepasst und geprüft; den Testlauf ohne Wirkung habe ich wie gewünscht ausgelassen, die Laufzeitprüfung steht noch aus.",
+      "Ich habe den Entwurf angepasst und geprüft; den Probe-Run ohne Wirkung habe ich wie gewünscht ausgelassen, die Laufzeitprüfung steht noch aus.",
     missing:
-      "Ich habe den Entwurf angepasst; ein Testlauf ohne Wirkung für diese Fassung liegt noch nicht vor.",
+      "Ich habe den Entwurf angepasst; ein Probe-Run ohne Wirkung für diese Fassung liegt noch nicht vor.",
   },
   en: {
-    passed: "I adjusted and checked the draft; the test run without effects succeeded.",
+    passed: "I adjusted and checked the draft; the trial run without effects succeeded.",
     failed:
-      "I adjusted the draft; the latest test run without effects failed, so saving would be a deliberate exception.",
+      "I adjusted the draft; the latest trial run without effects failed, so saving would be a deliberate exception.",
     passed_metadata:
-      "I adjusted and checked the draft; the test run without effects succeeded and its contents stayed confidential.",
+      "I adjusted and checked the draft; the trial run without effects succeeded and its contents stayed confidential.",
     passed_schema_only:
       "I adjusted the draft and checked its structure; its content was not checked, so the signed-in person verifies it live in the Cockpit.",
     skipped_by_user:
-      "I adjusted and checked the draft; as requested I skipped the test run without effects, so runtime verification is still outstanding.",
-    missing: "I adjusted the draft; there is no test run without effects for this version yet.",
+      "I adjusted and checked the draft; as requested I skipped the trial run without effects, so runtime verification is still outstanding.",
+    missing: "I adjusted the draft; there is no trial run without effects for this version yet.",
   },
 };
 

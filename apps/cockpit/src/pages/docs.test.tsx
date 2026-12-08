@@ -252,6 +252,23 @@ describe("docs pages", () => {
     expect(html).not.toContain("docs-section-");
   });
 
+  test("the index skeleton uses the entry and step layout of the loaded index", async () => {
+    const loading = await renderInRouter(
+      <DocsIndexView bundle={null} pending version={VERSION} query="" onQuery={() => {}} />,
+    );
+    const loaded = await renderInRouter(
+      <DocsIndexView bundle={DOCS} version={VERSION} query="" onQuery={() => {}} />,
+    );
+    const entry = "-mx-3 flex min-w-0 items-start gap-3 rounded-lg px-3 py-2.5";
+    const step =
+      "flex size-6 shrink-0 items-center justify-center rounded-full border bg-background";
+    for (const html of [loading, loaded]) {
+      expect(html).toContain(entry);
+      expect(html).toContain(step);
+    }
+    expect(loading).toContain('aria-busy="true"');
+  });
+
   test("an article renders its section, title, body, toc, pager and one release line", async () => {
     const html = await renderInRouter(
       <DocsArticleView bundle={DOCS} slug="web-clipper" version={VERSION} />,
@@ -391,8 +408,8 @@ describe("docs pages", () => {
       expect(html).not.toContain("justify-center gap-10");
     }
     expect(scroll).toContain(pageGutter("detail"));
-    expect(scroll).toContain(`class="${pageColumn("detail")}"`);
-    expect(index).toContain(pageColumn("detail"));
+    expect(scroll).toContain(`class="${pageColumn()}"`);
+    expect(index).toContain(pageColumn());
   });
 
   test("internal documentation links stay inside the cockpit and its base path", async () => {

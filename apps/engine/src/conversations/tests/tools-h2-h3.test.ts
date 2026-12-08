@@ -45,6 +45,7 @@ describe("conversation tools — registration", () => {
     "save_learning",
     "propose_approval_rule",
     "remember_for_me",
+    "report_problem",
     "find_my_notes",
     "read_my_note",
     "start_connector_from_description",

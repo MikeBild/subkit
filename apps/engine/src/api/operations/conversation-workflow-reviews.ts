@@ -1,14 +1,17 @@
 import { z } from "@hono/zod-openapi";
+import type { PgBoss } from "pg-boss";
 import { AuditAction } from "../../audit/types.ts";
 import { browserSessionForPrincipal, verifyBrowserCsrf } from "../../auth/browser-session.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import {
+  type FinalizeFollowUp,
   finalizeWorkflowReview,
   getWorkflowReview,
   prepareWorkflowReview,
   WorkflowReviewError,
 } from "../../conversations/public/tool-contract.ts";
 import { HttpError } from "../../http/errors.ts";
+import { enqueueElicitationResume, getBoss } from "../../queue/index.ts";
 import {
   FinalizeWorkflowReviewSchema,
   PrepareWorkflowReviewSchema,
@@ -82,6 +85,23 @@ async function browserHuman(
   return { principal, session_id: session.session_id, request };
 }
 
+function queueOf(scope: OperationScope): PgBoss | undefined {
+  if (scope.boss) return scope.boss;
+  try {
+    return getBoss();
+  } catch {
+    return undefined;
+  }
+}
+
+function followUp(scope: OperationScope): FinalizeFollowUp {
+  const boss = queueOf(scope);
+  return {
+    boss,
+    ...(boss ? { resume: (request) => enqueueElicitationResume(request, scope.db, boss) } : {}),
+  };
+}
+
 function same<T>(result: T): T {
   return result;
 }
@@ -114,10 +134,10 @@ const prepare = defineOperation<PrepareInput, Receipt>({
     response: WorkflowReviewReceiptSchema,
     success: { status: 201, description: "Prepared review" },
     errors: {
-      409: "Stale or unavailable review",
+      409: "Stale review (workflow_review_stale): prepare it again",
       403: "Human session required",
-      410: "Review expired",
-      422: "Review blocked",
+      410: "Review expired, or the save confirmation was superseded (review_elicitation_unavailable)",
+      422: "Review blocked; the message names the reason",
     },
     toInput: ({ param, json }) => ({ id: (param as { id: string }).id, raw: json }),
     toBody: same,
@@ -173,6 +193,7 @@ const finalize = defineOperation<FinalizeInput, Receipt>({
         raw,
       },
       scope.db,
+      followUp(scope),
     ).catch(reviewRejection);
   },
   http: {
@@ -184,11 +205,11 @@ const finalize = defineOperation<FinalizeInput, Receipt>({
     response: WorkflowReviewReceiptSchema,
     success: { status: 200, description: "Completed review" },
     errors: {
-      409: "Stale review",
+      409: "Stale review (workflow_review_stale): prepare it again",
       403: "Human session required",
       404: "Review not found",
       410: "Review expired",
-      422: "Review blocked",
+      422: "Review blocked; the message names the reason",
     },
     toInput: ({ param, json }) => ({ ...(param as ReviewInput), raw: json }),
     toBody: same,

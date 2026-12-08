@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ERROR_CATALOG, ERROR_CAUSE_LABELS } from "@shared/error-catalog.ts";
+import { RETIRED_ENGLISH, RETIRED_GERMAN } from "@shared/i18n/retired-terms.ts";
 import { de as uiGerman } from "@ui/i18n/de";
 import { en as uiEnglish } from "@ui/i18n/en";
 import { CATALOGS } from "@/lib/i18n";
@@ -67,33 +68,6 @@ const ALL_ENGLISH: Record<string, string> = {
   ...DESKTOP_ENGLISH,
 };
 
-const RETIRED_GERMAN = [
-  /Reparatur/,
-  /reparier/i,
-  /Live-Test/,
-  /Entwicklungstest/,
-  /Testlauf/,
-  /Ausführungsrecht/,
-  /Ausführungsfreigabe/,
-  /in Betrieb/i,
-  /(^|[^a-zäöüß])gespeicherte Änderung/i,
-  /vorbereitete Version/i,
-  /Zugriff freigeben/,
-  /Ausweich/,
-  /(?<!Client-)\bSecret\b/,
-  /\bAdmin\b/,
-];
-
-const RETIRED_ENGLISH = [
-  /\brepair/i,
-  /live test/i,
-  /development test/i,
-  /execution authority/i,
-  /execution approval/i,
-  /into service/i,
-  /(^|[^a-z])saved change/i,
-];
-
 const STANDING_APPROVAL_VERBS = new Set([
   "authority.review.approve",
   "overview.action.approve",
@@ -102,7 +76,7 @@ const STANDING_APPROVAL_VERBS = new Set([
   "workflowStrip.action.grant",
 ]);
 
-const TERM_TOKEN = /[A-Za-zÄÖÜäöüß]*(?:[Ll]auf|[Ll]äuf|[Kk]onnektor)[A-Za-zÄÖÜäöüß]*/g;
+const TERM_TOKEN = /[A-Za-zÄÖÜäöüß]*(?:[Ll]auf|[Ll]äuf|Connector)[A-Za-zÄÖÜäöüß]*/g;
 const EVERYDAY_LAUF =
   /^(?:läuft|laufen|laufend\w*|laufe|gelaufen|abgelaufen\w*|durchläuft|\w*verlauf\w*|\w*ablauf\w*|\w*abläufe\w*|laufzeit\w*|\w*aufruf\w*|laufwerk\w*)$/i;
 
@@ -110,7 +84,7 @@ function englishTermOffenders(catalog: Record<string, string>): string[] {
   return Object.entries(catalog).flatMap(([key, value]) =>
     [...value.matchAll(TERM_TOKEN)]
       .map((match) => match[0])
-      .filter((word) => /onnektor/i.test(word) || !EVERYDAY_LAUF.test(word))
+      .filter((word) => /onnector/i.test(word) || !EVERYDAY_LAUF.test(word))
       .map((word) => `${key}: ${word}`),
   );
 }
@@ -220,7 +194,7 @@ describe("redesign glossary", () => {
   });
 
   test("the shared UI and desktop catalogs are part of the check", () => {
-    expect(ERRORS_GERMAN["errors.cases.reauth.body"]).toContain("Connector");
+    expect(ERRORS_GERMAN["errors.cases.reauth.body"]).toContain("Konnektor");
     expect(Object.keys(UI_GERMAN).length).toBeGreaterThan(50);
     expect(DESKTOP_GERMAN["apps/desktop/src/shared/i18n.ts:tray.open"]).toBe("SubKit öffnen");
     expect(DESKTOP_GERMAN["apps/desktop/src/shared/i18n.ts:tray.paused"]).toBe(
@@ -230,18 +204,19 @@ describe("redesign glossary", () => {
     expect(Object.keys(DESKTOP_ENGLISH).length).toBe(Object.keys(DESKTOP_GERMAN).length);
   });
 
-  test("German copy keeps the product terms Connector and Run in English", () => {
+  test("German copy says Konnektor and keeps the product term Run in English", () => {
     expect(englishTermOffenders(ALL_GERMAN)).toEqual([]);
     expect(CATALOGS.de["cn.title"]).toBe(CATALOGS.de["nav.connectors"]);
     expect(CATALOGS.en["cn.title"]).toBe(CATALOGS.en["nav.connectors"]);
-    expect(CATALOGS.de["nav.connectors"]).toBe("Connectors");
+    expect(CATALOGS.de["nav.connectors"]).toBe("Konnektoren");
+    expect(CATALOGS.en["nav.connectors"]).toBe("Connectors");
   });
 
   test("the term check lets everyday German through", () => {
     expect(
       englishTermOffenders({
         a: "Der Run läuft, im Laufe des Tages, laufend, abgelaufen, gelaufen, Laufwerk",
-        b: "Verlauf, Ablauf, Abläufe, Laufzeit-Geheimnis, Beispielaufruf, Connector-Vorlage",
+        b: "Verlauf, Ablauf, Abläufe, Laufzeit-Geheimnis, Beispielaufruf, Konnektor-Vorlage",
       }),
     ).toEqual([]);
     expect(
@@ -249,10 +224,10 @@ describe("redesign glossary", () => {
         a: "Der Lauf",
         b: "Läufe",
         c: "Probelauf",
-        d: "Konnektor",
+        d: "Connector",
         e: "Laufergebnis",
       }),
-    ).toEqual(["a: Lauf", "b: Läufe", "c: Probelauf", "d: Konnektor", "e: Laufergebnis"]);
+    ).toEqual(["a: Lauf", "b: Läufe", "c: Probelauf", "d: Connector", "e: Laufergebnis"]);
   });
 
   test("roles show their display names, never their keys", () => {
@@ -318,7 +293,6 @@ describe("redesign glossary", () => {
         .map(([key]) => `${locale}:${key}`),
     );
     expect(loose).toEqual([]);
-    expect(CATALOGS.de["usage.forecast.tight"]).toContain("{percent}\u00a0%");
   });
 });
 
@@ -365,9 +339,6 @@ const LAYER_ONE_KEYS = [
   "settings.question.operations.deploymentLine",
   "settings.notifications.on",
   "settings.notifications.quiet",
-  "settings.startLayout.title",
-  "settings.startLayout.left",
-  "settings.startLayout.right",
   "settings.ai.provider.question",
   "settings.ai.model.question",
   "settings.ai.model.priceDetail",
@@ -394,7 +365,6 @@ const LAYER_ONE_KEYS = [
   "authority.review.runtimeValues",
   "authority.review.model.only",
   "authority.review.model.also",
-  "vault.intro",
   "vault.empty.body",
   "vault.payments.intro",
   "notes.intro",

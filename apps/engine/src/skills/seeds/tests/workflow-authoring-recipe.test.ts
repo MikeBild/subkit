@@ -17,15 +17,15 @@ const conversationalAuthoring = readFileSync(
   "utf-8",
 );
 
-describe("conversational-authoring.md · ask-first for destinations (step 4)", () => {
-  test("step 4 asks for a missing destination before author_workflow and names the engine gate", () => {
+describe("conversational-authoring.md · destination on the result card (step 4)", () => {
+  test("step 4 builds and previews first, asks for a missing destination on the result and names the engine gate", () => {
     const step4 = conversationalAuthoring
       .split("\n")
       .find((line) => line.startsWith("4. Build the workflow second."));
     expect(step4).toBeDefined();
-    expect(step4).toContain(
-      "ask for it with one `ask_user_text`/`ask_user_form` BEFORE `author_workflow`",
-    );
+    expect(step4).not.toContain("BEFORE `author_workflow`");
+    expect(step4).toContain("do not ask before building");
+    expect(step4).toContain("ask for it with one `ask_user_form` on that result");
     expect(step4).toContain("the engine rejects placeholder destinations");
     expect(step4).toContain("`requires_user_input: true`");
   });

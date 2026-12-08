@@ -37,9 +37,29 @@ jobs:
           bun-version: 1.4.5
       - name: Install dependencies (retry transient download failures)
         run: for attempt in 1 2 3; do bun install --frozen-lockfile && exit 0; echo "install attempt $attempt failed, retrying"; sleep 20; done; exit 1
+      - name: Cache embedding model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: apps/engine/assets/embeddings/minilm
+          key: embedding-model-${{ hashFiles('vendor/embedding-assets.json') }}
       - name: Commit messages of the pull request
-        run: bash scripts/check-commit-message.sh --range "$BASE_SHA..$HEAD_SHA"
+        run: bash scripts/check-commit-message.sh --range "$HEAD_SHA" --not "$BASE_SHA" origin/main
       - run: bun run verify push
+
+  ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Install dependencies (retry transient download failures)
+        run: for attempt in 1 2 3; do bun install --frozen-lockfile && exit 0; echo "install attempt $attempt failed, retrying"; sleep 20; done; exit 1
+      - name: Install Chromium for the story tests
+        run: bunx --no-install playwright install --with-deps chromium
+      - name: Build Storybook and run every story test
+        run: bun run verify ui
 
   affected:
     runs-on: ubuntu-24.04
@@ -117,8 +137,12 @@ jobs:
             fi
           }
           export -f run_first
+          run_pool() {
+            tr '\n' '\0' | xargs -0 -P 3 -I{} bash -c 'run_first "$1"' _ {}
+          }
           if [ -s shard.txt ]; then
-            tr '\n' '\0' < shard.txt | xargs -0 -P 3 -I{} bash -c 'run_first "$1"' _ {}
+            { grep -v '\.docker\.test\.ts$' shard.txt || true; } | run_pool
+            { grep '\.docker\.test\.ts$' shard.txt || true; } | run_pool
           fi
           [ -s "$RUNNER_TEMP/candidates.txt" ] || { echo "all shard tests passed"; exit 0; }
           git worktree add -q --detach ../base "$BASE_SHA"

@@ -1,6 +1,5 @@
 import { z } from "@hono/zod-openapi";
 import { actorOf } from "../../audit/actor.ts";
-import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { runDiscoveryCached } from "../../connectors/discovery/service.ts";
@@ -356,6 +355,12 @@ export const createConnectorFromTemplateOperation = defineOperation<
         },
         actor_id: principal.id,
         actor: actorOf(principal),
+        audit: {
+          metadata: {
+            ingestion_source: template.ingestion_source,
+            source: resolved.source === "tenant" ? "tenant_template" : "builtin_template",
+          },
+        },
       },
       scope.db,
     );
@@ -404,23 +409,6 @@ export const createConnectorFromTemplateOperation = defineOperation<
         );
       } catch {}
     }
-    await auditAwait(
-      {
-        tenant_id: scope.tenant_id,
-        actor_type: principal.kind,
-        actor_id: principal.id,
-        action: AuditAction.CONNECTOR_CREATED,
-        resource_type: "connector",
-        resource_id: created.id,
-        result: "success",
-        metadata: {
-          template_slug: template.slug,
-          ingestion_source: template.ingestion_source,
-          source: resolved.source === "tenant" ? "tenant_template" : "builtin_template",
-        },
-      },
-      scope.db,
-    );
     return created;
   },
   http: {

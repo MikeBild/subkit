@@ -155,6 +155,7 @@ async function createPauseResume(locale: Locale) {
     routes: flow.routes,
   });
   app.at(`/workflows/${WORKFLOW}`);
+  expect(app.find("workflow-detail-use")).not.toBeNull();
   await app.click("workflow-invocation-tab-schedule");
   expect(app.find("schedule-none")?.textContent).toContain(app.t("schedule.none"));
 

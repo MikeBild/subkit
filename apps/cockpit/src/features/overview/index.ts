@@ -1,3 +1,4 @@
+export { snoozeAttention } from "./api/attention-snooze";
 export {
   type ReviewAccess,
   type ReviewTarget,
@@ -33,6 +34,7 @@ export {
   pairWaitingFor,
   reviewForward,
   reviewNavigation,
+  sentenceText,
   signsInFromRow,
   sinceLabel,
   sourceLabel,

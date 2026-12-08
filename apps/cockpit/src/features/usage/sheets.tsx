@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { CircleExclamationPoint, MessageSquare, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiCall } from "@/api/call";
@@ -11,9 +12,11 @@ import {
   FactList,
   IconTile,
   KpiTile,
+  KpiTileSkeleton,
   RecordSheet,
   Section,
 } from "@/components/cockpit/patterns";
+import { FactListSkeleton } from "@/components/cockpit/patterns/fact-list";
 import {
   type LlmStatsFilter,
   llmStatsQuery,
@@ -101,11 +104,100 @@ interface ListItem {
   href?: string;
 }
 
+const SHEET_BODY = "flex flex-col gap-6";
+const SHEET_LIST = "divide-y rounded-lg border text-sm";
+const SHEET_ROW = "flex w-full items-center gap-3 px-3 py-2 text-left";
+const ORIGIN_ROW = "grid grid-cols-[minmax(0,150px)_1fr_auto] items-center gap-3 text-sm";
+const TILES = "grid grid-cols-2 gap-2";
+const TILES_WIDE = "grid grid-cols-2 gap-2 sm:grid-cols-4";
+const TILES_THREE = "grid grid-cols-3 gap-2";
+
+function SheetListSkeleton({
+  rows = 3,
+  sub = false,
+  icon = false,
+}: {
+  rows?: number;
+  sub?: boolean;
+  icon?: boolean;
+}) {
+  return (
+    <ul aria-hidden className={SHEET_LIST} data-slot="sheet-list-skeleton">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className={SHEET_ROW}>
+          {icon ? <Skeleton className="size-7 shrink-0 rounded-lg" /> : null}
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <Skeleton className={index % 2 ? "h-4 w-1/3" : "h-4 w-1/2"} />
+            {sub ? <Skeleton className="h-3 w-24" /> : null}
+          </span>
+          <Skeleton className="h-4 w-14" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OriginBarsSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <ul aria-hidden className="flex flex-col gap-2" data-slot="origin-bars-skeleton">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className={ORIGIN_ROW}>
+          <span className="flex h-5 items-center gap-2">
+            <Skeleton className="size-2.5 shrink-0 rounded-[3px]" />
+            <Skeleton className="h-4 w-24" />
+          </span>
+          <Skeleton className="h-1.5 w-full rounded-full" />
+          <Skeleton className="h-4 w-20" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TechSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div aria-hidden className="flex h-8 items-center gap-1.5 text-base font-semibold">
+      <Skeleton className="size-4" />
+      {t("usage.tech.title")}
+    </div>
+  );
+}
+
+function KpiTilesSkeleton({ count, className }: { count: number; className: string }) {
+  return (
+    <div className={className}>
+      {Array.from({ length: count }, (_, index) => (
+        <KpiTileSkeleton key={index} />
+      ))}
+    </div>
+  );
+}
+
+function SheetSectionSkeleton({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <p className="text-base font-semibold">{label}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function IntroSkeleton() {
+  return (
+    <span className="flex h-5 items-center">
+      <Skeleton className="h-4 w-3/4" />
+    </span>
+  );
+}
+
 function SheetList({ items, empty }: { items: readonly ListItem[]; empty: string }) {
   const { t } = useI18n();
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
-    <ul className="divide-y rounded-lg border text-sm">
+    <ul className={SHEET_LIST}>
       {items.map((item) => {
         const body = (
           <>
@@ -119,7 +211,7 @@ function SheetList({ items, empty }: { items: readonly ListItem[]; empty: string
             <span className="tabular-nums">{item.value}</span>
           </>
         );
-        const row = "flex w-full items-center gap-3 px-3 py-2 text-left";
+        const row = SHEET_ROW;
         return (
           <li key={item.key}>
             {item.onOpen ? (
@@ -151,11 +243,7 @@ function SheetList({ items, empty }: { items: readonly ListItem[]; empty: string
 }
 
 function Tiles({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return (
-    <div className={wide ? "grid grid-cols-2 gap-2 sm:grid-cols-4" : "grid grid-cols-2 gap-2"}>
-      {children}
-    </div>
-  );
+  return <div className={wide ? TILES_WIDE : TILES}>{children}</div>;
 }
 
 function Failed({ onRetry }: { onRetry(): void }) {
@@ -218,8 +306,18 @@ function OriginSheet({ ctx, origin }: { ctx: SheetContext; origin: UsageOrigin }
         percent: ctx.format.percent(row?.share ?? null),
       })}`}
       loading={items.isPending && flows.length > 0}
+      skeleton={
+        <div className={SHEET_BODY} data-slot="usage-origin-skeleton">
+          <p className="text-sm">{t(ORIGIN_HELP[origin])}</p>
+          <KpiTilesSkeleton count={2} className={TILES} />
+          <SheetSectionSkeleton label={t("usage.sheet.largest")}>
+            <SheetListSkeleton sub={axis === "workflow"} />
+          </SheetSectionSkeleton>
+          <TechSkeleton />
+        </div>
+      }
     >
-      <div className="flex flex-col gap-6">
+      <div className={SHEET_BODY}>
         <p className="text-sm">{t(ORIGIN_HELP[origin])}</p>
         <Tiles>
           <KpiTile
@@ -402,6 +500,17 @@ function PersonSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
       title={ctx.personName(id)}
       subtitle={t(WINDOW_OPTION[ctx.bounds.window])}
       loading={flows.isPending}
+      skeleton={
+        <div className={SHEET_BODY} data-slot="usage-person-skeleton">
+          <KpiTilesSkeleton count={2} className={TILES} />
+          <SheetSectionSkeleton label={t("usage.sheet.whereFrom")}>
+            <OriginBarsSkeleton />
+          </SheetSectionSkeleton>
+          <SheetSectionSkeleton label={t("usage.sheet.workflows")}>
+            <SheetListSkeleton />
+          </SheetSectionSkeleton>
+        </div>
+      }
     >
       {flows.isError ? (
         <Failed onRetry={() => void flows.refetch()} />
@@ -420,10 +529,7 @@ function PersonSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
           <Section label={t("usage.sheet.whereFrom")}>
             <ul className="flex flex-col gap-2">
               {origins.map((origin) => (
-                <li
-                  key={origin.key}
-                  className="grid grid-cols-[minmax(0,150px)_1fr_auto] items-center gap-3 text-sm"
-                >
+                <li key={origin.key} className={ORIGIN_ROW}>
                   <span className="flex items-center gap-2">
                     <span
                       aria-hidden="true"
@@ -478,8 +584,17 @@ function ModelSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
       title={name}
       subtitle={t(WINDOW_OPTION[ctx.bounds.window])}
       loading={ctx.modelsPending}
+      skeleton={
+        <div className={SHEET_BODY} data-slot="usage-model-skeleton">
+          <KpiTilesSkeleton count={4} className={TILES_WIDE} />
+          <SheetSectionSkeleton label={t("usage.sheet.pricePerMillion")}>
+            <FactListSkeleton rows={4} />
+          </SheetSectionSkeleton>
+          <TechSkeleton />
+        </div>
+      }
     >
-      <div className="flex flex-col gap-6">
+      <div className={SHEET_BODY}>
         {unpriced ? (
           <div
             className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm"
@@ -606,6 +721,12 @@ function ConversationSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
           : t(WINDOW_OPTION[ctx.bounds.window])
       }
       loading={ctx.conversationsPending}
+      skeleton={
+        <div className={SHEET_BODY} data-slot="usage-conversation-skeleton">
+          <KpiTilesSkeleton count={3} className={TILES_THREE} />
+          <p className="text-sm text-muted-foreground">{t("usage.sheet.longConversations")}</p>
+        </div>
+      }
       action={
         <ActionButton
           onClick={() => window.location.assign(absolute(conversationHref(id)))}
@@ -616,7 +737,7 @@ function ConversationSheet({ ctx, id }: { ctx: SheetContext; id: string }) {
       }
     >
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-3 gap-2">
+        <div className={TILES_THREE}>
           <KpiTile
             label={t("resource.usage.cost")}
             value={group?.cost == null ? "–" : ctx.format.money(group.cost)}
@@ -701,6 +822,14 @@ function FailedSheet({ ctx }: { ctx: SheetContext }) {
         calls: ctx.format.count(ctx.window?.calls ?? 0),
       })}
       loading={failed.isPending}
+      skeleton={
+        <div className={SHEET_BODY} data-slot="usage-failed-skeleton">
+          <IntroSkeleton />
+          <SheetSectionSkeleton label={t("usage.failed.where")}>
+            <SheetListSkeleton sub icon />
+          </SheetSectionSkeleton>
+        </div>
+      }
     >
       {failed.isError ? (
         <Failed onRetry={() => void failed.refetch()} />

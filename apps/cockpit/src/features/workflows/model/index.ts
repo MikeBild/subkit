@@ -109,7 +109,6 @@ export {
   resultPhrase,
   runStartedAt,
   stepPhrase,
-  successRate,
   type TriggerKind,
   triggerKindOf,
 } from "./workflow-flow";

@@ -22,7 +22,6 @@ import {
   REQUEST_TIMEOUT_DEFAULT_MS,
 } from "../execution/steps/request.ts";
 import { WORKFLOW_TIMEOUT_DEFAULT_MS } from "../execution/timeouts.ts";
-import { pairApprovalRequired } from "../identity/approval-policy.ts";
 import { invalidateTenantState } from "../operator/index.ts";
 import { emitResourceChange } from "../pubsub/resource-changes.ts";
 import { can } from "../rbac/evaluator.ts";
@@ -45,14 +44,17 @@ import {
   decideAuthorityExtension,
   reusableOpenEndedSuccessor,
 } from "./core/authority-extension.ts";
+import { refuseUnboundEffect } from "./destination-readiness.ts";
 import { assertDeviceApproval } from "./device-binding.ts";
 import { resolveWorkflowEffectManifest } from "./effect-resolution.ts";
+import { promotePublicConnectorsForProduction } from "./public-connector-promotion.ts";
 import type { WorkflowReadFacts } from "./read-facts.ts";
 import {
   type ReportDeliveryBoundaries,
   reportBoundariesFromManifest,
 } from "./report-delivery-proposal.ts";
 import { normalizeWorkflowRunInput } from "./run-input.ts";
+import { refuseSinglePersonApproval } from "./single-person-approval.ts";
 import { executableDefinition } from "./stored-definition.ts";
 import { assertPreviewedToolPinsCurrent } from "./tool-pin-review.ts";
 import { lockWorkflowForVersionWrite } from "./version-write-lock.ts";
@@ -79,6 +81,7 @@ function fail(code: string, message: string): never {
 }
 
 export { workflowAuthorityExecutionOptions } from "./core/authority.ts";
+export { PAIR_APPROVAL_REQUIRED_MESSAGE } from "./single-person-approval.ts";
 
 export function previewWorkflowAuthority(
   input: {
@@ -106,7 +109,7 @@ export function previewWorkflowAuthority(
       }),
     },
     db,
-    options,
+    { ...options, project_public_promotions: true },
   );
 }
 
@@ -333,6 +336,7 @@ export async function activateWorkflowDraftLocked(
 ): Promise<void> {
   const workflow = await lockWorkflowForVersionWrite(tx, principal.tenant_id, workflow_id);
   if (!workflow) fail("workflow_version_unavailable", "workflow version unavailable");
+  await promotePublicConnectorsForProduction(tx, principal, workflow_id, input);
   const preview = await previewWorkflowAuthority(
     {
       tenant_id: principal.tenant_id,
@@ -414,18 +418,11 @@ export async function grantWorkflowAuthority(
     const proof = await lockLiveSession(tx, session);
     return grantWorkflowAuthorityLocked(tx, proof, workflow_id, input, principal, {
       tool_pins: options.tool_pins === "refuse" ? "refuse" : "compared",
+      approval_source: "click",
     });
   });
   invalidateTenantState(principal.tenant_id);
   return result;
-}
-
-export const PAIR_APPROVAL_REQUIRED_MESSAGE =
-  "this workspace needs two people to approve a workflow; start a pair approval with POST /v1/workflows/{id}/pair-approvals";
-
-async function refuseSinglePersonApproval(tx: Executor, tenant_id: string) {
-  if (await pairApprovalRequired(tx, tenant_id))
-    fail("pair_approval_required", PAIR_APPROVAL_REQUIRED_MESSAGE);
 }
 
 export async function grantWorkflowAuthorityLocked(
@@ -438,6 +435,8 @@ export async function grantWorkflowAuthorityLocked(
     task_grant_id?: string;
     tool_pins?: "compared" | "refuse";
     pair_request_id?: string;
+    approval_source?: "click" | "typed" | "rule";
+    approval_rule_ids?: readonly string[] | null;
   } = {},
 ) {
   assertHumanSessionProof(tx, proof, principal);
@@ -445,7 +444,7 @@ export async function grantWorkflowAuthorityLocked(
   const workflow = await lockWorkflowForVersionWrite(tx, principal.tenant_id, workflow_id);
   if (!workflow) fail("workflow_version_unavailable", "workflow version unavailable");
   const [version] = await tx
-    .select({ id: workflowVersions.id })
+    .select({ id: workflowVersions.id, dag: workflowVersions.dag })
     .from(workflowVersions)
     .where(
       and(
@@ -468,6 +467,7 @@ export async function grantWorkflowAuthorityLocked(
       "authority_window_invalid",
       `choose a non-expired authority window of at most ${AUTHORITY_WINDOW_MAX_DAYS} days`,
     );
+  await promotePublicConnectorsForProduction(tx, principal, workflow_id, input);
   const preview = await previewWorkflowAuthority(
     {
       tenant_id: principal.tenant_id,
@@ -482,11 +482,7 @@ export async function grantWorkflowAuthorityLocked(
       "authority_manifest_changed",
       "the reviewed version, target or permissions changed; review again",
     );
-  if (!preview.eligible_for_repeated_runs)
-    fail(
-      "authority_effect_unbound",
-      "the workflow requires concrete-run review for an unbound or unavailable effect",
-    );
+  if (!preview.eligible_for_repeated_runs) refuseUnboundEffect(executableDefinition(version.dag));
   await assertDeviceApproval(tx, proof, preview.manifest);
   if (origin.tool_pins !== "compared" && preview.manifest.effects.some((effect) => effect.mcp))
     fail(
@@ -580,7 +576,10 @@ export async function grantWorkflowAuthorityLocked(
         valid_until: until?.toISOString() ?? null,
         max_runs: maxRuns,
         open_ended: until === null && maxRuns === null,
+        ...(input.conversation_id ? { conversation_id: input.conversation_id } : {}),
         ...(origin.task_grant_id ? { task_grant_id: origin.task_grant_id } : {}),
+        ...(origin.approval_source ? { approval_source: origin.approval_source } : {}),
+        ...(origin.approval_rule_ids ? { approval_rule_ids: [...origin.approval_rule_ids] } : {}),
       },
     },
     tx,

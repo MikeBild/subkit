@@ -46,6 +46,7 @@ export const diagnosisEn = {
   "remedy.failurePrompt":
     "This failed: “{failure}” (code {code}). What went wrong, and how do I fix it?",
   "remedy.admin": "Ask an administrator",
+  "remedy.aiSettings": "Set up AI access",
   "refusal.reason.not_json_raw": "The request does not carry the message as its “raw” field",
   "refusal.reason.not_base64url": "The message is not correctly encoded as Base64url",
   "refusal.reason.not_utf8": "The message is not correctly encoded as UTF-8",
@@ -140,9 +141,9 @@ export const diagnosisDe: Record<keyof typeof diagnosisEn, string> = {
   "cause.schema_mismatch": "Antwort in unerwarteter Form",
   "cause.timeout": "Zeitüberschreitung",
   "cause.aborted": "Abgebrochen",
-  "cause.connector_missing": "Connector fehlt",
+  "cause.connector_missing": "Konnektor fehlt",
   "cause.budget_exhausted": "KI-Budget erreicht",
-  "cause.connector_unavailable": "Connector nicht verfügbar",
+  "cause.connector_unavailable": "Konnektor nicht verfügbar",
   "cause.refused_before_start": "Vor dem Start abgelehnt",
   "cause.authority_mismatch": "Freigabe passt nicht mehr",
   "cause.payload_invalid": "Nachricht fehlerhaft",
@@ -164,6 +165,7 @@ export const diagnosisDe: Record<keyof typeof diagnosisEn, string> = {
   "remedy.failurePrompt":
     "Das ist fehlgeschlagen: „{failure}“ (Code {code}). Woran lag es, und wie behebe ich das?",
   "remedy.admin": "Administrator fragen",
+  "remedy.aiSettings": "KI-Zugang einrichten",
   "refusal.reason.not_json_raw": "Die Anfrage enthält die Nachricht nicht im Feld „raw“",
   "refusal.reason.not_base64url": "Die Nachricht ist nicht korrekt als Base64url kodiert",
   "refusal.reason.not_utf8": "Die Nachricht ist nicht korrekt als UTF-8 kodiert",
@@ -194,13 +196,13 @@ export const diagnosisDe: Record<keyof typeof diagnosisEn, string> = {
   "diagnosis.code.execution_authority_changed":
     "Die Freigabe passt nicht mehr zu dem, was dieser Schritt sendet.",
   "diagnosis.code.connector_unavailable":
-    "Der Connector dieses Schritts ist in dieser Umgebung nicht verfügbar.",
+    "Der Konnektor dieses Schritts ist in dieser Umgebung nicht verfügbar.",
   "diagnosis.remedy.patch": "Dafür gibt es eine festgelegte Korrektur.",
   "diagnosis.remedy.declare":
     "Gib Absender und Empfänger am Schritt selbst an, so wie ein Run sie beobachtet hat.",
   "diagnosis.remedy.prepare":
     "Ein Probe-Run — der alles zurückhält, was er senden würde — zeigt, was dieser Schritt sendet, damit es freigegeben werden kann.",
-  "diagnosis.remedy.reconnect": "Verbinde den Connector in dieser Umgebung erneut.",
+  "diagnosis.remedy.reconnect": "Verbinde den Konnektor in dieser Umgebung erneut.",
   "diagnosis.appliesToEnvironment": "Gilt für den {environment}.",
   "diagnosis.remedy.author": "Das muss im Workflow selbst geändert werden.",
   "diagnosis.repair": "Automatisch korrigieren",

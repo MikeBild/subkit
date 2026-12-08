@@ -75,7 +75,9 @@
   "linter": {
     "enabled": true,
     "domains": {
-      "react": "none"
+      "react": "none",
+      "playwright": "none",
+      "test": "none"
     },
     "rules": {
       "preset": "recommended",
@@ -151,15 +153,79 @@
       "linter": {
         "rules": {
           "a11y": {
-            "noRedundantRoles": "off",
-            "noSvgWithoutTitle": "off",
-            "useAriaPropsSupportedByRole": "off",
-            "useFocusableInteractive": "off",
-            "useKeyWithClickEvents": "off",
-            "useSemanticElements": "off"
+            "noRedundantRoles": "error",
+            "noSvgWithoutTitle": "error",
+            "useAriaPropsSupportedByRole": "error",
+            "useFocusableInteractive": "error",
+            "useKeyWithClickEvents": "error",
+            "useSemanticElements": "error"
           },
           "suspicious": {
             "noDocumentCookie": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.tsx",
+        "apps/cockpit/src/**",
+        "packages/ui/src/**",
+        "packages/chat-ui/src/**",
+        "apps/subkit/src/**",
+        "apps/desktop/src/**"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useExhaustiveDependencies": "error",
+            "useHookAtTopLevel": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/cockpit/src/app/installation-provider.tsx",
+        "apps/cockpit/src/app/session.tsx",
+        "apps/cockpit/src/components/cockpit/patterns/date-field.tsx",
+        "apps/cockpit/src/features/admin/app-settings-dialog.tsx",
+        "apps/cockpit/src/features/admin/app-sign-in-dialog.tsx",
+        "apps/cockpit/src/features/admin/person-sheet.tsx",
+        "apps/cockpit/src/features/audit/ui/audit-timeline.tsx",
+        "apps/cockpit/src/features/chat/hooks/turn.ts",
+        "apps/cockpit/src/features/chat/ui/choice-card.tsx",
+        "apps/cockpit/src/features/chat/ui/mention-picker.tsx",
+        "apps/cockpit/src/features/connectors/ui/connector-edit.tsx",
+        "apps/cockpit/src/features/connectors/ui/create-connector.tsx",
+        "apps/cockpit/src/features/grants/ui/grant-task-authority.tsx",
+        "apps/cockpit/src/features/grants/ui/grant-workflow-authority.tsx",
+        "apps/cockpit/src/features/pwa/pwa-runtime.tsx",
+        "apps/cockpit/src/features/pwa/ui/installation-dialogs.tsx",
+        "apps/cockpit/src/features/pwa/ui/installation-import-dialog.tsx",
+        "apps/cockpit/src/features/settings/ui/branding-mark.tsx",
+        "apps/cockpit/src/features/settings/ui/model-combobox.tsx",
+        "apps/cockpit/src/features/workflows/ui/workflow-schedule.tsx",
+        "apps/cockpit/src/features/workflows/ui/workflow-step-editor.tsx",
+        "apps/cockpit/src/features/workflows/ui/workflow-steps-list.tsx",
+        "apps/cockpit/src/pages/api-access.tsx",
+        "apps/subkit/src/ink-app.tsx",
+        "apps/subkit/src/ink-app/composer-state.ts",
+        "apps/subkit/src/ink-app/use-oauth-auto-resume.ts",
+        "apps/subkit/src/ink-app/use-status-line.ts",
+        "apps/subkit/src/settings-ui/SettingsModal.tsx",
+        "apps/subkit/src/settings-ui/tabs/admin/ApiKeysSubTab.tsx",
+        "apps/subkit/src/settings-ui/tabs/admin/GenericListSubTab.tsx",
+        "apps/subkit/src/settings-ui/tabs/admin/PortalTokensSubTab.tsx",
+        "apps/subkit/src/settings-ui/tabs/KnowledgeTab.tsx",
+        "apps/subkit/src/settings-ui/tabs/UsageTab.tsx",
+        "apps/subkit/src/shell/VirtualTranscript.tsx",
+        "apps/subkit/src/tests/integration-mount-tree.component.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useExhaustiveDependencies": "off"
           }
         }
       }

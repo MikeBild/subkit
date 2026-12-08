@@ -419,7 +419,7 @@ export interface DraftDocument {
     live_test?: {
       workflow_id: string;
       workflow_version_id: string;
-      environment: "dev";
+      environment: "dev" | "prod";
       input: unknown;
       input_digest: string;
       idempotency_key: string;
@@ -542,6 +542,7 @@ export interface ConversationResumeSummary {
   live_test: {
     execution_id: string;
     status: string;
+    held: boolean;
   } | null;
   last_successful_probe: string | null;
   last_successful_preview: string | null;

@@ -1,34 +1,41 @@
-import { auditAwait } from "../audit/audit.ts";
-import { AuditAction } from "../audit/types.ts";
-import { getConfig } from "../config/loader.ts";
+import { AuditAction, auditAwait } from "../audit/index.ts";
+import { getConfig } from "../config/index.ts";
 import { decryptSecret } from "../crypto/index.ts";
-import type { Db } from "../db/client.ts";
-import { withSystemScope } from "../db/index.ts";
-import { chatWorkspaces } from "../db/schema/index.ts";
+import type { Db } from "../db/index.ts";
+import { chatWorkspaces, tenants, withSystemScope } from "../db/index.ts";
 import { logger } from "../logging/index.ts";
 import { resolveVaultHandle } from "../vault/index.ts";
+import { cockpitConversationLink } from "./adapters/chat-sdk/factory.ts";
+import type { GatewayBinding } from "./adapters/chat-sdk/gateway.ts";
+import { createSlackGateway } from "./adapters/chat-sdk/slack.ts";
+import { createTelegramGateway } from "./adapters/chat-sdk/telegram.ts";
 import { chatWorkspaceAad } from "./api.ts";
 import { GoogleChatAdapter } from "./google/adapter.ts";
 import type { ChatAdapterRegistry } from "./registry.ts";
-import { SlackAdapter } from "./slack/adapter.ts";
-import { TelegramAdapter } from "./telegram/adapter.ts";
 import { TelegramBotApi } from "./telegram/bot-api.ts";
 import { findTelegramBot } from "./telegram/persistence/bots.ts";
 import { botVaultName } from "./telegram/persistence/pairing.ts";
 import type { ChatPlatform } from "./types.ts";
 
 const GOOGLE_CHAT_BASE_URL = "https://chat.googleapis.com";
+const GOOGLE_CHAT_ENDPOINT = "/v1/chat/google/events";
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const GOOGLE_CHAT_ISSUER = "chat@system.gserviceaccount.com";
 const GOOGLE_CHAT_JWKS_URL =
   "https://www.googleapis.com/service_accounts/v1/jwk/chat@system.gserviceaccount.com";
 
-export function buildGoogleChatAdapterFromConfig(google: {
-  client_email: string;
-  private_key: string;
-  audience: string;
-}): GoogleChatAdapter {
+export function buildGoogleChatAdapterFromConfig(
+  google: {
+    client_email: string;
+    private_key: string;
+    audience: string;
+  },
+  bound?: { binding: GatewayBinding },
+): GoogleChatAdapter {
   return new GoogleChatAdapter({
+    ...(bound ? { binding: bound.binding } : {}),
+    cockpitLink: cockpitConversationLink,
+    endpointUrl: GOOGLE_CHAT_ENDPOINT,
     baseUrl: GOOGLE_CHAT_BASE_URL,
     tokenEndpoint: GOOGLE_TOKEN_ENDPOINT,
     clientEmail: google.client_email,
@@ -60,8 +67,17 @@ export async function hydrateChatRegistry(
   // tenant-filter:exempt — every tenant's chat_workspaces is hydrated
   // into one process-local registry at boot; the row already carries
   // `tenant_id` for downstream scoping.
-  const rows = await withSystemScope(db, "chat registry boot hydration", (tx) =>
-    tx.select().from(chatWorkspaces),
+  const { rows, languages } = await withSystemScope(
+    db,
+    "chat registry boot hydration",
+    async (tx) => ({
+      rows: await tx.select().from(chatWorkspaces),
+      languages: new Map(
+        (await tx.select({ id: tenants.id, language: tenants.language }).from(tenants)).map(
+          (t) => [t.id, t.language] as const,
+        ),
+      ),
+    }),
   );
 
   const outcome: HydrateOutcome = {
@@ -75,9 +91,13 @@ export async function hydrateChatRegistry(
 
   let slackFallbackPicked = false;
   let googleFallbackPicked = false;
-  let googleAdapter: GoogleChatAdapter | null = null;
 
   for (const row of rows) {
+    const binding: GatewayBinding = {
+      tenant_id: row.tenant_id,
+      workspace_row_id: row.id,
+      locale: languages.get(row.tenant_id) === "de" ? "de" : "en",
+    };
     try {
       if (row.platform === "slack") {
         if (!slackSigningSecret) {
@@ -117,10 +137,15 @@ export async function hydrateChatRegistry(
           },
           chatWorkspaceAad(row.tenant_id, row.id),
         );
-        const adapter = new SlackAdapter({
+        const adapter = createSlackGateway({
+          db,
+          binding,
           signingSecret: slackSigningSecret,
           botToken,
+          workspace_id: row.workspace_id,
+          cockpitLink: cockpitConversationLink,
         });
+        registry.registerInbound("slack", row.workspace_id, adapter);
         registry.register(
           {
             tenant_id: row.tenant_id,
@@ -168,7 +193,9 @@ export async function hydrateChatRegistry(
           outcome.skipped += 1;
           continue;
         }
-        googleAdapter ??= buildGoogleChatAdapterFromConfig(google);
+        const googleAdapter = buildGoogleChatAdapterFromConfig(google, {
+          binding,
+        });
         registry.register(
           {
             tenant_id: row.tenant_id,
@@ -210,11 +237,18 @@ export async function hydrateChatRegistry(
           continue;
         }
         const token = secret.secret.value;
-        const api = new TelegramBotApi(token);
         if (cfg.platform.telegram.mode === "webhook" && cfg.platform.telegram.webhook_url) {
-          await api.setWebhook(cfg.platform.telegram.webhook_url);
+          await new TelegramBotApi(token).setWebhook(cfg.platform.telegram.webhook_url);
         }
-        const adapter = new TelegramAdapter(api, botId, bot.vault_item_id);
+        const adapter = createTelegramGateway({
+          db,
+          binding,
+          bot_id: botId,
+          token,
+          vault_item_id: bot.vault_item_id,
+          cockpitLink: cockpitConversationLink,
+        });
+        registry.registerInbound("telegram", adapter.webhookSecret, adapter);
         registry.register(
           { tenant_id: row.tenant_id, platform: "telegram", workspace_id: row.workspace_id },
           adapter,

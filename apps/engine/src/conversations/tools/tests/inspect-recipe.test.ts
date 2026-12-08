@@ -26,6 +26,50 @@ describe("inspect_recipe — tool metadata contract", () => {
 });
 
 describe("inspect_recipe — execute", () => {
+  test("bug #1040: recovering an unknown recipe exposes its actual request path", async () => {
+    const missing = await inspectRecipeTool.execute(STUB_CTX, {
+      template_slug: "cloudflare",
+      recipe_slug: "synthetic-unknown-recipe",
+    });
+    expect(missing.ok).toBe(false);
+    if (missing.ok) return;
+    expect(missing.error_code).toBe("connector_recipe_unknown");
+    expect(missing.data).toEqual({
+      available_recipes: ["verify-token", "list-zones", "list-dns-records"],
+    });
+    const result = await inspectRecipeTool.execute(STUB_CTX, {
+      template_slug: "cloudflare",
+      recipe_slug: "list-dns-records",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data).toMatchObject({
+      prerequisites: ["API token with Zone:DNS:Read permission", "Cloudflare zone ID"],
+      step_count: 1,
+      step_summary: [
+        {
+          id: "list_dns_records",
+          kind: "request",
+          notes: "GET /client/v4/zones/${input.zone_id}/dns_records; paginated",
+        },
+      ],
+    });
+    expect(result.data).not.toHaveProperty("workflow");
+  });
+
+  test("keeps method and URL for recipes with absolute request targets", async () => {
+    const result = await inspectRecipeTool.execute(STUB_CTX, {
+      template_slug: "firebase",
+      recipe_slug: "signin-email-password-then-firestore-read",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const data = result.data as { step_summary: Array<{ notes?: string }> };
+    expect(data.step_summary[0]?.notes).toBe(
+      "POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword",
+    );
+  });
+
   test("returns description + step summary + F1 metadata for a known recipe", async () => {
     const result = await inspectRecipeTool.execute(STUB_CTX, {
       template_slug: "stripe",

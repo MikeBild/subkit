@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../../auth/types.ts";
 import {
   auditLog,
+  chatCards,
   conversations,
   executions,
   workflows,
@@ -184,6 +185,24 @@ describe.skipIf(skip)("run_workflow (A: default holds write steps, does not disp
     expect(meta?.execute_writes).toBe(false);
     expect(Array.isArray(meta?.held_step_ids)).toBe(true);
     expect((meta!.held_step_ids as string[]).includes("send_email")).toBe(true);
+
+    const cards = await convCtx.testDb.db
+      .select()
+      .from(chatCards)
+      .where(
+        and(
+          eq(chatCards.tenant_id, convCtx.tenant_id),
+          eq(chatCards.conversation_id, conversation_id),
+        ),
+      );
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.kind).toBe("result");
+    expect(cards[0]?.subject_id).toBe(data.execution_id as string);
+    expect(cards[0]?.payload).toMatchObject({
+      execution_id: data.execution_id,
+      environment: "dev",
+      phase: "final",
+    });
   }, 60_000);
 });
 

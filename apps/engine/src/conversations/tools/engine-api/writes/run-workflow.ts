@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import type { Db } from "../../../../db/index.ts";
 import { refusalCause } from "../../../../execution/use-cases/core/run-workflow.ts";
 import { createRunWorkflow } from "../../../../execution/use-cases/run-workflow.ts";
 import { logger } from "../../../../logging/index.ts";
@@ -20,6 +21,7 @@ import {
   withLatestPreview,
   withWorkflowExecution,
 } from "../../../authoring-state/index.ts";
+import { openRunResultCard } from "../../../cards/run-result.ts";
 import { hydrateBoundWorkflow } from "../../../draft.ts";
 import { detectUserIntent } from "../../../intent-detector.ts";
 import { setConversationWorkflowTarget } from "../../../service/tool-state.ts";
@@ -27,12 +29,20 @@ import { stampStepTraceFingerprints } from "../../../step-fingerprint.ts";
 import type { DraftDocument } from "../../../types.ts";
 import { pauseForUserInput } from "../../ask-user/common.ts";
 import { buildGateError, buildLifecyclePayload } from "../../authoring-contract.ts";
-import type { ConversationTool } from "../../index.ts";
-import { runWorkflowTargetRef } from "../../sdk-wrap/invoke/run-coverage.ts";
+import type { ConversationTool, ToolResult } from "../../index.ts";
+import {
+  type HeldRunRelease,
+  releaseHeldRunByRule,
+  runWorkflowTargetRef,
+} from "../../sdk-wrap/invoke/run-coverage.ts";
 import { buildRawStepResults } from "../../step-results.ts";
 import { loadWorkflowInputFile, WorkflowInputFileSchema } from "../../workflow-file-input.ts";
 import { structuredInputFields, workflowInputSlot } from "../../workflow-input-normalize.ts";
-import { activationRequiredRefusal } from "./activation-required.ts";
+import {
+  activationRequiredRefusal,
+  finalRunCardAfterTrial,
+  finalRunCardInstead,
+} from "./activation-required.ts";
 import { detectRepairLoop } from "./repair-loop-history.ts";
 import { describeRunWorkflowError } from "./run-workflow-error.ts";
 
@@ -79,6 +89,30 @@ function withStatus(
 ): Record<string, unknown> {
   if (typeof data.status === "string") return data;
   return { ...data, status };
+}
+
+export function ruleReleasedOutput(
+  release: HeldRunRelease,
+  preparedExecutionId: string,
+): ToolResult {
+  const data = (release.result.data ?? {}) as Record<string, unknown>;
+  return {
+    ok: release.result.ok,
+    data: withStatus(
+      {
+        ...data,
+        prepared_execution_id: preparedExecutionId,
+        output: sampleWorkflowOutputForLlm(data.output),
+        hold_writes: false,
+        approval_kind: "rule",
+        rule_ids: release.cover.rule_ids,
+        ...(release.result.ok
+          ? {}
+          : { error_code: release.result.error_code, error: release.result.message }),
+      },
+      release.result.ok ? "succeeded" : "failed",
+    ),
+  } as ToolResult;
 }
 
 export const runWorkflowTool: ConversationTool = {
@@ -182,16 +216,20 @@ export const runWorkflowTool: ConversationTool = {
       !wf.current_version_id ||
       (bound?.persistence_kind === "draft" && bound.version_id !== wf.current_version_id)
     ) {
+      const versions = {
+        workflow_id: workflowId,
+        draft_version_id: bound?.version_id ?? wf.draft_version_id ?? null,
+        current_version_id: wf.current_version_id ?? null,
+      };
+      const finalCard = await finalRunCardInstead(ctx, versions);
+      if (finalCard) return { ok: true, data: finalCard };
+      const trial = args.preserve_draft
+        ? null
+        : await finalRunCardAfterTrial(ctx, versions, args.input);
+      if (trial) return trial;
       return {
         ok: false,
-        data: withStatus(
-          await activationRequiredRefusal(ctx, {
-            workflow_id: workflowId,
-            draft_version_id: bound?.version_id ?? wf.draft_version_id ?? null,
-            current_version_id: wf.current_version_id ?? null,
-          }),
-          "failed",
-        ),
+        data: withStatus(await activationRequiredRefusal(ctx, versions), "failed"),
       };
     }
     const inputContract = resolveWorkflowInputContract(wf.definition as WorkflowDef);
@@ -444,6 +482,17 @@ export const runWorkflowTool: ConversationTool = {
       });
       if (outcome.kind === "rejected") throw refusalCause(outcome);
       const admitted = outcome.admitted;
+      await openRunResultCard(ctx.db, {
+        tenant_id: ctx.tenant_id,
+        conversation_id: ctx.conversation_id,
+        subject: {
+          execution_id: admitted.execution_id,
+          workflow_id: workflowId,
+          workflow_name: wf.name,
+          environment,
+          status: admitted.status,
+        },
+      });
       const holdWrites = admitted.hold_writes;
       if (outcome.kind === "replayed") {
         const replayRunning = [
@@ -521,6 +570,21 @@ export const runWorkflowTool: ConversationTool = {
           ...(heldStepIds.length > 0 ? { held_step_ids: heldStepIds } : {}),
         },
       });
+      const ruleRelease =
+        holdWrites && args.execute_writes !== false
+          ? await releaseHeldRunByRule({
+              db: ctx.db as Db,
+              ctx,
+              principal: ctx.principal,
+              workflow_id: workflowId,
+              workflow_version_id: admitted.workflow_version_id,
+              environment,
+              input: suppliedInput ?? {},
+              execution_id: result.execution_id,
+              warnings: result.warnings,
+            })
+          : null;
+      if (ruleRelease) return ruleReleasedOutput(ruleRelease, admitted.execution_id);
       const hasWarnings = (result.warnings?.length ?? 0) > 0;
       const hasUnresolvedIdentifierWarning = (result.warnings ?? []).some(
         (w) => w.code === "unresolved_identifier",

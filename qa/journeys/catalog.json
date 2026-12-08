@@ -4861,6 +4861,32 @@
         "new-workflow-schedule-consumes-workspace-timezone",
         "workspace-zone-preserves-existing-personal-override"
       ]
+    },
+    "chat-first": {
+      "kind": "playwright",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/chat-first/run.sh"
+      ],
+      "budgetMinutes": 30,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "engine.jsonl"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "chat-first-04-typed-yes-answers-open-card",
+        "chat-first-04-yes-without-open-card-writes-nothing",
+        "chat-first-04-double-click-has-one-effect",
+        "chat-first-04-reload-mid-turn-resumes-card",
+        "chat-first-13-offline-feedback-queues-and-sends"
+      ]
     }
   },
   "journeys": [
@@ -9611,16 +9637,27 @@
       ]
     },
     {
-      "id": "chat-first-workflow-does-not-save-before-draft-review",
+      "id": "chat-first-draft-saved-automatically-before-final-run",
       "surface": "cockpit",
       "persona": "Workspace member",
-      "goal": "Ersten Workflow erst nach ausdrücklicher Entwurfsfreigabe speichern",
-      "channel": "Cockpit",
+      "goal": "Get the workflow draft saved automatically while nothing turns on or runs before the final-run card",
+      "given": "Fresh SubKit with the built-in mock LLM, signed in to the Cockpit; the ask-before-writing setting is off.",
+      "action": "Ask the chat for a workflow and wait for the final-run card without clicking anything.",
+      "expected": "The draft is saved as an inactive version without a click. No workflow is turned on, no execution exists, and the final-run card is the only open decision.",
+      "readback": "Workflow list and executions over an independent API key; the cards of the conversation over GET /v1/conversations/{id}/cards.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/exploratory/slack-chat/chat-typed-approval.mjs",
+        "line": null
+      },
       "status": "spec-only",
+      "tier": "regression",
       "criteria": [
-        "Ersten Workflow erst nach ausdrücklicher Entwurfsfreigabe speichern"
+        "The draft appears in Workflows as an inactive version before any click",
+        "No execution exists and the workflow is not turned on before the final-run card is confirmed",
+        "No separate draft-save card appears; the final-run card is the only open card"
       ],
-      "issue": 633
+      "reason": "Draft auto-save is on main (owner decision 2026-12-07, A); the final-run card needs #1170"
     },
     {
       "id": "chat-mcp-declines-task-save-and-retries-with-new-approval",
@@ -9776,18 +9813,6 @@
       "criteria": [
         "Regel bleibt persönlich und auf dieselbe Aktion begrenzt. Nach Widerruf fragt der Chat wieder; frühere Notizen bleiben erhalten."
       ]
-    },
-    {
-      "id": "chat-typed-yes-keeps-action-card-open-without-saving",
-      "surface": "cockpit",
-      "persona": "Workspace member",
-      "goal": "Offene Freigabekarte beim Tippen von „yes“ beibehalten",
-      "channel": "Cockpit",
-      "status": "spec-only",
-      "criteria": [
-        "Offene Freigabekarte beim Tippen von „yes“ beibehalten"
-      ],
-      "issue": 635
     },
     {
       "id": "cli-align-installed-version-to-older-engine",
@@ -9947,6 +9972,7 @@
       },
       "suite": "launcher-cockpit-account-help",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "apps/engine/src/http/reference/execution-identity-and-permission.en.md:52. Changes opens the release notes from the lower-left account menu."
       ]
@@ -10287,7 +10313,7 @@
       "goal": "apps/engine/src/api/workspace-schemas.ts:23-27",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Use the Cockpit workspace settings and confirm the saved state from a separate HTTP read.",
-      "expected": "apps/engine/src/api/workspace-schemas.ts:23-27; apps/cockpit/src/app/shell.tsx:453-462. The account menu changes the browser language independently of workspace language.",
+      "expected": "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-cockpit-language-name-controls, attempt shard-7/launcher-cockpit-language-name-controls): verdict passed, classification engine_log_verified, assertions engine-log-verified. Reviewed readback: Signed retest matched the persisted control. Observed: {\"after\": \"en\", \"before\": \"en\", \"prior\": \"Settings\", \"rendered\": \"Einstellungen\"}",
       "channel": "Cockpit",
       "source": {
@@ -10297,7 +10323,7 @@
       "suite": "launcher-cockpit-language-name-controls",
       "status": "automated",
       "criteria": [
-        "apps/engine/src/api/workspace-schemas.ts:23-27; apps/cockpit/src/app/shell.tsx:453-462. The account menu changes the browser language independently of workspace language."
+        "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language."
       ]
     },
     {
@@ -13359,10 +13385,10 @@
       "id": "cockpit-timezone-picker-reopens-with-fresh-search",
       "surface": "cockpit",
       "persona": "Workspace administrator",
-      "goal": "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone.",
+      "goal": "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Use Cockpit controls and verify the actual appearance or saved timezone.",
-      "expected": "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone.",
+      "expected": "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-cockpit-appearance-and-picker-reset, attempt shard-15/launcher-cockpit-appearance-and-picker-reset): verdict passed, classification engine_log_verified, assertions engine-log-verified. Reviewed readback: Signed retest matched the persisted control. Observed: {\"after\": \"UTC\", \"before\": \"UTC\", \"checked\": \"UTC\", \"filtered\": 1, \"final\": 419, \"finalLabel\": \"UTC\", \"initial\": 419, \"label\": \"UTC\", \"query\": \"\"}",
       "channel": "Cockpit",
       "source": {
@@ -13372,7 +13398,7 @@
       "suite": "launcher-cockpit-appearance-and-picker-reset",
       "status": "automated",
       "criteria": [
-        "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone."
+        "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected."
       ]
     },
     {
@@ -13692,6 +13718,7 @@
       },
       "suite": "launcher-cockpit-workspace-name",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "apps/engine/src/http/reference/cockpit-branding.en.md:22-26. Saving the workspace name in Cockpit updates the branded wordmark and browser title after reload."
       ]
@@ -14281,6 +14308,7 @@
       },
       "suite": "feedback-offline",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Meldung und erlaubter Anhang bleiben lesbar. Diagnostik und Screenshot werden weggelassen."
       ]
@@ -14301,6 +14329,7 @@
       },
       "suite": "feedback-offline",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Die Warteschlange bewahrt Erfassungszeit und Anhang. Der Wiederholungsversuch liefert höchstens einen Inbox-Eintrag."
       ]
@@ -14321,6 +14350,7 @@
       },
       "suite": "feedback-offline",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Text, Bug-Typ und Diagnosewahl bleiben erhalten. Ein weiterer Versand verlangt eine neue Dateiauswahl."
       ]
@@ -15279,6 +15309,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Fokus kehrt zum benannten Auslöser zurück, der nächste Tab erreicht ein benanntes Feld."
       ]
@@ -15299,6 +15330,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Neue Notiz hat genauen Titel, Text und Collected-Status."
       ]
@@ -15319,6 +15351,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Connector bleibt bestehen, Fokus kehrt zum auslösenden Menü zurück."
       ]
@@ -15339,6 +15372,7 @@
       },
       "suite": "keyboard-cockpit",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Die gewünschte Notiz ist erreichbar und ihre ID entspricht dem öffentlichen Readback."
       ]
@@ -17458,6 +17492,7 @@
       "channel": "Engine HTTP API (person API key, system account key, Cockpit browser session)",
       "suite": "launcher-person-files-problem-report-only-from-browser-session",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "POST /v1/feedback | A person in a browser session | Files a report in the workspace inbox.\" and \"Routes that need a browser session answer other callers with 403 human_confirmation_required.\" (Routes)"
       ]
@@ -20676,7 +20711,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1150
+        "line": 1158
       },
       "status": "automated",
       "criteria": [
@@ -20696,7 +20731,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1070
+        "line": 1078
       },
       "status": "automated",
       "criteria": [
@@ -20716,7 +20751,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1048
+        "line": 1056
       },
       "status": "automated",
       "criteria": [
@@ -20736,7 +20771,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 973
+        "line": 981
       },
       "status": "automated",
       "criteria": [
@@ -20756,7 +20791,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1188
+        "line": 1196
       },
       "status": "automated",
       "criteria": [
@@ -20770,13 +20805,13 @@
       "persona": "Desktop user",
       "goal": "Check for updates confirms the newest release is installed",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Select Check for updates in the menu bar on the newest signed release.",
+      "action": "Open Settings from the menu bar and select Check for updates on the newest signed release.",
       "expected": "Settings shows “You’re on the latest version, <version>.”",
       "readback": "app log records update.check in the run window: yes; app log records update.not_available (installed release is the newest): yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 806
+        "line": 814
       },
       "status": "automated",
       "criteria": [
@@ -20796,7 +20831,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 867
+        "line": 875
       },
       "status": "automated",
       "criteria": [
@@ -21072,7 +21107,8 @@
       "id": "desktop-device-step-refused-after-folder-removed",
       "surface": "desktop",
       "suite": "desktop-nightly",
-      "status": "automated"
+      "status": "blocked",
+      "reason": "waiting for the grant dialog rework"
     },
     {
       "id": "desktop-first-start-shows-welcome-without-profile",
@@ -21106,7 +21142,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1092
+        "line": 1100
       },
       "status": "automated",
       "criteria": [
@@ -21608,7 +21644,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 911
+        "line": 919
       },
       "status": "automated",
       "criteria": [
@@ -21621,19 +21657,19 @@
       "id": "desktop-launch-at-login-from-menu-bar",
       "surface": "desktop",
       "persona": "Desktop user",
-      "goal": "Launch at login from the menu bar registers the app with macOS",
+      "goal": "Launch at login in Settings registers the app with macOS",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Select Launch at login, relaunch, read the menu, switch it off again.",
-      "expected": "Launch at login is checked in a fresh process (macOS login item state) and can be switched off.",
+      "action": "Open Settings from the menu bar, switch on launch at login, relaunch, read it, switch it off again.",
+      "expected": "Launch at login reads as on in a fresh process (macOS login item state) and can be switched off.",
       "readback": "profiles.json stores launchAtLogin after the click: yes; a fresh process reads the OS login item as on: yes; switching it off again is read back as off: yes; OS background-task list contained the app while on (observation): yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 782
+        "line": 789
       },
       "status": "automated",
       "criteria": [
-        "Launch at login is checked in a fresh process (macOS login item state) and can be switched off."
+        "Launch at login reads as on in a fresh process (macOS login item state) and can be switched off."
       ],
       "suite": "desktop-nightly"
     },
@@ -21649,7 +21685,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 933
+        "line": 941
       },
       "status": "automated",
       "criteria": [
@@ -21669,7 +21705,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 953
+        "line": 961
       },
       "status": "automated",
       "criteria": [
@@ -21689,7 +21725,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1417
+        "line": 1425
       },
       "status": "automated",
       "criteria": [
@@ -21704,16 +21740,16 @@
       "goal": "The menu bar icon offers the documented entries while signed out",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Open the SubKit menu bar icon's menu on a fresh profile.",
-      "expected": "The menu has Open SubKit, the status line, Pause notifications for 1 hour, Launch at login, Check for updates, Settings…, Report a problem… and Quit SubKit.",
-      "readback": "menu bar menu lists every documented entry: yes; signed-out status entry is shown and disabled: yes; Launch at login starts unchecked on a fresh profile: yes",
+      "expected": "The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit.",
+      "readback": "menu bar menu lists every documented entry: yes; signed-out status entry is shown and disabled: yes; launch at login, updates and the live view live in Settings, not in the menu: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 717
+        "line": 724
       },
       "status": "automated",
       "criteria": [
-        "The menu has Open SubKit, the status line, Pause notifications for 1 hour, Launch at login, Check for updates, Settings…, Report a problem… and Quit SubKit."
+        "The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit."
       ],
       "suite": "desktop-nightly"
     },
@@ -21729,7 +21765,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1129
+        "line": 1137
       },
       "status": "automated",
       "criteria": [
@@ -21749,7 +21785,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1316
+        "line": 1324
       },
       "status": "automated",
       "criteria": [
@@ -21763,13 +21799,13 @@
       "persona": "Desktop user in a meeting",
       "goal": "Pausing notifications for one hour holds across a relaunch",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Select Pause notifications for 1 hour, quit, relaunch and open the menu.",
+      "action": "Select Pause for 1 hour, quit, relaunch and open the menu.",
       "expected": "The pause is stored for one hour and the menu of the new process offers Resume notifications.",
       "readback": "profiles.json stores a pause ending about one hour after the click: yes; a fresh process still offers Resume notifications: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 738
+        "line": 745
       },
       "status": "automated",
       "criteria": [
@@ -21789,7 +21825,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 891
+        "line": 899
       },
       "status": "automated",
       "criteria": [
@@ -21809,7 +21845,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 851
+        "line": 859
       },
       "status": "automated",
       "criteria": [
@@ -21829,7 +21865,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1109
+        "line": 1117
       },
       "status": "automated",
       "criteria": [
@@ -21849,7 +21885,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1011
+        "line": 1019
       },
       "status": "automated",
       "criteria": [
@@ -21869,7 +21905,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 827
+        "line": 835
       },
       "status": "automated",
       "criteria": [
@@ -21885,11 +21921,11 @@
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Pause notifications, then select Resume notifications.",
       "expected": "The pause ends: nothing is stored as paused and the menu offers the pause again.",
-      "readback": "profiles.json no longer stores a pause: yes; menu offers Pause notifications for 1 hour again: yes",
+      "readback": "profiles.json no longer stores a pause: yes; menu offers Pause for 1 hour again: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 761
+        "line": 768
       },
       "status": "automated",
       "criteria": [
@@ -21929,7 +21965,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1489
+        "line": 1497
       },
       "status": "automated",
       "criteria": [
@@ -21961,7 +21997,8 @@
       "id": "desktop-stop-ends-device-run-later-steps-not-run",
       "surface": "desktop",
       "suite": "desktop-nightly",
-      "status": "automated"
+      "status": "blocked",
+      "reason": "waiting for the grant dialog rework"
     },
     {
       "id": "desktop-terminal-app-always-blocked",
@@ -21975,7 +22012,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1167
+        "line": 1175
       },
       "status": "automated",
       "criteria": [
@@ -22085,7 +22122,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 994
+        "line": 1002
       },
       "status": "automated",
       "criteria": [
@@ -28164,6 +28201,7 @@
       },
       "suite": "launcher-http-result-markdown-contract",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "When two fields are marked as Markdown, the first declared field becomes the stored report."
       ]
@@ -28486,10 +28524,10 @@
       "id": "http-setup-writing-rule-persists-through-unrelated-update",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "The stored Always ask first preference survives a first-job-only update and can be explicitly disabled.",
+      "goal": "Always ask first starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Update one setup field through HTTP and verify saved state through a separate session credential.",
-      "expected": "The stored Always ask first preference survives a first-job-only update and can be explicitly disabled.",
+      "expected": "Always ask first starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-http-setup-environment-and-writing-rule, attempt shard-11/launcher-http-setup-environment-and-writing-rule): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/reference-desktop-rules-schedules.en.md:82,88; apps/engine/src/http/reference/notifications-and-quiet-hours.en.md:163. Reviewed readback: Signed retest matched the persisted control. Observed: {\"disabled\": {\"ask_before_writing\": false, \"first_job\": \"Prüfbericht für Zürich · 東京\"}, \"enabled\": {\"ask_before_writing\": true, \"first_job\": null}, \"initial\": {\"ask_before_writing\": false, \"first_job\": null}, \"retained\": {\"ask_before_writing\": true, \"first_job\": \"Prüfbericht für Zürich · 東京\"}}",
       "channel": "HTTP",
       "source": {
@@ -28499,7 +28537,7 @@
       "suite": "launcher-http-setup-environment-and-writing-rule",
       "status": "automated",
       "criteria": [
-        "The stored Always ask first preference survives a first-job-only update and can be explicitly disabled."
+        "Always ask first starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled."
       ]
     },
     {
@@ -29006,6 +29044,7 @@
       },
       "suite": "launcher-http-workflow-inventory-history",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "Workflow history OpenAPI route lines 36–56: pages return stored definitions, newest first, and keep the full total."
       ]
@@ -29045,6 +29084,7 @@
       },
       "suite": "launcher-http-workflow-inventory-history",
       "status": "automated",
+      "tier": "regression",
       "criteria": [
         "HTTP API reference lines 112 and 212–216: free text searches categories, total counts all matches, and offset advances through the results."
       ]
@@ -35178,6 +35218,1057 @@
       "criteria": [
         "A 50,000-token cache read at 2 USD instead of 10 USD per million saves 0.40 USD. The uncached control saves zero. Formula, HTTP, MCP and CLI agree."
       ]
+    },
+    {
+      "id": "chat-first-01-first-turn-github-starter-saved-and-run",
+      "surface": "cockpit",
+      "persona": "New user on a fresh workspace",
+      "goal": "Get a running workflow from the first chat turn",
+      "given": "Fresh workspace, chat opens on the empty state with three starter cards.",
+      "action": "Pick the GitHub starter (“without login”), review the final-run card with the probe result and click “Save and run now”.",
+      "expected": "One final-run card with assumptions, flow chain and probe table. One click saves the workflow, turns it on in production until revoked and runs it once. The chat continues with a result card, the workflow appears in Workflows with chain and 14-day bars, and the first run lands in the Inbox.",
+      "readback": "Workflow, version, authority, first execution and the audit entry of the grant read back over the HTTP API with an independent key; Inbox item over /v1/intake.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The composer has focus when the chat opens and the empty state shows “Was soll SubKit erledigen?” with three starter cards",
+        "The first turn ends with exactly one final-run card showing assumptions, the flow chain, the probe result as a table, the effects, “Save and run now” as the main action and “Only save”",
+        "“Save and run now” is the only interaction (count = 1): the workflow is saved, active in production with an authority valid until revoked and has exactly one execution; no modal and no second confirmation",
+        "The chat continues by itself with a result card that shows the output of the run",
+        "The workflow tile in Workflows shows the icon chain and the 14-day bars",
+        "The first run appears in the Inbox and on the workflow detail"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-01-first-turn-probe-fails-card-stays-usable",
+      "surface": "cockpit",
+      "persona": "New user on a fresh workspace",
+      "goal": "Recover when the probe of the first turn fails",
+      "given": "The starter's probe endpoint answers 500.",
+      "action": "Pick the GitHub starter and wait for the card.",
+      "expected": "The card shows the probe error in plain words with “Describe differently” and “Report a problem”; nothing is saved or activated.",
+      "readback": "No workflow and no authority exist over the HTTP API; the conversation keeps one open card.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The card names the failed probe step and the reason, never a raw stack or JSON",
+        "“Save and run now” is unavailable while the probe failed; “Describe differently” and “Report a problem” stay usable",
+        "No workflow, version, authority or execution is created"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-02-gmail-oauth-inline-same-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Connect Gmail inside the card and finish the workflow with one confirmation",
+      "given": "Local OAuth fixture for Gmail; no Gmail connector yet.",
+      "action": "Ask for a Gmail workflow, answer the follow-up question in the same card, connect through the inline OAuth button, then confirm the final-run card.",
+      "expected": "Question and connection stay in one card. After the OAuth return the chat continues by itself without a typed message and ends with the final-run card; one click saves, turns on and runs once.",
+      "readback": "Connector with credentials and saved workflow read back over the HTTP API; the OAuth fixture logs exactly one token exchange.",
+      "channel": "Cockpit, OAuth fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The follow-up question appears inside the same card, not as a second card",
+        "“Verbinden” opens the provider login, and after the return the chat continues by itself without a reload or a typed message",
+        "After the final-run card is confirmed, the workflow is active and the Gmail connector exists with one token exchange"
+      ],
+      "reason": "The chat continues after the OAuth sign-in on main; the final-run card needs #1170"
+    },
+    {
+      "id": "chat-first-02-gmail-login-cancelled-card-stays-usable",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Keep working when the Gmail login is cancelled",
+      "given": "Local OAuth fixture answers access_denied.",
+      "action": "Start the inline Gmail connection and cancel the provider login.",
+      "expected": "The card says the login was cancelled and offers “Erneut verbinden” and “Describe differently”; no connector credentials are stored.",
+      "readback": "No credential row for Gmail over the HTTP API; the card is still open on the server.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The card stays open and clickable after the cancelled login",
+        "The message names the cancellation, not a generic error",
+        "No credentials are stored"
+      ]
+    },
+    {
+      "id": "chat-first-03-agent-failed-run-repaired-in-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Create an agent, let it fail once and repair it from the chat",
+      "given": "Agent goal needs one connector whose fixture fails on the first call.",
+      "action": "Describe the agent goal, grant the permission from the Inbox, let the first run fail, choose “Im Chat besprechen”, accept the repair and run again.",
+      "expected": "The permission request appears in the Inbox; the failed run offers “Im Chat besprechen”; the repaired run is green.",
+      "readback": "Agent, permission, both executions and the repair version read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The agent card shows trigger → agent (goal) → uses → result",
+        "The permission request appears in the Inbox with a reason and is granted with one click",
+        "The failed run offers “Im Chat besprechen”, which opens the conversation with the run as context",
+        "After the repair the next run succeeds and the agent detail shows both runs in the 14-day bars"
+      ]
+    },
+    {
+      "id": "chat-first-03-agent-permission-declined-run-stays-stopped",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Decline an agent's permission and see it stop safely",
+      "given": "Agent created, permission pending in the Inbox.",
+      "action": "Decline the permission in the Inbox.",
+      "expected": "The agent does not start; its detail explains the missing permission and offers “Allein starten? Erlauben”.",
+      "readback": "No execution exists over the HTTP API; the audit trail records the decline.",
+      "channel": "Cockpit, audit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "No execution starts after the decline",
+        "The agent detail names the missing permission and offers a way to grant it later",
+        "The audit trail records the decline"
+      ]
+    },
+    {
+      "id": "chat-first-04-typed-yes-answers-open-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Confirm the one open final-run card by typing “ja”",
+      "given": "Person setting ask_before_writing; a users API connector; the mock plan for “please list users from the api” ends with one final-run card after the trial run.",
+      "action": "Type “ja” in the composer while the card is open.",
+      "expected": "The final-run card is confirmed: the list-users workflow is saved, turned on and runs once; no approval stays pending.",
+      "readback": "Workflow list over the system API key and the conversation's pending approval over a second personal API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "known-failing",
+      "tier": "full",
+      "criteria": [
+        "A typed “ja” confirms the one open final-run card",
+        "The list-users workflow is saved and active, exactly one run starts and no approval stays pending",
+        "The card shows its confirmed state, names the typed reply as the source and offers no further decision"
+      ],
+      "suite": "chat-first",
+      "severity": "major",
+      "reason": "#1177 sends a typed “ja” on the final-run card to the server; the harness still expects defect F024, so a chat-first rerun and a harness update decide the status"
+    },
+    {
+      "id": "chat-first-04-yes-without-open-card-writes-nothing",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Typing “ja” without an open card is no confirmation",
+      "given": "The card of the list-users conversation was approved and the draft saved.",
+      "action": "Type “ja” again.",
+      "expected": "The engine answers as a normal turn; nothing is written and no approval is opened.",
+      "readback": "Workflow list over the system API key; pending approval and message count over a second personal API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "full",
+      "criteria": [
+        "A reply arrives for the typed “ja”",
+        "The saved workflow and its draft version are unchanged",
+        "No new approval is pending"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
+      "id": "chat-first-04-double-click-has-one-effect",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A double click saves exactly once",
+      "given": "The list-users card is open.",
+      "action": "Open “Review” and double-click “Save draft”.",
+      "expected": "Exactly one draft is saved, no approval stays pending and no error appears.",
+      "readback": "Workflow list over the system API key; pending approval over a second personal API key; review POST statuses from the browser network.",
+      "channel": "Cockpit, browser network and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "full",
+      "criteria": [
+        "Exactly one list-users workflow exists after the double click",
+        "No review write answers 4xx or 5xx and no error text appears",
+        "No approval stays pending"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
+      "id": "chat-first-04-reload-mid-turn-resumes-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A reload in the middle of a turn resumes the card",
+      "given": "The list-users request was just sent and the turn is running.",
+      "action": "Reload the page while the turn is still running, then approve the card.",
+      "expected": "After the reload the same conversation shows the open card without sending again, and approving it saves once.",
+      "readback": "Pending approval over a second personal API key; workflow list over the system API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/chat-robustness.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "full",
+      "criteria": [
+        "The reload keeps the conversation URL",
+        "The open card appears after the reload without sending the message again",
+        "Approving the card after the reload saves exactly one draft"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
+      "id": "chat-first-04-superseded-card-not-clickable",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A replaced card cannot be clicked",
+      "given": "A conversation where a newer question replaced an open card.",
+      "action": "Click the action of the older card.",
+      "expected": "The older card is grey with “Ersetzt durch …”; its buttons are disabled; no request reaches the engine.",
+      "readback": "The card states over the conversation API: one open, one superseded; no elicitation_already_resolved response.",
+      "channel": "Cockpit, browser network and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The superseded card is visibly grey and names the card that replaced it",
+        "Its buttons are disabled and a click sends no request",
+        "Only the open card accepts a decision"
+      ],
+      "reason": "F019: waits for server-side card state (plan phase C, P1)"
+    },
+    {
+      "id": "chat-first-05-many-items-search-filter-group-bulk",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Work through large collections",
+      "given": "40 workflows, 16 agents and 20 Inbox items seeded over the HTTP API.",
+      "action": "Search, filter with chips, group, switch list and tiles, run a bulk action in the Inbox, open an item and go back.",
+      "expected": "Counts match the seed, groups show 6 (Inbox 8) items with “+ n”, the bulk action applies to the selection, Back restores search and filter from the URL.",
+      "readback": "Item states after the bulk action read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Filter chips show counts that match the seeded data",
+        "Groups collapse and show “+ n” for the rest",
+        "The list/tiles toggle keeps the selection and filter",
+        "The bulk action “Erledigt” changes exactly the selected Inbox items",
+        "Browser Back restores search, filter and grouping from the URL"
+      ]
+    },
+    {
+      "id": "chat-first-05-filter-without-matches-offers-reset",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Recover from a filter that matches nothing",
+      "given": "Seeded collections as in the main path.",
+      "action": "Search for a term that matches nothing.",
+      "expected": "An empty state names the search and offers to reset the filters; the “Braucht dich” strip stays visible.",
+      "readback": "No data changes over the HTTP API.",
+      "channel": "Cockpit",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The empty state names the search term and offers a reset",
+        "The reset restores the full list",
+        "The “Braucht dich” strip stays visible regardless of the filter"
+      ]
+    },
+    {
+      "id": "chat-first-06-conversations-list-switch-pin-share",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Manage conversations",
+      "given": "Several conversations of different age, one shared by a teammate.",
+      "action": "Switch between conversations, pin one, hide and show one, share one with the team, open details with “Verwandt”, search.",
+      "expected": "Context is kept on switch, groups (Pinned, Waiting for you, Today …) are correct, sharing changes visibility, details list related conversations.",
+      "readback": "Visibility, pin and hidden state read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Switching keeps each conversation's scroll position and draft",
+        "Pin, hide/show and share change state on the server",
+        "The details panel shows Erstellt, Zum Fortsetzen, Bezieht sich auf, Herkunft and Verwandt",
+        "Search finds a conversation by title and content"
+      ]
+    },
+    {
+      "id": "chat-first-06-deleted-conversation-link-offers-way-back",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Open a link to a conversation that no longer exists",
+      "given": "A conversation was deleted after its link was copied.",
+      "action": "Open the copied link.",
+      "expected": "A clear message with a way back to the chat list; no blank page or raw error.",
+      "readback": "The conversation is absent over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The page names that the conversation is gone",
+        "A button leads back to the list or a new conversation"
+      ]
+    },
+    {
+      "id": "chat-first-07-chat-dock-and-form-make-same-change",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Make the same change through the chat dock and through the form",
+      "given": "A saved workflow.",
+      "action": "On the workflow page, ask the chat dock (with @workflow) for a change; then make the same change in the form.",
+      "expected": "Both paths lead to the same saved change; the chat dock opens the chat with the workflow as context.",
+      "readback": "Workflow versions read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Every page has a chat dock that carries the page context",
+        "The chat path and the form path produce equal workflow definitions",
+        "⌘K lists “… im Chat” first"
+      ]
+    },
+    {
+      "id": "chat-first-07-form-error-keeps-input-and-offers-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Recover from an invalid form entry",
+      "given": "A saved workflow.",
+      "action": "Enter an invalid value in the form and save.",
+      "expected": "The field shows the reason, the input is kept and the chat dock offers help with the same context.",
+      "readback": "The workflow version is unchanged over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The error names the field and the reason",
+        "The entered value is kept",
+        "Nothing is saved"
+      ]
+    },
+    {
+      "id": "chat-first-08-note-edit-preview-use-in-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Write a note and use it in the chat",
+      "given": "Empty knowledge library.",
+      "action": "Create a note in the Markdown editor (Bearbeiten │ Geteilt │ Vorschau), save it, mention it with @ in the chat; upload a file and send an image in the chat.",
+      "expected": "The preview matches the chat renderer, the note is saved and the chat answer cites it; the file and the image are attached.",
+      "readback": "Note, file and conversation attachments read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The editor offers Bearbeiten, Geteilt and Vorschau with a format toolbar and word count",
+        "The saved note is found with @ in the composer and cited in the answer",
+        "The uploaded file and the pasted image are attached to the conversation"
+      ]
+    },
+    {
+      "id": "chat-first-08-refused-upload-keeps-draft",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Recover from a refused upload",
+      "given": "A file larger than the allowed size.",
+      "action": "Attach the file in the composer.",
+      "expected": "The composer names the limit and keeps the typed message; nothing is uploaded.",
+      "readback": "No file and no attachment over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The message names the size limit",
+        "The typed message stays in the composer",
+        "No file is stored"
+      ]
+    },
+    {
+      "id": "chat-first-09-settings-role-models-reconnect-revoke",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Adjust AI roles, a connector and an approval rule",
+      "given": "Two AI connections with models of different capabilities, an OAuth connector with an expired token, one approval rule.",
+      "action": "Assign a model to an AI role, reconnect the connector, revoke the approval rule.",
+      "expected": "The model select only offers models whose capability matches the role (F091); the connector is connected again; the rule is gone.",
+      "readback": "Role route, connector credential state and rules read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The model select for a role lists only models with the matching capability, grouped by type",
+        "“Neu anmelden” renews the connector login",
+        "The revoked approval rule no longer applies to the next run"
+      ]
+    },
+    {
+      "id": "chat-first-09-role-without-capability-refused",
+      "surface": "http",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A role assignment without the capability is refused",
+      "given": "A model without the capability a role needs.",
+      "action": "Assign it to the role over the API.",
+      "expected": "The engine answers 422 ai_role_capability_missing and the role keeps its model.",
+      "readback": "The role route is unchanged over the HTTP API.",
+      "channel": "Independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The answer is 422 with code ai_role_capability_missing",
+        "The role keeps its previous model"
+      ],
+      "reason": "F091/F092: waits for the capability check (plan phase A)"
+    },
+    {
+      "id": "chat-first-10-audit-shows-approval-from-first-turn",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Find the approval of the first turn in the audit trail",
+      "given": "Journey chat-first-01 saved and activated a workflow.",
+      "action": "Open Audit, filter for approvals, open the entry and jump to the workflow.",
+      "expected": "The entry shows the approval effects and links to the workflow and the conversation.",
+      "readback": "The audit entry read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The timeline groups entries by day with kind icons and filter chips with counts",
+        "The approval entry shows its effects and how it was confirmed: click, typed reply or workspace rule (approval_source)",
+        "Jumps lead to the workflow and to the conversation"
+      ],
+      "reason": "approval_source ships with #1170"
+    },
+    {
+      "id": "chat-first-10-audit-entry-of-deleted-workflow",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Read an audit entry whose workflow was deleted",
+      "given": "The workflow from journey chat-first-01 was deleted.",
+      "action": "Open its approval entry.",
+      "expected": "The entry still shows its details and marks the workflow as deleted instead of a broken link.",
+      "readback": "The audit entry and the missing workflow read back over the HTTP API.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The details remain readable",
+        "The workflow link is replaced by a “deleted” marker"
+      ]
+    },
+    {
+      "id": "chat-first-11-tray-capture-to-inbox-to-chat",
+      "surface": "desktop",
+      "persona": "Desktop user signed in to a workspace",
+      "goal": "Capture from the tray and continue in the chat",
+      "given": "Signed desktop build, signed in.",
+      "action": "Capture a selection from the tray, open it in the Inbox, then start a chat from the item.",
+      "expected": "The capture appears in the Inbox and the chat opens with it as context.",
+      "readback": "Intake item and conversation read back over the HTTP API.",
+      "channel": "Desktop (Swift suite in qa/desktop) and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The tray shows connection state, Inbox count, open, capture, pause, settings and quit",
+        "The capture appears in the Inbox within seconds",
+        "“Im Chat besprechen” opens a conversation with the item as reference"
+      ]
+    },
+    {
+      "id": "chat-first-11-tray-capture-offline-queued",
+      "surface": "desktop",
+      "persona": "Desktop user signed in to a workspace",
+      "goal": "Capture while the engine is unreachable",
+      "given": "Signed desktop build, engine stopped.",
+      "action": "Capture from the tray.",
+      "expected": "The tray says the capture waits; after the engine is back it is delivered once.",
+      "readback": "Exactly one intake item over the HTTP API after reconnecting.",
+      "channel": "Desktop and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The tray shows the waiting capture",
+        "After reconnecting the capture is delivered exactly once"
+      ]
+    },
+    {
+      "id": "chat-first-12-same-approval-card-in-slack-and-telegram",
+      "surface": "channels",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Decide the same approval card in a messaging channel",
+      "given": "Slack and Telegram adapters wired to the Chat SDK test utilities.",
+      "action": "Trigger an approval and decide it in Slack; repeat with Telegram.",
+      "expected": "Both channels render the same card (title, effect, choices); the decision is applied once.",
+      "readback": "Card state and workflow effect read back over the HTTP API; adapter test utilities record the posted messages.",
+      "channel": "Chat SDK test utilities and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The channel card shows the same title, effect and choices as the Cockpit card",
+        "A decision in the channel fulfils the card on the server exactly once",
+        "The documented fallback renders when the channel lacks interactive elements",
+        "A typed “ja” in the channel thread saves the draft only; nothing is turned on and no run starts (valid until 14.11.1)",
+        "A click or a typed yes on the final-run card in the channel saves, turns on and runs once, and the audit records approval_source click or typed (target 14.11.1)"
+      ],
+      "reason": "The final run from Slack, Google Chat and Telegram is target 14.11.1"
+    },
+    {
+      "id": "chat-first-12-card-answered-elsewhere-shows-resolved",
+      "surface": "channels",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A card already decided in the Cockpit cannot be decided again in a channel",
+      "given": "The approval card was decided in the Cockpit.",
+      "action": "Press the button in the Slack message.",
+      "expected": "The channel message updates to the resolved state and nothing is applied twice.",
+      "readback": "Card state and workflow versions over the HTTP API.",
+      "channel": "Chat SDK test utilities and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The channel message shows who decided and when",
+        "No second effect is applied"
+      ]
+    },
+    {
+      "id": "chat-first-13-report-problem-from-failed-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Report a problem from a failed run inside the chat",
+      "given": "A workflow run failed.",
+      "action": "Choose “Report a problem” on the error card, check the prefilled card (context, redacted diagnosis, screenshot), send, wait for the support answer and reply with an attachment.",
+      "expected": "The report is sent with one click, its status appears in the Inbox, the support answer appears in the same conversation.",
+      "readback": "Feedback and intake items over the HTTP API; the support answer as a conversation message.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "Every error card offers “Report a problem”",
+        "The support card is prefilled with context, a redacted diagnosis and a screenshot",
+        "One click sends it and the Inbox shows its status",
+        "The support answer appears in the conversation and a reply with an attachment is delivered"
+      ]
+    },
+    {
+      "id": "chat-first-13-offline-feedback-queues-and-sends",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Report a problem while SubKit is unreachable",
+      "given": "Signed in to the Cockpit; the browser then loses the connection to SubKit.",
+      "action": "While offline, choose Account → Report a problem, describe the problem and send; reopen through the same account-menu action; reconnect. This follows packages/ui/contract/TARGET.md “Support from the chat” and apps/cockpit/src/app/ui-provider.tsx (UI-15 offline dialog fallback).",
+      "expected": "The dialog says the report waits; after reconnecting it is sent once and filed in the Inbox.",
+      "readback": "POST /v1/feedback status from the browser network; the intake item with a unique marker over the system API key.",
+      "channel": "Cockpit, browser network and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/support-fallback.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "smoke",
+      "criteria": [
+        "While offline, sending confirms “Gespeichert. Die Meldung geht raus, sobald SubKit erreichbar ist” and nothing reaches the engine",
+        "Reopening the dialog shows one report waiting",
+        "After reconnecting the report is sent exactly once (one 201) and one intake item carries the marker"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
+      "id": "chat-first-13-desktop-tray-report-problem",
+      "surface": "desktop",
+      "persona": "Desktop user signed in to a workspace",
+      "goal": "Report a problem from the tray",
+      "given": "Signed desktop build.",
+      "action": "Choose “Report a problem” in the tray, describe the problem and send.",
+      "expected": "The Cockpit feedback dialog opens with desktop diagnostics; the report is filed in the Inbox.",
+      "readback": "Feedback and intake item over the HTTP API.",
+      "channel": "Desktop and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "criteria": [
+        "The tray entry opens the feedback dialog",
+        "The report carries client_kind desktop and is filed once"
+      ]
+    },
+    {
+      "id": "chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Finish a new workflow with exactly one click on the final-run card",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. No workspace approval rule exists.",
+      "action": "Ask for the workflow, let SubKit prepare it without answering anything, then click “Save and run now” on the final-run card.",
+      "expected": "Everything before the final run happens without a question: connector draft, dry run and draft save. The click saves the workflow, turns it on in production with an authority valid until revoked and starts exactly one run. The chat then continues by itself with a result card.",
+      "readback": "Workflow, version, authority, executions and the audit entry of the grant over an independent API key; the fixture request log; the clicks and typed messages recorded by the browser.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "Before the final-run card no card or question asks the person anything, and the draft is already saved as an inactive version",
+        "The count of human interactions from the request to the result card equals 1: one click on “Save and run now”",
+        "After the click the workflow is active in production, its authority has no end date, exactly one execution exists and the fixture receives exactly one write",
+        "The chat continues without a typed message and shows a result card with the output of the run",
+        "The audit entry of the grant records approval_source click"
+      ],
+      "reason": "Needs #1170 (final-run card and approval_source)"
+    },
+    {
+      "id": "chat-first-14-final-run-card-blocked-in-production-changes-nothing",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "See why production is not possible yet, with nothing turned on or run",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. The connector has no sign-in in production.",
+      "action": "Wait for the final-run card and read it.",
+      "expected": "The card says that production is not possible yet, names the connector without a production sign-in and how to fix it. “Save and run now” is unavailable, nothing is turned on and no run starts.",
+      "readback": "Workflow lifecycle, authorities and executions over an independent API key; the fixture request log.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "The card names the blocking connector and the reason in plain words, never a raw code",
+        "No authority and no execution exist, and the fixture receives no request",
+        "After the production sign-in is fixed, the same card is confirmed with one click"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-14-expired-final-run-card-asks-again",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Pick up an expired final-run card without losing the prepared workflow",
+      "given": "A final-run card that nobody answered before its deadline.",
+      "action": "Open the conversation and click “Ask again” (German UI: “Neu anfragen”) on the expired card.",
+      "expected": "The expired card says that nothing was changed and offers “Ask again”. The click asks the agent again, and a fresh final-run card replaces it.",
+      "readback": "The cards of the conversation over GET /v1/conversations/{id}/cards; authorities and executions over an independent API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "The expired card shows the state expired, says that nothing was changed and offers “Ask again”",
+        "Before the click no authority and no execution exist for the prepared workflow",
+        "The click sends one message, and the next turn shows a fresh final-run card"
+      ],
+      "reason": "The Ask again card is on main; the final-run card needs #1170"
+    },
+    {
+      "id": "chat-first-15-typed-yes-confirms-the-single-final-run-card",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Confirm the one open final-run card by typing a short yes",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. Exactly one final-run card is open.",
+      "action": "Type “ja” in the composer and send it. Repeat in fresh conversations with “yes”, “passt”, “los” and “mach”, then once with “nur speichern”.",
+      "expected": "Each short yes confirms the one open card as a click would: saved, turned on in production, one run, then the result card. The card says it was confirmed by the reply in the chat. “nur speichern” only saves.",
+      "readback": "Workflow, authority, executions and the audit entry over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "source": {
+        "path": "qa/exploratory/slack-chat/chat-typed-approval.mjs",
+        "line": null
+      },
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "Each of “ja”, “yes”, “passt”, “los” and “mach” confirms the one open final-run card without a second question",
+        "The workflow is active in production with one execution, and the card shows “Confirmed by your reply in the chat.”",
+        "The audit entry of the grant records approval_source typed",
+        "A typed “nur speichern”, “only save”, or a bare “speichern” or “save” saves the draft only: nothing is turned on and no run starts"
+      ],
+      "reason": "The exploratory harness covers a typed “yes” on release v14.11.0 or later; the other short replies and “nur speichern” wait for a chat-first harness",
+      "issue": 635
+    },
+    {
+      "id": "chat-first-15-typed-yes-with-two-final-run-cards-asks-once",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Type yes while two final-run cards are open and get asked once which one",
+      "given": "Two creations in the same conversation, each with an open final-run card.",
+      "action": "Type “ja”, then pick the second workflow in the choice SubKit shows.",
+      "expected": "SubKit asks exactly once which card the yes is for. Nothing is saved, turned on or run before the pick; after the pick only the chosen workflow is confirmed.",
+      "readback": "Authorities and executions of both workflows over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The typed “ja” confirms neither card, and SubKit shows one choice card that lists both workflows",
+        "Before the pick no authority and no execution exist for either workflow",
+        "After the pick only the chosen workflow is active with one execution and approval_source typed; the other final-run card stays open"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-16-workspace-rule-confirms-the-final-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Let a workspace approval rule confirm the final run without a click",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. An admin set a workspace approval rule that covers every effect of the workflow: its reads and its write to the fixture.",
+      "action": "Ask for the workflow and wait.",
+      "expected": "Right after the dry run the final-run card is confirmed by the rule: saved, turned on, one run, result card. The card names the rule.",
+      "readback": "Authority, executions and the audit entries workspace.external_approval_used and workflow.authority_granted over an independent API key; the fixture request log.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "The count of human interactions from the request to the result card equals 0",
+        "The card says it was confirmed by the rule and shows the name of the rule",
+        "The audit records approval_source rule with the rule ids and the rule revision",
+        "The fixture receives exactly one write"
+      ],
+      "reason": "Rules take effect on main (#1168); confirming the final-run card by rule needs #1170"
+    },
+    {
+      "id": "chat-first-16-rule-that-misses-an-effect-keeps-the-card-open",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A workspace rule that does not cover every effect leaves the confirmation to the person",
+      "given": "Fresh workspace, a users API connector and a write fixture; the mock plan prepares a workflow that reads users and posts one summary to the fixture. The only workspace approval rule covers the reads, not the write to the fixture.",
+      "action": "Ask for the workflow, wait for the final-run card, then click “Save and run now”.",
+      "expected": "The rule does not confirm the card. The card stays open and waits for one human confirmation, and nothing writes before the click.",
+      "readback": "Authority, executions and audit over an independent API key; the fixture request log.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "critical",
+      "criteria": [
+        "The final-run card stays open and does not say it was confirmed by a rule",
+        "Before the click no authority and no execution exist, and the fixture receives no request",
+        "The click confirms the card, and the audit records approval_source click"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-17-read-only-workflow-confirmed-once-then-runs-freely",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Confirm a read-only workflow once and run it later without another question",
+      "given": "Fresh workspace with a users API connector. The mock plan prepares a read-only workflow with a daily schedule that reads users and writes nowhere.",
+      "action": "Confirm the final-run card. Then start the workflow again from the chat, with “Run” on the workflow page, and let the schedule fire once.",
+      "expected": "The first final run asks once, with the reason that it is the first run. Later runs started in the chat, with “Run” and by the schedule run the confirmed version without a card.",
+      "readback": "Executions, authorities and Inbox items over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The final-run card of the read-only workflow asks for one confirmation even though it writes nothing",
+        "A run started from the chat after the confirmation shows no card and creates one execution",
+        "A run started with “Run” on the workflow page and the scheduled run each create an execution without a card or an Inbox approval"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-17-read-only-workflow-without-confirmation-does-not-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A read-only workflow whose first run is not confirmed does not run",
+      "given": "A prepared read-only workflow with a daily schedule; its final-run card is still open.",
+      "action": "Leave the card open, ask the chat to run the workflow, and wait past the schedule time.",
+      "expected": "No execution starts. The chat points to the open final-run card instead of running, and the schedule does not fire for the unconfirmed version.",
+      "readback": "Executions and schedule state over an independent API key; the cards of the conversation.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "No execution exists for the workflow",
+        "The chat answer points to the open final-run card and opens no second card",
+        "The schedule shows the workflow as waiting for its first confirmation"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-18-confirmed-write-runs-on-schedule-without-a-new-question",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Let a confirmed workflow that writes run on its schedule without asking again",
+      "given": "A workflow with a daily schedule that posts one message to the write fixture, confirmed once on its final-run card.",
+      "action": "Let the schedule fire twice. Then change the workflow in the chat so that it also writes to a second fixture path.",
+      "expected": "Both scheduled runs write without a card. The changed version with the new write target asks once again before it writes there.",
+      "readback": "Executions, authorities and audit over an independent API key; the fixture request log per path.",
+      "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "Each scheduled run of the confirmed version creates one execution and one fixture write without a card or an Inbox approval",
+        "A workflow turned on without a run shows no second run card, and its next scheduled run executes (target 14.11.1)",
+        "The version that adds a second write target shows one final-run card, and the second path receives no request until it is confirmed"
+      ],
+      "reason": "Needs #1170; no second run card after turning on is target 14.11.1"
+    },
+    {
+      "id": "chat-first-18-write-never-executes-without-confirmation",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Make sure no write reaches an external system without a human confirmation",
+      "given": "A prepared workflow that posts to the write fixture, with its final-run card open. No workspace rule covers the write. Slack is linked through the Chat SDK test utilities, an MCP client has a personal key, and a local unchecked model is the chat model.",
+      "action": "Try every path without confirming: ask the chat to run the workflow, let its schedule time pass, type “ja” in the Slack thread, call run_workflow over MCP, then decline the card.",
+      "expected": "The fixture receives no request on any path. Each path either points to the open card, asks for a confirmation or saves the draft only.",
+      "readback": "The fixture request log; executions, authorities and audit over an independent API key; messages recorded by the Chat SDK test utilities.",
+      "channel": "Cockpit, Slack test utilities, MCP, write fixture log and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "Asking the chat to run the workflow writes nothing and points to the open final-run card",
+        "The schedule time passes with no execution of the unconfirmed version",
+        "A typed “ja” in the Slack thread saves the draft only and writes nothing (valid until 14.11.1)",
+        "An MCP run_workflow call returns that a confirmation is required and writes nothing",
+        "With the local unchecked model no per-write pause appears during the creation, and the final-run card shows the model-trust reason (target 14.11.1)",
+        "After the decline the fixture log is empty and the audit records the decline"
+      ],
+      "reason": "The write gate is on main; the Slack final run and the model-trust reason are target 14.11.1"
+    },
+    {
+      "id": "chat-first-19-public-connector-promoted-with-the-final-run",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Get a new public connector moved to production together with the final run",
+      "given": "Fresh workspace without a weather connector. The request needs a keyless public API that the Open-Meteo template covers.",
+      "action": "Ask for a workflow that shows tomorrow’s weather in Berlin and confirm the final-run card.",
+      "expected": "SubKit creates the connector in test without asking. The final-run card lists the public connector that moves to production, and the one confirmation moves it, saves, turns on and runs once.",
+      "readback": "Connectors per environment, workflow, authority, executions and audit over an independent API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "No card asks to create the connector or to move it to production",
+        "The final-run card says “Moves 1 public Connector to production” and names the connector",
+        "After the click the connector exists in production, the run uses it and the audit ties the move to the same approval"
+      ],
+      "reason": "Moving with the approval is on main (#1163); listing it on the card needs #1170"
+    },
+    {
+      "id": "chat-first-19-standalone-promote-outside-an-approval-asks",
+      "surface": "mcp",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "A promote_connector call outside a final run still asks for a confirmation",
+      "given": "A public connector in test, no open final-run card, an MCP client with a personal key.",
+      "action": "Call promote_connector over MCP, then confirm the request in the Cockpit.",
+      "expected": "The call returns that a confirmation is required, with an approval link. The connector stays in test until a person confirms.",
+      "readback": "MCP response; connectors per environment and audit over an independent API key.",
+      "channel": "MCP, Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "full",
+      "severity": "major",
+      "criteria": [
+        "The MCP response says that a confirmation is required and contains an approval link",
+        "Before the confirmation the connector exists only in test",
+        "After one confirmation in the Cockpit the connector exists in production, and the audit records the person who confirmed"
+      ],
+      "reason": "Target 14.11.1 (standalone promote_connector keeps asking)"
+    },
+    {
+      "id": "chat-composer-writable-after-seeded-reference-turn",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Keep writing in a chat that was started with an @ reference",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A chat link carries ?prompt=…&references=connector:<id> for an existing connector.",
+      "action": "Open the link, send the prefilled message, wait until the turn ends, type a follow-up and press Enter.",
+      "expected": "The input stays enabled through the whole turn; the follow-up is sent as the second turn.",
+      "readback": "Cockpit DOM (textarea not disabled) and GET /v1/conversations/{id} over an independent API key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "The first message carries the connector reference exactly once",
+        "During and after the first turn the message input is never disabled",
+        "The follow-up is persisted as the next user message and answered by one new turn"
+      ]
+    },
+    {
+      "id": "chat-composer-writable-when-seeded-reference-cannot-load",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Write in a chat whose @ reference cannot be loaded",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A chat link references a connector id that the user cannot read or that was deleted.",
+      "action": "Open the link and type a message.",
+      "expected": "The input accepts text; a short notice offers to retry loading the reference.",
+      "readback": "Cockpit DOM and browser network (the reference lookup fails, no send is blocked).",
+      "channel": "Cockpit and browser network",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "critical",
+      "criteria": [
+        "The message input is enabled within 2 seconds of opening the link",
+        "Typed text appears in the input",
+        "A retry for the reference is offered and nothing is sent without the user pressing Enter"
+      ]
+    },
+    {
+      "id": "chat-message-during-running-turn-is-queued-and-sent-once",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Send a message while SubKit is still answering",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A conversation with a turn that is still running.",
+      "action": "Type a message during the running turn and press Enter; wait for the turn to end.",
+      "expected": "The message is shown as waiting, then sent exactly once after the turn ends, in the order it was typed.",
+      "readback": "Cockpit DOM and GET /v1/conversations/{id}: one persisted user message with the text.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "The input is never disabled while the turn runs",
+        "The waiting message is visible as queued until the turn ends",
+        "It is persisted exactly once and appears after the answer of the running turn"
+      ]
+    },
+    {
+      "id": "chat-transcript-order-matches-time-live-and-after-reload",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Read a conversation in the order it happened",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A conversation with user messages, assistant text, a card (sign-in, approval or choice) and assistant text after the card in the same turn.",
+      "action": "Watch the turn live, then reload the page.",
+      "expected": "Messages and cards appear in the order they were created, live and after the reload, each exactly once.",
+      "readback": "Cockpit DOM order compared with created_at order from GET /v1/conversations/{id}.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "Every message and card appears in created_at order, user messages included",
+        "A card appears directly after the assistant text that introduced it and before text written after it",
+        "Live view and reloaded view show the same sequence with no duplicates and no missing item"
+      ]
+    },
+    {
+      "id": "chat-reauth-card-is-the-only-sign-in-link",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Reconnect a connector from the chat with one clear action",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. A connector marked as needing sign-in again.",
+      "action": "Ask the chat to fix the connector.",
+      "expected": "The answer shows one sign-in card for that connector; the assistant does not repeat the link as text.",
+      "readback": "Cockpit DOM: one chat-reauth-card, no text link to /v1/connectors/{id}/oauth/start in the same turn.",
+      "channel": "Cockpit",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "Exactly one sign-in card per request for a connector",
+        "No assistant text in the same turn repeats the sign-in URL",
+        "An expired card offers “Request new link” and the new card replaces the old one in place",
+        "After the sign-in completes, the chat continues by itself without a typed message"
+      ]
+    },
+    {
+      "id": "connector-oauth-start-refuses-missing-client-secret",
+      "surface": "cockpit",
+      "persona": "Workspace owner",
+      "goal": "Learn why a connector cannot sign in before leaving SubKit",
+      "given": "SubKit Cloud or a fresh SubKit with the mock LLM, signed in to the Cockpit as workspace owner. An OAuth connector configured as a confidential client without PKCE and without a stored client secret.",
+      "action": "Press “Sign in again” on the connector or on its chat card.",
+      "expected": "SubKit says the client secret is missing and how to add it, without sending the user to the provider.",
+      "readback": "POST /v1/connectors/{id}/oauth/start returns 400 oauth_client_secret_missing; no OAuth state row is written.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The user stays in SubKit and sees the missing client secret named in plain words",
+        "No request reaches the provider and no OAuth state is stored",
+        "After the secret is stored the same button starts the provider sign-in"
+      ]
+    },
+    {
+      "id": "connector-oauth-refused-exchange-names-provider-reason",
+      "surface": "http",
+      "persona": "Workspace owner",
+      "goal": "Find out why a provider refused the sign-in",
+      "given": "SubKit with a mock OAuth provider that refuses the token exchange with error and error_description.",
+      "action": "Complete the provider sign-in so the callback runs, then open the audit entry.",
+      "expected": "The failed-sign-in audit entry names the provider's error code and description; the authorization code never appears.",
+      "readback": "GET /v1/audit for connector.oauth.callback_failed and the engine log line oauth.callback.exchange_failed.",
+      "channel": "Engine HTTP API and engine log",
+      "status": "spec-only",
+      "tier": "regression",
+      "severity": "major",
+      "criteria": [
+        "The audit entry carries reason token_exchange_failed and the provider error",
+        "Neither the audit entry nor the log contains the authorization code",
+        "The connector keeps its previous credential and stays marked for sign-in"
+      ]
+    },
+    {
+      "id": "account-sign-out-asks-for-credentials-again",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Sign out so that the next person must sign in",
+      "given": "SubKit Cloud with account sign-in through the external identity provider, signed in to the Cockpit.",
+      "action": "Choose “Sign out”, then “Sign in with account” on the signed-out page.",
+      "expected": "The identity provider asks for credentials again; SubKit does not sign the user back in silently.",
+      "readback": "Browser network: the authorize request after sign-out carries prompt=login or the provider session was ended; GET /v1/me returns 401 until new credentials are entered.",
+      "channel": "Cockpit, identity provider page and browser network",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "After sign-out every Cockpit API call answers 401",
+        "“Sign in with account” shows the provider's credential form instead of returning straight to the Cockpit",
+        "Signing in with credentials restores access to the same workspace"
+      ]
+    },
+    {
+      "id": "chat-first-turn-builds-previews-and-shows-output",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Get a working workflow with its real output in the first answer",
+      "given": "SubKit Cloud or a fresh SubKit with a live model, signed in to the Cockpit; no weather connector exists yet.",
+      "action": "Ask in a new chat: “Write me a workflow that shows tomorrow’s weather in Berlin. The day can be chosen, the default is tomorrow.”",
+      "expected": "The first answer shows one final-run card with the prepared workflow, the stated assumptions (keyless public source, day parameter defaulting to tomorrow) and the real forecast from a preview run. Its main action saves, turns the workflow on in production until revoked and runs it once; no question is asked.",
+      "readback": "GET /v1/conversations/{id}: the first turn contains author_workflow and dry_run_workflow with a successful preview output; no elicitation was created.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "The first turn asks no question when every missing input has a sensible keyless default",
+        "The same turn authors the workflow and runs a preview whose output contains tomorrow’s forecast for Berlin",
+        "The card states the assumptions and each can be changed with one click",
+        "After a user answers a question, preparation continues in the same turn until a preview with output exists",
+        "The draft is saved automatically; nothing is turned on or run until the one confirmation on the final-run card, whose main action saves, turns on in production and runs once"
+      ],
+      "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-first-turn-builds-agent-and-shows-first-result",
+      "surface": "cockpit",
+      "persona": "Workspace member",
+      "goal": "Get a working agent with its first result in the first answer",
+      "given": "SubKit Cloud or a fresh SubKit with a live model and AI access, signed in to the Cockpit.",
+      "action": "Ask in a new chat: “Every morning, summarize the open GitHub issues of a public repository for me.”",
+      "expected": "The first answer shows one final-run card with the prepared agent (goal, schedule, the workflows it uses), the stated assumptions and the real result of a first trial. One confirmation saves the agent, switches it on in production and covers its scheduled starts; no question is asked.",
+      "readback": "GET /v1/conversations/{id} and GET /v1/tasks: the first turn prepared the agent and its workflows and contains a successful trial output; nothing is active before the one confirmation.",
+      "channel": "Cockpit and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "smoke",
+      "severity": "critical",
+      "criteria": [
+        "The first turn asks no question when every missing input has a sensible default",
+        "The same turn prepares the agent with goal, schedule and the workflows it needs and checks AI access",
+        "A first trial runs and its real output is shown on the card",
+        "After a user answers a question, preparation continues in the same turn until a trial result exists",
+        "Saving, switching on in production and the scheduled starts are confirmed once on the final-run card; nothing is active without that confirmation"
+      ],
+      "reason": "Needs #1170 (final-run card)"
     }
   ]
 }

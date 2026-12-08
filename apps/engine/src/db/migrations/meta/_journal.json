@@ -358,6 +358,34 @@
       "when": 1796306226243,
       "tag": "0050_llm_connection_preset",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796457818404,
+      "tag": "0051_chat_cards",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796476283733,
+      "tag": "0052_chat_sdk_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796643507315,
+      "tag": "0053_chat_card_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796662157967,
+      "tag": "0054_tenant_timezone_unset",
+      "breakpoints": true
     }
   ]
 }

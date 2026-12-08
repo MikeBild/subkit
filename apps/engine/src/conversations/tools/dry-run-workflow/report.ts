@@ -3,6 +3,7 @@ import {
   recordExecutionDryRun,
   recordExecutionWarningsEmitted,
 } from "../../../observability/instrumentation.ts";
+import { unsetWriteInputs } from "../../../workflows/index.ts";
 import { withJudgeBreaker, withLatestPreview } from "../../authoring-state/index.ts";
 import {
   blockingRepairWarnings,
@@ -66,6 +67,13 @@ export async function reportPreview(
   const unverifiedBoundariesField = unverifiedBoundaryNotice
     ? { unverified_boundaries: unverifiedBoundaryNotice }
     : {};
+
+  const missingDestinationsField = missingDestinationsOf(
+    definition.steps,
+    run.steps,
+    definition,
+    previewInput,
+  );
 
   const runWarnings: Warnings = normalizeRunWarnings(run.warnings);
   runWarnings.push(...authorPermissionWarnings);
@@ -143,10 +151,31 @@ export async function reportPreview(
       ...autoRepairField,
       ...inheritedReferencesField,
       ...unverifiedBoundariesField,
+      ...missingDestinationsField,
       ...stepResultsField,
     },
   };
   if (decision.cleanPreview) return autoCommitResult(env, report);
   if (decision.greenPendingSave) return pendingSaveResult(env, report);
   return needsRepairResult(env, report);
+}
+
+const MISSING_DESTINATION_GUIDANCE =
+  "The write was held and its destination is not set: no recipient was supplied. Show the real preview output first, then ask for the real recipient on this result with one ask_user_form field per missing input (type email for a mail address). Write the answer into the step as its fixed destination and preview again. Never fill it with a placeholder. Activation for TEST or PROD is refused until the destination is set.";
+
+function missingDestinationsOf(
+  steps: PreviewRun["definition"]["steps"],
+  ran: PreviewRun["run"]["steps"],
+  definition: PreviewRun["definition"],
+  input: unknown,
+): Record<string, unknown> {
+  const held = new Set(ran.filter((step) => step.held === true).map((step) => step.step_key));
+  if (held.size === 0) return {};
+  const missing = unsetWriteInputs(
+    { steps: steps.filter((step) => held.has(step.id)), input_schema: definition.input_schema },
+    input,
+  );
+  return missing.length > 0
+    ? { missing_destinations: missing, missing_destination_guidance: MISSING_DESTINATION_GUIDANCE }
+    : {};
 }

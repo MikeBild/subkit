@@ -1,4 +1,3 @@
-export { UNNAMED_AUDIT_ACTIONS } from "./audit-action-backlog";
 export {
   ACTION_KEYS,
   AUDIT_AREAS,
@@ -52,15 +51,24 @@ export {
   type Source,
   validUrlUuid,
 } from "./audit-filter-state";
-export { ACCESS_KEYS, accessLabel, SOURCE_KEYS, sourceLabel } from "./audit-labels";
 export {
+  AUDIT_KIND_DOT,
+  AUDIT_KIND_LABEL,
+  AUDIT_KIND_TONE,
   AUDIT_KINDS,
+  type AuditChipCounts,
+  type AuditJump,
   type AuditKind,
-  auditKind,
-  auditQuery,
-  auditTone,
-  highlightedEntry,
-} from "./audit-model";
+  type AuditKindFacet,
+  auditChipCounts,
+  auditEffects,
+  auditJumps,
+  auditKindCounts,
+  auditSentence,
+  entryKind,
+} from "./audit-kinds";
+export { ACCESS_KEYS, accessLabel, SOURCE_KEYS, sourceLabel } from "./audit-labels";
+export { auditQuery, highlightedEntry } from "./audit-model";
 export { auditDuration, auditTaskFacts } from "./audit-task";
 export {
   AUDIT_GROUPS,

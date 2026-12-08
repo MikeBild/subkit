@@ -2,14 +2,24 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { withoutDockerEnv } from "./adapters/environment.ts";
+import { loadFeatureTree } from "./adapters/features.ts";
 import { githubClient } from "./adapters/github.ts";
 import { sofakitClient } from "./adapters/sofakit.ts";
 import { buildMainSubject, installSubject, resolveReleaseSubject } from "./adapters/subject.ts";
 import { capture } from "./adapters/system.ts";
 import { GROWTH_LABEL, grow } from "./app/grow.ts";
 import { readReports, runSuites, type SuiteReport } from "./app/run.ts";
-import { type Catalog, PLATFORMS, type Platform, parseCatalog } from "./core/catalog.ts";
-import { selectSuites, shard, type TriggerKind } from "./core/plan.ts";
+import { type Catalog, PLATFORMS, type Platform, parseCatalog, SURFACES } from "./core/catalog.ts";
+import { checkFeatures } from "./core/feature-check.ts";
+import {
+  journeysForTier,
+  selectSuites,
+  shard,
+  suitesRunning,
+  type TriggerKind,
+  tierOf,
+} from "./core/plan.ts";
 import { markerOf, verifiedComment } from "./core/publication.ts";
 import { renderSpecs } from "./core/specs.ts";
 import { occurrenceOf, type Subject, subjectLabel, validateSubject } from "./core/subject.ts";
@@ -25,7 +35,7 @@ const LABELS = [
     color: "D93F0B",
     description: `${severity} defect`,
   })),
-  ...["desktop", "cli", "clipper", "mcp", "http", "cockpit"].map((surface) => ({
+  ...SURFACES.map((surface) => ({
     name: `surface:${surface}`,
     color: "1D76DB",
     description: `Journey surface ${surface}`,
@@ -50,6 +60,13 @@ function platformOf(value: string | undefined): Platform {
 
 const listOf = (value: string | undefined): string[] | undefined =>
   value?.trim() ? value.split(/[\s,]+/).filter(Boolean) : undefined;
+
+const selectionOf = (
+  catalog: Catalog,
+  only: string | undefined,
+  tier: string | undefined,
+): string[] | undefined =>
+  tier?.trim() ? [...journeysForTier(catalog, tierOf(tier.trim()), listOf(only))] : listOf(only);
 
 async function readSubject(dir: string): Promise<Subject> {
   return validateSubject(
@@ -156,6 +173,7 @@ async function commandPlan(args: string[]) {
       platform: { type: "string" },
       shards: { type: "string" },
       only: { type: "string" },
+      tier: { type: "string" },
       retest: { type: "string" },
     },
   });
@@ -164,7 +182,7 @@ async function commandPlan(args: string[]) {
   const planned = selectSuites(catalog, {
     platform: platformOf(values.platform),
     subject: { kind } as Subject,
-    only: listOf(values.only),
+    only: selectionOf(catalog, values.only, values.tier),
     retestFirst: new Set(listOf(values.retest) ?? []),
   });
   const groups = shard(planned, Math.max(1, Number(values.shards ?? "1")));
@@ -181,6 +199,7 @@ async function commandRun(args: string[]) {
       subject: { type: "string" },
       suites: { type: "string" },
       only: { type: "string" },
+      tier: { type: "string" },
       platform: { type: "string" },
       trigger: { type: "string" },
       occurrence: { type: "string" },
@@ -189,6 +208,11 @@ async function commandRun(args: string[]) {
     },
   });
   const { catalog, version } = await loadCatalog();
+  const only = selectionOf(
+    catalog,
+    [values.only, values.suites].filter(Boolean).join(" ") || undefined,
+    values.tier,
+  );
   const workDir = resolve(values.out ?? ".journeys/run");
   await mkdir(workDir, { recursive: true });
   const subjectDir = values.subject ? resolve(values.subject) : join(workDir, "subject");
@@ -196,10 +220,13 @@ async function commandRun(args: string[]) {
   const subject = values.subject
     ? await readSubject(subjectDir)
     : await prepareSubject(values.target ?? "main", subjectDir, platform);
-  const subjectEnv = await installSubject(ROOT, subject, join(subjectDir, "subject.json"));
-  const only = listOf(values.only);
+  const subjectEnv = await withoutDockerEnv(
+    ROOT,
+    await installSubject(ROOT, subject, join(subjectDir, "subject.json")),
+  );
+  const named = listOf(values.suites);
   const suites =
-    listOf(values.suites) ??
+    (named && values.tier?.trim() ? suitesRunning(catalog, named, only ?? []) : named) ??
     selectSuites(catalog, { platform, subject, ...(only ? { only } : {}) }).map(
       (entry) => entry.name,
     );
@@ -343,6 +370,16 @@ async function commandSpecs(args: string[]) {
   }
 }
 
+async function commandFeatures() {
+  const { catalog } = await loadCatalog();
+  const report = checkFeatures(loadFeatureTree(ROOT, catalog));
+  for (const problem of report.problems) log(problem);
+  process.stdout.write(
+    `${report.specs} specs · ${report.criteria} acceptance criteria · ${report.proofs} proofs · ${report.problems.length} problems\n`,
+  );
+  if (report.problems.length) process.exitCode = 1;
+}
+
 async function commandGrow(args: string[]) {
   const { values } = parseArgs({
     args,
@@ -390,6 +427,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<void>> = {
   "retest-target": commandRetestTarget,
   summary: commandSummary,
   specs: commandSpecs,
+  features: commandFeatures,
   grow: commandGrow,
   labels: commandLabels,
   marker: commandMarker,

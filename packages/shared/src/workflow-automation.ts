@@ -43,18 +43,23 @@ export function observedAuthorityState(
   return authority.state;
 }
 
+function standingAuthority(
+  authorities: readonly WorkflowAuthority[],
+  now: Date,
+): WorkflowAuthority | undefined {
+  return authorities.find(
+    (authority) =>
+      !authority.revoked_at &&
+      !(authority.valid_until && Date.parse(authority.valid_until) <= now.getTime()),
+  );
+}
+
 function reviewEnvironment(
   authorities: readonly WorkflowAuthority[],
   _hold: undefined,
   now: Date,
 ): ReviewEnvironment {
-  for (const authority of authorities) {
-    if (authority.revoked_at) continue;
-    if (authority.valid_until && Date.parse(authority.valid_until) <= now.getTime()) continue;
-    return authority.execution_environment;
-  }
-
-  return authorities[0]!.execution_environment;
+  return (standingAuthority(authorities, now) ?? authorities[0]!).execution_environment;
 }
 
 export type AutomationStateKind =
@@ -253,7 +258,11 @@ function productionFirst(environments: Iterable<ReviewEnvironment>): ReviewEnvir
   return (["prod", "dev"] as const).filter((environment) => set.has(environment));
 }
 
-export type EnvironmentContextReason = "schedule" | "inbound_hook" | "existing_approval";
+export type EnvironmentContextReason =
+  | "schedule"
+  | "inbound_hook"
+  | "existing_approval"
+  | "previous_approval";
 
 export interface EnvironmentDecision {
   environment: ReviewEnvironment;
@@ -342,11 +351,13 @@ export function automationEnvironmentDecision(
   if ((input.workflow.webhooks_active ?? 0) > 0)
     return { environment: "prod", reason: "inbound_hook" };
   if (pool.length > 0) return sourceDecision("dev", poolSources);
-  if (input.authorities !== null && input.authorities.length > 0)
+  if (input.authorities !== null && input.authorities.length > 0) {
+    const now = new Date(input.now);
     return {
-      environment: reviewEnvironment(input.authorities, undefined, new Date(input.now)),
-      reason: "existing_approval",
+      environment: reviewEnvironment(input.authorities, undefined, now),
+      reason: standingAuthority(input.authorities, now) ? "existing_approval" : "previous_approval",
     };
+  }
   return null;
 }
 

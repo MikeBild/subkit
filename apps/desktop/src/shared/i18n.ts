@@ -6,22 +6,13 @@ const MESSAGES = {
   "app.version": { de: "SubKit Desktop {version}", en: "SubKit Desktop {version}" },
 
   "tray.open": { de: "SubKit öffnen", en: "Open SubKit" },
-  "tray.needsYou": { de: "Braucht dich ({count})", en: "Needs you ({count})" },
-  "tray.needsYou.none": { de: "Nichts braucht dich gerade", en: "Nothing needs you right now" },
-  "tray.approval.payment": {
-    de: "Zahlung freigeben ({count})",
-    en: "Approve payment ({count})",
-  },
-  "tray.approval.sign_in": {
-    de: "Anmeldung bestätigen ({count})",
-    en: "Confirm sign-in ({count})",
-  },
+  "tray.inbox": { de: "Eingang ({count})", en: "Inbox ({count})" },
+  "tray.inbox.none": { de: "Eingang", en: "Inbox" },
   "tray.pause": {
-    de: "Benachrichtigungen 1 Stunde pausieren",
-    en: "Pause notifications for 1 hour",
+    de: "1 Stunde pausieren",
+    en: "Pause for 1 hour",
   },
   "tray.resume": { de: "Benachrichtigungen fortsetzen", en: "Resume notifications" },
-  "tray.launchAtLogin": { de: "Beim Anmelden starten", en: "Launch at login" },
   "tray.checkUpdates": { de: "Nach Updates suchen", en: "Check for updates" },
   "tray.quit": { de: "SubKit beenden", en: "Quit SubKit" },
   "tray.status.offline": { de: "Keine Verbindung zum Server", en: "No connection to the server" },
@@ -38,12 +29,11 @@ const MESSAGES = {
   "menu.servers": { de: "Server", en: "Servers" },
   "menu.addServer": { de: "Server hinzufügen …", en: "Add server…" },
   "menu.edit": { de: "Bearbeiten", en: "Edit" },
-  "menu.createSkill": { de: "Skill erstellen", en: "Create skill" },
   "menu.view": { de: "Darstellung", en: "View" },
   "menu.window": { de: "Fenster", en: "Window" },
   "menu.help": { de: "Hilfe", en: "Help" },
   "menu.reload": { de: "Neu laden", en: "Reload" },
-  "menu.reportProblem": { de: "Fehler melden …", en: "Report a problem…" },
+  "menu.reportProblem": { de: "Problem melden …", en: "Report a problem…" },
 
   "report.title": { de: "Fehler melden", en: "Report a problem" },
   "report.lead": {
@@ -286,15 +276,15 @@ const MESSAGES = {
     en: "The connected service asks for a new sign-in.",
   },
   "notify.reason.needs_update": {
-    de: "Der Connector braucht eine Aktualisierung.",
+    de: "Der Konnektor braucht eine Aktualisierung.",
     en: "The connector needs an update.",
   },
   "notify.reason.degraded": {
-    de: "Der Connector funktioniert nur teilweise.",
+    de: "Der Konnektor funktioniert nur teilweise.",
     en: "The connector only partly works.",
   },
   "notify.reason.unhealthy": {
-    de: "Der Connector antwortet nicht.",
+    de: "Der Konnektor antwortet nicht.",
     en: "The connector does not answer.",
   },
   "notify.reason.refresh_refused": {
@@ -775,6 +765,11 @@ const MESSAGES = {
   "settings.quiet.to": { de: "Bis", en: "To" },
   "settings.language": { de: "Sprache", en: "Language" },
   "settings.language.system": { de: "Wie das System", en: "Same as system" },
+  "settings.liveView.open": { de: "Live-Ansicht öffnen", en: "Open live view" },
+  "settings.liveView.hint": {
+    de: "Solange SubKit auf deinem Mac arbeitet",
+    en: "While SubKit works on your Mac",
+  },
   "settings.back": { de: "Zurück", en: "Back" },
   "settings.open": { de: "Einstellungen", en: "Settings" },
 
@@ -1152,7 +1147,6 @@ const MESSAGES = {
   "tray.paused": { de: "Pausiert bis zum Fortsetzen", en: "Paused until resumed" },
   "tray.quiet": { de: "Ruhezeit", en: "Quiet hours" },
   "tray.quickCapture": { de: "Schnellnotiz …", en: "Quick note …" },
-  "tray.liveView": { de: "Live-Ansicht öffnen", en: "Open live view" },
 
   "status.offline.title": { de: "Server offline", en: "Server offline" },
   "status.offline.body": {

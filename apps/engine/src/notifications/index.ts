@@ -10,4 +10,5 @@ export {
   streamDeliveryHint,
   streamDeliveryState,
 } from "./personal-schedule.ts";
+export { tryAcquire } from "./rate-limit.ts";
 export * from "./service.ts";

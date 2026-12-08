@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { localConfirmationOf } from "@shared/device/confirmation.ts";
+import { titledFormInput } from "@shared/i18n/field-titles.ts";
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { auditAwait } from "../audit/audit.ts";
@@ -16,12 +17,17 @@ import {
 } from "../db/index.ts";
 import { LocalConfirmationForbiddenError } from "../devices/confirmation-errors.ts";
 import { grantsConfirmation, NOTHING_CHANGED } from "../devices/core/local-confirmation.ts";
+import { workspaceLanguage } from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
 import { APPROVAL_TTL_MS, openApprovalCoversRequest } from "../tools/approval.ts";
 import { type CONVERSATION_ABANDONED, canOpenElicitation } from "./core/conversation-status.ts";
 import { type ElicitationStatus, elicitationSources } from "./core/elicitation-status.ts";
 import { type DecidedBy, decidedByAuditActor } from "./decided-by.ts";
-import { elicitationDecidedAction, elicitationRequestedAction } from "./elicitation-log.ts";
+import {
+  elicitationDecidedAction,
+  elicitationRequestedAction,
+  elicitationRequestMetadata,
+} from "./elicitation-log.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
 import { applyPlaybookDecision } from "./playbook.ts";
 import { humanConfirmationContextFingerprint } from "./playbook-evidence.ts";
@@ -290,8 +296,13 @@ async function openElicitation(
     .limit(1)
     .for("update");
   const admission = conversation ? canOpenElicitation(conversation.status) : { ok: true as const };
-  if (admission.ok)
-    return { ok: true, elicitation: await insertElicitation(p, protocolNative, exec) };
+  if (admission.ok) {
+    const titled =
+      p.tool_name === "ask_user_form"
+        ? { ...p, input: titledFormInput(p.input, await workspaceLanguage(p.tenant_id, exec)) }
+        : p;
+    return { ok: true, elicitation: await insertElicitation(titled, protocolNative, exec) };
+  }
   logger.info({
     module: "conversation",
     action: "elicitation.refused",
@@ -463,11 +474,7 @@ async function insertElicitation(
       resource_type: "conversation_elicitation",
       resource_id: inserted.id,
       result: "success",
-      metadata: {
-        tool_name: p.tool_name,
-        summary: p.summary,
-        conversation_id: p.conversation_id,
-      },
+      metadata: elicitationRequestMetadata(p),
     },
     exec,
   );

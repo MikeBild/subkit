@@ -84,10 +84,9 @@ describe("a typed reply while a question is open", () => {
   });
 });
 
-describe("typed text never gives an approval", () => {
+describe("a typed yes answers the one open approval card", () => {
   const authority = [
     { question: "Send the reminder?", commit_intent: { kind: "execute_confirmed_tool_call" } },
-    { question: "Allow once?", approval_url: "https://subkit.example/approve/1" },
     { question: "Write the file?", kind: "external_write" },
     { question: "Save the draft?", kind: "save_workflow_draft" },
     { question: "Delete it?", destructive: true },
@@ -96,22 +95,84 @@ describe("typed text never gives an approval", () => {
     { question: "Apply these changes?", diffs: [{ label: "a" }] },
   ];
 
-  test("a confirmation that lets a write or effect run is answered with its buttons only", () => {
+  test("a clear yes or no answers a confirmation that lets a write or effect run", () => {
     for (const input of authority) {
       const question = { tool_name: "ask_user_confirm", input };
-      expect(questionClass(question)).toBe("button_only");
-      expect(typedReply(question, "ja")).toEqual({ kind: "message" });
-      expect(typedReply(question, "nein")).toEqual({ kind: "message" });
+      expect(questionClass(question)).toBe("authority");
+      expect(typedReply(question, "ja, speichern")).toEqual({
+        kind: "answer",
+        output: { confirmed: true },
+      });
+      expect(typedReply(question, "nein")).toEqual({
+        kind: "answer",
+        output: { confirmed: false },
+      });
     }
   });
 
-  test("an option that releases an approval is not chosen by typing", () => {
+  test("anything but a clear yes or no stays a message on an approval card", () => {
+    const question = { tool_name: "ask_user_confirm", input: authority[0] };
+    for (const text of ["ja, aber nur für Ada", "what does it send?", "Berlin"])
+      expect(typedReply(question, text)).toEqual({ kind: "message" });
+  });
+
+  test("an approval that needs a link is answered with its buttons only", () => {
+    for (const input of [
+      { question: "Allow once?", approval_url: "https://subkit.example/approve/1" },
+      { question: "Sign in again?", authorization_url: "https://id.example/authorize" },
+    ]) {
+      const question = { tool_name: "ask_user_confirm", input };
+      expect(questionClass(question)).toBe("button_only");
+      expect(typedReply(question, "ja")).toEqual({ kind: "message" });
+    }
+  });
+
+  test("a support request is sent with its button only, never by a typed yes", () => {
+    const question = {
+      tool_name: "ask_user_confirm",
+      input: { kind: "support_report", question: "Der Lauf bricht ab.", report: { problem: "x" } },
+    };
+    expect(questionClass(question)).toBe("button_only");
+    expect(typedReply(question, "ja")).toEqual({ kind: "message" });
+  });
+
+  test("a typed yes approves the single open save-and-run card", () => {
+    const question = {
+      tool_name: "ask_user_choice",
+      input: {
+        ...choice.input,
+        default: "tomorrow",
+        commit_intent: { kind: "execute_confirmed_tool_call" },
+      },
+    };
+    expect(questionClass(question)).toBe("authority");
+    for (const text of ["ja", "los", "passt", "mach", "ja, speichern", "go ahead"])
+      expect(typedReply(question, text), text).toEqual({
+        kind: "answer",
+        output: { value: "tomorrow" },
+      });
+    expect(typedReply(question, "today")).toEqual({ kind: "answer", output: { value: "today" } });
+    expect(typedReply(question, "ja, aber nur heute")).toEqual({ kind: "message" });
+  });
+
+  test("a typed yes without a recommended option stays a message", () => {
     const question = {
       tool_name: "ask_user_choice",
       input: { ...choice.input, commit_intent: { kind: "execute_confirmed_tool_call" } },
     };
-    expect(questionClass(question)).toBe("button_only");
-    expect(typedReply(question, "today")).toEqual({ kind: "message" });
+    expect(typedReply(question, "ja")).toEqual({ kind: "message" });
+  });
+
+  test("a typed yes approves a run form whose inputs all have values", () => {
+    const form = (fields: unknown[]) => ({
+      tool_name: "ask_user_form",
+      input: { question: "Run it?", fields, commit_intent: { kind: "run_workflow" } },
+    });
+    expect(typedReply(form([{ name: "day", type: "text", default: "tomorrow" }]), "los")).toEqual({
+      kind: "answer",
+      output: { day: "tomorrow" },
+    });
+    expect(typedReply(form([{ name: "day", type: "text" }]), "ja")).toEqual({ kind: "message" });
   });
 
   test("a plain question with nothing attached takes typed answers", () => {

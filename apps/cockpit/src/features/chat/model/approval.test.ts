@@ -8,6 +8,7 @@ import {
   chatApproval,
   conversationRefreshInterval,
   OPEN_QUESTION_REFRESH_MS,
+  oauthSignInCompletes,
   pendingApprovalSubject,
   recordedDecisionKey,
   waitsForPerson,
@@ -143,7 +144,7 @@ test("renders a policy confirmation attached to the actual OAuth tool", () => {
   expect(chatApproval(detail)).toBeNull();
 });
 
-test("held writes use a native single-run decision bound to the original pending call", () => {
+test("held writes use a preview-scoped decision bound to the original pending call", () => {
   const detail = fixture();
   detail.tool_calls[0]!.tool = "wf_daily_report";
   detail.resume_summary!.pending_approval!.prompt = {
@@ -151,7 +152,7 @@ test("held writes use a native single-run decision bound to the original pending
     intent_kind: "commit_held_workflow_writes",
   };
   expect(chatApproval(detail)).toMatchObject({
-    singleRun: true,
+    heldWrites: true,
     toolCallId: "call-1",
     id: "elicitation-2",
     savesInactiveWorkflow: false,
@@ -244,7 +245,7 @@ test("a queued or running live test keeps its result fresh until completion", ()
   const detail = gatedConnectorCall();
   detail.resume_summary!.pending_approval = null;
   for (const status of ["queued", "running", "succeeded", "failed", "cancelled"]) {
-    detail.resume_summary!.live_test = { execution_id: "execution", status };
+    detail.resume_summary!.live_test = { execution_id: "execution", status, held: false };
     expect(conversationRefreshInterval(detail)).toBe(
       status === "queued" || status === "running" ? OPEN_QUESTION_REFRESH_MS : false,
     );
@@ -391,4 +392,72 @@ test("the approval line marks only structured values as the ones to check", () =
       .map((part) => part.text)
       .join(""),
   ).toBe(approvalLine(subject, en, same));
+});
+
+test("both card and context preserve the confirmation kind and preview scope", () => {
+  const detail = fixture();
+  const pending = detail.resume_summary!.pending_approval!;
+  for (const kind of ["external_write", "generic"] as const) {
+    pending.prompt = {
+      question: "Perform previewed writes?",
+      kind,
+      intent_kind: "commit_held_workflow_writes",
+    };
+    expect(chatApproval(detail)).toMatchObject({ kind, heldWrites: true });
+    expect(chatApproval(detail)?.singleRun).toBeUndefined();
+    expect(pendingApprovalSubject(pending, null)).toMatchObject({ kind, heldWrites: true });
+    expect(pendingApprovalSubject(pending, null).singleRun).toBeUndefined();
+  }
+});
+
+test("connector authorization prompts use completion copy even outside authenticate_oauth", () => {
+  const detail = fixture();
+  detail.tool_calls[0]!.tool = "request_connector_reauth";
+  const pending = detail.resume_summary!.pending_approval!;
+  pending.prompt = {
+    kind: "authorization",
+    question: "Have you reconnected?",
+    authorization_url: "https://example.test/reconnect",
+  };
+  expect(chatApproval(detail)).toMatchObject({
+    oauth: "complete",
+    authorizationUrl: "https://example.test/reconnect",
+  });
+  expect(pendingApprovalSubject(pending, null)).toMatchObject({ oauth: "complete" });
+});
+
+test("a finished sign-in for the same connection completes the open sign-in card by itself", () => {
+  const detail = fixture();
+  detail.tool_calls[0]!.tool = "authenticate_oauth";
+  detail.tool_calls[0]!.input = { connector_id: "connection-1" };
+  detail.resume_summary!.pending_approval!.prompt = {
+    question: "Have you completed the authorization?",
+    intent_kind: "oauth_completed",
+    authorization_url: "https://provider.example/authorize?state=fixture",
+  };
+  const approval = chatApproval(detail);
+  expect(approval?.oauthConnectorId).toBe("connection-1");
+  expect(
+    oauthSignInCompletes(approval, { connectorId: "connection-1", outcome: "succeeded" }),
+  ).toBe(true);
+  expect(oauthSignInCompletes(approval, { connectorId: "connection-1", outcome: "failed" })).toBe(
+    false,
+  );
+  expect(oauthSignInCompletes(approval, { connectorId: "other", outcome: "succeeded" })).toBe(
+    false,
+  );
+  expect(oauthSignInCompletes(approval, null)).toBe(false);
+  detail.tool_calls[0]!.input = {};
+  (detail as { conversation?: unknown }).conversation = { target_connector_id: "connection-2" };
+  expect(chatApproval(detail)?.oauthConnectorId).toBe("connection-2");
+  detail.resume_summary!.pending_approval!.prompt = {
+    question: "Policy requires confirmation before running authenticate_oauth. Proceed?",
+    intent_kind: "execute_tool",
+  };
+  expect(
+    oauthSignInCompletes(chatApproval(detail), {
+      connectorId: "connection-2",
+      outcome: "succeeded",
+    }),
+  ).toBe(false);
 });

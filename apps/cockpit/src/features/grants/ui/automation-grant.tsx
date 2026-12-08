@@ -1,11 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@ui/atoms/button";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { Play } from "lucide-react";
 import { apiCall } from "@/api/call";
 import { useSession } from "@/app/session";
 import type { ToolPart } from "@/components/ai-elements/tool";
+import { Loadable } from "@/components/cockpit/patterns";
 import { chatAutomationTool } from "@/features/chat";
 import { useAuthorityCarryOver } from "@/features/grants/api/automation-queries";
+import { scheduleNoteKey } from "@/features/grants/model/automation-presentation";
 import {
   type AutomationWorkflow,
   automationActionKey,
@@ -52,7 +56,6 @@ export function AutomationToolCard({
   onAdjust?: (workflowId: string) => void;
   onPrepareSingleRun?: (workflowId: string) => void;
 }) {
-  const { t } = useI18n();
   const automation = chatAutomationTool(tool);
   const workflowId = automation?.workflowId ?? "";
   const workflow = useAutomationWorkflow(workflowId);
@@ -71,10 +74,29 @@ export function AutomationToolCard({
           onPrepareSingleRun={onPrepareSingleRun ? () => onPrepareSingleRun(workflowId) : undefined}
         />
       ) : workflow.isPending ? (
-        <p role="status">{t("chat.activation.loading")}</p>
+        <Loadable loading skeleton={<AutomationCardSkeleton />}>
+          {null}
+        </Loadable>
       ) : (
         <CardUnread onRetry={() => void workflow.refetch()} />
       )}
+    </div>
+  );
+}
+
+const CARD_TITLE = "mb-2 font-medium";
+const CARD_HINT = "mb-3 text-sm text-muted-foreground";
+
+function AutomationCardSkeleton() {
+  return (
+    <div data-slot="automation-card-skeleton">
+      <div className={cn(CARD_TITLE, "flex h-6 items-center")}>
+        <Skeleton className="h-5 w-48" />
+      </div>
+      <div className={cn(CARD_HINT, "flex h-5 items-center")}>
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+      <Skeleton className="h-10 w-32 rounded-control" />
     </div>
   );
 }
@@ -114,7 +136,12 @@ function AutomationCardBody({
   const automation = useWorkflowAutomation(workflowId, workflow, session.permissions);
   if (automation.failed) return <CardUnread onRetry={automation.retry} />;
   const { state } = automation;
-  if (!state) return <p role="status">{t("chat.activation.loading")}</p>;
+  if (!state)
+    return (
+      <Loadable loading skeleton={<AutomationCardSkeleton />}>
+        {null}
+      </Loadable>
+    );
   const card = automationCard(state, workflow.webhooks_active);
   const notice =
     card.environments.length > 0
@@ -127,8 +154,8 @@ function AutomationCardBody({
   const [only, ...further] = card.environments;
   return (
     <div data-state={state.state} data-testid="chat-automation-tool-body">
-      <p className="mb-2 font-medium">{t(card.titleKey)}</p>
-      <p className="mb-3 text-sm text-muted-foreground">{t(card.hintKey)}</p>
+      <p className={CARD_TITLE}>{t(card.titleKey)}</p>
+      <p className={CARD_HINT}>{t(card.hintKey)}</p>
       {notice ? (
         <div className="mb-3">
           <GrantOpeningNotice notice={notice} />
@@ -232,7 +259,12 @@ export function AutomationGrant({
       : undefined,
     conversationId,
   });
-  if (workflow.isPending) return <p role="status">{t("chat.activation.loading")}</p>;
+  if (workflow.isPending)
+    return (
+      <Loadable loading skeleton={<Skeleton className="h-10 w-32 rounded-control" />}>
+        {null}
+      </Loadable>
+    );
   if (workflow.error || !workflow.data || !versionId)
     return (
       <div role="status" className="flex flex-col gap-2">
@@ -248,6 +280,7 @@ export function AutomationGrant({
       </div>
     );
   const { current, draft } = workflow.data;
+  const scheduleNote = draft ? scheduleNoteKey(current.trigger, draft.definition.trigger) : null;
   if (draft && carryOver.choice === "adopt")
     return (
       <div className="flex flex-col items-start gap-1">
@@ -305,14 +338,7 @@ export function AutomationGrant({
                 ),
               })}
             </p>
-            <p>
-              {t(
-                JSON.stringify(current.trigger ?? null) ===
-                  JSON.stringify(draft.definition.trigger ?? null)
-                  ? "chat.activation.scheduleKept"
-                  : "chat.activation.scheduleChanged",
-              )}
-            </p>
+            {scheduleNote ? <p>{t(scheduleNote)}</p> : null}
           </div>
         ) : undefined
       }

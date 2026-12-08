@@ -3,6 +3,8 @@ export const settingsHelpEn = {
     "Choose which AI connections this workspace may use and whether a gateway is required.",
   "settings.help.llm.gateway_headers":
     "Choose the headers sent to each gateway, for example the workspace or cost center.",
+  "settings.help.llm.chunk_timeout_ms":
+    "How long a model may stay silent mid-answer before the reply stops, in milliseconds per AI connection. Without an entry: 180 s for hosted providers, 30 min for local model servers.",
   "settings.help.llm.cost_center": "Used in gateway headers that include the cost center.",
   "settings.help.platform.telegram.mode":
     "Polling fetches messages. A webhook receives them at a public URL. Restart to apply.",
@@ -193,6 +195,8 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
     "Lege fest, welche KI-Verbindungen dieser Arbeitsbereich nutzen darf und ob ein Gateway Pflicht ist.",
   "settings.help.llm.gateway_headers":
     "Lege je Gateway fest, welche Header mitgesendet werden, etwa Arbeitsbereich oder Kostenstelle.",
+  "settings.help.llm.chunk_timeout_ms":
+    "Wie lange ein Modell mitten in der Antwort schweigen darf, bevor die Antwort abbricht – in Millisekunden je KI-Verbindung. Ohne Eintrag: 180 s bei gehosteten Anbietern, 30 min bei lokalen Modellservern.",
   "settings.help.llm.cost_center":
     "Wird in Gateway-Headern verwendet, die die Kostenstelle enthalten.",
   "settings.help.platform.telegram.mode":
@@ -254,7 +258,7 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
   "settings.help.egress.mode":
     "Ob Workflows Adressen im eigenen Netz erreichen dürfen: „strict“ sperrt private und lokale Hosts, „permissive“ erlaubt sie. Nicht gesetzt: je nach Umgebung.",
   "settings.help.connectors.local_servers":
-    "Ob ein Connector seine eigene lokale Adresse erreichen darf, etwa localhost, 127.0.0.1, ::1 oder host.docker.internal: „allow“ erlaubt das in selbst betriebenen Workspaces, „deny“ sperrt es. Gehostete Workspaces bleiben immer gesperrt.",
+    "Ob ein Konnektor seine eigene lokale Adresse erreichen darf, etwa localhost, 127.0.0.1, ::1 oder host.docker.internal: „allow“ erlaubt das in selbst betriebenen Workspaces, „deny“ sperrt es. Gehostete Workspaces bleiben immer gesperrt.",
   "settings.help.connectors.mcp.stdio":
     "Ob die Engine MCP-Server als lokale Befehle starten darf: „auto“ erlaubt das nur im lokalen Arbeitsbereich von SubKit Desktop, „on“ auf diesem Host, „off“ sperrt es. Eine Engine im Container lehnt „on“ ab. Jeder Befehl startet erst, wenn eine Person ihn erlaubt.",
   "settings.help.llm.api_key":

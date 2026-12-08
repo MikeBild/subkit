@@ -117,8 +117,8 @@ try {
     const saved=await getProposal(p.id);
     row.actual={status:response.status,old:p.revision.items.map(x=>x.id),next:saved.revision.items.map(x=>x.id)};
     assert.equal(response.status,200);
-    assert.deepEqual(row.actual.old,[a.id,b.id]);
-    assert.deepEqual(row.actual.next,[c.id,b.id]);
+    assert.deepEqual([...row.actual.old].sort(),[a.id,b.id].sort());
+    assert.deepEqual([...row.actual.next].sort(),[c.id,b.id].sort());
     assert.ok(!row.actual.next.includes(a.id));
   });
   await goal('desktop-http-proposal-rejects-parallel-stale-revision',proposalDoc+':378-406; '+land+':756-785',

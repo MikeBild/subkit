@@ -76,6 +76,7 @@ export async function pauseForReview(
   const { inner, ctx, signals, events, db } = env;
   const { rawArgs, toolCallId, assistantMessageId } = call;
   const { result, resultPayload, modelVisibleOutput } = executed;
+  const reviewQuestion = `${inner.name} ran. Keep this result?`;
   const reviewOpening = await createElicitation(
     {
       tenant_id: ctx.tenant_id,
@@ -86,6 +87,7 @@ export async function pauseForReview(
       summary: `Review result of ${inner.name}`,
       input: {
         kind: REVIEW_AFTER_EXECUTION_KIND,
+        question: reviewQuestion,
         summary: `Review result of ${inner.name}`,
         target: { tool: inner.name, args: rawArgs },
         ...confirmationMetadataForTool(inner.name, rawArgs),
@@ -100,7 +102,7 @@ export async function pauseForReview(
   signals.pendingChildElicitationIds.push(reviewElicitationId);
   const reviewInput = () => ({
     kind: REVIEW_AFTER_EXECUTION_KIND,
-    question: `${inner.name} ran. Keep this result?`,
+    question: reviewQuestion,
     target: { tool: inner.name, args: rawArgs },
     ...confirmationMetadataForTool(inner.name, rawArgs),
   });
@@ -144,7 +146,7 @@ export async function pauseForReview(
       elicitation_id: reviewElicitationId,
       input: {
         kind: REVIEW_AFTER_EXECUTION_KIND,
-        question: `${inner.name} ran. Keep this result?`,
+        question: reviewQuestion,
         target: { tool: inner.name, args: rawArgs },
       },
     },
