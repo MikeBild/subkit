@@ -4,6 +4,7 @@ import {
   ProtocolErrorCode,
   SdkError,
   SdkErrorCode,
+  SdkHttpError,
 } from "@modelcontextprotocol/client";
 import { and, eq } from "drizzle-orm";
 import { upsertCredential } from "../../credentials/service.ts";
@@ -91,6 +92,34 @@ describe("an McpError is the remote answering, not the socket dying", () => {
     const res = await invoke();
     expect(res.failure).toBe("transport");
     expect(state.closes).toBeGreaterThan(closesBefore);
+  });
+});
+
+describe("an MCP call answered with HTTP 429 carries the status", () => {
+  test("an SDK HTTP error keeps its status and stays a remote error", async () => {
+    state.callTool = async () => {
+      throw new SdkHttpError(
+        SdkErrorCode.ClientHttpNotImplemented,
+        "Error POSTing to endpoint: Too Many Requests",
+        { status: 429, statusText: "Too Many Requests" },
+      );
+    };
+    await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    const res = await invoke();
+    expect(res.failure).toBe("remote_error");
+    expect(res.http_status).toBe(429);
+  });
+
+  test("a plain transport error naming HTTP 429 does not evict the client", async () => {
+    state.callTool = async () => {
+      throw new Error("Error POSTing to endpoint (HTTP 429): slow down");
+    };
+    await getTenantMcpTools(ctx.db, tenantId, { environment: "prod" });
+    const closesBefore = state.closes;
+    const res = await invoke();
+    expect(res.failure).toBe("remote_error");
+    expect(res.http_status).toBe(429);
+    expect(state.closes).toBe(closesBefore);
   });
 });
 

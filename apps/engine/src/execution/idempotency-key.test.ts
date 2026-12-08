@@ -119,10 +119,10 @@ function makeStepRunCtx(input: {
 }
 
 describe("outbound Idempotency-Key", () => {
-  test("an explicit effect key survives retries and separate executions regardless of header casing", async () => {
+  test("an explicit effect key survives separate executions regardless of header casing", async () => {
     observed.length = 0;
     for (const header of ["Idempotency-Key", "idempotency-key"]) {
-      mockBehaviour = { kind: "fail-then-ok", remaining: 1, status: 429 };
+      mockBehaviour = { kind: "ok" };
       const ids = await createExecutionRow();
       const step: RequestStep = {
         id: "post-thing",
@@ -141,9 +141,9 @@ describe("outbound Idempotency-Key", () => {
       });
       expect(result.status).toBe("succeeded");
     }
-    expect(observed).toHaveLength(4);
+    expect(observed).toHaveLength(2);
     expect(observed.map((request) => request.idempotency_key)).toEqual(
-      Array(4).fill("same-logical-case"),
+      Array(2).fill("same-logical-case"),
     );
   });
 
@@ -170,7 +170,7 @@ describe("outbound Idempotency-Key", () => {
     );
   });
 
-  test("retried POST reuses the same logical effect key", async () => {
+  test("a refused POST is sent once with its effect key and not repeated", async () => {
     observed.length = 0;
     mockBehaviour = { kind: "fail-then-ok", remaining: 1, status: 429 };
     const { execution_id, step_row_id } = await createExecutionRow();
@@ -185,13 +185,10 @@ describe("outbound Idempotency-Key", () => {
     };
     const ctx = makeStepRunCtx({ execution_id, step_row_id, step });
     const r = await runRequestStep({ ctx, step, scope: {} });
-    expect(r.status).toBe("succeeded");
-    expect(observed.length).toBe(2);
+    expect(r.status).toBe("failed");
+    expect(r.error?.code).toBe("upstream_rate_limited");
+    expect(observed.length).toBe(1);
     expect(observed[0]?.idempotency_key).toBe(`${execution_id}:${step_row_id}:0`);
-    expect(observed[1]?.idempotency_key).toBe(observed[0]?.idempotency_key);
-    expect((r.request_meta as Record<string, unknown>).idempotency_key).toBe(
-      `${execution_id}:${step_row_id}:0`,
-    );
   });
 
   test("GET method does NOT emit Idempotency-Key", async () => {

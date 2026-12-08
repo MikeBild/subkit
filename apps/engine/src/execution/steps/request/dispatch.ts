@@ -54,6 +54,7 @@ import {
   requestApprovalOperation,
   requestRequiresPreparationHold,
 } from "./side-effects.ts";
+import { stepLeavesRunWritten } from "./write-retry.ts";
 
 export {
   type ResolvedMultipartPart,
@@ -102,6 +103,8 @@ export async function runRequestStep(p: RunRequestStepParams): Promise<StepResul
       },
       result,
     );
+  if (p.ctx.run_writes && stepLeavesRunWritten(dispatchedEffects, result))
+    p.ctx.run_writes.wrote = true;
   if (!dispatchedEffects.length) return result;
   const metadata: RequestMeta = result.request_meta ?? { driver: "error", url: null };
   return {

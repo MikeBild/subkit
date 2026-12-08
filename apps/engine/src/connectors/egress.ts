@@ -217,6 +217,7 @@ export async function withEgressAudit<T>(
         ...(path ? { path } : {}),
         ...(url_host ? { url_host } : {}),
         ...(url_redacted ? { url: url_redacted } : {}),
+        ...failureFacts(err),
         latency_ms: latencyMs,
         duration_ms: latencyMs,
         ...(input.credential_id ? { credential_id: input.credential_id } : {}),
@@ -227,6 +228,23 @@ export async function withEgressAudit<T>(
     });
     throw err;
   }
+}
+
+function failureFacts(err: unknown): Record<string, unknown> {
+  if (!err || typeof err !== "object") return {};
+  const { cause_kind, meta } = err as { cause_kind?: unknown; meta?: { retry?: unknown } };
+  const retry = meta?.retry as { retried?: unknown; retry_skipped?: unknown } | undefined;
+  return {
+    ...(typeof cause_kind === "string" ? { error_code: cause_kind } : {}),
+    ...(retry?.retried === false
+      ? {
+          retried: false,
+          ...(typeof retry.retry_skipped === "string"
+            ? { retry_skipped: retry.retry_skipped }
+            : {}),
+        }
+      : {}),
+  };
 }
 
 function readCredentialId(value: unknown): string | null {

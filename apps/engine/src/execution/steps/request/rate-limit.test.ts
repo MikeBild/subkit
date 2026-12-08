@@ -3,7 +3,13 @@ import { classifyConnectorHealth } from "../../../connectors/health.ts";
 import { rateLimitDelayMs } from "./rate-limit.ts";
 
 const NOW = 1_800_000_000_000;
-const base = { attempt: 1, now_ms: NOW, backoff_base_ms: 200, deadline_ms: NOW + 120_000 };
+const base = {
+  attempt: 1,
+  now_ms: NOW,
+  backoff_base_ms: 200,
+  deadline_ms: NOW + 120_000,
+  random: 0,
+};
 
 describe("rateLimitDelayMs", () => {
   test("ordinary responses are not rate limits", () => {
@@ -24,6 +30,20 @@ describe("rateLimitDelayMs", () => {
     expect(rateLimitDelayMs({ ...base, status: 404, headers: {}, body: null })).toEqual({
       kind: "none",
     });
+  });
+
+  test("a wait taken from Retry-After adds 0 to 20 % jitter", () => {
+    const at = (random: number) =>
+      rateLimitDelayMs({
+        ...base,
+        random,
+        status: 429,
+        headers: { "retry-after": "10" },
+        body: null,
+      });
+    expect(at(0)).toEqual({ kind: "wait", delay_ms: 10_000, reason: "retry_after" });
+    expect(at(0.5)).toEqual({ kind: "wait", delay_ms: 11_000, reason: "retry_after" });
+    expect(at(1)).toEqual({ kind: "wait", delay_ms: 12_000, reason: "retry_after" });
   });
 
   test("retry-after wins on 403 and 429", () => {

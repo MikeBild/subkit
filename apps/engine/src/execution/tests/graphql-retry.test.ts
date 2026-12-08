@@ -434,3 +434,63 @@ describe("graphql retry · exhaust transient retries", () => {
     expect(requestCount).toBe(MAX_RETRIES + 1);
   });
 });
+
+describe("graphql mutation · sent once", () => {
+  async function runMutation(name: string) {
+    const { workflow_id } = await createWorkflowRow(ctx, {
+      name,
+      steps: [
+        {
+          kind: "request",
+          protocol: "graphql",
+          id: "gql",
+          method: "POST",
+          connector_id: connectorId,
+          graphql: { query: 'mutation { placeOrder(sku: "A-1") { id } }', operation: "mutation" },
+          max_retries: 4,
+          retry_backoff_ms: 50,
+        },
+      ],
+    });
+    const result = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id },
+      input: null,
+    });
+    return { result, step: result.steps?.find((s) => s.step_key === "gql") };
+  }
+
+  test("a mutation answered 503 is sent once and reports that it was not repeated", async () => {
+    mockHandler = (_, res) => {
+      jsonResponse(res, 503, { errors: [{ message: "Service unavailable" }] });
+    };
+    const { result, step } = await runMutation("gql-mutation-503");
+    expect(requestCount).toBe(1);
+    expect(result.status).toBe("failed");
+    const error = (step?.error ?? {}) as { code: string; message: string; details: unknown };
+    expect(error.code).toBe("graphql_503");
+    expect(error.message).toContain("not repeated");
+    expect(error.details).toEqual({ retried: false, retry_skipped: "write_not_repeated" });
+  });
+
+  test("a mutation answered 429 is sent once with upstream_rate_limited", async () => {
+    mockHandler = (_, res) => {
+      jsonResponse(res, 429, { errors: [{ message: "Too many requests" }] });
+    };
+    const { step } = await runMutation("gql-mutation-429");
+    expect(requestCount).toBe(1);
+    expect(((step?.error ?? {}) as { code: string }).code).toBe("upstream_rate_limited");
+  });
+
+  test("a mutation answered with a throttle body is sent once", async () => {
+    mockHandler = (_, res) => {
+      jsonResponse(res, 200, {
+        errors: [{ message: "Throttled", extensions: { code: "THROTTLING" } }],
+      });
+    };
+    const { step } = await runMutation("gql-mutation-throttle");
+    expect(requestCount).toBe(1);
+    expect(((step?.error ?? {}) as { code: string }).code).toBe("upstream_rate_limited");
+  });
+});

@@ -21,6 +21,12 @@ export function applyJitter(ms: number, random: number, jitter: BackoffJitter): 
   return Math.max(0, ms + (share * 2 - 1) * ms * jitter.symmetric);
 }
 
+export const RETRY_AFTER_JITTER = 0.2;
+
+export function retryAfterJitterMs(ms: number, random: number): number {
+  return ms * (1 + Math.min(Math.max(random, 0), 1) * RETRY_AFTER_JITTER);
+}
+
 export function backoffDelay(
   attempt: number,
   random: number,

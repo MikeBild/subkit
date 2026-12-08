@@ -206,7 +206,13 @@ export async function validateTenantWorkflowDef(
   if (!consistencyContext) return result;
   const parsed = WorkflowDefSchema.safeParse(input);
   if (!parsed.success) return result;
-  return { ...result, warnings: consistencyLintWarnings(input, parsed.data, consistencyContext) };
+  return {
+    ...result,
+    warnings: [
+      ...(result.warnings ?? []),
+      ...consistencyLintWarnings(input, parsed.data, consistencyContext),
+    ],
+  };
 }
 
 export function workflowInputIssues(input: unknown): ValidationError[] {
