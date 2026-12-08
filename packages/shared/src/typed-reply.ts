@@ -44,6 +44,7 @@ const YES = new Set([
   "yes",
   "y",
   "yep",
+  "yeah",
   "sure",
   "mach",
   "mach das",
@@ -69,6 +70,8 @@ const YES = new Set([
   "allow once",
   "go",
   "do it",
+  "confirm",
+  "ship it",
   "speichern",
   "freigeben",
   "freigegeben",
@@ -105,6 +108,9 @@ const NO = new Set([
   "decline",
   "cancel",
   "lieber nicht",
+  "wait",
+  "hold on",
+  "not now",
 ]);
 
 function normalized(text: string): string {

@@ -127,10 +127,6 @@ export function cardActBody(output: unknown, reason: string | undefined): CardAc
   };
 }
 
-export function cardActPath(conversationId: string, cardId: string): string {
-  return `/v1/conversations/${encodeURIComponent(conversationId)}/cards/${encodeURIComponent(cardId)}/act`;
-}
-
 function sseFrame(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
@@ -321,7 +317,7 @@ export const conversationsMethods = {
   ): Promise<Response> {
     return streamOfCardReply(
       await this.streamPost(
-        cardActPath(conversationId, elicitationId),
+        `/v1/conversations/${encodeURIComponent(conversationId)}/cards/${encodeURIComponent(elicitationId)}/act`,
         cardActBody(output, reason),
         debugContext,
       ),
@@ -336,7 +332,7 @@ export const conversationsMethods = {
     reason?: string,
     debugContext?: DebugCorrelationFields,
   ): Promise<ConversationRunOutcome> {
-    const path = cardActPath(conversationId, elicitationId);
+    const path = `/v1/conversations/${encodeURIComponent(conversationId)}/cards/${encodeURIComponent(elicitationId)}/act`;
     const body = cardActBody(output, reason);
     const recovered = async (strategy: string): Promise<ConversationRunOutcome> => {
       debugLog(

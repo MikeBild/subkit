@@ -9,6 +9,9 @@ describe("classifyElicitationIntent — confirm shapes", () => {
     "y",
     "Y",
     "yep",
+    "yeah",
+    "confirm",
+    "ship it",
     "sure",
     "ok",
     "okay",
@@ -54,6 +57,9 @@ describe("classifyElicitationIntent — reject shapes", () => {
     "stop",
     "no.",
     "stop!",
+    "wait",
+    "hold on",
+    "not now",
     "nein",
     "Nein",
     "nee",
@@ -107,8 +113,6 @@ describe("classifyElicitationIntent — ambiguous shapes (the negative-space inv
     "yes please save the workflow named foo bar baz",
     "0",
     "99999",
-    "wait",
-    "hold on",
   ];
 
   for (const t of ambiguous) {
