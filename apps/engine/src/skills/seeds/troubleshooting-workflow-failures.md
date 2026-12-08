@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [diagnosis, execution, failures]
 audience: [runtime]
-version: 3
+version: 4
 ---
 
 # Workflow Failure Troubleshooting
@@ -53,9 +53,9 @@ The workflow's final output doesn't match the declared `output_schema`.
 
 ## Circuit breaker state
 
-If a connector's `circuit_state` is `open`, all requests to it fail immediately without making HTTP calls. The circuit opens after `circuit_threshold` consecutive failures and resets after `circuit_reset_ms` milliseconds.
-→ Use `get_connector` to check the current circuit state.
-→ If the underlying API is healthy again, the circuit will move to `half-open` automatically after the reset period.
+If a connector's `circuit_state` is `open`, all requests to it fail immediately without making HTTP calls. The circuit opens after `circuit_threshold` consecutive failures, or at once when the provider rate-limits the connector (429, or a rate-limit 403). The pause is the provider's `Retry-After` or `circuit_reset_ms`, whichever is longer, capped at 30 minutes; it doubles when the first call after a pause fails again.
+→ Use `get_connector` to check the current circuit state. A rate-limited connector also shows health `degraded` with error code `rate_limited`.
+→ After the pause exactly one call goes through as a probe (`half-open`); every other call keeps failing with `circuit_open` until the probe answers. A successful probe closes the circuit.
 
 ## Example: failure envelope shape
 

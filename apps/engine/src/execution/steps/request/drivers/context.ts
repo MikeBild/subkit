@@ -1,7 +1,9 @@
+import { retryAfterHeaderMs } from "@shared/backoff.ts";
 import { normalizeAuditActorId } from "../../../../audit/audit.ts";
 import type { AuditActorType } from "../../../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../../../auth/types.ts";
 import {
+  clearRateLimitHealth,
   persistCircuitState,
   recordCircuitFailure,
 } from "../../../../connectors/circuit-breaker.ts";
@@ -168,23 +170,48 @@ export function egressScope(d: Pick<RequestDispatch, "p">): {
   };
 }
 
+export interface DriverObservation {
+  readonly started_at_ms: number;
+  readonly now_ms: number;
+  readonly rate_limit?: { readonly retry_after: string | null } | null;
+}
+
 export async function recordDriverOutcome(
   db: Db,
   connector: {
     tenant_id: string;
     id: string;
+    slug?: string;
     circuit_state: string;
     circuit_failure_count: number;
+    health_error_code?: string | null;
   },
   evidence: ConnectorEvidence,
+  observation?: DriverObservation,
 ): Promise<void> {
   if (evidence === "unavailable") {
-    await recordCircuitFailure(db, connector);
+    await recordCircuitFailure(
+      db,
+      connector,
+      observation
+        ? {
+            started_at_ms: observation.started_at_ms,
+            now_ms: observation.now_ms,
+            rate_limited: observation.rate_limit != null,
+            retry_after_ms: retryAfterHeaderMs(
+              observation.rate_limit?.retry_after ?? null,
+              observation.now_ms,
+            ),
+          }
+        : undefined,
+    );
     return;
   }
   if (evidence === "none") return;
   if (connector.circuit_state !== "half-open" && connector.circuit_failure_count === 0) return;
   await persistCircuitState(db, connector, { circuit_state: "closed", circuit_failure_count: 0 });
+  if (connector.slug !== undefined)
+    await clearRateLimitHealth(db, { ...connector, slug: connector.slug });
 }
 
 export function setupFailure(

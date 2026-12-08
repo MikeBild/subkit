@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { and, eq } from "drizzle-orm";
+import { resetCircuitBreaker } from "../../connectors/circuit-breaker.ts";
 import { upsertCredential } from "../../credentials/service.ts";
 import { auditLog, connectors } from "../../db/schema/index.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
@@ -115,9 +116,10 @@ afterAll(async () => {
   await ctx.cleanup();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   seen.length = 0;
   answer = (after) => ({ status: 200, body: page(after) });
+  await resetCircuitBreaker(ctx.testDb.db, ctx.tenantId, connectorId);
 });
 
 const QUERY =
