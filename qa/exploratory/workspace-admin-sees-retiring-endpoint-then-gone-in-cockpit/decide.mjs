@@ -26,8 +26,7 @@ export const EXPECTATION = {
 export const FLIPPED = { ...EXPECTATION, retiring: { ...EXPECTATION.retiring, class: 'failing', severity: 'urgent' } };
 
 const has = (row, text) => typeof row?.text === 'string' && row.text.includes(text);
-// A badge is a line of its own in the row (Collection status); matching the whole line keeps the German
-// gone badge „Endpunkt gibt es nicht mehr“ apart from the reason „Den Endpunkt gibt es nicht mehr“.
+// A badge is a line of its own in the row (Collection status), separate from the error sentence.
 const badge = (row, text) => typeof row?.text === 'string' && row.text.split('\n').some(line => line.trim() === text);
 const placement = item => item ? { class: item.class, severity: item.severity, reason: item.reason } : null;
 const entry = item => item ? { class: item.class, severity: item.severity, reason: item.reason, deadline: item.deadline } : null;

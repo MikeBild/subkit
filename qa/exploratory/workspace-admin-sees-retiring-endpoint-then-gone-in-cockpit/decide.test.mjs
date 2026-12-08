@@ -77,7 +77,7 @@ const deviations = [
   ['readback without endpoint_deprecated', o => { o.retiring.readback.health_error_code = null; }, /^AC-1 R-2 /],
   ['Engine log without the deprecation event', o => { o.retiring.log = null; }, /^AC-1 R-3 /],
   ['Engine log with another sunset', o => { o.retiring.log.sunset = 'Sat, 11 Mar 2028 00:00:00 GMT'; }, /^AC-1 R-3 /],
-  ['English row reads "no longer exists"', o => { o.cockpit.retiring.en.text += '\nThe connector “Vendor” needs an update'; }, /^AC-1 R-4 Cockpit Inbox \(en\)/],
+  ['English retirement row reads the gone error sentence', o => { o.cockpit.retiring.en.text += '\nThe connector “Vendor” needs an update'; }, /^AC-1 R-4 Cockpit Inbox \(en\)/],
   ...['en', 'de'].map(lang => [`retiring row (${lang}) also carries the gone badge`,
     o => { o.cockpit.retiring[lang].text += '\n' + WORDING[lang].goneBadge; }, new RegExp(`^AC-1 R-4 Cockpit Inbox \\(${lang}\\)`)]),
   ['German row without the badge', o => { o.cockpit.retiring.de.text = o.cockpit.retiring.de.text.replace('Abschaltung angekündigt', ''); }, /^AC-1 R-4 Cockpit Inbox \(de\)/],
