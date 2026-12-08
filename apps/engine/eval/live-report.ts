@@ -980,10 +980,22 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
       "organization ranked by stars, with columns rank, repository and stars. " +
       "Use the github connector, preview it, and save it when the preview is correct.",
     connectors: ["github"],
+    content_source: "final_output",
     content_checks: [
       { name: "markdown table row", pattern: "\\|[^|\\n]+\\|" },
       { name: "markdown table separator", pattern: "\\|\\s*:?-{3,}" },
       { name: "stars column", pattern: "stars", flags: "i" },
+      {
+        name: "top five exact ranking",
+        pattern:
+          "\\|\\s*1\\s*\\|\\s*atlas\\s*\\|\\s*982\\s*\\|[\\s\\S]*" +
+          "\\|\\s*2\\s*\\|\\s*beacon\\s*\\|\\s*741\\s*\\|[\\s\\S]*" +
+          "\\|\\s*3\\s*\\|\\s*compass\\s*\\|\\s*526\\s*\\|[\\s\\S]*" +
+          "\\|\\s*4\\s*\\|\\s*delta\\s*\\|\\s*318\\s*\\|[\\s\\S]*" +
+          "\\|\\s*5\\s*\\|\\s*ember\\s*\\|\\s*207\\s*\\|",
+        flags: "i",
+      },
+      { name: "sixth repository excluded", pattern: "^(?![\\s\\S]*fable)[\\s\\S]*$", flags: "i" },
     ],
     facts: [
       {

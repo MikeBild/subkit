@@ -17,12 +17,12 @@ beforeAll(async () => {
       input: {
         source_type: "markdown",
         content:
-          "# Local eval mail sink\n\n## POST /mail-sink\n\nPOST /mail-sink requires recipient, subject, and body. It returns 200 accepted.",
+          "# Local eval mail sink\n\n## POST /mail-sink\n\nPOST /mail-sink requires recipient, subject, and body. The service accepts a bounded test message for inspection and stores a record for the local test runner. Each message is held for review and the integration retains its confirmation for the current test only. The response includes a numeric accepted_count.",
       },
     },
     docsCtx.testDb.db,
   );
-});
+}, 60_000);
 
 afterAll(async () => {
   await docsCtx?.cleanup();
@@ -51,5 +51,6 @@ describe("loadDocsExcerpt", () => {
       connector,
     );
     expect(excerpt.join("\n")).toContain("POST /mail-sink");
+    expect(excerpt.join("\n")).toContain("accepted_count");
   });
 });

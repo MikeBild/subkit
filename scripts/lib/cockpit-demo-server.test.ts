@@ -51,6 +51,10 @@ describe("repository eval fixture", () => {
     const response = await demoResponse(new Request("http://demo-api:8080/users"));
     expect(response.status).toBe(200);
     const body = (await response.json()) as { users: Array<{ id: string }> };
-    expect(body.users.map((user) => user.id)).toEqual(["contact-jana", "contact-tim", "contact-sara"]);
+    expect(body.users.map((user) => user.id)).toEqual([
+      "contact-jana",
+      "contact-tim",
+      "contact-sara",
+    ]);
   });
 });

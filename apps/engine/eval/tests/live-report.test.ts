@@ -88,6 +88,29 @@ describe("extraction helpers", () => {
     expect(failed).toEqual(["has specs"]);
   });
 
+  test("the repository proof requires every rendered top-five pair in order and excludes sixth", () => {
+    const scenario = LIVE_SCENARIOS.find((item) => item.slug === "gh-org-top-repos-table");
+    expect(scenario).toBeDefined();
+    if (!scenario) return;
+    const valid = `| rank | repository | stars |
+| --- | --- | --- |
+| 1 | atlas | 982 |
+| 2 | beacon | 741 |
+| 3 | compass | 526 |
+| 4 | delta | 318 |
+| 5 | ember | 207 |`;
+    expect(runContentChecks(valid, scenario.content_checks)).toEqual({ pass: true, failed: [] });
+    expect(
+      runContentChecks(`${valid}\n| 6 | fable | 104 |`, scenario.content_checks).failed,
+    ).toContain("sixth repository excluded");
+    expect(
+      runContentChecks(
+        valid.replace("| 3 | compass | 526 |", "| 3 | compass | 318 |"),
+        scenario.content_checks,
+      ).failed,
+    ).toContain("top five exact ranking");
+  });
+
   test("previewWasAutoRepaired reads the preview.auto_repaired warning or the auto_repair block", () => {
     expect(
       previewWasAutoRepaired({

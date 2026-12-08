@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { domainsOfItem } from "../agent/index.ts";
-import { connectors as connectorsTable } from "../db/schema/index.ts";
+import { connectorDocumentChunks, connectors as connectorsTable } from "../db/schema/index.ts";
 import { loadChunks } from "../llm/runtime/context-assembler/loaders.ts";
 import type { ToolContext } from "./tools/index.ts";
 
@@ -108,11 +108,26 @@ export async function loadDocsExcerpt(ctx: ToolContext, goal: string, c: Grounde
     }
     if (chunks.length >= DOCS_SNIPPETS_PER_CONNECTOR) break;
   }
+  if (chunks.length === 0) return [];
+  const rows = await ctx.db
+    .select({ id: connectorDocumentChunks.id, content: connectorDocumentChunks.content })
+    .from(connectorDocumentChunks)
+    .where(
+      and(
+        eq(connectorDocumentChunks.tenant_id, ctx.tenant_id),
+        eq(connectorDocumentChunks.connector_id, c.id),
+        inArray(
+          connectorDocumentChunks.id,
+          chunks.map((chunk) => chunk.id),
+        ),
+      ),
+    );
+  const content = new Map(rows.map((row) => [row.id, row.content]));
   const lines: string[] = [];
   let budget = DOCS_EXCERPT_CAP_CHARS;
   for (const chunk of chunks.slice(0, DOCS_SNIPPETS_PER_CONNECTOR)) {
     const head = chunk.title ?? chunk.path ?? "(doc)";
-    const snippet = chunk.snippet.length > budget ? chunk.snippet.slice(0, budget) : chunk.snippet;
+    const snippet = (content.get(chunk.id) ?? chunk.snippet).slice(0, budget);
     lines.push(`- ${head}: ${snippet.replace(/\s+/g, " ").trim()}`);
     budget -= snippet.length;
     if (budget <= 0) break;
