@@ -233,8 +233,7 @@ export const workflowReviewEn = {
   "finalRun.promotes.other": "Moves {count} public Connectors to production: {names}",
   "finalRunLink.page": "Confirm the final run",
   "finalRunLink.title": "Save, turn on in production and run once?",
-  "finalRunLink.intro":
-    "This card comes from a chat outside SubKit. Your choice here applies to this one workflow only.",
+  "finalRunLink.intro": "Your choice applies only to the workflow linked in your chat.",
   "finalRunLink.loading": "Opening the card.",
   "finalRunLink.missing": "This link has no card. Open it again from the message you got.",
   "finalRunLink.unknown": "This link does not open a card. Ask in the chat for a new one.",
@@ -496,8 +495,7 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
     "Übernimmt {count} öffentliche Konnektoren in den Echtbetrieb: {names}",
   "finalRunLink.page": "Finalen Run bestätigen",
   "finalRunLink.title": "Speichern, im Echtbetrieb einschalten und einmal ausführen?",
-  "finalRunLink.intro":
-    "Diese Karte kommt aus einem Chat außerhalb von SubKit. Deine Wahl hier gilt nur für diesen einen Workflow.",
+  "finalRunLink.intro": "Deine Entscheidung gilt nur für den im Chat verlinkten Workflow.",
   "finalRunLink.loading": "Die Karte wird geöffnet.",
   "finalRunLink.missing":
     "Zu diesem Link gibt es keine Karte. Öffne ihn noch einmal aus der Nachricht, die du bekommen hast.",
