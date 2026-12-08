@@ -137,6 +137,55 @@ export const ToolContent = ({ className, ...props }: ToolContentProps) => (
   />
 );
 
+const PAYLOAD_TEXT =
+  "max-w-full whitespace-pre-wrap p-3 font-mono text-xs [overflow-wrap:anywhere]";
+
+type Primitive = string | number | boolean | null;
+
+function flatEntries(value: unknown): Array<[string, Primitive]> | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0) return null;
+  const flat = entries.every(
+    ([, item]) =>
+      item === null ||
+      typeof item === "string" ||
+      typeof item === "number" ||
+      typeof item === "boolean",
+  );
+  return flat ? (entries as Array<[string, Primitive]>) : null;
+}
+
+function PayloadView({ value }: { value: unknown }) {
+  const flat = flatEntries(value);
+  if (flat) {
+    return (
+      <dl
+        className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 p-3 text-xs"
+        data-slot="tool-payload-fields"
+      >
+        {flat.map(([key, item]) => (
+          <div key={key} className="contents">
+            <dt className="font-mono text-muted-foreground [overflow-wrap:anywhere]">{key}</dt>
+            <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {item === null ? "null" : String(item)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return (
+    <pre className={PAYLOAD_TEXT} data-slot="tool-payload-json">
+      {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
+    </pre>
+  );
+}
+
+function PayloadLabel({ children }: { children: ReactNode }) {
+  return <p className="text-xs font-medium text-muted-foreground">{children}</p>;
+}
+
 export type ToolInputProps = ComponentProps<"div"> & {
   input: ToolPart["input"];
 };
@@ -149,17 +198,15 @@ function LocalizedToolInput({ className, input, ...props }: ToolInputProps) {
   const { t } = useI18n();
   return (
     <div className={cn("grid gap-2 overflow-hidden", className)} {...props}>
-      <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {t("tool.parameters")}
-      </h4>
+      <PayloadLabel>{t("tool.parameters")}</PayloadLabel>
       <div className="rounded-md bg-muted/50">
-        <pre className="max-w-full whitespace-pre-wrap break-all p-3 font-mono text-xs">
-          {JSON.stringify(
-            presentationValue(input, t("tool.referenceHidden"), t("tool.referenceHiddenInline")),
-            null,
-            2,
+        <PayloadView
+          value={presentationValue(
+            input,
+            t("tool.referenceHidden"),
+            t("tool.referenceHiddenInline"),
           )}
-        </pre>
+        />
       </div>
     </div>
   );
@@ -180,25 +227,21 @@ export const ToolOutput = ({ className, output, errorText, ...props }: ToolOutpu
 
   if (typeof output === "object" && !isValidElement(output)) {
     Output = (
-      <pre className="max-w-full whitespace-pre-wrap break-all p-3 font-mono text-xs">
-        {JSON.stringify(
-          presentationValue(output, t("tool.referenceHidden"), t("tool.referenceHiddenInline")),
-          null,
-          2,
+      <PayloadView
+        value={presentationValue(
+          output,
+          t("tool.referenceHidden"),
+          t("tool.referenceHiddenInline"),
         )}
-      </pre>
+      />
     );
   } else if (typeof output === "string") {
-    Output = (
-      <pre className="max-w-full whitespace-pre-wrap break-all p-3 font-mono text-xs">{output}</pre>
-    );
+    Output = <PayloadView value={output} />;
   }
 
   return (
     <div className={cn("grid gap-2", className)} {...props}>
-      <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {t(errorText ? "tool.error" : "tool.result")}
-      </h4>
+      <PayloadLabel>{t(errorText ? "tool.error" : "tool.result")}</PayloadLabel>
       <div
         className={cn(
           "min-w-0 overflow-hidden rounded-md text-xs [&_table]:w-full [&_table]:table-fixed",
@@ -211,3 +254,29 @@ export const ToolOutput = ({ className, output, errorText, ...props }: ToolOutpu
     </div>
   );
 };
+
+function withoutEnvelope(value: unknown): unknown {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  const inner =
+    record.ok === true && record.data !== null && typeof record.data === "object"
+      ? (record.data as Record<string, unknown>)
+      : record;
+  if (Array.isArray(inner)) return inner;
+  const { abstained: _abstained, ok: _ok, ...rest } = inner;
+  return rest;
+}
+
+function canonical(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "undefined";
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(",")}}`;
+}
+
+export function resultRepeatsInput(input: unknown, output: unknown): boolean {
+  if (input === undefined || output === undefined || output === null) return false;
+  return canonical(withoutEnvelope(input)) === canonical(withoutEnvelope(output));
+}

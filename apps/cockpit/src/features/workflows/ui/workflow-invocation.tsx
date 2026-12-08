@@ -196,7 +196,7 @@ function HttpMode({
           )}
         </p>
       )}
-      <TechnicalDetails testId="workflow-invocation-http-technical">
+      <TechnicalDetails more testId="workflow-invocation-http-technical">
         <FactList
           items={[
             {

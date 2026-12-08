@@ -21,7 +21,7 @@ You also know how to resume a schedule and how to renew an approval before it en
 
 ### Read why a run failed
 
-A failed run shows a notice with three parts: what happened, one recommended action and the collapsed **Technical details**.
+A failed run shows a notice with three parts: what happened, one recommended action and the collapsed **Details**.
 
 1. Open the run through **Runs** or through the **Inbox**.
 2. Read the cause and select the recommended action.
@@ -34,7 +34,7 @@ A failed run shows a notice with three parts: what happened, one recommended act
 | **AI budget reached** | **Ask an administrator**: an administrator raises the budget under **Settings** › **Budget** or continues this month without a limit. |
 | **Connector missing**, **Unresolved placeholder**, **Answer in an unexpected shape**, **Message malformed**, **Not classified** | **Fix it in the chat**: the chat opens with the question about cause and fix. |
 
-For confidential workflows (`execution_privacy: sensitive`) SubKit stores no failure details. From this version on, such a run still keeps its cause and one fixed sentence that says what to do. Example: “The connected service rejected the sign-in. Reconnect the connector, then run again. Nothing was changed by this step.” When SubKit recognizes no cause, it stays at “Sensitive execution failed.” The engine writes these sentences in English. The Cockpit says them in your language where it knows the cause, the reason for a hold or the failure code: on the overview for held and failing workflows, for a refused rerun and in error notices. In the technical details of a run, over the HTTP API and in `subkit` the engine’s English sentence remains. SubKit Desktop notifies in your language too.
+For confidential workflows (`execution_privacy: sensitive`) SubKit stores no failure details. From this version on, such a run still keeps its cause and one fixed sentence that says what to do. Example: “The connected service rejected the sign-in. Reconnect the connector, then run again. Nothing was changed by this step.” When SubKit recognizes no cause, it stays at “Sensitive execution failed.” The engine writes these sentences in English. The Cockpit says them in your language where it knows the cause, the reason for a hold or the failure code: on the overview for held and failing workflows, for a refused rerun and in error notices. Under **Details** of a run, over the HTTP API and in `subkit` the engine’s English sentence remains. SubKit Desktop notifies in your language too.
 
 A failed request step of a confidential run also keeps a few redacted facts, so you can tell a refused request from a broken service or a network problem without seeing any data:
 

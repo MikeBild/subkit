@@ -173,6 +173,7 @@ const RETIRED_REDESIGN_GERMAN = [
   /Freigeben…/,
   /Kurzname/,
   /Technische Details/,
+  /Technische Angaben/,
   /Anfragequelle/,
   /Tool-Kette/,
   /nicht dokumentiert/,
@@ -256,7 +257,8 @@ describe("redesign glossary", () => {
     expect(CATALOGS.en["workflowStrip.state.unapproved"]).toBe("Needs approval");
     expect(CATALOGS.de["connectorState.off"]).toBe("Ausgeschaltet");
     expect(CATALOGS.de["workflowStrip.state.paused"]).toBe("Pausiert");
-    expect(CATALOGS.de["common.technical"]).toBe("Technische Angaben");
+    expect(CATALOGS.de["common.technical"]).toBe("Details");
+    expect(CATALOGS.en["common.technical"]).toBe("Details");
     expect(CATALOGS.de["run.environment.dev"]).toBe("Test");
   });
 

@@ -14,11 +14,11 @@ const page = (
 );
 
 describe("detail page layers (R6)", () => {
-  test("technical facts sit only in a closed “Technische Angaben” section at the end", async () => {
+  test("technical facts sit only in a closed “Details” disclosure at the end", async () => {
     const html = await renderInRouter(page);
     const toggle = html.indexOf('data-testid="p-technical-toggle"');
     expect(toggle).toBeGreaterThan(html.indexOf("Inhalt"));
-    expect(html).toContain("Technische Angaben");
+    expect(html).toContain(">Details</button>");
     expect(html).toContain('data-testid="p-technical"');
     expect(html).toMatch(
       /data-testid="p-technical"[^>]*data-state="closed"|data-state="closed"[^>]*data-testid="p-technical"/,
@@ -27,9 +27,9 @@ describe("detail page layers (R6)", () => {
     expect(html).not.toContain("Technisch<");
   });
 
-  test("the English page names the section “Technical details”", async () => {
+  test("the English page names the disclosure “Details”", async () => {
     const html = await renderInRouter(page, "en");
-    expect(html).toContain("Technical details");
+    expect(html).toContain(">Details</button>");
   });
 });
 

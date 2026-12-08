@@ -34,11 +34,11 @@ When something goes wrong, the notice appears where it happened: in the card, in
 | Title | What happened. |
 | Text | What that means for you. When it has nothing of its own, you read “Nothing was changed.” |
 | One button | The one action that helps, for example **Try again**, **Sign in again**, **Review approval**, **Fix it in the chat** or **Ask an administrator**. |
-| **Technical details** | Collapsed. It holds **Code**, **HTTP status**, **Request ID** and **Time**. |
+| **Details** | Collapsed. It holds **Code**, **HTTP status**, **Request ID** and **Time**. |
 
 1. Read the title and the text.
 2. Select the action offered.
-3. If it does not help, expand **Technical details** and select **Copy details** or **Report a bug**.
+3. If it does not help, expand **Details** and select **Copy details** or **Report a bug**.
 
 When a list or a page cannot be loaded, it offers **Try again**. “Report a bug” describes how to report a problem.
 
@@ -49,7 +49,7 @@ SubKit separates two environments: **Test** and **Production**. A label with one
 - on the items in the **Inbox**,
 - on the connectors of a workflow and in the connector catalog,
 - in the approval dialog and on the notice about an approval that ends,
-- in the technical details of a task.
+- under **Details** of a task.
 
 Read the label before you approve or renew something. An approval only ever applies to the environment named.
 

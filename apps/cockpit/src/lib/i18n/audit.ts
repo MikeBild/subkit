@@ -401,7 +401,7 @@ export const auditEn = {
   "audit.coverageNote":
     "Not recorded: the content of a conversation, the body of a response, and anything before this workspace was created.",
   "audit.summary": "What the engine decided, ran and refused.",
-  "audit.detail.technical": "Technical details",
+  "audit.detail.technical": "Details",
   "audit.detail.openRun": "Open run",
   "audit.detail.openRecord": "Open {resource}",
   "audit.detail.actorId": "Actor ID",
@@ -983,7 +983,7 @@ export const auditDe: Record<keyof typeof auditEn, string> = {
   "audit.coverageNote":
     "Nicht enthalten: der Inhalt einer Unterhaltung, der Rumpf einer Antwort und alles vor dem Anlegen dieses Arbeitsbereichs.",
   "audit.summary": "Was die Engine entschieden, ausgeführt und verweigert hat.",
-  "audit.detail.technical": "Technische Angaben",
+  "audit.detail.technical": "Details",
   "audit.detail.openRun": "Run öffnen",
   "audit.detail.openRecord": "{resource} öffnen",
   "audit.detail.actorId": "Akteur-ID",
