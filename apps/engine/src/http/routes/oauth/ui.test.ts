@@ -387,7 +387,7 @@ test("API key sign-in returns to the same authorization attempt and retains esca
     undefined,
     DE,
   );
-  expect(html).toContain("Mit API-Schlüssel anmelden");
+  expect(html).toContain("Mit API-Key anmelden");
   expect(html).toContain('href="/v1/identity/login/start?login_state=state%26value"');
   expect(html).toContain('name="login_state" value="state&amp;value"');
   expect(html).toContain(">Anmelden</button>");

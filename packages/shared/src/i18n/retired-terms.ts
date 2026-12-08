@@ -23,6 +23,8 @@ export const RETIRED_GERMAN = [
   /Ereignisbehälter/,
   /Arbeitsabl[aä]uf/,
   /\bFaden\b/,
+  /API-Schlüssel/,
+  /Zwischenspeicher/,
 ];
 
 export const RETIRED_ENGLISH = [

@@ -258,7 +258,7 @@ const de: typeof en = {
     "Ein gültiger Link und eine Entscheidung sind erforderlich. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
   signTitle: "Zum Entscheiden anmelden",
   signMessage:
-    "Öffne den Link erneut und melde dich an. Diese Übermittlung hat keine Entscheidung gespeichert; ein API-Schlüssel ersetzt keine menschliche Browsersitzung.",
+    "Öffne den Link erneut und melde dich an. Diese Übermittlung hat keine Entscheidung gespeichert; ein API-Key ersetzt keine menschliche Browsersitzung.",
   csrfTitle: "Diese Übermittlung konnte nicht geprüft werden",
   csrfMessage:
     "Öffne den Link erneut und entscheide dort. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",

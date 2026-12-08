@@ -91,9 +91,9 @@ async function stuckRuns(input: InvariantInput): Promise<string[]> {
   return [];
 }
 
-async function auditGaps(db: Db): Promise<string[]> {
+async function unclosedRuns(db: Db): Promise<Row[]> {
   await _drainAuditWritesForTests();
-  const gaps = await rows(
+  return rows(
     db,
     sql`SELECT e.id::text AS id, e.status AS status
         FROM executions e
@@ -112,9 +112,25 @@ async function auditGaps(db: Db): Promise<string[]> {
           )
         ORDER BY e.id`,
   );
-  return gaps.map(
-    (row) => `execution ${String(row.id)} ended ${String(row.status)} without a closing audit row`,
-  );
+}
+
+async function auditGaps(db: Db): Promise<string[]> {
+  let gaps: Row[] = [];
+  try {
+    await waitFor(
+      async () => {
+        gaps = await unclosedRuns(db);
+        return gaps.length === 0;
+      },
+      { tries: SETTLE_TRIES, sleepMs: SETTLE_SLEEP_MS, label: "audit rows settle" },
+    );
+  } catch {
+    return gaps.map(
+      (row) =>
+        `execution ${String(row.id)} ended ${String(row.status)} without a closing audit row`,
+    );
+  }
+  return [];
 }
 
 async function leakedSecrets(input: InvariantInput): Promise<string[]> {

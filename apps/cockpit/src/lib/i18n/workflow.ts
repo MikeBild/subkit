@@ -423,7 +423,7 @@ export const workflowDe: Record<keyof typeof workflowEn, string> = {
   "workflowUse.card.noSchedule": "Kein Zeitplan.",
   "workflowUse.card.noWebhook": "Kein Webhook.",
   "workflowUse.card.webhook": "Andere Systeme starten ihn über eine Adresse.",
-  "workflowUse.card.http": "Mit einem API-Schlüssel",
+  "workflowUse.card.http": "Mit einem API-Key",
   "workflowUse.card.mcp": "Claude und andere Assistenten können ihn starten.",
   "workflowUse.card.cli": "Für Skripte mit subkit.",
   "workflowUse.sheet.schedule": "Startet den Workflow zu festen Zeiten.",
@@ -434,7 +434,7 @@ export const workflowDe: Record<keyof typeof workflowEn, string> = {
   "workflowUse.sheet.cli": "Starte den Workflow aus dem Terminal.",
   "workflowUse.on": "An",
   "workflowUse.off": "Aus",
-  "workflowUse.noKey": "Du hast noch keinen API-Schlüssel.",
+  "workflowUse.noKey": "Du hast noch keinen API-Key.",
   "workflowUse.hook.signed": "Jeder Aufruf wird an seiner Signatur geprüft.",
   "workflowUse.hook.unsigned":
     "Aufrufe sind nicht signiert; wer die Adresse kennt, kann ihn starten.",

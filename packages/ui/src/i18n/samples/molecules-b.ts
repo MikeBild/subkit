@@ -9,7 +9,7 @@ const de = {
     urlLabel: "Basis-URL",
     urlPrefix: "https://",
     urlValue: "api.hubspot.com",
-    tokenLabel: "API-Schlüssel",
+    tokenLabel: "API-Key",
     tokenPlaceholder: "sk_live_…",
     copy: "Kopieren",
     noteLabel: "Notiz",
