@@ -122,6 +122,30 @@ describe("card stack", () => {
     expect(stack.closed[0]?.note).toEqual({ kind: "superseded", by: null });
   });
 
+  test("a card a workspace rule confirmed stays in the chat with the rule's name", () => {
+    const flow = flowOf(
+      serverCard({
+        id: "ruled",
+        elicitation_id: "ruled",
+        state: "fulfilled",
+        updated_at: later(2),
+        answer: {
+          confirmed: true,
+          approval_source: "rule",
+          approval_rule: { name: "POST https://notes.example.test/notes" },
+        },
+      }),
+    );
+    const stack = cardStackOf(flow, [user], LABELS);
+    expect(stack.closed.map((item): string => item.id)).toEqual(["ruled"]);
+    expect(stack.closed[0]?.note).toEqual({
+      kind: "fulfilled",
+      typed: null,
+      rule: "POST https://notes.example.test/notes",
+      savedOnly: false,
+    });
+  });
+
   test("an open support card and the status of a sent request show as support items", () => {
     const reply: StackMessage = {
       id: "reply-1",

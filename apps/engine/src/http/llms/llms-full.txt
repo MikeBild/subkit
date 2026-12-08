@@ -604,7 +604,7 @@ If the chat offers an approval, it opens the same dialog.
 
 **When SubKit asks again without a new version.** An approval is tied to the connectors as they were reviewed. If a connector is signed in again or its configuration changes, the workflow needs a new review today, even though its steps are the same.
 
-**A connector that exists only in Test.** If it needs no sign-in, such as a public weather API, approving for **Production** moves it there. The workflow keeps its version, nothing has to be created twice, and the audit trail records the move. The connector is then no longer in Test, also for other workflows that use it. Whoever may approve the workflow may make this move; the audit trail names them. A connector with a sign-in or a key stays in Test until someone with the permission `connector:promote` moves it.
+**A connector that exists only in Test.** If it needs no sign-in, such as a public weather API, approving for **Production** moves it there. The workflow keeps its version, nothing has to be created twice, and the audit trail records the move. The connector is then no longer in Test, also for other workflows that use it. A new workflow on it still gets its trial run: the trial run reads through the moved connector and holds every write. A Test run that would send a write is refused. Whoever may approve the workflow may make this move; the audit trail names them. A connector with a sign-in or a key stays in Test until someone with the permission `connector:promote` moves it.
 
 **When Approve is missing.** A step needs a limit before an approval can cover it. A limit says where the step may send or store something, which values may change, and how much it may send. When a limit is missing, the status reads **Change needed before approval** and offers **Set limits**.
 
@@ -3191,28 +3191,28 @@ The switch **Save new notes** is the field `save_new_notes`. Your notes are unde
 ## When SubKit asks
 
 This chapter is for anyone who works in chat or with tasks and wants to know when SubKit asks before a step.
-Afterwards you can read and answer a question card, save a recurring action as a rule, and make SubKit ask before every step that writes.
+Afterwards you can read and answer a question card, save a recurring action as a rule, and make SubKit ask before every write that isn’t confirmed yet.
 You also know exactly under which conditions something runs without a question, and where this check has its limits.
 
 ### Choose approvals for your workspace
 
-As an administrator, open **Settings → Workspace → Request and device approvals**. New workspaces ask before writes. Choose **Allow without asking** for the workspace, a driver, a connector, or one action. The most specific matching rule applies. For HTTP you can select a single target such as `POST https://api.openai.com/v1/responses`. For MCP, select the tool. Desktop actions and other connectors use the same list.
+As an administrator, open **Settings → Team & costs → Approval rules → Request and device approvals**. New workspaces ask before writes. Choose **Allow without asking** for the workspace, a driver, a connector, or one action. The most specific matching rule applies. For HTTP you can select a single target such as `POST https://api.openai.com/v1/responses`. For MCP, select the tool. Desktop actions and other connectors use the same list.
 
-Save the change. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings. People who explicitly choose to be asked before writing still receive a prompt.
+Save the change. You can select individual existing connectors, workflows, and tasks to adopt the new rules. Each workspace manages its own settings.
 
-When you run a saved workflow from chat, SubKit compares its declared requests with these rules. If an **Allow without asking** rule covers every write and no request falls under **Always ask**, the run starts without a question. The audit trail records `workspace.external_approval_used` with `approval_kind: rule`, the ids of the rules that applied, and the rule revision. Under **What your rules cover** the list says in plain words what each rule allows and how often it applied.
+When you run a saved workflow from chat, SubKit compares its declared requests with these rules. If an **Allow without asking** rule covers every write and no request falls under **Always ask**, the run starts without a question. This holds for a first run, a run of the workflow’s own tool, and a rerun, and also for people who chose to be asked before writing: a rule an administrator set is a standing human confirmation. The audit trail records `workspace.external_approval_used` with `approval_kind: rule`, the ids of the rules that applied, and the rule revision. Under **What your rules cover** the list says in plain words what each rule allows and how often it applied. It also names the existing connectors, workflows and tasks a rule doesn’t reach yet. **Apply rules here too** selects them, and **Save approvals** applies your rules to them.
 
 These rules only cover requests to external systems (connector calls, external MCP tools, workflow and task steps) and desktop actions. Three things stay outside them:
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
-- **“Always ask first”.** If this personal rule is on, every write asks, even when the workspace allows it without asking.
+- **“Always ask first”.** If this personal rule is on, a single connector call or external MCP tool asks before it writes, even when the workspace allows it without asking. A saved workflow run from chat whose writes a rule fully covers still starts without a question.
 - **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. The next section shows how an administrator lets reversible changes run without asking. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
 
 ### Changes to SubKit from AI clients
 
 By default, every change an AI client such as Claude or ChatGPT makes to SubKit itself over MCP asks for an approval link. As an administrator you can let reversible changes run without that link:
 
-1. Open **Settings → Workspace**.
+1. Open **Settings → Team & costs → Approval rules**.
 2. Below **Request and device approvals**, turn on **Allow changes to SubKit from AI clients without asking**.
 
 The setting is off in every new workspace. Only administrators in a browser session see and change it, and the audit trail records each change as `workspace.mcp_change_approvals_changed`.
@@ -3254,7 +3254,7 @@ When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a d
 In chat, your request and personal rules also apply.
 
 1. **Your request.** SubKit checks every step against what you asked for. When your request covers the step, it runs without a question. Otherwise the question card appears.
-2. **Your rules.** A saved rule lets one recurring action run without a question. The rule **Always ask first** makes every step that writes ask, even when your request covers it.
+2. **Your rules.** A saved rule lets one recurring action run without a question. The rule **Always ask first** makes every write that isn’t confirmed yet ask, even when your request covers it.
 
 Reading, searching and preparing drafts run without a question. Three things always apply:
 
@@ -3337,12 +3337,12 @@ When an action runs because of a rule, the conversation reads “…, per your r
 
 ### Always ask first
 
-If you want to confirm every step that writes yourself, turn on the rule **Always ask first**.
+If you want to confirm every new write yourself, turn on the rule **Always ask first**.
 
 1. Open **Settings** and, in it, **Rules**.
 2. Turn on **Always ask first**.
 
-From then on SubKit asks before every step that saves, sends, creates or changes something, even when your request covers it. Reading still runs without a question. Your saved rules keep applying, and so does an approval for live runs. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
+From then on SubKit asks before a step that saves, sends, creates or changes something and isn’t confirmed yet, even when your request covers it. Reading still runs without a question. Your saved rules keep applying, and so does an approval for live runs: a workflow version you confirmed keeps running without a question until you revoke it, and asks again only when its effects grow. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
 
 Until you choose yourself, the switch follows the workspace. If an administrator turned on **Allow changes to SubKit from AI clients without asking**, **Rules** shows “Follows the workspace – changes from AI clients without asking” with a link to that setting, and the switch is off. Other writes still ask. Switch it on if changes from AI clients should ask you first too; your own choice always wins.
 
@@ -3378,7 +3378,7 @@ The check is strict on purpose and asks when in doubt. It still is not an unders
 
 | What you see | What to do |
 | --- | --- |
-| “You chose to have SubKit ask before every step that writes.” | **Always ask first** is on. Select **Allow once**, or turn the rule off under **Settings › Rules**. |
+| “You chose to have SubKit ask before a write that isn’t confirmed yet.” | **Always ask first** is on. Select **Allow once**, or turn the rule off under **Settings › Rules**. |
 | “You did not ask for this action in your own words.” | Write the request as a sentence of its own, for example “Send the summary to anna@example.com”. |
 | “The request stands in pasted or quoted text, not in your own words.” | Write the request above or before the pasted text. |
 | “Your request came with a condition or a ‘not’, so SubKit asks.” | Check the card and select **Allow once**, or phrase it without a condition. |
@@ -5132,7 +5132,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.10.4`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.11.0`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5149,7 +5149,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.10.4-beta.1` counts as older than `14.10.4`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.11.0-beta.1` counts as older than `14.11.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5538,7 +5538,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.10.4`, also with a pre-release tag such as `14.10.4-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.11.0`, also with a pre-release tag such as `14.11.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5619,7 +5619,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.10.4` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.11.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.
@@ -5910,8 +5910,8 @@ Each line says what you get and links to the chapter that explains it.
 | Feature | What you get | Where | More |
 | --- | --- | --- | --- |
 | Chat in the Cockpit | Draft workflows, ask questions and start approved workflows in conversation. | All | [Your first workflow](setup.md#your-first-workflow) |
-| When SubKit asks | Your request decides what runs without a question; **Always ask first** makes every write ask. | All | [When SubKit asks](setup.md#when-subkit-asks) |
-| Always ask first | A rule of your own: every step that writes asks you first, in chat, in tasks and on your Mac. | All | [When SubKit asks](setup.md#when-subkit-asks) |
+| When SubKit asks | Your request decides what runs without a question; **Always ask first** makes every write that isn’t confirmed yet ask. | All | [When SubKit asks](setup.md#when-subkit-asks) |
+| Always ask first | A rule of your own: every write that isn’t confirmed yet asks you first, in chat, in tasks and on your Mac. | All | [When SubKit asks](setup.md#when-subkit-asks) |
 | Rules | After the second **Allow once** for the same action, save it as a rule for 90 days. | All | [When SubKit asks](setup.md#when-subkit-asks) |
 | Files in chat | Attach files to a message, also from SubKit Desktop. | All | [Reference: files from the desktop, run results and sign-in signals](setup.md#reference-files-from-the-desktop-run-results-and-sign-in-signals) |
 | Slack and Google Chat | Ask questions and start approved workflows where your team works; in SubKit Cloud only after the chat workspace's ownership is verified. | All | [Use SubKit Cloud](setup.md#use-subkit-cloud) |
@@ -9256,7 +9256,7 @@ For named connections, usage reports and the monthly budget use the estimated co
 
 ## Workspace approval settings
 
-Two workspace settings decide when a person approves an action. Both live under **Settings → Workspace**, only administrators change them, and neither is part of the engine configuration below:
+Two workspace settings decide when a person approves an action. Both live under **Settings → Team & costs → Approval rules**, only administrators change them, and neither is part of the engine configuration below:
 
 | Setting | Covers | Default |
 | --- | --- | --- |
@@ -9615,7 +9615,7 @@ Every workspace keeps its own name, time zone and language. They are not runtime
 | field | type | default | description |
 | ----- | ---- | ------- | ----------- |
 | `display_name` | string | `—` | Name of the workspace |
-| `timezone` | string | `"UTC"` | IANA time zone, e.g. Europe/Berlin |
+| `timezone` | string | `—` | IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone |
 | `language` | enum("de" \| "en") | `"en"` | Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins |
 
 Texts that no person's language decides follow the workspace language: device connector names when the desktop app sends no known language, and new tasks created without a language from the request. A person's own app language still wins; without either, the text is English.

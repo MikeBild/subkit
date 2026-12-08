@@ -20,7 +20,7 @@ import {
   TOKEN_CLASS,
   triggerKindOf,
 } from "@ui/lib/flow-vocabulary";
-import { lastDays, summarizeRuns } from "@ui/lib/run-history";
+import { lastDays, runHistoryRate, runOutcomeOf, summarizeRuns } from "@ui/lib/run-history";
 
 describe("flow vocabulary contract", () => {
   test("every entity kind has an icon, a token and a label in both languages", () => {
@@ -155,7 +155,24 @@ describe("run history", () => {
 
   test("summarizes success, failure and the success rate", () => {
     const summary = summarizeRuns(["success", "success", "fail", "none"]);
-    expect(summary).toEqual({ days: 14, success: 2, fail: 1, none: 11, rate: 67 });
+    expect(summary).toEqual({ days: 14, success: 2, fail: 1, held: 0, none: 11, rate: 67 });
     expect(summarizeRuns([]).rate).toBeNull();
+  });
+
+  test("a day whose writes were held counts as held, outside the success rate", () => {
+    const summary = summarizeRuns(["success", "held", "fail", "held"]);
+    expect(summary).toMatchObject({ success: 1, fail: 1, held: 2, rate: 50 });
+    expect(summarizeRuns(["held"]).rate).toBeNull();
+  });
+
+  test("a held run is held wherever it is classified, and the rate counts runs, not days", () => {
+    expect(runOutcomeOf({ status: "succeeded", held_effects: true })).toBe("held");
+    expect(runOutcomeOf({ status: "succeeded", outcome: { kind: "held" } })).toBe("held");
+    expect(runOutcomeOf({ status: "succeeded" })).toBe("success");
+    expect(runOutcomeOf({ status: "aborted" })).toBe("fail");
+    expect(runOutcomeOf({ status: "running" })).toBeNull();
+    expect(runHistoryRate(["fail"], ["success", "held", "fail", "held"])).toBe(50);
+    expect(runHistoryRate(["success", "fail"], [])).toBe(50);
+    expect(runHistoryRate([], ["held"])).toBeNull();
   });
 });

@@ -25,6 +25,7 @@ import { refreshConversationTitle, shouldRefreshTitle } from "../title.ts";
 import { conversationTurnId, markConversationTurnFailed } from "../turns.ts";
 import type { TaskRunMarker, TurnEvent } from "../types.ts";
 import { getConversation } from "./get.ts";
+import { applyCannedMockPlan } from "./mock-plans.ts";
 import type { ConversationTurnOutcome } from "./shared.ts";
 import {
   assertConversationWriter,
@@ -130,6 +131,14 @@ async function driveConversationTurn(
     if (!updated) throw new Error("conversation disappeared");
     return { conversation: updated.conversation, result };
   }
+
+  if (p.user_message)
+    await applyCannedMockPlan({
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      message: p.user_message,
+      connector_id: conv.conversation.target_connector_id,
+    });
 
   if (p.principal && p.user_message) {
     const hit = await tryFastPath({

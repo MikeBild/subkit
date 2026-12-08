@@ -353,7 +353,8 @@ export const en: UiDict = {
     uses: "Uses",
   },
   runs: {
-    summary: (days, success, fail) => `Last ${days} days: ${success} succeeded, ${fail} failed`,
+    summary: (days, success, fail, held = 0) =>
+      `Last ${days} days: ${success} succeeded, ${fail} failed${held > 0 ? `, ${held} held` : ""}`,
     none: (days) => `Last ${days} days: no runs`,
     title: "History",
     count: "Runs",
@@ -362,7 +363,7 @@ export const en: UiDict = {
     recent: "Recent runs",
     showAll: "Show all",
     empty: "No runs yet.",
-    outcome: { success: "Succeeded", fail: "Failed", none: "No run" },
+    outcome: { success: "Succeeded", fail: "Failed", held: "Held", none: "No run" },
   },
   collection: {
     search: "Search",

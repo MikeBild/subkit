@@ -483,7 +483,7 @@ export function toolLabel(toolName: string, output?: unknown): ToolLabel {
   return { kind: "literal", text: humaniseToolName(toolName) };
 }
 
-export type WorkflowRunKind = "live" | "read" | "trial" | "refused";
+export type WorkflowRunKind = "live" | "read" | "trial" | "refused" | "final_card";
 
 function runPayload(output: unknown): Record<string, unknown> | null {
   if (output === null || typeof output !== "object" || Array.isArray(output)) return null;
@@ -501,6 +501,7 @@ export function isWorkflowRunTool(toolName: string): boolean {
 export function workflowRunKind(output: unknown): WorkflowRunKind | null {
   const payload = runPayload(output);
   if (!payload) return null;
+  if (payload.user_action === "final_run_card") return "final_card";
   if (payload.tool_effect === "read" && typeof payload.execution_id === "string") return "read";
   if (payload.hold_writes === true || payload.writes_held === true || payload.preview === true)
     return "trial";
@@ -572,6 +573,7 @@ export function workflowRunTitleKey(
     return named ? "tool.name.runNamedWorkflow.trial" : "tool.name.runWorkflow.trial";
   if (kind === "refused")
     return named ? "tool.name.runNamedWorkflow.refused" : "tool.name.runWorkflow.refused";
+  if (kind === "final_card") return "tool.name.runWorkflow.finalCard";
   return named ? "tool.name.runNamedWorkflow" : "tool.name.runWorkflow";
 }
 

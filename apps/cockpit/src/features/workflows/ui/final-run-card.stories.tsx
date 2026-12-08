@@ -110,8 +110,9 @@ export const ProdBlocked: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId("final-run-prod-blocked")).toBeVisible();
     await expect(canvas.getByText(storyText(globals, "finalRun.prodBlocked"))).toBeVisible();
-    await userEvent.click(canvas.getByTestId("final-run-turn-on"));
-    await expect(args.onAct).toHaveBeenCalledWith("turn_on");
+    await expect(canvas.queryByTestId("final-run-turn-on")).toBeNull();
+    await userEvent.click(canvas.getByTestId("final-run-run-now"));
+    await expect(args.onAct).toHaveBeenCalledWith("run");
   },
 };
 

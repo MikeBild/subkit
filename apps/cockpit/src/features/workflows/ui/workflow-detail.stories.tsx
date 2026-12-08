@@ -126,3 +126,34 @@ export const ReadOnly: Story = {
     ).toBeVisible();
   },
 };
+
+export const Confirmed: Story = {
+  tags: ["visual"],
+  args: {
+    workflow: {
+      ...item,
+      current_version_id: "v2",
+      authority_environments: {
+        dev: null,
+        prod: {
+          state: "approved",
+          ready_for_new_run: true,
+          workflow_version_id: "v2",
+          version: 2,
+          valid_until: null,
+          max_runs: null,
+          remaining_runs: null,
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: item.name })).toBeVisible();
+    await expect(
+      canvas.getByText(
+        `${translate("de", "wfc.authority.untilRevoked")} · ${translate("de", "wfc.version", { n: 2 })}`,
+      ),
+    ).toBeVisible();
+  },
+};

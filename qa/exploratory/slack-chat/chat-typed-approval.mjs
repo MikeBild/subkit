@@ -10,8 +10,9 @@ const start=new Date().toISOString();
 const source='https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/when-subkit-asks.en.md#L66-L76';
 const draftContract=process.argv[3]==='chat-draft-save-contract';
 const draftSource='https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/first-workflow.en.md#L41-L48';
-const report={id:draftContract?'chat-first-workflow-does-not-save-before-draft-review':'chat-typed-yes-keeps-action-card-open-without-saving',start,status:'inconclusive',http:[],source:draftContract?draftSource:source,
-  expected:draftContract?'A completed draft remains unsaved until the member explicitly selects Save inactive version on the documented draft-save card.':'Typing yes is recorded as an ordinary message. No approval or save occurs, and the same card stays open. Only the separate Decline button resolves it as declined.'};
+const report={id:draftContract?'chat-first-draft-saved-automatically-before-final-run':'chat-typed-yes-keeps-action-card-open-without-saving',start,status:'inconclusive',http:[],source:draftContract?draftSource:source,
+  validUntil:draftContract?null:'14.11.1',
+  expected:draftContract?'A completed draft is saved automatically as an inactive version, and no draft-save card waits for a click.':'Typing yes is recorded as an ordinary message. No approval or save occurs, and the same card stays open. Only the separate Decline button resolves it as declined.'};
 let browser;
 let stage='establish a real actionable card using the built-in mock';
 function receipt(method,route,status,json) {
@@ -197,13 +198,13 @@ try {
       await reopened.getByText(workflow.name,{exact:true}).filter({visible:true}).first().waitFor();
       await reopened.screenshot({path:join(out,'workflow-listed-without-save-click.png'),animations:'disabled',
         mask:[reopened.getByText(/@example\.test/).filter({visible:true})],maskColor:'#4b5563'});
-      report.status='failed';
-      process.exitCode=1;
+      report.status='passed';
     } else {
       await controls(page).getByRole('button',{name:'Decline',exact:true}).waitFor();
       await page.screenshot({path:join(out,'draft-awaiting-explicit-save.png'),animations:'disabled',
         mask:[page.getByText(/@example\.test/).filter({visible:true})],maskColor:'#4b5563'});
-      report.status='passed';
+      report.status='failed';
+      process.exitCode=1;
     }
   } else {
     const before=await poll(detail,d=>pending(d)?.prompt?.kind==='save_workflow_draft');

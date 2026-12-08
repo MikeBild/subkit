@@ -21,10 +21,11 @@ Target: Chat
 ## Edge cases
 
 - A save after the draft really changed in another tab still shows the stale-review message.
+- Before the final run the draft is saved automatically after a green dry run, without a card; this spec covers the save that a confirmation performs.
 
 ## Out of scope
 
-- The new single approval card that replaces the review dialog; see UI-14.
+- The final-run card that replaces the review dialog and saves, turns on in production and runs once; see UI-14 and UI-24.
 
 ## Open questions
 

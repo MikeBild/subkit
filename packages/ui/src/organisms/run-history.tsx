@@ -1,8 +1,9 @@
 import { Button } from "@ui/atoms/button";
+import type { Tone } from "@ui/atoms/pill";
 import { RunBars } from "@ui/atoms/run-bars";
 import { Skeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
-import { type RunOutcome, summarizeRuns } from "@ui/lib/run-history";
+import { type RunOutcome, runHistoryRate, summarizeRuns } from "@ui/lib/run-history";
 import { useI18n } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
 import type { ReactNode } from "react";
@@ -16,6 +17,12 @@ export interface RunHistoryRun {
   action?: ReactNode;
   onOpen?: (() => void) | undefined;
 }
+
+const DOT_TONE = {
+  success: "success",
+  fail: "danger",
+  held: "warning",
+} as const satisfies Record<RunHistoryRun["outcome"], Tone>;
 
 const FRAME = "flex min-w-0 flex-col gap-4 rounded-panel border bg-card p-4";
 const FIGURES = "flex flex-wrap items-end gap-x-8 gap-y-3";
@@ -80,9 +87,10 @@ export function RunHistory({
 }) {
   const { t } = useI18n();
   const summary = summarizeRuns(history);
-  const succeeded = runs.filter((run) => run.outcome === "success").length;
-  const rate =
-    summary.rate ?? (runs.length > 0 ? Math.round((succeeded / runs.length) * 100) : null);
+  const rate = runHistoryRate(
+    history,
+    runs.map((run) => run.outcome),
+  );
   const count = total ?? (runs.length > 0 ? runs.length : summary.success + summary.fail);
   return (
     <section
@@ -120,7 +128,7 @@ export function RunHistory({
         <ul aria-label={t.runs.recent} className={RUN_LIST}>
           {runs.map((run) => (
             <li key={run.id} className={RUN_ROW}>
-              <StatusDot tone={run.outcome === "success" ? "success" : "danger"} />
+              <StatusDot tone={DOT_TONE[run.outcome]} />
               <span className="sr-only">{t.runs.outcome[run.outcome]}</span>
               {run.onOpen ? (
                 <button

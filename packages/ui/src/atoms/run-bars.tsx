@@ -5,6 +5,7 @@ import { cn } from "@ui/lib/utils";
 const BAR: Record<RunOutcome, string> = {
   success: "bg-success",
   fail: "bg-destructive",
+  held: "bg-warning",
   none: "bg-border",
 };
 const HEIGHT = { mini: "h-[18px]", large: "h-14" } as const;
@@ -24,9 +25,9 @@ export function RunBars({
   const { t } = useI18n();
   const summary = summarizeRuns(history, days);
   const label =
-    summary.success + summary.fail === 0
+    summary.success + summary.fail + summary.held === 0
       ? t.runs.none(days)
-      : t.runs.summary(days, summary.success, summary.fail);
+      : t.runs.summary(days, summary.success, summary.fail, summary.held);
   return (
     <span
       role="img"

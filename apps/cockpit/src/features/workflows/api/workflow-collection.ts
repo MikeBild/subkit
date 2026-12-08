@@ -71,7 +71,7 @@ export function useWorkflowRunStats(workflowId: string | null, enabled: boolean)
           bucket: "day",
           from: windowStart(new Date()),
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          group_by: "workflow_id,status",
+          group_by: "workflow_id,outcome",
           fill: "none",
           ...(workflowId ? { workflow_id: workflowId } : {}),
         },

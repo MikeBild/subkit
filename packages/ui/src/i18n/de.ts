@@ -372,8 +372,8 @@ export const de = {
     uses: "Nutzt",
   },
   runs: {
-    summary: (days: number, success: number, fail: number) =>
-      `Letzte ${days} Tage: ${success} erfolgreich, ${fail} fehlgeschlagen`,
+    summary: (days: number, success: number, fail: number, held = 0) =>
+      `Letzte ${days} Tage: ${success} erfolgreich, ${fail} fehlgeschlagen${held > 0 ? `, ${held} zurückgehalten` : ""}`,
     none: (days: number) => `Letzte ${days} Tage: keine Runs`,
     title: "Verlauf",
     count: "Runs",
@@ -382,10 +382,12 @@ export const de = {
     recent: "Letzte Runs",
     showAll: "Alle anzeigen",
     empty: "Noch keine Runs.",
-    outcome: { success: "Erfolgreich", fail: "Fehlgeschlagen", none: "Kein Run" } satisfies Record<
-      RunOutcome,
-      string
-    >,
+    outcome: {
+      success: "Erfolgreich",
+      fail: "Fehlgeschlagen",
+      held: "Zurückgehalten",
+      none: "Kein Run",
+    } satisfies Record<RunOutcome, string>,
   },
   collection: {
     search: "Suchen",

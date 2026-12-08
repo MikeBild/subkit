@@ -155,6 +155,7 @@ export const authorityEn = {
   "authority.decision.reason.scheduleWhen": "The schedule starts it there, {when}.",
   "authority.decision.reason.inbound_hook": "Calls from outside start it there.",
   "authority.decision.reason.existing_approval": "It already has an approval there.",
+  "authority.decision.reason.previous_approval": "It had an approval there before.",
   "authority.decision.reason.started_manually": "You start it yourself.",
   "authority.decision.choice.dev": "Test: for trying it out. You start it yourself.",
   "authority.decision.choice.prod":
@@ -614,6 +615,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.decision.reason.scheduleWhen": "Der Zeitplan startet ihn dort, {when}.",
   "authority.decision.reason.inbound_hook": "Aufrufe von außen starten ihn dort.",
   "authority.decision.reason.existing_approval": "Dort gibt es schon eine Freigabe.",
+  "authority.decision.reason.previous_approval": "Dort gab es schon einmal eine Freigabe.",
   "authority.decision.reason.started_manually": "Du startest ihn selbst.",
   "authority.decision.choice.dev": "Test: zum Ausprobieren. Du startest ihn selbst.",
   "authority.decision.choice.prod":

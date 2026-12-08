@@ -53,14 +53,12 @@ import {
   CurrentApprovalPanel,
   currentApproval,
   durationBars,
-  isLiveRun,
   openPairs,
   PairApprovalCard,
   PairLinkNotice,
   pairFailure,
   pairLinkId,
   pairLinkTarget,
-  runTone,
   shownPair,
   stepRows,
   usePairApprovals,
@@ -83,6 +81,7 @@ import {
   workflowSummary,
 } from "@/features/workflows/model/workflow-record";
 import { removalConsequenceKeys } from "@/features/workflows/model/workflow-removal";
+import { panelHistoryRun } from "@/features/workflows/model/workflow-run-views";
 import {
   definitionKind,
   type StepKindSource,
@@ -93,7 +92,6 @@ import { reportFailure } from "@/lib/action-failure";
 import { formatDate, LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { ServiceIdentity } from "@/lib/service-icons";
-import { statusLabel } from "@/lib/status-label";
 import { useOptimisticAction } from "@/lib/use-optimistic-action";
 import { triggerLabelKey, withSection } from "../model/workflows-model";
 import { useWorkflowAutomation, WorkflowStatusBlock } from "./automation-panel";
@@ -728,10 +726,7 @@ export function WorkflowPage({
                     </Button>
                   }
                   runs={recentRuns.map((run) => ({
-                    id: run.id,
-                    tone: runTone(run.status),
-                    pulse: isLiveRun(run.status),
-                    label: statusLabel(t, run.status),
+                    ...panelHistoryRun(run, t),
                     time: dateTime(run.started_at ?? run.created_at),
                     href: absolute(runHref(run.id)),
                   }))}

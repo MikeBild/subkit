@@ -98,8 +98,13 @@ export function useChatLookups({
             group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
           ),
         ),
+        new Set(
+          createdResources.flatMap((resource) =>
+            resource.kind === "workflow" ? [resource.id] : [],
+          ),
+        ),
       ),
-    [messages],
+    [messages, createdResources],
   );
   const liveReviewCalls = useMemo(() => new Set(reviewCards.values()), [reviewCards]);
   const anchoredCalls = useMemo(

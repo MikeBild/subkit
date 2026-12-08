@@ -26,7 +26,14 @@ export { runGenerateFlow } from "./flows/generate.ts";
 export type { PatchProposal } from "./flows/repair.ts";
 export { PatchProposalSchema, runRepairFlow } from "./flows/repair.ts";
 export { runSummarizeFlow } from "./flows/summarize.ts";
-export { getMockProvider, resetMockProvider } from "./mock-provider.ts";
+export {
+  cannedConnectorWorkflowPlan,
+  cannedListPrivateGithubReposPlan,
+  cannedListUsersPlan,
+  cannedOpenMeteoBerlinPlan,
+  getMockProvider,
+  resetMockProvider,
+} from "./mock-provider.ts";
 export {
   CATALOG_MODEL_PROVIDERS,
   type CatalogModelEntry,
@@ -125,6 +132,7 @@ export {
 export { namedModelRoute } from "./runtime/role-route.ts";
 export { isNoSuchTool } from "./runtime/sdk-errors.ts";
 export { prepareStep, type StepRouterSignals, withStepNudge } from "./runtime/step-router.ts";
+export { loadVisibleCatalog } from "./runtime/tenant-summary.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
 export { createToolSelection } from "./runtime/tool-selection.ts";
 export * from "./runtime/transcription.ts";

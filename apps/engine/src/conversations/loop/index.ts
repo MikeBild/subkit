@@ -8,6 +8,7 @@ import {
 import { contextCapFor, type ModelRouteTarget } from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
 import { withHostedWork } from "../../queue/hosted-work.ts";
+import { openFinalRunCardAfterTurn } from "../final-run-open.ts";
 import { turnLoopBudgetStopCondition } from "../turn-helpers.ts";
 import { withTurnFence } from "../turns.ts";
 import { runTurnAttempts } from "./attempts.ts";
@@ -169,7 +170,19 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
   await settleHostedTrialMessageSlot(env);
   await reviewTurnReply(env, state);
   const outcome = await resolveTurnOutcome(env, state);
-  return finalizeTurn(env, state, outcome);
+  return openFinalRunCardAfterTurn(
+    {
+      db: p.db,
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      principal: p.principal ?? null,
+      ...(p.locale ? { locale: p.locale } : {}),
+      ...(p.surface ? { surface: p.surface } : {}),
+      ...(p.onEvent ? { onEvent: p.onEvent } : {}),
+      user_message: p.user_message ?? null,
+    },
+    await finalizeTurn(env, state, outcome),
+  );
 }
 
 async function continueCreationRequest(

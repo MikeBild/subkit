@@ -64,7 +64,13 @@ import { type ChatReauth, chatReauth } from "../model/reauth";
 import { referencesFromPart } from "../model/references";
 import { abstained, type RunRef } from "../model/run-approval";
 import { messageAuthor } from "../model/session";
-import { type FoldedItem, isQuestionStep, stepHasProblem, stepIsRunning } from "../model/steps";
+import {
+  type FoldedItem,
+  isQuestionStep,
+  stepHasProblem,
+  stepIsRunning,
+  stepWasStopped,
+} from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
 import { chatSensitiveTestRun } from "../model/test-run";
 import type { ChatText } from "../model/text";
@@ -674,6 +680,7 @@ export function ChatMessage({
       const meta = toolMeta(tool);
       const running = stepIsRunning(tool);
       const problem = stepHasProblem(tool);
+      const stopped = stepWasStopped(tool);
       const quiet = meta.headerOutcomeKey === null || meta.headerOutcomeKey === "tool.outcome.done";
       const background = toolTier(meta.name) === "background";
       return {
@@ -681,14 +688,20 @@ export function ChatMessage({
         label: running && background ? backgroundLabel(t, meta.name, true) : meta.title,
         state: problem
           ? "problem"
-          : running
-            ? "running"
-            : didNotRun(meta.verdict)
-              ? "skipped"
-              : quiet
-                ? "ok"
-                : "neutral",
-        outcome: quiet || !meta.headerOutcomeKey ? null : t(meta.headerOutcomeKey),
+          : stopped
+            ? "stopped"
+            : running
+              ? "running"
+              : didNotRun(meta.verdict)
+                ? "skipped"
+                : quiet
+                  ? "ok"
+                  : "neutral",
+        outcome: stopped
+          ? t("chat.steps.stopped")
+          : quiet || !meta.headerOutcomeKey
+            ? null
+            : t(meta.headerOutcomeKey),
         testId: `chat-message-${messageIndex}-step-${tool.toolCallId}`,
         details: background ? null : toolDetails(tool, 0, meta),
       };

@@ -3,7 +3,7 @@ import type { Db } from "../db/client.ts";
 import { bucketStartExpr } from "./bucket-fill.ts";
 import type { BucketUnit } from "./bucket-units.ts";
 
-export type ExecutionGroupDim = "workflow_id" | "status" | "request_source";
+export type ExecutionGroupDim = "workflow_id" | "status" | "outcome" | "request_source";
 
 interface ExecutionsStatsParams {
   tenantId: string;
@@ -47,12 +47,21 @@ interface ExecutionsStatsResult {
   };
 }
 
+const HELD_OUTCOME = sql`(case when status = 'succeeded' and exists (
+  select 1 from execution_steps held_step
+  where held_step.tenant_id = executions.tenant_id
+    and held_step.execution_id = executions.id
+    and (held_step.held = true or held_step.request_meta->'extras'->>'held' = 'true')
+) then 'held' else status::text end)`;
+
 function dimColumn(dim: ExecutionGroupDim): SQL {
   switch (dim) {
     case "workflow_id":
       return sql`workflow_id::text`;
     case "status":
       return sql`status::text`;
+    case "outcome":
+      return HELD_OUTCOME;
     case "request_source":
       return sql`request_source`;
   }

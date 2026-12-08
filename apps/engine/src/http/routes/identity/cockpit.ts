@@ -57,7 +57,10 @@ const CockpitBootstrapResponse = z
       id: z.string().uuid(),
       slug: z.string(),
       display_name: z.string(),
-      timezone: z.string().describe("IANA time zone of the workspace"),
+      timezone: z
+        .string()
+        .nullable()
+        .describe("IANA time zone of the workspace; null until someone chooses one"),
       language: WorkspaceLanguageSchema,
       origin: z.enum(["self_hosted", "self_service"]),
       engine_operator: z

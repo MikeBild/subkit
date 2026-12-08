@@ -31,6 +31,8 @@ export const shellEn = {
   "workspace.approvals.adoptConnector": "Apply rules to this existing connector",
   "workspace.approvals.connector": "Whole connector",
   "workspace.approvals.httpTarget": "HTTP method and URL",
+  "workspace.approvals.httpTargetInvalid":
+    "Enter a method and a path on this connector, such as “POST /notes”, or a full URL on {origin}.",
   "workspace.approvals.add": "Add action",
   "workspace.approvals.loadTools": "Load tools",
   "workspace.approvals.toolsFailed": "Could not load tools.",
@@ -40,12 +42,19 @@ export const shellEn = {
   "workspace.approvals.save": "Save approvals",
   "workspace.approvals.saved": "Saved",
   "workspace.approvals.saveFailed": "Save failed.",
+  "workspace.approvals.saveInvalid":
+    "Not saved. An action doesn’t match its connector. Use a method and a path, such as “POST /notes”, or a full URL on the connector’s address.",
   "workspace.approvals.reload": "Reload",
   "workspace.approvals.computer": "Desktop · computer",
   "workspace.approvals.task": "Task",
   "workspace.approvals.covers.title": "What your rules cover",
   "workspace.approvals.covers.help":
-    "A write that a rule allows runs without a question, in chat and when you start a saved workflow from chat.",
+    "A write a rule allows runs without asking, in chat and in saved workflows started from chat. Resources created before your first rule are covered once you add them.",
+  "workspace.approvals.covers.notYet": "Not yet for {names}, created before your first rule.",
+  "workspace.approvals.covers.notYetOthers":
+    "Your rules don’t reach these existing workflows and tasks yet: {names}.",
+  "workspace.approvals.covers.adopt": "Apply rules here too",
+  "workspace.approvals.covers.adoptSelected": "Selected. Save to apply your rules.",
   "workspace.approvals.covers.unknownConnector": "(removed connector)",
   "workspace.approvals.covers.allowWorkspace": "Every write in this workspace runs without asking.",
   "workspace.approvals.covers.askWorkspace": "Every write in this workspace asks first.",
@@ -262,7 +271,13 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.loadFailed": "Freigaben konnten nicht geladen werden.",
   "workspace.approvals.covers.title": "Was deine Regeln abdecken",
   "workspace.approvals.covers.help":
-    "Ein Schreibzugriff, den eine Regel erlaubt, läuft ohne Rückfrage – im Chat und wenn du einen gespeicherten Workflow aus dem Chat startest.",
+    "Ein von einer Regel erlaubter Schreibzugriff läuft ohne Rückfrage, auch in Workflows, die du im Chat startest. Was vor deiner ersten Regel entstand, erreicht sie erst, wenn du es dazunimmst.",
+  "workspace.approvals.covers.notYet": "Noch nicht für {names} – angelegt vor deiner ersten Regel.",
+  "workspace.approvals.covers.notYetOthers":
+    "Diese bestehenden Workflows und Aufgaben erreichen deine Regeln noch nicht: {names}.",
+  "workspace.approvals.covers.adopt": "Regeln auch hier anwenden",
+  "workspace.approvals.covers.adoptSelected":
+    "Ausgewählt. Speichere, damit deine Regeln hier gelten.",
   "workspace.approvals.covers.unknownConnector": "(entfernter Konnektor)",
   "workspace.approvals.covers.allowWorkspace":
     "Jeder Schreibzugriff in diesem Arbeitsbereich läuft ohne Rückfrage.",
@@ -294,6 +309,8 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.adoptConnector": "Regeln auf diesen bestehenden Konnektor anwenden",
   "workspace.approvals.connector": "Ganzer Konnektor",
   "workspace.approvals.httpTarget": "HTTP-Methode und URL",
+  "workspace.approvals.httpTargetInvalid":
+    "Gib eine Methode und einen Pfad auf diesem Konnektor an, etwa „POST /notes“, oder eine volle URL auf {origin}.",
   "workspace.approvals.add": "Aktion hinzufügen",
   "workspace.approvals.loadTools": "Tools laden",
   "workspace.approvals.toolsFailed": "Tools konnten nicht geladen werden.",
@@ -303,6 +320,8 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.save": "Freigaben speichern",
   "workspace.approvals.saved": "Gespeichert",
   "workspace.approvals.saveFailed": "Speichern fehlgeschlagen.",
+  "workspace.approvals.saveInvalid":
+    "Nicht gespeichert. Eine Aktion passt nicht zu ihrem Konnektor. Gib eine Methode und einen Pfad an, etwa „POST /notes“, oder eine volle URL auf der Adresse des Konnektors.",
   "workspace.approvals.reload": "Neu laden",
   "workspace.approvals.computer": "Desktop · Computer",
   "workspace.approvals.task": "Aufgabe",

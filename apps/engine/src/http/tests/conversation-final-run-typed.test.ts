@@ -18,6 +18,7 @@ import {
   workflowReviewReceipts,
   workflows,
 } from "../../db/schema/index.ts";
+import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { createBoss, disposeBoss } from "../../queue/index.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
@@ -297,10 +298,11 @@ test("a typed ja without an open final card is not an approval", async () => {
     [],
   );
   const receipts = await srv.db
-    .select({ id: workflowReviewReceipts.id })
+    .select({ status: workflowReviewReceipts.status })
     .from(workflowReviewReceipts)
     .where(eq(workflowReviewReceipts.conversation_id, conversation_id));
-  expect(receipts).toHaveLength(0);
+  expect(receipts.filter((receipt) => receipt.status === "completed")).toHaveLength(0);
+  expect(await pendingCards(conversation_id)).toHaveLength(1);
 });
 
 test("a matching workspace rule confirms the final card right after it opens", async () => {
@@ -364,3 +366,38 @@ test("a matching workspace rule confirms the final card right after it opens", a
   expect(await pendingCards(conversation_id)).toHaveLength(0);
   await srv.db.delete(externalApprovalPolicies);
 });
+
+for (const askFirst of [true, false]) {
+  test(`a rule-confirmed final card sends the first run's writes with ask-first ${askFirst ? "on" : "off"}`, async () => {
+    const headers = await browserSessionHeaders(srv, srv.userId);
+    const slug = `rule-confirmed-writes-${askFirst ? "ask" : "free"}`;
+    const owner = { tenant_id: srv.tenantId, user_id: srv.userId };
+    await srv.db.delete(externalApprovalPolicies);
+    await srv.db.insert(externalApprovalPolicies).values({
+      tenant_id: srv.tenantId,
+      revision: 4,
+      rules: [{ area: "http", connector_id: null, operation: `POST ${SEND_URL}`, mode: "allow" }],
+      adopted: [],
+    });
+    await writeSetupPreferences(srv.db, owner, { ask_before_writing: askFirst });
+    const conversation_id = await conversationWithDraft(slug, "active", [
+      { id: "send", kind: "request", method: "POST", url: SEND_URL, body: {} },
+    ]);
+    getMockProvider().setConversePlan(conversation_id, [
+      { tool: "save_workflow_draft", args: {} },
+      { text: "Gespeichert." },
+    ]);
+
+    const reply = await say(conversation_id, "Mach den Versand-Workflow fertig.", headers);
+
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    const workflow = await savedWorkflow(slug);
+    if (!workflow) throw new Error("the rule confirmed nothing");
+    const { runs } = await effectsOf(workflow.id, conversation_id);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.hold_writes).toBe(false);
+    expect(runs[0]?.execution_authority_id).not.toBeNull();
+    await writeSetupPreferences(srv.db, owner, { ask_before_writing: false });
+    await srv.db.delete(externalApprovalPolicies);
+  });
+}

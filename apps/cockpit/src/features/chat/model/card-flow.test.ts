@@ -153,7 +153,59 @@ describe("closed card notes", () => {
       { type: "settled", card: serverCard({ state: "fulfilled", updated_at: later(1) }) },
     ]);
     const entry = flow.cards[id];
-    expect(entry && closedNote(flow, entry)).toEqual({ kind: "fulfilled", typed: "ja" });
+    expect(entry && closedNote(flow, entry)).toEqual({
+      kind: "fulfilled",
+      typed: "ja",
+      rule: null,
+      savedOnly: false,
+    });
+  });
+
+  test("a card a workspace rule confirmed names the rule", () => {
+    const flow = run([
+      {
+        type: "received",
+        cards: [
+          serverCard({
+            state: "fulfilled",
+            answer: {
+              confirmed: true,
+              approval_source: "rule",
+              approval_rule: { name: "POST https://notes.example.test/notes" },
+            },
+          }),
+        ],
+      },
+    ]);
+    const entry = flow.cards[id];
+    expect(entry && closedNote(flow, entry)).toEqual({
+      kind: "fulfilled",
+      typed: null,
+      rule: "POST https://notes.example.test/notes",
+      savedOnly: false,
+    });
+  });
+
+  test("a typed save-only reply reads as saved, not as a confirmed run", () => {
+    const flow = run([
+      { type: "received", cards: [serverCard()] },
+      { type: "typed", cardId: id, text: "nur speichern" },
+      {
+        type: "settled",
+        card: serverCard({
+          state: "fulfilled",
+          updated_at: later(1),
+          answer: { confirmed: true, saved_only: true, approval_source: "typed" },
+        }),
+      },
+    ]);
+    const entry = flow.cards[id];
+    expect(entry && closedNote(flow, entry)).toEqual({
+      kind: "fulfilled",
+      typed: "nur speichern",
+      rule: null,
+      savedOnly: true,
+    });
   });
 });
 

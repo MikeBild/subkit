@@ -1,6 +1,6 @@
 {
   "name": "subkit",
-  "version": "14.10.4",
+  "version": "14.11.0",
   "private": true,
   "workspaces": [
     "apps/cockpit"

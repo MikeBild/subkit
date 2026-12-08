@@ -1,5 +1,10 @@
 import { FINAL_RUN_PICK_COPY, FINAL_RUN_PICK_KIND } from "@shared/i18n/final-run-pick.ts";
-import { type FinalRunReply, finalRunReply } from "@shared/typed-reply.ts";
+import {
+  type FinalRunReply,
+  finalRunReply,
+  isFinalRunCard,
+  isFinalRunPick,
+} from "@shared/typed-reply.ts";
 import type { PgBoss } from "pg-boss";
 import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Db } from "../db/index.ts";
@@ -8,6 +13,7 @@ import { logger } from "../logging/index.ts";
 import type { WorkflowReviewReceipt } from "../workflows/index.ts";
 import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
 import { connectorNames, insertFinalRunPick } from "./persistence/final-run-store.ts";
+import { appendMessage } from "./persistence/index.ts";
 import type { FinalizeFollowUp } from "./persistence/workflow-review-run.ts";
 import {
   type ApprovalRuleCover,
@@ -20,26 +26,13 @@ import {
   WorkflowReviewError,
 } from "./workflow-review.ts";
 
-type Question = Pick<ElicitationRecord, "tool_name" | "input">;
-
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 }
 
-export function isFinalRunCard(question: Question): boolean {
-  return (
-    question.tool_name === "ask_user_confirm" &&
-    record(record(question.input)?.commit_intent)?.kind === "save_workflow_draft"
-  );
-}
-
-export function isFinalRunPick(question: Question): boolean {
-  return (
-    question.tool_name === "ask_user_choice" && record(question.input)?.kind === FINAL_RUN_PICK_KIND
-  );
-}
+export { isFinalRunCard, isFinalRunPick };
 
 export function finalRunActions(
   receipt: Pick<WorkflowReviewReceipt, "suggested_actions">,
@@ -176,8 +169,25 @@ export async function answerTypedFinalRun(
   );
   const cards = open.filter(isFinalRunCard);
   if (cards.length === 0) return null;
+  let said = false;
+  const say = async () => {
+    if (said) return;
+    said = true;
+    await appendMessage(db, p.tenant_id, p.conversation_id, "user", { text: p.message });
+  };
   const [only] = open;
   if (open.length === 1 && only) {
+    const resume = after?.resume;
+    const ordered: FinalizeFollowUp | undefined =
+      after && resume
+        ? {
+            ...after,
+            resume: async (request) => {
+              await say();
+              return resume(request);
+            },
+          }
+        : after;
     const receipt = await confirmFinalRunCard(
       {
         tenant_id: p.tenant_id,
@@ -188,10 +198,13 @@ export async function answerTypedFinalRun(
         source: "typed",
       },
       db,
-      after,
+      ordered,
     );
-    return receipt ? { kind: "confirmed", receipt } : null;
+    if (!receipt) return null;
+    await say();
+    return { kind: "confirmed", receipt };
   }
+  await say();
   const asked = open.find(isFinalRunPick);
   if (asked) return { kind: "asked", elicitation_id: asked.id };
   const choices = open.filter((question) => !isFinalRunPick(question));

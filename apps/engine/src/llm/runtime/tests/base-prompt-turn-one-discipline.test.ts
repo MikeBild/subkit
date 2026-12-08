@@ -40,6 +40,7 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
     );
     expect(once).toContain("exactly one human confirmation, at its final run");
     expect(once).toContain("Activate and run on one card count as one gate");
+    expect(once).toContain("the engine opens that card itself after the green trial");
     expect(once).toContain("read-only and writing workflows alike");
     for (const step of [
       "start",

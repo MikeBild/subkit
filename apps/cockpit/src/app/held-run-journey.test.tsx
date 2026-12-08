@@ -131,3 +131,22 @@ isolated("Held run (de) › Braucht dich › release › the run continues", () 
 );
 
 isolated("Held run (en) › Needs you › release › the run continues", () => heldRunContinues("en"));
+
+isolated("Held run › the run page header shows the held run as waiting, not done", async () => {
+  const app = await mount(`/runs/${RUN}`, {
+    routes: {
+      [`/v1/executions/${RUN}`]: () => ({
+        ...runDetail,
+        status: "succeeded",
+        outcome: {
+          ...runDetail.outcome,
+          kind: "held",
+          steps: { total: 1, succeeded: 0, failed: 0, held: 1, skipped: 0 },
+        },
+      }),
+    },
+  });
+  const badge = app.find("run-detail-meta")?.querySelector('[data-slot="status-badge"]');
+  expect(badge?.getAttribute("data-state")).toBe("you");
+  expect(badge?.textContent).toBe("Wartet auf dich");
+});

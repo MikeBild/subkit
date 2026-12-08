@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { runConfirmQuestion } from "@shared/i18n/run-confirm-question.ts";
 import { and, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { closeDb, type Db } from "../../db/client.ts";
 import {
   auditLog,
+  conversationElicitations,
   conversations,
   type ExternalApprovalRule,
   externalApprovalPolicies,
@@ -22,7 +24,10 @@ import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createMockServer, jsonResponse, type MockServer } from "../../test-helpers/mock-http.ts";
-import type { ToolContext } from "../tools/index.ts";
+import { rerunExecutionTool } from "../tools/engine-api/writes/rerun-execution.ts";
+import { runWorkflowTool } from "../tools/engine-api/writes/run-workflow.ts";
+import type { ConversationTool, ToolContext } from "../tools/index.ts";
+import { wrapOne } from "../tools/sdk-wrap/invoke.ts";
 import { buildSyntheticWorkflowTools } from "../tools/sdk-wrap/synthetic-workflow-tools.ts";
 import type { TurnEvent } from "../types.ts";
 import { freshSignals } from "./turn-signals.ts";
@@ -37,8 +42,9 @@ let remoteWrites = 0;
 let seq = 0;
 const originalDatabaseUrl = testEnv.DATABASE_URL;
 
-function toolCtx(conversation_id: string, askFirst: boolean): ToolContext {
+function toolCtx(conversation_id: string, askFirst: boolean, locale?: "de" | "en"): ToolContext {
   return {
+    ...(locale ? { locale } : {}),
     db,
     tenant_id: tenantId,
     conversation_id,
@@ -144,6 +150,35 @@ async function runSynthetic(slug: string, askFirst = true) {
   return tool.execute({}, { toolCallId: `rule-${slug}`, messages: [], context: {} });
 }
 
+async function runGeneric(
+  inner: ConversationTool,
+  args: Record<string, unknown>,
+  askFirst = true,
+  locale?: "de" | "en",
+): Promise<{ ok: boolean; pause?: unknown; data?: Record<string, unknown> }> {
+  const execute = wrapOne(
+    inner,
+    toolCtx(await newConversation(), askFirst, locale),
+    freshSignals(),
+    [],
+    db,
+    {},
+  ).execute;
+  if (!execute) throw new Error(`${inner.name} missing`);
+  seq += 1;
+  return (await execute(args, {
+    toolCallId: `rule-${inner.name}-${seq}`,
+    messages: [],
+    context: {},
+  })) as { ok: boolean; pause?: unknown; data?: Record<string, unknown> };
+}
+
+async function chooseAskFirst(): Promise<void> {
+  await tdb.db
+    .insert(userSetupPreferences)
+    .values({ tenant_id: tenantId, user_id: userId, ask_before_writing: true });
+}
+
 beforeAll(async () => {
   tdb = await createTestDb("workspace-rule-cover");
   db = tdb.db as unknown as Db;
@@ -241,15 +276,115 @@ describe("workspace approval rules take effect on workflow runs from chat", () =
     expect(await ruleUses()).toHaveLength(0);
   });
 
-  test("the person's own explicit ask-first choice still wins over an allow rule", async () => {
+  test("an allow rule the workspace set also releases the write when the person chose ask-first", async () => {
     await setRules([sendRule("allow")]);
-    await tdb.db
-      .insert(userSetupPreferences)
-      .values({ tenant_id: tenantId, user_id: userId, ask_before_writing: true });
+    await chooseAskFirst();
     const { slug } = await seedWriteWorkflow();
     const before = remoteWrites;
     const result = await runSynthetic(slug);
-    expect(result).toMatchObject({ ok: false, pause: { tool_name: "ask_user_confirm" } });
+    expect(result).not.toHaveProperty("pause");
+    expect(result).toMatchObject({ ok: true, data: { approval_kind: "rule" } });
+    expect(remoteWrites).toBe(before + 1);
+    expect(await ruleUses()).toHaveLength(1);
+  });
+});
+
+describe("workspace approval rules take effect on run_workflow and rerun_execution", () => {
+  test("run_workflow with the ask-first default writes once under the rule and audits it", async () => {
+    await setRules([sendRule("allow")]);
+    const { id, slug } = await seedWriteWorkflow();
+    const before = remoteWrites;
+    const result = await runGeneric(runWorkflowTool, { workflow: slug });
+    expect(result.pause).toBeUndefined();
+    expect(remoteWrites).toBe(before + 1);
+    expect(result).toMatchObject({ ok: true, data: { approval_kind: "rule", hold_writes: false } });
+    const approvals = await approvalsFor(`wf_${slug}`);
+    expect(approvals).toHaveLength(1);
+    expect(approvals[0]?.consumed_at).not.toBeNull();
+    const uses = await ruleUses();
+    expect(uses).toHaveLength(1);
+    expect(uses[0]?.resource_id).toBe(id);
+    expect(uses[0]?.metadata).toMatchObject({
+      approval_kind: "rule",
+      rule_ids: [approvalRuleId(sendRule("allow"))],
+      revision: 1,
+    });
+  });
+
+  test("run_workflow without the ask-first default writes once under the rule", async () => {
+    await setRules([sendRule("allow")]);
+    const { slug } = await seedWriteWorkflow();
+    const before = remoteWrites;
+    const result = await runGeneric(runWorkflowTool, { workflow: slug }, false);
+    expect(result.pause).toBeUndefined();
+    expect(remoteWrites).toBe(before + 1);
+    expect(await ruleUses()).toHaveLength(1);
+  });
+
+  test("run_workflow writes under the rule when the person explicitly chose ask-first", async () => {
+    await setRules([sendRule("allow")]);
+    await chooseAskFirst();
+    const { slug } = await seedWriteWorkflow();
+    const before = remoteWrites;
+    const result = await runGeneric(runWorkflowTool, { workflow: slug });
+    expect(result.pause).toBeUndefined();
+    expect(remoteWrites).toBe(before + 1);
+    expect(await ruleUses()).toHaveLength(1);
+  });
+
+  test("run_workflow keeps the write held without a covering rule", async () => {
+    await setRules([sendRule("ask")]);
+    const { slug } = await seedWriteWorkflow();
+    const before = remoteWrites;
+    await runGeneric(runWorkflowTool, { workflow: slug }, false);
     expect(remoteWrites).toBe(before);
+    expect(await ruleUses()).toHaveLength(0);
+  });
+
+  test("without a covering rule run_workflow asks in German with the workflow's name", async () => {
+    await setRules([]);
+    const { slug } = await seedWriteWorkflow();
+    const result = await runGeneric(runWorkflowTool, { workflow: slug }, true, "de");
+    expect(result.pause).toBeDefined();
+    const questions = (
+      await tdb.db
+        .select({ input: conversationElicitations.input })
+        .from(conversationElicitations)
+        .where(eq(conversationElicitations.tenant_id, tenantId))
+    ).map((row) => (row.input as { question?: unknown }).question);
+    expect(questions).toContain(runConfirmQuestion(slug, "de"));
+    expect(questions).not.toContain(runConfirmQuestion(slug, "en"));
+  });
+
+  test("run_workflow never releases a write the agent asked to hold", async () => {
+    await setRules([sendRule("allow")]);
+    const { slug } = await seedWriteWorkflow();
+    const before = remoteWrites;
+    const result = await runGeneric(
+      runWorkflowTool,
+      { workflow: slug, execute_writes: false },
+      false,
+    );
+    expect(result.pause).toBeUndefined();
+    expect(remoteWrites).toBe(before);
+    expect(await ruleUses()).toHaveLength(0);
+  });
+
+  test("rerun_execution of a held run writes once under the rule and audits it", async () => {
+    await setRules([sendRule("allow")]);
+    const { slug } = await seedWriteWorkflow();
+    const held = await runGeneric(
+      runWorkflowTool,
+      { workflow: slug, execute_writes: false },
+      false,
+    );
+    const execution_id = held.data?.execution_id;
+    expect(typeof execution_id).toBe("string");
+    const before = remoteWrites;
+    const result = await runGeneric(rerunExecutionTool, { execution_id });
+    expect(result.pause).toBeUndefined();
+    expect(remoteWrites).toBe(before + 1);
+    expect(result).toMatchObject({ ok: true, data: { approval_kind: "rule", hold_writes: false } });
+    expect(await ruleUses()).toHaveLength(1);
   });
 });

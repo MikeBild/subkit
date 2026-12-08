@@ -542,6 +542,7 @@ export interface ConversationResumeSummary {
   live_test: {
     execution_id: string;
     status: string;
+    held: boolean;
   } | null;
   last_successful_probe: string | null;
   last_successful_preview: string | null;

@@ -209,7 +209,31 @@ export type ClosedNote =
   | { readonly kind: "superseded"; readonly by: string | null }
   | { readonly kind: "expired"; readonly reason: string | null }
   | { readonly kind: "cancelled" }
-  | { readonly kind: "fulfilled"; readonly typed: string | null };
+  | {
+      readonly kind: "fulfilled";
+      readonly typed: string | null;
+      readonly rule: string | null;
+      readonly savedOnly?: boolean;
+    };
+
+function savedOnly(answer: unknown): boolean {
+  return (
+    answer !== null &&
+    typeof answer === "object" &&
+    (answer as { saved_only?: unknown }).saved_only === true
+  );
+}
+
+function confirmingRule(answer: unknown): string | null {
+  if (!answer || typeof answer !== "object") return null;
+  const { approval_source, approval_rule } = answer as {
+    approval_source?: unknown;
+    approval_rule?: { name?: unknown } | null;
+  };
+  return approval_source === "rule" && typeof approval_rule?.name === "string"
+    ? approval_rule.name
+    : null;
+}
 
 export function cardHeadline(card: ServerCard): string {
   const problem = card.payload.problem;
@@ -235,7 +259,12 @@ export function closedNote(flow: CardFlow, entry: CardEntry): ClosedNote | null 
     case "cancelled":
       return { kind: "cancelled" };
     case "fulfilled":
-      return { kind: "fulfilled", typed: entry.typed };
+      return {
+        kind: "fulfilled",
+        typed: entry.typed,
+        rule: confirmingRule(card.answer),
+        savedOnly: savedOnly(card.answer),
+      };
     default:
       return assertNever(card.state);
   }

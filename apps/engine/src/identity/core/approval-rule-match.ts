@@ -124,14 +124,13 @@ export function matchApprovalRule(
 export function requiresHumanApproval(input: {
   readonly effects: readonly (DeclaredEffect | null)[];
   readonly policy: ApprovalRulePolicy;
-  readonly personal_ask_first: boolean;
   readonly boundary?: {
     readonly effects: readonly BoundaryEffect[];
     readonly confirmed: readonly ConfirmedBoundary[];
   };
 }): HumanApprovalDecision {
   const match = matchApprovalRule(input.policy, input.effects);
-  if (match.covered && !input.personal_ask_first)
+  if (match.covered)
     return { required: false, reason: "rule", rule_ids: match.rule_ids, revision: match.revision };
   const boundary = input.boundary;
   const covering = boundary?.confirmed.find((confirmed) =>
@@ -139,7 +138,6 @@ export function requiresHumanApproval(input: {
   );
   if (covering)
     return { required: false, reason: "confirmed", authority_id: covering.authority_id };
-  if (match.covered) return { required: true, reason: "none" };
   if (match.reason === "no_writes") return { required: false, reason: "read_only" };
   return { required: true, reason: "none" };
 }

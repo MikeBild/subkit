@@ -30,7 +30,7 @@ describe("always ask first", () => {
   test("the switch names the rule and what still runs without a question", () => {
     const html = shown(false);
     expect(html).toContain("Immer vorher fragen");
-    expect(html).toContain("Lesen läuft weiter ohne Frage.");
+    expect(html).toContain("Lesen fragt nie.");
     expect(shown(false, "en")).toContain("Always ask first");
   });
 
@@ -53,7 +53,7 @@ describe("always ask first", () => {
       expect(html).toContain("#mcp-change-approvals");
       expect(html).toContain('aria-checked="false"');
     }
-    expect(MCP_CHANGES_SETTING_PATH.endsWith("#mcp-change-approvals")).toBe(true);
+    expect(MCP_CHANGES_SETTING_PATH).toBe("/settings?area=rules#mcp-change-approvals");
   });
 
   test("a personal choice and a workspace without the setting keep the normal display", () => {

@@ -88,11 +88,14 @@ const enabled = (html: string, id: string) => {
 };
 
 describe("final run card", () => {
-  test("open: one click runs now in production, with the effects shown inline", () => {
+  test("open: one main action, only save and not now; no separate turn-on button", () => {
     const { html, text } = render("ready", receipt());
     expect(text).toContain(de["finalRun.runNow"]);
-    expect(text).toContain(de["finalRun.turnOnProd"]);
+    expect(text).not.toContain(de["finalRun.turnOnProd"]);
+    expect(html).not.toContain('data-testid="card-turn-on"');
     expect(text).toContain(de["finalRun.saveOnly"]);
+    expect(text).toContain(de["finalRun.notNow"]);
+    expect(text).not.toContain("Ablehnen");
     expect(text).toContain(
       `@open-meteo · ${de["finalRun.reads"]} · https://api.open-meteo.com/v1/forecast`,
     );
@@ -162,14 +165,16 @@ describe("final run card", () => {
     );
     expect(text).toContain(de["finalRun.prodBlocked"]);
     expect(text).toContain(de["finalRun.block.connector_missing"].replace("{name}", "Open-Meteo"));
-    expect(text).toContain(de["finalRun.turnOnDev"]);
+    expect(text).toContain(de["finalRun.runNow"]);
     expect(html).toContain('data-testid="card-prod-blocked"');
   });
 
-  test("no dry-run input: run now is not offered, turning on still is", () => {
+  test("no dry-run input: the one main action turns it on without a run", () => {
     const { html } = render("ready", receipt({ run_input_available: false }));
-    expect(enabled(html, "card-run-now")).toBe(false);
-    expect(enabled(html, "card-turn-on")).toBe(true);
+    expect(enabled(html, "card-run-now")).toBe(true);
+    const main = html.match(/<button[^>]*data-testid="card-run-now"[^>]*>(.*?)<\/button>/)?.[1];
+    expect(main).toContain(de["finalRun.turnOnProd"]);
+    expect(main).not.toContain(de["finalRun.runNow"]);
   });
 });
 

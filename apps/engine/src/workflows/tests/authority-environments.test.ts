@@ -58,18 +58,51 @@ const authority = (execution_environment: "dev" | "prod", ready_for_new_run: boo
   reserved_runs: 0,
 });
 
+const READY = {
+  state: "approved" as const,
+  ready_for_new_run: true,
+  workflow_version_id: null,
+  version: null,
+  valid_until: null,
+  max_runs: null,
+  remaining_runs: null,
+};
+
 test("authority environment summary covers only the current usable environments", () => {
   expect(summarizeAuthorityEnvironments([authority("dev", true)])).toEqual({
-    dev: { state: "approved", ready_for_new_run: true },
+    dev: READY,
     prod: null,
   });
   expect(summarizeAuthorityEnvironments([authority("dev", true), authority("prod", true)])).toEqual(
-    {
-      dev: { state: "approved", ready_for_new_run: true },
-      prod: { state: "approved", ready_for_new_run: true },
-    },
+    { dev: READY, prod: READY },
   );
   expect(summarizeAuthorityEnvironments(null)).toEqual({ dev: null, prod: null });
+});
+
+test("authority environment summary names the covered version and its validity", () => {
+  const revoked = { ...authority("prod", false), workflow_version_id: "v1", version: 1 };
+  const until = {
+    ...authority("prod", true),
+    workflow_version_id: "v2",
+    version: 2,
+    valid_until: "2026-02-01T00:00:00.000Z",
+    max_runs: 5,
+    remaining_runs: 4,
+  };
+  expect(summarizeAuthorityEnvironments([revoked, until]).prod).toEqual({
+    state: "approved",
+    ready_for_new_run: true,
+    workflow_version_id: "v2",
+    version: 2,
+    valid_until: "2026-02-01T00:00:00.000Z",
+    max_runs: 5,
+    remaining_runs: 4,
+  });
+  expect(summarizeAuthorityEnvironments([revoked]).prod).toMatchObject({
+    state: "revoked",
+    ready_for_new_run: false,
+    version: 1,
+  });
 });
 
 test("connector references come from request steps and placeholders, attributed to a step", () => {

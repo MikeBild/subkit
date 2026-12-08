@@ -54,3 +54,14 @@ export const NoRuns: Story = {
     await expect(within(canvasElement).getByRole("img", { name: de.runs.none(14) })).toBeVisible();
   },
 };
+
+export const Held: Story = {
+  args: { history: ["success", "held", "fail"] },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole("img", {
+        name: de.runs.summary(14, 1, 1, 1),
+      }),
+    ).toBeVisible();
+  },
+};

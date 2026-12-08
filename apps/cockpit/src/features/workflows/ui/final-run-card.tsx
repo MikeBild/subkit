@@ -84,6 +84,11 @@ export function FinalRunCardView({
       ? t("finalRun.confirmedByRule", { name: confirmedBy.name })
       : t("finalRun.confirmedTyped")
     : null;
+  const main: FinalRunChoice = options?.canRun === false && options.canTurnOn ? "turn_on" : "run";
+  const mainLabel =
+    main === "run"
+      ? t("finalRun.runNow")
+      : t(options?.environment === "dev" ? "finalRun.turnOnDev" : "finalRun.turnOnProd");
   const actions =
     state === "done" ? (
       outcome?.kind === "running" && outcome.executionId ? (
@@ -114,23 +119,12 @@ export function FinalRunCardView({
       <>
         <Button
           size="sm"
-          disabled={disabled || !options?.canRun}
-          onClick={() => onAct("run")}
+          disabled={disabled || !options?.canTurnOn}
+          onClick={() => onAct(main)}
           data-testid={`${testId}-run-now`}
         >
-          <Play aria-hidden="true" className="size-4" />
-          {acting && choice === "run" ? t("finalRun.acting") : t("finalRun.runNow")}
-        </Button>
-        <Button
-          size="sm"
-          variant={options?.canRun ? "outline" : "default"}
-          disabled={disabled || !options?.canTurnOn}
-          onClick={() => onAct("turn_on")}
-          data-testid={`${testId}-turn-on`}
-        >
-          {acting && choice === "turn_on"
-            ? t("finalRun.acting")
-            : t(options?.environment === "dev" ? "finalRun.turnOnDev" : "finalRun.turnOnProd")}
+          {main === "run" ? <Play aria-hidden="true" className="size-4" /> : null}
+          {acting && choice === main ? t("finalRun.acting") : mainLabel}
         </Button>
         <Button
           size="sm"
@@ -149,7 +143,7 @@ export function FinalRunCardView({
           onClick={onDecline}
           data-testid={`${testId}-decline`}
         >
-          {t("chat.approval.decline")}
+          {t("finalRun.notNow")}
         </Button>
       </>
     );

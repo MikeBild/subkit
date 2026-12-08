@@ -42,6 +42,12 @@ describe("cockpit chat resume", () => {
     expect(liveTestState("held")).toBe("blocked");
   });
 
+  test("a single run whose writes were held never reads as a success", () => {
+    expect(liveTestState("succeeded", true)).toBe("held");
+    expect(liveTestState("succeeded", false)).toBe("succeeded");
+    expect(liveTestState("running", true)).toBe("running");
+  });
+
   test("speaks German in every state the engine can be in", () => {
     for (const entry of STAGES) {
       const line = summary(entry);

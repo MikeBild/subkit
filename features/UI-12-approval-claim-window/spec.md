@@ -16,10 +16,12 @@ Target: Chat
 ## Edge cases
 
 - A call approved more than 60 minutes ago returns its own expiry code.
+- A card that expired unanswered offers "Ask again" (German UI "Neu anfragen") and changes nothing; see UI-24.
 
 ## Out of scope
 
 - Changing the TTL of approval requests that were never granted.
+- The validity of the grant itself: the confirmation at the final run is valid until revoked.
 
 ## Open questions
 

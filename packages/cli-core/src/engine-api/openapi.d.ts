@@ -860,6 +860,7 @@ export interface paths {
                     status?: string | string[];
                     request_source?: string | string[];
                     execution_mode?: "dev" | "prod";
+                    /** @description Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`. */
                     group_by?: string | string[];
                     /** @description zero (default): every bucket of the window is listed, empty ones with zeros. none: only buckets with data. */
                     fill?: "zero" | "none";
@@ -14073,7 +14074,7 @@ export interface paths {
         put?: never;
         /**
          * Rerun an execution with lineage to the original
-         * @description Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=.
+         * @description Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=. A rerun of a workflow that writes is held, except `hold_writes:false` on a succeeded run whose writes were all held: that sends them once under the version's approval (a repeat replays the same run) or is refused when no approval covers it.
          */
         post: {
             parameters: {
@@ -34241,7 +34242,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             display_name: string;
-            timezone: string;
+            /** @description IANA time zone of the workspace; null until someone chooses one */
+            timezone: string | null;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
              * @enum {string}
@@ -34253,7 +34255,7 @@ export interface components {
         UpdateWorkspaceBody: {
             /** @description Name of the workspace */
             display_name?: string;
-            /** @description IANA time zone, e.g. Europe/Berlin */
+            /** @description IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone */
             timezone?: string;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
@@ -34710,8 +34712,8 @@ export interface components {
                 id: string;
                 slug: string;
                 display_name: string;
-                /** @description IANA time zone of the workspace */
-                timezone: string;
+                /** @description IANA time zone of the workspace; null until someone chooses one */
+                timezone: string | null;
                 /**
                  * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
                  * @enum {string}
@@ -35506,7 +35508,7 @@ export interface components {
                 /** @enum {string|null} */
                 environment: "dev" | "prod" | null;
                 /** @enum {string} */
-                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "started_manually" | "none_possible";
+                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "previous_approval" | "started_manually" | "none_possible";
             };
             schedules: {
                 cron: string;
@@ -39098,6 +39100,37 @@ export interface components {
             } & {
                 [key: string]: unknown;
             };
+            /** @description The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more. */
+            authority_environments: {
+                dev: {
+                    /** @enum {string} */
+                    state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
+                    ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
+                } | null;
+                prod: {
+                    /** @enum {string} */
+                    state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
+                    ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
+                } | null;
+            };
         };
         /** @enum {string} */
         CatalogMetadataSource: "human" | "llm";
@@ -39207,16 +39240,35 @@ export interface components {
         };
         WorkflowListItem: components["schemas"]["Workflow"] & {
             connectors: string[];
+            /** @description The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more. */
             authority_environments: {
                 dev: {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
                 } | null;
                 prod: {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
                 } | null;
             };
         };
@@ -43842,6 +43894,7 @@ export interface components {
                 live_test: {
                     execution_id: string;
                     status: string;
+                    held: boolean;
                 } | null;
                 last_successful_probe: string | null;
                 last_successful_preview: string | null;

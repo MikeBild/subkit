@@ -418,6 +418,7 @@ export async function grantWorkflowAuthority(
     const proof = await lockLiveSession(tx, session);
     return grantWorkflowAuthorityLocked(tx, proof, workflow_id, input, principal, {
       tool_pins: options.tool_pins === "refuse" ? "refuse" : "compared",
+      approval_source: "click",
     });
   });
   invalidateTenantState(principal.tenant_id);

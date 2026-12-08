@@ -226,6 +226,7 @@ test("runs an authorized dev intent exactly once under concurrent resumes", asyn
   expect(reloaded?.resume_summary?.live_test).toEqual({
     execution_id: execution.id,
     status: "succeeded",
+    held: false,
   });
 });
 

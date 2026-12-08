@@ -341,7 +341,6 @@ export async function prepareWorkflowReview(
       workflow_id: saved?.id ?? null,
       definition: saved_definition,
       execution_environment: approvalEnvironment,
-      principal: p.principal,
       boundary: {
         effects: boundaryEffectsOf(manifest.manifest) ?? [],
         confirmed: await confirmedBoundaries(tx, {
@@ -744,7 +743,6 @@ export async function finalizeConfirmedReview(
           workflow_id,
           workflow_version_id,
           execution_environment: actions.grant?.environment ?? "prod",
-          principal: p.principal,
         });
         if (decision.reason !== "rule" || !sameRuleCover(decision, approval_rule))
           fail("workflow_review_forbidden", "the workspace rule no longer covers this run");
@@ -936,7 +934,14 @@ export async function finalizeConfirmedReview(
         {
           tenant_id: p.tenant_id,
           id: elicitation.id,
-          output: { confirmed: true, receipt_id: receipt.id, workflow_id },
+          output: {
+            confirmed: true,
+            receipt_id: receipt.id,
+            workflow_id,
+            saved_only: input.save_only === true,
+            approval_source,
+            ...(approval_rule ? { approval_rule: { name: approval_rule.name } } : {}),
+          },
           decided_by: { kind: "user", id: p.principal.id },
         },
         tx,

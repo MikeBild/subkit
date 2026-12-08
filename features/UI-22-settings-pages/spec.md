@@ -8,6 +8,7 @@ Target: Settings
 
 - As a workspace admin I want settings grouped by what I want to do, so that I find a setting without searching.
 - As a workspace member I want to edit a note with a preview and use it in the chat, so that knowledge stays in one place.
+- As a workspace admin I want a workspace approval rule to confirm the final runs it covers, so that routine creations need no click.
 
 ## Acceptance criteria
 
@@ -17,6 +18,8 @@ Target: Settings
 - AC-4: Assigning a model without the capability shows the rejection. Proof: journey chat-first-09-role-without-capability-refused
 - AC-5: The markdown editor offers Edit, Split and Preview, a format toolbar, a live preview with the chat renderer, a word count and save. Proof: journey chat-first-08-note-edit-preview-use-in-chat
 - AC-6: A rejected upload keeps the draft text in the editor. Proof: journey chat-first-08-refused-upload-keeps-draft
+- AC-7: A workspace approval rule saved in the settings confirms a final-run card whose effects it all covers, and the card shows the name of the rule (#1170). Proof: journey chat-first-16-workspace-rule-confirms-the-final-run
+- AC-8: A workspace approval rule that misses one effect of a workflow leaves its final-run card open for one human confirmation (#1170). Proof: journey chat-first-16-rule-that-misses-an-effect-keeps-the-card-open
 
 ## Edge cases
 

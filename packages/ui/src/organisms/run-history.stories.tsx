@@ -57,7 +57,7 @@ export const Default: Story = {
   tags: ["visual"],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("83 %")).toBeVisible();
+    await expect(canvas.getByText("67 %")).toBeVisible();
     await expect(canvas.getByText("12")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Today 07:00" }));
     await expect(open).toHaveBeenCalled();
@@ -91,5 +91,32 @@ export const Loading: Story = {
     await expect(canvas.queryByText(de.runs.empty)).toBeNull();
     await expect(canvas.queryByText("0")).toBeNull();
     await expect(canvas.queryByText("–")).toBeNull();
+  },
+};
+
+export const HeldRun: Story = {
+  args: {
+    history: ["success", "held"],
+    total: 2,
+    runs: [
+      {
+        id: "held",
+        when: "Today 08:00",
+        outcome: "held",
+        duration: "0,3 s",
+        note: "Held · nothing written",
+      },
+      { id: "sent", when: "Today 07:00", outcome: "success", duration: "1,6 s" },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("100 %")).toBeVisible();
+    await expect(canvas.getByText(de.runs.outcome.held)).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("img", {
+        name: de.runs.summary(14, 1, 0, 1),
+      }),
+    ).toBeVisible();
   },
 };
