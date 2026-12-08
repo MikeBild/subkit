@@ -38,7 +38,7 @@ test("bug #1189: dated retirement details remain fully readable on mobile", asyn
     );
     pages.set(
       `/${locale}`,
-      `<!doctype html><html lang="${locale}"><head>${styles}</head><body>${markup}</body></html>`,
+      `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${styles}</head><body>${markup}</body></html>`,
     );
     client.clear();
   }
@@ -46,6 +46,7 @@ test("bug #1189: dated retirement details remain fully readable on mobile", asyn
     port: 0,
     fetch(request) {
       const path = new URL(request.url).pathname;
+      if (path === "/favicon.ico") return new Response(null, { status: 204 });
       if (pages.has(path))
         return new Response(pages.get(path), { headers: { "content-type": "text/html" } });
       return new Response(Bun.file(new URL(path.replace(/^\/cockpit\//, ""), assets)));

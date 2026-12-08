@@ -181,6 +181,7 @@ function Inbox({
   const entry = (item: InboxItem): CollectionEntry => ({
     title: item.title,
     sub: item.detail,
+    subLayout: item.status ? "wrap" : "truncate",
     status: item.status,
     lead: INBOX_KIND_ICON[item.kind],
     meta: dateTime(item.at),

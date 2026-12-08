@@ -87,7 +87,8 @@ export function attentionInboxItem(
   const retirement = item.kind === "connector" && item.reason === "needs_update";
   const dated = item.deadline !== null && Number.isFinite(Date.parse(item.deadline));
   const sentence =
-    retirement && (dated || item.class !== "failing")
+    retirement &&
+    (item.class !== "failing" || (dated && Date.parse(item.deadline as string) <= now))
       ? dated
         ? t(item.class === "failing" ? "ibx.retirement.past" : "ibx.retirement.soon", {
             date: day(item.deadline as string),
