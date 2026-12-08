@@ -50,6 +50,13 @@ const EVAL_CONNECTORS: Record<
     name: "Eval weather fixture",
     template_slug: "open-meteo",
     base_url: "http://demo-api:8080",
+    docs_markdown: `# Eval weather fixture
+
+## Daily forecast
+
+Use GET /v1/forecast with latitude and longitude in decimal degrees, forecast_days for the requested period, and daily=temperature_2m_max,temperature_2m_min.
+
+The local fixture returns HTTP 200 and a JSON object with a daily property. daily.time contains ISO dates. daily.temperature_2m_max and daily.temperature_2m_min contain the maximum and minimum temperatures in degrees Celsius at the matching indices. The fixture returns seven daily samples.`,
   },
   "mail-sink": {
     slug: "eval-local-mail-sink",
@@ -65,6 +72,21 @@ const EVAL_CONNECTORS: Record<
 Use \`POST /mail-sink\` with a JSON object containing required string fields \`recipient\`, \`subject\`, and \`body\`.
 
 The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery": "held" }\`. This connector is evaluation-only and never delivers external email.`,
+  },
+  github: {
+    slug: "eval-repository-api",
+    name: "Eval repository fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only repository API. It exposes a deterministic top-five repository listing for the eval-org organization.",
+    docs_markdown: `# Local eval repository API
+
+## List the ranked repositories
+
+Use \`GET /orgs/eval-org/repos?sort=updated&per_page=100\`. The API only accepts \`created\`, \`updated\`, \`pushed\`, or \`full_name\` for \`sort\`; it does not support sorting by stars.
+
+The response is a deliberately unsorted JSON array of repository objects. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five. This fixture never reaches an external service.`,
   },
 };
 
@@ -676,11 +698,11 @@ export async function runScenario(
   }
 }
 
-async function provisionScenarioConnectors(
+export async function provisionScenarioConnectors(
   client: EngineClient,
   spec: LiveRunSpec,
-): Promise<CreatedArtifact[]> {
-  const created: CreatedArtifact[] = [];
+  created: CreatedArtifact[],
+): Promise<void> {
   for (const required of spec.connectors) {
     const fixture = EVAL_CONNECTORS[required];
     if (!fixture) throw new Error(`live eval connector fixture is not declared: ${required}`);
@@ -711,7 +733,6 @@ async function provisionScenarioConnectors(
         throw new Error(await failureText(docs, `POST fixture connector docs ${required}`));
     }
   }
-  return created;
 }
 
 const DELETE_PATHS: Record<CreatedArtifact["kind"], (id: string) => string> = {
@@ -862,8 +883,9 @@ async function main(): Promise<void> {
   const runWithRetry = (spec: LiveRunSpec, key: string) =>
     withFaultRetry(
       async () => {
-        const fixtures = await provisionScenarioConnectors(client, spec);
+        const fixtures: CreatedArtifact[] = [];
         try {
+          await provisionScenarioConnectors(client, spec, fixtures);
           const obs = await runScenario(client, spec);
           observations.push(obs);
           if (args.cleanup)
