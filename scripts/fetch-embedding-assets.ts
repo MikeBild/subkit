@@ -54,6 +54,34 @@ export function isTransient(err: unknown): boolean {
   );
 }
 
+const RATE_LIMIT_BASE_MS = 15_000;
+const MAX_WAIT_MS = 60_000;
+
+export function retryDelay(err: unknown, attempt: number): number {
+  const limited = err instanceof RateLimitError;
+  const hinted = limited && err.retryAfterMs !== null ? err.retryAfterMs : null;
+  const backoff = (limited ? RATE_LIMIT_BASE_MS : 1000) * 2 ** (attempt - 1);
+  return Math.min(hinted ?? backoff, MAX_WAIT_MS);
+}
+
+export class RateLimitError extends Error {
+  constructor(
+    message: string,
+    readonly retryAfterMs: number | null,
+  ) {
+    super(message);
+    this.name = "RateLimitError";
+  }
+}
+
+export function retryAfterMs(header: string | null, now: number = Date.now()): number | null {
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const at = Date.parse(header);
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
+}
+
 export async function download(
   url: string,
   dest: string,
@@ -65,6 +93,12 @@ export async function download(
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       const response = await fetchImpl(url, { signal: AbortSignal.timeout(60_000) });
+      if (response.status === 429 || response.status === 503) {
+        throw new RateLimitError(
+          `GET ${url} -> ${response.status} ${response.statusText} `,
+          retryAfterMs(response.headers.get("retry-after")),
+        );
+      }
       if (!response.ok) {
         throw new Error(`GET ${url} -> ${response.status} ${response.statusText} `);
       }
@@ -74,7 +108,7 @@ export async function download(
       return;
     } catch (err) {
       if (attempt === attempts || !isTransient(err)) throw err;
-      await sleep(1000 * 2 ** (attempt - 1));
+      await sleep(retryDelay(err, attempt));
     }
   }
 }
