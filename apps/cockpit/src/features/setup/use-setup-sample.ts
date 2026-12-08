@@ -1,7 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { type ApiResponse, apiCall } from "@/api/call";
+import { startWorkflowRun } from "@/api/workflow-run";
 import { absolute, conversationHref } from "@/app/links";
+import { createEmptyConversation } from "@/features/chat";
 import type { Translate } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { SetupJob } from "./model/setup-model";
@@ -39,15 +41,19 @@ export function useSetupSample(job: SetupJob) {
   const conversation = useRef<string | null>(null);
   type SampleResponse = ApiResponse<"/v1/conversations", "post">;
   const [definition, setDefinition] = useState<SampleResponse["sample_to_save"]>();
+  const [reviewTarget, setReviewTarget] = useState<SampleResponse["sample_for_review"]>();
+  const [runTarget, setRunTarget] = useState<SampleResponse["approved_sample_run"]>();
   const save = useMutation({
     mutationFn: async () => {
-      if (!definition || !conversation.current) throw new Error(t("setup.sample.saveFailed"));
+      if ((!definition && !reviewTarget) || !conversation.current)
+        throw new Error(t("setup.sample.saveFailed"));
       return apiCall("post", "/v1/conversations/{id}/setup-sample/final-run", {
         path: { id: conversation.current },
       });
     },
     onSuccess: () => {
       setDefinition(undefined);
+      setReviewTarget(undefined);
       if (conversation.current)
         window.location.assign(absolute(conversationHref(conversation.current)));
     },
@@ -63,6 +69,8 @@ export function useSetupSample(job: SetupJob) {
         });
         conversation.current = created.conversation.id;
         setDefinition(created.sample_to_save);
+        setReviewTarget(created.sample_for_review);
+        setRunTarget(created.approved_sample_run);
       }
       const result = await apiCall("post", "/v1/conversations/{id}/preview", {
         path: { id: conversation.current },
@@ -83,10 +91,27 @@ export function useSetupSample(job: SetupJob) {
       };
     },
   });
+  const run = useMutation({
+    mutationFn: async () => {
+      if (!runTarget || !conversation.current) throw new Error(t("setup.sample.runFailed"));
+      const started = await startWorkflowRun(runTarget.workflow_id, "dev", undefined, {
+        versionId: runTarget.version_id,
+        idempotencyKey: conversation.current,
+      });
+      const chat = await createEmptyConversation({
+        target: { workflow_id: runTarget.workflow_id, execution_id: started.execution_id },
+      });
+      return conversationHref(chat.id);
+    },
+    onSuccess: (href) => window.location.assign(absolute(href)),
+  });
   return {
     t,
     definition,
+    reviewTarget,
+    runTarget,
     save,
     preview,
+    run,
   };
 }

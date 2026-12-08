@@ -16,7 +16,7 @@ export function SetupSample({
   label?: string;
   quiet?: boolean;
 }) {
-  const { t, definition, save, preview } = useSetupSample(job);
+  const { t, definition, reviewTarget, runTarget, save, preview, run } = useSetupSample(job);
   if (preview.isError)
     return (
       <DataState
@@ -44,14 +44,39 @@ export function SetupSample({
             {t("reviewWorkflow.saveDraft")}
           </Button>
         )}
+        {reviewTarget && (
+          <Button
+            data-testid="setup-sample-review"
+            size="sm"
+            pending={save.isPending}
+            disabled={busy}
+            onClick={() => save.mutate()}
+          >
+            {t("setup.sample.chat")}
+          </Button>
+        )}
+        {runTarget && (
+          <Button
+            data-testid="setup-sample-start"
+            size="sm"
+            pending={run.isPending}
+            disabled={busy}
+            onClick={() => persist(() => run.mutate())}
+          >
+            {t("setup.sample.start")}
+          </Button>
+        )}
         {save.isError && (
           <DataState state="error" line={t("setup.sample.saveFailed")} error={save.error} />
+        )}
+        {run.isError && (
+          <DataState state="error" line={t("setup.sample.runFailed")} error={run.error} />
         )}
         <Button
           variant="outline"
           size="sm"
           data-testid="setup-sample-chat"
-          disabled={busy || save.isPending}
+          disabled={busy || save.isPending || run.isPending}
           onClick={() => persist(() => window.location.assign(absolute(conversationHref(id))))}
         >
           {t("setup.sample.chat")}

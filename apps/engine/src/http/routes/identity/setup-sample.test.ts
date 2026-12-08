@@ -143,6 +143,27 @@ describe("first sample workflow", () => {
       version_id: draft.version_id,
       activation: { expected_current_version_id: null },
     });
+    const reviewedPreview = await request(
+      `/v1/conversations/${resumed.conversation.id}/preview`,
+      ownerHeaders,
+      { environment: "dev", preview_only: true },
+    );
+    expect(reviewedPreview.status).toBe(200);
+    const reviewCard = await request(
+      `/v1/conversations/${resumed.conversation.id}/setup-sample/final-run`,
+      ownerHeaders,
+      {},
+    );
+    expect(reviewCard.status).toBe(201);
+    const reviewedConversation = await (
+      await request(`/v1/conversations/${resumed.conversation.id}`, ownerHeaders)
+    ).json();
+    expect(reviewedConversation.conversation.target_workflow_id).toBe(draft.workflow_id);
+    const unchangedDraft = await (
+      await request(`/v1/workflows/${draft.workflow_id}`, ownerHeaders)
+    ).json();
+    expect(unchangedDraft.current_version_id).toBeNull();
+    expect(unchangedDraft.draft_version_id).toBe(draft.version_id);
     const created = await request("/v1/workflows", ownerHeaders, sampleWorkflow("tickets", "en"));
     expect(created.status).toBe(201);
     const workflow = await created.json();
