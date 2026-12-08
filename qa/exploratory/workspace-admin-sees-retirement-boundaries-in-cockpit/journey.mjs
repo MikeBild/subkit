@@ -69,7 +69,7 @@ try {
   }
   const views = {};
   for (const language of LANGUAGES) {
-    const seen = await readOverview({ browser, base, admin, language, names: CASES.map(name => plan[name].name), results: env.QA_RESULTS, shot: 'AC-2-boundaries' });
+    const seen = await readOverview({ surface: "inbox", browser, base, admin, language, names: CASES.map(name => plan[name].name), results: env.QA_RESULTS, shot: 'AC-2-boundaries' });
     check(`F-9 Cockpit UI language ${language}`, language, String(seen.lang).slice(0, 2));
     views[language] = seen.rows;
   }

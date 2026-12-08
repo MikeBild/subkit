@@ -9,13 +9,13 @@ import {
   PROMISED_VIEW,
 } from "../exploratory/workspace-admin-sees-retirement-boundaries-in-cockpit/decide.mjs";
 // @ts-expect-error Journey helpers are JavaScript.
-import { overviewRows, readOverview } from "../lib/attention-journey.mjs";
+import { inboxRows, overviewRows, readOverview } from "../lib/attention-journey.mjs";
 
 test("retirement journey reads the Inbox connector row, not the removed overview", async () => {
   const dom = new JSDOM(
     `<li id="collection-attention:connector:c1"><span title="Vendor">Vendor</span><span>Retiring soon.</span><span>Retirement announced</span></li><div data-testid="attention-item-0">stale</div>`,
   );
-  const rows = await overviewRows({
+  const rows = await inboxRows({
     evaluate: (fn: () => unknown) =>
       runInNewContext(`(${fn.toString()})()`, { document: dom.window.document }),
   });

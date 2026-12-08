@@ -86,13 +86,14 @@ export function attentionInboxItem(
   const primary = entryActions(item).primary;
   const retirement = item.kind === "connector" && item.reason === "needs_update";
   const dated = item.deadline !== null && Number.isFinite(Date.parse(item.deadline));
-  const sentence = retirement
-    ? dated
-      ? t(item.class === "failing" ? "ibx.retirement.past" : "ibx.retirement.soon", {
-          date: day(item.deadline as string),
-        })
-      : t("ibx.retirement.undated")
-    : sentenceText(attentionSentence(item, t, now));
+  const sentence =
+    retirement && (dated || item.class !== "failing")
+      ? dated
+        ? t(item.class === "failing" ? "ibx.retirement.past" : "ibx.retirement.soon", {
+            date: day(item.deadline as string),
+          })
+        : t("ibx.retirement.undated")
+      : sentenceText(attentionSentence(item, t, now));
   const subject = item.subject && "name" in item.subject ? item.subject.name : null;
   return {
     id: `attention:${item.id}`,
