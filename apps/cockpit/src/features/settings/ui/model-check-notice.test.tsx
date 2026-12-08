@@ -86,6 +86,7 @@ describe("the model check notice", () => {
       suggested_model: "gpt-4.1-nano",
     });
     if (!failure) throw new Error("expected a failure");
+    if (!failure.reason || !failure.suggestedModel) throw new Error("expected model details");
     const de = plain(
       render(<ModelCheckNotice failure={failure} onSwitch={noop} onContinue={noop} />, "de"),
     );
