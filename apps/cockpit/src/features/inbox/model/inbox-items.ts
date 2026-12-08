@@ -1,9 +1,11 @@
 import type { CollectionConfig } from "@ui/lib/collection";
 import type { EntityKind } from "@ui/lib/flow-vocabulary";
+import type { CollectionEntry } from "@ui/organisms/collection";
 import type { IntakeClip } from "@/api/intake";
 import {
   type AttentionItem,
   actionLabelKey,
+  attentionRow,
   attentionSentence,
   attentionTarget,
   entryActions,
@@ -60,6 +62,7 @@ export interface InboxItem {
   kind: InboxKind;
   title: string;
   detail?: string | undefined;
+  status?: CollectionEntry["status"];
   at: string;
   action: { label: string; href: string } | null;
   source: InboxSource;
@@ -74,15 +77,36 @@ export function attentionKind(item: Pick<AttentionItem, "class" | "reason">): In
   return "approval";
 }
 
-export function attentionInboxItem(item: AttentionItem, t: Translate, now: number): InboxItem {
+export function attentionInboxItem(
+  item: AttentionItem,
+  t: Translate,
+  now: number,
+  day: (value: string) => string = (value) => value.slice(0, 10),
+): InboxItem {
   const primary = entryActions(item).primary;
-  const sentence = sentenceText(attentionSentence(item, t, now));
+  const retirement = item.kind === "connector" && item.reason === "needs_update";
+  const dated = item.deadline !== null && Number.isFinite(Date.parse(item.deadline));
+  const sentence = retirement
+    ? dated
+      ? t(item.class === "failing" ? "ibx.retirement.past" : "ibx.retirement.soon", {
+          date: day(item.deadline as string),
+        })
+      : t("ibx.retirement.undated")
+    : sentenceText(attentionSentence(item, t, now));
   const subject = item.subject && "name" in item.subject ? item.subject.name : null;
   return {
     id: `attention:${item.id}`,
     kind: attentionKind(item),
     title: subject ?? sentence,
     detail: subject ? sentence : undefined,
+    ...(retirement
+      ? {
+          status: {
+            label: t(attentionRow(item, t).badge.label),
+            tone: item.class === "failing" ? ("danger" as const) : ("warning" as const),
+          },
+        }
+      : {}),
     at: item.since ?? new Date(now).toISOString(),
     action: primary
       ? { label: t(actionLabelKey(primary, item)), href: attentionTarget(primary, item) }

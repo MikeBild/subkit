@@ -254,18 +254,13 @@ export async function connectorState({ http }, readerKey, connectorId) {
 
 export const engineLogLines = file => readFileSync(file, 'utf8').split('\n').filter(Boolean);
 
-// The Cockpit overview rows under "Needs you" (data-testid attention-item-<n>, pages/overview.tsx at
-// the pinned commit): link text, hint and the whole visible row text including the badge.
+// Inbox collection IDs retain the stable attention:connector:<id> suffix.
 export async function overviewRows(page) {
-  return page.evaluate(() => [...document.querySelectorAll('[data-testid]')]
-    .filter(e => /^attention-item-\d+$/.test(e.getAttribute('data-testid')))
+  return page.evaluate(() => [...document.querySelectorAll('li[id*="-attention:connector:"]')]
     .map(e => {
-      const id = e.getAttribute('data-testid');
-      const sections = [];
-      for (let p = e.parentElement; p; p = p.parentElement) if (p.dataset?.testid) sections.push(p.dataset.testid);
-      return { testid: id, name: e.querySelector(`[data-testid="${id}-open"]`)?.textContent?.trim() ?? null,
-        hint: e.querySelector(`[data-testid="${id}-text"]`)?.textContent?.trim() ?? null,
-        text: e.innerText, sections, attributes: Object.fromEntries([...e.attributes].map(a => [a.name, a.value])) };
+      const title = e.querySelector('[title]');
+      return { testid: e.id, name: title?.getAttribute('title') ?? null,
+        text: e.innerText ?? [...e.querySelectorAll('span')].map(part => part.textContent).join('\n') };
     }));
 }
 

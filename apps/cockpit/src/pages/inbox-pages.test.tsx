@@ -143,3 +143,29 @@ describe("inbox page", () => {
     expect(english).toContain("Questions");
   });
 });
+
+for (const locale of ["de", "en"] as const) {
+  test(`Inbox renders the retirement sentence and badge in ${locale}`, async () => {
+    const client = seeded();
+    client.setQueryData(["attention"], {
+      items: [
+        item({
+          id: "connector:retiring",
+          kind: "connector",
+          class: "decide",
+          reason: "needs_update",
+          subject: { kind: "connector", id: "retiring", name: "Vendor" },
+        }),
+      ],
+      snoozed: [],
+      sources: {},
+    });
+    const markup = await show(<InboxPage permissions={PERMISSIONS} />, client, locale);
+    expect(markup).toContain("attention:connector:retiring");
+    expect(markup).toContain(locale === "de" ? "Wird bald eingestellt." : "Retiring soon.");
+    expect(markup).toContain(locale === "de" ? "Abschaltung angekündigt" : "Retirement announced");
+    expect(markup).not.toContain(
+      locale === "de" ? "braucht eine Aktualisierung" : "needs an update",
+    );
+  });
+}

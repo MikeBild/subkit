@@ -65,3 +65,37 @@ for (const locale of ["en", "de"] as const) {
     });
   }
 }
+
+test("other Inbox errors retain their sentence and have no retirement badge", () => {
+  const source = item({
+    kind: "connector",
+    reason: "failing",
+    subject: { kind: "connector", id: "c1", name: "Vendor" },
+  });
+  const result = attentionInboxItem(source, (key, values) => translate("en", key, values), NOW);
+  expect(result.kind).toBe("error");
+  expect(result.detail).not.toContain("Retir");
+  expect(result.status).toBeUndefined();
+  expect(result.source).toEqual({ type: "attention", item: source });
+});
+
+test("retirement preserves the API connector action", () => {
+  const source = item({
+    id: "connector:c1",
+    kind: "connector",
+    reason: "needs_update",
+    class: "decide",
+    subject: { kind: "connector", id: "c1", name: "Vendor" },
+    actions: [
+      {
+        verb: "open",
+        href: "/cockpit/connectors/c1",
+        primary: true,
+        permission: "connectors:write",
+      },
+    ],
+  });
+  const result = attentionInboxItem(source, (key, values) => translate("en", key, values), NOW);
+  expect(result.action?.href).toBe("/cockpit/connectors/c1");
+  expect(result.source).toEqual({ type: "attention", item: source });
+});
