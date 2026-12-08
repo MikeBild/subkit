@@ -3,20 +3,21 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
 
-const { decide } = await import(
+const { decide, goneView } = await import(
   new URL(
     "../exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/decide.mjs",
     import.meta.url,
   ).href
 );
-const { overviewRows, readOverview } = await import(
+const { overviewRows, readOverview, rowByName } = await import(
   new URL("../lib/attention-journey.mjs", import.meta.url).href
 );
 
 // Collection rows rendered by InboxPage: title, detail, timestamp and action; no state badge.
-function pageFixture() {
+function pageFixture(precedingRows = "") {
   const dom = new JSDOM(`<html lang="en"><body>
     <main data-testid="inbox-page"><div data-slot="collection"><section><ul>
+    ${precedingRows}
     <li id="search-attention:connector:c-1"><span><button><span title="Vendor">Vendor</span></button>
     <span>The connector “Vendor” needs an update — for 3 days.</span></span><button>Open</button></li>
     </ul></section></div></main>
@@ -32,6 +33,21 @@ test("bug #1190: shared reader finds connector rows in the Inbox collection", as
   expect(rows).toHaveLength(1);
   expect(rows[0].name).toBe("Vendor");
   expect(rows[0].hint).toBe("The connector “Vendor” needs an update — for 3 days.");
+});
+
+test("bug #1190: same-title approval ahead of a connector cannot hide its gone state", async () => {
+  const rows = await overviewRows(
+    pageFixture(`<li id="search-attention:approval:a-1">
+      <span><button><span title="Vendor">Vendor</span></button>
+      <span>Approval needed</span></span><button>Review</button></li>`),
+  );
+  const row = rowByName(rows, "Vendor");
+  expect(row?.testid).toBe("search-attention:connector:c-1");
+  expect(goneView(row, "en")).toEqual({
+    listed: true,
+    reason: true,
+    retiring_badge: false,
+  });
 });
 
 for (const cockpit of ["/cockpit", "/cockpit/i/local/chat"]) {
