@@ -80,7 +80,6 @@ function page(look: PageLook, body: string): string {
   return renderSinglePage({
     look,
     surface: "auth",
-    context: slackDecisionCopy(look.locale).page.context,
     body,
   });
 }

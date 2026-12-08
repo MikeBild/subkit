@@ -135,7 +135,8 @@ describe("the rendered page", () => {
     expect(html).toContain('<html lang="de" class="dark">');
     expect(html).toContain('data-auth-contract="mcp-auth"');
     expect(html).toContain('data-result-kind="success"');
-    expect(html).toContain("SubKit · Konnektor-Anmeldung");
+    expect(html).toContain('<footer class="foot" data-sk-slot="auth-meta"><span>SubKit</span>');
+    expect(html).not.toContain("Konnektor-Anmeldung");
     expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("OAuth 2.1");

@@ -132,7 +132,6 @@ function portalPage(look: PageLook, body: string, opts: { wide?: boolean; footer
   return renderSinglePage({
     look,
     surface: "auth",
-    context: approvalCopy(look.locale).context,
     body,
     attributes: ' data-approval-product="subkit"',
     ...opts,
