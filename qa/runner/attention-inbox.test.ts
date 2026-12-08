@@ -18,7 +18,7 @@ function pageFixture() {
   const dom = new JSDOM(`<html lang="en"><body>
     <main data-testid="inbox-page"><div data-slot="collection"><section><ul>
     <li id="search-attention:connector:c-1"><span><button><span title="Vendor">Vendor</span></button>
-    <span>Endpoint retires on Mar 10, 2028</span></span><button>Open</button></li>
+    <span>The connector “Vendor” needs an update — for 3 days.</span></span><button>Open</button></li>
     </ul></section></div></main>
     <li><span title="Unrelated">Unrelated</span></li></body></html>`);
   return {
@@ -31,7 +31,7 @@ test("bug #1190: shared reader finds connector rows in the Inbox collection", as
   const rows = await overviewRows(pageFixture());
   expect(rows).toHaveLength(1);
   expect(rows[0].name).toBe("Vendor");
-  expect(rows[0].hint).toBe("Endpoint retires on Mar 10, 2028");
+  expect(rows[0].hint).toBe("The connector “Vendor” needs an update — for 3 days.");
 });
 
 for (const cockpit of ["/cockpit", "/cockpit/i/local/chat"]) {
@@ -83,7 +83,9 @@ function observed() {
   for (const phase of ["retiring", "gone"]) {
     for (const lang of ["en", "de"]) {
       const row = value.cockpit[phase][lang];
-      row.text = row.hint;
+      row.text = `${row.name}\n${lang === "en"
+        ? `The connector “${row.name}” needs an update — for 3 days.`
+        : `Der Konnektor „${row.name}“ braucht eine Aktualisierung — seit 3 Tagen.`}`;
     }
   }
   return value;
@@ -107,4 +109,34 @@ test("Inbox verdict still rejects a 404 classified as endpoint_removed", () => {
   const value = observed();
   value.missing.readback.health_error_code = "endpoint_removed";
   expect(decide(value).deviation.row).toContain("N-1");
+});
+
+// Run from the cockpit directory so its own TypeScript aliases resolve normally.
+test("bug #1190: verdict accepts real Inbox model output in both phases and locales", () => {
+  const result = Bun.spawnSync([process.execPath, "-e", `
+    import { attentionInboxItem } from "./src/features/inbox/model/inbox-items.ts";
+    import { item, NOW } from "./src/features/overview/model/overview-model-fixtures.ts";
+    import { translate } from "./src/lib/i18n";
+    const rows = [];
+    for (const phase of ["retiring", "gone"]) {
+      for (const locale of ["en", "de"]) {
+        const source = item({
+          id: "connector:c-1", kind: "connector",
+          subject: { kind: "connector", id: "c-1", name: "Vendor" },
+          reason: "needs_update", deadline: "2028-03-10T12:00:00Z",
+          class: phase === "retiring" ? "decide" : "failing",
+          severity: phase === "retiring" ? "notice" : "urgent",
+        });
+        const view = attentionInboxItem(source, (k, v) => translate(locale, k, v), NOW);
+        rows.push({ phase, locale, name: view.title, text: [view.title, view.detail].join("\\n") });
+      }
+    }
+    console.log(JSON.stringify(rows));
+  `], { cwd: new URL("../../apps/cockpit", import.meta.url).pathname });
+  expect(result.exitCode).toBe(0);
+  const value = observed();
+  for (const row of JSON.parse(result.stdout.toString())) {
+    value.cockpit[row.phase][row.locale] = row;
+  }
+  expect(decide(value).status).toBe("passed");
 });
