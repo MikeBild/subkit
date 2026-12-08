@@ -62,7 +62,7 @@ function usageText(): string {
     "  --trials runs every selected scenario n times in sequence and aggregates the scores",
     "  --cleanup deletes every workflow, knowledge source, connector and conversation a scenario created",
     "  --recipient binds {recipient} in goals and content checks (env: SUBKIT_EVAL_RECIPIENT)",
-    "  --ask-before-writing: the key's user has “Always ask first” on, so write confirmations",
+    "  --ask-before-writing: the key's user has “Ask before writing” on, so write confirmations",
     "    and approvals are required and never count as needless questions",
     "",
     "A canary turn runs first; when the provider fails it twice, nothing is scored (exit 3).",

@@ -31,12 +31,12 @@ const en = {
   reasonAlwaysAsks:
     "Deleting, revoking, accepting or publishing proposals, and changes to credentials, access rights, settings or production always ask. You cannot switch this off, not with “Allow without asking” under request approvals and not for changes from AI clients.",
   reasonWriteGate:
-    "This action changes data in SubKit itself. “Request and device approvals” only covers requests to external systems and device actions, not changes to SubKit.",
+    "This action changes data in SubKit itself. Your rules only cover requests to external systems and device actions, not changes to SubKit.",
   reasonExternalDefault:
     "No “Allow without asking” rule covers this request. Rules only apply to connectors created after the rules were saved, or to existing connectors you applied them to.",
   reasonAskFirst:
-    "“Always ask first” is on for you. It applies to every write, even when the workspace allows requests without asking.",
-  reasonWorkspaceRule: "A rule under “Request and device approvals” asks before this request.",
+    "“Ask before writing” is on for you. It applies to every write, even when the workspace allows requests without asking.",
+  reasonWorkspaceRule: "One of your rules asks before this request.",
   reasonInput:
     "The inputs need a decision, for example a write, a connector’s full response or passing run data on.",
   reasonCredential: "The inputs contain credentials. This always asks.",
@@ -44,7 +44,7 @@ const en = {
   reasonHeldWrites:
     "The prepared run held back its writes. They are only sent after your decision.",
   openWorkspaceApprovals: "Open request approvals",
-  openAskFirst: "Open “Always ask first”",
+  openAskFirst: "Open “Ask before writing”",
   reasonChangeOptOut:
     "This action changes SubKit itself and can be undone. Admins can allow such changes from AI clients without asking under “Allow changes to SubKit from AI clients without asking”.",
   openChangeOptOut: "Open the setting for AI client changes",
@@ -168,13 +168,12 @@ const de: typeof en = {
   reasonAlwaysAsks:
     "Löschen, Widerrufen, das Übernehmen oder Veröffentlichen von Vorschlägen und Änderungen an Zugangsdaten, Rechten, Einstellungen oder an der Produktion fragen immer. Das lässt sich nicht abschalten, weder mit „Ohne Rückfrage“ unter den Freigaben für Anfragen noch für Änderungen über KI-Clients.",
   reasonWriteGate:
-    "Diese Aktion ändert Daten in SubKit selbst. „Freigaben für Anfragen und Geräteaktionen“ gilt nur für Anfragen an externe Systeme und für Geräteaktionen, nicht für Änderungen an SubKit.",
+    "Diese Aktion ändert Daten in SubKit selbst. Deine Regeln gelten nur für Anfragen an externe Systeme und für Geräteaktionen, nicht für Änderungen an SubKit.",
   reasonExternalDefault:
     "Für diese Anfrage gilt keine Regel „Ohne Rückfrage“. Regeln gelten nur für Connectors, die nach dem Speichern der Regeln angelegt wurden, oder für bestehende Connectors, auf die du sie angewendet hast.",
   reasonAskFirst:
-    "Bei dir ist „Immer vorher fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
-  reasonWorkspaceRule:
-    "Eine Regel unter „Freigaben für Anfragen und Geräteaktionen“ verlangt für diese Anfrage eine Rückfrage.",
+    "Bei dir ist „Vor dem Schreiben fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
+  reasonWorkspaceRule: "Eine deiner Regeln verlangt für diese Anfrage eine Rückfrage.",
   reasonInput:
     "Die Eingaben verlangen eine Entscheidung, etwa ein Schreibzugriff, die vollständige Antwort eines Connectors oder die Weitergabe von Run-Daten.",
   reasonCredential: "Die Eingaben enthalten Zugangsdaten. Das fragt immer.",
@@ -182,7 +181,7 @@ const de: typeof en = {
   reasonHeldWrites:
     "Der vorbereitete Run hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
   openWorkspaceApprovals: "Freigaben für Anfragen öffnen",
-  openAskFirst: "„Immer vorher fragen“ öffnen",
+  openAskFirst: "„Vor dem Schreiben fragen“ öffnen",
   reasonChangeOptOut:
     "Diese Aktion ändert SubKit selbst und lässt sich rückgängig machen. Admins können solche Änderungen über KI-Clients unter „Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben“ ohne Rückfrage zulassen.",
   openChangeOptOut: "Einstellung für KI-Clients öffnen",

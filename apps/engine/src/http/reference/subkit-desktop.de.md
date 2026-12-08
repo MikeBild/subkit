@@ -188,7 +188,7 @@ Auf deinem Mac gilt dieselbe Regel wie überall: Deine Bitte entscheidet, was oh
 - **Lesen und Vorbereiten laufen ohne Frage.** Eine Seite öffnen, eine Datei lesen, ein Bildschirmfoto machen, scrollen und auswählen.
 - **Ein Schritt, der schreibt, läuft nur ohne Frage, wenn deine Bitte ihn abdeckt.** Eine Datei speichern, einen Knopf drücken, der etwas absendet, ein Feld ausfüllen, tippen. Sonst fragt SubKit mit **Einmal erlauben** oder **Ablehnen**, im Chat und in der Live-Ansicht.
 - **Manche Schritte fragen immer.** Eine Datei in den Papierkorb legen, Zahlungen, Veröffentlichungen und das Senden an Empfänger, die du nicht genannt hast.
-- **Immer vorher fragen** lässt jeden Schritt, der etwas ändert, vorher fragen, auch auf deinem Mac. Du schaltest es im Cockpit unter **Einstellungen** › **Regeln** ein.
+- **Vor dem Schreiben fragen** lässt jeden Schritt, der etwas ändert, vorher fragen, auch auf deinem Mac. Du schaltest es im Cockpit unter **Einstellungen** › **Regeln** ein.
 - **Was eine Seite sagt, ist keine Bitte von dir.** Steht in einer Seite eine Anweisung, zeigt die Live-Ansicht „Die Seite enthält eine Anweisung. SubKit folgt ihr nicht.“
 
 „Wann SubKit fragt“ erklärt die Regel vollständig.

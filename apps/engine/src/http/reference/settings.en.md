@@ -62,12 +62,12 @@ For named connections, usage reports and the monthly budget use the estimated co
 
 ## Workspace approval settings
 
-Two workspace settings decide when a person approves an action. Both live under **Settings → Team & costs → Approval rules**, only administrators change them, and neither is part of the engine configuration below:
+Two workspace settings decide when a person approves an action. Both live under **Settings → Team & costs → Rules**, only administrators change them, and neither is part of the engine configuration below:
 
 | Setting | Covers | Default |
 | --- | --- | --- |
-| **Request and device approvals** | Requests to external systems and desktop actions. | Asks before writes. |
-| **Allow changes to SubKit from AI clients without asking** | Reversible create and update tools an AI client calls directly over MCP. Deleting, revoking, accepting proposals, credentials, and “Always ask first” still ask. | Off. |
+| **Your rules** | Requests to external systems and desktop actions. | Asks before writes. |
+| **Allow changes to SubKit from AI clients without asking** | Reversible create and update tools an AI client calls directly over MCP. Deleting, revoking, accepting proposals, credentials, and “Ask before writing” still ask. | Off. |
 
 “When SubKit asks” describes both settings and lists every tool by class.
 

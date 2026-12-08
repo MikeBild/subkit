@@ -4,6 +4,7 @@ import { Skeleton } from "@ui/atoms/skeleton";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { BookOpenCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import {
   APPROVAL_RULES_KEY,
@@ -20,6 +21,7 @@ import {
   DataState,
   IconTile,
   SectionHeading,
+  SectionSubheading,
   useConfirmTarget,
 } from "@/components/cockpit/patterns";
 import { ruleName } from "@/features/chat";
@@ -166,7 +168,7 @@ export function RuleRow({
   );
 }
 
-export function RulesArea() {
+export function RulesArea({ workspace }: { workspace?: ReactNode }) {
   const { t, dateTime } = useI18n();
   const client = useQueryClient();
   const rules = useQuery({
@@ -210,14 +212,18 @@ export function RulesArea() {
   });
   if (rules.isError)
     return (
-      <ErrorNotice
-        testId="settings-rules-load-failed"
-        kind="rulesNotLoaded"
-        title={t("rules.loadFailed")}
-        body={t("setup.loadFailedBody")}
-        primary={{ label: t("pattern.retry"), onClick: () => void rules.refetch() }}
-        rows={errorRows(rules.error, t)}
-      />
+      <div className={RULES_AREA} data-testid="settings-area-rules">
+        <AskFirstSwitch />
+        {workspace}
+        <ErrorNotice
+          testId="settings-rules-load-failed"
+          kind="rulesNotLoaded"
+          title={t("rules.loadFailed")}
+          body={t("setup.loadFailedBody")}
+          primary={{ label: t("pattern.retry"), onClick: () => void rules.refetch() }}
+          rows={errorRows(rules.error, t)}
+        />
+      </div>
     );
   if (!rules.data)
     return (
@@ -238,27 +244,45 @@ export function RulesArea() {
   return (
     <div className={RULES_AREA} data-testid="settings-area-rules">
       <AskFirstSwitch />
-      {active.length + offered.length === 0 ? (
-        <div data-testid="settings-rules-empty">
-          <EmptyState icon={BookOpenCheck} title={t("rules.empty")} text={t("rules.emptyText")} />
-        </div>
-      ) : (
-        <Panel className={RULES_PANEL}>
-          <ul className="divide-y" data-testid="settings-rules-list">
-            {[...offered, ...active].map((rule) => (
-              <RuleRow
-                key={rule.id}
-                rule={rule}
-                busy={busy}
-                renewing={renew.isPending && renew.variables?.id === rule.id}
-                onRevoke={revokingConfirm.ask}
-                onRenew={(target) => renew.mutate(target)}
-                onDecide={(target, accept) => decide.mutate({ rule: target, accept })}
+      <section className="flex flex-col gap-3" data-testid="settings-your-rules">
+        <SectionHeading>{t("approvalSettings.rules.title")}</SectionHeading>
+        <p className="text-sm text-muted-foreground">{t("approvalSettings.rules.hint")}</p>
+        {workspace ?? (
+          <p className="text-sm text-muted-foreground" data-testid="settings-rules-admin-only">
+            {t("approvalSettings.rules.adminOnly")}
+          </p>
+        )}
+        {active.length + offered.length === 0 ? (
+          workspace ? null : (
+            <div data-testid="settings-rules-empty">
+              <EmptyState
+                icon={BookOpenCheck}
+                title={t("rules.empty")}
+                text={t("rules.emptyText")}
               />
-            ))}
-          </ul>
-        </Panel>
-      )}
+            </div>
+          )
+        ) : (
+          <>
+            <SectionSubheading>{t("approvalSettings.offered.title")}</SectionSubheading>
+            <Panel className={RULES_PANEL}>
+              <ul className="divide-y" data-testid="settings-rules-list">
+                {[...offered, ...active].map((rule) => (
+                  <RuleRow
+                    key={rule.id}
+                    rule={rule}
+                    busy={busy}
+                    renewing={renew.isPending && renew.variables?.id === rule.id}
+                    onRevoke={revokingConfirm.ask}
+                    onRenew={(target) => renew.mutate(target)}
+                    onDecide={(target, accept) => decide.mutate({ rule: target, accept })}
+                  />
+                ))}
+              </ul>
+            </Panel>
+          </>
+        )}
+      </section>
       <ConfirmDialog
         {...revokingConfirm.dialog()}
         object={t("rules.revokeObject", { rule: revoking ? ruleName(revoking, t) : "" })}

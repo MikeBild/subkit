@@ -26,12 +26,12 @@ function shown(
   );
 }
 
-describe("always ask first", () => {
+describe("ask before writing", () => {
   test("the switch names the rule and what still runs without a question", () => {
     const html = shown(false);
-    expect(html).toContain("Immer vorher fragen");
+    expect(html).toContain("Vor dem Schreiben fragen");
     expect(html).toContain("Lesen fragt nie.");
-    expect(shown(false, "en")).toContain("Always ask first");
+    expect(shown(false, "en")).toContain("Ask before writing");
   });
 
   test("the switch reads the stored choice", () => {

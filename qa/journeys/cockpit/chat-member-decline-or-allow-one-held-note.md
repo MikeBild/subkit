@@ -5,7 +5,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Goal:** Einmalig über einen Schreibvorgang im Chat entscheiden  
 **Who:** Workspace-Mitglied  
 **Given:** Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.  
-**When:** Always ask first für das eigene Konto einstellen, den Notizvorgang zuerst ablehnen und danach einmal erlauben.  
+**When:** Ask before writing für das eigene Konto einstellen, den Notizvorgang zuerst ablehnen und danach einmal erlauben.  
 **Read back through:** Cockpit und unabhängige HTTP-Rücklesung  
 **Status:** automated · suite `chat-consent`
 

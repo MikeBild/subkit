@@ -60,7 +60,7 @@ Mit dieser Antwort braucht jede Workflow-Freigabe im Arbeitsbereich zwei verschi
 
 Jede Änderung wirkt sofort auf die genannte Einstellung.
 
-Wann SubKit vor einem Schritt fragt, ist keine Antwort der Einrichtung. Das entscheiden dein Auftrag und deine Regeln; wie, steht in „Wann SubKit fragt“, auch die Regel **Immer vorher fragen**.
+Wann SubKit vor einem Schritt fragt, ist keine Antwort der Einrichtung. Das entscheiden dein Auftrag und deine Regeln; wie, steht in „Wann SubKit fragt“, auch die Regel **Vor dem Schreiben fragen**.
 
 Die Übersicht der **Einstellungen** zeigt deine Wahl in einer Zeile, zum Beispiel „Erst im Test · Sofort“.
 

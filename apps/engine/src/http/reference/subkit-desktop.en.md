@@ -188,7 +188,7 @@ On your Mac, the same rule applies as everywhere: your request decides what runs
 - **Reading and preparing run without a question.** Opening a page, reading a file, taking a screenshot, scrolling and selecting.
 - **A step that writes runs without a question only when your request covers it.** Saving a file, pressing a button that sends, filling in a field, typing. Otherwise SubKit asks: in the chat with **Allow once** or **Decline**, in the live view with **Allow once** or **Deny**.
 - **Some steps always ask.** Putting a file in the Trash, payments, publishing and sending to recipients you did not name.
-- **Always ask first** makes every step that changes something ask you, also on your Mac. You turn it on under **Settings** › **Rules** in the Cockpit.
+- **Ask before writing** makes every step that changes something ask you, also on your Mac. You turn it on under **Settings** › **Rules** in the Cockpit.
 - **What a page says is not your request.** When a page contains an instruction, the live view shows “The page contains an instruction. SubKit does not follow it.”
 
 “When SubKit asks” explains the rule in full.

@@ -66,12 +66,12 @@ Der Nutzungsbericht und das Monatsbudget verwenden bei benannten Verbindungen di
 
 ## Freigaben im Arbeitsbereich
 
-Zwei Einstellungen des Arbeitsbereichs legen fest, wann eine Person eine Aktion freigibt. Beide stehen unter **Einstellungen → Team & Kosten → Freigaberegeln**, nur Administratoren ändern sie, und keine gehört zur Engine-Konfiguration unten:
+Zwei Einstellungen des Arbeitsbereichs legen fest, wann eine Person eine Aktion freigibt. Beide stehen unter **Einstellungen → Team & Kosten → Regeln**, nur Administratoren ändern sie, und keine gehört zur Engine-Konfiguration unten:
 
 | Einstellung | Gilt für | Standard |
 | --- | --- | --- |
-| **Freigaben für Anfragen und Geräteaktionen** | Anfragen an externe Systeme und Desktop-Aktionen. | Fragt vor schreibenden Aktionen. |
-| **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** | Umkehrbare Anlage- und Änderungs-Tools, die ein KI-Client direkt über MCP aufruft. Löschen, Widerrufen, das Übernehmen von Vorschlägen, Zugangsdaten und „Immer vorher fragen“ fragen weiter. | Aus. |
+| **Deine Regeln** | Anfragen an externe Systeme und Desktop-Aktionen. | Fragt vor schreibenden Aktionen. |
+| **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** | Umkehrbare Anlage- und Änderungs-Tools, die ein KI-Client direkt über MCP aufruft. Löschen, Widerrufen, das Übernehmen von Vorschlägen, Zugangsdaten und „Vor dem Schreiben fragen“ fragen weiter. | Aus. |
 
 „Wann SubKit fragt“ beschreibt beide Einstellungen und ordnet jedes Tool einer Klasse zu.
 

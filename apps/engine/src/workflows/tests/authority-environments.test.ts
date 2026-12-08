@@ -61,6 +61,8 @@ const authority = (execution_environment: "dev" | "prod", ready_for_new_run: boo
 const READY = {
   state: "approved" as const,
   ready_for_new_run: true,
+  authority_id: null,
+  valid_from: "2026-01-01T00:00:00.000Z",
   workflow_version_id: null,
   version: null,
   valid_until: null,
@@ -92,6 +94,8 @@ test("authority environment summary names the covered version and its validity",
   expect(summarizeAuthorityEnvironments([revoked, until]).prod).toEqual({
     state: "approved",
     ready_for_new_run: true,
+    authority_id: null,
+    valid_from: "2026-01-01T00:00:00.000Z",
     workflow_version_id: "v2",
     version: 2,
     valid_until: "2026-02-01T00:00:00.000Z",
@@ -102,6 +106,27 @@ test("authority environment summary names the covered version and its validity",
     state: "revoked",
     ready_for_new_run: false,
     version: 1,
+  });
+});
+
+test("authority environment summary names the approval to revoke and since when it applies", () => {
+  const older = {
+    ...authority("prod", false),
+    id: "11111111-1111-4111-8111-111111111111",
+    valid_from: "2026-01-01T00:00:00.000Z",
+  };
+  const ready = {
+    ...authority("prod", true),
+    id: "22222222-2222-4222-8222-222222222222",
+    valid_from: "2026-03-04T05:06:07.000Z",
+  };
+  expect(summarizeAuthorityEnvironments([older, ready]).prod).toMatchObject({
+    authority_id: "22222222-2222-4222-8222-222222222222",
+    valid_from: "2026-03-04T05:06:07.000Z",
+  });
+  expect(summarizeAuthorityEnvironments([older]).prod).toMatchObject({
+    authority_id: "11111111-1111-4111-8111-111111111111",
+    ready_for_new_run: false,
   });
 });
 

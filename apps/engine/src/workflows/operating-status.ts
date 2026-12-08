@@ -41,6 +41,8 @@ export interface OperatingStatusAccess {
 export interface WorkflowAuthorityEnvironmentSummary {
   state: WorkflowAuthority["state"];
   ready_for_new_run: boolean;
+  authority_id: string | null;
+  valid_from: string | null;
   workflow_version_id: string | null;
   version: number | null;
   valid_until: string | null;
@@ -49,6 +51,7 @@ export interface WorkflowAuthorityEnvironmentSummary {
 }
 
 export type VersionedWorkflowAuthority = WorkflowAuthority & {
+  id?: string;
   workflow_version_id?: string;
   version?: number | null;
 };
@@ -74,6 +77,8 @@ export function summarizeAuthorityEnvironments(
     summary[environment] = {
       state: chosen.state,
       ready_for_new_run: ready !== undefined,
+      authority_id: chosen.id ?? null,
+      valid_from: chosen.valid_from ?? null,
       workflow_version_id: chosen.workflow_version_id ?? null,
       version: chosen.version ?? null,
       valid_until: chosen.valid_until,

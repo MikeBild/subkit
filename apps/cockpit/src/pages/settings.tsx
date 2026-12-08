@@ -38,6 +38,8 @@ import {
   AreaListSkeleton,
   applySettingsPatch,
   areaStatus,
+  ConfirmedWorkflows,
+  ConfirmPlaces,
   changedSettings,
   cockpitSettings,
   DevicesArea,
@@ -45,6 +47,7 @@ import {
   type EngineAreaId,
   ExternalApprovals,
   engineSettingsAccess,
+  HeldRuns,
   HelpArea,
   isPersonalArea,
   LaunchAtLoginRow,
@@ -565,12 +568,18 @@ export function SettingsPage() {
           frame(
             "rules",
             <>
-              <RulesArea />
+              <RulesArea
+                workspace={
+                  session.principal.role_name === "admin" && permissions.includes("rbac:write") ? (
+                    <ExternalApprovals key={tenantId} tenant={tenantId} />
+                  ) : undefined
+                }
+              />
+              {permissions.includes("workflow:read") ? <ConfirmedWorkflows /> : null}
+              {permissions.includes("execution:read") ? <HeldRuns /> : null}
+              <ConfirmPlaces />
               {session.principal.role_name === "admin" && permissions.includes("rbac:write") && (
-                <>
-                  <ExternalApprovals key={tenantId} tenant={tenantId} />
-                  <McpChangeApprovals key={`mcp-${tenantId}`} tenant={tenantId} />
-                </>
+                <McpChangeApprovals key={`mcp-${tenantId}`} tenant={tenantId} />
               )}
             </>,
           )
