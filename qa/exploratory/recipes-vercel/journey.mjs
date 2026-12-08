@@ -172,7 +172,7 @@ async function cockpitRun(draft,definition,input,receipt,offset){
       assert.equal(report.ledger.length,offset);
       await shot(memberPage,definition.slug+'-run-once');
       const [decision]=await Promise.all([memberPage.waitForResponse(r=>r.request().method()==='POST'&&
-        /\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),allow.click()]);
+        /\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),allow.click()]);
       receipt.one_shot_http=decision.status();
       assert.equal(decision.status(),200);
     }

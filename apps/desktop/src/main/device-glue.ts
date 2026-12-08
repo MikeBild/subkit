@@ -8,13 +8,12 @@ import { browserCliPath } from "../shared/local/browser-runtime.ts";
 import type { ComputerSnapshot } from "../shared/local/computer-allowances.ts";
 import { wireAllowances } from "../shared/local/files-allowances.ts";
 import {
+  answerAsk,
   askedEvent,
   confirmationsPath,
   type PendingAsk,
   pendingAsks,
   requestedDevice,
-  respondBody,
-  respondPath,
 } from "../shared/local/live-confirmations.ts";
 import { endsSession } from "../shared/local/live-progress.ts";
 import type { LiveDecision } from "../shared/local/live-view-model.ts";
@@ -255,12 +254,14 @@ export class DeviceGlue {
     const api = this.options.target()?.api;
     if (!ask || !api) return;
     this.asks.delete(confirmationId);
-    const response = await api
-      .send("POST", respondPath(ask), respondBody(decision))
-      .catch((error: unknown) => {
-        this.options.onError("live.confirm", error);
-        return null;
-      });
+    const response = await answerAsk(
+      (method, path, body) => api.send(method, path, body),
+      ask,
+      decision,
+    ).catch((error: unknown) => {
+      this.options.onError("live.confirm", error);
+      return null;
+    });
     if (response && response.status >= 300)
       this.options.onError("live.confirm", new Error(`respond ${response.status}`));
   }

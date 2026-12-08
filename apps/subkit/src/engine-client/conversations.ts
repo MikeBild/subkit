@@ -104,14 +104,59 @@ type CreateConversationBody = ApiBody<"/v1/conversations", "post">;
 
 type AppendConversationMessageBody = ApiBody<"/v1/conversations/{id}/messages", "post">;
 
-function respondElicitationBody(
-  output: unknown,
-  reason: string | undefined,
-): ApiBody<"/v1/conversations/{id}/elicitations/{elicitation_id}/respond", "post"> {
+type CardActBody = ApiBody<"/v1/conversations/{id}/cards/{card_id}/act", "post">;
+
+type CardActResponse = Schemas["ActChatCardResponse"];
+
+const CARD_ALREADY_ANSWERED = "card_already_answered";
+
+function cardActOutput(output: unknown): Record<string, unknown> | undefined {
+  if (output === null || output === undefined) return undefined;
+  if (typeof output === "object" && !Array.isArray(output))
+    return output as Record<string, unknown>;
+  if (typeof output === "string") return { text: output };
+  return { value: output };
+}
+
+export function cardActBody(output: unknown, reason: string | undefined): CardActBody {
+  const answer = cardActOutput(output);
   return {
-    output,
-    ...(reason ? { reason } : {}),
+    action: "answer",
+    ...(answer ? { output: answer } : {}),
+    ...(reason ? { reason: reason.slice(0, 200) } : {}),
   };
+}
+
+export function cardActPath(conversationId: string, cardId: string): string {
+  return `/v1/conversations/${encodeURIComponent(conversationId)}/cards/${encodeURIComponent(cardId)}/act`;
+}
+
+function sseFrame(event: string, data: unknown): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+async function streamOfCardReply(res: Response): Promise<Response> {
+  if (!res.headers.get("content-type")?.includes("application/json")) return res;
+  const reply = (await res.json().catch(() => null)) as CardActResponse | null;
+  const body = reply?.outcome
+    ? sseFrame("outcome", reply.outcome)
+    : sseFrame("error", {
+        code: CARD_ALREADY_ANSWERED,
+        message: "This question was already answered.",
+        ...(reply?.card ? { details: { card: reply.card } } : {}),
+      });
+  return new Response(body, {
+    status: 200,
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
+function isAlreadyAnswered(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.name === "EngineError" &&
+    (error as EngineError).code === CARD_ALREADY_ANSWERED
+  );
 }
 
 export const conversationsMethods = {
@@ -266,7 +311,7 @@ export const conversationsMethods = {
     });
     return data as Schemas["CompactConversationResponse"];
   },
-  respondElicitationStream(
+  async respondElicitationStream(
     this: EngineClient,
     conversationId: string,
     elicitationId: string,
@@ -274,10 +319,12 @@ export const conversationsMethods = {
     reason?: string,
     debugContext?: DebugCorrelationFields,
   ): Promise<Response> {
-    return this.streamPost(
-      `/v1/conversations/${conversationId}/elicitations/${elicitationId}/respond`,
-      respondElicitationBody(output, reason),
-      debugContext,
+    return streamOfCardReply(
+      await this.streamPost(
+        cardActPath(conversationId, elicitationId),
+        cardActBody(output, reason),
+        debugContext,
+      ),
     );
   },
 
@@ -289,16 +336,28 @@ export const conversationsMethods = {
     reason?: string,
     debugContext?: DebugCorrelationFields,
   ): Promise<ConversationRunOutcome> {
-    const path = `/v1/conversations/${conversationId}/elicitations/${elicitationId}/respond`;
-    const body = respondElicitationBody(output, reason);
-    try {
-      return await this.request<ConversationRunOutcome>(
+    const path = cardActPath(conversationId, elicitationId);
+    const body = cardActBody(output, reason);
+    const recovered = async (strategy: string): Promise<ConversationRunOutcome> => {
+      debugLog(
+        "http.transport_recovery",
+        { path, strategy, elicitation_id: elicitationId },
+        { ...this.debugContext(debugContext), conversation_id: conversationId },
+      );
+      return synthesizeRecoveredOutcome(await this.getConversation(conversationId));
+    };
+    const act = async (): Promise<ConversationRunOutcome> => {
+      const reply = await this.request<CardActResponse>(
         "POST",
         path,
         body,
         undefined,
         debugContext,
       );
+      return reply.outcome ?? recovered("card_act_replay_via_detail");
+    };
+    try {
+      return await act();
     } catch (err) {
       if (!isTransientSocketDrop(err)) throw err;
       debugLog(
@@ -312,31 +371,9 @@ export const conversationsMethods = {
       );
       await sleepMs(2000);
       try {
-        return await this.request<ConversationRunOutcome>(
-          "POST",
-          path,
-          body,
-          undefined,
-          debugContext,
-        );
+        return await act();
       } catch (retryErr) {
-        if (
-          retryErr instanceof Error &&
-          retryErr.name === "EngineError" &&
-          (retryErr as EngineError).code === "elicitation_already_resolved"
-        ) {
-          debugLog(
-            "http.transport_recovery",
-            {
-              path,
-              strategy: "respond_elicitation_replay_via_detail",
-              elicitation_id: elicitationId,
-            },
-            { ...this.debugContext(debugContext), conversation_id: conversationId },
-          );
-          const detail = await this.getConversation(conversationId);
-          return synthesizeRecoveredOutcome(detail);
-        }
+        if (isAlreadyAnswered(retryErr)) return recovered("respond_elicitation_replay_via_detail");
         throw retryErr;
       }
     }

@@ -218,7 +218,7 @@ describe("a person stores the App Store key for the connector environment a sche
 
   test("the automation readiness of the production schedule is now eligible", async () => {
     const updated = await subkit(schedulesCommand, ["update", scheduleId, "--cron", "0 7 1 1 *"]);
-    expect(updated.stderr).toContain("recurring runs can be approved (prod)");
+    expect(updated.stderr).toContain("automation: ready (prod)");
     const diagnosis = await journeyFetch(
       ctx,
       `/v1/workflows/${workflowId}/diagnosis?environment=prod`,

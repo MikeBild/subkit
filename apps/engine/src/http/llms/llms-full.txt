@@ -3927,7 +3927,7 @@ The table in “Cockpit as an app” shows how it differs from the installed web
 ### What you need
 
 - A Mac with Apple silicon and macOS 13 or later, or an x64 PC with Windows 10 or 11.
-- For a server: a SubKit server of version 12.1.0 or later. Enter its HTTP or HTTPS address, including its port.
+- For a server: a SubKit server of version 14.10.0 or later. Enter its HTTP or HTTPS address, including its port.
 - An account you can sign in to the Cockpit with in the browser, an invitation link from your invitation email, or a new account for a workspace of your own.
 - For a workspace only on your Mac: no server. Connect an API key for Anthropic, OpenAI or Google Gemini, or a model server on your Mac later when you need it.
 
@@ -5077,11 +5077,11 @@ Afterwards you know what your server tells the app, which two settings you can s
 
 ### What you need
 
-- An engine of version 12.1.0 or later. The update runs the migrations for the app’s sign-in.
+- An engine of version 14.10.0 or later. The update runs the migrations for the app’s sign-in.
 - The HTTP or HTTPS origin of the engine, including its port.
 - A working way to sign in to the Cockpit in the browser. The app uses exactly this sign-in and no API key.
 - The app itself. SubKit Desktop runs on a Mac with Apple Silicon and macOS 13 or later; the Windows app is coming soon. [Download it for Mac](https://github.com/MikeBild/subkit/releases/latest/download/subkit-desktop-mac-arm64.dmg); the link always serves the newest release. To build and distribute it yourself, see below. The Cockpit as an installed web app works on every system.
-- For the local capabilities (files, browser and apps on the Mac) an engine of version 12.1.0 or later.
+- For the local capabilities (files, browser and apps on the Mac) an engine of version 14.10.0 or later.
 
 ### What the server tells the app
 
@@ -5109,7 +5109,7 @@ Before every connection the app reads `GET /.well-known/service-descriptor.json`
 
 | Field | Meaning |
 | --- | --- |
-| `version` | The version of the engine. The app requires at least 12.1.0. |
+| `version` | The version of the engine. The app requires at least 14.10.0. |
 | `clients.desktop.min_version` | The oldest app version this server accepts. An older app asks for an update instead of signing in. |
 | `clients.desktop.login.start` | The address the app opens in the browser. |
 | `clients.desktop.login.session` | The address where the app exchanges its code for a session. |
@@ -5232,7 +5232,7 @@ An exchange with an unknown code only appears in the engine log, not in the audi
 
 | What you see | What to do |
 | --- | --- |
-| The app reports the server as too old | Check `version` in the service descriptor. The app needs 12.1.0 or later and the section `clients.desktop`. |
+| The app reports the server as too old | Check `version` in the service descriptor. The app needs 14.10.0 or later and the section `clients.desktop`. |
 | The app reports that the server does not offer the sign-in it needs | The app is a development build and your server does not accept `subkit-dev://callback`, or `login` is missing in the descriptor. |
 | `400 invalid_redirect_uri` at the start | The app’s target is not in `callbacks`. Use a production build or switch on `server.desktop_dev_callback`. |
 | `401 invalid_grant` at the exchange | The code is unknown, used, expired or does not match the `code_verifier`. The person starts the sign-in again. |

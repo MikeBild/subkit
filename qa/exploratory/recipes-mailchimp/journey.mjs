@@ -296,7 +296,7 @@ async function stockOneShot(tenant){
     await allow.waitFor({timeout:18000});
     assert.deepEqual(await readBook(),prior);
     await page.screenshot({path:join(evidence,'add-member-stock-approval.png'),animations:'disabled'});
-    const [decide]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&/\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),allow.click()]);
+    const [decide]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&/\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),allow.click()]);
     assert.equal(decide.status(),200);
     const one={slug:'add-member',variant:'stock',input,decisionStatus:decide.status(),before:prior.members};
     cohort.recipes.push(one);

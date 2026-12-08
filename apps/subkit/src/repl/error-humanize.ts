@@ -294,6 +294,9 @@ function providerHint(err: EngineError): string | null {
   if (err.code === "pending_elicitation_blocked") {
     return "resolve the open dialog first — the conversation is paused and waiting for your input";
   }
+  if (err.code === "card_already_answered") {
+    return "already answered — engine has the answer; no second turn needed";
+  }
   if (err.code === "elicitation_already_resolved") {
     const details =
       err.details && typeof err.details === "object"
