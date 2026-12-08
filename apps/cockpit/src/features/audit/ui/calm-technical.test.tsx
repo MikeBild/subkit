@@ -153,3 +153,112 @@ for (const locale of ["de", "en"] as const)
       }
     },
   );
+
+for (const locale of ["de", "en"] as const) {
+  test(`AC-5/9: ${locale} disclosure uses its accessible name, not just visible text`, () => {
+    const title = locale === "de" ? "Technische Angaben" : "Technical details";
+    const check = (attributes: string, text = title, label = title) =>
+      technicalErrors(
+        new JSDOM(
+          `<span id="label" hidden>${label}</span><div><button aria-expanded="false" ${attributes}>${text}</button></div>`,
+        ).window.document,
+        title,
+      );
+    expect(check("")).toEqual([]);
+    expect(check(`aria-label="${title}"`, "Debug")).toEqual([]);
+    expect(check('aria-label="Debug"')).toContain("disclosure name");
+    expect(check('aria-labelledby="label"', "Debug")).toEqual([]);
+    expect(check('aria-labelledby="label"', title, "Debug")).toContain("disclosure name");
+  });
+}
+
+test("AC-5/9: responsive monospace utilities outside the disclosure are rejected", () => {
+  for (const className of ["md:font-mono", "hidden md:block md:font-mono", "lg:font-mono"]) {
+    const doc = new JSDOM(
+      `<div><button aria-expanded="false">Technical details</button></div><span class="${className}">raw</span>`,
+    ).window.document;
+    expect(technicalErrors(doc, "Technical details")).toContain("escaped technical content");
+  }
+});
+
+domTest(
+  "AC-5/9: browser validates localized accessible names and desktop-only monospace escapes",
+  async () => {
+    const { chromium } = await import("playwright");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const endpoint = process.env.SUBKIT_TEST_BROWSER_WS;
+    const browser = endpoint
+      ? await chromium.connect(endpoint, { exposeNetwork: "<loopback>" })
+      : await chromium.launch();
+    const page = await browser.newPage();
+    try {
+      for (const locale of ["de", "en"] as const) {
+        const title = locale === "de" ? "Technische Angaben" : "Technical details";
+        for (const surface of ["detail", "audit"]) {
+          const html = renderToStaticMarkup(
+            <UiProvider lang={locale}>
+              <I18nContext.Provider value={i18nValue(locale)}>
+                {surface === "detail" ? (
+                  <DetailPage title="Example">
+                    <TechDetail kind="audit" rows={[["Code", "raw"]]} />
+                  </DetailPage>
+                ) : (
+                  <AuditKindDetail kind="error" entry={ENTRY} />
+                )}
+              </I18nContext.Provider>
+            </UiProvider>,
+          );
+          await page.setContent(html);
+          const toggle = page.locator("button[aria-expanded]");
+          expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(1);
+          await toggle.evaluate((node) => node.setAttribute("aria-label", "Debug"));
+          expect(await toggle.textContent()).toBe(title);
+          expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(0);
+          await toggle.evaluate((node, name) => {
+            node.setAttribute("aria-label", name);
+            node.textContent = "Debug";
+          }, title);
+          expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(1);
+          await page.setContent(html);
+          // A responsive utility can escape the disclosure only at desktop width.
+          await page.addStyleTag({
+            content:
+              "body { font-family: sans-serif; } .escaped { display: none; } @media (min-width: 768px) { .escaped { display: block; font-family: monospace; } }",
+          });
+          const escapes = () =>
+            page.locator("body *").evaluateAll(
+              (nodes) =>
+                nodes.filter((node) => {
+                  const style = getComputedStyle(node);
+                  return (
+                    node.textContent?.trim() &&
+                    style.fontFamily.includes("monospace") &&
+                    node.getClientRects().length > 0 &&
+                    !document
+                      .querySelector('button[aria-expanded="true"]')
+                      ?.parentElement?.querySelector(":scope > [data-layout]")
+                      ?.contains(node)
+                  );
+                }).length,
+            );
+          await page.setViewportSize({ width: 1280, height: 800 });
+          expect(await escapes()).toBe(0);
+          await page.locator("body").evaluate((body) => {
+            const span = document.createElement("span");
+            span.className = "escaped";
+            span.textContent = "raw_engine_failure_42";
+            body.append(span);
+          });
+          await page.setViewportSize({ width: 375, height: 800 });
+          expect(await escapes()).toBe(0);
+          await page.setViewportSize({ width: 1280, height: 800 });
+          expect(await toggle.getAttribute("aria-expanded")).toBe("false");
+          expect(await escapes()).toBe(1);
+        }
+      }
+    } finally {
+      await page.close();
+      await browser.close();
+    }
+  },
+);

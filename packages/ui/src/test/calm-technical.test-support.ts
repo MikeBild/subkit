@@ -1,3 +1,14 @@
+// Browser tests additionally verify these names through the accessibility tree.
+function disclosureName(node: Element | null | undefined): string | undefined {
+  if (!node) return undefined;
+  const ids = node.getAttribute("aria-labelledby")?.trim().split(/\s+/);
+  const labels = ids
+    ?.map((id) => node.ownerDocument.getElementById(id))
+    .filter((el) => el !== null);
+  if (labels?.length) return labels.map((el) => el.textContent?.trim()).join(" ");
+  return node.getAttribute("aria-label")?.trim() || node.textContent?.trim();
+}
+
 export function technicalErrors(root: ParentNode, title: string, open = false): string[] {
   const toggles = [...root.querySelectorAll("button[aria-expanded], details")];
   const errors: string[] = [];
@@ -5,8 +16,8 @@ export function technicalErrors(root: ParentNode, title: string, open = false): 
   const toggle = toggles[0];
   if (
     (toggle?.tagName === "DETAILS"
-      ? toggle.querySelector(":scope > summary")?.textContent?.trim()
-      : toggle?.textContent?.trim()) !== title
+      ? disclosureName(toggle.querySelector(":scope > summary"))
+      : disclosureName(toggle)) !== title
   )
     errors.push("disclosure name");
   if (
@@ -20,10 +31,11 @@ export function technicalErrors(root: ParentNode, title: string, open = false): 
       ? toggle
       : toggle?.parentElement?.querySelector(":scope > [data-layout]");
   if (open && !panel) errors.push("missing technical panel");
-  for (const node of root.querySelectorAll(
-    'kbd, samp, tt, code, pre, .font-mono, [style*="monospace"], [style*="--font-mono"]',
-  )) {
-    if (!open || !panel?.contains(node)) errors.push("escaped technical content");
+  for (const node of root.querySelectorAll("kbd, samp, tt, code, pre, [class], [style]")) {
+    const mono =
+      node.matches('kbd, samp, tt, code, pre, [style*="monospace"], [style*="--font-mono"]') ||
+      [...node.classList].some((token) => token.split(":").at(-1) === "font-mono");
+    if (mono && (!open || !panel?.contains(node))) errors.push("escaped technical content");
   }
   return errors;
 }

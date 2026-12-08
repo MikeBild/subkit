@@ -43,3 +43,7 @@ Desktop's err.code, err.url, err.app and err.needs are produced by connect/domai
 ## Owner change request on f7e5d64
 
 Count visual colored dots per item even without accessible names, and title-only markers. Count native disclosures alongside button disclosures and include all semantic monospace elements. Derive audit technical keys from their rendering data flow: the array passed to TechDetail rows and tech:true facts filtered into TechDetail; reject keys also used in ordinary rendering. Keep the existing verified classifications for other surfaces, copy, and exception ceilings unchanged. Add red fixtures for each escaped variant and both audit copy rules before changing helpers.
+
+## Review of 0ca916c
+
+Exercise Collection's `status` input in both views, treating its adjacent decorative dot and label as one indicator while rejecting a second indicator per item (including state plus status). Preserve the rendered UI. Check disclosure accessible names, including ARIA overrides, in both languages. Extend technical detection to responsive font-mono utilities and computed monospace styling; prove the desktop-only escape in Chromium at 1280px and its clean counterpart at 375px. Add only test fixtures/helpers and this plan; the approved reference and production components remain unchanged.

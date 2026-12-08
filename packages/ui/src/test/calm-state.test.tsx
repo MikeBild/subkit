@@ -16,6 +16,16 @@ function occurrences(html: string, state: string) {
     [...doc.querySelectorAll("[aria-label], [title], .rounded-full")].filter((el) => {
       const name = el.getAttribute("aria-label") ?? el.getAttribute("title");
       if (name) return name === state && !el.textContent?.includes(state);
+      // A decorative dot adjacent to its label is one status indicator.
+      // A standalone second dot (including a sibling of the label wrapper) is not.
+      const label = el.parentElement;
+      if (
+        el.matches('[aria-hidden="true"].rounded-full') &&
+        label?.matches(".inline-flex") &&
+        label.textContent?.trim() === state &&
+        label.querySelectorAll(".rounded-full").length === 1
+      )
+        return false;
       const badge = el.parentElement?.closest(".rounded-full.border");
       if (badge?.textContent?.includes(state)) return false;
       return (
@@ -158,3 +168,47 @@ test("AC-4/9: rejects an unnamed row StatusDot and a title-only EntityCell dot",
     ),
   ).toBe(2);
 });
+
+for (const view of ["tiles", "rows"] as const) {
+  test(`AC-4/9: ${view} status is one indicator per item and duplicate status is rejected`, () => {
+    const render = (duplicate: boolean) =>
+      new JSDOM(
+        renderToStaticMarkup(
+          <Fixture
+            view={view}
+            entries={[
+              {
+                title: "First",
+                status: { label: "Ready", tone: "success" },
+                ...(duplicate ? { meta: "Ready" } : {}),
+              },
+              { title: "Second", status: { label: "Ready", tone: "success" } },
+              { title: "Third", status: { label: "Paused", tone: "warning" } },
+              { title: "Empty" },
+            ]}
+          />,
+        ),
+      ).window.document;
+    for (const duplicate of [false, true]) {
+      const rows = [...render(duplicate).querySelectorAll("li")];
+      expect(rows).toHaveLength(4);
+      expect(rows.map((row) => occurrences(row.outerHTML, "Ready"))).toEqual(
+        duplicate ? [2, 1, 0, 0] : [1, 1, 0, 0],
+      );
+      expect(rows.map((row) => occurrences(row.outerHTML, "Paused"))).toEqual([0, 0, 1, 0]);
+    }
+    const both = renderToStaticMarkup(
+      <Fixture
+        view={view}
+        entries={[
+          {
+            title: "First",
+            status: { label: "Ready", tone: "success" },
+            state: { label: "Ready", tone: "success" },
+          },
+        ]}
+      />,
+    );
+    expect(occurrences(both, "Ready")).toBe(2);
+  });
+}
