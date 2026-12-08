@@ -281,3 +281,12 @@ describe("a rejected AI key during a run", () => {
     expect(providerFailureNotice(rejected, "en", null)).not.toContain("http");
   });
 });
+
+test.each([
+  "Invalid JSON payload received. Unknown name \"const\" at 'tools[0].function_declarations[2].parameters': Cannot find field.",
+  "tools[0].function_declarations[7].parameters.properties[sort].any_of: not supported",
+])("a strict provider tool schema rejection ends as llm_tool_schema_invalid: %s", (message) => {
+  expect(describeTurnFailure(new LlmProviderError("other", message), now).code).toBe(
+    "llm_tool_schema_invalid",
+  );
+});
