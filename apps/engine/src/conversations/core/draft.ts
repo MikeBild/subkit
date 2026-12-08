@@ -885,7 +885,9 @@ export function bindPersistedWorkflow(
 ): RefreshedDraft {
   const normalized = normalizeDraftDocument(now, draft);
   let state = cloneState(normalized.state);
-  state.judge_breaker = null;
+  state.judge_breaker = state.judge_breaker
+    ? { ...state.judge_breaker, blocks_since_commit: 0 }
+    : null;
   state.latest_workflow_save_error = null;
   state = addPersistedResource(state, resource);
   state = recordCheckpoint(

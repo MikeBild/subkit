@@ -322,7 +322,6 @@ apps/engine/src/conversations/loop/stream-result.ts                             
 apps/engine/src/conversations/loop/stream.ts                                       4
 apps/engine/src/conversations/loop/suggest-next-emitter.ts                         10
 apps/engine/src/conversations/loop/types.ts                                        6
-apps/engine/src/conversations/model-trust.ts                                       1
 apps/engine/src/conversations/native-url-elicitation.ts                            2
 apps/engine/src/conversations/persistence/apply-outcome.ts                         2
 apps/engine/src/conversations/persistence/auto-persist/approval.ts                 3

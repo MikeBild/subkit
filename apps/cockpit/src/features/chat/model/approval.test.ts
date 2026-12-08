@@ -47,6 +47,14 @@ test("binds distinct request and tool ids and describes the inactive save", () =
     expiresAt: "2099-01-01T00:00:00Z",
   });
 });
+test("the final card carries the engine's model-trust and judge notes", () => {
+  const detail = fixture();
+  const call = detail.tool_calls[0] as { input: Record<string, unknown> };
+  call.input = { ...call.input, model_trust: "unchecked", judge: "gap" };
+  expect(chatApproval(detail)).toMatchObject({ modelUnchecked: true, judgeGap: true });
+  call.input = { ...call.input, commit_intent: { kind: "run_workflow" } };
+  expect(chatApproval(detail)).not.toHaveProperty("modelUnchecked");
+});
 test("never guesses a tool call or turns text/form questions into grants", () => {
   for (const detail of [
     undefined,

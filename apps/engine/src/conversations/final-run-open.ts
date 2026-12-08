@@ -12,6 +12,7 @@ import {
 } from "./final-run-draft.ts";
 import { detectUserIntent } from "./intent-detector.ts";
 import type { RunLoopResult } from "./loop/types.ts";
+import { modelUnchecked } from "./model-trust.ts";
 import {
   conversationWorkflowTarget,
   insertFinalRunCard,
@@ -19,7 +20,7 @@ import {
 } from "./persistence/final-run-store.ts";
 import { principalReviewSession } from "./persistence/workflow-review-view.ts";
 import { readTaskRunScope } from "./service/task-run-access.ts";
-import type { TurnEvent } from "./types.ts";
+import type { DraftDocument, TurnEvent } from "./types.ts";
 
 function digestOf(input: unknown): unknown {
   return input !== null && typeof input === "object" && !Array.isArray(input)
@@ -63,6 +64,20 @@ function answeredForDraft(
   return !asksToRun(userMessage);
 }
 
+const JUDGE_HINTS: ReadonlySet<string> = new Set(["judge_goal_mismatch", "judge_goal_unconfirmed"]);
+
+export function finalCardNotes(
+  tenantId: string,
+  draft: Pick<DraftDocument, "latest_preview">,
+): { model_trust?: "unchecked"; judge?: "gap" } {
+  return {
+    ...(modelUnchecked(tenantId) ? { model_trust: "unchecked" as const } : {}),
+    ...(draft.latest_preview?.warnings?.some((warning) => JUDGE_HINTS.has(warning.code ?? ""))
+      ? { judge: "gap" as const }
+      : {}),
+  };
+}
+
 export interface FinalRunOpenParams {
   db: Db;
   tenant_id: string;
@@ -99,6 +114,7 @@ export async function openFinalRunCardAfterTurn(
     summary: copy.summary,
     commit_intent: { kind: "save_workflow_draft", payload: {}, description: copy.summary },
     draft_digest: digest,
+    ...finalCardNotes(p.tenant_id, draft),
   };
   const opened = await insertFinalRunCard(p.db, {
     tenant_id: p.tenant_id,

@@ -76,9 +76,9 @@ export async function activationRequiredRefusal(
   const review = await buildAutomationReview(ctx, versions.workflow_id);
   const where =
     review?.presentation === "automation_readiness_card"
-      ? "The review card for it is shown in this chat with this result: there the person applies it and allows bounded runs. Point to that card in one short sentence. "
+      ? "The review card for it is shown in this chat with this result: one confirmation there applies it, and the confirmed version runs until someone revokes it. Point to that card in one short sentence. "
       : review?.review_url
-        ? "Give the person review_url: there, signed in, they apply it and allow bounded runs. "
+        ? "Give the person review_url: there, signed in, one confirmation applies it, and the confirmed version runs until someone revokes it. "
         : "";
   return {
     error_code: "workflow_activation_required",

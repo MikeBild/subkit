@@ -117,8 +117,8 @@ export interface PolicyDecideInput {
   readonly workspace_rule_covered?: boolean;
   readonly prior_approval?: boolean;
   readonly execution_data_transfer?: boolean;
+  readonly creation_preparation?: boolean;
   readonly task_run?: boolean;
-  readonly model_checked?: boolean;
 }
 
 export function policyDecide(input: PolicyDecideInput): PolicyDecision {
@@ -134,8 +134,8 @@ export function policyDecide(input: PolicyDecideInput): PolicyDecision {
     ...(input.rule_covered ? { rule_covered: true } : {}),
     ...(input.workspace_rule_covered ? { workspace_rule_covered: true } : {}),
     ...(input.execution_data_transfer ? { execution_data_transfer: true } : {}),
+    ...(input.creation_preparation ? { creation_preparation: true } : {}),
     ...(input.task_run ? { task_run: true } : {}),
-    ...(input.model_checked === false ? { model_checked: false } : {}),
   });
 
   if (input.category === "draft_write" && input.surface === "mcp") {
