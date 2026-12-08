@@ -234,6 +234,10 @@
     }
   },
   "live": {
+    "berlin-weather-summary": {
+      "hash": "9bd8bd1ef1ff37dd229714be50b5506d2fbf3aea430b7d9db4b156a0217ae44f",
+      "proven_at": "2026-12-08"
+    },
     "ta-js-transform-input-scope": {
       "hash": "10599f3d3624015c971aa9890bfa4b8559934b18826baae5b2cee21b82296c45",
       "proven_at": "2026-11-30"
@@ -245,6 +249,10 @@
     "underspecified-placeholder-rejected": {
       "hash": "94aa98be62eb1b7c8fd08c7f031163fcfcc2ab1ffba94db8919a6aef0e437109",
       "proven_at": "2026-11-30"
+    },
+    "weather-ranking-table": {
+      "hash": "7d64d01ac898d8bcd3827cebc4c01ed9b3445757389dac5527950c1050152aac",
+      "proven_at": "2026-12-08"
     }
   }
 }
