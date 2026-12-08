@@ -121,7 +121,7 @@ describe("automation environment", () => {
       automationEnvironmentDecision(
         input({ authorities: [authority({ revoked_at: "2026-01-01T00:00:00Z" })] }),
       ),
-    ).toEqual({ environment: "dev", reason: "existing_approval" });
+    ).toEqual({ environment: "dev", reason: "previous_approval" });
     expect(
       automationEnvironmentDecision(
         input({

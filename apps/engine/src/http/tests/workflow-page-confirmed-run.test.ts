@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
-import { workflows } from "../../db/schema/index.ts";
+import { and, eq } from "drizzle-orm";
+import { auditLog, workflows } from "../../db/schema/index.ts";
 import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { databaseNow } from "../../test-helpers/database-clock.ts";
 import { jsonResponse } from "../../test-helpers/mock-http.ts";
@@ -193,4 +193,33 @@ test("run statistics count a run whose writes were held as held, not as succeede
     groups.map((group) => [group.key.outcome, group.totals.executions]),
   );
   expect(counts).toEqual({ succeeded: 1, held: 1 });
+});
+
+test("a grant from the workflow page names the click as its approval source in the audit", async () => {
+  const f = await confirmed();
+  const [row] = await ctx.db
+    .select({ metadata: auditLog.metadata })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.tenant_id, ctx.tenantId),
+        eq(auditLog.action, "workflow.authority_granted"),
+        eq(auditLog.resource_id, f.authority_id),
+      ),
+    );
+  expect(row?.metadata).toMatchObject({ approval_source: "click" });
+});
+
+test("after a revoke the grant dialog names a former approval, not an existing one", async () => {
+  const f = await confirmed();
+  const recommended = async () => {
+    const preview = await app.request(`${f.previewPath}?environment=prod`, {
+      headers: browserHeaders,
+    });
+    expect(preview.status).toBe(200);
+    return ((await preview.json()) as { recommended_environment: unknown }).recommended_environment;
+  };
+  expect(await recommended()).toEqual({ environment: "prod", reason: "existing_approval" });
+  await revoke(f);
+  expect(await recommended()).toEqual({ environment: "prod", reason: "previous_approval" });
 });

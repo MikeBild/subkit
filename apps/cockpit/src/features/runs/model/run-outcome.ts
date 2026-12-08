@@ -1,4 +1,5 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import { runWasHeld } from "@ui/lib/run-history";
 import { fromExecution, type StatusState } from "@ui/lib/status-vocabulary";
 import { FAILED_RUN_STATUSES } from "./runs-filter";
 
@@ -104,7 +105,7 @@ export function runDisplayState(
   outcome: { kind?: string } | null | undefined,
   heldEffects = false,
 ): string {
-  return outcome?.kind === "held" || heldEffects ? "held" : status;
+  return runWasHeld({ status, outcome, held_effects: heldEffects }) ? "held" : status;
 }
 export function runHeaderBadge(run: {
   status: string;

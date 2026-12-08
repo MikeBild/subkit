@@ -125,6 +125,7 @@ describe("one possible environment", () => {
   test.each([
     ["inbound_hook", "Aufrufe von außen starten ihn dort."],
     ["existing_approval", "Dort gibt es schon eine Freigabe."],
+    ["previous_approval", "Dort gab es schon einmal eine Freigabe."],
     ["schedule", "Der Zeitplan startet ihn dort."],
   ] as const)("%s", (reason, sentence) => {
     const html = show(
