@@ -220,7 +220,6 @@ domTest(
           }, title);
           expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(1);
           await page.setContent(html);
-          // A responsive utility can escape the disclosure only at desktop width.
           await page.addStyleTag({
             content:
               "body { font-family: sans-serif; } .escaped { display: none; } @media (min-width: 768px) { .escaped { display: block; font-family: monospace; } }",

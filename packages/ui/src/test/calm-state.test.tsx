@@ -16,8 +16,6 @@ function occurrences(html: string, state: string) {
     [...doc.querySelectorAll("[aria-label], [title], .rounded-full")].filter((el) => {
       const name = el.getAttribute("aria-label") ?? el.getAttribute("title");
       if (name) return name === state && !el.textContent?.includes(state);
-      // A decorative dot adjacent to its label is one status indicator.
-      // A standalone second dot (including a sibling of the label wrapper) is not.
       const label = el.parentElement;
       if (
         el.matches('[aria-hidden="true"].rounded-full') &&

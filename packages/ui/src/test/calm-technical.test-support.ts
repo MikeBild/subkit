@@ -1,4 +1,3 @@
-// Browser tests additionally verify these names through the accessibility tree.
 function disclosureName(node: Element | null | undefined): string | undefined {
   if (!node) return undefined;
   const ids = node.getAttribute("aria-labelledby")?.trim().split(/\s+/);
