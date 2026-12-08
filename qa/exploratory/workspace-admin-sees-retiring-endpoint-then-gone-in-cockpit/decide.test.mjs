@@ -47,7 +47,9 @@ test('the promised observation passes and fails with the main expectation flippe
 
 test('the historical Overview recording fails the owner-approved Inbox contract', () => {
   const recorded = () => JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
-  assert.equal(decide(recorded(), EXPECTATION).status, 'failed');
+  const verdict = decide(recorded(), EXPECTATION);
+  assert.equal(verdict.status, 'failed');
+  assert.match(verdict.deviation.row, /^AC-1 R-4 /);
   const flipped = decide(recorded(), FLIPPED);
   assert.equal(flipped.status, 'failed');
   assert.match(flipped.deviation.row, /^AC-1 R-1 /);
