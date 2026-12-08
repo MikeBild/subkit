@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Button } from "@ui/atoms/button";
 import { Skeleton } from "@ui/atoms/skeleton";
 import type { FlowStep } from "@ui/lib/flow-vocabulary";
+import { runOutcomeOf } from "@ui/lib/run-history";
 import { cn } from "@ui/lib/utils";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { DetailsPanel } from "@ui/organisms/details-panel";
@@ -47,10 +48,10 @@ import {
   latestResultValue,
   runDurationMs,
   runEnvironmentOf,
-  runOutcome,
   stepAverages,
 } from "../model/workflow-detail";
 import { workflowDefinition, workflowStepRecords, workflowSummary } from "../model/workflow-record";
+import { compactHistoryRun, finishedRuns } from "../model/workflow-run-views";
 import { formatDuration } from "../model/workflow-steps";
 import { useWorkflowAutomation, WorkflowStatusBlock } from "./automation-panel";
 import { RunWorkflowDialog } from "./run-workflow-dialog";
@@ -228,7 +229,7 @@ export function WorkflowDetail({
       apiCall("get", "/v1/executions", { query: { workflow_id: id, limit: DETAIL_RUNS } }),
   });
   const items = runs.data?.items ?? [];
-  const finished = items.filter((run) => runOutcome(run.status) !== null);
+  const finished = finishedRuns(items);
   const sampled = finished.slice(0, AVERAGE_RUNS);
   const steps = useQueries({
     queries: sampled.map((run) => ({
@@ -236,7 +237,7 @@ export function WorkflowDetail({
       queryFn: () => apiCall("get", "/v1/executions/{id}/steps", { path: { id: run.id } }),
     })),
   });
-  const latest = finished.find((run) => runOutcome(run.status, run.held_effects) === "success");
+  const latest = finished.find((run) => runOutcomeOf(run) === "success");
   const latestDetail = useQuery({
     queryKey: ["run", latest?.id ?? "", "detail"],
     enabled: latest !== undefined,
@@ -281,10 +282,8 @@ export function WorkflowDetail({
   const history: RunHistoryRun[] = finished.map((run) => {
     const duration = runDurationMs(run);
     return {
-      id: run.id,
+      ...compactHistoryRun(run, t),
       when: dateTime(run.started_at ?? run.created_at),
-      outcome: runOutcome(run.status, run.held_effects) ?? "fail",
-      note: run.held_effects ? t("runs.list.held") : undefined,
       duration: duration === null ? undefined : formatDuration(duration),
       onOpen: () => void navigate({ to: runHref(run.id) }),
     };

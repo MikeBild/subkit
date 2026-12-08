@@ -57,7 +57,7 @@ export const Default: Story = {
   tags: ["visual"],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("83 %")).toBeVisible();
+    await expect(canvas.getByText("67 %")).toBeVisible();
     await expect(canvas.getByText("12")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Today 07:00" }));
     await expect(open).toHaveBeenCalled();

@@ -1,5 +1,4 @@
 import type { components } from "@cli-core/engine-api/openapi";
-import type { RunOutcome } from "@ui/lib/run-history";
 import { workflowSectionAnchor } from "@/app/links";
 import { RUNS_FILTER_KEYS } from "@/features/runs";
 import { formatDuration } from "./workflow-steps";
@@ -13,18 +12,6 @@ export type RunEnvironment = "dev" | "prod";
 
 export const DETAIL_RUNS = 10;
 export const AVERAGE_RUNS = 5;
-
-const FAILED = new Set(["failed", "timed_out", "aborted", "cancelled"]);
-const SUCCEEDED = new Set(["completed", "succeeded"]);
-
-export function runOutcome(
-  status: string,
-  heldEffects = false,
-): Exclude<RunOutcome, "none"> | null {
-  if (FAILED.has(status)) return "fail";
-  if (SUCCEEDED.has(status)) return heldEffects ? "held" : "success";
-  return null;
-}
 
 export interface ConfirmedRun {
   environment: RunEnvironment;

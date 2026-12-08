@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { de as uiDe } from "@ui/i18n/de";
+import { runOutcomeOf } from "@ui/lib/run-history";
 import type { ReactElement } from "react";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
 import { WorkflowDetail, WorkflowDetailSkeleton, workflowServerCounts } from "@/features/workflows";
@@ -18,7 +19,6 @@ import {
   latestResultValue,
   opensFullWorkflowPage,
   runEnvironmentOf,
-  runOutcome,
   stepAverages,
 } from "@/features/workflows/model/workflow-detail";
 import { translate } from "@/lib/i18n";
@@ -320,8 +320,8 @@ describe("a confirmed workflow on its detail page", () => {
   });
 
   test("held runs read as held in the run list and in the 14-day bars", () => {
-    expect(runOutcome("succeeded", true)).toBe("held");
-    expect(runOutcome("succeeded", false)).toBe("success");
+    expect(runOutcomeOf({ status: "succeeded", held_effects: true })).toBe("held");
+    expect(runOutcomeOf({ status: "succeeded", held_effects: false })).toBe("success");
     const stats = runStatsByWorkflow(
       {
         groups: [

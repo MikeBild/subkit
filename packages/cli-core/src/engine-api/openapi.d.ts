@@ -35508,7 +35508,7 @@ export interface components {
                 /** @enum {string|null} */
                 environment: "dev" | "prod" | null;
                 /** @enum {string} */
-                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "started_manually" | "none_possible";
+                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "previous_approval" | "started_manually" | "none_possible";
             };
             schedules: {
                 cron: string;

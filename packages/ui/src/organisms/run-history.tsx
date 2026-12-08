@@ -3,7 +3,7 @@ import type { Tone } from "@ui/atoms/pill";
 import { RunBars } from "@ui/atoms/run-bars";
 import { Skeleton } from "@ui/atoms/skeleton";
 import { StatusDot } from "@ui/atoms/status-dot";
-import { type RunOutcome, summarizeRuns } from "@ui/lib/run-history";
+import { type RunOutcome, runHistoryRate, summarizeRuns } from "@ui/lib/run-history";
 import { useI18n } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
 import type { ReactNode } from "react";
@@ -87,9 +87,10 @@ export function RunHistory({
 }) {
   const { t } = useI18n();
   const summary = summarizeRuns(history);
-  const succeeded = runs.filter((run) => run.outcome === "success").length;
-  const decided = runs.filter((run) => run.outcome !== "held").length;
-  const rate = summary.rate ?? (decided > 0 ? Math.round((succeeded / decided) * 100) : null);
+  const rate = runHistoryRate(
+    history,
+    runs.map((run) => run.outcome),
+  );
   const count = total ?? (runs.length > 0 ? runs.length : summary.success + summary.fail);
   return (
     <section
