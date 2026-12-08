@@ -20,6 +20,10 @@ export {
   storeConversationVisibility,
 } from "../persistence/conversation-visibility.ts";
 export {
+  listRecordedToolCalls,
+  type RecordedToolCall,
+} from "../persistence/recorded-tool-calls.ts";
+export {
   type CompactConversationParams,
   type CompactConversationResult,
   compactConversation,

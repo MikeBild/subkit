@@ -98,6 +98,13 @@ export {
   type TaskCollectionState,
   type TaskFacets,
 } from "./persistence/task-collection.ts";
+export {
+  readTaskRunSteps,
+  TASK_RUN_STEP_INPUT_MAX_CHARS,
+  TASK_RUN_STEPS_MAX,
+  type TaskRunStep,
+  TaskRunStepSchema,
+} from "./run-steps.ts";
 export { recordTaskAdmissionChange } from "./service/admission.ts";
 export type {
   ContinueTaskRunParams,

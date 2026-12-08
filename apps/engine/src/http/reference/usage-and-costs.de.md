@@ -165,9 +165,9 @@ Du bekommst eine CSV-Datei für den gewählten Zeitraum.
 Die Datei hat eine Zeile je Tag, Herkunft und Modell, bei **24 Std** je Stunde.
 Die Spalten sind Zeitpunkt, **Herkunft**, **Modell**, **KI-Aufrufe**, die vier Token-Arten, **Kosten** und **Währung**.
 
-### Technische Angaben
+### Details
 
-Klappe **Technische Angaben** am Ende der Seite auf. Dort stehen:
+Klappe **Details** am Ende der Seite auf. Dort stehen:
 
 - **Eingabe-Token**, **Ausgabe-Token**, **Aus Cache gelesen**, **In Cache geschrieben** und **Gesamt**.
 - **Modelle ohne Preis** und die Zahl der Aufrufe ohne Preis.

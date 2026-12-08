@@ -61,7 +61,7 @@ export const en: UiDict = {
   },
   err: {
     overview: "Go to overview",
-    tech: "Technical details",
+    tech: "Details",
     cause: "Cause",
     code: "Code",
     http: "HTTP status",

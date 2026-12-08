@@ -46,6 +46,11 @@ const NOUN_TO_VERB = new RegExp(
   "i",
 );
 
+const WORKFLOW_FROM_SOURCE = new RegExp(
+  String.raw`\b(?:${AUTHORING_VERBS.join("|")})\b\s+(?:mir\s+)?aus\s+[^.;!?\n]{1,120}?\b(?:einen|ein|eine|neuen)\s+(?:neuen\s+)?(?:${AUTHORING_NOUN})\b`,
+  "i",
+);
+
 const AUTHORING_NEGATION =
   /\b(?:(?:do|must|should)\s+not(?!\s+only\b)|don't|never|shouldn't|cannot|can't|without|nicht(?!\s+nur\b)|niemals|keinesfalls|ohne|kein(?:e|en|em|er|es)?)\b/i;
 
@@ -92,6 +97,7 @@ export function matchesWorkflowAuthoringPattern(text: string): boolean {
   if (CONNECTOR_OBJECT_REJECT.test(text)) return false;
   if (ENUMERATION_PREFIX_REJECT.test(text)) return false;
   if (hasUnnegatedMatch(text, VERB_TO_NOUN) || hasUnnegatedMatch(text, NOUN_TO_VERB)) return true;
+  if (hasUnnegatedMatch(text, WORKFLOW_FROM_SOURCE)) return true;
   if (TASK_OR_QUESTION.test(text)) return false;
   return hasUnnegatedMatch(text, RECURRING_REQUEST) || hasUnnegatedMatch(text, WATCH_REQUEST);
 }
@@ -201,6 +207,7 @@ export function detectAgentAuthoringIntent(message: string | null | undefined): 
   const trimmed = message?.trim();
   if (!trimmed) return false;
   if (AGENT_ENUMERATION_REJECT.test(trimmed)) return false;
+  if (hasUnnegatedMatch(trimmed, WORKFLOW_FROM_SOURCE)) return false;
   return hasUnnegatedMatch(trimmed, AGENT_VERB_TO_NOUN);
 }
 

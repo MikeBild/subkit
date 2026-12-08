@@ -194,7 +194,7 @@ function ApprovalSheet({
       )}
       <GrantEffectReview model={model} growth={undefined} problems={[]} loading={false} />
       <FactList items={facts} testId="authority-facts" />
-      <TechnicalDetails testId="authority-technical">
+      <TechnicalDetails more testId="authority-technical">
         <FactList
           testId="authority-effects"
           items={[

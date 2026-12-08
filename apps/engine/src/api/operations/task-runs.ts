@@ -11,6 +11,7 @@ import {
   getTask,
   getTaskRun,
   listTaskRuns,
+  readTaskRunSteps,
   rejectTaskRunResult,
   type StartTaskRunResult,
   startTaskRun,
@@ -334,8 +335,11 @@ export const getTaskRunOperation = defineOperation<IdInput, TaskRunDetail>({
       scope.db,
     );
     if (!run) return runNotFound();
-    const pending_question = await readTaskRunPendingQuestion(scope.db, scope.tenant_id, run);
-    return { ...run, pending_question };
+    const [pending_question, steps] = await Promise.all([
+      readTaskRunPendingQuestion(scope.db, scope.tenant_id, run),
+      readTaskRunSteps(scope.db, scope.tenant_id, run),
+    ]);
+    return { ...run, pending_question, steps };
   },
   http: {
     method: "get",

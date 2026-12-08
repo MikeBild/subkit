@@ -607,7 +607,7 @@ const MESSAGES = {
   "chip.version": { de: "Version {version}", en: "Version {version}" },
 
   "err.retry": { de: "Erneut versuchen", en: "Try again" },
-  "err.tech": { de: "Technische Angaben", en: "Technical details" },
+  "err.tech": { de: "Details", en: "Details" },
   "err.copy": { de: "Kopieren", en: "Copy" },
   "err.copied": { de: "Kopiert", en: "Copied" },
   "err.code": { de: "Fehlercode", en: "Error code" },

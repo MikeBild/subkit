@@ -25,10 +25,12 @@ export { useNewRunConversation } from "./hooks/new-run-conversation";
 export { fromSetup, useTaskEnvironmentDefault } from "./hooks/tasks-default-environment";
 export {
   type AgentRow,
+  agentBadge,
   agentCategory,
   agentChain,
   agentCollectionConfig,
   agentReason,
+  agentRow,
   agentState,
   agentStateLabel,
   agentStatus,
@@ -119,4 +121,5 @@ export {
   waitsForPerson,
 } from "./model/tasks-waiting";
 export { StopRunDialog } from "./stop-dialog";
+export { AgentCollection } from "./ui/agent-collection";
 export { TaskPage } from "./ui/tasks-detail";
