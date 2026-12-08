@@ -2,10 +2,12 @@ import { expect, test } from "bun:test";
 import type { ApprovalPortalView } from "../../tools/index.ts";
 import { approvalCopy, approvalDenialCopy } from "./tool-approval-copy.ts";
 import {
-  alreadyDecidedPage,
+  answeredResult,
   approvalDisplayTarget,
-  approvalStatusPage,
   buildApprovalDecisionHtml,
+  decisionResultPage,
+  expiredResult,
+  problemResult,
 } from "./tool-approval-ui.ts";
 
 const view: ApprovalPortalView = {
@@ -136,14 +138,15 @@ for (const locale of ["de", "en"] as const) {
 
   test(`${locale} does not invent successful execution from a consumed approval`, () => {
     const copy = approvalCopy(locale);
-    const page = alreadyDecidedPage({ ...view, state: "consumed" }, { locale, scheme: null });
-    expect(page.html).toContain(copy.consumedTitle);
+    const look = { locale, scheme: null };
+    const page = decisionResultPage(look, answeredResult({ ...view, state: "consumed" }, look));
+    expect(page.html).toContain(copy.result.answeredUsed);
     expect(page.html).not.toContain("has already been carried out");
     expect(page.html).not.toContain("<form");
     expect(page.html).not.toContain("ledger.example.test");
     expect(page.html).not.toContain(view.approval_id);
-    expect(approvalDenialCopy("approval_already_used", locale)).toBe(copy.consumedMessage);
-    expect(approvalDenialCopy("approval_expired", locale)).toBe(copy.deadMessage);
+    expect(approvalDenialCopy("approval_already_used", locale)).toBe(copy.result.answeredUsed);
+    expect(approvalDenialCopy("approval_expired", locale)).toBe(copy.result.expired);
   });
 
   test(`${locale} absence of a preview does not mean the tool is read-only`, () => {
@@ -183,9 +186,12 @@ test("all untrusted preview fields and status copy are escaped", () => {
   expect(html).not.toContain("<img src=x>");
   expect(html).not.toContain("secret=short");
   expect(html).toContain("&lt;operator&gt;");
-  expect(approvalStatusPage({ locale: "de", scheme: null }, "<title>", "<message>").html).toContain(
-    "&lt;message&gt;",
-  );
+  expect(
+    decisionResultPage(
+      { locale: "de", scheme: null },
+      problemResult({ locale: "de", scheme: null }, { title: "<title>", sentence: "<message>" }),
+    ).html,
+  ).toContain("&lt;message&gt;");
 });
 
 const PENDING_HTML = (locale: "de" | "en") =>
@@ -210,16 +216,15 @@ test("the decision page is one wide single page with a status chip and the §8.4
 
 test("every status page ends with exactly one way back to the cockpit", () => {
   for (const locale of ["de", "en"] as const) {
-    const copy = approvalCopy(locale);
     const look = { locale, scheme: null };
     const pages = [
-      approvalStatusPage(look, copy.deadTitle, copy.deadMessage).html,
-      approvalStatusPage(look, copy.invalidTitle, copy.invalidMessage).html,
-      approvalStatusPage(look, copy.signTitle, copy.signMessage).html,
-      approvalStatusPage(look, copy.csrfTitle, copy.csrfMessage).html,
-      approvalStatusPage(look, copy.refusedTitle, copy.unchanged).html,
+      decisionResultPage(look, expiredResult(look)).html,
+      decisionResultPage(look, problemResult(look, "link")).html,
+      decisionResultPage(look, problemResult(look, "sign")).html,
+      decisionResultPage(look, problemResult(look, "check")).html,
+      decisionResultPage(look, problemResult(look, { sentence: "x" })).html,
       ...(["granted", "declined", "consumed"] as const).map(
-        (state) => alreadyDecidedPage({ ...view, state }, look).html,
+        (state) => decisionResultPage(look, answeredResult({ ...view, state }, look)).html,
       ),
     ];
     for (const html of pages) {
@@ -235,11 +240,20 @@ test("the German portal carries none of the English copy", () => {
   const english = approvalCopy("en");
   const german = [
     PENDING_HTML("de"),
-    alreadyDecidedPage({ ...view, state: "declined" }, { locale: "de", scheme: null }).html,
+    decisionResultPage(
+      { locale: "de", scheme: null },
+      answeredResult({ ...view, state: "declined" }, { locale: "de", scheme: null }),
+    ).html,
   ].join("");
-  const leaks = Object.entries(english)
-    .filter(([key]) => !["tool", "workflow", "method", "language", "details"].includes(key))
-    .filter(([, text]) => german.includes(text.split("{")[0] ?? text));
+  const leaks = [...Object.entries(english), ...Object.entries(english.result)]
+    .filter(
+      ([key]) =>
+        !["tool", "workflow", "method", "language", "details", "result", "whatTool"].includes(key),
+    )
+    .flatMap(([key, text]): [string, string][] =>
+      typeof text === "string" ? [[key, text.split("{")[0] ?? ""]] : [],
+    )
+    .filter(([, prefix]) => prefix !== "" && german.includes(prefix));
   expect(leaks).toEqual([]);
 });
 

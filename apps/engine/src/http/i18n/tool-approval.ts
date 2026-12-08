@@ -108,33 +108,38 @@ const en = {
   outcome: "Decision and execution are separate",
   outcomeHelp:
     "Check the execution history for the actual result. A permission, queue entry or used handle is not a successful external action.",
-  deadTitle: "Link expired or unavailable",
-  deadMessage:
-    "This link cannot be used to decide. Request a fresh review link. This page cannot establish whether an earlier decision or execution occurred.",
-  unknownLinkTitle: "Link invalid",
-  unknownLinkMessage:
-    "This approval link is not valid. Check that you opened the complete link without extra characters at the end. Older links are removed after a while; in that case, request a new link. No decision was recorded.",
-  invalidTitle: "Invalid submission",
-  invalidMessage: "A valid link and decision are required. This submission recorded no decision.",
-  signTitle: "Sign in to decide",
-  signMessage:
-    "Open the link again and sign in. This submission recorded no decision; an API key cannot replace a human browser session.",
-  csrfTitle: "Could not verify this submission",
-  csrfMessage:
-    "Open the link again and decide from that page. This submission recorded no decision.",
-  refusedTitle: "Nothing to decide",
-  unchanged: "Nothing was changed by this submission.",
-  approvedTitle: "Allowed once",
-  approvedMessage:
-    "The one-time permission was recorded. The assistant can use it within the allowed window; ask it to continue if needed. Execution outcome is not established here.",
-  queuedMessage:
-    "The one-time permission was recorded and continuation was queued. Queueing does not establish execution start or success. Check the execution history for the result.",
-  consumedTitle: "Permission used — outcome unknown",
-  consumedMessage:
-    "The one-time permission has been used and cannot be reused. This does not prove that the action was carried out or succeeded. Check the execution history.",
-  declinedTitle: "Declined",
-  declinedMessage:
-    "This request was declined and cannot allow the action. This decision says nothing about earlier preparation or other executions.",
+  result: {
+    allowedTitle: "Allowed",
+    declinedTitle: "Declined",
+    expiredTitle: "Expired",
+    answeredTitle: "Already answered",
+    linkTitle: "Link not valid",
+    signTitle: "Sign in to decide",
+    checkTitle: "Not sent",
+    refusedTitle: "Not possible",
+    allowed: "{what}, once.",
+    declined: "{what}, not allowed.",
+    expired: "This link no longer works.",
+    answeredGranted: "This request is already allowed.",
+    answeredDeclined: "This request was already declined.",
+    answeredUsed: "This permission was already used.",
+    link: "Open the complete link again.",
+    sign: "Open the link again and sign in.",
+    check: "Open the link again and decide there.",
+    continues: "The assistant continues now.",
+    close: "You can close this window.",
+    newLink: "Ask the assistant for a new link.",
+    nothingDecided: "Nothing was decided.",
+    nothingChanged: "Nothing was changed.",
+    toChat: "Back to chat",
+    viewRun: "View run",
+    whatTarget: "{operation} to {target}",
+    whatRequests: "{count} prepared requests",
+    whatRename: "Rename {workflow}",
+    whatChange: "Change {workflow}",
+    whatTool: "Run {tool}",
+    whatToolTarget: "{tool} on {target}",
+  },
 };
 
 const de: typeof en = {
@@ -246,34 +251,38 @@ const de: typeof en = {
   outcome: "Entscheidung und Run sind getrennt",
   outcomeHelp:
     "Das tatsächliche Ergebnis steht im Run-Verlauf. Eine Erlaubnis, ein Warteschlangeneintrag oder eine genutzte Erlaubnis ist keine erfolgreiche externe Aktion.",
-  deadTitle: "Link abgelaufen oder nicht verfügbar",
-  deadMessage:
-    "Mit diesem Link ist keine Entscheidung möglich. Fordere einen neuen Link an. Diese Seite kann nicht feststellen, ob früher eine Entscheidung oder ein Run stattgefunden hat.",
-  unknownLinkTitle: "Link ungültig",
-  unknownLinkMessage:
-    "Dieser Freigabe-Link ist ungültig. Prüfe, ob du den vollständigen Link ohne zusätzliche Zeichen am Ende geöffnet hast. Ältere Links werden nach einiger Zeit entfernt; fordere in diesem Fall einen neuen Link an. Es wurde keine Entscheidung gespeichert.",
-  invalidTitle: "Ungültige Übermittlung",
-  invalidMessage:
-    "Ein gültiger Link und eine Entscheidung sind erforderlich. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
-  signTitle: "Zum Entscheiden anmelden",
-  signMessage:
-    "Öffne den Link erneut und melde dich an. Diese Übermittlung hat keine Entscheidung gespeichert; ein API-Key ersetzt keine menschliche Browsersitzung.",
-  csrfTitle: "Diese Übermittlung konnte nicht geprüft werden",
-  csrfMessage:
-    "Öffne den Link erneut und entscheide dort. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
-  refusedTitle: "Keine Entscheidung mehr möglich",
-  unchanged: "Durch diese Übermittlung wurde nichts geändert.",
-  approvedTitle: "Einmal erlaubt",
-  approvedMessage:
-    "Die einmalige Erlaubnis wurde gespeichert. Der Assistent kann sie innerhalb des erlaubten Zeitfensters nutzen; bitte ihn bei Bedarf fortzufahren. Das Ausführungsergebnis steht hier nicht fest.",
-  queuedMessage:
-    "Die einmalige Erlaubnis wurde gespeichert und die Fortsetzung eingereiht. Der Warteschlangeneintrag bestätigt weder Start noch Erfolg. Prüfe das Ergebnis im Run-Verlauf.",
-  consumedTitle: "Erlaubnis genutzt — Ergebnis unbekannt",
-  consumedMessage:
-    "Die einmalige Erlaubnis wurde genutzt und kann nicht erneut verwendet werden. Das belegt weder den Run noch seinen Erfolg. Prüfe den Run-Verlauf.",
-  declinedTitle: "Abgelehnt",
-  declinedMessage:
-    "Diese Anfrage wurde abgelehnt und kann die Aktion nicht erlauben. Diese Entscheidung bewertet weder frühere Vorbereitungen noch andere Runs.",
+  result: {
+    allowedTitle: "Erlaubt",
+    declinedTitle: "Abgelehnt",
+    expiredTitle: "Abgelaufen",
+    answeredTitle: "Schon beantwortet",
+    linkTitle: "Link ungültig",
+    signTitle: "Zum Entscheiden anmelden",
+    checkTitle: "Nicht übermittelt",
+    refusedTitle: "Nicht möglich",
+    allowed: "{what}\u00a0– einmal.",
+    declined: "{what}\u00a0– nicht erlaubt.",
+    expired: "Dieser Link gilt nicht mehr.",
+    answeredGranted: "Diese Anfrage ist schon erlaubt.",
+    answeredDeclined: "Diese Anfrage wurde schon abgelehnt.",
+    answeredUsed: "Diese Erlaubnis wurde schon genutzt.",
+    link: "Öffne den vollständigen Link noch einmal.",
+    sign: "Öffne den Link noch einmal und melde dich an.",
+    check: "Öffne den Link noch einmal und entscheide dort.",
+    continues: "Der Assistent macht jetzt weiter.",
+    close: "Du kannst dieses Fenster schließen.",
+    newLink: "Bitte den Assistenten um einen neuen Link.",
+    nothingDecided: "Es wurde nichts entschieden.",
+    nothingChanged: "Es wurde nichts geändert.",
+    toChat: "Zum Chat",
+    viewRun: "Run ansehen",
+    whatTarget: "{operation} an {target}",
+    whatRequests: "{count} vorbereitete Anfragen",
+    whatRename: "{workflow} umbenennen",
+    whatChange: "{workflow} ändern",
+    whatTool: "{tool} ausführen",
+    whatToolTarget: "{tool} für {target}",
+  },
 };
 
 export function approvalCopy(locale: AuthLocale): typeof en {
@@ -281,13 +290,13 @@ export function approvalCopy(locale: AuthLocale): typeof en {
 }
 
 export function approvalDenialCopy(code: ApprovalDecisionDenialCode, locale: AuthLocale): string {
-  const copy = approvalCopy(locale);
+  const result = approvalCopy(locale).result;
   const messages: Record<ApprovalDecisionDenialCode, string> = {
-    approval_not_found: copy.deadMessage,
-    approval_already_granted: copy.approvedMessage,
-    approval_already_declined: copy.declinedMessage,
-    approval_already_used: copy.consumedMessage,
-    approval_expired: copy.deadMessage,
+    approval_not_found: result.expired,
+    approval_already_granted: result.answeredGranted,
+    approval_already_declined: result.answeredDeclined,
+    approval_already_used: result.answeredUsed,
+    approval_expired: result.expired,
   };
   return messages[code];
 }

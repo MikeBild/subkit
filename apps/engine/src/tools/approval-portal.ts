@@ -214,6 +214,7 @@ export interface ApprovalPortalView {
   readonly expires_at: Date;
   readonly state: ApprovalPortalState;
   readonly preview: ApprovalPreview | null;
+  readonly execution_id?: string | null;
 }
 
 function stateOf(row: {
@@ -304,6 +305,7 @@ export async function lookupApprovalPortalToken(
         granted_at: toolApprovals.granted_at,
         declined_at: toolApprovals.declined_at,
         consumed_at: toolApprovals.consumed_at,
+        claimed_execution_id: toolApprovals.claimed_execution_id,
         preview_ciphertext: toolApprovals.preview_ciphertext,
         preview_iv: toolApprovals.preview_iv,
         preview_auth_tag: toolApprovals.preview_auth_tag,
@@ -330,6 +332,7 @@ export async function lookupApprovalPortalToken(
     expires_at: row.expires_at,
     state,
     preview: state === "pending" ? decryptPreview(row) : null,
+    execution_id: row.claimed_execution_id,
   };
   return { status: "found", view };
 }

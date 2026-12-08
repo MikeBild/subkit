@@ -237,7 +237,7 @@ describe("portal approval of a held save_connector_draft resumes the MCP convers
     await expireOauthToken(held.requesterTokenId);
     const approved = await decide(held.approvalUrl, "approve");
     expect(approved.status).toBe(200);
-    expect(await approved.text()).toContain("continuation was queued");
+    expect(await approved.text()).toContain("The assistant continues now.");
 
     const saved = await waitFor(
       async () => {
@@ -282,7 +282,7 @@ describe("portal approval of a held save_connector_draft resumes the MCP convers
 
     const again = await decide(held.approvalUrl, "approve");
     expect(again.status).toBeLessThan(500);
-    expect(await again.text()).not.toContain("continuation was queued");
+    expect(await again.text()).not.toContain("The assistant continues now.");
     expect(await connectorRows(slug)).toHaveLength(1);
     expect(await respondTasks(held.conversationId)).toHaveLength(1);
   }, 90_000);
@@ -303,7 +303,7 @@ describe("portal approval of a held save_connector_draft resumes the MCP convers
     await expireOauthToken(held.requesterTokenId);
     const approved = await decide(held.approvalUrl, "approve", admin.id);
     expect(approved.status).toBe(200);
-    expect(await approved.text()).not.toContain("continuation was queued");
+    expect(await approved.text()).not.toContain("The assistant continues now.");
 
     expect(await respondTasks(held.conversationId)).toHaveLength(0);
     expect(await connectorRows(slug)).toHaveLength(0);
