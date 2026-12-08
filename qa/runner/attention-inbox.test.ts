@@ -2,8 +2,16 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
-import { decide } from "../exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/decide.mjs";
-import { overviewRows, readOverview } from "../lib/attention-journey.mjs";
+
+const { decide } = await import(
+  new URL(
+    "../exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/decide.mjs",
+    import.meta.url,
+  ).href
+);
+const { overviewRows, readOverview } = await import(
+  new URL("../lib/attention-journey.mjs", import.meta.url).href
+);
 
 // Collection rows rendered by InboxPage: title, detail, timestamp and action; no state badge.
 function pageFixture() {
