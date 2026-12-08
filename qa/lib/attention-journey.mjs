@@ -257,7 +257,7 @@ export const engineLogLines = file => readFileSync(file, 'utf8').split('\n').fil
 // InboxPage maps attention subjects to Collection titles and status sentences to subtitles
 // (apps/cockpit/src/features/inbox/model/inbox-items.ts). Keep the shared export name for callers.
 export async function overviewRows(page) {
-  return page.evaluate(() => [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id]')]
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id*="-attention:connector:"]')]
     .map(e => {
       const title = e.querySelector('span[title]');
       const heading = title?.closest('button') ?? title?.parentElement;
