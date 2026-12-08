@@ -3,13 +3,14 @@ import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Db } from "../db/index.ts";
 import { logger } from "../logging/index.ts";
 import { loadDraft } from "./draft.ts";
-import { listElicitationsForConversation } from "./elicitations.ts";
+import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
 import { isFinalRunCard } from "./final-run-confirm.ts";
 import {
   FINAL_RUN_CARD_FOLLOWS,
   finalRunDraftDigest,
   rendersFinalRunCard,
 } from "./final-run-draft.ts";
+import { detectUserIntent } from "./intent-detector.ts";
 import type { RunLoopResult } from "./loop/types.ts";
 import {
   conversationWorkflowTarget,
@@ -40,6 +41,28 @@ function promisedWorkflow(events: readonly TurnEvent[]): string | null {
   return null;
 }
 
+const RUN_REQUEST =
+  /\b(?:starte?|start|run|execute|f(?:\u00fc|ue)hre?|ausf(?:\u00fc|ue)hren|schalte?|turn|switch)\b|\bmach\w*\b.{0,30}\b(?:an|ein|on)\b/iu;
+
+export function asksToRun(text: string | null | undefined): boolean {
+  if (!text?.trim()) return false;
+  const intent = detectUserIntent(text);
+  if (intent.suppressExecution || intent.suppressLiveExecution) return false;
+  return intent.forceTool === "run_workflow" || RUN_REQUEST.test(text);
+}
+
+function answeredForDraft(
+  questions: readonly ElicitationRecord[],
+  digest: string,
+  userMessage: string | null | undefined,
+): boolean {
+  const latest = questions.find(
+    (question) => isFinalRunCard(question) && digestOf(question.input) === digest,
+  );
+  if (!latest || latest.status === "timeout") return false;
+  return !asksToRun(userMessage);
+}
+
 export interface FinalRunOpenParams {
   db: Db;
   tenant_id: string;
@@ -47,6 +70,7 @@ export interface FinalRunOpenParams {
   principal?: ResolvedPrincipal | null;
   locale?: "de" | "en";
   surface?: string;
+  user_message?: string | null;
   onEvent?: (event: TurnEvent) => void;
 }
 
@@ -67,11 +91,7 @@ export async function openFinalRunCardAfterTurn(
   if (!(await workflowStillNew(p.db, p.tenant_id, target))) return result;
   const questions = await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db);
   if (questions.some((question) => question.status === "pending")) return result;
-  if (
-    !promised &&
-    questions.some((question) => isFinalRunCard(question) && digestOf(question.input) === digest)
-  )
-    return result;
+  if (!promised && answeredForDraft(questions, digest, p.user_message)) return result;
   const copy = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
   const input = {
     question: copy.question,

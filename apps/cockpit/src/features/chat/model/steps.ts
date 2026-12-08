@@ -61,7 +61,17 @@ export function hasVisibleResult(tool: ToolPart): boolean {
   return workflowRunKind(tool.output) === "live" && liveRunExecutionId(tool.output) !== null;
 }
 
+const STOPPED = "conversation_cancelled";
+
+export function stepWasStopped(tool: ToolPart): boolean {
+  const output = tool.output;
+  if (!output || typeof output !== "object") return false;
+  const { error, error_code } = output as { error?: unknown; error_code?: unknown };
+  return error_code === STOPPED || error === STOPPED;
+}
+
 export function stepHasProblem(tool: ToolPart): boolean {
+  if (stepWasStopped(tool)) return false;
   return tool.state === "output-error" || toolPartVerdict(tool).outcome === "error";
 }
 
@@ -72,6 +82,7 @@ export function stepIsRunning(tool: ToolPart): boolean {
 export interface StepSummary {
   total: number;
   problems: number;
+  stopped: number;
   running: number;
 }
 
@@ -79,6 +90,7 @@ export function summarizeSteps(tools: readonly ToolPart[]): StepSummary {
   return {
     total: tools.length,
     problems: tools.filter(stepHasProblem).length,
+    stopped: tools.filter(stepWasStopped).length,
     running: tools.filter(stepIsRunning).length,
   };
 }

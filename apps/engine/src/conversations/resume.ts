@@ -66,6 +66,7 @@ export interface BuildResumeSummaryParams {
     expires_at: string;
   } | null;
   liveTestExecution?: { execution_id: string; status: string; held: boolean } | null;
+  finalRunUnconfirmed?: boolean;
 }
 
 export function shouldShowResumeSummary(params: BuildResumeSummaryParams): boolean {
@@ -93,7 +94,7 @@ export function buildResumeSummary(params: BuildResumeSummaryParams): ResumeSumm
     ) ?? false;
   const openedOnly =
     d.state?.checkpoints.workflow_persisted?.verified_by_tool === WORKFLOW_BINDING_TOOL;
-  const workflowSaved = workflowPersisted && !openedOnly;
+  const workflowSaved = workflowPersisted && !openedOnly && params.finalRunUnconfirmed !== true;
   const workflowOpen = workflowPersisted && openedOnly;
   const workflowSaveConflict =
     d.state?.latest_workflow_save_error?.code === "draft_conflict" &&

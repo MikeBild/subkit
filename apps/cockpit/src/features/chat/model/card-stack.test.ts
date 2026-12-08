@@ -142,6 +142,7 @@ describe("card stack", () => {
       kind: "fulfilled",
       typed: null,
       rule: "POST https://notes.example.test/notes",
+      savedOnly: false,
     });
   });
 

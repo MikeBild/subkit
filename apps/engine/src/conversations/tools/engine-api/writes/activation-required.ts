@@ -1,8 +1,10 @@
 import {
   FINAL_RUN_CARD_FOLLOWS,
   finalRunCardFollows,
+  finalRunDraftDigest,
   rendersFinalRunCard,
 } from "../../../final-run-draft.ts";
+import { workflowStillNew } from "../../../persistence/final-run-store.ts";
 import { principalReviewSession } from "../../../persistence/workflow-review-view.ts";
 import { dryRunWorkflowTool } from "../../dry-run-workflow.ts";
 import type { ToolContext, ToolResult } from "../../index.ts";
@@ -28,6 +30,13 @@ export async function finalRunCardInstead(
   return follows ? { ...FINAL_RUN_CARD_FOLLOWS, ...versions } : null;
 }
 
+async function holdsOwnCreation(ctx: ToolContext): Promise<boolean> {
+  const draft = ctx.getDraft();
+  if (finalRunDraftDigest(draft) === null) return false;
+  const own = draft.state?.persisted_resources.find((resource) => resource.kind === "workflow");
+  return workflowStillNew(ctx.db, ctx.tenant_id, own?.id ?? null);
+}
+
 export async function finalRunCardAfterTrial(
   ctx: ToolContext,
   versions: {
@@ -46,6 +55,7 @@ export async function finalRunCardAfterTrial(
       (resource) => resource.kind === "workflow" && resource.id === versions.workflow_id,
     );
   if (!bound) {
+    if (await holdsOwnCreation(ctx)) return null;
     const opened = await openWorkflowDraftTool.execute(ctx, { workflow: versions.workflow_id });
     if (!opened.ok) return null;
   }

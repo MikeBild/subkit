@@ -209,7 +209,20 @@ export type ClosedNote =
   | { readonly kind: "superseded"; readonly by: string | null }
   | { readonly kind: "expired"; readonly reason: string | null }
   | { readonly kind: "cancelled" }
-  | { readonly kind: "fulfilled"; readonly typed: string | null; readonly rule: string | null };
+  | {
+      readonly kind: "fulfilled";
+      readonly typed: string | null;
+      readonly rule: string | null;
+      readonly savedOnly?: boolean;
+    };
+
+function savedOnly(answer: unknown): boolean {
+  return (
+    answer !== null &&
+    typeof answer === "object" &&
+    (answer as { saved_only?: unknown }).saved_only === true
+  );
+}
 
 function confirmingRule(answer: unknown): string | null {
   if (!answer || typeof answer !== "object") return null;
@@ -246,7 +259,12 @@ export function closedNote(flow: CardFlow, entry: CardEntry): ClosedNote | null 
     case "cancelled":
       return { kind: "cancelled" };
     case "fulfilled":
-      return { kind: "fulfilled", typed: entry.typed, rule: confirmingRule(card.answer) };
+      return {
+        kind: "fulfilled",
+        typed: entry.typed,
+        rule: confirmingRule(card.answer),
+        savedOnly: savedOnly(card.answer),
+      };
     default:
       return assertNever(card.state);
   }
