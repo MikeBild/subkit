@@ -53,6 +53,7 @@ for (const [journey, cases] of journeys) {
           stderr: "pipe",
         });
         expect(result.exitCode, result.stderr.toString()).toBe(field ? 1 : 0);
+        if (field) expect(result.stderr.toString()).toContain("(fail) historical evidence:");
       } finally {
         rmSync(root, { recursive: true, force: true });
       }

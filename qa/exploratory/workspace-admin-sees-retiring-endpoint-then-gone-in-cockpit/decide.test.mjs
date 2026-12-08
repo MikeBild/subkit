@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EXPECTATION, FLIPPED, WORDING, decide, goneView, retiringView } from './decide.mjs';
+import { EXPECTATION, FLIPPED, WORDING, decide, goneView, retiringView, rows } from './decide.mjs';
 
 const SUNSET = Date.UTC(2028, 2, 10);
 const DEADLINE = new Date(SUNSET).toISOString();
@@ -100,5 +100,19 @@ for (const [name, mutate, expected] of deviations) {
     const verdict = decide(observed);
     assert.equal(verdict.status, 'failed');
     assert.match(verdict.deviation.row, expected);
+  });
+}
+
+// Validate the real recording beyond the first UI mismatch. Only the owner-replaced
+// sentence boolean is excluded; API, admin readback, logs, presence and badges remain exact.
+const historical = JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
+for (const [id, expected, actual] of rows(historical, EXPECTATION)) {
+  test(`historical evidence: ${id}`, () => {
+    const unchanged = value => {
+      if (!/^AC-(1 R-4|3 G-3) /.test(id)) return value;
+      const { reason: replacedSentence, ...evidence } = value;
+      return evidence;
+    };
+    assert.deepEqual(unchanged(actual), unchanged(expected), id);
   });
 }

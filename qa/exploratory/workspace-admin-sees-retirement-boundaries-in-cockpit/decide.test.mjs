@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CASES, EXPECTATION, FLIPPED, OFFSET_DAYS, caseView, decide } from './decide.mjs';
+import { CASES, EXPECTATION, FLIPPED, OFFSET_DAYS, caseView, decide, rows } from './decide.mjs';
 
 const SOON = Date.UTC(2026, 11, 8);
 const PAST = Date.UTC(2026, 10, 27);
@@ -36,6 +36,7 @@ test('the promised observation passes and fails with the main expectation flippe
 test('the historical overview recording does not satisfy the owner-approved Inbox contract', () => {
   const recorded = () => JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
   assert.equal(decide(recorded(), EXPECTATION).status, 'failed');
+  assert.match(decide(recorded(), EXPECTATION).deviation.row, /^AC-2 B-4 soon/);
   assert.match(decide(recorded(), FLIPPED).deviation.row, /^AC-2 B-1 soon/);
 });
 
@@ -87,13 +88,28 @@ for (const [name, mutate, expected] of deviations) {
 // The badge replays of acceptance S-3, applied to the recorded v13.4.0 run itself.
 for (const [name, lang, from, to] of [['soon', 'en', 'Retirement announced', 'Endpoint gone'], ['soon', 'de', 'Abschaltung angekündigt', 'Endpunkt gibt es nicht mehr'],
   ['undated', 'en', 'Retirement announced', 'Endpoint gone'], ['undated', 'de', 'Abschaltung angekündigt', 'Endpunkt gibt es nicht mehr']]) {
-  test(`the Inbox observation with a gone badge on the ${name} row (${lang}) fails at B-4`, () => {
-    const observed = promised();
+  test(`the historical observation with a gone badge on the ${name} row (${lang}) has contradictory B-4 badges`, () => {
+    const observed = JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
     const text = observed.cases[name].cockpit[lang].text;
     assert.ok(text.split('\n').includes(from));
     observed.cases[name].cockpit[lang].text = text.replace(from, to);
-    const verdict = decide(observed);
-    assert.equal(verdict.status, 'failed');
-    assert.match(verdict.deviation.row, new RegExp(`^AC-2 B-4 ${name}: the Cockpit row \\(${lang}\\)`));
+    const seen = observed.cases[name];
+    const view = caseView(name, seen.cockpit[lang], lang, seen.attention.deadline);
+    assert.equal(view.retiring_badge, false);
+    assert.equal(view.gone_wording, true);
+  });
+}
+
+// Validate the real recording beyond the first UI mismatch. Only the owner-replaced
+// sentence boolean is excluded; API, admin readback, logs, presence and badges remain exact.
+const historical = JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
+for (const [id, expected, actual] of rows(historical, EXPECTATION)) {
+  test(`historical evidence: ${id}`, () => {
+    const unchanged = value => {
+      if (!/^AC-2 B-4 /.test(id)) return value;
+      const { wording: replacedSentence, ...evidence } = value;
+      return evidence;
+    };
+    assert.deepEqual(unchanged(actual), unchanged(expected), id);
   });
 }
