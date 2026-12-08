@@ -89,7 +89,10 @@ const fakeClient: McpClientLike = {
 };
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: (row) => clientFor(row.url) });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: (row) => clientFor(row.url),
+  });
   ctx = await createEngineCtx("mcp-authority-review");
   await closeDb();
   testEnv.DATABASE_URL = ctx.testDb.url;

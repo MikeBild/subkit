@@ -201,7 +201,10 @@ async function confirmationRequiredRows(conversationId: string) {
 }
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeMcpClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeMcpClient,
+  });
   tdb = await createTestDb("confirm-gate-parity");
   db = tdb.db as unknown as Db;
   await closeDb();

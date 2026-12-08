@@ -48,6 +48,7 @@ export {
   EgressBlockedError,
   type EgressGuardContext,
   isPrivateOrLoopback,
+  resolveEgressGuardMode,
 } from "./egress-guard.ts";
 export * from "./health.ts";
 export * from "./health-state.ts";

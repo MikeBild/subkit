@@ -55,7 +55,10 @@ let tenantId: string;
 const _origDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: (row) => makeFakeClient(row.slug) });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: (row) => makeFakeClient(row.slug),
+  });
   ctx = await createTestDb("mcp-pool-needs-auth");
 
   await closeDb();

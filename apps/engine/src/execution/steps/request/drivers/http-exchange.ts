@@ -3,7 +3,11 @@ import {
   clearConnectorHealthOnSuccess,
   flagConnectorContractFailure,
 } from "../../../../connectors/health-state.ts";
-import { connectorLocalScope } from "../../../../connectors/index.ts";
+import {
+  connectorLocalScope,
+  ownTargetScope,
+  resolveEgressGuardMode,
+} from "../../../../connectors/index.ts";
 import { clearReauthIfProved } from "../../../../connectors/reauth.ts";
 import { logger } from "../../../../logging/index.ts";
 import { recordSuccessShape } from "../../../../schema-versions/index.ts";
@@ -77,7 +81,11 @@ export function attemptParams(
 ): DoOnePageParams {
   const { d } = x;
   const connector = d.state.activeConnector;
-  const localScope = connector && connectorLocalScope(connector);
+  const localScope = connector
+    ? connectorLocalScope(connector)
+    : resolveEgressGuardMode({ tenant_id: d.p.ctx.tenant_id, exec: d.p.ctx.db }) === "permissive"
+      ? ownTargetScope(x.base_url)
+      : undefined;
   return {
     ...d.rate_limit,
     ...(localScope ? { local_scope: localScope } : {}),

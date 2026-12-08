@@ -1,8 +1,8 @@
 import { afterAll, beforeAll } from "bun:test";
-import { _withDriverFetchForTests } from "../../../connectors/drivers/fetch-seam.ts";
 import { mcpOauthStates, tenants } from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { FROZEN_NOW } from "../../../test-helpers/determinism/clock.ts";
+import { withSelfHostedDriverFetchForTests } from "../../../test-helpers/driver-fetch.ts";
 import { withMcpCredentialObserver } from "../credential-observation.ts";
 import { makeMcpOAuthProvider } from "../oauth-provider.ts";
 import { seedMcpConnector } from "../test-fixtures.ts";
@@ -118,7 +118,7 @@ export async function saveRefreshResponse(
     const responseFetch: typeof fetch = Object.assign(async () => Response.json(tokens), {
       preconnect() {},
     });
-    await _withDriverFetchForTests(responseFetch, async () => {
+    await withSelfHostedDriverFetchForTests(responseFetch, async () => {
       const response = await provider.fetch(`${FAKE_ISSUER}/token`, { method: "POST" });
       await response.json();
     });

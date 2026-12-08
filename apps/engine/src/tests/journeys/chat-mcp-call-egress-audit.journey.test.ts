@@ -59,6 +59,7 @@ function fakeClient(): McpClientLike {
 beforeAll(async () => {
   ctx = await createJourneyCtx("chat-mcp-egress");
   __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
     makeClient: () => fakeClient(),
     makeTransport: () => ({}) as never,
   });

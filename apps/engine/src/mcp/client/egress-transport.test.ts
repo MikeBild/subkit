@@ -160,7 +160,7 @@ describe("hosted MCP transport", () => {
               }),
               async () => {
                 await expect(openMcpSession(db, tenant_id, row, "prod", "api")).rejects.toThrow(
-                  "private_ip_resolved",
+                  "local_target_from_remote_origin",
                 );
               },
             ),

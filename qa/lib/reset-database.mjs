@@ -19,6 +19,7 @@ try {
   const schemas = (await sql.unsafe(`SELECT nspname FROM pg_namespace WHERE ${SYSTEM} AND ${OWNED}`)).map((r) => r.nspname);
   for (const name of schemas) await sql.unsafe(`DROP SCHEMA "${name.replaceAll('"', '""')}" CASCADE`);
   await sql.unsafe("CREATE SCHEMA IF NOT EXISTS public");
+  await sql.unsafe("GRANT USAGE ON SCHEMA public TO PUBLIC");
   const [{ count }] = await sql.unsafe(
     `SELECT count(*)::int AS count FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE ${SYSTEM.replaceAll("nspname", "n.nspname")} AND pg_has_role(c.relowner, 'MEMBER')`);
   writeFileSync(evidence, JSON.stringify({ database: "external", dropped_schemas: schemas.length, remaining_relations: count }) + "\n");
