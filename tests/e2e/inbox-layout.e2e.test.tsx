@@ -3,7 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { chromium } from "playwright";
 import { renderInRouter } from "../../apps/cockpit/src/components/cockpit/patterns/test-utils";
 import { item } from "../../apps/cockpit/src/features/overview/model/overview-model-fixtures";
+import { formatDate, translate } from "../../apps/cockpit/src/lib/i18n";
 import { InboxPage } from "../../apps/cockpit/src/pages/inbox";
+
+const FIXED_NOW = Date.parse("2026-09-28T00:00:00Z");
 
 test("bug #1189: dated retirement details remain fully readable on mobile", async () => {
   const assets = new URL("../../assets/cockpit/", import.meta.url);
@@ -55,7 +58,8 @@ test("bug #1189: dated retirement details remain fully readable on mobile", asyn
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    for (const locale of ["de", "en"]) {
+    await page.clock.setFixedTime(new Date(FIXED_NOW));
+    for (const locale of ["de", "en"] as const) {
       for (const width of [375, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`${server.url}${locale}`);
@@ -64,6 +68,13 @@ test("bug #1189: dated retirement details remain fully readable on mobile", asyn
           .locator('li[id*="attention:connector:"] span.text-muted-foreground')
           .filter({ hasText: locale === "de" ? "aktualisieren." : "update now." });
         expect(await details.count()).toBe(2);
+        for (const days of [10, 31]) {
+          expect(await details.allTextContents()).toContain(
+            translate(locale, "ibx.retirement.soon", {
+              date: formatDate(locale, new Date(FIXED_NOW + days * 86_400_000).toISOString()),
+            }),
+          );
+        }
         for (const detail of await details.all()) {
           const box = await detail.evaluate((el) => ({
             width: el.clientWidth,
