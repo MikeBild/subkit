@@ -2,7 +2,7 @@
 // boundaries of the retirement placement. Three connectors, one per case: Sunset 10 days ahead
 // (inside the 30-day warning window), Sunset in the past, and Deprecation without a Sunset. Each runs
 // one approved request step against the local synthetic vendor; GET /v1/attention and the connector
-// readback with a second administrator's key and the Cockpit overview row (English and German) must
+// readback with a second administrator's key and the Cockpit Inbox row (English and German) must
 // agree per case.
 //
 // Persona: "Workspace administrator" (qa/coverage/persona-role-map.v1.json, group administration).
@@ -32,11 +32,11 @@ const report = { started: now(), surface: 'Cockpit (Chromium, English and German
 const row = {
   id: ID, status: 'inconclusive', persona: 'Workspace administrator',
   goal: 'The administrator sees an announced retirement as urgent only inside the 30-day window, as a failure once the date has passed, and as a plain notice without a date.',
-  action: 'Three connectors each run one approved request step; the vendor answers 200 with Deprecation and Sunset = now + 10 days, Sunset = yesterday, or no Sunset. A second administrator’s key reads /v1/attention and each connector back; the administrator opens the Cockpit overview in English and German.',
+  action: 'Three connectors each run one approved request step; the vendor answers 200 with Deprecation and Sunset = now + 10 days, Sunset = yesterday, or no Sunset. A second administrator’s key reads /v1/attention and each connector back; the administrator opens the Cockpit Inbox in English and German.',
   expected_urls: [`${SRC}apps/cockpit/src/app/release-notes.generated.ts#L2611-L2614`, `${SRC}apps/engine/src/operator/core/connector-placement.ts#L3-L20`,
     `${SRC}apps/cockpit/src/lib/i18n/overview.ts#L303-L304`],
   contract: 'features/QA-12-1331-attention-overview/spec.md AC-2',
-  expected: 'Sunset in 10 days: decide/urgent; Sunset passed: failing/urgent; no Sunset: decide/notice with “The vendor announced the endpoint’s retirement” / „Der Anbieter hat die Abschaltung des Endpunkts angekündigt“; API and Cockpit agree per case.',
+  expected: 'Sunset in 10 days: decide/urgent with “Retires on <date> – update now.” / „Läuft am <date> aus – jetzt aktualisieren.“; Sunset passed: failing/urgent with “Unavailable since <date>.” / „Seit <date> nicht mehr verfügbar.“; no Sunset: decide/notice with “Retiring soon.” / „Wird bald eingestellt.“; API and Inbox agree per case, with the retirement badge or the expired badge for the past case.',
   checks: [],
 };
 report.attempts.push(row);
