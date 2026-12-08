@@ -1,6 +1,6 @@
 # Desktop journeys
 
-87 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
+87 journeys, 80 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -24,7 +24,7 @@
 | [desktop-connect-reports-sign-in-unsupported](desktop-connect-reports-sign-in-unsupported.md) | A server that does not accept the Desktop sign-in callback is reported | automated |
 | [desktop-correct-malformed-invitation-input](desktop-correct-malformed-invitation-input.md) | Ungültige Einladungseingabe im Desktop korrigieren | spec only |
 | [desktop-create-workspace-signs-in-through-browser](desktop-create-workspace-signs-in-through-browser.md) | Create a new workspace leads through Connect server to the browser where the workspace is named | automated |
-| [desktop-device-step-refused-after-folder-removed](desktop-device-step-refused-after-folder-removed.md) |  | automated |
+| [desktop-device-step-refused-after-folder-removed](desktop-device-step-refused-after-folder-removed.md) |  | blocked |
 | [desktop-first-start-shows-welcome-without-profile](desktop-first-start-shows-welcome-without-profile.md) | A new user sees the four promises of the Welcome screen on first start | automated |
 | [desktop-home-folder-refused](desktop-home-folder-refused.md) | Allowing the whole home folder is refused with a hint to pick a subfolder | automated |
 | [desktop-http-correct-blank-note-title-before-any-item-is-created](desktop-http-correct-blank-note-title-before-any-item-is-created.md) | Reject a whitespace-only quick note title without saving an item, then accept a corrected localized title. | automated |
@@ -69,7 +69,7 @@
 | [desktop-signin-cancel-creates-no-profile](desktop-signin-cancel-creates-no-profile.md) | Cancelling the browser sign-in in the app creates no profile and no device | automated |
 | [desktop-signin-keeps-session-not-password](desktop-signin-keeps-session-not-password.md) | Signing in keeps a session as in the browser and stores no password | automated |
 | [desktop-signin-opens-browser-with-pkce](desktop-signin-opens-browser-with-pkce.md) | Sign in hands over to the browser with a PKCE request and waits | automated |
-| [desktop-stop-ends-device-run-later-steps-not-run](desktop-stop-ends-device-run-later-steps-not-run.md) |  | automated |
+| [desktop-stop-ends-device-run-later-steps-not-run](desktop-stop-ends-device-run-later-steps-not-run.md) |  | blocked |
 | [desktop-terminal-app-always-blocked](desktop-terminal-app-always-blocked.md) | Terminal cannot be allowed because terminals are always blocked | automated |
 | [desktop-update-keeps-server-sign-in](desktop-update-keeps-server-sign-in.md) |  | automated |
 | [desktop-user-confirms-stdio-connector-in-local-workspace](desktop-user-confirms-stdio-connector-in-local-workspace.md) |  | automated |

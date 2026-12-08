@@ -9815,20 +9815,6 @@
       ]
     },
     {
-      "id": "chat-typed-yes-keeps-action-card-open-without-saving",
-      "surface": "cockpit",
-      "persona": "Workspace member",
-      "goal": "A typed “yes” confirms the one open final-run card",
-      "channel": "Cockpit",
-      "status": "spec-only",
-      "criteria": [
-        "With exactly one open final-run card, a typed “yes” confirms it: saved, turned on and one run",
-        "A typed “only save” saves without turning it on or starting a run",
-        "With several open cards, SubKit asks once which one is meant and saves nothing"
-      ],
-      "issue": 635
-    },
-    {
       "id": "cli-align-installed-version-to-older-engine",
       "surface": "cockpit",
       "persona": "CLI-Anwender",
@@ -10327,7 +10313,7 @@
       "goal": "apps/engine/src/api/workspace-schemas.ts:23-27",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Use the Cockpit workspace settings and confirm the saved state from a separate HTTP read.",
-      "expected": "apps/engine/src/api/workspace-schemas.ts:23-27; apps/cockpit/src/app/shell.tsx:453-462. The account menu changes the browser language independently of workspace language.",
+      "expected": "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-cockpit-language-name-controls, attempt shard-7/launcher-cockpit-language-name-controls): verdict passed, classification engine_log_verified, assertions engine-log-verified. Reviewed readback: Signed retest matched the persisted control. Observed: {\"after\": \"en\", \"before\": \"en\", \"prior\": \"Settings\", \"rendered\": \"Einstellungen\"}",
       "channel": "Cockpit",
       "source": {
@@ -10337,7 +10323,7 @@
       "suite": "launcher-cockpit-language-name-controls",
       "status": "automated",
       "criteria": [
-        "apps/engine/src/api/workspace-schemas.ts:23-27; apps/cockpit/src/app/shell.tsx:453-462. The account menu changes the browser language independently of workspace language."
+        "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language."
       ]
     },
     {
@@ -13399,10 +13385,10 @@
       "id": "cockpit-timezone-picker-reopens-with-fresh-search",
       "surface": "cockpit",
       "persona": "Workspace administrator",
-      "goal": "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone.",
+      "goal": "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Use Cockpit controls and verify the actual appearance or saved timezone.",
-      "expected": "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone.",
+      "expected": "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-cockpit-appearance-and-picker-reset, attempt shard-15/launcher-cockpit-appearance-and-picker-reset): verdict passed, classification engine_log_verified, assertions engine-log-verified. Reviewed readback: Signed retest matched the persisted control. Observed: {\"after\": \"UTC\", \"before\": \"UTC\", \"checked\": \"UTC\", \"filtered\": 1, \"final\": 419, \"finalLabel\": \"UTC\", \"initial\": 419, \"label\": \"UTC\", \"query\": \"\"}",
       "channel": "Cockpit",
       "source": {
@@ -13412,7 +13398,7 @@
       "suite": "launcher-cockpit-appearance-and-picker-reset",
       "status": "automated",
       "criteria": [
-        "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone."
+        "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected."
       ]
     },
     {
@@ -21121,7 +21107,8 @@
       "id": "desktop-device-step-refused-after-folder-removed",
       "surface": "desktop",
       "suite": "desktop-nightly",
-      "status": "automated"
+      "status": "blocked",
+      "reason": "waiting for the grant dialog rework"
     },
     {
       "id": "desktop-first-start-shows-welcome-without-profile",
@@ -22010,7 +21997,8 @@
       "id": "desktop-stop-ends-device-run-later-steps-not-run",
       "surface": "desktop",
       "suite": "desktop-nightly",
-      "status": "automated"
+      "status": "blocked",
+      "reason": "waiting for the grant dialog rework"
     },
     {
       "id": "desktop-terminal-app-always-blocked",
@@ -35369,7 +35357,7 @@
       ],
       "suite": "chat-first",
       "severity": "major",
-      "reason": "F024/F029: a typed “ja” does not answer the open card; the turn repeats the request to decide in the card"
+      "reason": "#1177 sends a typed “ja” on the final-run card to the server; the harness still expects defect F024, so a chat-first rerun and a harness update decide the status"
     },
     {
       "id": "chat-first-04-yes-without-open-card-writes-nothing",
@@ -35885,6 +35873,10 @@
       "expected": "Each short yes confirms the one open card as a click would: saved, turned on in production, one run, then the result card. The card says it was confirmed by the reply in the chat. “nur speichern” only saves.",
       "readback": "Workflow, authority, executions and the audit entry over an independent API key; the cards of the conversation.",
       "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "source": {
+        "path": "qa/exploratory/slack-chat/chat-typed-approval.mjs",
+        "line": null
+      },
       "status": "spec-only",
       "tier": "regression",
       "severity": "critical",
@@ -35894,7 +35886,8 @@
         "The audit entry of the grant records approval_source typed",
         "A typed “nur speichern”, “only save”, or a bare “speichern” or “save” saves the draft only: nothing is turned on and no run starts"
       ],
-      "reason": "Needs #1170 (final-run card)"
+      "reason": "The exploratory harness covers a typed “yes” on release v14.11.0 or later; the other short replies and “nur speichern” wait for a chat-first harness",
+      "issue": 635
     },
     {
       "id": "chat-first-15-typed-yes-with-two-final-run-cards-asks-once",

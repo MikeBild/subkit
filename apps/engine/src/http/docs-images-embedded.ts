@@ -16,24 +16,18 @@ import image4CollectIdeasAndTurnThemIntoKnowledgeOrSkillsInboxDe from "./referen
 import image5CollectIdeasAndTurnThemIntoKnowledgeOrSkillsInboxEn from "./reference/images/collect-ideas-and-turn-them-into-knowledge-or-skills-inbox.en.webp" with {
   type: "file",
 };
-import image6FirstWorkflowApprovalDe from "./reference/images/first-workflow-approval.de.webp" with {
+import image6FirstWorkflowRunResultDe from "./reference/images/first-workflow-run-result.de.webp" with {
   type: "file",
 };
-import image7FirstWorkflowApprovalEn from "./reference/images/first-workflow-approval.en.webp" with {
+import image7FirstWorkflowRunResultEn from "./reference/images/first-workflow-run-result.en.webp" with {
   type: "file",
 };
-import image8FirstWorkflowRunResultDe from "./reference/images/first-workflow-run-result.de.webp" with {
+import image8IntroDocsDe from "./reference/images/intro-docs.de.webp" with { type: "file" };
+import image9IntroDocsEn from "./reference/images/intro-docs.en.webp" with { type: "file" };
+import image10WebClipperApiKeyDe from "./reference/images/web-clipper-api-key.de.webp" with {
   type: "file",
 };
-import image9FirstWorkflowRunResultEn from "./reference/images/first-workflow-run-result.en.webp" with {
-  type: "file",
-};
-import image10IntroDocsDe from "./reference/images/intro-docs.de.webp" with { type: "file" };
-import image11IntroDocsEn from "./reference/images/intro-docs.en.webp" with { type: "file" };
-import image12WebClipperApiKeyDe from "./reference/images/web-clipper-api-key.de.webp" with {
-  type: "file",
-};
-import image13WebClipperApiKeyEn from "./reference/images/web-clipper-api-key.en.webp" with {
+import image11WebClipperApiKeyEn from "./reference/images/web-clipper-api-key.en.webp" with {
   type: "file",
 };
 
@@ -74,43 +68,33 @@ export const DOCS_IMAGES: Readonly<Record<string, EmbeddedDocsImage>> = {
     sha256: "b353c96123779892dbf6a34538152e0d1717e967093c80ce0595a0658325c28a",
     bytes: 56996,
   },
-  "first-workflow-approval.de.webp": {
-    path: image6FirstWorkflowApprovalDe,
-    sha256: "1693159c0530fab177304852038cff4cf01ebb5028dc8bfd04da241f956280bc",
-    bytes: 29450,
-  },
-  "first-workflow-approval.en.webp": {
-    path: image7FirstWorkflowApprovalEn,
-    sha256: "a0dd838590e7d8afeefa0eb52306fed8dc1d4ad15f94e78fa278c32548e6f004",
-    bytes: 30868,
-  },
   "first-workflow-run-result.de.webp": {
-    path: image8FirstWorkflowRunResultDe,
+    path: image6FirstWorkflowRunResultDe,
     sha256: "b32a1a272008943817c81732235c6dc50a0d46b5a3e2e49881f81e729c556ea7",
     bytes: 16268,
   },
   "first-workflow-run-result.en.webp": {
-    path: image9FirstWorkflowRunResultEn,
+    path: image7FirstWorkflowRunResultEn,
     sha256: "d6f1c5541b4245f84c95d86b102cfc341d38064c7e1806ab2696dd65f4aad117",
     bytes: 15876,
   },
   "intro-docs.de.webp": {
-    path: image10IntroDocsDe,
+    path: image8IntroDocsDe,
     sha256: "e1b4efdfa9f7857c6236a74b6b96b73783c3cc1a2b56f08b36c81681898f9b88",
     bytes: 50954,
   },
   "intro-docs.en.webp": {
-    path: image11IntroDocsEn,
+    path: image9IntroDocsEn,
     sha256: "85684f500db644aa645abbd4c1b1e9e76bb90e40dfbff422c1810ccd1c18b472",
     bytes: 46900,
   },
   "web-clipper-api-key.de.webp": {
-    path: image12WebClipperApiKeyDe,
+    path: image10WebClipperApiKeyDe,
     sha256: "7da68070ff4624c631effa67ef77824cf0423ddffd22bb7035b1026a37b333f4",
     bytes: 17258,
   },
   "web-clipper-api-key.en.webp": {
-    path: image13WebClipperApiKeyEn,
+    path: image11WebClipperApiKeyEn,
     sha256: "d37e5c477602309b774797d505ff0417e443d8477d36aa12c02e6ab6ff5556cc",
     bytes: 14788,
   },

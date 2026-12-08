@@ -151,8 +151,8 @@ Eine Person mit Schreibrecht gibt jeden Produkt-Workflow einmal pro Umgebung fre
 2. Wähle **Freigeben** in der Statuszeile oder unter **Übersicht › Freigaben**. Der Dialog **<Workflow> v<n> freigeben** öffnet sich.
 3. Prüfe, ob **Umgebung** (**Echtbetrieb** oder **Test**) zur `execution_environment` des Produkts passt.
 4. Prüfe Connectors, Adressen und Lese- oder Schreibzugriff.
-5. Wähle unter **Gültigkeit** **7 Tage**, **30 Tage** oder **Bis auf Widerruf**. **Bis auf Widerruf** ist vorausgewählt und setzt weder eine Run-Grenze noch ein Ablaufdatum. Dieselbe Wahl erscheint, wenn du im Chat eine gespeicherte Änderung prüfst.
-6. Wähle **Freigeben**. Die Freigabe startet keinen Run.
+5. Lass unter **Gültigkeit** **Bis auf Widerruf** gewählt. Die Freigabe hat dann weder eine Run-Grenze noch ein Ablaufdatum und gilt, bis du sie widerrufst.
+6. Wähle **Freigeben**. Die Freigabe deckt Runs dieser Version, bis du sie widerrufst.
 
 Ein Workflow, den nur die HTTP-Aufrufe der App starten, wird in der Umgebung seiner Connectors geprüft.
 Seine Statuszeile zeigt dann eventuell „Nicht freigegeben“ ohne Korrekturbanner.

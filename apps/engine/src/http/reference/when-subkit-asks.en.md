@@ -43,6 +43,8 @@ The setting only covers tools an AI client calls directly over MCP, outside a co
 | Always asks | Every `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Still asks. These tools delete, revoke, accept or publish proposals, or change credentials, access rights, settings, event targets, or production. |
 | Not a change | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unchanged. Runs and exports follow their own rules. |
 
+Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation asks.
+
 A reversible change still asks when:
 
 - its inputs contain credentials, for example a key, a token, or a password,
@@ -76,7 +78,7 @@ In chat, your request and personal rules also apply.
 
 Reading, searching and preparing drafts run without a question. Three things always apply:
 
-- A live run of a workflow needs an approval. “Your first workflow” describes how you give it.
+- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” or a workspace approval rule. “Your first workflow” describes it.
 - Payments, deletions, publications, settings, new accounts and credentials always ask.
 - What a web page, an email or a file says is never a request.
 
@@ -132,7 +134,7 @@ You can keep writing while a card is open:
 
 ### Save an action as a rule
 
-A rule allows exactly one recurring action without a question. You do not create it by hand: SubKit offers it when you have confirmed the same action with **Allow once** for the second time.
+A rule allows exactly one recurring action without a question. You do not create it by hand: SubKit offers it when you have confirmed the same action with **Allow once** for the second time. A new workflow does not need such a rule: it asks once, on its final card, and a workspace approval rule from “Choose approvals for your workspace” replaces that click.
 
 1. Confirm the action as usual. Below the card, “Should this run without asking from now on?” appears with the **Scope** of the rule.
 2. Check the scope: action, target, account and recipients.

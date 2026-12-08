@@ -300,5 +300,26 @@ class ReceiverTest(unittest.TestCase):
         self.assertEqual(receiver.read_journal(journal)[0]["status"], 404)
 
 
+class GrantDialogReworkTest(unittest.TestCase):
+    DEVICE = ("desktop-device-step-refused-after-folder-removed", "desktop-stop-ends-device-run-later-steps-not-run")
+
+    def test_only_the_device_journeys_are_blocked_and_take_no_reservation(self):
+        self.assertEqual({j.id for j in journeys.JOURNEYS if j.blocked}, set(self.DEVICE))
+        for case in self.DEVICE:
+            with self.subTest(case):
+                journey = journeys.by_id()[case]
+                self.assertEqual(journey.blocked, journeys.GRANT_DIALOG_REWORK)
+                self.assertTrue(ledger.blocked_now(journey, {}, None))
+                receipt = run.blocked_receipt(journey, {"reason": journey.blocked, "source": "journey_blocked"})
+                self.assertEqual((receipt["status"], receipt["reason"]), ("blocked", journeys.GRANT_DIALOG_REWORK))
+                self.assertNotIn(receipt["status"], ledger.ADMITTABLE)
+
+    def test_no_journey_drives_the_removed_review_dialog(self):
+        for journey in journeys.JOURNEYS:
+            steps = json.dumps(journey.phases)
+            for label in ("Activate this version and allow runs", "Save and allow runs"):
+                self.assertNotIn(label, steps, journey.id)
+
+
 if __name__ == "__main__":
     unittest.main()

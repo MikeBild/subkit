@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
+682 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -52,7 +52,6 @@
 | [chat-member-recurring-shift-update-uses-saved-rule](chat-member-recurring-shift-update-uses-saved-rule.md) | Freigegebenes Schichtupdate regelmäßig ohne erneute Frage schreiben | spec only |
 | [chat-member-renew-personal-rule-and-verify-expiry](chat-member-renew-personal-rule-and-verify-expiry.md) | Eigene Regel in Cockpit verlängern | spec only |
 | [chat-member-save-reopen-and-revoke-personal-note-rule](chat-member-save-reopen-and-revoke-personal-note-rule.md) | Persönliche Chat-Regel speichern, erneut öffnen und widerrufen | automated |
-| [chat-typed-yes-keeps-action-card-open-without-saving](chat-typed-yes-keeps-action-card-open-without-saving.md) | A typed “yes” confirms the one open final-run card | spec only |
 | [cli-align-installed-version-to-older-engine](cli-align-installed-version-to-older-engine.md) | Installierte CLI gezielt an eine ältere Engine-Version angleichen | automated |
 | [cli-clipper-install-update-preserves-and-selects-profile-destination](cli-clipper-install-update-preserves-and-selects-profile-destination.md) | Beim Clipper-Update Ziel bewahren und neue Installationen gezielt konfigurieren | spec only |
 | [cli-refuse-restore-of-current-file-version](cli-refuse-restore-of-current-file-version.md) | Refuse to restore current file content without appending history | spec only |
@@ -238,7 +237,7 @@
 | [cockpit-task-handoff-retains-selected-completed-run-context](cockpit-task-handoff-retains-selected-completed-run-context.md) | Genau den ausgewählten abgeschlossenen Aufgabenlauf an den Workflow-Chat übergeben | automated |
 | [cockpit-timezone-dismissing-search-keeps-pending-selection](cockpit-timezone-dismissing-search-keeps-pending-selection.md) | apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,80-92 | automated |
 | [cockpit-timezone-empty-search-recovers-in-place](cockpit-timezone-empty-search-recovers-in-place.md) | apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:71-95 | automated |
-| [cockpit-timezone-picker-reopens-with-fresh-search](cockpit-timezone-picker-reopens-with-fresh-search.md) | apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone. | automated |
+| [cockpit-timezone-picker-reopens-with-fresh-search](cockpit-timezone-picker-reopens-with-fresh-search.md) | Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected. | automated |
 | [cockpit-timezone-search-matches-multitoken-city](cockpit-timezone-search-matches-multitoken-city.md) | apps/cockpit/src/lib/timezones.ts:17-24 | automated |
 | [cockpit-upload-queue-clear-keeps-completed-files](cockpit-upload-queue-clear-keeps-completed-files.md) | Clear the completed queue without removing stored files | automated |
 | [cockpit-upload-queue-completes-multiple-distinct-files](cockpit-upload-queue-completes-multiple-distinct-files.md) | Verify that a single chooser selection commits two distinct files | automated |
