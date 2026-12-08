@@ -5,6 +5,7 @@ import { EntityCell } from "@ui/molecules/entity-cell";
 import { Collection, type CollectionEntry } from "@ui/organisms/collection";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
+import { cockpitCss, styledContent } from "./cockpit-css.test-support";
 
 function occurrences(html: string, state: string) {
   const doc = new JSDOM(html).window.document;
@@ -210,3 +211,74 @@ for (const view of ["tiles", "rows"] as const) {
     expect(occurrences(both, "Ready")).toBe(2);
   });
 }
+
+test.each(["tiles", "rows"] as const)(
+  "AC-4/9: Chromium counts Collection %s status per item at mobile and desktop widths",
+  async (view) => {
+    const { chromium } = await import("playwright");
+    const browser = process.env.SUBKIT_TEST_BROWSER_WS
+      ? await chromium.connect(process.env.SUBKIT_TEST_BROWSER_WS, { exposeNetwork: "<loopback>" })
+      : await chromium.launch();
+    try {
+      const css = await cockpitCss();
+      const page = await browser.newPage();
+      const html = renderToStaticMarkup(
+        <Fixture
+          view={view}
+          entries={[
+            { title: "First", status: { label: "Ready", tone: "success" } },
+            { title: "Second", status: { label: "Ready", tone: "success" } },
+            { title: "Third", status: { label: "Paused", tone: "warning" } },
+            { title: "Empty" },
+          ]}
+        />,
+      );
+      const counts = (label: string) =>
+        page.locator("li").evaluateAll(
+          (rows, state) =>
+            rows.map((row) => {
+              const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+              let count = 0;
+              while (walker.nextNode()) {
+                const node = walker.currentNode;
+                const parent = node.parentElement;
+                if (!parent?.checkVisibility({ checkVisibilityCSS: true })) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                if (![...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0))
+                  continue;
+                count += (node.textContent ?? "").split(state).length - 1;
+              }
+              return count;
+            }),
+          label,
+        );
+      for (const width of [375, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await styledContent(page, html, css);
+        expect(await counts("Ready"), `R4 ${view} at ${width}px`).toEqual([1, 1, 0, 0]);
+        expect(await counts("Paused")).toEqual([0, 0, 1, 0]);
+        await page
+          .locator("li")
+          .first()
+          .evaluate((item) => {
+            const duplicate = document.createElement("span");
+            duplicate.className = "hidden md:inline";
+            duplicate.textContent = "Ready";
+            item.append(duplicate);
+          });
+        const actual = await counts("Ready");
+        if (width === 375) expect(actual).toEqual([1, 1, 0, 0]);
+        else {
+          expect(actual).toEqual([2, 1, 0, 0]);
+          expect(() =>
+            expect(actual, `R4 ${view} at 1280px: one status per item`).toEqual([1, 1, 0, 0]),
+          ).toThrow();
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+  30_000,
+);

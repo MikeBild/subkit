@@ -47,3 +47,7 @@ Count visual colored dots per item even without accessible names, and title-only
 ## Review of 0ca916c
 
 Exercise Collection's `status` input in both views, treating its adjacent decorative dot and label as one indicator while rejecting a second indicator per item (including state plus status). Preserve the rendered UI. Check disclosure accessible names, including ARIA overrides, in both languages. Extend technical detection to responsive font-mono utilities and computed monospace styling; prove the desktop-only escape in Chromium at 1280px and its clean counterpart at 375px. Add only test fixtures/helpers and this plan; the approved reference and production components remain unchanged.
+
+## Responsive regression correction
+
+Compile Cockpit's real CSS entry through its Vite configuration and Tailwind plugin in a shared test utility. Load that result for both real components and injected responsive negative controls. Count Collection status labels per rendered item in Chromium at 375 and 1280 px; use computed visibility instead of removing .hidden nodes. Keep the existing accessible-name tests. The R6 browser assertion must reject a desktop-only arbitrary monospace utility outside the closed disclosure. Add a non-error change reason regression before narrowing the error-only reason filter. No UI reference changes.

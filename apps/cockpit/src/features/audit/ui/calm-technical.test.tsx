@@ -3,6 +3,7 @@ import { UiProvider } from "@ui/lib/ui-context";
 import { TechDetail } from "@ui/molecules/error-notice";
 import { DetailPage } from "@ui/templates/detail-page";
 import { technicalErrors } from "@ui/test/calm-technical.test-support";
+import { cockpitCss, styledContent } from "@ui/test/cockpit-css.test-support";
 import { isolatedDom, setupDom } from "@ui/test/dom-harness";
 import { JSDOM } from "jsdom";
 import { act } from "react";
@@ -191,6 +192,7 @@ domTest(
       ? await chromium.connect(endpoint, { exposeNetwork: "<loopback>" })
       : await chromium.launch();
     const page = await browser.newPage();
+    const css = await cockpitCss();
     try {
       for (const locale of ["de", "en"] as const) {
         const title = locale === "de" ? "Technische Angaben" : "Technical details";
@@ -208,7 +210,7 @@ domTest(
               </I18nContext.Provider>
             </UiProvider>,
           );
-          await page.setContent(html);
+          await styledContent(page, html, css);
           const toggle = page.locator("button[aria-expanded]");
           expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(1);
           await toggle.evaluate((node) => node.setAttribute("aria-label", "Debug"));
@@ -219,11 +221,7 @@ domTest(
             node.textContent = "Debug";
           }, title);
           expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(1);
-          await page.setContent(html);
-          await page.addStyleTag({
-            content:
-              "body { font-family: sans-serif; } .escaped { display: none; } @media (min-width: 768px) { .escaped { display: block; font-family: monospace; } }",
-          });
+          await styledContent(page, html, css);
           const escapes = () =>
             page.locator("body *").evaluateAll(
               (nodes) =>
@@ -240,19 +238,34 @@ domTest(
                   );
                 }).length,
             );
-          await page.setViewportSize({ width: 1280, height: 800 });
-          expect(await escapes()).toBe(0);
+          for (const width of [375, 1280]) {
+            await page.setViewportSize({ width, height: 800 });
+            expect(
+              await escapes(),
+              `R6 at ${width}px: no visible technical text outside the closed disclosure`,
+            ).toBe(0);
+          }
           await page.locator("body").evaluate((body) => {
             const span = document.createElement("span");
-            span.className = "escaped";
+            span.className = "hidden md:block md:[font-family:monospace]";
             span.textContent = "raw_engine_failure_42";
             body.append(span);
           });
           await page.setViewportSize({ width: 375, height: 800 });
-          expect(await escapes()).toBe(0);
+          expect(
+            await escapes(),
+            "R6: no visible technical text outside the closed disclosure",
+          ).toBe(0);
           await page.setViewportSize({ width: 1280, height: 800 });
           expect(await toggle.getAttribute("aria-expanded")).toBe("false");
-          expect(await escapes()).toBe(1);
+          const count = await escapes();
+          expect(count).toBe(1);
+          expect(() =>
+            expect(
+              count,
+              "R6 at 1280px: no visible technical text outside the closed disclosure",
+            ).toBe(0),
+          ).toThrow();
         }
       }
     } finally {
@@ -261,3 +274,24 @@ domTest(
     }
   },
 );
+
+for (const locale of ["de", "en"] as const)
+  domTest(`AC-5: non-error change retains its reason in ${locale}`, async () => {
+    const dom = await setupDom();
+    const reason = "Updated handling for HTTP 418";
+    try {
+      await dom.render(
+        <UiProvider lang={locale}>
+          <I18nContext.Provider value={i18nValue(locale)}>
+            <AuditKindDetail kind="change" entry={{ ...ENTRY, reason }} />
+          </I18nContext.Provider>
+        </UiProvider>,
+      );
+      expect(dom.document.querySelector('[data-testid="audit-kind-facts"]')?.textContent).toContain(
+        reason,
+      );
+    } finally {
+      await dom.unmount();
+      dom.window.close();
+    }
+  });
