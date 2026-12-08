@@ -65,7 +65,9 @@ Wähle einen von drei Buttons:
 
 Hat der Probe-Run keine Eingaben hinterlassen, heißt der erste Button **Im Echtbetrieb einschalten** oder **In der Testumgebung einschalten**: Er speichert den Workflow und schaltet ihn ohne Run ein.
 
-Du kannst auch im Chat antworten. Ist das die einzige offene Karte, wirkt „ja“ oder „los“ wie **Speichern und jetzt ausführen** und „nur speichern“ wie **Nur speichern**. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst. Eine Freigaberegel deines Arbeitsbereichs, die jede Wirkung des Workflows abdeckt, bestätigt ihn für dich. Die Karte zeigt dann „Durch die Regel ‚…‘ bestätigt.“ [Wann SubKit fragt](setup.md#wann-subkit-fragt) erklärt diese Regeln.
+In Slack, Google Chat und Telegram öffnest du die Karte über den Button im Cockpit. Melde dich mit dem Konto an, dem die Unterhaltung gehört, und bestätige dort.
+
+Du kannst auch im Cockpit-Chat antworten. Ist das die einzige offene Karte, wirkt „ja“ oder „los“ wie **Speichern und jetzt ausführen** und „nur speichern“ wie **Nur speichern**. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst. Eine Freigaberegel deines Arbeitsbereichs, die jede Wirkung des Workflows abdeckt, bestätigt ihn für dich. Die Karte zeigt dann „Durch die Regel ‚…‘ bestätigt.“ [Wann SubKit fragt](setup.md#wann-subkit-fragt) erklärt diese Regeln.
 
 Diese eine Bestätigung deckt Speichern, Einschalten, den Zeitplan und den ersten Run ab, auch bei einem Workflow, der nur liest. Eine bestätigte Version läuft ohne Rückfrage weiter, auch nach Zeitplan, bis du sie unter **Übersicht › Freigaben** widerrufst. Eine neue Version braucht keine neue Bestätigung, solange sie nicht mehr Systeme, Adressen oder Schreibrechte anfasst als die bestätigte. Greift sie weiter, fragt SubKit erneut und nennt den Unterschied. Bei Vier-Augen-Freigabe zeigt die Karte „Gespeichert. Eine zweite Person muss noch zustimmen, bevor er läuft.“
 

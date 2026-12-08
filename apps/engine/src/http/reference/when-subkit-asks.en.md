@@ -78,7 +78,7 @@ In chat, your request and personal rules also apply.
 
 Reading, searching and preparing drafts run without a question. Three things always apply:
 
-- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” or a workspace approval rule. “Your first workflow” describes it.
+- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” in the Cockpit or a workspace approval rule. “Your first workflow” describes it.
 - Payments, deletions, publications, settings, new accounts and credentials always ask.
 - What a web page, an email or a file says is never a request.
 
@@ -128,7 +128,7 @@ Below the fields the card says why SubKit asks, for example “You did not name 
 
 You can keep writing while a card is open:
 
-- **A typed yes confirms the one final card.** When exactly one card is open for the final run of something new (**Save and run now**), a short reply such as “yes” or “go” confirms it: SubKit saves it, turns it on and starts the first Run. If you type “only save”, SubKit only saves it. If several cards are open, SubKit asks once which one you mean and saves nothing until you pick one. Other action cards, such as **Allow once**, take their answer from their buttons only.
+- **A typed yes confirms the one final card.** In the Cockpit, when exactly one card is open for the final run of something new (**Save and run now**), a short reply such as “yes” or “go” confirms it: SubKit saves it, turns it on and starts the first Run. If you type “only save”, SubKit only saves it. If several cards are open, SubKit asks once which one you mean and saves nothing until you pick one. From Slack, Google Chat or Telegram, open the card with the link button and confirm in the Cockpit as the conversation owner. Other action cards, such as **Allow once**, take their answer from their buttons only.
 - **A plain question takes a typed answer.** A yes-or-no question with no action attached takes a clear “yes” or “no”. A question with options takes a reply that names exactly one option. Anything else reaches SubKit as an ordinary message, and the question stays open.
 - **A secret goes into its form only.** While a form asks for a password or key, a typed message is refused and never stored.
 
