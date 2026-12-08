@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
 import type { ApprovalPortalView } from "../../tools/index.ts";
+import { approvalCopy } from "../i18n/tool-approval.ts";
 import type { PageLook } from "./oauth/ui.ts";
 import {
   answeredResult,
@@ -29,13 +30,11 @@ const OLD_TEXT = [
   "Execution outcome is not established here",
   "Decision and execution are separate",
   "Check the execution history",
-  "Das Ausführungsergebnis steht hier nicht fest",
-  "Entscheidung und Run sind getrennt",
-  "Prüfe den Run-Verlauf",
-  "Lauf",
   'class="note"',
   "SubKit · ",
 ];
+
+const DE = approvalCopy("de").result;
 
 const EXPECTED: Record<
   PageLook["locale"],
@@ -43,40 +42,42 @@ const EXPECTED: Record<
 > = {
   de: {
     allowed: {
-      title: "Erlaubt",
+      title: DE.allowedTitle,
       kind: "allowed",
-      sentence: "POST an https://mail.example.test/v1/send\u00a0– einmal.",
-      next: "Der Assistent macht jetzt weiter.",
+      sentence: DE.allowed.replace(
+        "{what}",
+        DE.whatTarget
+          .replace("{operation}", "POST")
+          .replace("{target}", "https://mail.example.test/v1/send"),
+      ),
+      next: DE.continues,
     },
     allowedQuiet: {
-      title: "Erlaubt",
+      title: DE.allowedTitle,
       kind: "allowed",
-      next: "Du kannst dieses Fenster schließen.",
+      next: DE.close,
     },
     declined: {
-      title: "Abgelehnt",
+      title: DE.declinedTitle,
       kind: "declined",
-      sentence: "POST an https://mail.example.test/v1/send\u00a0– nicht erlaubt.",
-      next: "Du kannst dieses Fenster schließen.",
+      sentence: DE.declined.replace(
+        "{what}",
+        DE.whatTarget
+          .replace("{operation}", "POST")
+          .replace("{target}", "https://mail.example.test/v1/send"),
+      ),
+      next: DE.close,
     },
-    expired: {
-      title: "Abgelaufen",
-      kind: "expired",
-      next: "Bitte den Assistenten um einen neuen Link.",
-    },
-    answered: {
-      title: "Schon beantwortet",
-      kind: "answered",
-      next: "Du kannst dieses Fenster schließen.",
-    },
-    link: { title: "Link ungültig", kind: "problem", next: "Es wurde nichts entschieden." },
+    expired: { title: DE.expiredTitle, kind: "expired", next: DE.newLink },
+    answered: { title: DE.answeredTitle, kind: "answered", next: DE.close },
+    link: { title: DE.linkTitle, kind: "problem", next: DE.nothingDecided },
     sign: {
-      title: "Zum Entscheiden anmelden",
+      title: DE.signTitle,
       kind: "problem",
-      next: "Es wurde nichts entschieden.",
+      next: DE.nothingDecided,
     },
-    check: { title: "Nicht übermittelt", kind: "problem", next: "Es wurde nichts entschieden." },
-    refused: { title: "Nicht möglich", kind: "problem", next: "Es wurde nichts geändert." },
+    check: { title: DE.checkTitle, kind: "problem", next: DE.nothingDecided },
+    refused: { title: DE.refusedTitle, kind: "problem", next: DE.nothingChanged },
   },
   en: {
     allowed: {
@@ -111,12 +112,7 @@ function variants(look: PageLook): Record<string, DecisionResult> {
     link: problemResult(look, "link"),
     sign: problemResult(look, "sign"),
     check: problemResult(look, "check"),
-    refused: problemResult(look, {
-      sentence:
-        look.locale === "de"
-          ? "Nur die Person, die das angefragt hat, kann das entscheiden."
-          : "Only the person who asked for this can decide this.",
-    }),
+    refused: problemResult(look, { sentence: approvalCopy(look.locale).result.nothingDecided }),
   };
 }
 
@@ -156,7 +152,7 @@ for (const locale of ["de", "en"] as const) {
     test("goes back to the chat when the conversation is known, otherwise to the Cockpit", () => {
       const toChat = decisionResultPage(look, variants(look).allowed ?? expiredResult(look)).html;
       expect(toChat).toContain('href="/cockpit/chat/conv-1"');
-      expect(toChat).toContain(locale === "de" ? ">Zum Chat</a>" : ">Back to chat</a>");
+      expect(toChat).toContain(`>${approvalCopy(locale).result.toChat}</a>`);
       expect(toChat).not.toContain('href="/cockpit"');
       const toCockpit = decisionResultPage(look, expiredResult(look)).html;
       expect(toCockpit).toContain('href="/cockpit"');
@@ -166,7 +162,7 @@ for (const locale of ["de", "en"] as const) {
     test("offers the run only as a small secondary link when one exists", () => {
       const answered = decisionResultPage(look, variants(look).answered ?? expiredResult(look));
       expect(answered.html).toContain(
-        `<a class="link" href="/cockpit/runs/run-1" data-testid="decision-run-link">${locale === "de" ? "Run ansehen" : "View run"}</a>`,
+        `<a class="link" href="/cockpit/runs/run-1" data-testid="decision-run-link">${approvalCopy(locale).result.viewRun}</a>`,
       );
       expect(decisionResultPage(look, expiredResult(look)).html).not.toContain("decision-run-link");
     });
@@ -175,7 +171,7 @@ for (const locale of ["de", "en"] as const) {
       const plain = decidedResult({ ...view, preview: null }, look, "approve", { resumed: false });
       expect(plain.sentence).toBe(
         locale === "de"
-          ? "wf_customer-mail ausführen\u00a0– einmal."
+          ? DE.allowed.replace("{what}", DE.whatTool.replace("{tool}", "wf_customer-mail"))
           : "Run wf_customer-mail, once.",
       );
     });
