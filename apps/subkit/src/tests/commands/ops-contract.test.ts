@@ -73,6 +73,7 @@ const auditEntry = {
   reason: null,
   reason_redacted: false,
   details: {},
+  run: null,
   metadata: {},
 } satisfies Schemas["AuditEntry"];
 

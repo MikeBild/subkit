@@ -1,18 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pill } from "@ui/atoms/pill";
 import { Skel } from "@ui/atoms/skeleton";
+import { ROLE_ICON } from "@ui/lib/flow-vocabulary";
 import { TechDetail } from "@ui/molecules/error-notice";
 import { VersionChips } from "@ui/molecules/version-chips";
 import { ArrowRight, Check, X } from "lucide-react";
 import { apiCall } from "@/api/call";
 import { absolute } from "@/app/links";
 import { Button, FactList } from "@/components/cockpit/patterns";
-import { workflowChain } from "@/features/workflows";
+import { useRunStepVocabulary } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
 import { auditReasonLabel, auditResultLabel } from "../model/audit-entries";
 import { type AuditKind, auditEffects, auditJumps } from "../model/audit-kinds";
 import { accessLabel, sourceLabel } from "../model/audit-labels";
-import { auditStepLabels, type NamedStep } from "../model/audit-steps";
+import { auditStepLabels } from "../model/audit-steps";
 import type { TimelineEntry } from "../model/audit-timeline-model";
 
 type Field = readonly [label: string, value: string];
@@ -42,21 +43,21 @@ export function useRunSteps(executionId: string | null) {
   });
 }
 
-function useStepNames(workflowId: string | null): readonly NamedStep[] {
-  const { t } = useI18n();
-  const workflow = useQuery({
-    queryKey: ["audit-run-workflow", workflowId],
-    enabled: workflowId !== null,
-    queryFn: () => apiCall("get", "/v1/workflows/{id}", { path: { id: workflowId ?? "" } }),
-    retry: false,
-  });
-  return workflow.data ? workflowChain(workflow.data, "", t("catalog.createdBy.ai")) : [];
-}
-
-function RunSteps({ executionId, workflowId }: { executionId: string; workflowId: string | null }) {
+function RunSteps({
+  executionId,
+  workflowId,
+  versionId,
+}: {
+  executionId: string;
+  workflowId: string | null;
+  versionId: string | null;
+}) {
   const { t } = useI18n();
   const steps = useRunSteps(executionId);
-  const names = useStepNames(workflowId);
+  const vocabulary = useRunStepVocabulary({
+    workflow_id: workflowId,
+    workflow_version_id: versionId,
+  });
   if (steps.isPending)
     return (
       <span role="status" aria-label={t("audit.detail.stepsLoading")}>
@@ -66,13 +67,9 @@ function RunSteps({ executionId, workflowId }: { executionId: string; workflowId
   const items = steps.data?.items ?? [];
   if (items.length === 0)
     return <p className="text-xs text-muted-foreground">{t("audit.detail.noSteps")}</p>;
-  const labels = auditStepLabels(
-    items.map((step) => step.step_key),
-    names,
-  );
-  const labelOf = (index: number) => labels[index]?.label ?? "";
+  const labels = auditStepLabels(items, vocabulary);
   const summary = items
-    .map((step, index) => `${labelOf(index)} ${step.status === "failed" ? "✕" : "✓"}`)
+    .map((step, index) => `${labels[index]?.label ?? ""} ${step.status === "failed" ? "✕" : "✓"}`)
     .join(", ");
   return (
     <ol
@@ -82,9 +79,12 @@ function RunSteps({ executionId, workflowId }: { executionId: string; workflowId
     >
       {items.map((step, index) => {
         const failed = step.status === "failed" || step.status === "error";
+        const label = labels[index];
+        const Role = label ? ROLE_ICON[label.role] : null;
         return (
           <li key={`${index}-${step.step_key}`} className="flex items-center gap-1.5">
             <span
+              title={step.step_key}
               className={
                 failed
                   ? "inline-flex items-center gap-1 rounded-control border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive-ink"
@@ -96,7 +96,8 @@ function RunSteps({ executionId, workflowId }: { executionId: string; workflowId
               ) : (
                 <Check aria-hidden className="size-3" />
               )}
-              <span data-step-key={step.step_key}>{labelOf(index)}</span>
+              {Role ? <Role aria-hidden className="size-3" /> : null}
+              <span data-step-key={step.step_key}>{label?.label ?? ""}</span>
               <span className="font-normal">{duration(step.duration_ms)}</span>
             </span>
             {index < items.length - 1 ? (
@@ -174,7 +175,11 @@ export function AuditKindDetail({ entry, kind }: { entry: TimelineEntry; kind: A
   return (
     <div className="flex flex-col gap-3" data-testid="audit-kind-detail" data-kind={kind}>
       {kind === "run" && entry.execution_id ? (
-        <RunSteps executionId={entry.execution_id} workflowId={entry.workflow_id} />
+        <RunSteps
+          executionId={entry.execution_id}
+          workflowId={entry.run?.workflow_id || entry.workflow_id}
+          versionId={entry.run?.workflow_version_id ?? null}
+        />
       ) : null}
       {effects.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" data-testid="audit-effects">

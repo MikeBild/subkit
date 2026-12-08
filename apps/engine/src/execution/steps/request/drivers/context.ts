@@ -20,6 +20,7 @@ import type {
   resolveStringPlaceholders,
 } from "../../../../llm/substitution/resolver.ts";
 import type { RequestStep } from "../../../../workflows/types.ts";
+import { resolveExecutionCallerActor } from "../../../caller-origin.ts";
 import type { Clock } from "../../../clock.ts";
 import type { MaterializedRequest } from "../../../prepared-request.ts";
 import type {
@@ -130,8 +131,9 @@ export function failedStep(
 
 export function requestEgressActor(
   principal: Pick<ResolvedPrincipal, "kind" | "id"> | null | undefined,
+  run?: { actor_type: AuditActorType; actor_id: string | null },
 ): { actor_type: AuditActorType; actor_id: string | null } {
-  if (!principal) return { actor_type: "unknown", actor_id: null };
+  if (!principal) return run ?? { actor_type: "unknown", actor_id: null };
   return {
     actor_type: principal.kind,
     actor_id: normalizeAuditActorId(principal.id),
@@ -151,7 +153,14 @@ export function egressScope(d: Pick<RequestDispatch, "p">): {
   return {
     executor: d.p.ctx.db,
     tenant_id: d.p.ctx.tenant_id,
-    ...requestEgressActor(d.p.ctx.principal),
+    ...requestEgressActor(
+      d.p.ctx.principal,
+      resolveExecutionCallerActor(
+        d.p.ctx.tenant_id,
+        d.p.ctx.caller_context ?? null,
+        d.p.ctx.caller_origin,
+      ),
+    ),
     source: "execution",
     execution_id: d.p.ctx.execution_id,
     workflow_id: d.p.ctx.workflow_id,

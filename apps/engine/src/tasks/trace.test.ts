@@ -186,7 +186,7 @@ describe("audit entries written inside a restored run context", () => {
       AuditAction.TASK_RUN_STARTED,
       AuditAction.TASK_RUN_WAITING,
     ]);
-    const projected = correlated.items.map(projectAuditEntry);
+    const projected = correlated.items.map((item) => projectAuditEntry(item));
     for (const entry of projected) {
       expect(entry).toMatchObject({
         correlation_id: TRACE,

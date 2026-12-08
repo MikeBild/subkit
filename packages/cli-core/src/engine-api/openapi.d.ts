@@ -46409,10 +46409,28 @@ export interface components {
             details: {
                 [key: string]: string | number | boolean | null;
             };
+            run: components["schemas"]["AuditRunContext"];
             metadata: {
                 [key: string]: unknown;
             };
         };
+        /** @description The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run. */
+        AuditRunContext: {
+            /** Format: uuid */
+            execution_id: string;
+            /** Format: uuid */
+            workflow_id: string | null;
+            workflow_name: string | null;
+            /** Format: uuid */
+            workflow_version_id: string | null;
+            workflow_version: number | null;
+            /** @enum {string} */
+            trigger: "person" | "system_account" | "schedule" | "webhook" | "approval" | "engine" | "unknown";
+            /** @enum {string} */
+            actor_type: "user" | "system_account" | "system" | "unknown";
+            /** Format: uuid */
+            actor_id: string | null;
+        } | null;
         AuditKindFacet: {
             all: number;
             approval: number;

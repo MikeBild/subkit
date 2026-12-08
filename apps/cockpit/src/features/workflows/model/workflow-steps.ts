@@ -100,6 +100,14 @@ export function stepKindKey(step: StepKindSource): TranslationKey {
   return STEP_KIND_KEYS[step.kind] ?? "workflow.stepType";
 }
 
+export function stepDisplayLabel(
+  connectorName: string | null | undefined,
+  kind: StepKindSource,
+  t: Translate,
+): string {
+  return connectorName?.trim() || t(stepKindKey(kind));
+}
+
 export function definitionKind(
   definition: Pick<WorkflowStepDefinition, "kind" | "essence" | "raw">,
   service: ServiceIdentity | null,
