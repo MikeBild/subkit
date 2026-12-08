@@ -5,6 +5,7 @@ import {
   conversationMessages,
   conversations,
   type Db,
+  type Executor,
   workflows,
 } from "../../db/index.ts";
 import { transitionConversation } from "./conversation-status.ts";
@@ -64,7 +65,7 @@ export async function insertFinalRunPick(
 }
 
 export async function insertFinalRunCard(
-  db: Db,
+  db: Executor,
   p: {
     tenant_id: string;
     conversation_id: string;

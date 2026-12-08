@@ -13,7 +13,10 @@ import { getIntakeItem } from "../../knowledge/intake.ts";
 import { log } from "../../logging/index.ts";
 import { sampleWorkflow } from "../../onboarding/index.ts";
 import { can } from "../../rbac/evaluator.ts";
+import { workflowJsonDigest } from "../../workflows/canonical-json.ts";
+import { annotateRuntime } from "../../workflows/runtime-annotation.ts";
 import { getWorkflow } from "../../workflows/service.ts";
+import { WorkflowDefSchema } from "../../workflows/types.ts";
 import { resolveAttachmentSlugsInText } from "../attachments.ts";
 import {
   createEmptyDraftDocument,
@@ -174,9 +177,19 @@ export async function createConversation(
     : baseDraft;
   const playground = p.playground === true;
   const targetWorkflowId = playground ? null : (p.workflow_id ?? focus?.workflow_id ?? null);
-  if (playground || p.intake_item_ids?.length || taskRun) {
+  if (playground || p.setup_sample || p.intake_item_ids?.length || taskRun) {
     initialDraft.session = {
       ...(playground ? { playground: true } : {}),
+      ...(p.setup_sample
+        ? {
+            setup_sample: {
+              ...p.setup_sample,
+              definition_digest: workflowJsonDigest(
+                annotateRuntime(WorkflowDefSchema.parse(initialDraft.workflow)),
+              ),
+            },
+          }
+        : {}),
       ...(p.intake_item_ids?.length ? { intake_item_ids: [...new Set(p.intake_item_ids)] } : {}),
       ...(p.intake_item_ids?.length ? { intake_review_locked: true } : {}),
       ...(taskRun ? { task_run: taskRun } : {}),

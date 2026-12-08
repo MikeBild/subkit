@@ -1,3 +1,4 @@
+import { SETUP_JOBS } from "@shared/setup-jobs.ts";
 import { isRecord } from "../../utils/type-guards.ts";
 import { workflowJsonDigest } from "../../workflows/canonical-json.ts";
 import { reconcileDraftSpec } from "../authoring-spec.ts";
@@ -352,6 +353,20 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
       if (!isRecord(raw.session)) return {};
       const session: DraftDocument["session"] = {};
       if (raw.session.playground === true) session.playground = true;
+      if (
+        isRecord(raw.session.setup_sample) &&
+        typeof raw.session.setup_sample.job === "string" &&
+        SETUP_JOBS.includes(raw.session.setup_sample.job as (typeof SETUP_JOBS)[number]) &&
+        (raw.session.setup_sample.language === "de" ||
+          raw.session.setup_sample.language === "en") &&
+        typeof raw.session.setup_sample.definition_digest === "string" &&
+        /^[a-f0-9]{64}$/.test(raw.session.setup_sample.definition_digest)
+      )
+        session.setup_sample = {
+          job: raw.session.setup_sample.job as (typeof SETUP_JOBS)[number],
+          language: raw.session.setup_sample.language,
+          definition_digest: raw.session.setup_sample.definition_digest,
+        };
       if (Array.isArray(raw.session.intake_item_ids)) {
         const intake_item_ids = [...new Set(raw.session.intake_item_ids)].filter(
           (id): id is string => typeof id === "string" && INTAKE_ITEM_ID_RE.test(id),

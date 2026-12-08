@@ -88657,6 +88657,51 @@
         }
       }
     },
+    "/v1/conversations/{id}/setup-sample/final-run": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Save a setup sample and open its final-run card",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Saved draft with final-run card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "elicitation_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "elicitation_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/conversations/{id}/elicitations/{elicitation_id}/respond": {
       "post": {
         "tags": [

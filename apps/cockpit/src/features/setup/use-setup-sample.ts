@@ -1,11 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { type ApiResponse, apiCall } from "@/api/call";
-import { startWorkflowRun } from "@/api/workflow-run";
 import { absolute, conversationHref } from "@/app/links";
-import { createEmptyConversation } from "@/features/chat";
-import { AUTOMATION_REFRESH_MS } from "@/features/grants";
-import { usePairApprovals } from "@/features/operations";
 import type { Translate } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { SetupJob } from "./model/setup-model";
@@ -41,40 +37,19 @@ function sampleResult(output: unknown, locale: string, t: Translate): string {
 export function useSetupSample(job: SetupJob) {
   const { t, locale } = useI18n();
   const conversation = useRef<string | null>(null);
-  const approved = useRef<{ workflow_id: string; version_id: string } | null>(null);
   type SampleResponse = ApiResponse<"/v1/conversations", "post">;
-  const [reviewTarget, setReviewTarget] = useState<SampleResponse["sample_for_review"]>();
   const [definition, setDefinition] = useState<SampleResponse["sample_to_save"]>();
-  const [pairId, setPairId] = useState<string>();
-  const pairs = usePairApprovals(
-    reviewTarget?.workflow_id ?? "",
-    Boolean(pairId && reviewTarget),
-    pairId ? { requestId: pairId, interval: AUTOMATION_REFRESH_MS } : undefined,
-  );
-  const pair = pairId
-    ? pairs.items.find(
-        (item) =>
-          item.id === pairId &&
-          item.workflow_version_id === reviewTarget?.version_id &&
-          item.execution_environment === "dev",
-      )
-    : undefined;
-  const waiting = Boolean(pairId && (!pair || pair.state === "pending"));
-  const runTarget =
-    approved.current ??
-    (pair?.state === "approved" && pair.authority_id ? reviewTarget : undefined);
   const save = useMutation({
     mutationFn: async () => {
-      if (!definition) throw new Error(t("setup.sample.saveFailed"));
-      return apiCall("post", "/v1/workflows/drafts", { body: { definition } });
-    },
-    onSuccess: (draft) => {
-      setDefinition(undefined);
-      setReviewTarget({
-        workflow_id: draft.workflow_id,
-        version_id: draft.version_id,
-        activation: { expected_current_version_id: null },
+      if (!definition || !conversation.current) throw new Error(t("setup.sample.saveFailed"));
+      return apiCall("post", "/v1/conversations/{id}/setup-sample/final-run", {
+        path: { id: conversation.current },
       });
+    },
+    onSuccess: () => {
+      setDefinition(undefined);
+      if (conversation.current)
+        window.location.assign(absolute(conversationHref(conversation.current)));
     },
   });
   const preview = useMutation({
@@ -87,8 +62,6 @@ export function useSetupSample(job: SetupJob) {
           },
         });
         conversation.current = created.conversation.id;
-        approved.current = created.approved_sample_run ?? null;
-        setReviewTarget(created.sample_for_review);
         setDefinition(created.sample_to_save);
       }
       const result = await apiCall("post", "/v1/conversations/{id}/preview", {
@@ -110,40 +83,10 @@ export function useSetupSample(job: SetupJob) {
       };
     },
   });
-  const execution = useRef<string | null>(null);
-  const run = useMutation({
-    mutationFn: async () => {
-      const target = approved.current ?? runTarget;
-      if (!target || !conversation.current) throw new Error(t("setup.sample.runFailed"));
-      if (!execution.current) {
-        const started = await startWorkflowRun(target.workflow_id, "dev", undefined, {
-          versionId: target.version_id,
-          idempotencyKey: conversation.current,
-        });
-        execution.current = started.execution_id;
-      }
-      const chat = await createEmptyConversation({
-        target: { workflow_id: target.workflow_id, execution_id: execution.current },
-      });
-      return conversationHref(chat.id);
-    },
-    onSuccess: (href) => window.location.assign(absolute(href)),
-  });
   return {
     t,
     definition,
-    reviewTarget,
-    setReviewTarget,
-    pairId,
-    setPairId,
-    pairs,
-    pair,
-    waiting,
-    runTarget,
     save,
     preview,
-    run,
-    approved,
-    execution,
   };
 }
