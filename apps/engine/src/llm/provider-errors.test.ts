@@ -21,6 +21,25 @@ function providerCallError(statusCode: number, message: string): APICallError {
 }
 
 describe("provider-errors", () => {
+  it("a 429 for an exhausted quota or a 402 is no credit left, a per-minute 429 stays a rate limit", () => {
+    expect(
+      classifyProviderError(
+        providerCallError(
+          429,
+          "You exceeded your current quota, please check your plan and billing details.",
+        ),
+      ),
+    ).toBe("quota_exhausted");
+    expect(classifyProviderError(providerCallError(402, "Insufficient credits."))).toBe(
+      "quota_exhausted",
+    );
+    expect(
+      classifyProviderError(
+        providerCallError(429, "Rate limit reached for gpt-4.1-mini on requests per min (RPM)."),
+      ),
+    ).toBe("rate_limit");
+  });
+
   it("a 401 or 403 during a run means the key was rejected, whatever the text says", () => {
     for (const status of [401, 403]) {
       for (const message of [

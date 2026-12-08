@@ -15,6 +15,7 @@ type LlmAccessProvider = "mock" | DirectProviderKind;
 
 export type LlmAccessFailure =
   | "key_rejected"
+  | "quota_exhausted"
   | "model_unavailable"
   | "unreachable"
   | "misconfigured";
@@ -91,7 +92,10 @@ export function probeVerdict(
     return fail("key_rejected", `${provider} rejected the API key (HTTP ${status})`);
   }
   if (kind === "quota_exhausted") {
-    return fail("key_rejected", `${provider} accepted the API key but has no quota or credit left`);
+    return fail(
+      "quota_exhausted",
+      `${provider} accepted the API key but has no quota or credit left`,
+    );
   }
   if (status === 404) {
     return fail("model_unavailable", `${provider} does not offer the model ${model} to this key`);

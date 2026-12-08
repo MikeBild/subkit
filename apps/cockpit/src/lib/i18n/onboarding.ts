@@ -30,6 +30,8 @@ export const onboardingEn = {
   "aiAccess.provider.gemini.line": "Gemini",
   "aiAccess.keyRejected":
     "The provider rejected this key. Check that it is complete and still valid.",
+  "aiAccess.quotaExhausted":
+    "The key works, but there is no credit or quota left. Add credit with the provider, then try again.",
   "aiAccess.unreachable": "The provider isn’t responding right now. Try again in a moment.",
   "aiAccess.modelUnavailable":
     "The provider doesn’t offer this model for your key. Choose another model or the default model.",
@@ -204,6 +206,8 @@ export const onboardingDe: Record<keyof typeof onboardingEn, string> = {
   "aiAccess.provider.gemini.line": "Gemini",
   "aiAccess.keyRejected":
     "Der Anbieter hat diesen Schlüssel abgelehnt. Prüfe, ob er vollständig und noch gültig ist.",
+  "aiAccess.quotaExhausted":
+    "Der Schlüssel funktioniert, aber es ist kein Guthaben oder Kontingent mehr übrig. Lade beim Anbieter Guthaben auf und versuch es dann noch einmal.",
   "aiAccess.unreachable":
     "Der Anbieter antwortet gerade nicht. Versuch es in einem Moment noch einmal.",
   "aiAccess.modelUnavailable":

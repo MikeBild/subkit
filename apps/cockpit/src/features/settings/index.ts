@@ -43,6 +43,7 @@ export {
   parseDesktopSettings,
 } from "./desktop-settings-model";
 export { ExternalApprovals } from "./external-approvals";
+export { useAiSelectionCheck } from "./hooks/use-ai-setup";
 export { useModelCatalog } from "./hooks/use-model-catalog";
 export { useTelegramChannelStatus } from "./hooks/use-telegram-channel";
 export { McpChangeApprovals, McpChangeApprovalsPanel } from "./mcp-change-approvals";
@@ -55,6 +56,7 @@ export {
   PROVIDER_KEY_PAGES,
   PROVIDER_MARK,
 } from "./model/ai-providers";
+export { modelCheckFailureOf } from "./model/model-check";
 export {
   CHANNEL_PLATFORMS,
   CURRENT_TARGET,
@@ -226,6 +228,7 @@ export { AiPage } from "./ui/ai-page";
 export { AiRoleRoutes } from "./ui/ai-role-routes";
 export type { BrandingDraftHandle } from "./ui/branding";
 export { BrandingAppearance, BrandingAttribution, BrandingWordmark } from "./ui/branding-mark";
+export { ModelCheckNotice } from "./ui/model-check-notice";
 export { NotificationSettings, useNotificationActions } from "./ui/notification-settings";
 export { PackageExportDialog, PackageImportDialog, usePackageActions } from "./ui/package-dialogs";
 export { AiArea } from "./ui/settings-ai";

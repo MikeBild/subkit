@@ -96,7 +96,11 @@ export {
   updateAiConnectionOperation,
 } from "./operations/ai-connections.ts";
 export { listAiRoleRoutesOperation, setAiRoleRouteOperation } from "./operations/ai-role-routes.ts";
-export { getAiSetupOperation, putAiSelectionOperation } from "./operations/ai-setup.ts";
+export {
+  getAiSelectionCheckOperation,
+  getAiSetupOperation,
+  putAiSelectionOperation,
+} from "./operations/ai-setup.ts";
 export {
   acceptApprovalRuleOperation,
   dismissApprovalRuleOperation,
