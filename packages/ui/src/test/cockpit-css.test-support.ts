@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 import { createServer } from "vite";
 
-// Use Cockpit's actual Vite plugins, CSS entry, imports and Tailwind source scanning.
 export async function cockpitCss(): Promise<string> {
   const server = await createServer({
     configFile: fileURLToPath(new URL("../../../../apps/cockpit/vite.config.ts", import.meta.url)),
