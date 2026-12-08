@@ -18,6 +18,7 @@ import {
 } from "../shared/local/live-confirmations.ts";
 import { endsSession } from "../shared/local/live-progress.ts";
 import type { LiveDecision } from "../shared/local/live-view-model.ts";
+import { browserSessionConfig } from "../shared/local/memory-profile.ts";
 import { permissionGranted } from "../shared/local/permission-model.ts";
 import { MacPermissions } from "../shared/local/permission-port.ts";
 import type { RunnerBrowserConfig, RunnerState } from "../shared/local/runner-port.ts";
@@ -26,6 +27,7 @@ import { createBrowserHost } from "./browser-host.ts";
 import { KeepAwake } from "./keep-awake.ts";
 import { type LivePort, LiveUi } from "./live-ui.ts";
 import { LocalWiring } from "./local-wiring.ts";
+import { deviceMemorySource } from "./memory-profile.ts";
 import { electronPermissionSystem } from "./permissions-mac.ts";
 import { RunnerWiring } from "./runner-wiring.ts";
 import type { SecretVault } from "./vault.ts";
@@ -207,6 +209,7 @@ export class DeviceGlue {
       version: runtime.version,
       data_dir: join(this.userData, "browser"),
       sites: sites.flatMap((site) => (site.kind === "site" ? [site] : [])),
+      ...browserSessionConfig(deviceMemorySource.current().profile),
     };
   }
 
