@@ -43,7 +43,7 @@ for (const maxRuns of [undefined, 1]) {
   });
 }
 
-test("approved retries retain every primary and auxiliary credential actually sent", async () => {
+test("an approved write the provider refuses is sent once and records every credential it sent", async () => {
   const f = await fixture({ auxiliaryCredential: true, retryCredentials: true });
   if (!f.primary || !f.auxiliary) throw new Error("missing retry connectors");
   const wire: Array<{ primary: string | undefined; secondary: string | string[] | undefined }> = [];
@@ -61,26 +61,29 @@ test("approved retries retain every primary and auxiliary credential actually se
     await f.runTool("synthetic");
     expect(wire).toHaveLength(0);
     const result = await f.confirmPrepared();
-    expect(result.synthetic_result?.ok).toBe(true);
+    expect(result.synthetic_result?.ok).toBe(false);
     expect(wire).toEqual([
-      { primary: "Bearer primary-credential-secret", secondary: "reviewed-test-token" },
       { primary: "Bearer primary-credential-secret", secondary: "reviewed-test-token" },
     ]);
     const run = (await f.rows()).find((row) => row.tool_approval_id !== null);
     if (!run) throw new Error("missing approved execution");
-    expect(run.status).toBe("succeeded");
+    expect(run.status).toBe("failed");
     expect(run.execution_authority_id).toBeNull();
     expect(
       Object.values(run.tool_approval_dispatches).map((dispatch) => dispatch.attempts),
-    ).toEqual([2]);
+    ).toEqual([1]);
     const [step] = await tdb.db
       .select()
       .from(executionSteps)
       .where(
         and(eq(executionSteps.tenant_id, f.tenant.id), eq(executionSteps.execution_id, run.id)),
       );
+    expect(step?.error).toMatchObject({
+      code: "upstream_rate_limited",
+      details: { retried: false, retry_skipped: "write_not_repeated" },
+    });
     const snapshots = step?.credential_snapshots ?? [];
-    expect(snapshots).toHaveLength(4);
+    expect(snapshots).toHaveLength(2);
     for (const connectorId of [f.primary.id, f.auxiliary.id]) {
       const [credential] = await tdb.db
         .select()
@@ -94,11 +97,6 @@ test("approved retries retain every primary and auxiliary credential actually se
         );
       if (!credential) throw new Error("missing retry credential");
       expect(snapshots.filter((snapshot) => snapshot.connector_id === connectorId)).toEqual([
-        expect.objectContaining({
-          credential_id: credential.id,
-          credential_generation: credential.credential_generation,
-          identity: credential.verified_identity,
-        }),
         expect.objectContaining({
           credential_id: credential.id,
           credential_generation: credential.credential_generation,
