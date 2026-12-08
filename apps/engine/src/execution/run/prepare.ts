@@ -387,6 +387,7 @@ export async function prepareRun(
       beforeWriteDispatch,
       mcpTasksPermitted,
       llmBudget: new RunLlmBudget(def.max_llm_tokens_per_run ?? null, priorLlmTokens),
+      runWrites: { wrote: false },
       abort: ctrl,
       totalTimeout: totalTimeoutCtrl,
       totalTimer,

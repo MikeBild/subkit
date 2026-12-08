@@ -1,4 +1,5 @@
 import type { RequestMeta, StepErrorDetail } from "../types.ts";
+import { pickRetrySkipFacts } from "./request/write-retry.ts";
 
 export const SAFE_HEADER_DENYLIST = new Set([
   "authorization",
@@ -174,6 +175,8 @@ export function buildStepErrorDetail(opts: BuildStepErrorOptions): StepErrorDeta
       detail.next_best_actions = healthHint.next_best_actions;
     }
   }
+  const retrySkipped = pickRetrySkipFacts(err);
+  if (retrySkipped) detail.details = retrySkipped;
   const refusalReason = (err as { meta?: Record<string, unknown> } | null)?.meta?.refusal_reason;
   if (typeof refusalReason === "string") detail.reason = refusalReason;
   const resolvedUrl = pickResolvedUrl(request_meta);

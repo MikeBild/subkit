@@ -98,6 +98,7 @@ export function attemptParams(
     connector_slug: d.state.activeConnector?.slug ?? null,
     retry_policy: resolveRetryPolicy(d.p.step),
     retry_safe: requestIsReadOnly(d),
+    ...(d.p.ctx.run_writes ? { run_writes: d.p.ctx.run_writes } : {}),
     ...(x.expected_statuses ? { accepted_statuses: new Set(x.expected_statuses) } : {}),
     last_idempotency_key: x.last_idempotency_key,
     tenant_id: d.p.ctx.tenant_id,
