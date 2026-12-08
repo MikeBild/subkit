@@ -491,6 +491,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Finish a new workflow on one card that saves, turns it on and runs it once, confirm by typing “yes” or with an approval rule, and run confirmed workflows from the workflow page | 14.11.0 |
 | Start every job in the chat: the first answer brings a tested workflow, agent or connection you save with one click, and every other page is a visual second way in | 14.10.0 |
 | Add a service that signs in through its own login page right from the chat | 14.9.2 |
 | See each item that needs you with one state and the reason or next step under it | 14.9.1 |
