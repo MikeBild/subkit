@@ -52,7 +52,9 @@ for (const initial of [undefined, "0"]) {
           "-c",
           harness,
           "launcher-test",
-          resolve("qa/exploratory/docker-engine-reaches-host-through-host-docker-internal/local.sh"),
+          resolve(
+            "qa/exploratory/docker-engine-reaches-host-through-host-docker-internal/local.sh",
+          ),
           directory,
         ],
         { env, encoding: "utf8" },

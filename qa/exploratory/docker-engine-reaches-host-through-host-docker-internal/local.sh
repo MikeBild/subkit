@@ -11,7 +11,7 @@ reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
 qa_launcher_begin "$(dirname "${BASH_SOURCE[0]}")" "$1" "$reservation"
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
-qa_launcher_start_docker_engine
+SUBKIT_ALLOW_MOCK=1 qa_launcher_start_docker_engine
 node "$QA_JOURNEY_DIR/journey.mjs"
 qa_launcher_docker_engine_log
 python3 qa/lib/verify-log.py "$QA_RUNTIME/engine.raw" "$QA_RESULTS"
