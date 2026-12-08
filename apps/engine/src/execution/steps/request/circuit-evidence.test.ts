@@ -53,6 +53,24 @@ describe("requestFailureEvidence", () => {
     );
   });
 
+  test("a rate-limit 403 or 429 the provider refused is unavailable, not an answer", () => {
+    expect(
+      requestFailureEvidence(
+        new RequestError("upstream rate limit (http 403)", "upstream_rate_limited", 403),
+        false,
+      ),
+    ).toBe("unavailable");
+    expect(
+      requestFailureEvidence(
+        new RequestError("upstream rate limit (http 429)", "upstream_rate_limited", 429),
+        false,
+      ),
+    ).toBe("unavailable");
+    expect(requestFailureEvidence(new RequestError("http 403", "http_4xx", 403), false)).toBe(
+      "answered",
+    );
+  });
+
   test("a rejected credential or a wrong path is an answer, not an outage", () => {
     expect(requestFailureEvidence(new RequestError("http 401", "http_4xx", 401), false)).toBe(
       "answered",
@@ -139,6 +157,16 @@ describe("graphqlEvidence", () => {
         },
       }),
     ).toBe("answered");
+  });
+
+  test("a rate-limit 403 the retry loop gave up on is unavailable", () => {
+    expect(
+      graphqlEvidence({
+        status: "failed",
+        request_meta: meta(403),
+        error: { code: "upstream_rate_limited", message: "rate limit reached" },
+      }),
+    ).toBe("unavailable");
   });
 
   test("a 4xx is an answer, not an outage", () => {

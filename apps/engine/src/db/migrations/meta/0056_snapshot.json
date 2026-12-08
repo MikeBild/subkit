@@ -1,6 +1,6 @@
 {
-  "id": "69c55b60-b49e-49ef-ae75-9bb44fbaf74a",
-  "prevId": "191112b6-d35d-4b33-b15b-bf9012bb9cc0",
+  "id": "8855e347-a531-4da0-8ecd-4925931da831",
+  "prevId": "69c55b60-b49e-49ef-ae75-9bb44fbaf74a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5048,6 +5048,24 @@
           "primaryKey": false,
           "notNull": true,
           "default": 300000
+        },
+        "circuit_open_until": {
+          "name": "circuit_open_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "circuit_pause_ms": {
+          "name": "circuit_pause_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "circuit_probe_until": {
+          "name": "circuit_probe_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "needs_reauth": {
           "name": "needs_reauth",

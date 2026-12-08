@@ -521,7 +521,8 @@ const readConnectors: TenantReader = async (db, tenantId, now) => {
         subject: { kind: "connector", id: row.id, name: row.name, environment: row.env },
         reason,
         trigger: null,
-        cause_class: null,
+        cause_class:
+          reason === "degraded" && row.health_error_code === "rate_limited" ? "rate_limited" : null,
         counts: {},
         since: (row.health_changed_at ?? row.updated_at).toISOString(),
         deadline: row.sunset_at?.toISOString() ?? null,

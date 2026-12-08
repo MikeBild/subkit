@@ -393,6 +393,13 @@
       "when": 1796745600000,
       "tag": "0055_confirmation_auto_declined",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796730429118,
+      "tag": "0056_connector_circuit_pause",
+      "breakpoints": true
     }
   ]
 }
