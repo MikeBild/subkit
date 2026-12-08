@@ -17,6 +17,7 @@ import { elicitationRefusalOutput } from "../elicitation-refusal.ts";
 import { createElicitation } from "../elicitations.ts";
 import { tryFastPath } from "../fast-path.ts";
 import { confirmFinalRunByRule, finalRunFollowUp } from "../final-run-confirm.ts";
+import { expireDueFinalRunCards } from "../final-run-expiry.ts";
 import { type RunLoopResult, runLoop } from "../loop/index.ts";
 import { appendMessage, insertToolCall, updateToolCallOutput } from "../persistence/index.ts";
 import type { FinalizeFollowUp } from "../persistence/workflow-review-run.ts";
@@ -101,6 +102,7 @@ async function driveConversationTurn(
   p: RunConversationTurnParams,
   exec: Db,
 ): Promise<ConversationTurnOutcome> {
+  if (p.user_message) await expireDueFinalRunCards(exec, p);
   const conv = await getConversation(
     p.tenant_id,
     p.conversation_id,
@@ -230,7 +232,12 @@ async function finishLoopTurn(
   const ruled =
     loopResult.status === "awaiting_input" && p.principal
       ? await confirmFinalRunByRule(
-          { tenant_id: p.tenant_id, conversation_id: p.conversation_id, principal: p.principal },
+          {
+            tenant_id: p.tenant_id,
+            conversation_id: p.conversation_id,
+            principal: p.principal,
+            ...(p.locale ? { locale: p.locale } : {}),
+          },
           exec,
           { boss: (p.final_run_follow_up ?? (await finalRunFollowUp(exec))).boss },
         )

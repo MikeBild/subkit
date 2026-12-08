@@ -27,7 +27,9 @@ import {
   markedParts,
 } from "../model/approval";
 import { deviceApprovalRows, deviceLabelOf } from "../model/device-approval";
+import type { ExpiredRequest } from "../model/expired-request";
 import { actionFacts } from "../model/policy";
+import { ChatExpiredRequestCard } from "./expired-request-card";
 import { ApprovalBinding } from "./policy";
 
 export function ChatApprovalCard({
@@ -38,6 +40,7 @@ export function ChatApprovalCard({
   onDecision,
   testId,
   conversationId,
+  onAskAgain,
 }: {
   approval: ChatApproval;
   busy: boolean;
@@ -46,6 +49,7 @@ export function ChatApprovalCard({
   onDecision: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   testId: string;
   conversationId?: string;
+  onAskAgain?: ((request: ExpiredRequest) => void) | undefined;
 }) {
   const { t, tn, locale } = useI18n();
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -118,6 +122,15 @@ export function ChatApprovalCard({
       </span>
     </>
   );
+  if (expired && onAskAgain && !device && !approval.decidedByOthers)
+    return (
+      <ChatExpiredRequestCard
+        request={{ question: approval.question.trim() || null }}
+        busy={busy || locked}
+        onAskAgain={onAskAgain}
+        testId={`${testId}-ask-again`}
+      />
+    );
   if (reviewable && conversationId && !approval.decidedByOthers)
     return (
       <FinalRunCard

@@ -69,11 +69,16 @@ export function cardView(r: CardRecord, now: Date = new Date()): CardView {
     r.card.state === "open" &&
     r.card.acting_since !== null &&
     now.getTime() - r.card.acting_since.getTime() < CARD_CLAIM_TTL_MS;
+  const lapsed =
+    r.card.state === "open" &&
+    !acting &&
+    r.card.expires_at !== null &&
+    r.card.expires_at.getTime() <= now.getTime();
   return {
     id: r.card.id,
     conversation_id: r.card.conversation_id,
     kind: r.card.kind,
-    state: r.card.state,
+    state: lapsed ? "expired" : r.card.state,
     question: e ? cardQuestion(input, e.summary) : null,
     summary: e?.summary ?? null,
     tool_name: e?.tool_name ?? null,
@@ -84,7 +89,7 @@ export function cardView(r: CardRecord, now: Date = new Date()): CardView {
     payload: r.card.payload,
     action: r.card.action,
     answer: r.card.answer ?? (e?.status === "resolved" ? (e.output ?? null) : null),
-    reason: r.card.reason,
+    reason: lapsed ? "deadline_passed" : r.card.reason,
     superseded_by: r.card.superseded_by,
     acting,
     expires_at: r.card.expires_at?.toISOString() ?? null,

@@ -13,7 +13,11 @@ export const FINAL_RUN_PICK_COPY = {
 
 export const FINAL_RUN_CARD_COPY = {
   de: {
-    text: "Der Probe-Run hat geklappt. Ein Klick auf der Karte speichert den Workflow, schaltet ihn im Echtbetrieb ein und startet den ersten Run.",
+    probed:
+      "Der Probe-Run hat geklappt. Ein Klick auf der Karte oder ein „ja“ speichert den Workflow, schaltet ihn im Echtbetrieb ein und startet den ersten Run.",
+    ready:
+      "Ein Klick auf der Karte oder ein „ja“ speichert den Workflow, schaltet ihn im Echtbetrieb ein und startet den ersten Run.",
+    rule: "Die Regel „{rule}“ deckt diesen Workflow, deshalb war kein Klick nötig. Was passiert ist, steht auf der Karte.",
     question: "Speichern, im Echtbetrieb einschalten und einmal ausführen?",
     summary: "Speichern, einschalten und ausführen",
     linkText:
@@ -22,7 +26,11 @@ export const FINAL_RUN_CARD_COPY = {
     linkLabel: "In SubKit öffnen",
   },
   en: {
-    text: "The trial run worked. One click on the card saves the workflow, turns it on in production and starts the first run.",
+    probed:
+      "The trial run worked. One click on the card or a “yes” saves the workflow, turns it on in production and starts the first run.",
+    ready:
+      "One click on the card or a “yes” saves the workflow, turns it on in production and starts the first run.",
+    rule: "The rule “{rule}” covers this workflow, so no click was needed. The card shows what happened.",
     question: "Save, turn on in production and run once?",
     summary: "Save, turn on and run",
     linkText:
@@ -31,6 +39,10 @@ export const FINAL_RUN_CARD_COPY = {
     linkLabel: "Open in SubKit",
   },
 } as const;
+
+export function finalRunRuleText(locale: "de" | "en", rule: string): string {
+  return FINAL_RUN_CARD_COPY[locale].rule.replace("{rule}", rule);
+}
 
 export const FINAL_RUN_SAVE_ONLY: ReadonlySet<string> = new Set([
   "speichern",
