@@ -27,10 +27,10 @@ function promised() {
     },
     missing: { connector_id: 'c-2', attention: null, readback: { status: 200, health_error_code: null } },
     cockpit: {
-      retiring: { en: row('QA-12 retiring', 'Retirement announced', 'Endpoint retires on Mar 10, 2028 · 1 min ago'),
-        de: row('QA-12 retiring', 'Abschaltung angekündigt', 'Endpunkt wird am 10.03.2028 abgeschaltet') },
-      gone: { en: row('QA-12 retiring', 'Endpoint gone', 'The endpoint no longer exists'),
-        de: row('QA-12 retiring', 'Endpunkt gibt es nicht mehr', 'Den Endpunkt gibt es nicht mehr') },
+      retiring: { en: row('QA-12 retiring', 'The connector “QA-12 retiring” needs an update — for 3 days.'),
+        de: row('QA-12 retiring', 'Der Konnektor „QA-12 retiring“ braucht eine Aktualisierung — seit 3 Tagen.') },
+      gone: { en: row('QA-12 retiring', 'The connector “QA-12 retiring” needs an update — for 3 days.'),
+        de: row('QA-12 retiring', 'Der Konnektor „QA-12 retiring“ braucht eine Aktualisierung — seit 3 Tagen.') },
       missing: { en: null, de: null },
     },
   };
@@ -45,24 +45,26 @@ test('the promised observation passes and fails with the main expectation flippe
   assert.match(flipped.deviation.row, /^AC-1 R-1 /);
 });
 
-test('the recorded run on v13.4.0 passes and fails with the main expectation flipped', () => {
+test('the historical overview recording is rejected by the current Inbox contract', () => {
   const recorded = () => JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
-  assert.equal(decide(recorded(), EXPECTATION).status, 'passed');
+  assert.equal(decide(recorded(), EXPECTATION).status, 'failed');
+  assert.match(decide(recorded()).deviation.row, /^AC-1 R-4 /);
   const flipped = decide(recorded(), FLIPPED);
   assert.equal(flipped.status, 'failed');
   assert.match(flipped.deviation.row, /^AC-1 R-1 /);
 });
 
 test('the German Inbox sentence needs no overview badge', () => {
-  const reasonOnly = row('QA-12 retiring', 'Den Endpunkt gibt es nicht mehr');
+  const reasonOnly = row('QA-12 retiring', 'Der Konnektor „QA-12 retiring“ braucht eine Aktualisierung — seit 3 Tagen.');
   assert.deepEqual(goneView(reasonOnly, 'de'), { listed: true, reason: true, retiring_badge: false });
 });
 
-test('the date in the Cockpit wording is the Sunset day in the UI language', () => {
+test('Inbox requires the localized update sentence for the named connector', () => {
   assert.deepEqual(retiringView(promised().cockpit.retiring.en, 'en', DEADLINE), { listed: true, reason: true, gone_wording: false });
   assert.deepEqual(retiringView(promised().cockpit.retiring.de, 'de', DEADLINE).reason, true);
   assert.equal(retiringView(row('x', 'Endpoint retires on Mar 11, 2028'), 'en', DEADLINE).reason, false);
-  assert.equal(WORDING.de.retiring('10.03.2028'), 'Endpunkt wird am 10.03.2028 abgeschaltet');
+  assert.equal(retiringView(row('Other', 'The connector “Vendor” needs an update'), 'en').reason, false);
+  assert.equal(goneView(row('Vendor', 'Der Konnektor „Vendor“ braucht eine Aktualisierung'), 'en').reason, false);
 });
 
 test('a missing row is reported as not listed, never as a pass', () => {
