@@ -254,27 +254,29 @@ export async function connectorState({ http }, readerKey, connectorId) {
 
 export const engineLogLines = file => readFileSync(file, 'utf8').split('\n').filter(Boolean);
 
-// The Cockpit overview rows under "Needs you" (data-testid attention-item-<n>, pages/overview.tsx at
-// the pinned commit): link text, hint and the whole visible row text including the badge.
+// InboxPage maps attention subjects to Collection titles and status sentences to subtitles
+// (apps/cockpit/src/features/inbox/model/inbox-items.ts). Keep the shared export name for callers.
 export async function overviewRows(page) {
-  return page.evaluate(() => [...document.querySelectorAll('[data-testid]')]
-    .filter(e => /^attention-item-\d+$/.test(e.getAttribute('data-testid')))
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id]')]
     .map(e => {
-      const id = e.getAttribute('data-testid');
+      const title = e.querySelector('span[title]');
+      const heading = title?.closest('button') ?? title?.parentElement;
       const sections = [];
       for (let p = e.parentElement; p; p = p.parentElement) if (p.dataset?.testid) sections.push(p.dataset.testid);
-      return { testid: id, name: e.querySelector(`[data-testid="${id}-open"]`)?.textContent?.trim() ?? null,
-        hint: e.querySelector(`[data-testid="${id}-text"]`)?.textContent?.trim() ?? null,
-        text: e.innerText, sections, attributes: Object.fromEntries([...e.attributes].map(a => [a.name, a.value])) };
+      return { testid: e.id, name: title?.textContent?.trim() ?? null,
+        hint: heading?.nextElementSibling?.textContent?.trim() ?? null,
+        text: e.innerText ?? e.textContent, sections,
+        attributes: Object.fromEntries([...e.attributes].map(a => [a.name, a.value])) };
     }));
 }
 
-// Opens the overview in a browser context with the session cookie, UI language and UTC clock and
+// Opens the Inbox in a browser context with the session cookie, UI language and UTC clock and
 // waits until every expected connector name is listed (or the time is up), then returns the rows.
 export async function readOverview({ browser, base, admin, language, names, results, shot }) {
   const { page, context } = await overviewPage({ browser, base, admin, language });
   try {
-    await page.goto(base + admin.cockpit);
+    const root = admin.cockpit.match(/^\/cockpit\/i\/[^/]+/)?.[0] ?? '/cockpit';
+    await page.goto(base + root + '/intake');
     const skip = page.getByTestId('setup-skip');
     if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skip.click();
     let rows = [];

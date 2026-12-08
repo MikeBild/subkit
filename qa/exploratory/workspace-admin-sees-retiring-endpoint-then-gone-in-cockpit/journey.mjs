@@ -1,6 +1,7 @@
+// Inbox migration authorized by the owner in #1190; attentionInboxItem supplies title and sentence.
 // QA-12 AC-1 and AC-3 (features/QA-12-1331-attention-overview/spec.md, design.md next to it):
 // a workspace administrator's connector meets a vendor that announces the endpoint's retirement
-// 60 days ahead; the overview shows the date as a decision. The same connector is later answered
+// 60 days ahead; the Inbox shows the date as a decision. The same connector is later answered
 // with 410 Gone and moves from "retiring" to "gone". A second connector answered with 404 is the
 // negative control.
 //
@@ -34,11 +35,11 @@ const report = { started: now(), surface: 'Cockpit (Chromium, English and German
 const row = {
   id: ID, status: 'inconclusive', persona: 'Workspace administrator',
   goal: 'The administrator sees a vendor’s announced retirement as a dated decision, and the connector as gone once the vendor removes the endpoint.',
-  action: 'An approved request step runs through a connector whose vendor answers 200 with Deprecation and Sunset = now + 60 days; the administrator opens the Cockpit overview in English and German; the same connector is then answered with 410 Gone and the overview is opened again; a second connector answered with 404 is the negative control. A second administrator’s key reads /v1/attention and the connector back.',
+  action: 'An approved request step runs through a connector whose vendor answers 200 with Deprecation and Sunset = now + 60 days; the administrator opens the Cockpit Inbox in English and German; the same connector is then answered with 410 Gone and the Inbox is opened again; a second connector answered with 404 is the negative control. A second administrator’s key reads /v1/attention and the connector back.',
   expected_urls: [`${SRC}apps/cockpit/src/app/release-notes.generated.ts#L2614`, `${SRC}apps/engine/src/operator/core/connector-placement.ts#L15-L20`,
     `${SRC}apps/cockpit/src/lib/i18n/overview.ts#L302-L303`],
   contract: 'features/QA-12-1331-attention-overview/spec.md AC-1, AC-3',
-  expected: 'A connector whose deprecated endpoint is later removed now moves from ‘retiring’ to ‘gone’. (Retiring: decide/notice, deadline = Sunset, “Endpoint retires on {date}” / „Endpunkt wird am {Datum} abgeschaltet“, badge “Retirement announced”; gone: failing/urgent, “The endpoint no longer exists”, badge “Endpoint gone”, health_error_code endpoint_removed; a 404 is no “gone”.)',
+  expected: 'A connector whose deprecated endpoint is later removed now moves from ‘retiring’ to ‘gone’. (Retiring: decide/notice, deadline = Sunset, “Endpoint retires on {date}” / „Endpunkt wird am {Datum} abgeschaltet“, gone: failing/urgent, “The endpoint no longer exists”, health_error_code endpoint_removed; a 404 is no “gone”.)',
   checks: [],
 };
 report.attempts.push(row);
