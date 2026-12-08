@@ -238,7 +238,7 @@ test("the German portal carries none of the English copy", () => {
     alreadyDecidedPage({ ...view, state: "declined" }, { locale: "de", scheme: null }).html,
   ].join("");
   const leaks = Object.entries(english)
-    .filter(([key]) => !["tool", "workflow", "method", "language"].includes(key))
+    .filter(([key]) => !["tool", "workflow", "method", "language", "details"].includes(key))
     .filter(([, text]) => german.includes(text.split("{")[0] ?? text));
   expect(leaks).toEqual([]);
 });

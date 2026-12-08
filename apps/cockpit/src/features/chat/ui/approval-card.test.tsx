@@ -221,7 +221,7 @@ test("a drafted text is shown in full, scrollable, with the reason and what was 
   expect(de).toContain(
     "Der Text stammt nicht von dir und du hast ihn noch nicht als Entwurf gesehen. Lies ihn, bevor er rausgeht.",
   );
-  expect(de).toContain("Technische Angaben: adds the link https://example.com/q3");
+  expect(de).toContain("Details: adds the link https://example.com/q3");
   const en = render(drafted, "en");
   expect(en).toContain("Full text");
   expect(en).not.toContain("Scroll inside the box");

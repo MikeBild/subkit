@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { listElicitationsForConversation } from "../conversations/public/elicitation.ts";
 import type { Executor } from "../db/client.ts";
+import { TaskRunStepSchema } from "./run-steps.ts";
 import { type TaskRun, TaskRunSchema } from "./types.ts";
 
 export const TASK_RUN_QUESTION_MAX_LENGTH = 300;
@@ -9,6 +10,7 @@ export const TaskRunDetailSchema = z
   .object({
     ...TaskRunSchema.shape,
     pending_question: z.string().max(TASK_RUN_QUESTION_MAX_LENGTH).nullable(),
+    steps: z.array(TaskRunStepSchema),
   })
   .openapi("TaskRunDetail");
 

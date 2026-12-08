@@ -165,9 +165,9 @@ You get a CSV file for the chosen window.
 The file has one line per day, origin and model, or per hour for **24 h**.
 The columns are the time, **Origin**, **Model**, **AI calls**, the four token kinds, **Cost** and **Currency**.
 
-### Technical details
+### Details
 
-Expand **Technical details** at the end of the page. It shows:
+Expand **Details** at the end of the page. It shows:
 
 - **Input tokens**, **Output tokens**, **Cache read**, **Cache written** and **Total**.
 - **Models without a price** and the number of calls without a price.

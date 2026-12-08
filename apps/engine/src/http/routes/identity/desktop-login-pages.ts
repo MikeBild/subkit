@@ -74,8 +74,8 @@ function connectionGraphic(opts: {
   return `<figure class="dl-graphic" data-testid="${opts.testId}"><div class="dl-row" role="img" aria-label="${escapeHtml(opts.label)}">${node(opts.from)}${line}${tile(opts.via, "via")}${line}${node(opts.to)}</div><figcaption class="dl-state"><span class="dot ${opts.state.tone}" aria-hidden="true"></span>${escapeHtml(opts.state.text)}</figcaption></figure>`;
 }
 
-function techDetails(locale: AuthLocale, rows: readonly (readonly [string, string])[]): string {
-  const summary = locale === "de" ? "Technische Details" : "Technical details";
+function techDetails(rows: readonly (readonly [string, string])[]): string {
+  const summary = "Details";
   const facts = rows
     .map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`)
     .join("");
@@ -128,7 +128,7 @@ export function renderDesktopLoginConfirm(opts: {
   const hidden = `<input type="hidden" name="request" value="${escapeHtml(opts.requestToken)}"><input type="hidden" name="csrf_token" value="${escapeHtml(opts.csrfToken)}">`;
   const buttons = `<button name="decision" value="deny" class="button outline">${de ? "Abbrechen" : "Cancel"}</button><button name="decision" value="approve" class="button primary">${de ? "Anmelden" : "Sign in"}</button>`;
   const details = opts.appVersion
-    ? techDetails(opts.look.locale, [[de ? "App-Version" : "App version", opts.appVersion]])
+    ? techDetails([[de ? "App-Version" : "App version", opts.appVersion]])
     : "";
   return page(
     opts.look,
@@ -169,13 +169,10 @@ export function renderDesktopAppOutdated(opts: {
       line: de
         ? "Aktualisiere die App und melde dich dann erneut an."
         : "Update the app, then sign in again.",
-    })}${graphic}</div>${pageActions(browserLink(opts.look.locale))}${techDetails(
-      opts.look.locale,
-      [
-        ["Code", "desktop_app_outdated"],
-        ["HTTP", "426"],
-      ],
-    )}`,
+    })}${graphic}</div>${pageActions(browserLink(opts.look.locale))}${techDetails([
+      ["Code", "desktop_app_outdated"],
+      ["HTTP", "426"],
+    ])}`,
   );
 }
 
@@ -191,7 +188,7 @@ export function renderDesktopLoginExpired(look: PageLook): string {
           ? "Starte die Anmeldung in SubKit Desktop neu. Geändert wurde nichts."
           : "Start the sign-in again in SubKit Desktop. Nothing was changed.",
       },
-    )}</div>${pageActions(browserLink(look.locale))}${techDetails(look.locale, [
+    )}</div>${pageActions(browserLink(look.locale))}${techDetails([
       ["Code", "state_expired"],
       ["HTTP", "400"],
     ])}`,

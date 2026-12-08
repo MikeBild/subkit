@@ -34,11 +34,11 @@ Geht etwas schief, erscheint der Hinweis dort, wo es passiert ist: in der Karte,
 | Titel | Was passiert ist. |
 | Text | Was das für dich heißt. Steht dort nichts Eigenes, liest du „Es wurde nichts geändert.“ |
 | Eine Schaltfläche | Die eine Handlung, die weiterhilft, zum Beispiel **Erneut versuchen**, **Neu anmelden**, **Freigabe prüfen**, **Im Chat beheben** oder **Administrator fragen**. |
-| **Technische Angaben** | Zugeklappt. Darin stehen **Code**, **HTTP-Status**, **Anfrage-ID** und **Zeit**. |
+| **Details** | Zugeklappt. Darin stehen **Code**, **HTTP-Status**, **Anfrage-ID** und **Zeit**. |
 
 1. Lies Titel und Text.
 2. Wähle die angebotene Handlung.
-3. Hilft sie nicht, klappe **Technische Angaben** auf und wähle **Einzelheiten kopieren** oder **Fehler melden**.
+3. Hilft sie nicht, klappe **Details** auf und wähle **Einzelheiten kopieren** oder **Fehler melden**.
 
 Kann eine Liste oder eine Seite nicht geladen werden, bietet sie **Erneut versuchen** an. Wie du einen Fehler meldest, steht in „Einen Fehler melden“.
 
@@ -49,7 +49,7 @@ SubKit trennt zwei Umgebungen: **Test** und **Echtbetrieb**. Ein Kennzeichen mit
 - an den Punkten im **Eingang**,
 - an den Connectors eines Workflows und im Katalog der Connectors,
 - im Freigabe-Dialog und am Hinweis auf eine endende Freigabe,
-- in den technischen Angaben einer Aufgabe.
+- unter **Details** einer Aufgabe.
 
 Lies das Kennzeichen, bevor du etwas freigibst oder erneuerst. Eine Freigabe gilt immer nur für die genannte Umgebung.
 

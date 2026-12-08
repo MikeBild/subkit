@@ -104,7 +104,7 @@ export const TASK_TOOL_CONTRACTS = {
   get_task_run: {
     name: "get_task_run",
     description:
-      "Read one run of a task: state, waiting reason, turns used, deadline, failure code and the id of the conversation the run works in. Use it to report on a run started with `run_task` or found through `get_task`. It reads only; answering a question the run asked happens in the run's own conversation.",
+      "Read one run of a task (also called an agent run): state, waiting reason, turns used, deadline, failure code, the id of the conversation the run works in and `steps`, the tools the run called in order with their inputs and outcomes. A task run is not a workflow execution: its id does not work with `inspect_execution` or `get_execution`. Use it to report on a run started with `run_task` or found through `get_task`, and to build a workflow from the steps a run took. It reads only; answering a question the run asked happens in the run's own conversation.",
     input: GetTaskRunToolInput,
     category: "tenant_read",
     permission: { action: "task_run:read", resourceType: "task_run", resourceIdArg: "id" },

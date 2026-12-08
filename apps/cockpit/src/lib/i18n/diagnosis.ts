@@ -13,7 +13,7 @@ export const diagnosisEn = {
   "error.title": "This page could not be shown",
   "error.description":
     "Something in this view failed while rendering. Nothing was changed — try again, or go back to the overview.",
-  "error.detail": "Technical details",
+  "error.detail": "Details",
   "severity.critical": "Critical",
   "severity.warning": "Warning",
   "cause.ok": "No error",
@@ -132,7 +132,7 @@ export const diagnosisDe: Record<keyof typeof diagnosisEn, string> = {
   "error.title": "Diese Seite ließ sich nicht anzeigen",
   "error.description":
     "Beim Aufbau dieser Ansicht ist etwas schiefgegangen. Geändert wurde nichts — versuch es erneut oder geh zurück zur Übersicht.",
-  "error.detail": "Technische Angaben",
+  "error.detail": "Details",
   "severity.critical": "Kritisch",
   "severity.warning": "Warnung",
   "cause.ok": "Kein Fehler",

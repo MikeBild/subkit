@@ -42701,6 +42701,18 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             pending_question: string | null;
+            steps: components["schemas"]["TaskRunStep"][];
+        };
+        TaskRunStep: {
+            tool: string;
+            workflow_slug: string | null;
+            input: {
+                [key: string]: unknown;
+            } | null;
+            input_truncated: boolean;
+            outcome: string | null;
+            /** Format: date-time */
+            at: string;
         };
         TaskAuthorityPreview: {
             /** Format: uuid */

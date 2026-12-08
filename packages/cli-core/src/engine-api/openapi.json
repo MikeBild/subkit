@@ -39302,6 +39302,12 @@
               "null"
             ],
             "maxLength": 300
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRunStep"
+            }
           }
         },
         "required": [
@@ -39330,7 +39336,50 @@
           "ended_at",
           "created_at",
           "updated_at",
-          "pending_question"
+          "pending_question",
+          "steps"
+        ]
+      },
+      "TaskRunStep": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "workflow_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "input_truncated": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "tool",
+          "workflow_slug",
+          "input",
+          "input_truncated",
+          "outcome",
+          "at"
         ]
       },
       "TaskAuthorityPreview": {

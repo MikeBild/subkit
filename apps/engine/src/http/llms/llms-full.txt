@@ -2686,9 +2686,9 @@ You get a CSV file for the chosen window.
 The file has one line per day, origin and model, or per hour for **24 h**.
 The columns are the time, **Origin**, **Model**, **AI calls**, the four token kinds, **Cost** and **Currency**.
 
-### Technical details
+### Details
 
-Expand **Technical details** at the end of the page. It shows:
+Expand **Details** at the end of the page. It shows:
 
 - **Input tokens**, **Output tokens**, **Cache read**, **Cache written** and **Total**.
 - **Models without a price** and the number of calls without a price.
@@ -3427,11 +3427,11 @@ When something goes wrong, the notice appears where it happened: in the card, in
 | Title | What happened. |
 | Text | What that means for you. When it has nothing of its own, you read “Nothing was changed.” |
 | One button | The one action that helps, for example **Try again**, **Sign in again**, **Review approval**, **Fix it in the chat** or **Ask an administrator**. |
-| **Technical details** | Collapsed. It holds **Code**, **HTTP status**, **Request ID** and **Time**. |
+| **Details** | Collapsed. It holds **Code**, **HTTP status**, **Request ID** and **Time**. |
 
 1. Read the title and the text.
 2. Select the action offered.
-3. If it does not help, expand **Technical details** and select **Copy details** or **Report a bug**.
+3. If it does not help, expand **Details** and select **Copy details** or **Report a bug**.
 
 When a list or a page cannot be loaded, it offers **Try again**. “Report a bug” describes how to report a problem.
 
@@ -3442,7 +3442,7 @@ SubKit separates two environments: **Test** and **Production**. A label with one
 - on the items in the **Inbox**,
 - on the connectors of a workflow and in the connector catalog,
 - in the approval dialog and on the notice about an approval that ends,
-- in the technical details of a task.
+- under **Details** of a task.
 
 Read the label before you approve or renew something. An approval only ever applies to the environment named.
 
@@ -3654,7 +3654,7 @@ You also know how to resume a schedule and how to renew an approval before it en
 
 ### Read why a run failed
 
-A failed run shows a notice with three parts: what happened, one recommended action and the collapsed **Technical details**.
+A failed run shows a notice with three parts: what happened, one recommended action and the collapsed **Details**.
 
 1. Open the run through **Runs** or through the **Inbox**.
 2. Read the cause and select the recommended action.
@@ -3667,7 +3667,7 @@ A failed run shows a notice with three parts: what happened, one recommended act
 | **AI budget reached** | **Ask an administrator**: an administrator raises the budget under **Settings** › **Budget** or continues this month without a limit. |
 | **Connector missing**, **Unresolved placeholder**, **Answer in an unexpected shape**, **Message malformed**, **Not classified** | **Fix it in the chat**: the chat opens with the question about cause and fix. |
 
-For confidential workflows (`execution_privacy: sensitive`) SubKit stores no failure details. From this version on, such a run still keeps its cause and one fixed sentence that says what to do. Example: “The connected service rejected the sign-in. Reconnect the connector, then run again. Nothing was changed by this step.” When SubKit recognizes no cause, it stays at “Sensitive execution failed.” The engine writes these sentences in English. The Cockpit says them in your language where it knows the cause, the reason for a hold or the failure code: on the overview for held and failing workflows, for a refused rerun and in error notices. In the technical details of a run, over the HTTP API and in `subkit` the engine’s English sentence remains. SubKit Desktop notifies in your language too.
+For confidential workflows (`execution_privacy: sensitive`) SubKit stores no failure details. From this version on, such a run still keeps its cause and one fixed sentence that says what to do. Example: “The connected service rejected the sign-in. Reconnect the connector, then run again. Nothing was changed by this step.” When SubKit recognizes no cause, it stays at “Sensitive execution failed.” The engine writes these sentences in English. The Cockpit says them in your language where it knows the cause, the reason for a hold or the failure code: on the overview for held and failing workflows, for a refused rerun and in error notices. Under **Details** of a run, over the HTTP API and in `subkit` the engine’s English sentence remains. SubKit Desktop notifies in your language too.
 
 A failed request step of a confidential run also keeps a few redacted facts, so you can tell a refused request from a broken service or a network problem without seeing any data:
 
@@ -4248,7 +4248,7 @@ Every person in your workspace who may see the **Inbox** (`intake:read`) can rea
 
 ### Send a report
 
-1. Select **Report a bug** in the page header, next to the side panel toggle. **Report a bug…** in the **User menu** and **Report a bug** in the **Technical details** of an error notice open the same dialog.
+1. Select **Report a bug** in the page header, next to the side panel toggle. **Report a bug…** in the **User menu** and **Report a bug** in the **Details** of an error notice open the same dialog.
 2. Under **Kind of feedback**, choose **Bug**, **Idea** or **Other**.
 3. Describe what you were trying to do and what happened instead.
 4. If needed, use **Attach a file** to add up to 3 files of 2 MB each: PNG, JPG, PDF, TXT or JSON.

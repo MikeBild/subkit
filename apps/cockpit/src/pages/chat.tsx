@@ -658,6 +658,7 @@ export function ChatPage() {
             openStoredFile={openStoredFile}
             playbookPlacement={playbookPlacement}
             playbookSummary={playbookSummary}
+            onSuggest={fillComposer}
             dock={
               <>
                 <ChatSupportArea

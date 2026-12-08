@@ -130,7 +130,7 @@ describe("where the Cockpit shows these sentences", () => {
       rerunFailureText({ code: "caller_saved_workflow_required", message: "English" }, de),
     ).toBe(`${de("runs.rerun.failed")} ${de("engine.code.caller_saved_workflow_required")}`);
     expect(rerunFailureText({ code: "odd", message: "Vendor said no." }, de)).toContain(
-      "Technische Angaben: Vendor said no.",
+      "Details: Vendor said no.",
     );
     expect(
       errorSentence({ status: 409, code: "x", details: { cause_class: "auth_failed" } }, en),

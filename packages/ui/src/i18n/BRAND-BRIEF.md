@@ -18,10 +18,10 @@ Minimaler Brief für `microcopy-ux`, `du-sie-check` und `typografie-de`. Gilt f�
 
 ## Begriffe (R8)
 
-- **In Ebene 1–2 versteckt** (Wirkung beschreiben statt Begriff nennen; nur in „Technische Angaben“): Engine, Token, JSON, Schema, HTTP, MCP, OAuth, Origin, Port, Payload, Slug, ID, Header.
+- **In Ebene 1–2 versteckt** (Wirkung beschreiben statt Begriff nennen; nur in „Details“): Engine, Token, JSON, Schema, HTTP, MCP, OAuth, Origin, Port, Payload, Slug, ID, Header.
 - **Produktnomen, bleiben englisch:** Connector, Run, Workflow, Skill, Webhook. Ebenso Fachbegriffe wie Prompt. In deutschen Komposita mit Bindestrich: „Connector-Vorlage“, „Probe-Run“.
 - **Nie eindeutschen:** kein „Konnektor“, kein „Lauf“/„Probelauf“, keine „Textbausteine“ für Tokens. Wo der Begriff nötig ist, bleibt er englisch, sonst fällt er weg.
-- **Eine Bezeichnung für die dritte Ebene:** „Technische Angaben“ / “Technical details”.
+- **Eine Bezeichnung für die dritte Ebene:** „Details“ / “Details”, als leise Aufklappzeile (kleine Schrift, gedämpft, kleiner Pfeil, keine Überschrift). Steht auf demselben Screen schon ein „Details“, heißt sie „Weitere Details“ / “More details”.
 
 ## Glossar (verbindlich, geprüft in `i18n-glossary.test.ts`)
 
@@ -38,7 +38,7 @@ Minimaler Brief für `microcopy-ux`, `du-sie-check` und `typografie-de`. Gilt f�
 | Ausgeschaltet | für abgeschaltete Objekte (nicht „Abgeschaltet“). |
 | Ohne Zugriff | für Clients ohne Recht. |
 | Tresor, Handle | Tresor speichert Zugangsdaten; ein Workflow nutzt sie über den Handle. |
-| Retired | Reparatur, Ausführungsrecht, Posteingang, Kurzname, Technische Details, Admin, Secret (außer „Client-Secret“). |
+| Retired | Reparatur, Ausführungsrecht, Posteingang, Kurzname, Technische Details, Technische Angaben, Admin, Secret (außer „Client-Secret“). |
 
 ## English
 
@@ -48,4 +48,4 @@ UI copy exists in German and English; both are equal. Rules for the English side
 - **Tone:** the same as German: clear, short, active. One sentence, one thought. No exclamation marks, no filler.
 - **Spelling and typography:** US spelling (“color”, “canceled”, “summarize”). Curly quotes “…”, en dash – with spaces.
 - **Budget and terms:** R5 and R8 apply unchanged. Hidden in layers 1–2: engine, token, JSON, schema, HTTP, MCP, OAuth, origin, port, payload, slug, ID, header. Product nouns: Connector, Run, Workflow, Skill, Webhook. Never “text pieces” for tokens.
-- **Glossary:** Freigabe → approval, Freigeben → Approve, Einmal erlauben → Allow once, Übernehmen → Apply, Verwerfen → Discard, Pausiert → Paused, Angehalten → On hold, Arbeitsbereich → workspace, Tresor → vault, Technische Angaben → Technical details, Ohne Zugriff → No access.
+- **Glossary:** Freigabe → approval, Freigeben → Approve, Einmal erlauben → Allow once, Übernehmen → Apply, Verwerfen → Discard, Pausiert → Paused, Angehalten → On hold, Arbeitsbereich → workspace, Tresor → vault, Details → Details, Ohne Zugriff → No access.

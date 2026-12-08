@@ -174,9 +174,7 @@ describe("P10 Section", () => {
     const html = render(<Section label="Eingabe">x</Section>);
     expect(html).toContain(`class="${SECTION_HEADING}"`);
     expect(render(<Section>x</Section>)).not.toContain("<h2");
-    const collapsible = render(
-      <CollapsibleSection label="Technische Angaben">x</CollapsibleSection>,
-    );
+    const collapsible = render(<CollapsibleSection label="Details">x</CollapsibleSection>);
     expect(collapsible).toContain(`<h2 class="${SECTION_HEADING}"`);
   });
 
@@ -187,11 +185,11 @@ describe("P10 Section", () => {
 
   test("a collapsed section names itself and its count", () => {
     const html = render(
-      <CollapsibleSection label="Technische Angaben" count={4}>
+      <CollapsibleSection label="Details" count={4}>
         x
       </CollapsibleSection>,
     );
-    expect(html).toContain("Technische Angaben");
+    expect(html).toContain("Details");
     expect(html).toMatch(/text-muted-foreground tabular-nums">4<\/span>/);
     expect(html).not.toContain("(4)");
   });
