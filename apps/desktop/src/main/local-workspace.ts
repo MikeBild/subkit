@@ -22,6 +22,7 @@ import {
   powerChanged,
   progressAfter,
 } from "../shared/local/local-workspace-model.ts";
+import type { DeviceMemory } from "../shared/local/memory-profile.ts";
 import {
   type DataFolderRefusal,
   type LocalLayout,
@@ -52,6 +53,7 @@ export interface LocalWorkspaceHost {
   resourcesPath: string;
   repo: string;
   deviceLabel: () => string;
+  memory: () => DeviceMemory;
   sessionFor: (origin: string) => Session;
   window: () => BrowserWindow | null;
   onChange: () => void;
@@ -295,6 +297,7 @@ export class LocalWorkspaceController {
       ),
       masterKey: this.secret("local-engine:master-key", () => randomBytes(32).toString("hex")),
       preferredPort: null,
+      memoryProfile: this.host.memory().profile,
       onStatus: (state) => {
         this.progress = progressAfter(this.progress, state.phase);
         if (state.phase === "failed" && state.reason)

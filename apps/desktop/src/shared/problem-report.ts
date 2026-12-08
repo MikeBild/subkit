@@ -1,5 +1,6 @@
 import type { DesktopDiagnostics } from "./diagnostics.ts";
 import type { Locale, MessageKey } from "./i18n.ts";
+import { memoryLabel } from "./local/memory-profile.ts";
 import { isSignedIn, type Profile } from "./profiles.ts";
 import type { Connection } from "./tray-model.ts";
 
@@ -28,6 +29,7 @@ export type ReportPhase = "editing" | "sending" | "sent" | "failed";
 export interface ReportFact {
   label: MessageKey;
   value: string;
+  valueKey?: MessageKey;
 }
 
 export interface ReportView {
@@ -94,6 +96,15 @@ export function reportPreview(bundle: DesktopDiagnostics): ReportFact[] {
     { label: "report.fact.server", value: bundle.server.version ?? "–" },
     { label: "report.fact.errors", value: String(bundle.errors.length + bundle.crashes.length) },
     { label: "report.fact.log", value: String(bundle.log.length) },
+    ...(bundle.memory
+      ? [
+          {
+            label: "report.fact.memory" as const,
+            value: memoryLabel(bundle.memory.total_bytes),
+            valueKey: `report.memory.${bundle.memory.profile}` as const,
+          },
+        ]
+      : []),
   ];
 }
 

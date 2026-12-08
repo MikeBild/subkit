@@ -68,6 +68,15 @@ const MESSAGES = {
   "report.fact.server": { de: "Server-Version", en: "Server version" },
   "report.fact.errors": { de: "Fehler und Abstürze", en: "Errors and crashes" },
   "report.fact.log": { de: "Protokollzeilen", en: "Log lines" },
+  "report.fact.memory": { de: "Speicherprofil", en: "Memory profile" },
+  "report.memory.standard": {
+    de: "Standard ({size} Arbeitsspeicher)",
+    en: "Standard ({size} of memory)",
+  },
+  "report.memory.light": {
+    de: "Sparsam ({size} Arbeitsspeicher)",
+    en: "Light ({size} of memory)",
+  },
   "report.send": { de: "Senden", en: "Send" },
   "report.sending": { de: "Wird gesendet …", en: "Sending…" },
   "report.retry": { de: "Noch einmal senden", en: "Send again" },

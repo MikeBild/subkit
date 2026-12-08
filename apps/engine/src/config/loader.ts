@@ -12,7 +12,11 @@ import {
   ValidationError,
 } from "./errors.ts";
 import { parseConfigDocument, safeParseConfigDocument } from "./non-removable-scopes.ts";
-import { applyLocalWorkspaceProfile } from "./process-bindings.ts";
+import {
+  applyLocalWorkspaceProfile,
+  deviceProfileFromEnv,
+  setDeviceProfile,
+} from "./process-bindings.ts";
 import { inspectRetiredMcpSections, retiredSectionMessage } from "./retired-sections.ts";
 import { type Config, DEPLOYMENT_MODES, type DeploymentMode } from "./schema.ts";
 import { dottedPath, findLeafByPath, listConfigLeaves, setDeep } from "./walk.ts";
@@ -388,6 +392,7 @@ export async function loadConfig(
   }
 
   mirrorGenericLlmKey(parsed);
+  setDeviceProfile(deviceProfileFromEnv(env));
   applyLocalWorkspaceProfile(parsed);
 
   let needsPersist = false;
@@ -797,5 +802,6 @@ export async function setConfigKey(
 
 export function _resetConfigForTests(): void {
   _state = null;
+  setDeviceProfile("standard");
   _writeLock = Promise.resolve();
 }
