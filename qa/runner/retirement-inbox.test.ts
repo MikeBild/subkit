@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
+import { retirementGerman } from "../../apps/cockpit/src/lib/i18n/retirement-test-fixtures";
 // @ts-expect-error Journey verdict is JavaScript.
 import {
   caseView,
@@ -31,12 +32,8 @@ for (const [language, sentences, badges] of [
   ],
   [
     "de",
-    [
-      "Läuft am 08.12.2026 aus – jetzt aktualisieren.",
-      "Seit 08.12.2026 nicht mehr verfügbar.",
-      "Wird bald eingestellt.",
-    ],
-    ["Abschaltung angekündigt", "Endpunkt gibt es nicht mehr"],
+    [retirementGerman.soonDecember, retirementGerman.pastDecember, retirementGerman.undated],
+    [retirementGerman.retiringBadge, retirementGerman.expiredBadge],
   ],
 ] as const) {
   for (const [index, name] of ["soon", "past", "undated"].entries()) {

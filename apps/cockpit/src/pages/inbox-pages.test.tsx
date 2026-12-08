@@ -12,6 +12,7 @@ import {
   tomorrowMorning,
 } from "@/features/inbox/model/inbox-items";
 import { de, item, W } from "@/features/overview/model/overview-model-fixtures.ts";
+import { retirementGerman } from "@/lib/i18n/retirement-test-fixtures";
 import { INBOX_CLIPS_KEY, InboxPage } from "./inbox";
 
 let clipCount = 0;
@@ -162,10 +163,12 @@ for (const locale of ["de", "en"] as const) {
     });
     const markup = await show(<InboxPage permissions={PERMISSIONS} />, client, locale);
     expect(markup).toContain("attention:connector:retiring");
-    expect(markup).toContain(locale === "de" ? "Wird bald eingestellt." : "Retiring soon.");
-    expect(markup).toContain(locale === "de" ? "Abschaltung angekündigt" : "Retirement announced");
+    expect(markup).toContain(locale === "de" ? retirementGerman.undated : "Retiring soon.");
+    expect(markup).toContain(
+      locale === "de" ? retirementGerman.retiringBadge : "Retirement announced",
+    );
     expect(markup).not.toContain(
-      locale === "de" ? "braucht eine Aktualisierung" : "needs an update",
+      locale === "de" ? retirementGerman.genericUpdate : "needs an update",
     );
   });
 }

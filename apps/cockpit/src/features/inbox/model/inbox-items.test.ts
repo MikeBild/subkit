@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { item, NOW } from "@/features/overview/model/overview-model-fixtures";
 import { formatDate, translate } from "@/lib/i18n";
+import { retirementGerman } from "@/lib/i18n/retirement-test-fixtures";
 import { attentionInboxItem } from "./inbox-items";
 
 for (const locale of ["en", "de"] as const) {
@@ -11,7 +12,7 @@ for (const locale of ["en", "de"] as const) {
       deadline: "2026-10-08T00:00:00Z",
       kind: "approval",
       en: "Retires on Oct 8, 2026 – update now.",
-      de: "Läuft am 08.10.2026 aus – jetzt aktualisieren.",
+      de: retirementGerman.soonOctober,
     },
     {
       name: "past",
@@ -19,7 +20,7 @@ for (const locale of ["en", "de"] as const) {
       deadline: "2026-09-27T00:00:00Z",
       kind: "error",
       en: "Unavailable since Sep 27, 2026.",
-      de: "Seit 27.09.2026 nicht mehr verfügbar.",
+      de: retirementGerman.pastSeptember,
     },
     {
       name: "undated",
@@ -27,7 +28,7 @@ for (const locale of ["en", "de"] as const) {
       deadline: null,
       kind: "approval",
       en: "Retiring soon.",
-      de: "Wird bald eingestellt.",
+      de: retirementGerman.undated,
     },
   ] as const) {
     test(`bug #1189: Inbox shows ${scenario.name} retirement in ${locale}`, () => {
