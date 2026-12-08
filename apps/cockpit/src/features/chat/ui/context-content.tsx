@@ -106,10 +106,6 @@ export function ChatContextContent({
                   workflowId={targetWorkflowId}
                   testId="chat-context-review-schedule"
                   busy={status !== "ready"}
-                  onPrepareSingleRun={() => {
-                    setContextOpen(false);
-                    void submitTurn(t("chat.activation.singlePrompt"));
-                  }}
                   onRepair={() => {
                     setContextOpen(false);
                     void submitTurn(t("authority.adjustPrompt"));

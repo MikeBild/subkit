@@ -14,7 +14,7 @@ import {
   workflowJsonDigest,
 } from "../../workflows/index.ts";
 import {
-  continueConversationDevLiveTest,
+  continueConversationLiveTest,
   type LiveTestContinuationResult,
 } from "../live-test-continuation.ts";
 import type { DraftDocument } from "../types.ts";
@@ -158,7 +158,7 @@ export async function followUpReview(
 ): Promise<WorkflowReviewReceipt> {
   let view = finalized.view;
   if (finalized.run) {
-    const outcome = await continueConversationDevLiveTest({
+    const outcome = await continueConversationLiveTest({
       db,
       principal: p.principal,
       conversation_id: p.conversation_id,

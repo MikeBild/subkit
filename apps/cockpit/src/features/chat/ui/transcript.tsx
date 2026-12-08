@@ -43,10 +43,16 @@ import { runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
 import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
-import { declinedTail, foldTranscript, hiddenHandoffFillers, toolRole } from "../model/steps";
+import {
+  declinedRetryKey,
+  declinedSave,
+  declinedTail,
+  foldTranscript,
+  hiddenHandoffFillers,
+  toolRole,
+} from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
 import { transcriptTimeMarks } from "../model/timestamps";
-import { toolNameOf } from "../model/tool-parts";
 import { groupMessageParts } from "../model/transcript";
 import { ChatActivityLine } from "./activity-line";
 import { useChatAuthor } from "./author";
@@ -337,15 +343,6 @@ export function ChatTranscript({
                             },
                           ])
                         }
-                        onAutomationSingleRun={(workflowId) =>
-                          void submitTurn(t("chat.activation.singlePrompt"), [
-                            {
-                              type: "workflow",
-                              id: workflowId,
-                              label: t("chat.singleRun.thisWorkflow"),
-                            },
-                          ])
-                        }
                         latestPreviewCallId={latestPreviewCallId}
                         savedPreviews={savedPreviews}
                         onInstruction={(instruction) =>
@@ -436,7 +433,6 @@ export function ChatTranscript({
                   onDecision={() => {}}
                   onReauth={() => {}}
                   onAutomationAdjust={() => {}}
-                  onAutomationSingleRun={() => {}}
                   onInstruction={() => {}}
                   liveReviews={NO_LIVE_REVIEWS}
                   nameFor={nameFor}
@@ -448,16 +444,12 @@ export function ChatTranscript({
               <MessageScrollerItem className={CHAT_INDENT} data-testid="chat-declined">
                 <p className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                   <span>
-                    {t(
-                      toolNameOf(declined).startsWith("save_")
-                        ? "chat.declined.save"
-                        : "chat.declined.step",
-                    )}
+                    {t(declinedSave(declined) ? "chat.declined.save" : "chat.declined.step")}
                   </span>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void submitTurn(t("chat.declined.prompt"))}
+                    onClick={() => void submitTurn(t(declinedRetryKey(declined)))}
                     data-testid="chat-declined-retry"
                   >
                     {t("chat.declined.retry")}

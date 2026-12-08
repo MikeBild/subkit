@@ -218,7 +218,7 @@ export const authorityFailures = {
 };
 
 export const AUTHORITY_DESCRIPTION =
-  "Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set";
+  "Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)";
 
 export const AUTHORITY_ERROR_STATUSES: Record<string, RejectionStatus> = {
   workflow_version_unavailable: 404,

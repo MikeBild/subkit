@@ -23,10 +23,6 @@ export const chatEn = {
   "chat.singleRun.effect": "Run “{name}” once, with all its external actions — this time only.",
   "chat.singleRun.thisWorkflow": "this workflow",
   "chat.singleRun.confirm": "Run once",
-  "chat.activation.singleConfirm": "Use change and prepare one run",
-  "chat.activation.singlePrepare": "Prepare one run",
-  "chat.activation.singlePrompt":
-    "Prepare one run of this workflow. Use its saved workflow tool to show the exact result, recipients and effects for my approval in this chat. Do not send anything before that approval. Explain the result briefly without API commands or tool names.",
   "chat.activation.saved":
     "Change applied and permission saved. Automatic runs have been checked again.",
   "chat.activation.failed": "The draft could not be loaded.",
@@ -43,11 +39,6 @@ export const chatEn = {
   "chat.resume.workflowOpen": "You are working on {target}.",
   "chat.resume.stage.workflowOpen": "Workflow open",
   "chat.resume.next.workflowOpen": "Describe the change",
-  "chat.preparation.title": "Preparation not yet complete",
-  "chat.preparation.effect": "SubKit can finish checking your change and prepare it for use.",
-  "chat.preparation.continue": "Continue preparing",
-  "chat.preparation.prompt":
-    "Prepare the current change for my review. Keep the requested behavior, schedule and destinations. Perform the permitted checks and save when allowed. Ask only for missing business input using a short dialogue. Summarize the result briefly without code or tool names.",
   "chat.draftConflict.title": "Saved draft changed",
   "chat.draftConflict.effect":
     "Your local changes are still available. Review the saved draft before saving again.",
@@ -273,7 +264,8 @@ export const chatEn = {
   "chat.usage.million": "{value}M",
   "chat.usage.cost": "Cost: {cost}",
   "chat.usage.costUnknown": "Cost not known yet",
-  "chat.declined.prompt": "Please ask me again to confirm the last step.",
+  "chat.declined.prompt": "Try the last step again.",
+  "chat.declined.runPrompt": "Run it now.",
   "chat.mention.categories": "Categories",
   "chat.mention.categoryCount": "{count} workflows",
   "chat.mention.categoryCountOne": "1 workflow",
@@ -465,10 +457,6 @@ export const chatEn = {
   "chat.liveTest.title": "Single run",
   "chat.liveTest.openRun": "Open run",
   "chat.liveTest.pending": "The single run is waiting to start.",
-  "chat.liveTest.prepareTitle": "One single run in production",
-  "chat.liveTest.prepareEffect":
-    "Prepare the exact external actions for review before the single run.",
-  "chat.liveTest.prepare": "Prepare single run",
   "chat.liveTest.succeeded": "Change applied. The single run succeeded.",
   "chat.liveTest.held":
     "Change applied. The single run wrote nothing because its writes were held back. Run it again to send them.",
@@ -587,10 +575,6 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
     "„{name}“ einmal mit allen externen Aktionen ausführen – nur dieses eine Mal.",
   "chat.singleRun.thisWorkflow": "diesen Ablauf",
   "chat.singleRun.confirm": "Einmal ausführen",
-  "chat.activation.singleConfirm": "Übernehmen und Einzel-Run vorbereiten",
-  "chat.activation.singlePrepare": "Einzel-Run vorbereiten",
-  "chat.activation.singlePrompt":
-    "Bereite einen einzelnen Run dieses Ablaufs vor. Nutze sein gespeichertes Workflow-Werkzeug, um mir das konkrete Ergebnis, die Empfänger und Wirkungen hier im Chat zur Freigabe zu zeigen. Vor dieser Freigabe nichts senden. Erkläre das Ergebnis kurz ohne API-Befehle oder Tool-Namen.",
   "chat.activation.saved":
     "Änderung übernommen und Freigabe gespeichert. Automatische Runs wurden erneut geprüft.",
   "chat.activation.failed": "Der Entwurf konnte nicht geladen werden.",
@@ -607,12 +591,6 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.resume.workflowOpen": "Du arbeitest an {target}.",
   "chat.resume.stage.workflowOpen": "Workflow geöffnet",
   "chat.resume.next.workflowOpen": "Änderung beschreiben",
-  "chat.preparation.title": "Vorbereitung noch nicht abgeschlossen",
-  "chat.preparation.effect":
-    "SubKit kann deine Änderung fertig prüfen und für die Nutzung vorbereiten.",
-  "chat.preparation.continue": "Vorbereitung fortsetzen",
-  "chat.preparation.prompt":
-    "Bereite die aktuelle Änderung für meine Prüfung vor. Behalte das gewünschte Verhalten, den Zeitplan und die Ziele bei. Übernimm die erlaubten Prüfungen und speichere, soweit erlaubt. Frage nur nach fehlenden fachlichen Angaben in einem kurzen Dialog. Fasse das Ergebnis kurz ohne Code oder Tool-Namen zusammen.",
   "chat.draftConflict.title": "Gespeicherter Entwurf wurde geändert",
   "chat.draftConflict.effect":
     "Deine lokalen Änderungen sind erhalten. Prüfe den gespeicherten Entwurf vor dem nächsten Speichern.",
@@ -844,7 +822,8 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.usage.million": "{value} Mio.",
   "chat.usage.cost": "Kosten: {cost}",
   "chat.usage.costUnknown": "Kosten noch nicht bekannt",
-  "chat.declined.prompt": "Bitte frag mich noch einmal, ob ich den letzten Schritt bestätige.",
+  "chat.declined.prompt": "Versuch den letzten Schritt noch einmal.",
+  "chat.declined.runPrompt": "Führe ihn jetzt aus.",
   "chat.mention.categories": "Kategorien",
   "chat.mention.categoryCount": "{count} Workflows",
   "chat.mention.categoryCountOne": "1 Workflow",
@@ -1042,10 +1021,6 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.liveTest.title": "Einzel-Run",
   "chat.liveTest.openRun": "Run öffnen",
   "chat.liveTest.pending": "Der Einzel-Run wartet auf den Start.",
-  "chat.liveTest.prepareTitle": "Einzel-Run im Echtbetrieb",
-  "chat.liveTest.prepareEffect":
-    "Bereite die konkreten externen Aktionen vor dem Einzel-Run zur Prüfung vor.",
-  "chat.liveTest.prepare": "Einzel-Run vorbereiten",
   "chat.liveTest.succeeded": "Änderung übernommen. Der Einzel-Run war erfolgreich.",
   "chat.liveTest.held":
     "Änderung übernommen. Der Einzel-Run hat nichts geschrieben, weil seine Schreibzugriffe zurückgehalten wurden. Starte ihn noch einmal, um sie zu senden.",

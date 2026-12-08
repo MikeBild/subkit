@@ -196,3 +196,80 @@ isolated("Workflow detail › the form opens the full workflow page", async () =
   expect(app.find("detail-workflows")).not.toBeNull();
   expect(app.find("workflow-detail")).toBeNull();
 });
+
+function grantPreview(environment: string, prodPossible: boolean) {
+  return {
+    workflow_id: WORKFLOW,
+    workflow_version_id: V1,
+    execution_environment: environment,
+    effect_manifest_digest: "digest",
+    effect_manifest: {
+      schema_version: 1,
+      tenant_id: TENANT,
+      workflow_id: WORKFLOW,
+      workflow_version_id: V1,
+      workflow_digest: "workflow",
+      execution_environment: environment,
+      execution_options_digest: "options",
+      effects: [],
+      issues: [],
+    },
+    environments: {
+      dev: { possible: true, reasons: [] },
+      prod: prodPossible
+        ? { possible: true, reasons: [] }
+        : { possible: false, reasons: [{ code: "connector_missing" }] },
+    },
+    recommended_environment: { environment: "dev", reason: "started_manually" },
+  };
+}
+
+async function firstGrantPreview(prodPossible: boolean) {
+  const app = await mount(`/workflows/${WORKFLOW}`, {
+    locale: "en",
+    permissions: ALL_PERMISSIONS,
+    routes: {
+      [`/v1/workflows/${WORKFLOW}`]: () => ({
+        ...workflow,
+        operating_status: "approval_required",
+        current_version_id: V1,
+        draft_version_id: null,
+        current_version: 1,
+        definition: { name: workflow.name, steps: [] },
+      }),
+      [`/v1/workflows/${WORKFLOW}/history`]: () => ({ items: [version(V1, 1, null)], total: 1 }),
+      [`/v1/workflows/${WORKFLOW}/execution-authorities`]: () => ({ items: [], next_cursor: null }),
+      "/v1/schedules": () => ({ schedules: [], total: 0 }),
+      "/v1/identity/me/setup": () => ({ default_environment: "dev" }),
+      [`/v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`]: (url: URL) =>
+        grantPreview(url.searchParams.get("environment") ?? "dev", prodPossible),
+      [`/v1/workflows/${WORKFLOW}/diagnosis`]: () => ({
+        workflow_id: WORKFLOW,
+        workflow_version_id: V1,
+        environment: "dev",
+        is_current: true,
+        diagnoses: [],
+      }),
+      [`/v1/workflows/${WORKFLOW}/automation-status`]: () => ({ schedules: [], inbound_hooks: [] }),
+    },
+  });
+  app.at(`/workflows/${WORKFLOW}`);
+  await app.click("workflow-run-open");
+  await app.click("workflow-run-request-approval");
+  expect(app.find("authority-grant-dialog")).not.toBeNull();
+  const previews = app.seen.filter((entry) =>
+    entry.startsWith(`GET /v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`),
+  );
+  return previews.at(-1);
+}
+
+isolated("Workflow page › a first grant opens on production when dev is recommended", async () => {
+  expect(await firstGrantPreview(true)).toContain("environment=prod");
+});
+
+isolated(
+  "Workflow page › a first grant falls back to test when production is blocked",
+  async () => {
+    expect(await firstGrantPreview(false)).toContain("environment=dev");
+  },
+);

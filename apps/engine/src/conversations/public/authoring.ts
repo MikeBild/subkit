@@ -16,7 +16,7 @@ export { harvestCitationsFromPersisted } from "../citations.ts";
 export { getTaskRunCheck, getTaskRunMarker, withoutTaskRunCheck } from "../core/draft.ts";
 export { loadDraft, loadFocusExecution } from "../draft.ts";
 export { surfaceFromClientHeader, turnSurfaceFromClientHeader } from "../lifecycle-view.ts";
-export { continueConversationDevLiveTest } from "../live-test-continuation.ts";
+export { continueConversationLiveTest } from "../live-test-continuation.ts";
 export { messageHasText } from "../parts.ts";
 export { readPlaybook, updatePlaybook } from "../playbook.ts";
 export {
