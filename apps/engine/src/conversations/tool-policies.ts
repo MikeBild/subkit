@@ -732,21 +732,3 @@ export function resolveToolMode(args: {
 }): ToolPolicyMode {
   return decideToolMode(args).mode;
 }
-
-type ApprovalMode = "auto" | "approval_before" | "approval_after";
-
-export function getApprovalMode(toolName: string): ApprovalMode {
-  if (toolName.startsWith("mcp_")) return "approval_before";
-  const def = TOOL_POLICIES[toolName];
-  if (!def) return "auto";
-  if (def.defaultMode === "confirm_before_execution") return "approval_before";
-  if (def.defaultMode === "confirm_after_execution") return "approval_after";
-  if (def.computeModeFromInput) return "approval_before";
-  return "auto";
-}
-
-export const APPROVAL_LABELS: Readonly<Record<ApprovalMode, string>> = {
-  auto: "Runs automatically",
-  approval_before: "Asks before running",
-  approval_after: "Review after run",
-};

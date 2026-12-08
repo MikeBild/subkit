@@ -14,9 +14,22 @@ const OWNED_PREFIXES = [
   "dock.",
   "sidePanel.",
   "settings.startLayout.",
+  "reviewWorkflow.",
+  "chat.liveTest.",
+  "chat.activation.",
+  "chat.preparation.",
 ] as const;
 
-const DYNAMIC_PREFIXES = ["settings.area.", "account.theme."] as const;
+const DYNAMIC_PREFIXES = [
+  "settings.area.",
+  "account.theme.",
+  "chat.liveTest.blocked",
+  "chat.liveTest.pending",
+  "chat.liveTest.running",
+  "chat.liveTest.succeeded",
+  "chat.liveTest.failed",
+  "chat.liveTest.held",
+] as const;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

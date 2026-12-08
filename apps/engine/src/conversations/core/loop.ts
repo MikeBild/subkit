@@ -1,4 +1,3 @@
-import { ANSWER_REVIEW_COPY, type AnswerReviewLocale } from "@shared/i18n/answer-review.ts";
 import type { AuthoringSummary, DraftDocument } from "../types.ts";
 
 const CONTINUATION_RE =
@@ -432,56 +431,6 @@ export function commitAbstains(
   committed: boolean,
 ): boolean {
   return verdict.verdict === "fail" && verdict.confidence < 0.6 && committed;
-}
-
-export interface AbstentionRequest {
-  source: "source_faithful.abstention" | "critic.abstention";
-  summary: string;
-  question: string;
-  placeholder: string;
-  reason: string;
-  detail: string | null;
-  confidence: number;
-  checks: string[];
-}
-
-export function abstentionRequest(input: {
-  faithfulness: {
-    reason: string;
-    detail?: string | null;
-    confidence: number;
-    checks?: Record<string, unknown>;
-  } | null;
-  critic: { reason: string; hint?: string | null; confidence: number };
-  criticFailedChecks: string[];
-  locale?: AnswerReviewLocale;
-}): AbstentionRequest {
-  const locale = input.locale ?? "en";
-  const placeholder = ANSWER_REVIEW_COPY.placeholder[locale];
-  const f = input.faithfulness;
-  if (f) {
-    return {
-      source: "source_faithful.abstention",
-      summary: `source drift: ${f.reason}`,
-      question: ANSWER_REVIEW_COPY.sources[locale],
-      placeholder,
-      reason: f.reason,
-      detail: f.detail ?? null,
-      confidence: f.confidence,
-      checks: failedChecks(f.checks),
-    };
-  }
-  const c = input.critic;
-  return {
-    source: "critic.abstention",
-    summary: `low-confidence commit: ${c.reason}`,
-    question: ANSWER_REVIEW_COPY.result[locale],
-    placeholder,
-    reason: c.reason,
-    detail: c.hint ?? null,
-    confidence: c.confidence,
-    checks: input.criticFailedChecks,
-  };
 }
 
 export function elicitationActorType<K extends string>(

@@ -30,11 +30,6 @@ describe("post-execution review pause", () => {
     expect(TOOL_POLICIES.authenticate_oauth?.defaultMode).toBe("confirm_after_execution");
   });
 
-  test("getApprovalMode reflects confirm_after_execution as approval_after badge", async () => {
-    const { getApprovalMode } = await import("../../tool-policies.ts");
-    expect(getApprovalMode("authenticate_oauth")).toBe("approval_after");
-  });
-
   test("review-after-execution elicitation row carries kind=review_after_execution + the tool result", async () => {
     const { createElicitation } = await import("../../elicitations.ts");
     const synthetic = openedElicitation(

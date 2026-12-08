@@ -13,11 +13,9 @@ export {
   operatingTone,
   type RunFailureFacts,
   type RunFailureLabels,
-  type RunGraphStep,
   renewalSource,
   runFailureKind,
   runFailureRows,
-  runGraphSteps,
   runResultMarkdown,
   runTone,
   runTrend,
@@ -52,7 +50,7 @@ export {
   pairView,
   pairVisibility,
 } from "./pair-model";
-export { RunResultDocument, RunStepGraph, RunWhy } from "./RunResult";
+export { RunWhy } from "./RunResult";
 export { ScheduleHistory } from "./ScheduleHistory";
 export {
   kpiCards,

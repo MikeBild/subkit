@@ -93,6 +93,5 @@ export {
 } from "./ui/workflow-diagnosis";
 export { WorkflowOnboarding } from "./ui/workflow-onboarding";
 export { WorkflowPage, WorkflowPageLoading } from "./ui/workflow-page";
-export { WorkflowReview } from "./ui/workflow-review";
 export { TRIGGER_ICONS } from "./ui/workflow-steps-list";
 export { useCurrentVersionDag } from "./ui/workflow-versions";

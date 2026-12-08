@@ -86,8 +86,7 @@ journeyTest(
         await page.waitForTimeout(2_000);
         expect(await savedWorkflows(journey.admin)).toHaveLength(1);
         expect(writes.filter((status) => status >= 400)).toEqual([]);
-        for (const key of ["finalRun.changed", "reviewWorkflow.failed"] as const)
-          await expect(page.getByText(workflowReviewDe[key])).toHaveCount(0);
+        await expect(page.getByText(workflowReviewDe["finalRun.changed"])).toHaveCount(0);
         return `One workflow saved; review writes answered ${writes.join(", ")}`;
       },
     );
