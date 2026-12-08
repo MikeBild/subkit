@@ -1,4 +1,5 @@
 import { dictionary } from "../../../desktop/src/shared/i18n";
+import { renderedGlossaryText } from "./calm-copy-substitutions.test-support";
 import { technicalCopyKeys } from "./calm-copy-technical.test-support";
 import { CATALOGS } from "./i18n";
 import { AI_PROVIDER_SETUP_COPY } from "./i18n/ai-provider-setup";
@@ -40,8 +41,7 @@ export function violations(entries: Copy[], rule: "R7" | "R8"): string[] {
         ? []
         : [
             ...new Set(
-              (rule === "R8" ? entry.text.replace(/\{[^}]+\}/g, " ") : entry.text).match(pattern) ??
-                [],
+              (rule === "R8" ? renderedGlossaryText(entry) : entry.text).match(pattern) ?? [],
             ),
           ].map((term) => JSON.stringify([entry.catalog, entry.locale, entry.key, term])),
     )

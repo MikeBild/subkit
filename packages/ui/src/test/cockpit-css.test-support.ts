@@ -21,3 +21,9 @@ export async function styledContent(page: Page, html: string, css: string) {
   await page.setContent(html);
   await page.addStyleTag({ content: css });
 }
+
+export const responsiveStateClass = "hidden md:inline";
+export const responsiveTechnicalClasses = [
+  "hidden md:block md:[font-family:monospace]",
+  "hidden md:block md:[font-family:Courier_New]",
+];

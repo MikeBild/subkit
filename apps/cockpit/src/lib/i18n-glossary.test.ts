@@ -540,3 +540,20 @@ test("R8 scans rendered words beside substitutions, not substitution names", () 
     }
   }
 });
+
+for (const locale of ["de", "en"] as const)
+  for (const [catalog, key] of [
+    ["desktop", "workspace.err.disk.body"],
+    ["cockpit", "audit.run.engine"],
+  ] as const)
+    test(`R8 rejects unmatched braced words at ${catalog}/${locale}/${key}`, async () => {
+      const { fill } = await import("../../../desktop/src/shared/i18n");
+      const entry = copy.find(
+        (item) => item.catalog === catalog && item.locale === locale && item.key === key,
+      )!;
+      const text = entry.text + " {MCP}";
+      const displayed =
+        catalog === "desktop" ? fill(text) : interpolate(text, { workflow: "Example" });
+      expect(displayed).toContain("{MCP}");
+      expect(violations([{ ...entry, text }], "R8")).toHaveLength(1);
+    });
