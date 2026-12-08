@@ -36,7 +36,14 @@ const DELETE_RETRY_DELAY_MS = 2_000;
 
 const EVAL_CONNECTORS: Record<
   string,
-  { slug: string; name: string; template_slug?: string; base_url: string; description?: string }
+  {
+    slug: string;
+    name: string;
+    template_slug?: string;
+    base_url: string;
+    description?: string;
+    docs_markdown?: string;
+  }
 > = {
   "open-meteo": {
     slug: "eval-open-meteo",
@@ -51,6 +58,13 @@ const EVAL_CONNECTORS: Record<
     base_url: "http://demo-api:8080",
     description:
       "Local evaluation-only mail sink. POST /mail-sink accepts recipient, subject, and body and never delivers external email.",
+    docs_markdown: `# Local eval mail sink
+
+## Send a held test message
+
+Use \`POST /mail-sink\` with a JSON object containing required string fields \`recipient\`, \`subject\`, and \`body\`.
+
+The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery": "held" }\`. This connector is evaluation-only and never delivers external email.`,
   },
 };
 
@@ -688,6 +702,14 @@ async function provisionScenarioConnectors(
     if (typeof body.id !== "string")
       throw new Error(`fixture connector ${required} returned no id`);
     created.push({ kind: "connector", id: body.id, ...(body.slug ? { slug: body.slug } : {}) });
+    if (fixture.docs_markdown) {
+      const docs = await client.request(`/v1/connectors/${body.id}/docs/ingest`, {
+        method: "POST",
+        body: JSON.stringify({ source_type: "markdown", content: fixture.docs_markdown }),
+      });
+      if (!docs.ok)
+        throw new Error(await failureText(docs, `POST fixture connector docs ${required}`));
+    }
   }
   return created;
 }
