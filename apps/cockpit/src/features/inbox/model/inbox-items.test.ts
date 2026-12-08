@@ -124,3 +124,32 @@ for (const locale of ["en", "de"] as const) {
     expect(result.source).toEqual({ type: "attention", item: source });
   });
 }
+
+for (const locale of ["en", "de"] as const) {
+  test(`bug #1189: a gone endpoint with a future Sunset does not claim a future outage start in ${locale}`, () => {
+    const source = item({
+      id: "connector:c1",
+      kind: "connector",
+      subject: { kind: "connector", id: "c1", name: "Vendor" },
+      reason: "needs_update",
+      class: "failing",
+      severity: "urgent",
+      deadline: "2027-01-08T00:00:00Z",
+    });
+    const result = attentionInboxItem(
+      source,
+      (key, values) => translate(locale, key, values),
+      Date.parse("2026-12-08T00:00:00Z"),
+      (value) => formatDate(locale, value),
+    );
+    expect(result.kind).toBe("error");
+    expect(result.detail).toContain(
+      locale === "en" ? "needs an update" : retirementGerman.genericUpdate,
+    );
+    expect(result.status).toEqual({
+      label: locale === "en" ? "Endpoint gone" : retirementGerman.expiredBadge,
+      tone: "danger",
+    });
+    expect(result.source).toEqual({ type: "attention", item: source });
+  });
+}
