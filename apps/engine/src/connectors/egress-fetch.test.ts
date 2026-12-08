@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { fetchWithEgressGuard } from "./egress-fetch.ts";
+import { fetchWithEgressGuard, guardedFetch } from "./egress-fetch.ts";
 
 const strict = { mode: "strict" as const };
 const start = "https://93.184.216.34/start";
@@ -228,3 +228,25 @@ test("an explicitly configured proxy uses its approved address and ignores ambie
   });
   expect(proxy).toEqual({ url: "http://93.184.216.34:8080/", respectNoProxy: false });
 });
+
+for (const override of [false, true]) {
+  test(`bug #1223: remote Request preserves no-store from ${override ? "init" : "Request"}`, async () => {
+    const caches: (RequestCache | undefined)[] = [];
+    const transport = Object.assign(
+      async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        caches.push(init?.cache ?? (input instanceof Request ? input.cache : undefined));
+        return new Response("ok");
+      },
+      { preconnect() {} },
+    ) as typeof fetch;
+    const response = await guardedFetch(
+      { mode: "permissive", remote_origin: true },
+      transport,
+    )(
+      new Request(start, { cache: override ? "default" : "no-store" }),
+      override ? { cache: "no-store" } : undefined,
+    );
+    expect(await response.text()).toBe("ok");
+    expect(caches).toEqual(["no-store"]);
+  });
+}
