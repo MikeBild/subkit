@@ -48,15 +48,21 @@ for (const cockpit of ["/cockpit", "/cockpit/i/local/chat"]) {
         expect(url).toBe("http://localhost" + cockpit);
       },
       getByTestId: () => ({
-        waitFor: async () => { throw new Error("no setup wizard"); },
+        waitFor: async () => {
+          throw new Error("no setup wizard");
+        },
       }),
     };
     const seen = await readOverview({
-      browser: { newContext: async () => ({
-        addCookies: async () => {},
-        newPage: async () => page,
-        close: async () => { closed = true; },
-      }) },
+      browser: {
+        newContext: async () => ({
+          addCookies: async () => {},
+          newPage: async () => page,
+          close: async () => {
+            closed = true;
+          },
+        }),
+      },
       base: "http://localhost",
       admin: { cockpit, cookies: [], report: {} },
       language: "en",
