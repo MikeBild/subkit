@@ -136,7 +136,7 @@ export const aiSetupDe: Record<keyof typeof aiSetupEn, string> = {
   "aiSetup.row.action": "Ändern",
   "aiSetup.providers.removeConsequence": "SubKit nutzt diesen Schlüssel danach nicht mehr.",
   "modelCheck.code.ai_connection_key_rejected":
-    "Der Anbieter hat den API-Schlüssel abgelehnt. Prüfe, ob er vollständig und noch gültig ist.",
+    "Der Anbieter hat den Zugangsschlüssel abgelehnt. Prüfe, ob er vollständig und noch gültig ist.",
   "modelCheck.code.ai_connection_quota_exhausted":
     "Der Schlüssel funktioniert, aber es ist kein Guthaben oder Kontingent mehr übrig. Lade beim Anbieter Guthaben auf oder wähle ein anderes Modell.",
   "modelCheck.code.ai_connection_model_not_found":
