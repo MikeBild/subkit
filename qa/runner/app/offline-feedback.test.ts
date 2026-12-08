@@ -4,7 +4,9 @@ import { readFile } from "node:fs/promises";
 test("bug #1103: offline feedback uses the account menu after disconnecting", async () => {
   const source = await readFile("qa/chat-first/support-fallback.journey.ts", "utf8");
   const disconnected = source.indexOf("await context.setOffline(true)");
-  const opens = [...source.matchAll(/await page\.getByTestId\("account-report-problem"\)\.click\(\)/g)];
+  const opens = [
+    ...source.matchAll(/await page\.getByTestId\("account-report-problem"\)\.click\(\)/g),
+  ];
   expect(disconnected).toBeGreaterThan(-1);
   expect(opens).toHaveLength(2);
   for (const open of opens) {

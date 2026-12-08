@@ -35778,7 +35778,7 @@
       "persona": "Workspace owner on a fresh SubKit with the mock LLM",
       "goal": "Report a problem while SubKit is unreachable",
       "given": "Signed in to the Cockpit; the browser then loses the connection to SubKit.",
-      "action": "Open “Report a bug”, describe the problem and send while offline; reopen the dialog; reconnect.",
+      "action": "While offline, choose Account → Report a problem, describe the problem and send; reopen through the same account-menu action; reconnect. This follows packages/ui/contract/TARGET.md “Support from the chat” and apps/cockpit/src/app/ui-provider.tsx (UI-15 offline dialog fallback).",
       "expected": "The dialog says the report waits; after reconnecting it is sent once and filed in the Inbox.",
       "readback": "POST /v1/feedback status from the browser network; the intake item with a unique marker over the system API key.",
       "channel": "Cockpit, browser network and independent HTTP readback",

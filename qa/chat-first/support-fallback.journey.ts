@@ -21,6 +21,8 @@ async function filingsMentioning(engine: Engine, marker: string): Promise<number
   return filings;
 }
 
+// UI-15 and packages/ui/contract/TARGET.md, “Support from the chat”:
+// apps/cockpit/src/app/ui-provider.tsx opens the dialog only as an offline fallback.
 journeyTest(
   "chat-first-13-offline-feedback-queues-and-sends",
   "the feedback dialog queues a report while the engine is unreachable and sends it after reconnecting",
@@ -35,11 +37,14 @@ journeyTest(
         delivered.push(response.status());
     });
     await journey.step(
-      "Open the chat and choose “Report a bug” (feedback.entry)",
+      "Open the chat, disconnect, then choose Account → Report a problem",
       "The feedback dialog opens with a message field",
       async () => {
         await page.goto("/cockpit/chat");
-        await page.getByTestId("feedback-open").click();
+        await expect(page.getByTestId("account-menu-trigger")).toBeVisible();
+        await context.setOffline(true);
+        await page.getByTestId("account-menu-trigger").click();
+        await page.getByTestId("account-report-problem").click();
         await expect(page.getByTestId("feedback-message")).toBeVisible();
       },
       {
@@ -49,10 +54,9 @@ journeyTest(
       },
     );
     await journey.step(
-      "Lose the connection to SubKit, describe the problem and send",
+      "Describe the problem and send while offline",
       "The dialog confirms that the report waits and is sent once SubKit is reachable; nothing arrives yet",
       async () => {
-        await context.setOffline(true);
         await page.getByTestId("feedback-message").fill(`Chat answers nothing (${marker})`);
         await page.getByTestId("feedback-submit").click();
         await expect(page.getByText(feedbackDe["feedback.queued"])).toBeVisible();
@@ -61,10 +65,11 @@ journeyTest(
       },
     );
     await journey.step(
-      "Reopen the dialog while still offline",
+      "Reopen through Account → Report a problem while still offline",
       "The dialog shows one report waiting to be sent",
       async () => {
-        await page.getByTestId("feedback-open").click();
+        await page.getByTestId("account-menu-trigger").click();
+        await page.getByTestId("account-report-problem").click();
         await expect(page.getByTestId("feedback-waiting")).toBeVisible();
         await page.keyboard.press("Escape");
       },

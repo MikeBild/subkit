@@ -5,7 +5,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Goal:** Report a problem while SubKit is unreachable  
 **Who:** Workspace owner on a fresh SubKit with the mock LLM  
 **Given:** Signed in to the Cockpit; the browser then loses the connection to SubKit.  
-**When:** Open “Report a bug”, describe the problem and send while offline; reopen the dialog; reconnect.  
+**When:** While offline, choose Account → Report a problem, describe the problem and send; reopen through the same account-menu action; reconnect. This follows packages/ui/contract/TARGET.md “Support from the chat” and apps/cockpit/src/app/ui-provider.tsx (UI-15 offline dialog fallback).  
 **Read back through:** Cockpit, browser network and independent HTTP readback  
 **Status:** automated · suite `chat-first`
 
