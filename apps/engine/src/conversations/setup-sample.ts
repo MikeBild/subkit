@@ -129,7 +129,7 @@ export async function openSetupSampleFinalRun(p: {
       const opened = await insertFinalRunCard(tx, {
         tenant_id: p.principal.tenant_id,
         conversation_id: p.conversation_id,
-        text: copy.text,
+        text: copy.probed,
         summary: copy.summary,
         input: {
           question: copy.question,
