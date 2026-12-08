@@ -5,7 +5,6 @@ import { renderInRouter } from "../../apps/cockpit/src/components/cockpit/patter
 import { item } from "../../apps/cockpit/src/features/overview/model/overview-model-fixtures";
 import { InboxPage } from "../../apps/cockpit/src/pages/inbox";
 
-// Run after building the Cockpit so the browser uses its production CSS and fonts.
 test("bug #1189: dated retirement details remain fully readable on mobile", async () => {
   const assets = new URL("../../assets/cockpit/", import.meta.url);
   const index = await Bun.file(new URL("index.html", assets)).text();
@@ -43,6 +42,7 @@ test("bug #1189: dated retirement details remain fully readable on mobile", asyn
     client.clear();
   }
   const server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     fetch(request) {
       const path = new URL(request.url).pathname;
