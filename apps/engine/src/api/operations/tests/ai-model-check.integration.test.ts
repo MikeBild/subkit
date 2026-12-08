@@ -7,11 +7,13 @@ import {
   setSelectionCheckTimingForTests,
   settleSelectionChecksForTests,
 } from "../../../llm/index.ts";
+import { createDeterministicUuidFactory } from "../../../test-helpers/determinism/ids.ts";
 import { createAiSettingsTestServer } from "./ai-settings-fixture.ts";
 
 const KEY = "model-check-recorded-key-0123456789";
 const BIG = "acme-70b";
 const SMALL = "acme-8b";
+const nextUuid = createDeterministicUuidFactory(0xa1c);
 
 type Behavior = "answer" | "key" | "quota" | "rate" | "missing" | "refused" | "slow";
 
@@ -125,7 +127,7 @@ afterAll(async () => {
 
 function create(scenario: string, body: Record<string, unknown> = {}) {
   return context.request("POST", "", {
-    name: `Check ${scenario} ${crypto.randomUUID().slice(0, 8)}`,
+    name: `Check ${scenario} ${nextUuid().slice(0, 8)}`,
     kind: "openai_compatible",
     base_url: new URL(`/${scenario}/v1`, provider.url).href,
     api_key: KEY,
