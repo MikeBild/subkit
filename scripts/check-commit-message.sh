@@ -49,8 +49,8 @@ check_body() {
 }
 
 if [ "$1" = "--range" ]; then
-  range="$2"
-  log=$(git log --format='%h %s' "$range") || exit $?
+  shift
+  log=$(git log --format='%h %s' "$@") || exit $?
   [ -z "$log" ] && exit 0
   failed=0
   while IFS= read -r line; do

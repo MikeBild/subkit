@@ -11,13 +11,11 @@ echo "[pre-push] 1/3 commit messages of every new commit on this push"
 msg_failed=0
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue
-  if [ "$remote_sha" = "$zero" ]; then
-    base=$(git merge-base origin/main "$local_sha" 2>/dev/null || true)
-  else
-    base="$remote_sha"
+  known=()
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha" 2>/dev/null; then
+    known+=("$remote_sha")
   fi
-  [ -z "$base" ] && continue
-  if ! bash scripts/check-commit-message.sh --range "$base..$local_sha"; then
+  if ! bash scripts/check-commit-message.sh --range "$local_sha" --not --remotes "${known[@]}"; then
     msg_failed=1
   fi
 done < "$push_refs"

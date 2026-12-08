@@ -38,7 +38,7 @@ jobs:
       - name: Install dependencies (retry transient download failures)
         run: for attempt in 1 2 3; do bun install --frozen-lockfile && exit 0; echo "install attempt $attempt failed, retrying"; sleep 20; done; exit 1
       - name: Commit messages of the pull request
-        run: bash scripts/check-commit-message.sh --range "$BASE_SHA..$HEAD_SHA"
+        run: bash scripts/check-commit-message.sh --range "$HEAD_SHA" --not "$BASE_SHA" origin/main
       - run: bun run verify push
 
   ui:
