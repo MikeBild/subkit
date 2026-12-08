@@ -13,8 +13,10 @@ import {
   type Card,
   type CardState,
   type FormField,
+  finalRunActs,
+  finalRunMain,
 } from "./kinds.ts";
-import type { CardLabels } from "./labels.ts";
+import { type CardLabels, finalRunLine } from "./labels.ts";
 
 type Variant = "default" | "primary" | "borderless";
 
@@ -233,7 +235,7 @@ function content(
         ],
         data: { inputs: card.values ?? {} },
       };
-    case "approve": {
+    case "final-run": {
       const children = [
         tree.text("summary", card.summary),
         tree.add({ id: "effects", component: "EffectChips", effects: path("/effects") }),
@@ -247,22 +249,23 @@ function content(
             label: labels.flow,
           }),
         );
-      children.push(
-        tree.add({
-          id: "approval",
-          component: "ApprovalBar",
-          save: { event: { name: "save", context: ctx } },
-          ...(card.canEnable
-            ? { saveAndEnable: { event: { name: "save_enable", context: ctx } } }
-            : {}),
-          rephrase: { event: { name: "rephrase", context: ctx } },
-          busy: path("/busy"),
-        }),
-      );
+      children.push(tree.text("phase", path("/phaseLabel"), "caption"));
+      const main = finalRunMain(card);
+      const acts = finalRunActs(card.phase);
       return {
         children,
-        actions: [],
-        data: { effects: card.effects, steps: card.steps ?? [], busy: false },
+        actions: [
+          ...(acts && card.canTurnOn ? [tree.button("main", a[main], main, ctx, "primary")] : []),
+          ...(acts ? [tree.button("save", a.save, "save", ctx)] : []),
+          ...(card.phase === "done"
+            ? []
+            : [tree.button("escape", a.not_now, "not_now", ctx, "borderless")]),
+        ],
+        data: {
+          effects: card.effects,
+          steps: card.steps ?? [],
+          phaseLabel: finalRunLine(card, labels),
+        },
       };
     }
     case "preview":

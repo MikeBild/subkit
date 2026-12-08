@@ -191,6 +191,7 @@ describe("external MCP App resources", () => {
       })
       .where(eq(connectors.id, serverId));
     __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
       makeClient: () => ({
         ...fakeClient,
         async readResource() {
@@ -233,6 +234,7 @@ describe("external MCP App resources", () => {
 
     __resetMcpClientPoolForTests();
     __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
       makeClient: () => ({
         ...fakeClient,
         async readResource() {
@@ -282,6 +284,7 @@ describe("external MCP App resources", () => {
       .where(eq(connectors.id, serverId));
     __resetMcpClientPoolForTests();
     __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
       makeClient: () => ({
         ...fakeClient,
         async readResource() {
@@ -340,6 +343,7 @@ describe("external task updates", () => {
     let created = 0;
     const requestClients: number[] = [];
     __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
       makeClient: () => {
         const id = ++created;
         return {
@@ -376,6 +380,7 @@ describe("external task updates", () => {
   test("uses the MCP tasks/update inputResponses wire field", async () => {
     let request: unknown;
     __setMcpPoolFactoriesForTests({
+      lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
       makeClient: () => ({
         ...fakeClient,
         async request(value) {

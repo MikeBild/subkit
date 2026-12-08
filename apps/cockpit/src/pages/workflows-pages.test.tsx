@@ -41,7 +41,7 @@ describe("workflow collection model", () => {
   });
 
   test("the chain starts with the trigger and names the service of each step", () => {
-    const chain = workflowChain(workflow(), "Bei Webhook", "KI");
+    const chain = workflowChain(workflow(), "Bei Webhook", t);
     expect(chain.map((step) => [step.label, step.role])).toEqual([
       ["Bei Webhook", "trigger"],
       ["GitHub", "read"],

@@ -41,7 +41,7 @@ import {
   type WorkflowReviewReceipt,
 } from "../workflows/review-receipt.ts";
 
-import { readReviewTriggerState } from "../workflows/review-triggers.ts";
+import { heldScheduleOf, readReviewTriggerState } from "../workflows/review-triggers.ts";
 import { recordWorkspaceRuleApproval } from "./confirmation.ts";
 import { appendSnapshot, loadDraft } from "./draft.ts";
 import { resolveElicitation } from "./elicitations.ts";
@@ -391,7 +391,7 @@ export async function prepareWorkflowReview(
                 cron: trigger.cron,
                 timezone: typeof trigger.timezone === "string" ? trigger.timezone : "UTC",
               }
-            : null,
+            : heldScheduleOf(Boolean(saved?.current_version_id), trigger_state),
       },
       saved_definition,
       expected_current_version_id: saved?.current_version_id ?? null,

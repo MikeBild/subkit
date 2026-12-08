@@ -125,7 +125,7 @@ async function oneShot(workflow,input) {
   if(await allow.waitFor({timeout:4500}).then(()=>true,()=>false)){
     await allow.screenshot({path:join(evidence,workflow.slug+'-approval.png')});
     const [decision]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&
-      /\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),allow.click()]);
+      /\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),allow.click()]);
     approval=decision.status();
     assert.equal(approval,200);
   }

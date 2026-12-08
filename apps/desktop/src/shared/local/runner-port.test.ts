@@ -6,6 +6,7 @@ import {
   markReported,
   markStopped,
   parseStopState,
+  RunnerBrowserConfigSchema,
   RunnerConfigSchema,
   RunnerToMainSchema,
   STOP_GRACE_MS,
@@ -88,6 +89,17 @@ describe("port messages", () => {
     expect(
       RunnerToMainSchema.safeParse({ type: "unlink", request_id: "r", path: "/a" }).success,
     ).toBe(false);
+  });
+});
+
+describe("browser port config", () => {
+  test("the browser config carries an optional session limit", () => {
+    const browser = { cli_path: "/a", version: "1.0.0", data_dir: "/d", sites: [] };
+    expect(RunnerBrowserConfigSchema.safeParse({ ...browser, max_sessions: 1 }).success).toBe(true);
+    expect(RunnerBrowserConfigSchema.safeParse(browser).success).toBe(true);
+    expect(RunnerBrowserConfigSchema.safeParse({ ...browser, max_sessions: 0 }).success).toBe(
+      false,
+    );
   });
 });
 

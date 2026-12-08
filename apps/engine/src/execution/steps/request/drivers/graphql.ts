@@ -14,6 +14,7 @@ import { sleep } from "../http-attempt.ts";
 import { rateLimitSleepOverride } from "../rate-limit.ts";
 import { backoffMs, resolveRetryPolicy } from "../retry.ts";
 import { classifyRequestStepSideEffects, heldStepResult } from "../side-effects.ts";
+import { graphqlOperationOf } from "../write-retry.ts";
 import {
   egressScope,
   failedStep,
@@ -123,6 +124,8 @@ async function executeGraphql(d: RequestDispatch) {
         connectorResolution: graphqlConnectorResolution as NonNullable<
           typeof graphqlConnectorResolution
         >,
+        mutation: graphqlOperationOf(queryRes.value) === "mutation",
+        run_writes: p.ctx.run_writes,
       });
     const graphqlResult = cursorPagination
       ? await runGraphqlCursorPages({

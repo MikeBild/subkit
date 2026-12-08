@@ -1,19 +1,19 @@
-export interface NamedStep {
-  readonly id?: string | undefined;
-  readonly label: string;
-}
+import type { StepRole } from "@ui/lib/flow-vocabulary";
+import type { RunStepRecord, RunStepVocabulary } from "@/features/workflows";
 
 export interface AuditStepLabel {
   readonly key: string;
   readonly label: string;
+  readonly role: StepRole;
 }
 
 export function auditStepLabels(
-  keys: readonly string[],
-  named: readonly NamedStep[],
+  steps: readonly RunStepRecord[],
+  vocabulary: Pick<RunStepVocabulary, "nameOf" | "roleOf">,
 ): AuditStepLabel[] {
-  const labels = new Map(
-    named.flatMap((step) => (step.id && step.label.trim() ? [[step.id, step.label] as const] : [])),
-  );
-  return keys.map((key) => ({ key, label: labels.get(key) ?? key }));
+  return steps.map((step) => ({
+    key: step.step_key,
+    label: vocabulary.nameOf(step),
+    role: vocabulary.roleOf(step),
+  }));
 }

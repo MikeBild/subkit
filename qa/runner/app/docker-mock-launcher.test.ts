@@ -84,6 +84,15 @@ test("bug #1021: the Docker engine helper never inherits an ambient mock opt-in"
   expect(composeUp.trim().split("\n")).toEqual(["unset"]);
 });
 
+test("bug #1021: the host Docker journey opts in only its own Compose start", async () => {
+  const { composeUp } = await probe(
+    `. qa/exploratory/docker-engine-reaches-host-through-host-docker-internal/local.sh "$QA_RESULTS" "$QA_RESULTS/reservation.json"
+qa_launcher_start_docker_engine`,
+    false,
+  );
+  expect(composeUp.trim().split("\n")).toEqual(["1", "unset"]);
+});
+
 test("bug #1021: the Docker engine helper forwards only an explicit mock opt-in", async () => {
   const { composeUp } = await probe("qa_launcher_start_docker_engine --allow-mock", false);
   expect(composeUp.trim().split("\n")).toEqual(["1"]);

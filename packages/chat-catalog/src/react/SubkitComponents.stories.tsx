@@ -226,49 +226,6 @@ export const SecretOnce: Story = {
   },
 };
 
-export const ApprovalBar: Story = {
-  args: {
-    messages: surface(
-      {
-        component: "ApprovalBar",
-        save: { event: { name: "save" } },
-        saveAndEnable: { event: { name: "save_enable" } },
-        rephrase: { event: { name: "rephrase" } },
-        busy: { "@path": "/busy" },
-      },
-      { busy: false },
-    ),
-  },
-  play: async ({ args, canvasElement }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole("button", { name: labels.actions.save_enable }),
-    );
-    await expect(args.onAction).toHaveBeenCalledWith(
-      expect.objectContaining({ action: expect.objectContaining({ name: "save_enable" }) }),
-      undefined,
-    );
-  },
-};
-
-export const ApprovalBarBusy: Story = {
-  args: {
-    messages: surface(
-      {
-        component: "ApprovalBar",
-        save: { event: { name: "save" } },
-        rephrase: { event: { name: "rephrase" } },
-        busy: { "@path": "/busy" },
-      },
-      { busy: true },
-    ),
-  },
-  play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole("button", { name: labels.actions.save }),
-    ).toBeDisabled();
-  },
-};
-
 export const McpApp: Story = {
   args: {
     messages: surface({ component: "McpApp", url: "about:blank", title: "Demo app" }, {}),

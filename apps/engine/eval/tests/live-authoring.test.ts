@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   answerForElicitation,
+  cardAnswerRequest,
   createEngineClient,
   type FetchLike,
+  outcomeOfCardAnswer,
   parseCliArgs,
   projectTurn,
   ScenarioFileEntrySchema,
@@ -277,5 +279,22 @@ describe("createEngineClient", () => {
       { url: "http://engine.test/v1/conversations", auth: "Bearer key-under-test" },
     ]);
     expect(JSON.stringify(client)).not.toContain("key-under-test");
+  });
+});
+
+describe("answering an open question", () => {
+  test("acts on the question's card with the answer as output", () => {
+    const request = cardAnswerRequest("conv 1", "card-1", { confirmed: true, reason: "go" });
+    expect(request.path).toBe("/v1/conversations/conv%201/cards/card-1/act");
+    expect(JSON.parse(request.body)).toEqual({
+      action: "answer",
+      output: { confirmed: true, reason: "go" },
+    });
+  });
+
+  test("reads the run outcome out of the card answer, and nothing from a replay", () => {
+    const outcome = { conversation: { id: "conv-1" }, status: "active", events: [] };
+    expect(outcomeOfCardAnswer({ card: {}, replayed: false, outcome })).toEqual(outcome);
+    expect(outcomeOfCardAnswer({ card: {}, replayed: true, outcome: null })).toEqual({});
   });
 });

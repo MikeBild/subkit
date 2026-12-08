@@ -82,6 +82,27 @@ describe("a typed reply while a question is open", () => {
     expect(typedYesNo("vielleicht")).toBeNull();
     expect(typedYesNo("ja ".repeat(10))).toBeNull();
   });
+
+  test("English yes and hold replies are understood as whole replies", () => {
+    for (const yes of ["yeah", "yep", "confirm", "ship it", "go ahead", "do it", "Yeah."])
+      expect(typedYesNo(yes)).toBe(true);
+    for (const no of ["wait", "hold on", "not now", "stop", "Hold on!", "cancel"])
+      expect(typedYesNo(no)).toBe(false);
+  });
+
+  test("a yes or hold word inside a longer reply decides nothing", () => {
+    for (const reply of [
+      "yeah but change the recipient",
+      "confirmation needed first",
+      "ship it to another address",
+      "wait for the report",
+      "hold on to the draft",
+      "not now but tomorrow",
+      "stopwatch",
+      "yeahh",
+    ])
+      expect(typedYesNo(reply)).toBeNull();
+  });
 });
 
 describe("a typed yes answers the one open approval card", () => {

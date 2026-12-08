@@ -50,7 +50,10 @@ let connector: ConnectorView;
 const originalDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("mcp-driver-invoke");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

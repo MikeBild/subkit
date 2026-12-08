@@ -12,6 +12,8 @@ export interface ChatApproval {
   question: string;
   description: string | null;
   savesInactiveWorkflow: boolean;
+  modelUnchecked?: boolean;
+  judgeGap?: boolean;
   expiresAt: string;
   oauth?: "start" | "complete";
   oauthConnectorId?: string;
@@ -134,6 +136,12 @@ export function chatApproval(
     ...(pending.prompt?.subjects?.length ? { subjects: pending.prompt.subjects } : {}),
     ...(pending.prompt?.transfer_bytes ? { transferBytes: pending.prompt.transfer_bytes } : {}),
     savesInactiveWorkflow: intent.kind === "save_workflow_draft",
+    ...(intent.kind === "save_workflow_draft" && record(call.input).model_trust === "unchecked"
+      ? { modelUnchecked: true }
+      : {}),
+    ...(intent.kind === "save_workflow_draft" && record(call.input).judge === "gap"
+      ? { judgeGap: true }
+      : {}),
     expiresAt: device?.deadline_at ?? pending.expires_at,
     ...(intent.kind === "run_workflow"
       ? {

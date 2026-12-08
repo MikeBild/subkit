@@ -14,6 +14,15 @@ export const RETIRED_GERMAN = [
   /Ausweich/,
   /(?<!Client-)\bSecret\b/,
   /\bAdmin\b/,
+  /Haken/,
+  /Häkchen/,
+  /ankreuz/i,
+  /anhak|angehakt/i,
+  /Rückruf/,
+  /Nutzlast/,
+  /Ereignisbehälter/,
+  /Arbeitsabl[aä]uf/,
+  /\bFaden\b/,
 ];
 
 export const RETIRED_ENGLISH = [

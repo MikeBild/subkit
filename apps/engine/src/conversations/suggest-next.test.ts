@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { nextSuggestion } from "./streaming.ts";
 import { type SuggestNextModelInvoker, suggestNextMessage } from "./suggest-next.ts";
 
 const baseHistory = [
@@ -258,5 +259,43 @@ describe("suggestNextMessage — language", () => {
       locale: "en",
     });
     expect(result.suggestion).toBe("commit and push it");
+  });
+});
+
+describe("suggestNextMessage — offers stay plain suggestion chips", () => {
+  test("an English offer and a German 'Soll ich ...?' offer become plain text with no commit intent", async () => {
+    const english = await suggestNextMessage({
+      tenant_id: "t",
+      conversation_id: "c",
+      recent_messages: baseHistory,
+      last_assistant_text: "The report is ready. Should I send it to the team?",
+      locale: "en",
+    });
+    const german = await suggestNextMessage({
+      tenant_id: "t",
+      conversation_id: "c",
+      recent_messages: [
+        { role: "user", text: "Bitte bereite den Wochenbericht vor" },
+        {
+          role: "assistant",
+          text: "Der Bericht ist fertig. Soll ich ihn an das Team senden? Sag einfach Bescheid.",
+        },
+      ],
+      last_assistant_text:
+        "Der Bericht ist fertig. Soll ich ihn an das Team senden? Sag einfach Bescheid.",
+      locale: "de",
+      model_invoker: async () => ({ text: "Sende den Bericht an das Team" }),
+    });
+    expect(english).toEqual({
+      suggestion: "send it to the team",
+      reason: "offer-detected",
+      kind: "text",
+    });
+    expect(german.suggestion).toBe("Sende den Bericht an das Team");
+    for (const result of [english, german]) {
+      const event = nextSuggestion(result);
+      expect(Object.keys(event).sort()).toEqual(["kind", "reason", "suggestion", "type"]);
+      expect(JSON.stringify(event)).not.toContain("commit_intent");
+    }
   });
 });

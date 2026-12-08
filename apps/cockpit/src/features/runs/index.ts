@@ -11,7 +11,7 @@ export {
   stoppingStep,
   truncatedSteps,
 } from "./model/run-outcome";
-export { environmentLabelKey } from "./model/run-result-view";
+export { environmentLabelKey, runStepRole } from "./model/run-result-view";
 export {
   failedStatusesFor,
   formatRunDuration,

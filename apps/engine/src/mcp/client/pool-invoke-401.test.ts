@@ -51,7 +51,10 @@ const _origDatabaseUrl = testEnv.DATABASE_URL;
 const TOKEN_VALID_UNTIL = new Date("2999-01-01T00:00:00.000Z");
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("mcp-pool-invoke-401");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

@@ -128,14 +128,19 @@ async function executeRun(p: RunExecutionParams): Promise<RunResult> {
   const prepared = await prepareRun(p, (ctx, step, scope) => runCallStep(p.db, ctx, step, scope));
   if (prepared.kind === "not_started") return prepared.result;
   const { env } = prepared;
-  const plan = planRun(env);
-  const state = initialRunState(env);
-  await runStepLoop(env, plan, state);
-  if (state.budgetPark) return parkRun(env, state);
-  if (state.mcpTaskPark) return parkForMcpTask(env, state);
-  await resolveFinalOutput(env, state);
-  const checks = await checkFinalOutput(env, state);
-  return finalizeRun(env, state, checks);
+  return withContext(
+    { execution_id: env.execution_id, audit_run_actor: env.callerActor },
+    async () => {
+      const plan = planRun(env);
+      const state = initialRunState(env);
+      await runStepLoop(env, plan, state);
+      if (state.budgetPark) return parkRun(env, state);
+      if (state.mcpTaskPark) return parkForMcpTask(env, state);
+      await resolveFinalOutput(env, state);
+      const checks = await checkFinalOutput(env, state);
+      return finalizeRun(env, state, checks);
+    },
+  );
 }
 
 function collectCredentialTokens(value: unknown): string[] {

@@ -18,8 +18,9 @@ import {
   assertNever,
   CARD_ACTIONS,
   type Card as CatalogCard,
+  finalRunActs,
 } from "../cards/kinds.ts";
-import type { CardLabels } from "../cards/labels.ts";
+import { type CardLabels, finalRunLine } from "../cards/labels.ts";
 import type { FlowStep, TableData } from "../catalog/values.ts";
 import type { Result } from "../protocol/parse.ts";
 import { resultChildren } from "./result-card.ts";
@@ -115,22 +116,6 @@ function interactive(card: CatalogCard, labels: CardLabels, level: FallbackLevel
           button(card, card.escape, a[card.escape]),
         ]),
       ];
-    case "approve":
-      return [
-        CardText(card.summary),
-        ...fields(
-          card.effects.map((effect) => ({
-            label: labels.effect[effect.kind],
-            value: effect.target ? `${effect.label} · ${effect.target}` : effect.label,
-          })),
-        ),
-        ...(card.steps ? [CardText(flowText(card.steps, labels), { style: "muted" })] : []),
-        ...actionsBlock([
-          button(card, "save", a.save, card.canEnable ? "default" : "primary"),
-          ...(card.canEnable ? [button(card, "save_enable", a.save_enable, "primary")] : []),
-          button(card, "rephrase", a.rephrase),
-        ]),
-      ];
     case "preview":
       return [
         CardText(flowText(card.steps, labels), { style: "muted" }),
@@ -176,6 +161,8 @@ function interactive(card: CatalogCard, labels: CardLabels, level: FallbackLevel
           button(card, "not_now", a.not_now),
         ]),
       ];
+    case "final-run":
+      return [...readOnly(card, labels), ...actionsBlock(linkOut(card, labels))];
     case "status":
     case "multi":
     case "form":
@@ -184,6 +171,26 @@ function interactive(card: CatalogCard, labels: CardLabels, level: FallbackLevel
     default:
       return assertNever(card);
   }
+}
+
+function finalRunChildren(
+  card: Extract<CatalogCard, { kind: "final-run" }>,
+  labels: CardLabels,
+): CardChild[] {
+  return [
+    CardText(card.summary),
+    ...fields(
+      card.effects.map((effect) => ({
+        label: labels.effect[effect.kind],
+        value: effect.target ? `${effect.label} · ${effect.target}` : effect.label,
+      })),
+    ),
+    ...(card.steps ? [CardText(flowText(card.steps, labels), { style: "muted" })] : []),
+    CardText(finalRunLine(card, labels), { style: "bold" }),
+    ...(card.state === "open" && finalRunActs(card.phase)
+      ? [CardText(labels.finalRun.typed, { style: "muted" })]
+      : []),
+  ];
 }
 
 function readOnly(card: CatalogCard, labels: CardLabels): CardChild[] {
@@ -212,10 +219,11 @@ function readOnly(card: CatalogCard, labels: CardLabels): CardChild[] {
       ];
     case "explain":
       return [CardText(card.markdown), ...fields(card.facts ?? [])];
+    case "final-run":
+      return finalRunChildren(card, labels);
     case "choice":
     case "multi":
     case "form":
-    case "approve":
     case "secret-once":
     case "support":
       return [];

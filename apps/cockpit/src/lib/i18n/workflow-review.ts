@@ -198,6 +198,10 @@ export const workflowReviewEn = {
   "finalRun.connectorFallback": "A Connector",
   "finalRun.schedule": "Then runs on its own: {when}",
   "finalRun.firstRun": "The first run uses the inputs from the trial run.",
+  "finalRun.modelUnchecked":
+    "A local AI model that SubKit hasn’t checked built this. Look at the trial result before you confirm.",
+  "finalRun.judgeGap":
+    "The automatic check thinks the trial result may not fully match your goal. Look at it before you confirm.",
   "finalRun.runNow": "Save and run now",
   "finalRun.turnOnProd": "Turn on in production",
   "finalRun.turnOnDev": "Turn on in test",
@@ -435,6 +439,10 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
   "finalRun.connectorFallback": "Ein Konnektor",
   "finalRun.schedule": "Danach automatisch: {when}",
   "finalRun.firstRun": "Der erste Run nutzt die Eingaben aus dem Probe-Run.",
+  "finalRun.modelUnchecked":
+    "Das hat ein lokales KI-Modell gebaut, das SubKit nicht geprüft hat. Sieh dir das Ergebnis des Probe-Runs an, bevor du bestätigst.",
+  "finalRun.judgeGap":
+    "Die automatische Prüfung meint, das Ergebnis des Probe-Runs passt vielleicht noch nicht ganz zu deinem Ziel. Sieh es dir an, bevor du bestätigst.",
   "finalRun.runNow": "Speichern und jetzt ausführen",
   "finalRun.turnOnProd": "Im Echtbetrieb einschalten",
   "finalRun.turnOnDev": "In der Testumgebung einschalten",

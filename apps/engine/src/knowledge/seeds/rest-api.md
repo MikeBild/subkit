@@ -294,8 +294,8 @@ The guided authoring/refinement surface (the same model the MCP tools drive). Ov
 - `GET /v1/conversations/{id}/context-snapshot` — inspect assembled context.
 - `POST /v1/conversations/{id}/fork-from-message/{message_id}` — fork.
 - `GET/PUT /v1/conversations/{id}/tool-policies` — read/set per-conversation tool policies.
-- `POST /v1/conversations/{id}/elicitations/{elicitation_id}/respond` — answer an elicitation.
-- `POST /v1/conversations/{id}/tool-calls/{tool_call_id}/respond` — confirm/deny a gated tool call.
+- `GET /v1/conversations/{id}/cards` — list the cards of a conversation with their state; a card's `tool_call_id` names the step it belongs to.
+- `POST /v1/conversations/{id}/cards/{card_id}/act` — answer or cancel an open card (`action`: `answer` with `output`, or `cancel`). Repeating the same action replays the result. The older per-elicitation and per-tool-call respond routes are deprecated.
 - `POST /v1/conversations/{id}/suggest-next/feedback` — feedback on suggested next steps.
 - Attachments: `GET/POST /v1/conversations/{id}/attachments`, `GET /v1/conversations/{id}/attachments/{slug}`.
 

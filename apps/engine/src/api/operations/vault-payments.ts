@@ -41,7 +41,7 @@ const VaultPaymentDecisionSchema = z
       .object({ conversation_id: z.string(), tool_call_id: z.string() })
       .nullable()
       .describe(
-        "The paused chat step this payment belongs to. Answer it right away with POST /v1/conversations/{conversation_id}/tool-calls/{tool_call_id}/respond and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself.",
+        "The paused chat step this payment belongs to. Answer it right away on its card: find the card whose tool_call_id matches in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself.",
       ),
   })
   .openapi("VaultPaymentDecision");

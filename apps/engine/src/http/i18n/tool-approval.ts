@@ -2,7 +2,6 @@ import type { ApprovalDecisionDenialCode } from "../../tools/index.ts";
 import type { AuthLocale } from "../routes/oauth/ui.ts";
 
 const en = {
-  context: "Allow once",
   pending: "Decision pending",
   title: "Allow this action once?",
   requester: "Requested by",
@@ -139,7 +138,6 @@ const en = {
 };
 
 const de: typeof en = {
-  context: "Einmal erlauben",
   pending: "Entscheidung ausstehend",
   title: "Diese Aktion einmal erlauben?",
   requester: "Angefragt von",

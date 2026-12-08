@@ -1,8 +1,9 @@
+import type { FinalRunChoice, FinalRunPhase } from "@catalog/cards/kinds.ts";
 import type { components } from "@cli-core/engine-api/openapi";
 
+export type { FinalRunChoice };
 export type FinalRunReceipt = components["schemas"]["WorkflowReviewReceipt"];
-export type FinalRunChoice = "run" | "turn_on" | "save";
-export type FinalRunState = "preparing" | "ready" | "acting" | "done" | "changed" | "error";
+export type FinalRunState = FinalRunPhase;
 
 export interface FinalRunOptions {
   environment: "dev" | "prod" | null;

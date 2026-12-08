@@ -31,6 +31,7 @@ import { modelStepValidationErrors } from "./model-step-checks.ts";
 import { parseFileValidationErrors } from "./parse-file-checks.ts";
 import { parsePlaceholders } from "./placeholder-parser.ts";
 import { transformInputValidationErrors } from "./transform-input-checks.ts";
+import { writeRetryOnStatusWarnings } from "./write-retry-lint.ts";
 
 export { validateOutputSchemaSuperset } from "./output-schema-gate.ts";
 
@@ -338,7 +339,9 @@ export function validateWorkflowDef(
   if (placeholderDestinations)
     errors.push(...placeholderDestinationErrors(placeholderDestinations));
 
+  const warnings = writeRetryOnStatusWarnings(wf.steps);
   const details = {
+    ...(warnings.length > 0 ? { warnings } : {}),
     ...(forwardRefs.length > 0 ? { forward_refs: forwardRefs } : {}),
     ...(placeholderDestinations ? { placeholder_destinations: placeholderDestinations } : {}),
   };

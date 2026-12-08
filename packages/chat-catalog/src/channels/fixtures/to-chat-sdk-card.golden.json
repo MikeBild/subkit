@@ -330,12 +330,12 @@
       "parse_mode": "MarkdownV2"
     }
   },
-  "approve": {
+  "final-run": {
     "slack": [
       {
         "text": {
           "emoji": true,
-          "text": "Save the invoice workflow?",
+          "text": "Run the invoice workflow?",
           "type": "plain_text"
         },
         "type": "header"
@@ -370,37 +370,32 @@
         "type": "context"
       },
       {
+        "text": {
+          "text": "*Ready for the first run.*",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
         "elements": [
           {
-            "action_id": "sk.save",
-            "text": {
-              "emoji": true,
-              "text": "Save only",
-              "type": "plain_text"
-            },
-            "type": "button",
-            "value": "a1"
-          },
+            "text": "Reply “yes” or open the card in Cockpit.",
+            "type": "mrkdwn"
+          }
+        ],
+        "type": "context"
+      },
+      {
+        "elements": [
           {
-            "action_id": "sk.save_enable",
-            "style": "primary",
+            "action_id": "link-https://app.subkit.dev/cockpit/chat/c-1",
             "text": {
               "emoji": true,
-              "text": "Save and turn on",
+              "text": "Open in Cockpit",
               "type": "plain_text"
             },
             "type": "button",
-            "value": "a1"
-          },
-          {
-            "action_id": "sk.rephrase",
-            "text": {
-              "emoji": true,
-              "text": "Describe differently",
-              "type": "plain_text"
-            },
-            "type": "button",
-            "value": "a1"
+            "url": "https://app.subkit.dev/cockpit/chat/c-1"
           }
         ],
         "type": "actions"
@@ -434,64 +429,23 @@
                 }
               },
               {
+                "textParagraph": {
+                  "text": "*Ready for the first run.*"
+                }
+              },
+              {
+                "textParagraph": {
+                  "text": "Reply “yes” or open the card in Cockpit."
+                }
+              },
+              {
                 "buttonList": {
                   "buttons": [
                     {
-                      "text": "Save only",
+                      "text": "Open in Cockpit",
                       "onClick": {
-                        "action": {
-                          "function": "sk.save",
-                          "parameters": [
-                            {
-                              "key": "actionId",
-                              "value": "sk.save"
-                            },
-                            {
-                              "key": "value",
-                              "value": "a1"
-                            }
-                          ]
-                        }
-                      }
-                    },
-                    {
-                      "text": "Save and turn on",
-                      "onClick": {
-                        "action": {
-                          "function": "sk.save_enable",
-                          "parameters": [
-                            {
-                              "key": "actionId",
-                              "value": "sk.save_enable"
-                            },
-                            {
-                              "key": "value",
-                              "value": "a1"
-                            }
-                          ]
-                        }
-                      },
-                      "color": {
-                        "red": 0.2,
-                        "green": 0.5,
-                        "blue": 0.9
-                      }
-                    },
-                    {
-                      "text": "Describe differently",
-                      "onClick": {
-                        "action": {
-                          "function": "sk.rephrase",
-                          "parameters": [
-                            {
-                              "key": "actionId",
-                              "value": "sk.rephrase"
-                            },
-                            {
-                              "key": "value",
-                              "value": "a1"
-                            }
-                          ]
+                        "openLink": {
+                          "url": "https://app.subkit.dev/cockpit/chat/c-1"
                         }
                       }
                     }
@@ -502,27 +456,19 @@
           }
         ],
         "header": {
-          "title": "Save the invoice workflow?"
+          "title": "Run the invoice workflow?"
         }
       }
     },
     "telegram": {
       "chat_id": "5",
-      "text": "*Save the invoice workflow?*\nRuns on every new invoice email and adds a row to Finance 2026\\.\nreads: Gmail · Invoices label\nwrites: Google Sheets · Finance 2026\nTrigger: New invoice in Gmail \\(Done\\)\nRead: Read the PDF \\(Done\\)\nAI: Extract amount and due date \\(Running\\)\nTarget: Add a row in the sheet \\(Waiting\\)",
+      "text": "*Run the invoice workflow?*\nRuns on every new invoice email and adds a row to Finance 2026\\.\nreads: Gmail · Invoices label\nwrites: Google Sheets · Finance 2026\nTrigger: New invoice in Gmail \\(Done\\)\nRead: Read the PDF \\(Done\\)\nAI: Extract amount and due date \\(Running\\)\nTarget: Add a row in the sheet \\(Waiting\\)\nReady for the first run\\.\nReply “yes” or open the card in Cockpit\\.",
       "reply_markup": {
         "inline_keyboard": [
           [
             {
-              "text": "Save only",
-              "callback_data": "chat:{\"a\":\"sk.save\",\"v\":\"a1\"}"
-            },
-            {
-              "text": "Save and turn on",
-              "callback_data": "chat:{\"a\":\"sk.save_enable\",\"v\":\"a1\"}"
-            },
-            {
-              "text": "Describe differently",
-              "callback_data": "chat:{\"a\":\"sk.rephrase\",\"v\":\"a1\"}"
+              "text": "Open in Cockpit",
+              "url": "https://app.subkit.dev/cockpit/chat/c-1"
             }
           ]
         ]

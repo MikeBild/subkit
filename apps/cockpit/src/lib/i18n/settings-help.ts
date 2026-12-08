@@ -214,7 +214,7 @@ export const settingsHelpDe: Record<keyof typeof settingsHelpEn, string> = {
   "settings.help.auth.hosted.registration_enabled":
     "Erlaubt neuen Identitäten, einen Arbeitsbereich anzulegen. Bestehende Mitgliedschaften und geprüfte Einladungen bleiben bei geschlossener Registrierung nutzbar.",
   "settings.help.auth.hosted.admission.tenant_creations_per_minute":
-    "Globale Grenze neuer Self-Service-Arbeitsbereiche pro Minute. Wiederholte identische Rückrufe verbrauchen das Kontingent nicht.",
+    "Globale Grenze neuer Self-Service-Arbeitsbereiche pro Minute. Wiederholte identische Callbacks verbrauchen das Kontingent nicht.",
   "settings.help.auth.hosted.admission.retained_tenants":
     "Grenze aufbewahrter Arbeitsbereichsdatensätze einschließlich gelöschter Eigentumsnachweise. Null sperrt neue Arbeitsbereiche.",
   "settings.help.auth.hosted.admission.mcp_clients_per_peer_per_minute":

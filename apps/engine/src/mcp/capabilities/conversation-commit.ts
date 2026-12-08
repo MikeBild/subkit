@@ -67,7 +67,7 @@ export async function readConversationCommit(
   const draftState = await classifyDraftVsPersisted(db, principal.tenant_id, draft, workflowId);
   if (draftState.state === "structural") {
     return errorText(
-      "NOT COMMITTED: this conversation's working draft or observed version differs from the saved draft. conversation_commit only reports status; it does not persist or activate. Review the current saved draft before saving edits with save_workflow_draft after a successful dry_run_workflow. For a metadata-only change (name/description/lifecycle), call update_workflow. Do not report a completed save until the save tool returns ok.",
+      "NOT COMMITTED: this conversation's working draft or observed version differs from the saved draft. conversation_commit only reports status; it does not persist or activate. A successful dry_run_workflow saves the edits as a draft (call save_workflow_draft when it returns save_required); one confirmation on the card in the chat turns them on. For a metadata-only change (name/description/lifecycle), call update_workflow. Do not report a completed save until a tool returns ok.",
     );
   }
   if (draftState.state === "no_target" && draftState.reason === "no_persisted_version") {
@@ -112,7 +112,7 @@ export async function readConversationCommit(
         },
         draft_state: draftState.state === "clean" ? "clean" : "empty_draft",
         verified_against_draft: draftState.state === "clean",
-        note: "The exact draft is saved. Saving grants no activation or execution authority. Review the version and effects before activation; use dry_run_workflow for a preview.",
+        note: "The exact draft is saved. Saving grants no activation or execution authority: one confirmation on the card in the chat turns it on, and the confirmed version runs until someone revokes it. Use dry_run_workflow for a preview.",
       }),
     );
   }

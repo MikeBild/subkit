@@ -35,3 +35,16 @@ test("a suggestion carrying an identifier never becomes a chip", () => {
   ).toBe(false);
   expect(showsSuggestion({ ...base, suggestion: "Freigabe ansehen" })).toBe(true);
 });
+
+test("an offer chip stays plain text and never stands in for a card answer", () => {
+  const chip = nextSuggestionOf({
+    type: "next_suggestion",
+    suggestion: "Sende den Bericht an das Team",
+    reason: "offer-detected",
+    kind: "text",
+    commit_intent: { action: "run", card_id: "card-1" },
+  });
+  expect(chip).toBe("Sende den Bericht an das Team");
+  for (const suggestion of ["ja", "go ahead", "save and run now"])
+    expect(showsSuggestion({ suggestion, busy: false, openQuestion: true })).toBe(false);
+});

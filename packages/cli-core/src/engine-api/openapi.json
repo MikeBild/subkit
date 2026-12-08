@@ -35283,7 +35283,7 @@
               "conversation_id",
               "tool_call_id"
             ],
-            "description": "The paused chat step this payment belongs to. Answer it right away with POST /v1/conversations/{conversation_id}/tool-calls/{tool_call_id}/respond and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself."
+            "description": "The paused chat step this payment belongs to. Answer it right away on its card: find the card whose tool_call_id matches in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself."
           }
         },
         "required": [
@@ -55278,6 +55278,9 @@
             },
             "description": "Safe recorded facts of this action (versions, environment, validity, operation); never contents."
           },
+          "run": {
+            "$ref": "#/components/schemas/AuditRunContext"
+          },
           "metadata": {
             "type": "object",
             "additionalProperties": {}
@@ -55319,8 +55322,86 @@
           "reason",
           "reason_redacted",
           "details",
+          "run",
           "metadata"
         ]
+      },
+      "AuditRunContext": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "workflow_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "workflow_version": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "person",
+              "system_account",
+              "schedule",
+              "webhook",
+              "approval",
+              "engine",
+              "unknown"
+            ]
+          },
+          "actor_type": {
+            "type": "string",
+            "enum": [
+              "user",
+              "system_account",
+              "system",
+              "unknown"
+            ]
+          },
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "execution_id",
+          "workflow_id",
+          "workflow_name",
+          "workflow_version_id",
+          "workflow_version",
+          "trigger",
+          "actor_type",
+          "actor_id"
+        ],
+        "description": "The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run."
       },
       "AuditKindFacet": {
         "type": "object",
@@ -67536,7 +67617,7 @@
           "devices"
         ],
         "summary": "List the steps on one of the person's devices that wait for their confirmation",
-        "description": "Only the device's person sees them. Answer one through the tool-call respond route of its conversation.",
+        "description": "Only the device's person sees them. Answer one on its card: find the card whose tool_call_id is the confirmation_id in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed}.",
         "parameters": [
           {
             "schema": {

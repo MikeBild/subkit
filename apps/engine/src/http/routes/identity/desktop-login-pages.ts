@@ -9,8 +9,6 @@ import {
   renderSinglePage,
 } from "../oauth/ui.ts";
 
-const CONTEXT = "Desktop";
-
 const DESKTOP_STYLES = `
 .dl-graphic{display:grid;gap:12px;margin:0;padding:16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--muted) 45%,transparent)}
 .dl-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(12px,40px) auto minmax(12px,40px) minmax(0,1fr);align-items:start}
@@ -92,7 +90,6 @@ function page(look: PageLook, body: string): string {
   return renderSinglePage({
     look,
     surface: "auth",
-    context: CONTEXT,
     styles: DESKTOP_STYLES,
     body,
   });

@@ -254,13 +254,20 @@ export async function connectorState({ http }, readerKey, connectorId) {
 
 export const engineLogLines = file => readFileSync(file, 'utf8').split('\n').filter(Boolean);
 
-// Inbox collection IDs retain the stable attention:connector:<id> suffix.
+// InboxPage maps attention subjects to Collection titles and status sentences to subtitles
+// (apps/cockpit/src/features/inbox/model/inbox-items.ts). Opted-in journeys use this reader.
 export async function inboxRows(page) {
-  return page.evaluate(() => [...document.querySelectorAll('li[id*="-attention:connector:"]')]
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id*="-attention:connector:"]')]
     .map(e => {
-      const title = e.querySelector('[title]');
-      return { testid: e.id, name: title?.getAttribute('title') ?? null,
-        text: e.innerText ?? [...e.querySelectorAll('span')].map(part => part.textContent).join('\n') };
+      const title = e.querySelector('span[title]');
+      const heading = title?.closest('button') ?? title?.parentElement;
+      const sections = [];
+      for (let p = e.parentElement; p; p = p.parentElement) if (p.dataset?.testid) sections.push(p.dataset.testid);
+      return { testid: e.id, name: title?.textContent?.trim() ?? null,
+        hint: heading?.nextElementSibling?.textContent?.trim() ?? null,
+        text: e.innerText ?? e.textContent, sections,
+        attributes: Object.fromEntries([...e.attributes].map(a => [a.name, a.value])) };
+
     }));
 }
 
@@ -279,7 +286,7 @@ export async function overviewRows(page) {
     }));
 }
 
-// Opens the overview in a browser context with the session cookie, UI language and UTC clock and
+// Opens the selected surface (Overview by default) in a browser context with the session cookie, UI language and UTC clock and
 // waits until every expected connector name is listed (or the time is up), then returns the rows.
 export async function readOverview({ browser, base, admin, language, names, results, shot, surface = "overview" }) {
   const { page, context } = await overviewPage({ browser, base, admin, language });

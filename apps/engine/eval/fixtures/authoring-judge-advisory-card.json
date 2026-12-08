@@ -1,0 +1,15 @@
+{
+  "name": "authoring-judge-advisory-card",
+  "description": "Advisory judge never drops a failed verdict: the same wrong-content preview, run three times on the same definition, auto-commits on the first run and never lands on the repair path, keeps the failed verdict and its missing items on the result, keeps the judge_goal_mismatch warning on the latest preview, and the one final card built from that draft carries the judge warning, so the person sees it before confirming.",
+  "flow": "judge",
+  "input": {
+    "goal": "Email me the DigitalOcean resources per project: include project names and droplet specs (CPU, memory, disk).",
+    "expression": "return { html: \"<p>Project: ()</p>\", projects: [{ name: \"\" }] };",
+    "failed_verdict": {
+      "verdict": "failed",
+      "reason": "Project names are empty and droplet specs are absent from the previewed email.",
+      "missing": ["project names are empty strings"]
+    },
+    "runs": 3
+  }
+}

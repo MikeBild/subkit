@@ -40,5 +40,6 @@ export const ENTRY: AuditEntry = {
   after: null,
   reason: null,
   reason_redacted: false,
+  run: null,
   metadata: {},
 };

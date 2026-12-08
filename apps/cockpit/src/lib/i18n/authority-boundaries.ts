@@ -163,7 +163,7 @@ export const authorityBoundariesDe: Record<keyof typeof authorityBoundariesEn, s
   "authority.device.unnamed": "Desktop-Gerät",
   "authority.device.waiting": "Der Run wartet, bis das Gerät wieder da ist.",
   "authority.device.required":
-    "Ohne das Gerät kann dieser Workflow nicht laufen, also setz den Haken, um ihn freizugeben.",
+    "Ohne das Gerät kann dieser Workflow nicht laufen, also aktiviere die Checkbox, um ihn freizugeben.",
   "authority.device.elsewhere":
     "Diesen Workflow gibst du nur auf „{device}“ frei, also öffne SubKit dort.",
   "authority.device.refusal.device_approval_elsewhere":

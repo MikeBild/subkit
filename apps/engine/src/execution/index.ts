@@ -42,6 +42,7 @@ export {
   type OutputSheet,
   outputDownloadPath,
 } from "./output-payload.ts";
+export { loadAuditRunContexts } from "./persistence/audit-run-contexts.ts";
 export { finishWaitingMcpSteps, settleExternalMcpStep } from "./persistence/external-mcp-step.ts";
 export * from "./persistence/external-mcp-task-input.ts";
 export {

@@ -69,7 +69,10 @@ let conversation_id: string;
 const _origDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("external-mcp-protocol");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;
