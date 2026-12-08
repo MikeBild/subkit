@@ -125,11 +125,11 @@ async function row(id: string) {
   return r!;
 }
 
-async function call(connectorId: string): Promise<StepResult> {
+async function call(connectorId: string, method: "GET" | "POST" = "GET"): Promise<StepResult> {
   const step: RequestStep = {
     id: "list",
     kind: "request",
-    method: "GET",
+    method,
     connector_id: connectorId,
     path: "/items",
     max_retries: 0,
@@ -219,6 +219,16 @@ describe("a connector the provider rate-limits", () => {
     stub.reply(429, { "retry-after": new Date(FROZEN_NOW - 600_000).toUTCString() });
     await call(past);
     expect(pauseOf(await row(past))).toBe(BASE_MS);
+  });
+
+  test("a refused write that is not repeated still pauses for the provider's Retry-After", async () => {
+    freshClock();
+    const id = await seedConnector("rl-write");
+    stub.reply(429, { "retry-after": "240" });
+    const before = stub.hits();
+    await call(id, "POST");
+    expect(stub.hits()).toBe(before + 1);
+    expect(pauseOf(await row(id))).toBe(240_000);
   });
 
   test("caps the pause at 30 minutes", async () => {

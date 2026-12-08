@@ -261,7 +261,13 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
         });
         const skip = retrySkip(write, p.run_writes);
         if (skip)
-          throw notRepeatedError({ skip, status: res.status, rate_limited: true, health_hint });
+          throw notRepeatedError({
+            skip,
+            status: res.status,
+            rate_limited: true,
+            health_hint,
+            retry_after: res.headers["retry-after"] ?? null,
+          });
         if (rateLimit.kind === "fail" || (attempt >= p.max_attempts && res.status !== 429)) {
           logger.warn({
             module: "execution",
