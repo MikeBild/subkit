@@ -94,7 +94,6 @@ function messageMarkup(onSuggest?: (text: string) => void): string {
       onDecision={() => {}}
       onReauth={() => {}}
       onAutomationAdjust={() => {}}
-      onAutomationSingleRun={() => {}}
       onInstruction={() => {}}
       liveReviews={new Set()}
       nameFor={() => null}
