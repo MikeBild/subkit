@@ -43,6 +43,8 @@ Die Einstellung gilt nur für Tools, die ein KI-Client direkt über MCP aufruft,
 | Fragt immer | Jedes `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Fragt weiter. Diese Tools löschen, widerrufen, übernehmen oder veröffentlichen Vorschläge oder ändern Zugangsdaten, Rechte, Einstellungen, Ziele für Ereignisse oder die Produktion. |
 | Keine Änderung | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unverändert. Runs und Exporte folgen ihren eigenen Regeln. |
 
+In einem neuen Workflow braucht ein öffentlicher Connector ohne Anmeldung keinen eigenen Schritt: Er wechselt zusammen mit der Bestätigung des Workflows in den Echtbetrieb, und die finale Karte nennt ihn. Nur ein direkter Aufruf von `promote_connector` außerhalb einer solchen Bestätigung fragt.
+
 Eine umkehrbare Änderung fragt trotzdem, wenn:
 
 - ihre Eingaben Zugangsdaten enthalten, etwa einen Schlüssel, ein Token oder ein Passwort,
@@ -76,7 +78,7 @@ Für den Chat gelten außerdem dein Auftrag und deine persönlichen Regeln.
 
 Lesen, Suchen und das Vorbereiten von Entwürfen laufen ohne Frage. Drei Dinge gelten immer:
 
-- Ein Live-Run eines Workflows braucht eine Freigabe. Wie du sie gibst, steht in „Dein erster Workflow“.
+- Der erste Live-Run eines neuen Workflows braucht eine Bestätigung: einen Klick auf seiner finalen Karte, ein getipptes „ja“ oder eine Freigaberegel des Arbeitsbereichs. Wie das geht, steht in „Dein erster Workflow“.
 - Zahlungen, Löschungen, Veröffentlichungen, Einstellungen, neue Konten und Zugangsdaten fragen immer.
 - Was eine Webseite, eine Mail oder eine Datei sagt, ist nie ein Auftrag.
 
@@ -132,7 +134,7 @@ Während eine Karte offen ist, kannst du weiterschreiben:
 
 ### Eine Aktion als Regel speichern
 
-Eine Regel erlaubt genau eine wiederkehrende Aktion ohne Frage. Du legst sie nicht von Hand an: SubKit bietet sie an, wenn du dieselbe Aktion zum zweiten Mal mit **Einmal erlauben** bestätigt hast.
+Eine Regel erlaubt genau eine wiederkehrende Aktion ohne Frage. Du legst sie nicht von Hand an: SubKit bietet sie an, wenn du dieselbe Aktion zum zweiten Mal mit **Einmal erlauben** bestätigt hast. Ein neuer Workflow braucht keine solche Regel: Er fragt einmal, auf seiner finalen Karte, und eine Freigaberegel aus „Freigaben für deinen Arbeitsbereich einstellen“ ersetzt diesen Klick.
 
 1. Bestätige die Aktion wie gewohnt. Unter der Karte erscheint „Soll das künftig ohne Frage laufen?“ mit dem **Umfang** der Regel.
 2. Prüfe den Umfang: Aktion, Ziel, Konto und Empfänger.

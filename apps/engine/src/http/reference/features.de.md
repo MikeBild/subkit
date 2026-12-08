@@ -41,8 +41,8 @@ Jede Zeile sagt, was du bekommst, und verlinkt das Kapitel, das sie erklärt.
 
 | Funktion | Was du bekommst | Gilt | Mehr |
 | --- | --- | --- | --- |
-| Freigeben, worauf er zugreifen darf | Eine Person gibt Umgebung, Gültigkeit sowie Lese- und Schreibzugriffe und Dienste vor dem ersten echten Run frei. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
-| Freigabe bis auf Widerruf | Eine Freigabe gilt bis auf Widerruf oder endet an einem Datum oder nach einer Zahl von Runs. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
+| Einmal bestätigen | Nach einem bestandenen Probe-Run speichert eine Karte den Workflow, schaltet ihn ein und startet den ersten Run. Ein getipptes „ja“ oder eine Freigaberegel des Arbeitsbereichs zählt ebenso. Die bestätigte Version läuft, bis du sie widerrufst. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
+| Läuft bis auf Widerruf | Eine bestätigte Version läuft ohne Rückfrage weiter, auch nach Zeitplan, bis du sie widerrufst. Ein zurückgehaltener Run bietet **Jetzt senden** an, sobald die Bestätigung ihn deckt. | Überall | [Dein erster Workflow](setup.md#dein-erster-workflow) |
 | Freigabe folgt neuer Version | Eine neue Version braucht keine neue Freigabe, solange sie nicht weiter reicht; sonst nennt SubKit den Unterschied. | Überall | [KI-Clients per MCP anbinden](setup.md#ki-clients-per-mcp-anbinden) |
 | Vor dem Ende verlängern | SubKit meldet eine Freigabe drei Tage vor ihrem Ende, und du verlängerst sie. | Überall | [Zeitpläne im Blick behalten](setup.md#zeitpläne-im-blick-behalten) |
 | Freigabe zu zweit („gemeinsam freigeben“) | Jede Workflow-Freigabe braucht zwei verschiedene Personen, für Teams, in denen niemand sensible Workflows allein freigeben darf. Standardmäßig aus; die Einstellung erscheint erst, wenn mindestens zwei Personen im Arbeitsbereich freigeben dürfen, und nur Admins ändern sie. | Admin · Optional | [Referenz: Freigabe zu zweit, Einladungen, Offline-Berichte und Benachrichtigungspause](setup.md#referenz-freigabe-zu-zweit-einladungen-offline-berichte-und-benachrichtigungspause) |

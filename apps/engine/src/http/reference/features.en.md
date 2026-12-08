@@ -41,8 +41,8 @@ Each line says what you get and links to the chapter that explains it.
 
 | Feature | What you get | Where | More |
 | --- | --- | --- | --- |
-| Approve what it may access | A person approves the environment, the validity and the reads, writes and services before the first real run. | All | [Your first workflow](setup.md#your-first-workflow) |
-| Approval until revoked | An approval can stand until revoked or end at a date or after a number of runs. | All | [Your first workflow](setup.md#your-first-workflow) |
+| Confirm it once | After a passed trial run, one card saves the workflow, turns it on and starts the first run. A typed “yes” or a workspace approval rule counts as well. The confirmed version runs until you revoke it. | All | [Your first workflow](setup.md#your-first-workflow) |
+| Runs until revoked | A confirmed version keeps running without asking, scheduled runs included, until you revoke it. A held run offers **Send now** once the confirmation covers it. | All | [Your first workflow](setup.md#your-first-workflow) |
 | Approval follows a new version | A new version needs no new approval as long as it reaches no further; otherwise SubKit names the difference. | All | [Connect AI clients via MCP](setup.md#connect-ai-clients-via-mcp) |
 | Renew before it ends | SubKit reports an approval three days before it ends, and you can renew it. | All | [Keep an eye on schedules](setup.md#keep-an-eye-on-schedules) |
 | Two-person approval (“approve together”) | Every workflow approval needs two different people, for teams that must not let one person approve sensitive workflows alone. Off by default; the setting appears only when at least two people in the workspace may approve, and only administrators change it. | Admin · Optional | [Reference: pair approval, invitations, offline reports and notification pause](setup.md#reference-pair-approval-invitations-offline-reports-and-notification-pause) |
