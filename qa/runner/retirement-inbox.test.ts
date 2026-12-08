@@ -2,9 +2,10 @@ import { expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
 import { retirementGerman } from "../../apps/cockpit/src/lib/i18n/retirement-test-fixtures";
-// @ts-expect-error Journey verdict is JavaScript.
 import {
+  // @ts-expect-error Journey verdict is JavaScript.
   caseView,
+  // @ts-expect-error Journey verdict is JavaScript.
   PROMISED_VIEW,
 } from "../exploratory/workspace-admin-sees-retirement-boundaries-in-cockpit/decide.mjs";
 // @ts-expect-error Journey helpers are JavaScript.
