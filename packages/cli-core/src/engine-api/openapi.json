@@ -47455,6 +47455,50 @@
           "public_connectors_to_promote"
         ]
       },
+      "FinalRunLink": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "unknown",
+              "expired",
+              "used",
+              "forbidden",
+              "changed",
+              "session_required"
+            ]
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "elicitation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "FinalRunLinkResolve": {
+        "type": "object",
+        "properties": {
+          "grant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "grant"
+        ]
+      },
       "SuggestNextFeedbackResponse": {
         "type": "object",
         "properties": {
@@ -89754,6 +89798,49 @@
           },
           "422": {
             "description": "Review blocked; the message names the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/final-run-links/resolve": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalRunLinkResolve"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The final-run card this link opens, or why it does not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalRunLink"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Human session required",
             "content": {
               "application/json": {
                 "schema": {

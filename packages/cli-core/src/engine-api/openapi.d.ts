@@ -25743,6 +25743,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/final-run-links/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FinalRunLinkResolve"];
+                };
+            };
+            responses: {
+                /** @description The final-run card this link opens, or why it does not */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FinalRunLink"];
+                    };
+                };
+                /** @description Human session required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/conversations/{id}/suggest-next/feedback": {
         parameters: {
             query?: never;
@@ -44616,6 +44664,18 @@ export interface components {
                     reason: string | null;
                 } | null;
             } | null;
+        };
+        FinalRunLink: {
+            /** @enum {string} */
+            status: "open" | "unknown" | "expired" | "used" | "forbidden" | "changed" | "session_required";
+            /** Format: uuid */
+            conversation_id?: string;
+            /** Format: uuid */
+            elicitation_id?: string;
+            expires_at?: string;
+        };
+        FinalRunLinkResolve: {
+            grant: string;
         };
         SuggestNextFeedbackResponse: {
             /** @enum {boolean} */

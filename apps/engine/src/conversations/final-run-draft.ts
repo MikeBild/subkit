@@ -1,4 +1,5 @@
 import type { ResolvedPrincipal } from "../auth/index.ts";
+import { engineUrlFromConfig } from "../config/index.ts";
 import { workflowJsonDigest } from "../workflows/index.ts";
 import { principalReviewSession } from "./persistence/workflow-review-view.ts";
 import type { DraftDocument } from "./types.ts";
@@ -21,6 +22,22 @@ export function rendersFinalRunCard(surface: string | undefined): boolean {
   return surface === undefined || surface === "web";
 }
 
+export function finalRunNeedsLink(principal: ResolvedPrincipal | null | undefined): boolean {
+  return (
+    principal?.kind === "user" &&
+    principalReviewSession(principal) === null &&
+    engineUrlFromConfig() !== undefined
+  );
+}
+
+export function finalRunCardReachable(
+  surface: string | undefined,
+  principal: ResolvedPrincipal | null | undefined,
+): boolean {
+  if (principalReviewSession(principal) !== null) return rendersFinalRunCard(surface);
+  return finalRunNeedsLink(principal);
+}
+
 export function finalRunCardFollows(p: {
   surface: string | undefined;
   principal: ResolvedPrincipal | null | undefined;
@@ -33,8 +50,7 @@ export function finalRunCardFollows(p: {
   );
   return (
     !p.active &&
-    rendersFinalRunCard(p.surface) &&
-    principalReviewSession(p.principal) !== null &&
+    finalRunCardReachable(p.surface, p.principal) &&
     bound !== undefined &&
     finalRunDraftDigest(p.draft) !== null
   );

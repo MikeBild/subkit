@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
+import { FINAL_RUN_CARD_PATH, FINAL_RUN_LINK_TOOL } from "@shared/final-run-link.ts";
+import { cockpitInstallationIdFromPath } from "../../auth/index.ts";
 import { getConfig } from "../../config/loader.ts";
 import { completeApprovalBackedElicitation } from "../../conversations/public/authoring.ts";
 import {
@@ -42,6 +44,14 @@ function sha256Hex(value: string): string {
 
 function publicBaseUrl(): string {
   return getConfig().server.public_base_url;
+}
+
+export function finalRunCardHref(grant: string, requestPath: string): string {
+  const installationId = cockpitInstallationIdFromPath(requestPath);
+  const path = installationId ? `/cockpit/i/${installationId}/final-run` : FINAL_RUN_CARD_PATH;
+  const target = new URL(path, publicBaseUrl() || "http://localhost");
+  target.searchParams.set("grant", grant);
+  return publicBaseUrl() ? target.toString() : `${target.pathname}${target.search}`;
 }
 
 function servedOverHttps(requestUrl: string): boolean {
@@ -145,6 +155,8 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       return c.body(html, status, HTML_HEADERS);
     }
     const view = lookup.view;
+    if (view.tool === FINAL_RUN_LINK_TOOL)
+      return c.redirect(finalRunCardHref(grant, c.req.path), 302);
 
     if (view.state !== "pending") {
       const { html, status } = alreadyDecidedPage(view, look);
@@ -211,6 +223,17 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       return c.body(html, status, HTML_HEADERS);
     }
     const view = lookup.view;
+    if (view.tool === FINAL_RUN_LINK_TOOL) {
+      logger.warn({
+        module: "tool_approvals",
+        action: "approval.portal.final_run_refused",
+        msg: "a final-run link was submitted to the approval portal; it is answered only on its card in Cockpit",
+        approval_id: view.approval_id,
+        tenant_id: view.tenant_id,
+      });
+      const { html, status } = approvalStatusPage(look, copy.invalidTitle, copy.invalidMessage);
+      return c.body(html, status, HTML_HEADERS);
+    }
 
     const approver = await resolveApprovalApprover(c, db, view.tenant_id);
     if (!approver) {

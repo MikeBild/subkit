@@ -67,6 +67,7 @@ export async function insertFinalRunCard(
   p: {
     tenant_id: string;
     conversation_id: string;
+    id?: string;
     text: string;
     summary: string;
     input: Record<string, unknown>;
@@ -88,6 +89,7 @@ export async function insertFinalRunCard(
     const [card] = await tx
       .insert(conversationElicitations)
       .values({
+        ...(p.id ? { id: p.id } : {}),
         tenant_id: p.tenant_id,
         conversation_id: p.conversation_id,
         tool_call_id: toolCallId,

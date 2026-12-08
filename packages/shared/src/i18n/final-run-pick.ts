@@ -16,11 +16,19 @@ export const FINAL_RUN_CARD_COPY = {
     text: "Der Probe-Run hat geklappt. Ein Klick auf der Karte speichert den Workflow, schaltet ihn im Echtbetrieb ein und startet den ersten Run.",
     question: "Speichern, im Echtbetrieb einschalten und einmal ausführen?",
     summary: "Speichern, einschalten und ausführen",
+    linkText:
+      "Der Probe-Run hat geklappt. Öffne den Link in SubKit: Dort speicherst du den Workflow, schaltest ihn im Echtbetrieb ein und startest den ersten Run.",
+    linkLine: "Öffne den Link und bestätige dort den finalen Run in SubKit.",
+    linkLabel: "In SubKit öffnen",
   },
   en: {
     text: "The trial run worked. One click on the card saves the workflow, turns it on in production and starts the first run.",
     question: "Save, turn on in production and run once?",
     summary: "Save, turn on and run",
+    linkText:
+      "The trial run worked. Open the link in SubKit: there you save the workflow, turn it on in production and start the first run.",
+    linkLine: "Open the link and confirm the final run in SubKit.",
+    linkLabel: "Open in SubKit",
   },
 } as const;
 

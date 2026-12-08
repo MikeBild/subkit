@@ -1,4 +1,6 @@
 import type { PendingElicitation } from "@cli-core/index.ts";
+import { finalRunLinkUrl } from "@shared/final-run-link.ts";
+import { FINAL_RUN_LINK_LINE } from "../render/final-run-link.ts";
 import { describeConfirmationPayload } from "../repl/approval/describe-confirmation.ts";
 
 export const PENDING_NOTICE_PREFIX = "Waiting for input:";
@@ -90,6 +92,8 @@ export function renderElicitAnswer(output: unknown, input?: unknown, reason?: st
 }
 
 export function pendingNoticeMessage(elicitation: PendingElicitation): string | null {
+  const finalRunLink = finalRunLinkUrl(elicitation.input);
+  if (finalRunLink) return `${PENDING_NOTICE_PREFIX} ${FINAL_RUN_LINK_LINE} ${finalRunLink}`;
   switch (elicitation.tool_name) {
     case "ask_user_form":
     case "ask_user_confirm":

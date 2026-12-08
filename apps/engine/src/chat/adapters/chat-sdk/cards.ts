@@ -8,6 +8,7 @@ import {
   toLinkCard,
 } from "@catalog/channels/to-chat-sdk-card.ts";
 import { clipGraphemes } from "@shared/clip-graphemes.ts";
+import { FINAL_RUN_CARD_COPY } from "@shared/i18n/final-run-pick.ts";
 import {
   Actions,
   Button,
@@ -18,7 +19,7 @@ import {
   SelectOption,
   TextInput,
 } from "chat";
-import type { CardView } from "../../../conversations/public/elicitation.ts";
+import { type CardView, finalRunLinkUrl } from "../../../conversations/public/elicitation.ts";
 import type { SlackDecisionCopy } from "../../i18n/slack-decisions.ts";
 import {
   APPROVE_ACTION_ID,
@@ -185,6 +186,20 @@ function formEntry(card: CardView, ctx: CardRenderContext, labels: CardLabels): 
 export function renderCard(card: CardView, ctx: CardRenderContext): RenderedCard {
   const labels = channelLabels(ctx.locale);
   const fallback = title(card);
+  const finalRunLink = finalRunLinkUrl(card.input);
+  if (finalRunLink)
+    return {
+      element: toLinkCard(
+        {
+          title: fallback,
+          body: FINAL_RUN_CARD_COPY[ctx.locale].linkLine,
+          link: card.state === "open" ? finalRunLink : ctx.link,
+          state: card.state,
+        },
+        labels,
+      ),
+      text: `${fallback} ${finalRunLink}`,
+    };
   if (card.kind === "confirm") {
     const options = approvalOptions(card, ctx);
     const element =
