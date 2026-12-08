@@ -10327,7 +10327,7 @@
       "goal": "apps/engine/src/api/workspace-schemas.ts:23-27",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Use the Cockpit workspace settings and confirm the saved state from a separate HTTP read.",
-      "expected": "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu, while workspace language remains unchanged.",
+      "expected": "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-cockpit-language-name-controls, attempt shard-7/launcher-cockpit-language-name-controls): verdict passed, classification engine_log_verified, assertions engine-log-verified. Reviewed readback: Signed retest matched the persisted control. Observed: {\"after\": \"en\", \"before\": \"en\", \"prior\": \"Settings\", \"rendered\": \"Einstellungen\"}",
       "channel": "Cockpit",
       "source": {
@@ -10337,7 +10337,7 @@
       "suite": "launcher-cockpit-language-name-controls",
       "status": "automated",
       "criteria": [
-        "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu, while workspace language remains unchanged."
+        "packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language."
       ]
     },
     {

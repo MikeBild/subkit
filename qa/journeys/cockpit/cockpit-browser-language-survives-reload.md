@@ -11,6 +11,6 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Then (acceptance criteria):**
 
-1. packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu, while workspace language remains unchanged.
+1. packages/ui/contract/TARGET.md Header; apps/cockpit/src/app/shell.tsx SettingsButton. Settings is an icon-only gear: its accessible name changes from Settings to Einstellungen and survives reload after selecting German in the account menu. The live document language is en before selection and de after reload; both readings are recorded separately from the unchanged workspace language.
 
 Harness: [`qa/exploratory/cockpit-language-name-controls/journey.mjs`](../../../qa/exploratory/cockpit-language-name-controls/journey.mjs)

@@ -13,7 +13,12 @@ assert.ok(start >= 0 && end > start);
 const journey = source.slice(start, end);
 
 // Replay the real assertion against the icon-only header contract (TARGET.md Header).
-async function replay(persist = true, workspaceAfter = "en", documentAfter = "de", documentBefore = "en") {
+async function replay(
+  persist = true,
+  workspaceAfter = "en",
+  documentAfter = "de",
+  documentBefore = "en",
+) {
   let reloaded = false;
   let selected = false;
   const row: { actual?: unknown } = {};
@@ -79,7 +84,6 @@ test("browser language journey rejects a language that does not survive reload",
 test("browser language journey rejects a changed workspace language", async () => {
   await expect(replay(true, "de")).rejects.toThrow();
 });
-
 
 test("bug #1099: browser language journey rejects an English document with a German gear label", async () => {
   await expect(replay(true, "en", "en")).rejects.toThrow();
