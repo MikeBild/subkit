@@ -83,9 +83,11 @@ function observed() {
   for (const phase of ["retiring", "gone"]) {
     for (const lang of ["en", "de"]) {
       const row = value.cockpit[phase][lang];
-      row.text = `${row.name}\n${lang === "en"
-        ? `The connector “${row.name}” needs an update — for 3 days.`
-        : `Der Konnektor „${row.name}“ braucht eine Aktualisierung — seit 3 Tagen.`}`;
+      const current = inboxRows.find(
+        (candidate: { phase: string; locale: string }) =>
+          candidate.phase === phase && candidate.locale === lang,
+      );
+      Object.assign(row, current);
     }
   }
   return value;
@@ -112,8 +114,12 @@ test("Inbox verdict still rejects a 404 classified as endpoint_removed", () => {
 });
 
 // Run from the cockpit directory so its own TypeScript aliases resolve normally.
-test("bug #1190: verdict accepts real Inbox model output in both phases and locales", () => {
-  const result = Bun.spawnSync([process.execPath, "-e", `
+function currentInboxRows() {
+  const result = Bun.spawnSync(
+    [
+      process.execPath,
+      "-e",
+      `
     import { attentionInboxItem } from "./src/features/inbox/model/inbox-items.ts";
     import { item, NOW } from "./src/features/overview/model/overview-model-fixtures.ts";
     import { translate } from "./src/lib/i18n";
@@ -132,11 +138,12 @@ test("bug #1190: verdict accepts real Inbox model output in both phases and loca
       }
     }
     console.log(JSON.stringify(rows));
-  `], { cwd: new URL("../../apps/cockpit", import.meta.url).pathname });
+  `,
+    ],
+    { cwd: new URL("../../apps/cockpit", import.meta.url).pathname },
+  );
   expect(result.exitCode).toBe(0);
-  const value = observed();
-  for (const row of JSON.parse(result.stdout.toString())) {
-    value.cockpit[row.phase][row.locale] = row;
-  }
-  expect(decide(value).status).toBe("passed");
-});
+  return JSON.parse(result.stdout.toString());
+}
+
+const inboxRows = currentInboxRows();
