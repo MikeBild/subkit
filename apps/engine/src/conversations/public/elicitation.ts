@@ -1,3 +1,4 @@
+export { finalRunLinkUrl } from "@shared/final-run-link.ts";
 export {
   type CardRef,
   cardsOf,
@@ -60,6 +61,7 @@ export {
   ElicitationValidationError,
   PendingElicitationBlockedError,
 } from "../errors.ts";
+export { type FinalRunLinkResolution, resolveFinalRunLink } from "../final-run-link.ts";
 export {
   claimDraftCredentialNativeUrlElicitation,
   completeDraftCredentialNativeUrlElicitation,

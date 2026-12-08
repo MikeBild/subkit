@@ -231,6 +231,24 @@ export const workflowReviewEn = {
   "finalRun.confirmedTyped": "Confirmed by your reply in the chat.",
   "finalRun.promotes.one": "Moves 1 public Connector to production: {names}",
   "finalRun.promotes.other": "Moves {count} public Connectors to production: {names}",
+  "finalRunLink.page": "Confirm the final run",
+  "finalRunLink.title": "Save, turn on in production and run once?",
+  "finalRunLink.intro":
+    "This card comes from a chat outside SubKit. Your choice here applies to this one workflow only.",
+  "finalRunLink.loading": "Opening the card.",
+  "finalRunLink.missing": "This link has no card. Open it again from the message you got.",
+  "finalRunLink.unknown": "This link does not open a card. Ask in the chat for a new one.",
+  "finalRunLink.expired": "This link has expired. Ask in the chat for a new one.",
+  "finalRunLink.used": "This card is already answered. Nothing else happens through this link.",
+  "finalRunLink.forbidden":
+    "This link belongs to someone else. Only the person who started the chat can use it.",
+  "finalRunLink.changed":
+    "The workflow changed after this link was sent. Ask in the chat for a new card.",
+  "finalRunLink.sessionRequired": "Sign in to SubKit in this browser, then open the link again.",
+  "finalRunLink.failed": "The card could not be opened. Try again.",
+  "finalRunLink.declined": "Not now. Nothing was saved, turned on or run.",
+  "finalRunLink.openChat": "Open the chat",
+  "finalRunLink.validUntil": "Link valid until {time}",
 } as const;
 
 export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
@@ -476,4 +494,25 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
   "finalRun.promotes.one": "Übernimmt 1 öffentlichen Konnektor in den Echtbetrieb: {names}",
   "finalRun.promotes.other":
     "Übernimmt {count} öffentliche Konnektoren in den Echtbetrieb: {names}",
+  "finalRunLink.page": "Finalen Run bestätigen",
+  "finalRunLink.title": "Speichern, im Echtbetrieb einschalten und einmal ausführen?",
+  "finalRunLink.intro":
+    "Diese Karte kommt aus einem Chat außerhalb von SubKit. Deine Wahl hier gilt nur für diesen einen Workflow.",
+  "finalRunLink.loading": "Die Karte wird geöffnet.",
+  "finalRunLink.missing":
+    "Zu diesem Link gibt es keine Karte. Öffne ihn noch einmal aus der Nachricht, die du bekommen hast.",
+  "finalRunLink.unknown": "Dieser Link öffnet keine Karte. Bitte im Chat um eine neue.",
+  "finalRunLink.expired": "Dieser Link ist abgelaufen. Bitte im Chat um einen neuen.",
+  "finalRunLink.used": "Diese Karte ist schon beantwortet. Über diesen Link passiert nichts mehr.",
+  "finalRunLink.forbidden":
+    "Dieser Link gehört jemand anderem. Nur die Person, die den Chat gestartet hat, kann ihn nutzen.",
+  "finalRunLink.changed":
+    "Der Workflow hat sich geändert, nachdem der Link verschickt wurde. Bitte im Chat um eine neue Karte.",
+  "finalRunLink.sessionRequired":
+    "Melde dich in diesem Browser bei SubKit an und öffne den Link dann noch einmal.",
+  "finalRunLink.failed": "Die Karte ließ sich nicht öffnen. Versuch es noch einmal.",
+  "finalRunLink.declined":
+    "Nicht jetzt. Es wurde nichts gespeichert, eingeschaltet oder ausgeführt.",
+  "finalRunLink.openChat": "Chat öffnen",
+  "finalRunLink.validUntil": "Link gültig bis {time}",
 };

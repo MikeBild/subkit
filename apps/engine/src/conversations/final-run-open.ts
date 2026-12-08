@@ -7,9 +7,11 @@ import { type ElicitationRecord, listElicitationsForConversation } from "./elici
 import { isFinalRunCard } from "./final-run-confirm.ts";
 import {
   FINAL_RUN_CARD_FOLLOWS,
+  finalRunCardReachable,
   finalRunDraftDigest,
-  rendersFinalRunCard,
+  finalRunNeedsLink,
 } from "./final-run-draft.ts";
+import { requestFinalRunLink } from "./final-run-link.ts";
 import { detectUserIntent } from "./intent-detector.ts";
 import type { RunLoopResult } from "./loop/types.ts";
 import { modelUnchecked } from "./model-trust.ts";
@@ -18,7 +20,6 @@ import {
   insertFinalRunCard,
   workflowStillNew,
 } from "./persistence/final-run-store.ts";
-import { principalReviewSession } from "./persistence/workflow-review-view.ts";
 import { readTaskRunScope } from "./service/task-run-access.ts";
 import type { DraftDocument, TurnEvent } from "./types.ts";
 
@@ -94,8 +95,7 @@ export async function openFinalRunCardAfterTurn(
   result: RunLoopResult,
 ): Promise<RunLoopResult> {
   if (result.status === "awaiting_input" || result.status === "abandoned") return result;
-  if (!rendersFinalRunCard(p.surface) || !p.principal || !principalReviewSession(p.principal))
-    return result;
+  if (!p.principal || !finalRunCardReachable(p.surface, p.principal)) return result;
   if (await readTaskRunScope(p.db, p.tenant_id, p.conversation_id)) return result;
   const draft = await loadDraft(p.tenant_id, p.conversation_id, p.db, p.principal);
   const digest = finalRunDraftDigest(draft);
@@ -107,6 +107,15 @@ export async function openFinalRunCardAfterTurn(
   const questions = await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db);
   if (questions.some((question) => question.status === "pending")) return result;
   if (!promised && answeredForDraft(questions, digest, p.user_message)) return result;
+  const link = finalRunNeedsLink(p.principal)
+    ? await requestFinalRunLink(p.db, {
+        principal: p.principal,
+        surface: p.surface,
+        conversation_id: p.conversation_id,
+        draft_digest: digest,
+      })
+    : null;
+  if (finalRunNeedsLink(p.principal) && !link) return result;
   const copy = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
   const input = {
     question: copy.question,
@@ -115,11 +124,13 @@ export async function openFinalRunCardAfterTurn(
     commit_intent: { kind: "save_workflow_draft", payload: {}, description: copy.summary },
     draft_digest: digest,
     ...finalCardNotes(p.tenant_id, draft),
+    ...link?.fields,
   };
   const opened = await insertFinalRunCard(p.db, {
+    ...(link ? { id: link.elicitation_id } : {}),
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
-    text: copy.text,
+    text: link ? copy.linkText : copy.text,
     summary: copy.summary,
     input,
   });
@@ -133,7 +144,12 @@ export async function openFinalRunCardAfterTurn(
     workflow_id: target,
   });
   const events: TurnEvent[] = [
-    { type: "message", role: "assistant", content: copy.text, id: opened.message_id },
+    {
+      type: "message",
+      role: "assistant",
+      content: link ? copy.linkText : copy.text,
+      id: opened.message_id,
+    },
     {
       type: "tool_call_start",
       call_id: opened.tool_call_id,

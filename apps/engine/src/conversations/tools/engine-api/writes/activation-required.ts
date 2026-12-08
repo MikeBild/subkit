@@ -1,11 +1,10 @@
 import {
   FINAL_RUN_CARD_FOLLOWS,
   finalRunCardFollows,
+  finalRunCardReachable,
   finalRunDraftDigest,
-  rendersFinalRunCard,
 } from "../../../final-run-draft.ts";
 import { workflowStillNew } from "../../../persistence/final-run-store.ts";
-import { principalReviewSession } from "../../../persistence/workflow-review-view.ts";
 import { dryRunWorkflowTool } from "../../dry-run-workflow.ts";
 import type { ToolContext, ToolResult } from "../../index.ts";
 import { openWorkflowDraftTool } from "../../open-workflow-draft.ts";
@@ -46,9 +45,9 @@ export async function finalRunCardAfterTrial(
   },
   input: unknown,
 ): Promise<ToolResult | null> {
-  if (versions.current_version_id !== null || !rendersFinalRunCard(ctx.surface)) return null;
+  if (versions.current_version_id !== null) return null;
   const principal = ctx.principal ?? (await resolveConversationPrincipal(ctx));
-  if (!principalReviewSession(principal)) return null;
+  if (!finalRunCardReachable(ctx.surface, principal)) return null;
   const bound = ctx
     .getDraft()
     .state?.persisted_resources.some(
