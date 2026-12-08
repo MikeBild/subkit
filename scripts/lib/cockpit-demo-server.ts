@@ -29,6 +29,7 @@ Bun.serve({
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/health") return Response.json({ status: "ok", fixture: true });
+    if (path === "/users") return Response.json({ users: contacts });
     if (path === "/contacts")
       return Response.json({ items: contacts, contacts, total: contacts.length });
     if (path === "/orders") return Response.json({ items: orders, orders, total: orders.length });
