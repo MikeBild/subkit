@@ -1,0 +1,67 @@
+import { expect, test } from "bun:test";
+import { item, NOW } from "@/features/overview/model/overview-model-fixtures";
+import { formatDate, translate } from "@/lib/i18n";
+import { attentionInboxItem } from "./inbox-items";
+
+for (const locale of ["en", "de"] as const) {
+  for (const scenario of [
+    {
+      name: "soon",
+      class: "decide",
+      deadline: "2026-10-08T00:00:00Z",
+      kind: "approval",
+      en: "Retires on Oct 8, 2026 – update now.",
+      de: "Läuft am 08.10.2026 aus – jetzt aktualisieren.",
+    },
+    {
+      name: "past",
+      class: "failing",
+      deadline: "2026-09-27T00:00:00Z",
+      kind: "error",
+      en: "Unavailable since Sep 27, 2026.",
+      de: "Seit 27.09.2026 nicht mehr verfügbar.",
+    },
+    {
+      name: "undated",
+      class: "decide",
+      deadline: null,
+      kind: "approval",
+      en: "Retiring soon.",
+      de: "Wird bald eingestellt.",
+    },
+  ] as const) {
+    test(`bug #1189: Inbox shows ${scenario.name} retirement in ${locale}`, () => {
+      const source = item({
+        id: "connector:c1",
+        kind: "connector",
+        subject: { kind: "connector", id: "c1", name: "Vendor" },
+        reason: "needs_update",
+        class: scenario.class,
+        deadline: scenario.deadline,
+      });
+      const result = attentionInboxItem(
+        source,
+        (key, values) => translate(locale, key, values),
+        NOW,
+        (value) => formatDate(locale, value),
+      );
+      expect(result).toMatchObject({
+        id: "attention:connector:c1",
+        title: "Vendor",
+        detail: scenario[locale],
+        kind: scenario.kind,
+        source: { type: "attention", item: source },
+        action: null,
+      });
+      expect(result.status).toEqual({
+        label: translate(
+          locale,
+          scenario.name === "past"
+            ? "connectors.healthState.needsUpdate"
+            : "connectors.healthState.retiring",
+        ),
+        tone: scenario.name === "past" ? "danger" : "warning",
+      });
+    });
+  }
+}
