@@ -100,3 +100,27 @@ test("retirement preserves the API connector action", () => {
   expect(result.action?.href).toBe("/cockpit/connectors/c1");
   expect(result.source).toEqual({ type: "attention", item: source });
 });
+
+for (const locale of ["en", "de"] as const) {
+  test(`bug #1189: a gone endpoint without Sunset is not retiring soon in ${locale}`, () => {
+    const source = item({
+      id: "connector:c1",
+      kind: "connector",
+      subject: { kind: "connector", id: "c1", name: "Vendor" },
+      reason: "needs_update",
+      class: "failing",
+      severity: "urgent",
+      deadline: null,
+    });
+    const result = attentionInboxItem(source, (key, values) => translate(locale, key, values), NOW);
+    expect(result.kind).toBe("error");
+    expect(result.detail).toContain(
+      locale === "en" ? "needs an update" : retirementGerman.genericUpdate,
+    );
+    expect(result.status).toEqual({
+      label: locale === "en" ? "Endpoint gone" : retirementGerman.expiredBadge,
+      tone: "danger",
+    });
+    expect(result.source).toEqual({ type: "attention", item: source });
+  });
+}
