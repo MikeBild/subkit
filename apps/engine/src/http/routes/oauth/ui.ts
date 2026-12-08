@@ -37,6 +37,9 @@ const DARK_DECLARATIONS = TOKENS_DARK.slice(
   TOKENS_DARK.lastIndexOf("}"),
 );
 
+const FIELD =
+  "input:where(:not([type=hidden],[type=checkbox],[type=radio],[type=file],[type=submit],[type=button],[type=reset],[type=image],[type=range],[type=color])),textarea";
+
 const SINGLE_PAGE = `
 :root{color-scheme:light;--font-sans:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--font-mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
 :root.dark{color-scheme:dark}
@@ -54,9 +57,9 @@ h1{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.02em}h2{font
 .mono{font-family:var(--font-mono);font-size:12.5px;overflow-wrap:anywhere}
 .stack{display:grid;gap:12px;min-width:0}ul.plain{list-style:none;margin:0;padding:0}
 .note{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--muted-foreground)}
-.reference{display:flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
+.reference{display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.actions.stack{display:grid;justify-content:stretch}.actions.stack .button{width:100%}
-.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border-radius:var(--radius-lg);border:1px solid transparent;background:none;color:var(--foreground);font:inherit;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;text-decoration:none;cursor:pointer}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:var(--radius-lg);border:1px solid transparent;background:none;color:var(--foreground);font:inherit;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;text-decoration:none;cursor:pointer}
 .button.primary{background:var(--primary);color:var(--primary-foreground)}.button.primary:hover{opacity:.9}
 .button.outline{border-color:var(--border);background:var(--background)}.button.outline:hover,.button.ghost:hover{background:var(--muted)}
 .button[aria-pressed=true]{background:var(--muted)}
@@ -65,7 +68,12 @@ h1{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.02em}h2{font
 .dot{width:8px;height:8px;border-radius:999px;flex:none;background:var(--muted-foreground)}.dot.warning{background:var(--warning)}.dot.success{background:var(--success)}.dot.destructive{background:var(--destructive)}.dot.accent{background:var(--accent)}
 form{display:grid;gap:16px;margin:0}
 label.field{display:grid;gap:6px;font-weight:500}
-input[type=password],input[type=text]{width:100%;height:36px;padding:0 12px;border:1px solid var(--input);border-radius:var(--radius-md);background:var(--background);color:var(--foreground);font:inherit}
+${FIELD}{width:100%;height:40px;padding:0 12px;border:1px solid var(--input);border-radius:var(--radius-md);background:var(--background);color:var(--foreground);font:inherit}
+textarea{height:auto;min-height:140px;padding:8px 12px;resize:vertical}
+input[type=file]{width:100%;padding:7px 12px;border:1px solid var(--input);border-radius:var(--radius-md);background:var(--background);color:var(--foreground);font:inherit}
+input[type=file]::file-selector-button{height:24px;margin-right:12px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--muted);color:var(--foreground);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+:is(${FIELD},input[type=file]):focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-color:var(--ring)}
+:is(${FIELD})::placeholder{color:var(--muted-foreground);opacity:1}
 ul.scopes{list-style:none;display:grid;gap:8px;margin:0;padding:0}ul.scopes li{padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
 .scope-row{display:flex;align-items:flex-start;gap:10px;cursor:pointer}.scope-row input{margin-top:3px;flex:none;accent-color:var(--primary)}.scope-text{display:grid;gap:2px}.scope-name{font-weight:500}.scope-desc{color:var(--muted-foreground);font-size:13px}
 .facts{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
@@ -74,7 +82,7 @@ ul.scopes{list-style:none;display:grid;gap:8px;margin:0;padding:0}ul.scopes li{p
 details{border:1px solid var(--border);border-radius:var(--radius)}details summary{cursor:pointer;padding:10px 14px;font-weight:500}details>div{display:grid;gap:12px;padding:14px;border-top:1px solid var(--border)}
 pre.payload{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:var(--radius-md);background:var(--muted);font-family:var(--font-mono);font-size:12.5px;line-height:20px}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);font-size:12px;line-height:16px;color:var(--muted-foreground)}
-.foot form{display:flex;gap:4px}.foot .button{height:24px;padding:0 8px;font-size:12px}
+.foot form{display:flex;gap:4px}.foot .link{font-size:12px;line-height:16px}.foot .button{height:24px;padding:0 8px;font-size:12px}
 @media (max-width:639px){body{place-items:start center;padding:16px}.card{padding:20px}.actions .button{flex:1}.facts{grid-template-columns:1fr}.facts dt+dd{border-top:0;padding-top:0}}
 `;
 
@@ -130,7 +138,6 @@ interface SinglePage {
   look: PageLook;
   surface: PageSurface;
   body: string;
-  context: string;
   wide?: boolean;
   footer?: string;
   attributes?: string;
@@ -159,13 +166,13 @@ export function renderSinglePage(page: SinglePage): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta name="referrer" content="no-referrer">
+  <meta name="referrer" content="same-origin">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="/cockpit/favicon.svg">
   <title>${BROWSER_TITLE}</title>
   ${headAssets}
 </head>
-<body><main class="card${page.wide ? " wide" : ""}" data-sk-surface="${page.surface}"${SURFACE_ATTRIBUTES[page.surface]}${page.attributes ?? ""}><div class="brand" data-sk-slot="product-identity"><img src="/cockpit/favicon.svg" alt="" data-testid="auth-product-icon"><span>${PRODUCT_NAME}</span></div>${page.body}<footer class="foot" data-sk-slot="auth-meta"><span>${PRODUCT_NAME} · ${escapeHtml(page.context)}</span>${page.footer ?? ""}</footer></main></body>
+<body><main class="card${page.wide ? " wide" : ""}" data-sk-surface="${page.surface}"${SURFACE_ATTRIBUTES[page.surface]}${page.attributes ?? ""}><div class="brand" data-sk-slot="product-identity"><img src="/cockpit/favicon.svg" alt="" data-testid="auth-product-icon"><span>${PRODUCT_NAME}</span></div>${page.body}<footer class="foot" data-sk-slot="auth-meta"><span>${PRODUCT_NAME}</span>${page.footer ?? ""}</footer></main></body>
 </html>`;
 }
 
@@ -216,7 +223,6 @@ const PAGE_COPY: Record<
     signInHeading: string;
     signInFailed: string;
     signInAgain: string;
-    oauthContext: string;
   }
 > = {
   en: {
@@ -226,7 +232,6 @@ const PAGE_COPY: Record<
     signInHeading: "Sign in to SubKit",
     signInFailed: "Sign-in failed",
     signInAgain: "Sign in again",
-    oauthContext: "OAuth 2.1",
   },
   de: {
     cockpit: "Zum Cockpit",
@@ -235,7 +240,6 @@ const PAGE_COPY: Record<
     signInHeading: "Bei SubKit anmelden",
     signInFailed: "Anmeldung fehlgeschlagen",
     signInAgain: "Neu anmelden",
-    oauthContext: "OAuth 2.1",
   },
 };
 
@@ -251,7 +255,6 @@ export interface ResultPage {
   lines: readonly string[];
   command?: string | null;
   cockpitHref: string;
-  context: string;
 }
 
 export function renderResultPage(result: ResultPage, look: PageLook): string {
@@ -264,7 +267,6 @@ export function renderResultPage(result: ResultPage, look: PageLook): string {
   return renderSinglePage({
     look,
     surface: "auth",
-    context: result.context,
     body: `<div class="stack" data-testid="auth-result" data-result-kind="${result.kind}"${alert}>${pageHead({ title: result.title, slot: "auth-heading", line: statement })}${qualifiers}${command}</div>${pageActions(cockpitLink(look.locale, result.cockpitHref))}`,
   });
 }
@@ -347,7 +349,6 @@ export function renderErrorPage(error: SignInError, retryHref: string, look: Pag
   return renderSinglePage({
     look,
     surface: "auth",
-    context: copy.oauthContext,
     body: `<div class="stack" role="alert">${pageHead({ title, slot: "auth-heading", line: SIGN_IN_ERRORS[look.locale][error] })}</div>${pageActions(linkButton(retryHref, action, "primary", ' data-testid="auth-retry"'))}`,
   });
 }
@@ -387,7 +388,6 @@ export function renderProviderChoice(
   return renderSinglePage({
     look,
     surface: "auth",
-    context: copy.oauthContext,
     body: `${pageHead({ title: copy.signInHeading, slot: "auth-heading", line: signInLine(look.locale, purpose, choices.length > 1) })}${pageActions(links, { stack: true, slot: "provider-actions" })}`,
     ...(footer ? { footer } : {}),
   });
@@ -398,7 +398,6 @@ export function renderLocalSignInRefused(chooserHref: string, look: PageLook): s
   return renderSinglePage({
     look,
     surface: "auth",
-    context: PAGE_COPY[look.locale].oauthContext,
     body: `<div class="stack" role="alert">${pageHead({ title: copy.refusedTitle, slot: "auth-heading", line: copy.refusedLine })}</div>${pageActions(linkButton(chooserHref, copy.method.oidc, "primary", ' data-testid="auth-account-sign-in"'))}`,
   });
 }
@@ -424,8 +423,7 @@ export function renderLocalLogin(
     look,
     surface: "auth",
     passkeyLogin: true,
-    context: PAGE_COPY[look.locale].oauthContext,
-    body: `${pageHead({ title: passkeyOnly ? copy.passkeyTitle : copy.method.password, slot: "auth-heading", line: passkeyOnly ? copy.passkeyLine : copy.passwordLine })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${escapeHtml(state)}"><label class="field">${copy.workspace}<input name="tenant_slug" autocomplete="organization" required></label><label class="field">${copy.email}<input type="email" name="email" autocomplete="username webauthn" required></label>${passwordField}${pageActions(`${linkButton(back, copy.back, "outline", ' data-testid="auth-local-back"')}${submit}`)}</form><div class="stack">${passkeyButton}<p class="error" id="passkey-error" role="alert" hidden>${escapeHtml(copy.passkeyFailed)}</p></div>`,
+    body: `${pageHead({ title: passkeyOnly ? copy.passkeyTitle : copy.method.password, slot: "auth-heading", line: passkeyOnly ? copy.passkeyLine : copy.passwordLine })}<form method="POST" action="/v1/identity/login/password" id="local-password-login"><input type="hidden" name="login_state" value="${escapeHtml(state)}"><label class="field">${copy.workspace}<input type="text" name="tenant_slug" autocomplete="organization" required></label><label class="field">${copy.email}<input type="email" name="email" autocomplete="username webauthn" required></label>${passwordField}${pageActions(`${linkButton(back, copy.back, "outline", ' data-testid="auth-local-back"')}${submit}`)}</form><div class="stack">${passkeyButton}<p class="error" id="passkey-error" role="alert" hidden>${escapeHtml(copy.passkeyFailed)}</p></div>`,
   });
 }
 
@@ -437,11 +435,9 @@ export function renderApiKeyLogin(
   look: PageLook,
 ): string {
   const de = look.locale === "de";
-  const copy = PAGE_COPY[look.locale];
   return renderSinglePage({
     look,
     surface: "auth",
-    context: copy.oauthContext,
     body: `${pageHead({ title: de ? "Mit API-Schlüssel anmelden" : "Sign in with API key", slot: "auth-heading", line: de ? "Verwende einen bereichsgebundenen SubKit API-Schlüssel." : "Use a scoped SubKit API key." })}<form method="POST" action="${escapeHtml(action)}"><input type="hidden" name="provider" value="${escapeHtml(providerId)}"><input type="hidden" name="login_state" value="${escapeHtml(state)}"><label class="field">${de ? "API-Schlüssel" : "API key"}<input type="password" name="api_key" autocomplete="current-password" required></label>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}${pageActions(`${linkButton(`/v1/identity/login/start?login_state=${encodeURIComponent(state)}`, de ? "Zurück" : "Back", "outline", ' data-testid="auth-api-key-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form>`,
   });
 }
@@ -486,7 +482,6 @@ export function renderConsentPage(opts: {
   return renderSinglePage({
     look: opts.look,
     surface: "auth",
-    context: PAGE_COPY[opts.look.locale].oauthContext,
     body: `${pageHead({ title: de ? "Zugriff erlauben" : "Allow access", slot: "auth-heading", lineHtml: asks })}${clientUri}<p class="muted">${signedIn} ${escapeHtml(opts.userEmail)}</p><form method="POST" action="/v1/oauth/authorize/decision"><p class="muted">${can}</p><ul class="scopes">${scopeItems}</ul>${hidden}${pageActions(`<button name="decision" value="deny" class="button outline">${deny}</button><button name="decision" value="approve" class="button primary">${approve}</button>`)}<button name="decision" value="switch_account" class="link">${switchAccount}</button></form>`,
   });
 }
@@ -505,7 +500,6 @@ const NOTICE_COPY: Record<
     bundleMissingLine: string;
     returnInvalidTitle: string;
     returnInvalidLine: string;
-    context: string;
   }
 > = {
   en: {
@@ -523,7 +517,6 @@ const NOTICE_COPY: Record<
     returnInvalidTitle: "This sign-in link is invalid",
     returnInvalidLine:
       "Its return address leads outside the Cockpit. Open the Cockpit and sign in there.",
-    context: "Engine",
   },
   de: {
     notFoundTitle: "Diese Seite gibt es nicht",
@@ -540,7 +533,6 @@ const NOTICE_COPY: Record<
     returnInvalidTitle: "Dieser Anmeldelink ist ungültig",
     returnInvalidLine:
       "Seine Rücksprungadresse führt aus dem Cockpit hinaus. Öffne das Cockpit und melde dich dort an.",
-    context: "Engine",
   },
 };
 
@@ -549,7 +541,6 @@ export function renderNotFoundPage(look: PageLook): string {
   return renderSinglePage({
     look,
     surface: "not-found",
-    context: copy.context,
     body: `${pageHead({ title: copy.notFoundTitle, slot: "failure-state", line: copy.notFoundLine })}${pageActions(cockpitLink(look.locale), { slot: "failure-actions" })}`,
   });
 }
@@ -562,7 +553,6 @@ export function renderServerErrorPage(look: PageLook, reference: string | null):
   return renderSinglePage({
     look,
     surface: "fatal-error",
-    context: copy.context,
     body: `${pageHead({ title: copy.errorTitle, slot: "failure-state", line: copy.errorLine })}${shown}${pageActions(cockpitLink(look.locale), { slot: "failure-actions" })}`,
   });
 }
@@ -578,7 +568,6 @@ export function renderUnavailablePage(look: PageLook, part: UnavailablePart): st
   return renderSinglePage({
     look,
     surface: "fatal-error",
-    context: copy.context,
     body: `${pageHead({ title, slot: "failure-state", line })}${pageActions(linkButton("/", PAGE_COPY[look.locale].start, "primary", ' data-testid="page-start-link"'), { slot: "failure-actions" })}`,
   });
 }
@@ -588,7 +577,6 @@ export function renderInvalidReturnPage(look: PageLook): string {
   return renderSinglePage({
     look,
     surface: "auth",
-    context: PAGE_COPY[look.locale].oauthContext,
     body: `${pageHead({ title: copy.returnInvalidTitle, slot: "auth-heading", line: copy.returnInvalidLine })}${pageActions(cockpitLink(look.locale))}`,
   });
 }

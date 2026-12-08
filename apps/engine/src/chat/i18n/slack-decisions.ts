@@ -22,7 +22,6 @@ export interface SlackDecisionCopy {
   ownership: string;
   failed: string;
   page: {
-    context: string;
     title: string;
     line: (slackUser: string, team: string, email: string) => string;
     confirm: string;
@@ -68,7 +67,6 @@ export const SLACK_DECISION_COPY: Record<SlackDecisionLocale, SlackDecisionCopy>
     ownership: "This Slack workspace is not verified yet. Make the decision in SubKit.",
     failed: "That didn’t work. Nothing was changed. Open the decision in SubKit.",
     page: {
-      context: "Slack",
       title: "Link your Slack account",
       line: (slackUser, team, email) =>
         `Link the Slack account ${slackUser} in workspace ${team} to your SubKit account ${email}?`,
@@ -117,7 +115,6 @@ export const SLACK_DECISION_COPY: Record<SlackDecisionLocale, SlackDecisionCopy>
     ownership: "Dieser Slack-Workspace ist noch nicht bestätigt. Entscheide in SubKit.",
     failed: "Das hat nicht geklappt. Geändert wurde nichts. Öffne die Entscheidung in SubKit.",
     page: {
-      context: "Slack",
       title: "Slack-Konto verknüpfen",
       line: (slackUser, team, email) =>
         `Das Slack-Konto ${slackUser} im Workspace ${team} mit deinem SubKit-Konto ${email} verknüpfen?`,
