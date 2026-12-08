@@ -63,6 +63,46 @@ describe("journey invariants", () => {
     expect(await check()).toEqual([]);
   });
 
+  test("a run whose closing audit row lands during the check is not a gap", async () => {
+    const closing = await execution("succeeded");
+    const row = (action: string) => ({
+      id: uuid(),
+      tenant_id: ctx.tenantId,
+      actor_type: "system" as const,
+      action,
+      resource_type: "execution",
+      resource_id: closing,
+      result: "success" as const,
+    });
+    await ctx.testDb.db.insert(auditLog).values(row("execution.started"));
+    const db = ctx.testDb.db;
+    let closed = false;
+    const racing = new Proxy(db, {
+      get(target, key, receiver) {
+        if (key !== "execute") return Reflect.get(target, key, receiver);
+        return async (...args: Parameters<typeof db.execute>) => {
+          const result = await target.execute(...args);
+          const sawGap = (result.rows as { id?: unknown; status?: unknown }[]).some(
+            (r) => r.id === closing && r.status === "succeeded",
+          );
+          if (sawGap && !closed) {
+            closed = true;
+            await target.insert(auditLog).values(row("execution.completed"));
+          }
+          return result;
+        };
+      },
+    });
+    const violations = await journeyInvariantViolations({
+      db: racing,
+      knownSecrets: [SECRET],
+      logs: () => [],
+      liveWorker: () => false,
+    });
+    expect(closed).toBe(true);
+    expect(violations).toEqual([]);
+  });
+
   test("each broken rule is named", async () => {
     const running = await execution("running");
     expect(await check([running])).toEqual([]);
