@@ -213,6 +213,7 @@ export function AuditKindDetail({ entry, kind }: { entry: TimelineEntry; kind: A
       {kind === "error" ? (
         <TechDetail
           kind="audit"
+          disclosureLabel={t("audit.detail.technical")}
           title={t("audit.detail.technical")}
           testId="audit-error-tech"
           rows={tech}

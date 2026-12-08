@@ -505,6 +505,7 @@ function AuditDetail({
       />
       <TechDetail
         kind="audit"
+        disclosureLabel={t("audit.detail.technical")}
         testId="audit-detail"
         rows={facts
           .filter((fact) => fact.tech && fact.value !== missing)

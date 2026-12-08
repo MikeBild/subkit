@@ -38,9 +38,12 @@ export function violations(entries: Copy[], rule: "R7" | "R8"): string[] {
       (entry.catalog === "cockpit" && technicalCopyKeys.has(entry.key)) ||
       (entry.catalog === "desktop" && desktopTechnicalKeys.has(entry.key))
         ? []
-        : [...new Set(entry.text.match(pattern) ?? [])].map((term) =>
-            JSON.stringify([entry.catalog, entry.locale, entry.key, term]),
-          ),
+        : [
+            ...new Set(
+              (rule === "R8" ? entry.text.replace(/\{[^}]+\}/g, " ") : entry.text).match(pattern) ??
+                [],
+            ),
+          ].map((term) => JSON.stringify([entry.catalog, entry.locale, entry.key, term])),
     )
     .sort();
 }

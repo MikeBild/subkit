@@ -55,3 +55,11 @@ Compile Cockpit's real CSS entry through its Vite configuration and Tailwind plu
 ## Review of de35a9f4
 
 Merge current main and keep its release-approved Details title in both locales (the owner's latest instruction supersedes AC-5's old title). Count visible decorative dots alongside text on each real Collection item with compiled Cockpit CSS; coalesce only the first adjacent dot with its label. Exercise duplicate text, StatusDot and Pill controls at 375, 1280 and 1440 × 900. Detect platform named monospace families as well as generic monospace in computed CSS; retain the generic escape and add Courier New. Preserve audit change reasons, disclosure accessibility and interaction checks. No production UI redesign or reference change. Full Audit reference comparison remains release coordination work.
+
+## Binding owner decisions, 2026-12-08 14:44–14:45
+
+Change only audit.run.engine to DE “Workflow {workflow} · von SubKit gestartet” and EN “Workflow {workflow} · started by SubKit”; retain engine trigger and actor storage. R8 scans literal copy with interpolation slots replaced by spaces using the same brace syntax as interpolate; slots are not displayed words. Preserve httpTargetInvalid and its caller. Add surrounding-word controls without exceptions or ceiling growth.
+
+Audit disclosures explicitly use audit.detail.technical: Technisch / Technical. Add an optional disclosureLabel to TechDetail, separate from its report title; all other views retain the default Details. This supersedes both original AC-5's Technische Angaben / Technical details and the interim all-Details instruction. Apply it to AuditKindDetail and Audit timeline's technical facts. Keep closed state, keyboard behavior and containment. Real localized accessibility tests distinguish Audit from DetailPage.
+
+The historical Main.dc.html:676 reference specifies native collapsed details with code inside and a 1440 × 900 preview; the owner explicitly approves its Audit wording. Current implementation retains its existing button disclosure interaction. 375/1280 are functional coverage, not separate reference variants. Full rendered reference comparison remains unverified pending the design runtime; no pixel-equivalence claim.

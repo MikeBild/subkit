@@ -52,6 +52,7 @@ function useDetails(kind: ErrorKind, server?: string, at?: number) {
 }
 
 export interface TechDetailProps {
+  disclosureLabel?: string | undefined;
   kind: ErrorKind;
   server?: string | undefined;
   rows?: [string, string][] | undefined;
@@ -69,6 +70,7 @@ export function TechDetail({
   kind,
   server,
   rows: given,
+  disclosureLabel,
   at,
   defaultOpen,
   testId,
@@ -96,7 +98,7 @@ export function TechDetail({
         onClick={() => setOpen(!open)}
       >
         <ChevronRight className={cn(QUIET_DISCLOSURE_CHEVRON, open && "rotate-90")} aria-hidden />
-        {t.err.tech}
+        {disclosureLabel ?? t.err.tech}
       </button>
       {open && (
         <div

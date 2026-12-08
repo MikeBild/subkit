@@ -35,7 +35,8 @@ for (const locale of ["de", "en"] as const)
                 </I18nContext.Provider>
               </UiProvider>,
             );
-            const title = "Details";
+            const title =
+              surface === "audit" ? (locale === "de" ? "Technisch" : "Technical") : "Details";
             expect(technicalErrors(dom.document, title)).toEqual([]);
             expect(dom.document.body.textContent).not.toContain(raw);
             const toggle = dom.document.querySelector<HTMLButtonElement>("button[aria-expanded]");
@@ -191,8 +192,9 @@ test("AC-5/9: browser validates localized accessible names and desktop-only mono
   const css = await cockpitCss();
   try {
     for (const locale of ["de", "en"] as const) {
-      const title = "Details";
       for (const surface of ["detail", "audit"]) {
+        const title =
+          surface === "audit" ? (locale === "de" ? "Technisch" : "Technical") : "Details";
         const html = renderToStaticMarkup(
           <UiProvider lang={locale}>
             <I18nContext.Provider value={i18nValue(locale)}>
