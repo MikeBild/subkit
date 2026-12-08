@@ -65,7 +65,6 @@ export const aiSetupEn = {
     "The model didn’t answer within 20 seconds. Try again or choose another model.",
   "modelCheck.code.ai_connection_model_refused":
     "The model didn’t answer. Check the server address, the model and the key.",
-  "modelCheck.reason": "The provider says: “{reason}”",
   "modelCheck.suggestion": "{model} on the same connection answered.",
   "modelCheck.switch": "Switch to {model}",
   "modelCheck.continue": "Continue anyway",
@@ -145,7 +144,6 @@ export const aiSetupDe: Record<keyof typeof aiSetupEn, string> = {
     "Das Modell hat nicht innerhalb von 20 Sekunden geantwortet. Versuch es noch einmal oder wähle ein anderes Modell.",
   "modelCheck.code.ai_connection_model_refused":
     "Das Modell hat nicht geantwortet. Prüfe Serveradresse, Modell und Schlüssel.",
-  "modelCheck.reason": "Der Anbieter meldet: „{reason}“",
   "modelCheck.suggestion": "{model} auf derselben Verbindung hat geantwortet.",
   "modelCheck.switch": "Zu {model} wechseln",
   "modelCheck.continue": "Trotzdem fortfahren",

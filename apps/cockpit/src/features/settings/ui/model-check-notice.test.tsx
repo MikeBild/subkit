@@ -79,7 +79,7 @@ describe("the model check reason", () => {
 });
 
 describe("the model check notice", () => {
-  test("names the reason and offers the switch next to continue anyway", () => {
+  test("names the localized check and offers the switch next to continue anyway", () => {
     const failure = modelCheckFailureOf({
       code: "ai_connection_model_not_found",
       reason: "The model `gpt-9` does not exist",
@@ -90,15 +90,15 @@ describe("the model check notice", () => {
     const de = plain(
       render(<ModelCheckNotice failure={failure} onSwitch={noop} onContinue={noop} />, "de"),
     );
-    expect(de).toContain("gpt-9");
-    expect(de).toContain(failure.reason);
+    expect(de).not.toContain("gpt-9");
+    expect(de).not.toContain(failure.reason);
     expect(de).toContain(failure.suggestedModel);
     const en = plain(
       render(<ModelCheckNotice failure={failure} onSwitch={noop} onContinue={noop} />, "en"),
     );
     expect(en).toContain("Switch to gpt-4.1-nano");
     expect(en).toContain("Continue anyway");
-    expect(en).toContain("The provider says: “The model `gpt-9` does not exist”");
+    expect(en).not.toContain("The model `gpt-9` does not exist");
   });
 
   test("without a suggestion there is no switch, only continue anyway", () => {

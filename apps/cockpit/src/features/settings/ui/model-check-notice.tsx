@@ -24,12 +24,7 @@ export function ModelCheckNotice({
       data-testid={testId}
       data-code={failure.code}
     >
-      <p className="font-medium text-destructive">{t(MODEL_CHECK_SENTENCE[failure.code])}</p>
-      {failure.reason ? (
-        <p className="break-words text-xs text-muted-foreground" data-testid={`${testId}-reason`}>
-          {t("modelCheck.reason", { reason: failure.reason })}
-        </p>
-      ) : null}
+      <p className="font-medium text-destructive-ink">{t(MODEL_CHECK_SENTENCE[failure.code])}</p>
       {suggested ? (
         <p className="text-sm" data-testid={`${testId}-suggestion`}>
           {t("modelCheck.suggestion", { model: suggested })}
