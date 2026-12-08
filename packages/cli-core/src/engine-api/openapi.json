@@ -71219,7 +71219,7 @@
         "tags": [
           "workflows"
         ],
-        "summary": "Activate a reviewed saved draft from a human browser without authorizing runs; a run starts only when start_run is set",
+        "summary": "Activate a reviewed saved draft from a human browser without authorizing runs; start_run with conversation_id starts the run that chat prepared, in the chosen execution_environment (dev or prod)",
         "security": [
           {
             "bearerAuth": []
@@ -71285,7 +71285,7 @@
         },
         "responses": {
           "200": {
-            "description": "Activated without execution authority; no run starts unless start_run is set",
+            "description": "Activated without execution authority; live_test reports the run start_run requested, in the chosen execution_environment, or not_requested",
             "content": {
               "application/json": {
                 "schema": {
@@ -71527,7 +71527,7 @@
         "tags": [
           "workflows"
         ],
-        "summary": "Grant a reviewed finite boundary from an authenticated human browser; no run starts unless start_run is set",
+        "summary": "Grant a reviewed finite boundary from an authenticated human browser; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
         "security": [
           {
             "bearerAuth": []
@@ -71621,7 +71621,7 @@
         },
         "responses": {
           "201": {
-            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set",
+            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
             "content": {
               "application/json": {
                 "schema": {
@@ -71824,7 +71824,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set",
+            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
             "content": {
               "application/json": {
                 "schema": {
@@ -71919,7 +71919,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set",
+            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
             "content": {
               "application/json": {
                 "schema": {

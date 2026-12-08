@@ -225,6 +225,73 @@ isolated("Chat (en) › describe › draft › review › approve the environmen
   chatToRun("en"),
 );
 
+isolated(
+  "Chat › turning on in production opens no second run card, only the status line stays",
+  async () => {
+    let on = false;
+    const bodies: unknown[] = [];
+    const base = `/v1/conversations/${CONVERSATION}`;
+    const turnedOn = () => {
+      const saved = detail("ran");
+      return {
+        ...saved,
+        conversation: conversationRecord(TITLE),
+        resume_summary: {
+          ...saved.resume_summary,
+          stage: "workflow_saved",
+          live_test: null,
+          pending_approval: null,
+        },
+      };
+    };
+    const app = await mount(`/chat/${CONVERSATION}`, {
+      permissions: [...BASE_PERMISSIONS, "conversation:read", "schedule:read"],
+      routes: {
+        "/v1/conversations": () => ({ items: [conversationRecord(TITLE)], next_cursor: null }),
+        [base]: () => (on ? turnedOn() : detail("draft")),
+        [`${base}/tool-policies`]: () => ({ policies: {}, eligible_no_confirm_tools: [] }),
+        [`POST ${base}/workflow-reviews`]: () => ({
+          ...receipt(false, false),
+          run_input_available: false,
+        }),
+        [`POST ${base}/workflow-reviews/${RECEIPT}/finalize`]: (_url, init) => {
+          bodies.push(init?.body ? JSON.parse(String(init.body)) : null);
+          on = true;
+          return { ...receipt(true, true), run_input_available: false };
+        },
+        [`/v1/workflows/${WORKFLOW}`]: () => workflow,
+        [`/v1/workflows/${WORKFLOW}/automation-status`]: () => ({
+          schedules: [
+            {
+              schedule_id: AUTHORITY,
+              state: "authorized",
+              ready: true,
+              cron: "0 9 * * *",
+              timezone: "Europe/Berlin",
+              environment: "prod",
+              next_run_at: LATER,
+            },
+          ],
+          inbound_hooks: [],
+        }),
+      },
+    });
+    expect(app.find("chat-approval-run-now")?.textContent).toBe(app.t("finalRun.turnOnProd"));
+    await app.click("chat-approval-run-now");
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toMatchObject({ start_run: true });
+    await app.settle();
+    expect(app.find("chat-automation-ready")).not.toBeNull();
+    expect(app.find("chat-live-test-next-step")).toBeNull();
+    expect(app.find("chat-preparation-next-step")).toBeNull();
+    expect(app.dom.window.document.querySelectorAll('[data-testid="chat-approval"]')).toHaveLength(
+      0,
+    );
+    expect(app.text()).not.toContain(app.t("chat.singleRun.title"));
+    expect(app.missingKeys()).toEqual([]);
+  },
+);
+
 isolated("Chat › ↑ recalls my previous messages and ↓ restores the draft", async () => {
   const base = `/v1/conversations/${CONVERSATION}`;
   const app = await mount(`/chat/${CONVERSATION}`, {
@@ -442,6 +509,69 @@ async function typeOnFinalCard(reply: string) {
   await app.click("chat-composer-submit");
   return bodies;
 }
+
+async function retryDeclinedFinalCard(locale: Locale) {
+  const base = `/v1/conversations/${CONVERSATION}`;
+  const sent: unknown[] = [];
+  const declinedCard = {
+    ...confirmCall(SAVE_CALL, SAVE_QUESTION, "save_workflow_draft"),
+    output: { confirmed: false },
+    confirmation_state: "declined",
+    outcome: "denied",
+  };
+  const app = await mount(`/chat/${CONVERSATION}`, {
+    locale,
+    permissions: [...BASE_PERMISSIONS, "conversation:read"],
+    routes: {
+      "/v1/conversations": () => ({ items: [conversationRecord(TITLE)], next_cursor: null }),
+      [base]: () => ({
+        ...detail("ran"),
+        conversation: conversationRecord(TITLE),
+        messages: [
+          textMessage("m1", "user", PROMPT),
+          {
+            id: "m2",
+            role: "assistant",
+            parts: [
+              {
+                type: "tool_call",
+                call_id: SAVE_CALL,
+                tool: "ask_user_confirm",
+                input: declinedCard.input,
+              },
+              {
+                type: "tool_result",
+                call_id: SAVE_CALL,
+                output: declinedCard.output,
+                outcome: "denied",
+                confirmation_state: "declined",
+              },
+            ],
+            model: null,
+            created_at: NOW,
+          },
+        ],
+        tool_calls: [declinedCard],
+        resume_summary: { ...detail("ran").resume_summary, live_test: null },
+      }),
+      [`${base}/tool-policies`]: () => ({ policies: {}, eligible_no_confirm_tools: [] }),
+      [`POST ${base}/messages`]: (_url, init) => {
+        sent.push(init?.body ? JSON.parse(String(init.body)) : null);
+        return stream([outcome(conversationRecord(TITLE))]);
+      },
+    },
+  });
+  expect(app.find("chat-declined")?.textContent).toContain(app.t("chat.declined.save"));
+  await app.click("chat-declined-retry");
+  expect(sent).toEqual([{ message: app.t("chat.declined.runPrompt") }]);
+  expect(sent).not.toContainEqual({ message: app.t("chat.declined.prompt") });
+}
+
+for (const locale of ["de", "en"] as const)
+  isolated(
+    `Chat (${locale}) › try again after not now asks to run, so the final card opens again`,
+    () => retryDeclinedFinalCard(locale),
+  );
 
 isolated("Chat › a typed yes on the final-run card reaches the final-run path", async () => {
   const bodies = await typeOnFinalCard("ja");

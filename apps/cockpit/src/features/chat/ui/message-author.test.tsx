@@ -53,7 +53,6 @@ function render(message: UiMessage, continued: boolean, signedIn = true): string
               onDecision={() => {}}
               onReauth={() => {}}
               onAutomationAdjust={() => {}}
-              onAutomationSingleRun={() => {}}
               onInstruction={() => {}}
               liveReviews={new Set()}
               nameFor={() => null}

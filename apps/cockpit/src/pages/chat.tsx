@@ -413,13 +413,6 @@ export function ChatPage() {
   });
   const budget = budgetPill(budgetPressure(budgetSummary(monthStatus.data)));
   const busy = sendPending || decidePending;
-  const showPreparation = Boolean(
-    resume?.unsaved &&
-      resume?.stage !== "workflow_draft_conflict" &&
-      targetWorkflowId &&
-      !anyQuestion &&
-      status === "ready",
-  );
   const showDraftConflict = Boolean(
     resume?.stage === "workflow_draft_conflict" &&
       targetWorkflowId &&
@@ -432,16 +425,6 @@ export function ChatPage() {
       !resume?.unsaved &&
       targetWorkflowId &&
       !reviewCards.has(targetWorkflowId) &&
-      !anyQuestion &&
-      status === "ready",
-  );
-  const showProdLiveTest = Boolean(
-    resume?.active_target.environment === "prod" &&
-      !heldTarget &&
-      !resume?.unsaved &&
-      !liveTest &&
-      readyAutomations > 0 &&
-      targetWorkflowId &&
       !anyQuestion &&
       status === "ready",
   );
@@ -677,13 +660,11 @@ export function ChatPage() {
                   unanchoredDecision={lookups.unanchored(pendingDecision)}
                   unanchoredChoice={lookups.unanchored(pendingChoice)}
                   unanchoredForm={lookups.unanchored(pendingForm)}
-                  showPreparation={showPreparation}
                   showDraftConflict={showDraftConflict}
                   liveTest={liveTest}
                   showScheduleStep={showScheduleStep}
                   heldTarget={heldTarget}
                   targetWorkflowId={targetWorkflowId}
-                  showProdLiveTest={showProdLiveTest}
                   unsaved={resume?.unsaved}
                   readyAutomations={readyAutomations}
                   readySchedules={readySchedules}

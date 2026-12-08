@@ -11,7 +11,7 @@ export {
   appendUserMessage,
   clearTaskRunCheck,
   completeApprovalBackedElicitation,
-  continueConversationDevLiveTest,
+  continueConversationLiveTest,
   createConversation,
   describeTurnFailure,
   getTaskRunCheck,

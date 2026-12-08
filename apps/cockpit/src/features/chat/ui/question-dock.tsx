@@ -40,13 +40,11 @@ export function QuestionDock({
   unanchoredDecision,
   unanchoredChoice,
   unanchoredForm,
-  showPreparation,
   showDraftConflict,
   liveTest,
   showScheduleStep,
   heldTarget,
   targetWorkflowId,
-  showProdLiveTest,
   unsaved,
   readyAutomations,
   readySchedules,
@@ -63,13 +61,11 @@ export function QuestionDock({
   unanchoredDecision: ChatApproval | null;
   unanchoredChoice: ChatChoice | null;
   unanchoredForm: ChatForm | null;
-  showPreparation: boolean;
   showDraftConflict: boolean;
   liveTest: NonNullable<ConversationDetail["resume_summary"]>["live_test"] | null;
   showScheduleStep: boolean;
   heldTarget: HeldSchedule | undefined;
   targetWorkflowId: string | null;
-  showProdLiveTest: boolean;
   unsaved: boolean | undefined;
   readyAutomations: number;
   readySchedules: ReadySchedule[];
@@ -149,21 +145,6 @@ export function QuestionDock({
           </div>
         </section>
       ) : null}
-      {showPreparation && (
-        <ChatCard
-          testId="chat-preparation-next-step"
-          title={t("chat.preparation.title")}
-          line={t("chat.preparation.effect")}
-          action={
-            <Button
-              onClick={() => void submitTurn(t("chat.preparation.prompt"))}
-              data-testid="chat-continue-preparation"
-            >
-              {t("chat.preparation.continue")}
-            </Button>
-          }
-        />
-      )}
       {showDraftConflict && (
         <ChatCard
           testId="chat-draft-conflict-next-step"
@@ -229,28 +210,12 @@ export function QuestionDock({
               workflowId={targetWorkflowId}
               testId="chat-review-schedule"
               busy={status !== "ready"}
-              onPrepareSingleRun={() => void submitTurn(t("chat.activation.singlePrompt"))}
               onRepair={() => void submitTurn(t("authority.adjustPrompt"))}
             />
           }
         >
           {waitingOn ? <WaitingOnLine name={waitingOn} testId="chat-schedule-waiting-on" /> : null}
         </ChatCard>
-      )}
-      {showProdLiveTest && (
-        <ChatCard
-          testId="chat-live-test-next-step"
-          title={t("chat.liveTest.prepareTitle")}
-          line={t("chat.liveTest.prepareEffect")}
-          action={
-            <Button
-              onClick={() => void submitTurn(t("chat.activation.singlePrompt"))}
-              data-testid="chat-prepare-live-test"
-            >
-              {t("chat.liveTest.prepare")}
-            </Button>
-          }
-        />
       )}
 
       {pairWaiting && !unanchoredDecision && !(showScheduleStep && heldTarget && waitingOn) && (

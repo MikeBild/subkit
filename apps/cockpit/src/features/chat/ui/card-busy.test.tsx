@@ -84,7 +84,6 @@ function render(busyCardId: string | null): string {
             onDecision={() => {}}
             onReauth={() => {}}
             onAutomationAdjust={() => {}}
-            onAutomationSingleRun={() => {}}
             onInstruction={() => {}}
             liveReviews={new Set()}
             nameFor={() => null}

@@ -180,6 +180,33 @@ export function hiddenHandoffFillers(
   );
 }
 
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function declinedFinalCard(tool: ToolPart): boolean {
+  const name = toolNameOf(tool);
+  if (name === "save_workflow_draft") return true;
+  if (name !== "ask_user_confirm") return false;
+  const input = recordOf(tool.input);
+  return (
+    input?.kind === "save_workflow_draft" ||
+    recordOf(input?.commit_intent)?.kind === "save_workflow_draft"
+  );
+}
+
+export function declinedSave(tool: ToolPart): boolean {
+  return toolNameOf(tool).startsWith("save_") || declinedFinalCard(tool);
+}
+
+export function declinedRetryKey(
+  tool: ToolPart,
+): "chat.declined.runPrompt" | "chat.declined.prompt" {
+  return declinedFinalCard(tool) ? "chat.declined.runPrompt" : "chat.declined.prompt";
+}
+
 export function declinedTail(
   messages: readonly { role: string; groups: readonly TranscriptGroup[] }[],
 ): ToolPart | null {

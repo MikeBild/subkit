@@ -38,6 +38,7 @@ export type LiveTestContinuation = (request: {
   readonly conversation_id: string;
   readonly workflow_id: string;
   readonly workflow_version_id: string;
+  readonly execution_environment: "dev" | "prod";
 }) => Promise<LiveTest>;
 
 interface HumanScope {
@@ -71,14 +72,14 @@ async function liveTestFor(
   workflow_id: string,
   workflow_version_id: string,
 ): Promise<LiveTest> {
-  if (body.start_run !== true || body.execution_environment !== "dev" || !body.conversation_id)
-    return { state: "not_requested" };
+  if (body.start_run !== true || !body.conversation_id) return { state: "not_requested" };
   return continueLiveTest({
     scope,
     principal: human.principal,
     conversation_id: body.conversation_id,
     workflow_id,
     workflow_version_id,
+    execution_environment: body.execution_environment,
   });
 }
 
@@ -106,7 +107,7 @@ export function workflowDraftActivationOperation(continueLiveTest: LiveTestConti
   return defineOperation<{ id: string; body: ActivateBody }, z.infer<typeof ActivatedSchema>>({
     id: "workflows.drafts.activate",
     summary:
-      "Activate a reviewed saved draft from a human browser without authorizing runs; a run starts only when start_run is set",
+      "Activate a reviewed saved draft from a human browser without authorizing runs; start_run with conversation_id starts the run that chat prepared, in the chosen execution_environment (dev or prod)",
     permission: "workflow:write",
     resource: { type: "workflow", param: "id" },
     effect: "write",
@@ -139,7 +140,8 @@ export function workflowDraftActivationOperation(continueLiveTest: LiveTestConti
       response: ActivatedSchema,
       success: {
         status: 200,
-        description: "Activated without execution authority; no run starts unless start_run is set",
+        description:
+          "Activated without execution authority; live_test reports the run start_run requested, in the chosen execution_environment, or not_requested",
       },
       errors: authorityFailures,
       toInput: ({ param, json }) => ({
@@ -155,7 +157,7 @@ export function grantWorkflowAuthorityOperation(continueLiveTest: LiveTestContin
   return defineOperation<{ id: string; body: GrantBody }, Authority>({
     id: "workflows.authorities.grant",
     summary:
-      "Grant a reviewed finite boundary from an authenticated human browser; no run starts unless start_run is set",
+      "Grant a reviewed finite boundary from an authenticated human browser; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
     permission: "workflow:write",
     resource: { type: "workflow", param: "id" },
     effect: "write",

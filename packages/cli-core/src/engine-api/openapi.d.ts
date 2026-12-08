@@ -11369,7 +11369,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Activate a reviewed saved draft from a human browser without authorizing runs; a run starts only when start_run is set */
+        /** Activate a reviewed saved draft from a human browser without authorizing runs; start_run with conversation_id starts the run that chat prepared, in the chosen execution_environment (dev or prod) */
         post: {
             parameters: {
                 query?: never;
@@ -11396,7 +11396,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Activated without execution authority; no run starts unless start_run is set */
+                /** @description Activated without execution authority; live_test reports the run start_run requested, in the chosen execution_environment, or not_requested */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -11553,7 +11553,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Grant a reviewed finite boundary from an authenticated human browser; no run starts unless start_run is set */
+        /** Grant a reviewed finite boundary from an authenticated human browser; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
         post: {
             parameters: {
                 query?: never;
@@ -11587,7 +11587,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -11755,7 +11755,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -11841,7 +11841,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 200: {
                     headers: {
                         [name: string]: unknown;

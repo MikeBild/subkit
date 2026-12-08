@@ -116,8 +116,7 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
     const previewCheckpoint = draft.state?.checkpoints.workflow_previewed;
     const inputDigest = preview?.input === undefined ? null : workflowJsonDigest(preview.input);
     if (
-      saved?.environment === "dev" &&
-      saved.workflow_version_id &&
+      saved?.workflow_version_id &&
       persisted?.version_id === saved.workflow_version_id &&
       persistedCheckpoint?.ok === true &&
       persistedCheckpoint.mutation_seq === draft.state?.workflow_mutation_seq &&
@@ -144,7 +143,6 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
             live_test: {
               workflow_id,
               workflow_version_id: saved.workflow_version_id,
-              environment: "dev",
               input: preview.input,
               input_digest: inputDigest,
               idempotency_key: `conversation-live-test:${ctx.conversation_id}:${saved.workflow_version_id}:${inputDigest}`,

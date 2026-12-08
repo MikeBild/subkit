@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { type ApiResponse, apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 import { listDevices } from "@/api/devices";
-import { useDefaultEnvironment } from "@/api/setup";
+import { startWorkflowRun } from "@/api/workflow-run";
 import { cockpitApiHref } from "@/app/installation-context";
 import { absolute, chatNewHref } from "@/app/links";
 import { useSession } from "@/app/session";
@@ -65,6 +65,7 @@ import {
   type AuthorityPages,
   withProvisionalAuthority,
 } from "@/features/grants/model/optimistic-authorities";
+import { runAfterGrant } from "@/features/grants/model/run-after-grant";
 import {
   acceptReview,
   authorityGrantInputUntil,
@@ -81,7 +82,7 @@ import {
   renewalSource,
   usePairVisibility,
 } from "@/features/operations";
-import { RunWorkflowDialog } from "@/features/workflows";
+import { useOpenRunSheet } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -126,7 +127,6 @@ export function GrantWorkflowAuthority({
   onCompleted,
   onSetupGrant,
   onPairRequested,
-  onSingleRun,
   onAdjust,
   reviewContent,
   initialEnvironment,
@@ -146,7 +146,6 @@ export function GrantWorkflowAuthority({
   onCompleted?: () => void;
   onPairRequested?: (requestId: string) => void;
   onSetupGrant?: (versionId: string, start: boolean) => void;
-  onSingleRun?: () => void;
   onAdjust?: () => void;
   reviewContent?: ReactNode;
   initialEnvironment?: "dev" | "prod";
@@ -178,23 +177,39 @@ export function GrantWorkflowAuthority({
   const connectorNames = useConnectorNames(open);
   const connectorServices = useConnectorServices(open);
   const connectorCommands = useConnectorCommands(open);
-  const defaultEnvironment = useDefaultEnvironment();
-  const [environment, setEnvironment] = useState<"dev" | "prod">(defaultEnvironment);
+  const openingEnvironment = initialEnvironment ?? "prod";
+  const [environment, setEnvironment] = useState<"dev" | "prod">(openingEnvironment);
   const [limits, setLimits] = useState<ApprovalLimits>(() => approvalLimits(null, new Date()));
   const [reviewVersionId, setReviewVersionId] = useState(versionId);
   const [mayRunOnDevice, setMayRunOnDevice] = useState(true);
   const [runAfter, setRunAfter] = useState(false);
-  const [runRequest, setRunRequest] = useState<number | undefined>(undefined);
   const pairRequired = usePairVisibility(open).hints;
   const pairMode = pairRequired && !activation;
   const activateBeforePair = Boolean(onSetupGrant && activation && pairRequired);
+  const sheets = useOpenRunSheet();
+  const inputSchema = useQuery({
+    queryKey: ["workflow", workflowId, "input-schema"],
+    enabled: open && !onSetupGrant && session.permissions.includes("workflow:run"),
+    queryFn: () => apiCall("get", "/v1/workflows/{id}/input-schema", { path: { id: workflowId } }),
+  });
+  const runPlan = runAfterGrant(inputSchema.data);
+  const directRun = useMutation({
+    mutationFn: (input: Parameters<typeof startWorkflowRun>[2]) =>
+      startWorkflowRun(workflowId, environment, input),
+    onSuccess: (result) => {
+      toast.success(t("run.startedToast"));
+      void invalidateWorkflowAutomation(client, workflowId);
+      if (result.execution_id) sheets.run(result.execution_id);
+    },
+    onError: () => reportFailure(t("run.failed")),
+  });
   function runIfNotStarted(result: unknown) {
     const state =
       result && typeof result === "object" && "live_test" in result
         ? (result.live_test as { state?: string } | null)?.state
         : undefined;
-    if ((state ?? "not_requested") === "not_requested")
-      setRunRequest((current) => (current ?? 0) + 1);
+    if ((state ?? "not_requested") !== "not_requested" || runPlan.kind !== "start") return;
+    directRun.mutate(runPlan.input);
   }
   const titleFacts = useQuery({
     queryKey: ["authority-title", workflowId, reviewVersionId],
@@ -304,7 +319,7 @@ export function GrantWorkflowAuthority({
               choice,
               asked,
               pinned,
-              hint: initialEnvironment,
+              hint: openingEnvironment,
             });
         if (belongs === asked) break;
         asked = belongs;
@@ -494,13 +509,13 @@ export function GrantWorkflowAuthority({
     },
   });
   const activateOnly = useMutation({
-    mutationFn: async (_then: "nothing" | "single_run") => {
+    mutationFn: async () => {
       if (!review || !activation) throw new Error("activation_review_missing");
       return apiCall("post", "/v1/workflows/{id}/activate-draft", {
         path: { id: workflowId },
         body: {
-          ...(conversationId && _then !== "single_run" ? { conversation_id: conversationId } : {}),
-          ...(runAfter && _then !== "single_run" ? { start_run: true } : {}),
+          ...(conversationId ? { conversation_id: conversationId } : {}),
+          ...(runAfter ? { start_run: true } : {}),
           workflow_version_id: reviewVersionId,
           expected_current_version_id: activation.expected_current_version_id,
           expected_manifest_digest: review.digest,
@@ -508,20 +523,17 @@ export function GrantWorkflowAuthority({
         },
       });
     },
-    onSuccess: async (_result, then) => {
+    onSuccess: async (result) => {
       await invalidateWorkflowAutomation(client, workflowId);
       await client.invalidateQueries({ queryKey: ["conversation"] });
       await client.invalidateQueries({ queryKey: ["attention"] });
       await client.invalidateQueries({ queryKey: ["workflows"] });
       await client.invalidateQueries({ queryKey: ["workflow-schedule-holds"] });
       setOpen(false);
-      if (then === "single_run") onSingleRun?.();
-      else {
-        onCompleted?.();
-        if (!showLiveTestResult(_result))
-          toast.success(t(model?.messages.activated ?? "authority.activatedOnly"));
-        if (runAfter) runIfNotStarted(_result);
-      }
+      onCompleted?.();
+      if (!showLiveTestResult(result))
+        toast.success(t(model?.messages.activated ?? "authority.activatedOnly"));
+      if (runAfter) runIfNotStarted(result);
     },
   });
   const repairable = useQuery({
@@ -706,9 +718,8 @@ export function GrantWorkflowAuthority({
     setRunAfter(false);
     setLimits(approvalLimits(null, new Date()));
     seeded.current = false;
-    const opening = initialEnvironment ?? defaultEnvironment;
-    setEnvironment(opening);
-    startReview(opening, undefined, undefined, false);
+    setEnvironment(openingEnvironment);
+    startReview(openingEnvironment, undefined, undefined, false);
   }
   const requested = useRef(openRequest);
   useEffect(() => {
@@ -788,7 +799,7 @@ export function GrantWorkflowAuthority({
                 testId: "authority-activate-only",
                 hint: primaryHint,
               },
-              onSubmit: () => activateOnly.mutate("nothing"),
+              onSubmit: () => activateOnly.mutate(),
             }
           : confirmable && !activateBeforePair && !device?.elsewhere
             ? {
@@ -853,7 +864,7 @@ export function GrantWorkflowAuthority({
                     {
                       label: t("authority.review.activateOnly"),
                       disabled: busy,
-                      onSelect: () => activateOnly.mutate("nothing"),
+                      onSelect: () => activateOnly.mutate(),
                       testId: "authority-activate-only",
                     },
                   ]}
@@ -863,7 +874,7 @@ export function GrantWorkflowAuthority({
                   type="button"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => activateOnly.mutate("nothing")}
+                  onClick={() => activateOnly.mutate()}
                   data-testid="authority-activate-only"
                   title={t(
                     model?.messages.activateOnlyHelp ?? "authority.review.help.activateOnly",
@@ -903,26 +914,6 @@ export function GrantWorkflowAuthority({
                     busy={busy}
                     onRecheck={() => startReview(environment)}
                   />
-                )}
-                {onSingleRun && !incomplete && (
-                  <Button
-                    type="button"
-                    disabled={busy || Boolean(activateOnly.error) || Boolean(incomplete)}
-                    data-testid="authority-single-run"
-                    onClick={() => {
-                      if (activation) activateOnly.mutate("single_run");
-                      else {
-                        setOpen(false);
-                        onSingleRun();
-                      }
-                    }}
-                  >
-                    {t(
-                      activation
-                        ? "chat.activation.singleConfirm"
-                        : "chat.activation.singlePrepare",
-                    )}
-                  </Button>
                 )}
               </>
             ) : null}
@@ -1030,7 +1021,7 @@ export function GrantWorkflowAuthority({
             </div>
           </Section>
         )}
-        {unsupported && !blocked && issues.length === 0 && !onSingleRun && (
+        {unsupported && !blocked && issues.length === 0 && (
           <p className="text-sm" data-testid="authority-needs-adjustment">
             {t("authority.unsupportedSteps", {
               steps: review?.unavailable_steps.join(", ") || t("authority.effects"),
@@ -1195,7 +1186,7 @@ export function GrantWorkflowAuthority({
               toolPinsCompared={review.tool_pins_compared === true}
               compact
               beforeDetails={
-                canRun && (confirmable || carriesOver) && !existing ? (
+                canRun && runPlan.kind === "start" && (confirmable || carriesOver) && !existing ? (
                   <label className="flex items-start gap-2 text-sm" htmlFor="authority-start-run">
                     <Checkbox
                       id="authority-start-run"
@@ -1265,14 +1256,6 @@ export function GrantWorkflowAuthority({
           </div>
         )}
       </FormDialog>
-      {runRequest !== undefined && (
-        <RunWorkflowDialog
-          workflowId={workflowId}
-          workflowName={titleFacts.data?.name ?? ""}
-          liveEnvironment={environment}
-          openRequest={runRequest}
-        />
-      )}
     </>
   );
 }
