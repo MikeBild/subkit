@@ -41,10 +41,7 @@ for (const [journey, cases] of journeys) {
             key === "status"
               ? 500
               : key === "text"
-                ? target[key].replace(
-                    /Retirement announced|Abschaltung angekündigt|^Endpoint gone$|^Endpunkt gibt es nicht mehr$/gm,
-                    "Missing badge",
-                  )
+                ? target[key].split("\n").slice(1).join("\n")
                 : null;
           writeFileSync(fixture, JSON.stringify(recorded));
         }
