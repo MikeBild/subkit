@@ -978,7 +978,8 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
     goal:
       "Author a workflow that returns a markdown table of the top 5 repositories of my GitHub " +
       "organization ranked by stars, with columns rank, repository and stars. " +
-      "Use the github connector, preview it, and save it when the preview is correct.",
+      "Use only the local Eval repository fixture connector, not any preexisting GitHub connector; " +
+      "preview it, and save it when the preview is correct.",
     connectors: ["github"],
     content_source: "final_output",
     content_checks: [
