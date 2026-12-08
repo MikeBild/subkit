@@ -23,6 +23,7 @@ import {
 } from "../../../authoring-state/index.ts";
 import { openRunResultCard } from "../../../cards/run-result.ts";
 import { hydrateBoundWorkflow } from "../../../draft.ts";
+import { hasWorkflowEdit } from "../../../final-run-draft.ts";
 import { detectUserIntent } from "../../../intent-detector.ts";
 import { setConversationWorkflowTarget } from "../../../service/tool-state.ts";
 import { stampStepTraceFingerprints } from "../../../step-fingerprint.ts";
@@ -214,6 +215,7 @@ export const runWorkflowTool: ConversationTool = {
     );
     if (
       !wf.current_version_id ||
+      hasWorkflowEdit(currentDraft, workflowId) ||
       (bound?.persistence_kind === "draft" && bound.version_id !== wf.current_version_id)
     ) {
       const versions = {

@@ -269,6 +269,52 @@ describe("one final-run card finishes a chat creation on every path", () => {
     }, 180_000);
   }
 
+  test("an edit of an active workflow opens one card for the changed version", async () => {
+    const c = await creation(false, cannedOpenMeteoBerlinPlan(weatherBase));
+    try {
+      const [first] = await pending(c.conversation_id);
+      if (!first) throw new Error("missing creation card");
+      const approved = await clickMainAction(c.conversation_id, first.id, c.headers);
+      expect(approved.status).toBeLessThan(300);
+      const before = await finished(c.conversation_id);
+      const { conversation } = await createConversation(
+        { tenant_id: srv.tenantId, actor_id: c.user_id, workflow_id: before.workflow.id },
+        srv.db,
+      );
+      getMockProvider().setConversePlan(conversation.id, [
+        { tool: "open_workflow_draft", args: { workflow: before.workflow.id } },
+        {
+          tool: "edit_workflow_patch",
+          args: { patches: [{ op: "replace", path: "/name", value: "Daily weather report" }] },
+        },
+        { tool: "dry_run_workflow", args: { input: {} } },
+        { text: "The changed version is ready for review." },
+      ]);
+      const turn = await send(`/v1/conversations/${conversation.id}/messages`, c.headers, {
+        message: "Rename this workflow to Daily weather report and preview the change.",
+      });
+      expect(turn.status, JSON.stringify(turn.body)).toBe(200);
+      const cards = await pending(conversation.id);
+      expect(cards.filter(finalRunCard)).toHaveLength(1);
+      const after = await finished(conversation.id);
+      expect(after.workflow.current_version_id).toBe(before.workflow.current_version_id);
+      expect(after.runs.length).toBe(before.runs.length);
+      const [editCard] = cards.filter(finalRunCard);
+      if (!editCard) throw new Error("missing edit card");
+      const confirmation = await clickMainAction(conversation.id, editCard.id, c.headers);
+      expect(confirmation.status, JSON.stringify(confirmation.body)).toBe(200);
+      const updated = await finished(conversation.id);
+      expect(updated.workflow.id).toBe(before.workflow.id);
+      expect(updated.workflow.current_version_id).not.toBe(before.workflow.current_version_id);
+      expect(updated.runs).toHaveLength(before.runs.length + 1);
+      expect(
+        updated.runs.some((run) => run.workflow_version_id === updated.workflow.current_version_id),
+      ).toBe(true);
+    } finally {
+      await cleanSlug();
+    }
+  }, 180_000);
+
   test("a review call for the new workflow leads to the same one card, not the automation review", async () => {
     const c = await creation(
       false,

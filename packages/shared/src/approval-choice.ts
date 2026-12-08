@@ -83,14 +83,31 @@ export function recommendEnvironment(
   }
   const [only] = possible;
   if (possible.length === 1 && only) return { environment: only, reason: "only_possible" };
-  return { environment: "dev", reason: "started_manually" };
+  return { environment: "prod", reason: "started_manually" };
 }
 
 export function approvalChoice(
   preview: Partial<ApprovalPreviewLike>,
-  requested: ReviewEnvironment = "dev",
+  requested: ReviewEnvironment = "prod",
+  fixed = false,
 ): ApprovalChoice {
   const { environments, recommended_environment: recommended } = preview;
+  if (fixed) {
+    const assessment = environments?.[requested];
+    if (assessment && !assessment.possible)
+      return {
+        kind: "none",
+        reasons: assessment.reasons.map((block) => ({ ...block, environment: requested })),
+      };
+    return {
+      kind: "single",
+      environment: requested,
+      reason:
+        recommended?.environment === requested && recommended.reason !== "none_possible"
+          ? recommended.reason
+          : "started_manually",
+    };
+  }
   if (!environments || !recommended)
     return {
       kind: "choice",

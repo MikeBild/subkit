@@ -10,6 +10,7 @@ import {
   finalRunCardReachable,
   finalRunDraftDigest,
   finalRunNeedsLink,
+  hasWorkflowEdit,
 } from "./final-run-draft.ts";
 import { expireDueFinalRunCards } from "./final-run-expiry.ts";
 import { requestFinalRunLink } from "./final-run-link.ts";
@@ -108,7 +109,13 @@ export async function openFinalRunCardAfterTurn(
   const promised = promisedWorkflow(result.events);
   const target =
     promised ?? (await conversationWorkflowTarget(p.db, p.tenant_id, p.conversation_id));
-  if (!(await workflowStillNew(p.db, p.tenant_id, target))) return result;
+  if (
+    !promised &&
+    target &&
+    !hasWorkflowEdit(draft, target) &&
+    !(await workflowStillNew(p.db, p.tenant_id, target))
+  )
+    return result;
   await expireDueFinalRunCards(p.db, p);
   const questions = await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db);
   if (questions.some((question) => question.status === "pending")) return result;
@@ -144,7 +151,7 @@ export async function openFinalRunCardAfterTurn(
   logger.info({
     module: "conversation",
     action: "final_run.card_opened",
-    msg: "the green trial run of a new workflow ends at its one final-run card",
+    msg: "the successful workflow trial opened its final-run card",
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
     elicitation_id: opened.elicitation_id,

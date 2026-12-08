@@ -14,7 +14,6 @@ import {
 } from "../db/schema/index.ts";
 import { draftApprovalDecision, workflowApprovalDecision } from "../execution/index.ts";
 import { boundaryEffectsOf, pairApprovalRequired } from "../identity/index.ts";
-import { personalDefaultEnvironment } from "../identity/setup-preferences.ts";
 import { invalidateTenantState } from "../operator/index.ts";
 import { can } from "../rbac/evaluator.ts";
 import { createScheduleLocked } from "../scheduler/repo.ts";
@@ -275,21 +274,6 @@ export async function prepareWorkflowReview(
           : null),
     );
     const { valid_from, valid_until, max_runs } = suggestedBounds;
-    const preferred =
-      input.grant?.environment ?? (await personalDefaultEnvironment(tx, p.tenant_id, p.principal));
-    const devEligible =
-      (preferred === "dev" || (!input.grant && !manifest.eligible_for_repeated_runs)) &&
-      (
-        await resolveWorkflowReviewManifest(
-          {
-            tenant_id: p.tenant_id,
-            workflow_id: saved?.id ?? null,
-            definition: saved_definition,
-            environment: "dev",
-          },
-          tx,
-        )
-      ).eligible_for_repeated_runs;
     const approvalEnvironment = input.grant?.environment ?? "prod";
     const approval = await draftApprovalDecision(tx, {
       tenant_id: p.tenant_id,
@@ -335,11 +319,9 @@ export async function prepareWorkflowReview(
       actions: { activate: input.activate, grant: input.grant, schedule: input.schedule },
       suggested_actions: {
         activate: false,
-        grant: devEligible
-          ? { environment: "dev" as const, valid_from, valid_until, max_runs }
-          : manifest.eligible_for_repeated_runs
-            ? { environment: "prod" as const, valid_from, valid_until, max_runs }
-            : null,
+        grant: manifest.eligible_for_repeated_runs
+          ? { environment: approvalEnvironment, valid_from, valid_until, max_runs }
+          : null,
         schedule:
           trigger?.kind === "schedule" && typeof trigger.cron === "string"
             ? {

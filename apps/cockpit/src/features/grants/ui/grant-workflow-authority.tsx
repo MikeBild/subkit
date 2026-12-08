@@ -178,6 +178,7 @@ export function GrantWorkflowAuthority({
   const connectorServices = useConnectorServices(open);
   const connectorCommands = useConnectorCommands(open);
   const openingEnvironment = initialEnvironment ?? "prod";
+  const productionReview = !onSetupGrant && openingEnvironment === "prod";
   const [environment, setEnvironment] = useState<"dev" | "prod">(openingEnvironment);
   const [limits, setLimits] = useState<ApprovalLimits>(() => approvalLimits(null, new Date()));
   const [reviewVersionId, setReviewVersionId] = useState(versionId);
@@ -311,7 +312,7 @@ export function GrantWorkflowAuthority({
       let asked = env;
       let result = await preview(asked);
       if (!isLatest(token)) throw superseded();
-      let choice = approvalChoice(result, asked);
+      let choice = approvalChoice(result, asked, productionReview);
       for (let round = 0; round < 2; round++) {
         const belongs = onSetupGrant
           ? "dev"
@@ -325,7 +326,7 @@ export function GrantWorkflowAuthority({
         asked = belongs;
         result = await preview(asked);
         if (!isLatest(token)) throw superseded();
-        choice = approvalChoice(result, asked);
+        choice = approvalChoice(result, asked, productionReview);
       }
       const preparationKey = `${workflowId}:${targetVersion}:${asked}`;
       const mayRun = session.permissions.includes("workflow:run");
@@ -597,7 +598,8 @@ export function GrantWorkflowAuthority({
     sample && prepare.error instanceof ApiError && prepare.error.code === "input_schema_violation"
       ? prepare.error.message
       : null;
-  const blocked = decision !== null && approvalChoice(decision, environment).kind === "none";
+  const blocked =
+    decision !== null && approvalChoice(decision, environment, productionReview).kind === "none";
   const unsupported = review && (blocked || !review.eligible_for_repeated_runs);
   const deliveries =
     review?.manifest.effects.flatMap((effect) =>
@@ -1054,6 +1056,7 @@ export function GrantWorkflowAuthority({
           {decision && (
             <GrantEnvironmentDecision
               preview={decision}
+              fixedEnvironment={productionReview}
               environment={environment}
               busy={busy || Boolean(onSetupGrant)}
               onSelect={(value) => {

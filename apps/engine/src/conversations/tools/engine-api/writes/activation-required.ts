@@ -45,7 +45,6 @@ export async function finalRunCardAfterTrial(
   },
   input: unknown,
 ): Promise<ToolResult | null> {
-  if (versions.current_version_id !== null) return null;
   const principal = ctx.principal ?? (await resolveConversationPrincipal(ctx));
   if (!finalRunCardReachable(ctx.surface, principal)) return null;
   const bound = ctx
