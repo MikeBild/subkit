@@ -241,7 +241,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
         approval_id: view.approval_id,
         tenant_id: view.tenant_id,
       });
-      const { html, status } = approvalStatusPage(look, copy.invalidTitle, copy.invalidMessage);
+      const { html, status } = decisionResultPage(look, problemResult(look, "link"));
       return c.body(html, status, HTML_HEADERS);
     }
 
