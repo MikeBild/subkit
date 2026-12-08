@@ -23,14 +23,6 @@
     "sha256": "b353c96123779892dbf6a34538152e0d1717e967093c80ce0595a0658325c28a",
     "build": "12.1.4"
   },
-  "first-workflow-approval.de.webp": {
-    "sha256": "1693159c0530fab177304852038cff4cf01ebb5028dc8bfd04da241f956280bc",
-    "build": "10.6.0"
-  },
-  "first-workflow-approval.en.webp": {
-    "sha256": "a0dd838590e7d8afeefa0eb52306fed8dc1d4ad15f94e78fa278c32548e6f004",
-    "build": "10.6.0"
-  },
   "first-workflow-run-result.de.webp": {
     "sha256": "b32a1a272008943817c81732235c6dc50a0d46b5a3e2e49881f81e729c556ea7",
     "build": "10.6.0"
