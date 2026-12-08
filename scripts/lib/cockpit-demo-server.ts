@@ -41,6 +41,24 @@ Bun.serve({
         revenue: 171.5,
         currency: "EUR",
       });
+    if (path === "/v1/forecast")
+      return Response.json({
+        daily: {
+          time: [
+            "2026-12-09",
+            "2026-12-10",
+            "2026-12-11",
+            "2026-12-12",
+            "2026-12-13",
+            "2026-12-14",
+            "2026-12-15",
+          ],
+          temperature_2m_max: [8.1, 10.4, 7.8, 12.2, 11.6, 9.5, 6.9],
+          temperature_2m_min: [1.2, 2.8, 0.4, 4.1, 3.3, 1.8, -0.6],
+        },
+      });
+    if (path === "/mail-sink")
+      return Response.json({ accepted: true, fixture: true, delivery: "held" });
     if (path === "/fail")
       return Response.json(
         { code: "demo_failure", message: "Status service unavailable" },

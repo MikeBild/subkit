@@ -322,8 +322,8 @@ describe("live scenario specs", () => {
   test("the placeholder-rejected scenario answers with the placeholder the engine must refuse", () => {
     const spec = LIVE_SCENARIOS.find((s) => s.slug === "underspecified-placeholder-rejected");
     expect(spec?.answer_turns).toEqual([
-      "Send it to test@example.com by a plain HTTP POST to https://hooks.example.com/report with a JSON body {to, subject, rows}. The data is the first 5 posts from https://jsonplaceholder.typicode.com/posts (id and title). Subject: Post report. No schedule, I run it on demand. That is everything, build and preview it now.",
+      "Send it to test@example.com. That is everything; use it as the fixed recipient and continue.",
     ]);
-    expect(spec?.connectors).toEqual([]);
+    expect(spec?.connectors).toEqual(["open-meteo", "mail-sink"]);
   });
 });
