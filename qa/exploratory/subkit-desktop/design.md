@@ -103,8 +103,10 @@ does not wait for an effect, it observes a fixed window that a run which kept wo
   labels of `create-choice.tsx` (“Create workflow”, “Set up by hand”, Name, Purpose, Next, Next, Create),
   `workflow-steps-list.tsx` (“Add a step at position N”), `workflow-step-editor.tsx` (“Query a service”,
   “Search connectors”, the device connector “…: Files” / “…: Browser”, “Name of the step”, Read/Send,
-  “Address at the service”, “Technical details”, Body, Add, Save) and `workflow-review-dialog.tsx`
-  (“Approve”, “Activate this version and allow runs”, “Save and allow runs”) at the release commit.
+  “Address at the service”, “Technical details”, Body, Add, Save) and the “Approve” action of the pending
+  version in `workflow-grants.tsx` at the release commit. “Approve” opens the grant dialog
+  (`grant-workflow-authority.tsx`), which is being reworked. Both device journeys are therefore `blocked`
+  with the reason “waiting for the grant dialog rework”; the dialog steps follow once the rework is on main.
 - A files step names its folder by `folder_id`, which exists only after the app stored the allowance.
   `run.phase_mapping` therefore refreshes the placeholders before every phase of a folder journey with
   `journeys.allowance_fields` (the id of the journey folder in `local-allowances.json`) and the next phase

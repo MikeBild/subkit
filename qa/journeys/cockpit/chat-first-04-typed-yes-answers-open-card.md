@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Person setting ask_before_writing; a users API connector; the mock plan for “please list users from the api” ends with one final-run card after the trial run.  
 **When:** Type “ja” in the composer while the card is open.  
 **Read back through:** Cockpit and independent HTTP readback  
-**Status:** automated, known to fail · suite `chat-first` · F024/F029: a typed “ja” does not answer the open card; the turn repeats the request to decide in the card
+**Status:** automated, known to fail · suite `chat-first` · #1177 sends a typed “ja” on the final-run card to the server; the harness still expects defect F024, so a chat-first rerun and a harness update decide the status
 
 **Then (acceptance criteria):**
 

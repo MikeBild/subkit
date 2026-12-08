@@ -9815,20 +9815,6 @@
       ]
     },
     {
-      "id": "chat-typed-yes-keeps-action-card-open-without-saving",
-      "surface": "cockpit",
-      "persona": "Workspace member",
-      "goal": "A typed “yes” confirms the one open final-run card",
-      "channel": "Cockpit",
-      "status": "spec-only",
-      "criteria": [
-        "With exactly one open final-run card, a typed “yes” confirms it: saved, turned on and one run",
-        "A typed “only save” saves without turning it on or starting a run",
-        "With several open cards, SubKit asks once which one is meant and saves nothing"
-      ],
-      "issue": 635
-    },
-    {
       "id": "cli-align-installed-version-to-older-engine",
       "surface": "cockpit",
       "persona": "CLI-Anwender",
@@ -21121,7 +21107,8 @@
       "id": "desktop-device-step-refused-after-folder-removed",
       "surface": "desktop",
       "suite": "desktop-nightly",
-      "status": "automated"
+      "status": "blocked",
+      "reason": "waiting for the grant dialog rework"
     },
     {
       "id": "desktop-first-start-shows-welcome-without-profile",
@@ -22010,7 +21997,8 @@
       "id": "desktop-stop-ends-device-run-later-steps-not-run",
       "surface": "desktop",
       "suite": "desktop-nightly",
-      "status": "automated"
+      "status": "blocked",
+      "reason": "waiting for the grant dialog rework"
     },
     {
       "id": "desktop-terminal-app-always-blocked",
@@ -35369,7 +35357,7 @@
       ],
       "suite": "chat-first",
       "severity": "major",
-      "reason": "F024/F029: a typed “ja” does not answer the open card; the turn repeats the request to decide in the card"
+      "reason": "#1177 sends a typed “ja” on the final-run card to the server; the harness still expects defect F024, so a chat-first rerun and a harness update decide the status"
     },
     {
       "id": "chat-first-04-yes-without-open-card-writes-nothing",
@@ -35885,6 +35873,10 @@
       "expected": "Each short yes confirms the one open card as a click would: saved, turned on in production, one run, then the result card. The card says it was confirmed by the reply in the chat. “nur speichern” only saves.",
       "readback": "Workflow, authority, executions and the audit entry over an independent API key; the cards of the conversation.",
       "channel": "Cockpit, write fixture log and independent HTTP readback",
+      "source": {
+        "path": "qa/exploratory/slack-chat/chat-typed-approval.mjs",
+        "line": null
+      },
       "status": "spec-only",
       "tier": "regression",
       "severity": "critical",
@@ -35894,7 +35886,8 @@
         "The audit entry of the grant records approval_source typed",
         "A typed “nur speichern”, “only save”, or a bare “speichern” or “save” saves the draft only: nothing is turned on and no run starts"
       ],
-      "reason": "Needs #1170 (final-run card)"
+      "reason": "The exploratory harness covers a typed “yes” on release v14.11.0 or later; the other short replies and “nur speichern” wait for a chat-first harness",
+      "issue": 635
     },
     {
       "id": "chat-first-15-typed-yes-with-two-final-run-cards-asks-once",

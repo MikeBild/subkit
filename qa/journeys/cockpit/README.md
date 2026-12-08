@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-683 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
+682 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -52,7 +52,6 @@
 | [chat-member-recurring-shift-update-uses-saved-rule](chat-member-recurring-shift-update-uses-saved-rule.md) | Freigegebenes Schichtupdate regelmäßig ohne erneute Frage schreiben | spec only |
 | [chat-member-renew-personal-rule-and-verify-expiry](chat-member-renew-personal-rule-and-verify-expiry.md) | Eigene Regel in Cockpit verlängern | spec only |
 | [chat-member-save-reopen-and-revoke-personal-note-rule](chat-member-save-reopen-and-revoke-personal-note-rule.md) | Persönliche Chat-Regel speichern, erneut öffnen und widerrufen | automated |
-| [chat-typed-yes-keeps-action-card-open-without-saving](chat-typed-yes-keeps-action-card-open-without-saving.md) | A typed “yes” confirms the one open final-run card | spec only |
 | [cli-align-installed-version-to-older-engine](cli-align-installed-version-to-older-engine.md) | Installierte CLI gezielt an eine ältere Engine-Version angleichen | automated |
 | [cli-clipper-install-update-preserves-and-selects-profile-destination](cli-clipper-install-update-preserves-and-selects-profile-destination.md) | Beim Clipper-Update Ziel bewahren und neue Installationen gezielt konfigurieren | spec only |
 | [cli-refuse-restore-of-current-file-version](cli-refuse-restore-of-current-file-version.md) | Refuse to restore current file content without appending history | spec only |
