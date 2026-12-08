@@ -178,12 +178,60 @@ test("retiring-to-gone journey requires the Inbox retirement sentence and badge"
   expect(view("Endpoint retires on Mar 10, 2028\nRetirement announced").reason).toBe(false);
   expect(view(sentence).badge).toBe(false);
   expect(view(`${sentence}\nEndpoint gone`).gone_wording).toBe(true);
-  expect(goneView({ text: "The connector “Vendor” needs an update\nEndpoint gone" }, "en")).toEqual(
-    {
-      listed: true,
-      reason: true,
-      badge: true,
-      retiring_badge: false,
-    },
-  );
+  expect(
+    goneView(
+      { name: "Vendor", text: "The connector “Vendor” needs an update\nEndpoint gone" },
+      "en",
+    ),
+  ).toEqual({
+    listed: true,
+    reason: true,
+    badge: true,
+    retiring_badge: false,
+  });
 });
+
+for (const [language, forbidden, wrongName] of [
+  ["en", "The endpoint no longer exists", "The connector “Other” needs an update"],
+  ["de", "Den Endpunkt gibt es nicht mehr", "Der Konnektor „Other“ braucht eine Aktualisierung"],
+]) {
+  test(`bug #1189: 404 rejects explicit gone wording independently in ${language}`, () => {
+    const value = observed();
+    value.cockpit.missing[language] = { name: "Missing", text: forbidden };
+    expect(decide(value).status).toBe("failed");
+    expect(decide(value).deviation.row).toContain("N-1");
+  });
+
+  test(`bug #1189: 410 rejects another connector's error in ${language}`, () => {
+    const value = observed();
+    value.cockpit.gone[language].text = value.cockpit.gone[language].text.replace(
+      language === "en"
+        ? "The connector “Vendor” needs an update"
+        : "Der Konnektor „Vendor“ braucht eine Aktualisierung",
+      wrongName,
+    );
+    expect(decide(value).status).toBe("failed");
+    expect(decide(value).deviation.row).toContain(`G-3 Cockpit Inbox (${language})`);
+  });
+}
+
+for (const container of [
+  "<aside>ROW</aside>",
+  '<main data-testid="inbox-page">ROW</main>',
+  '<div data-slot="collection">ROW</div>',
+]) {
+  test(`bug #1189: reader rejects connector rows outside both Inbox containers: ${container}`, async () => {
+    const row =
+      '<li id="outside-attention:connector:c1"><span title="Other surface">Other surface</span></li>';
+    const dom = new JSDOM(
+      '<main data-testid="inbox-page"><div data-slot="collection"></div></main>' +
+        container.replace("ROW", row),
+    );
+    const result = await inboxRows({
+      evaluate: (fn: () => unknown) =>
+        runInNewContext(`(${fn.toString()})()`, { document: dom.window.document }),
+    });
+    expect(result).toEqual([]);
+    dom.window.close();
+  });
+}

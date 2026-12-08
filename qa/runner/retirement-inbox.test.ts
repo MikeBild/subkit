@@ -13,7 +13,7 @@ import { inboxRows, overviewRows, readOverview } from "../lib/attention-journey.
 
 test("retirement journey reads the Inbox connector row, not the removed overview", async () => {
   const dom = new JSDOM(
-    `<li id="collection-attention:connector:c1"><span title="Vendor">Vendor</span><span>Retiring soon.</span><span>Retirement announced</span></li><div data-testid="attention-item-0">stale</div>`,
+    `<main data-testid="inbox-page"><div data-slot="collection"><li id="collection-attention:connector:c1"><span title="Vendor">Vendor</span><span>Retiring soon.</span><span>Retirement announced</span></li></div></main><div data-testid="attention-item-0">stale</div>`,
   );
   const rows = await inboxRows({
     evaluate: (fn: () => unknown) =>
@@ -78,7 +78,7 @@ for (const prefix of ["/cockpit", "/cockpit/i/workspace-123"]) {
         visited.push(url);
         expect(url).toBe(`http://localhost${prefix}/intake`);
         dom.window.document.body.innerHTML =
-          '<li id="collection-attention:connector:c1"><span title="Vendor">Vendor</span><span>Retiring soon.</span></li>';
+          '<main data-testid="inbox-page"><div data-slot="collection"><li id="collection-attention:connector:c1"><span title="Vendor">Vendor</span><span>Retiring soon.</span></li></div></main>';
       },
       getByTestId: () => ({
         waitFor: async () => {
