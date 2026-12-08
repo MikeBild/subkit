@@ -308,7 +308,7 @@ const SIGN_IN_ERRORS: Record<AuthLocale, Record<SignInError, string>> = {
   },
   de: {
     installation_login_requires_oidc:
-      "Installierte Apps benötigen für die erneute Anmeldung ein bestehendes OIDC-Konto. Mit einem API-Schlüssel kannst du dich im normalen Cockpit anmelden und die Arbeitsbereich-App dort erneut öffnen.",
+      "Installierte Apps benötigen für die erneute Anmeldung ein bestehendes OIDC-Konto. Mit einem API-Key kannst du dich im normalen Cockpit anmelden und die Arbeitsbereich-App dort erneut öffnen.",
     state_expired:
       "Dieser Anmeldeversuch ist abgelaufen oder wurde schon verwendet. Melde dich erneut an.",
     account_not_assigned:
@@ -438,7 +438,7 @@ export function renderApiKeyLogin(
   return renderSinglePage({
     look,
     surface: "auth",
-    body: `${pageHead({ title: de ? "Mit API-Schlüssel anmelden" : "Sign in with API key", slot: "auth-heading", line: de ? "Verwende einen bereichsgebundenen SubKit API-Schlüssel." : "Use a scoped SubKit API key." })}<form method="POST" action="${escapeHtml(action)}"><input type="hidden" name="provider" value="${escapeHtml(providerId)}"><input type="hidden" name="login_state" value="${escapeHtml(state)}"><label class="field">${de ? "API-Schlüssel" : "API key"}<input type="password" name="api_key" autocomplete="current-password" required></label>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}${pageActions(`${linkButton(`/v1/identity/login/start?login_state=${encodeURIComponent(state)}`, de ? "Zurück" : "Back", "outline", ' data-testid="auth-api-key-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form>`,
+    body: `${pageHead({ title: de ? "Mit API-Key anmelden" : "Sign in with API key", slot: "auth-heading", line: de ? "Verwende einen bereichsgebundenen SubKit API-Key." : "Use a scoped SubKit API key." })}<form method="POST" action="${escapeHtml(action)}"><input type="hidden" name="provider" value="${escapeHtml(providerId)}"><input type="hidden" name="login_state" value="${escapeHtml(state)}"><label class="field">${de ? "API-Key" : "API key"}<input type="password" name="api_key" autocomplete="current-password" required></label>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}${pageActions(`${linkButton(`/v1/identity/login/start?login_state=${encodeURIComponent(state)}`, de ? "Zurück" : "Back", "outline", ' data-testid="auth-api-key-back"')}<button class="button primary" type="submit">${de ? "Anmelden" : "Sign in"}</button>`)}</form>`,
   });
 }
 

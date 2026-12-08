@@ -482,6 +482,6 @@ export function registerLoginRoutes(app: OpenAPIHono<AppEnv>): void {
 
 export function apiKeyLoginRefusal(locale: "de" | "en"): string {
   return locale === "de"
-    ? "Dieser API-Schlüssel ist ungültig, abgelaufen oder gehört keiner Person. Mit dem Schlüssel eines Systemkontos meldet man sich nicht im Cockpit an."
+    ? "Dieser API-Key ist ungültig, abgelaufen oder gehört keiner Person. Mit dem Schlüssel eines Systemkontos meldet man sich nicht im Cockpit an."
     : "This API key is invalid, expired, or not owned by a person. A system account's key does not sign in to the Cockpit.";
 }

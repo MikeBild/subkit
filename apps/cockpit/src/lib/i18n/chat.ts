@@ -809,7 +809,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.secretOnce.done": "Kopiert, ausblenden",
   "chat.secretOnce.hidden": "Ausgeblendet. Wenn du ihn verlierst, erstelle einen neuen Key.",
   "chat.cause.ai_access_missing": "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet.",
-  "chat.cause.key_rejected": "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt.",
+  "chat.cause.key_rejected": "Der KI-Anbieter hat deinen API-Key abgelehnt.",
   "chat.cause.provider_timeout": "Zeitüberschreitung nach {seconds} s",
   "chat.cause.provider_stalled": "Das Modell hat {seconds} s lang nicht mehr geantwortet.",
   "chat.cause.provider_timeoutUnknown": "Der KI-Anbieter hat nicht rechtzeitig geantwortet.",

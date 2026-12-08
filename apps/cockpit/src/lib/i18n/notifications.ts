@@ -186,7 +186,7 @@ export const notificationsDe: Record<keyof typeof notificationsEn, string> = {
   "notifications.event.connector.health_changed": "Konnektor-Zustand geändert",
   "notifications.event.patch.proposed": "Korrektur vorgeschlagen",
   "notifications.event.patch.applied": "Korrektur übernommen",
-  "notifications.event.apikey.rotated": "API-Schlüssel erneuert",
+  "notifications.event.apikey.rotated": "API-Key erneuert",
   "notifications.event.conversation.committed": "Änderung aus einer Unterhaltung gespeichert",
   "notifications.event.schedule.auto_paused":
     "Zeitplan nach wiederholten Fehlern automatisch pausiert",

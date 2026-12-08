@@ -89,7 +89,7 @@ export const ERROR_CATALOG: Readonly<Record<ErrorCase, ErrorCaseEntry>> = {
     text: {
       de: {
         title: "Anmeldung abgelehnt",
-        body: "Der Anbieter hat diesen API-Schlüssel nicht angenommen. Der Arbeitsbereich wurde noch nicht angelegt.",
+        body: "Der Anbieter hat diesen API-Key nicht angenommen. Der Arbeitsbereich wurde noch nicht angelegt.",
       },
       en: {
         title: "Sign-in rejected",

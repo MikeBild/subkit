@@ -42,11 +42,11 @@ describe("a hosted workspace without its own AI key", () => {
   test("reads as the entry to set up the AI access and says that nothing can work without it", () => {
     const row = attentionRow(entry, de);
     expect(row.name).toBe("KI-Zugang einrichten");
-    expect(row.reason).toBe("Ohne API-Schlüssel können Chat und Workflows nicht arbeiten.");
+    expect(row.reason).toBe("Ohne API-Key können Chat und Workflows nicht arbeiten.");
     expect(row.machine).toBeNull();
     expect(de(row.badge.label)).toBe("Wartet auf dich");
     expect(sentenceText(attentionSentence(entry, de, NOW))).toBe(
-      "Ohne API-Schlüssel können Chat und Workflows nicht arbeiten.",
+      "Ohne API-Key können Chat und Workflows nicht arbeiten.",
     );
     expect(attentionRow(entry, en)).toMatchObject({
       name: "Set up AI access",

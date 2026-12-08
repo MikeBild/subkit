@@ -187,15 +187,15 @@ export const onboardingDe: Record<keyof typeof onboardingEn, string> = {
   "welcome.ai.intro":
     "SubKit arbeitet mit dem KI-Dienst deiner Wahl. Die Nutzung rechnet der Anbieter direkt mit dir ab.",
   "welcome.ai.provider": "KI-Anbieter",
-  "welcome.ai.key": "API-Schlüssel",
+  "welcome.ai.key": "API-Key",
   "welcome.ai.keyHelp":
     "Wir prüfen den Schlüssel einmal und speichern ihn verschlüsselt. Er wird nie wieder angezeigt.",
-  "welcome.ai.keyShow": "API-Schlüssel anzeigen",
-  "welcome.ai.keyHide": "API-Schlüssel verbergen",
-  "welcome.ai.keyError": "Gib deinen API-Schlüssel ein.",
+  "welcome.ai.keyShow": "API-Key anzeigen",
+  "welcome.ai.keyHide": "API-Key verbergen",
+  "welcome.ai.keyError": "Gib deinen API-Key ein.",
   "welcome.ai.tooMany": "Zu viele Versuche. Melde dich neu an und versuch es noch einmal.",
   "welcome.ai.notStored":
-    "Dein Arbeitsbereich ist angelegt, aber der API-Schlüssel ließ sich noch nicht speichern. Wähle gleich noch einmal „Loslegen“.",
+    "Dein Arbeitsbereich ist angelegt, aber der API-Key ließ sich noch nicht speichern. Wähle gleich noch einmal „Loslegen“.",
   "aiAccess.provider.anthropic": "Anthropic",
   "aiAccess.provider.anthropic.line": "Claude",
   "aiAccess.provider.openai": "OpenAI",
@@ -210,7 +210,7 @@ export const onboardingDe: Record<keyof typeof onboardingEn, string> = {
     "Der Anbieter bietet dieses Modell für deinen Schlüssel nicht an. Wähle ein anderes Modell oder das Standardmodell.",
   "aiAccess.providerUnavailable":
     "Dieser Anbieter lässt sich hier nicht mit einem eigenen Schlüssel nutzen. Wähle einen anderen Anbieter.",
-  "aiAccess.keyRequired": "Gib den API-Schlüssel für diesen Anbieter ein.",
+  "aiAccess.keyRequired": "Gib den API-Key für diesen Anbieter ein.",
   "welcome.name": "Dein Name",
   "welcome.nameHelp": "So erscheinst du für andere in deinem Arbeitsbereich.",
   "welcome.nameError": "Gib deinen Namen ein.",
@@ -317,8 +317,8 @@ export const onboardingDe: Record<keyof typeof onboardingEn, string> = {
   "instanceSetup.workspace.emailError": "Gib eine gültige E-Mail-Adresse ein.",
   "instanceSetup.ai.intro":
     "Dein Anbieter rechnet die Nutzung direkt mit dir ab. Der Schlüssel wird einmal geprüft und verschlüsselt gespeichert.",
-  "instanceSetup.ai.key": "API-Schlüssel für {provider}",
-  "instanceSetup.ai.keyError": "Gib den API-Schlüssel ein.",
+  "instanceSetup.ai.key": "API-Key für {provider}",
+  "instanceSetup.ai.keyError": "Gib den API-Key ein.",
   "instanceSetup.ai.where": "Wo finde ich den Schlüssel?",
   "instanceSetup.ai.model": "Modell (optional)",
   "instanceSetup.ai.modelPlaceholder": "Standardmodell des Anbieters",

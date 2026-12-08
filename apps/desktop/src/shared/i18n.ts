@@ -911,7 +911,7 @@ const MESSAGES = {
   "workspace.providerKey": { de: "Anbieter-Schlüssel", en: "Provider key" },
   "workspace.model": { de: "Lokaler Modell-Server", en: "Local model server" },
   "workspace.provider": { de: "Anbieter", en: "Provider" },
-  "workspace.key": { de: "API-Schlüssel", en: "API key" },
+  "workspace.key": { de: "API-Key", en: "API key" },
   "workspace.keyHint": {
     de: "Der Schlüssel wird verschlüsselt in deinem lokalen Arbeitsbereich gespeichert.",
     en: "The key is stored encrypted in your local workspace.",
