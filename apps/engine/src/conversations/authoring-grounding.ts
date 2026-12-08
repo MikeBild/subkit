@@ -78,8 +78,36 @@ export async function resolveConnectors(
   return { resolved, unresolved };
 }
 
+function docsExcerptQueries(
+  goal: string,
+  c: Pick<GroundedConnector, "display_name" | "slug">,
+): string[] {
+  return [
+    ...new Set(
+      [
+        goal,
+        c.display_name,
+        c.slug.replaceAll("-", " "),
+        "endpoint",
+        "request",
+        "recipient",
+      ].filter(Boolean),
+    ),
+  ];
+}
+
 export async function loadDocsExcerpt(ctx: ToolContext, goal: string, c: GroundedConnector) {
-  const chunks = await loadChunks(ctx.tenant_id, c.id, goal, ctx.db);
+  const chunks: Awaited<ReturnType<typeof loadChunks>> = [];
+  const seen = new Set<string>();
+  for (const query of docsExcerptQueries(goal, c)) {
+    for (const chunk of await loadChunks(ctx.tenant_id, c.id, query, ctx.db)) {
+      if (seen.has(chunk.id)) continue;
+      seen.add(chunk.id);
+      chunks.push(chunk);
+      if (chunks.length >= DOCS_SNIPPETS_PER_CONNECTOR) break;
+    }
+    if (chunks.length >= DOCS_SNIPPETS_PER_CONNECTOR) break;
+  }
   const lines: string[] = [];
   let budget = DOCS_EXCERPT_CAP_CHARS;
   for (const chunk of chunks.slice(0, DOCS_SNIPPETS_PER_CONNECTOR)) {
