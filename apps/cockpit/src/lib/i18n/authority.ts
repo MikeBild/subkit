@@ -897,7 +897,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "permission.actionAll": "{action} (alle Personen)",
   "permission.labelGlobal": "{resource} · {action} (ganze Engine)",
   "permission.actionGlobal": "{action} (ganze Engine)",
-  "permission.resource.apiKeys": "API-Schlüssel",
+  "permission.resource.apiKeys": "API-Keys",
   "permission.resource.mcpExternalTools": "Externe MCP-Werkzeuge",
   "permission.resource.memory": "Gesprächsgedächtnis",
   "permission.resource.connections": "Kontoverbindungen",

@@ -60,7 +60,7 @@ export const aiSetupEn = {
 export const aiSetupDe: Record<keyof typeof aiSetupEn, string> = {
   "aiSetup.providers.title": "Anbieter",
   "aiSetup.providers.empty":
-    "Noch kein Anbieter verbunden. Mit einem API-Schlüssel ist SubKit in einer Minute bereit.",
+    "Noch kein Anbieter verbunden. Mit einem API-Key ist SubKit in einer Minute bereit.",
   "aiSetup.providers.add": "Anbieter hinzufügen",
   "aiSetup.providers.replaceKey": "Schlüssel ersetzen",
   "aiSetup.providers.remove": "Entfernen",
@@ -75,7 +75,7 @@ export const aiSetupDe: Record<keyof typeof aiSetupEn, string> = {
   "aiSetup.status.policy_refused": "Durch die Richtlinie des Arbeitsbereichs gesperrt",
   "aiSetup.subscription.title": "Claude- oder ChatGPT-Abo?",
   "aiSetup.subscription.text":
-    "Anthropic und OpenAI erlauben Apps anderer Anbieter wie SubKit nicht, ohne ihre Freigabe ein Claude- oder ChatGPT-Abo zu nutzen. SubKit nutzt deshalb einen API-Schlüssel, der nach Verbrauch abgerechnet wird – dein Monatsbudget unten begrenzt die Kosten.",
+    "Anthropic und OpenAI erlauben Apps anderer Anbieter wie SubKit nicht, ohne ihre Freigabe ein Claude- oder ChatGPT-Abo zu nutzen. SubKit nutzt deshalb einen API-Key, der nach Verbrauch abgerechnet wird – dein Monatsbudget unten begrenzt die Kosten.",
   "aiSetup.model.title": "Modell",
   "aiSetup.model.help": "Gilt für Chat, Workflows und Aufgaben in diesem Arbeitsbereich.",
   "aiSetup.model.placeholder": "Modell wählen",

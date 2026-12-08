@@ -237,7 +237,7 @@ export const createDe: Record<keyof typeof createEn, string> = {
   "create.template.loadFailed": "Die Vorlagen konnten nicht geladen werden.",
   "create.template.signIn": "Anmeldung",
   "create.template.signIn.account": "Mit deinem Konto beim Anbieter",
-  "create.template.signIn.key": "API-Schlüssel",
+  "create.template.signIn.key": "API-Key",
   "create.template.signIn.none": "Ohne Anmeldung",
   "create.template.signIn.machine": "Privater Schlüssel auf der Konnektor-Seite",
   "create.template.signIn.elsewhere": "Auf der Konnektor-Seite nach dem Hinzufügen",

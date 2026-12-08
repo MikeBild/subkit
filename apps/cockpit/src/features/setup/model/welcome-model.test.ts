@@ -45,7 +45,7 @@ describe("welcome validation", () => {
       timezone: "welcome.timezoneError",
     });
     expect(welcomeErrors(FILLED)).toEqual({});
-    expect(translate("de", "welcome.ai.keyError")).toBe("Gib deinen API-Schlüssel ein.");
+    expect(translate("de", "welcome.ai.keyError")).toBe("Gib deinen API-Key ein.");
   });
 
   test("the request contains only workspace details", () => {

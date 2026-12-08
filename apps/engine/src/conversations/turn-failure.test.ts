@@ -267,7 +267,7 @@ describe("a rejected AI key during a run", () => {
   });
 
   test("asks to replace the key in the AI settings, in German and English", () => {
-    expect(providerFailureNotice(rejected, "de")).toContain("API-Schlüssel");
+    expect(providerFailureNotice(rejected, "de")).toContain("API-Key");
     expect(providerFailureNotice(rejected, "de")).toContain("Einstellungen → KI & Modelle");
     expect(providerFailureNotice(rejected, "en")).toContain("Replace the key");
     expect(providerFailureNotice(rejected, "en")).toContain("Settings → AI & models");
