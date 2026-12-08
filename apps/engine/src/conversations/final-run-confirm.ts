@@ -1,4 +1,8 @@
-import { FINAL_RUN_PICK_COPY, FINAL_RUN_PICK_KIND } from "@shared/i18n/final-run-pick.ts";
+import {
+  FINAL_RUN_PICK_COPY,
+  FINAL_RUN_PICK_KIND,
+  finalRunRuleText,
+} from "@shared/i18n/final-run-pick.ts";
 import {
   type FinalRunReply,
   finalRunReply,
@@ -12,7 +16,12 @@ import { pairApprovalRequired } from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
 import type { WorkflowReviewReceipt } from "../workflows/index.ts";
 import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
-import { connectorNames, insertFinalRunPick } from "./persistence/final-run-store.ts";
+import { expireDueFinalRunCards } from "./final-run-expiry.ts";
+import {
+  connectorNames,
+  insertFinalRunPick,
+  rewriteFinalRunCardText,
+} from "./persistence/final-run-store.ts";
 import { appendMessage } from "./persistence/index.ts";
 import type { FinalizeFollowUp } from "./persistence/workflow-review-run.ts";
 import {
@@ -164,6 +173,7 @@ export async function answerTypedFinalRun(
   const reply = finalRunReply(p.message);
   if (!reply || !principalReviewSession(p.principal)) return null;
   if (await readTaskRunScope(db, p.tenant_id, p.conversation_id)) return null;
+  await expireDueFinalRunCards(db, p);
   const open = (await listElicitationsForConversation(p.tenant_id, p.conversation_id, db)).filter(
     (question) => question.status === "pending",
   );
@@ -243,12 +253,18 @@ export async function confirmPickedFinalRun(
 }
 
 export async function confirmFinalRunByRule(
-  p: { tenant_id: string; conversation_id: string; principal: ResolvedPrincipal },
+  p: {
+    tenant_id: string;
+    conversation_id: string;
+    principal: ResolvedPrincipal;
+    locale?: "de" | "en";
+  },
   db: Db,
   after?: FinalizeFollowUp,
 ): Promise<WorkflowReviewReceipt | null> {
   const session = principalReviewSession(p.principal);
   if (!session || (await readTaskRunScope(db, p.tenant_id, p.conversation_id))) return null;
+  await expireDueFinalRunCards(db, p);
   const open = (await listElicitationsForConversation(p.tenant_id, p.conversation_id, db)).filter(
     (question) => question.status === "pending",
   );
@@ -273,7 +289,7 @@ export async function confirmFinalRunByRule(
   if (probe.approval.reason !== "rule") return null;
   const rule = await coveringRuleName(db, p.tenant_id, probe);
   if (!rule) return null;
-  return confirmFinalRunCard(
+  const receipt = await confirmFinalRunCard(
     {
       tenant_id: p.tenant_id,
       conversation_id: p.conversation_id,
@@ -286,6 +302,14 @@ export async function confirmFinalRunByRule(
     db,
     after,
   );
+  if (receipt && card.parent_message_id)
+    await rewriteFinalRunCardText(db, {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      message_id: card.parent_message_id,
+      text: finalRunRuleText(p.locale ?? "de", rule.name),
+    });
+  return receipt;
 }
 
 async function coveringRuleName(

@@ -363,6 +363,7 @@ export function ChatMessage({
           locked={approvalBusy && busyCardId !== approval.id}
           error={approvalError}
           onDecision={onApproval}
+          onAskAgain={onAskAgain}
           testId={`chat-message-${messageIndex}-approval`}
         />
       );

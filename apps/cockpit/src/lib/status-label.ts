@@ -61,5 +61,8 @@ export function statusLabel(translate: (key: TranslationKey) => string, value: s
 }
 
 export function runStateLabel(translate: (key: TranslationKey) => string, run: RunRecord): string {
-  return runWasHeld(run) ? translate("runs.list.held") : statusLabel(translate, run.status);
+  if (runWasHeld(run)) return translate("runs.list.held");
+  return run.status === "succeeded"
+    ? translate("status.succeeded")
+    : statusLabel(translate, run.status);
 }

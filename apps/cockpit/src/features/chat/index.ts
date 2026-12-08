@@ -13,6 +13,7 @@ export { useChatLookups } from "./hooks/lookups";
 export { useChatPanels } from "./hooks/panels";
 export { usePinnedConversations } from "./hooks/pins";
 export { useChatQuestions } from "./hooks/questions";
+export { useSavedWorkflowBadgeKey } from "./hooks/saved-workflow";
 export {
   chatReachable,
   openSupport,

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { de as ui } from "@ui/i18n/de";
+import { en as uiEn } from "@ui/i18n/en";
 import { translate } from "@/lib/i18n";
 import {
   compactHistoryRun,
@@ -31,7 +33,16 @@ describe("workflow run views", () => {
       pulse: false,
       label: "Gehalten · nichts geschrieben",
     });
-    expect(panelHistoryRun({ id: "x", status: "succeeded" }, t).label).toBe("Fertig");
+  });
+
+  test("a sent run reads the same on the full page as in the compact list", () => {
+    const sent = runs[0];
+    if (!sent) throw new Error("fixture");
+    expect(compactHistoryRun(sent, t).outcome).toBe("success");
+    expect(panelHistoryRun(sent, t).label).toBe(ui.runs.outcome.success);
+    expect(panelHistoryRun(sent, (key) => translate("en", key)).label).toBe(
+      uiEn.runs.outcome.success,
+    );
   });
 
   test("only finished runs enter the compact history", () => {

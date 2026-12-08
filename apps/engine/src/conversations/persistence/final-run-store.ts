@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   connectors,
   conversationElicitations,
+  conversationMessages,
   conversations,
   type Db,
   workflows,
@@ -166,4 +167,21 @@ export async function conversationWorkflowTarget(
     .where(and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id)))
     .limit(1);
   return row?.target ?? null;
+}
+
+export async function rewriteFinalRunCardText(
+  db: Db,
+  p: { tenant_id: string; conversation_id: string; message_id: string; text: string },
+): Promise<void> {
+  await db
+    .update(conversationMessages)
+    .set({ content: { text: p.text, fast_path: true } })
+    .where(
+      and(
+        eq(conversationMessages.tenant_id, p.tenant_id),
+        eq(conversationMessages.conversation_id, p.conversation_id),
+        eq(conversationMessages.id, p.message_id),
+        eq(conversationMessages.role, "assistant"),
+      ),
+    );
 }

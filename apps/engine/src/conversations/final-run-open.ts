@@ -11,6 +11,7 @@ import {
   finalRunDraftDigest,
   finalRunNeedsLink,
 } from "./final-run-draft.ts";
+import { expireDueFinalRunCards } from "./final-run-expiry.ts";
 import { requestFinalRunLink } from "./final-run-link.ts";
 import { detectUserIntent } from "./intent-detector.ts";
 import type { RunLoopResult } from "./loop/types.ts";
@@ -41,6 +42,10 @@ function promisedWorkflow(events: readonly TurnEvent[]): string | null {
       return data.workflow_id;
   }
   return null;
+}
+
+export function probedThisTurn(events: readonly TurnEvent[]): boolean {
+  return events.some((event) => event.type === "tool_result" && event.tool === "dry_run_workflow");
 }
 
 const RUN_REQUEST =
@@ -104,6 +109,7 @@ export async function openFinalRunCardAfterTurn(
   const target =
     promised ?? (await conversationWorkflowTarget(p.db, p.tenant_id, p.conversation_id));
   if (!(await workflowStillNew(p.db, p.tenant_id, target))) return result;
+  await expireDueFinalRunCards(p.db, p);
   const questions = await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db);
   if (questions.some((question) => question.status === "pending")) return result;
   if (!promised && answeredForDraft(questions, digest, p.user_message)) return result;
@@ -117,6 +123,7 @@ export async function openFinalRunCardAfterTurn(
     : null;
   if (finalRunNeedsLink(p.principal) && !link) return result;
   const copy = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
+  const text = link ? copy.linkText : probedThisTurn(result.events) ? copy.probed : copy.ready;
   const input = {
     question: copy.question,
     kind: "save_workflow_draft",
@@ -130,7 +137,7 @@ export async function openFinalRunCardAfterTurn(
     ...(link ? { id: link.elicitation_id } : {}),
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
-    text: link ? copy.linkText : copy.text,
+    text,
     summary: copy.summary,
     input,
   });
@@ -144,12 +151,7 @@ export async function openFinalRunCardAfterTurn(
     workflow_id: target,
   });
   const events: TurnEvent[] = [
-    {
-      type: "message",
-      role: "assistant",
-      content: link ? copy.linkText : copy.text,
-      id: opened.message_id,
-    },
+    { type: "message", role: "assistant", content: text, id: opened.message_id },
     {
       type: "tool_call_start",
       call_id: opened.tool_call_id,

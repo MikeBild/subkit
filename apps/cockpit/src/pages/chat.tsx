@@ -74,6 +74,7 @@ import {
   useConversationList,
   usePinnedConversations,
   useRunOfConversation,
+  useSavedWorkflowBadgeKey,
   useSendSupport,
   useSupportDraft,
   waitsForPerson,
@@ -279,6 +280,11 @@ export function ChatPage() {
   const heldSchedules = useHeldSchedules(session.permissions);
   const targetWorkflowId =
     !run && resume?.active_target.kind === "workflow" ? resume.active_target.id : null;
+  const savedBadgeKey = useSavedWorkflowBadgeKey(
+    targetWorkflowId,
+    resume?.stage === "workflow_saved",
+    session.permissions,
+  );
   const heldTarget = heldSchedules.find((schedule) => schedule.workflow_id === targetWorkflowId);
   const nextActionSaid =
     anyQuestion || resume?.stage === "workflow_saved" || !resume
@@ -332,7 +338,7 @@ export function ChatPage() {
       : waitsForYou
         ? { label: t("chat.outcome.awaiting_you"), state: "awaiting_input" }
         : resume?.stage === "workflow_saved"
-          ? { label: t("chat.resume.stage.workflowSaved"), state: "committed" }
+          ? { label: t(savedBadgeKey), state: "committed" }
           : null;
   const listRows = useMemo(
     () =>
