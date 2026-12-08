@@ -1,85 +1,22 @@
 export const workflowReviewEn = {
-  "reviewWorkflow.title": "Review workflow",
-  "reviewWorkflow.policyLoadFailed": "Conversation preferences could not be loaded.",
-  "reviewWorkflow.policyFailed":
-    "The conversation preference could not be confirmed. Check it again before continuing.",
-  "reviewWorkflow.newVersion": "Draft → new version",
-  "reviewWorkflow.version": "Draft → version {number}",
-  "reviewWorkflow.unknown": "Unknown effect",
-  "reviewWorkflow.unknownTarget": "Target is not resolved",
   "reviewWorkflow.open": "Review",
-  "reviewWorkflow.ready": "Ready for review",
-  "reviewWorkflow.preparing": "Preparing review. Nothing has been activated.",
-  "reviewWorkflow.changes": "What changes",
-  "reviewWorkflow.details": "View content and check result",
   "reviewWorkflow.check.step": "Step “{name}”",
   "reviewWorkflow.check.stepReads": "Step “{name}” reads data",
   "reviewWorkflow.check.stepWrites": "Step “{name}” writes data",
   "reviewWorkflow.check.previewPassed": "Trial run succeeded",
   "reviewWorkflow.check.schemaChecked": "Structure checked without a live call",
   "reviewWorkflow.check.previewUnavailable": "No trial run yet",
-  "reviewWorkflow.schemaChecked": "Schema checked; execution has not been verified.",
-  "reviewWorkflow.previewPassed": "Preview passed.",
-  "reviewWorkflow.previewUnavailable": "No current preview is available.",
-  "reviewWorkflow.onCompletion": "On completion",
   "reviewWorkflow.saveDraft": "Save reviewed draft",
-  "reviewWorkflow.saveOnly": "Save only",
-  "reviewWorkflow.grant": "Activate this version and allow runs",
-  "reviewWorkflow.grantHint": "Applies only to the effects and validity shown below.",
-  "reviewWorkflow.environment": "Environment",
-  "reviewWorkflow.effects": "Connections and effects",
-  "reviewWorkflow.triggers": "Will become executable again",
-  "reviewWorkflow.triggersHint":
-    "These existing triggers can start runs after confirmation, even if you do not change the schedule.",
-  "reviewWorkflow.noTriggers": "No existing triggers will resume.",
-  "reviewWorkflow.schedule": "Create or update schedule",
-  "reviewWorkflow.scheduleAt": "Set schedule to {when}",
-  "reviewWorkflow.scheduleHint":
-    "Runs require a valid permission for this version and environment.",
-  "reviewWorkflow.confirmSave": "Save draft",
-  "reviewWorkflow.confirmGrant": "Save and allow runs",
-  "reviewWorkflow.grantPair": "Activate this version and request the approval",
-  "reviewWorkflow.grantPairHint": "Takes effect once a second person approves the same boundary.",
-  "reviewWorkflow.confirmPair": "Save and request approval",
   "reviewWorkflow.pairRequested": "Approval requested · waiting for {name}",
   "reviewWorkflow.pairRequestedAnyone": "Approval requested · waiting for a second person",
   "reviewWorkflow.blocked.pair_schedule_unsupported":
     "Two people approve in this workspace. Add the schedule once the second approval is in.",
-  "reviewWorkflow.confirmSchedule": "Save, allow runs and update schedule",
-  "reviewWorkflow.completing": "Completing…",
-  "reviewWorkflow.completed": "Completed",
-  "reviewWorkflow.savedOnly":
-    "Draft saved. The active version, permissions and triggers are unchanged.",
-  "reviewWorkflow.completedGrant":
-    "The reviewed version is saved and activated. The reviewed run permissions are in effect.",
-  "reviewWorkflow.stale":
-    "The draft, permissions or affected triggers changed. Review again. Nothing was completed.",
   "reviewWorkflow.blocked.workflow_not_ready":
     "The draft is not ready yet. Ask for a preview in the chat, then review again. Nothing was completed.",
   "reviewWorkflow.blocked.preview_failed":
     "The last preview failed. Fix the draft in the chat and preview it again. Nothing was completed.",
   "reviewWorkflow.blocked.no_prior_approval":
     "This change needs your confirmation in the chat first. Nothing was completed.",
-  "reviewWorkflow.failed": "Completion failed. No changes were applied.",
-  "reviewWorkflow.uncertain":
-    "The connection was interrupted. Check the result before confirming again.",
-  "reviewWorkflow.checkResult": "Check result",
-  "reviewWorkflow.refresh": "Review again",
-  "reviewWorkflow.rememberTitle": "Questions in this conversation",
-  "reviewWorkflow.remember": "Do not ask again when saving further drafts",
-  "reviewWorkflow.rememberHint":
-    "Preparation only. Run permissions, credentials and knowledge admission remain separately protected.",
-  "reviewWorkflow.askAgain": "Ask again",
-  "reviewWorkflow.expired": "This review expired. Prepare a fresh review.",
-  "reviewWorkflow.superseded":
-    "A newer save request replaced this one. Review again to check the current one. Nothing was completed.",
-  "reviewWorkflow.noPendingSave": "No save request is open. Ask in the chat to save the draft.",
-  "reviewWorkflow.validity": "Validity",
-  "reviewWorkflow.maxRuns": "Maximum runs",
-  "reviewWorkflow.read": "Read",
-  "reviewWorkflow.write": "Write",
-  "reviewWorkflow.scheduleType": "Schedule",
-  "reviewWorkflow.webhookType": "Webhook",
   "workflowRuns.runNow": "Start now",
   "workflowSpec.title": "Purpose and acceptance",
   "workflowSpec.loadFailed": "The purpose and acceptance could not be loaded",
@@ -293,90 +230,24 @@ export const workflowReviewEn = {
 } as const;
 
 export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
-  "reviewWorkflow.title": "Workflow prüfen",
-  "reviewWorkflow.policyLoadFailed":
-    "Die Einstellungen der Unterhaltung konnten nicht geladen werden.",
-  "reviewWorkflow.policyFailed":
-    "Die Einstellung der Unterhaltung konnte nicht bestätigt werden. Prüfe sie erneut, bevor du fortfährst.",
-  "reviewWorkflow.newVersion": "Entwurf → neue Version",
-  "reviewWorkflow.version": "Entwurf → Version {number}",
-  "reviewWorkflow.unknown": "Unbekannte Wirkung",
-  "reviewWorkflow.unknownTarget": "Ziel ist noch nicht aufgelöst",
   "reviewWorkflow.open": "Prüfen",
-  "reviewWorkflow.ready": "Bereit zur Prüfung",
-  "reviewWorkflow.preparing": "Die Prüfung wird vorbereitet. Es wurde nichts aktiviert.",
-  "reviewWorkflow.changes": "Was sich ändert",
-  "reviewWorkflow.details": "Inhalt und Prüfergebnis ansehen",
   "reviewWorkflow.check.step": "Schritt „{name}“",
   "reviewWorkflow.check.stepReads": "Schritt „{name}“ liest Daten",
   "reviewWorkflow.check.stepWrites": "Schritt „{name}“ schreibt Daten",
   "reviewWorkflow.check.previewPassed": "Probe-Run erfolgreich",
   "reviewWorkflow.check.schemaChecked": "Aufbau geprüft, ohne echten Abruf",
   "reviewWorkflow.check.previewUnavailable": "Noch kein Probe-Run",
-  "reviewWorkflow.schemaChecked": "Schema geprüft; die Ausführung ist nicht verifiziert.",
-  "reviewWorkflow.previewPassed": "Vorschau bestanden.",
-  "reviewWorkflow.previewUnavailable": "Keine aktuelle Vorschau vorhanden.",
-  "reviewWorkflow.onCompletion": "Beim Abschließen",
   "reviewWorkflow.saveDraft": "Geprüften Entwurf speichern",
-  "reviewWorkflow.saveOnly": "Nur speichern",
-  "reviewWorkflow.grant": "Diese Version aktivieren und Runs erlauben",
-  "reviewWorkflow.grantHint":
-    "Gilt nur für die unten gezeigten Wirkungen und die gewählte Gültigkeit.",
-  "reviewWorkflow.environment": "Umgebung",
-  "reviewWorkflow.effects": "Verbindungen und Wirkungen",
-  "reviewWorkflow.triggers": "Damit wieder ausführbar",
-  "reviewWorkflow.triggersHint":
-    "Diese bestehenden Auslöser können nach deiner Bestätigung wieder Runs starten, auch ohne Änderung des Zeitplans.",
-  "reviewWorkflow.noTriggers": "Keine bestehenden Auslöser werden wieder freigegeben.",
-  "reviewWorkflow.schedule": "Zeitplan anlegen oder ändern",
-  "reviewWorkflow.scheduleAt": "Zeitplan auf {when} setzen",
-  "reviewWorkflow.scheduleHint":
-    "Runs benötigen eine gültige Freigabe für diese Version und Umgebung.",
-  "reviewWorkflow.confirmSave": "Entwurf speichern",
-  "reviewWorkflow.confirmGrant": "Speichern und freigeben",
-  "reviewWorkflow.grantPair": "Diese Version aktivieren und Freigabe anfragen",
-  "reviewWorkflow.grantPairHint": "Gilt erst, wenn eine zweite Person dieselbe Grenze freigibt.",
-  "reviewWorkflow.confirmPair": "Speichern und Freigabe anfragen",
   "reviewWorkflow.pairRequested": "Freigabe angefragt · wartet auf {name}",
   "reviewWorkflow.pairRequestedAnyone": "Freigabe angefragt · wartet auf eine zweite Person",
   "reviewWorkflow.blocked.pair_schedule_unsupported":
     "In diesem Arbeitsbereich geben zwei Personen frei. Lege den Zeitplan an, sobald die zweite Freigabe da ist.",
-  "reviewWorkflow.confirmSchedule": "Speichern, freigeben und Zeitplan ändern",
-  "reviewWorkflow.completing": "Wird abgeschlossen …",
-  "reviewWorkflow.completed": "Abgeschlossen",
-  "reviewWorkflow.savedOnly":
-    "Entwurf gespeichert. Aktive Version, Freigaben und Auslöser bleiben unverändert.",
-  "reviewWorkflow.completedGrant":
-    "Die geprüfte Version ist gespeichert und aktiviert. Die geprüften Run-Freigaben sind wirksam.",
-  "reviewWorkflow.stale":
-    "Entwurf, Freigaben oder betroffene Auslöser wurden geändert. Bitte erneut prüfen. Es wurde nichts abgeschlossen.",
   "reviewWorkflow.blocked.workflow_not_ready":
     "Der Entwurf ist noch nicht bereit. Lass dir im Chat eine Vorschau erstellen und prüfe danach erneut. Es wurde nichts abgeschlossen.",
   "reviewWorkflow.blocked.preview_failed":
     "Die letzte Vorschau ist fehlgeschlagen. Behebe den Entwurf im Chat und lass die Vorschau wiederholen. Es wurde nichts abgeschlossen.",
   "reviewWorkflow.blocked.no_prior_approval":
     "Diese Änderung braucht zuerst deine Bestätigung im Chat. Es wurde nichts abgeschlossen.",
-  "reviewWorkflow.failed": "Abschluss fehlgeschlagen. Keine Änderung wurde übernommen.",
-  "reviewWorkflow.uncertain":
-    "Die Verbindung wurde unterbrochen. Prüfe das Ergebnis, bevor du erneut bestätigst.",
-  "reviewWorkflow.checkResult": "Ergebnis prüfen",
-  "reviewWorkflow.refresh": "Erneut prüfen",
-  "reviewWorkflow.rememberTitle": "Rückfragen in dieser Unterhaltung",
-  "reviewWorkflow.remember": "Für das Speichern weiterer Entwürfe nicht erneut fragen",
-  "reviewWorkflow.rememberHint":
-    "Nur Vorbereitung. Run-Freigaben, Zugangsdaten und Wissensaufnahme bleiben gesondert geschützt.",
-  "reviewWorkflow.askAgain": "Wieder nachfragen",
-  "reviewWorkflow.expired": "Diese Prüfung ist abgelaufen. Bereite eine neue Prüfung vor.",
-  "reviewWorkflow.superseded":
-    "Eine neuere Speicheranfrage hat diese ersetzt. Prüfe erneut, um die aktuelle zu sehen. Es wurde nichts abgeschlossen.",
-  "reviewWorkflow.noPendingSave":
-    "Keine Speicheranfrage offen. Schreib im Chat, dass der Entwurf gespeichert werden soll.",
-  "reviewWorkflow.validity": "Gültigkeit",
-  "reviewWorkflow.maxRuns": "Höchstens so viele Runs",
-  "reviewWorkflow.read": "Lesen",
-  "reviewWorkflow.write": "Schreiben",
-  "reviewWorkflow.scheduleType": "Zeitplan",
-  "reviewWorkflow.webhookType": "Webhook",
   "workflowRuns.runNow": "Jetzt starten",
   "workflowSpec.title": "Zweck und Abnahme",
   "workflowSpec.loadFailed": "Zweck und Abnahme konnten nicht geladen werden",

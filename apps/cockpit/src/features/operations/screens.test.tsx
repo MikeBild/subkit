@@ -8,7 +8,6 @@ import { ApprovalLimitsFields } from "./approval-limits";
 import { type KpiCard, NeedRow, NeedsAllClear, OverviewKpis, RunRow } from "./Overview";
 import { PairApprovalCard, PairLinkNotice } from "./PairApproval";
 import { pairLinkTarget } from "./pair-link-model";
-import { RunResultDocument } from "./RunResult";
 import { CurrentApprovalBody, WorkflowStepsPanel } from "./WorkflowDetail";
 import { DurationBars } from "./Workflows";
 import { stepRows } from "./workflow-model";
@@ -179,21 +178,6 @@ describe("approval limits", () => {
     );
     expect(text(html)).toContain("Enter a whole number from 1 to 10,000.");
     expect(html).toContain('aria-invalid="true"');
-  });
-});
-
-describe("run result document", () => {
-  test("renders the Markdown result with one truncation line, nothing without a result", () => {
-    const html = render(
-      <RunResultDocument result={{ text: "# Bericht\n\nAlles gut", truncated: true }} testId="r" />,
-    );
-    expect(html).toContain("Ergebnis");
-    expect(html).toContain("Bericht");
-    expect(html).toContain('data-testid="r-truncated"');
-    expect(render(<RunResultDocument result={null} testId="r" />)).toBe("");
-    expect(
-      render(<RunResultDocument result={{ text: "ok", truncated: false }} testId="r" />),
-    ).not.toContain("r-truncated");
   });
 });
 

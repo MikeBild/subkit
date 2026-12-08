@@ -156,8 +156,6 @@
   "apps/cockpit/src/features/workflows/ui/workflow-io.tsx",
   "apps/cockpit/src/features/workflows/ui/workflow-onboarding.tsx",
   "apps/cockpit/src/features/workflows/ui/workflow-page.tsx",
-  "apps/cockpit/src/features/workflows/ui/workflow-review-dialog.tsx",
-  "apps/cockpit/src/features/workflows/ui/workflow-review.tsx",
   "apps/cockpit/src/features/workflows/ui/workflow-runs.tsx",
   "apps/cockpit/src/features/workflows/ui/workflow-schedule.tsx",
   "apps/cockpit/src/features/workflows/ui/workflow-spec-card.tsx",
