@@ -59,6 +59,32 @@ function settledCheck(target: Target, outcome: SelectionCheckOutcome): AiSelecti
   return { ...base, status: "failed", ...failure };
 }
 
+async function runSelectionCheck(
+  db: Executor,
+  tenantId: string,
+  connection: NonNullable<Awaited<ReturnType<typeof readAiConnectionForRuntime>>>,
+  target: Target,
+): Promise<SelectionCheckOutcome> {
+  try {
+    const check = await checkConnectionModelWithSuggestion(
+      db,
+      tenantId,
+      connection,
+      target.model,
+      timing.capMs,
+    );
+    if (check.ok) return { status: "passed" };
+    const { ok: _ok, ...failure } = check;
+    return { status: "failed", ...failure };
+  } catch {
+    return {
+      status: "failed",
+      code: "ai_connection_model_refused",
+      reason: "The check could not finish.",
+    };
+  }
+}
+
 export async function checkSelectedModel(
   db: Executor,
   tenantId: string,
@@ -73,24 +99,7 @@ export async function checkSelectedModel(
       code: "ai_connection_model_refused",
       reason: "The workspace AI spend limit has been reached.",
     };
-  const run = checkConnectionModelWithSuggestion(
-    db,
-    tenantId,
-    connection,
-    target.model,
-    timing.capMs,
-  ).then(
-    (check): SelectionCheckOutcome => {
-      if (check.ok) return { status: "passed" };
-      const { ok: _ok, ...failure } = check;
-      return { status: "failed", ...failure };
-    },
-    (): SelectionCheckOutcome => ({
-      status: "failed",
-      code: "ai_connection_model_refused",
-      reason: "The check could not finish.",
-    }),
-  );
+  const run = runSelectionCheck(db, tenantId, connection, target);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const waited = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), timing.waitMs);
@@ -112,12 +121,16 @@ export function recordSelectionCheck(
       checked_at: null,
     };
     results.set(tenantId, pending);
-    const tracked = outcome.settled
-      .then((late) => {
+    let tracked: Promise<void> | undefined;
+    tracked = (async () => {
+      try {
+        const late = await outcome.settled;
         if (sameTarget(results.get(tenantId), target))
           results.set(tenantId, settledCheck(target, late));
-      })
-      .finally(() => running.delete(tracked));
+      } finally {
+        if (tracked) running.delete(tracked);
+      }
+    })();
     running.add(tracked);
     return pending;
   }

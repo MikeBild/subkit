@@ -121,7 +121,7 @@ export async function probeStreamingModel(
     maxRetries: 0,
     abortSignal: signal,
     prompt: "Reply with OK.",
-    onError: () => {},
+    onError: ({ error }) => error,
   });
   let passed = false;
   for await (const part of result.fullStream) {
@@ -195,7 +195,12 @@ export async function suggestConnectionModel(
   selected: string,
   timeoutMs: number = CONNECTION_CHECK_TIMEOUT_MS,
 ): Promise<AiConnectionSuggestion | null> {
-  const catalog = await fetchConnectionModelCatalog(db, tenantId, connection).catch(() => null);
+  let catalog: Awaited<ReturnType<typeof fetchConnectionModelCatalog>> | null;
+  try {
+    catalog = await fetchConnectionModelCatalog(db, tenantId, connection);
+  } catch {
+    return null;
+  }
   if (catalog?.status !== "ok") return null;
   const candidate = smallerConnectionModel({
     kind: connection.kind,

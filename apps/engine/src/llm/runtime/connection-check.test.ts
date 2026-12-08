@@ -1,7 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 import {
   connectionCheckFailure,
@@ -10,6 +7,11 @@ import {
   suggestionFor,
 } from "./connection-check.ts";
 import { probeStreamingModel } from "./connection-model.ts";
+import {
+  createAnthropic,
+  createGoogleGenerativeAI,
+  createOpenAI,
+} from "./tests/connection-check-provider-fixtures.ts";
 
 const KEY = "sk-recorded-secret-0123456789abcdef";
 

@@ -95,6 +95,7 @@ export { chatHistoryWithoutTools } from "./runtime/cache-blocks.ts";
 export { testConnectionCapabilities } from "./runtime/connection-capability-test.ts";
 export {
   AI_CONNECTION_CHECK_CODES,
+  AI_CONNECTION_CHECK_MESSAGES,
   type AiConnectionCheckCode,
 } from "./runtime/connection-check.ts";
 export {

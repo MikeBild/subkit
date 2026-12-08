@@ -3,6 +3,7 @@ import { AI_SETUP_CONNECTION_STATES, AI_SETUP_NEXT_STEPS } from "@shared/ai-setu
 import { AI_CONNECTION_KINDS, AI_MODEL_ROLES } from "@shared/llm-providers.ts";
 import { AuditAction } from "../../audit/index.ts";
 import {
+  AI_CONNECTION_CHECK_MESSAGES as AI_CONNECTION_CHECK_MESSAGE,
   type AiSetupView,
   ConnectionModelId,
   checkSelectedModel,
@@ -12,7 +13,6 @@ import {
   recordSelectionCheck,
   writeAiSelection,
 } from "../../llm/index.ts";
-import { AI_CONNECTION_CHECK_MESSAGES as AI_CONNECTION_CHECK_MESSAGE } from "../../llm/runtime/connection-check.ts";
 import { principalHolds } from "../../rbac/index.ts";
 import {
   AiSelectionCheckSchema,
