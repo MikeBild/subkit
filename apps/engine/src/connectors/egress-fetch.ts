@@ -31,6 +31,7 @@ export function guardedFetch(context: EgressGuardContext, fetchImpl: typeof fetc
               method: request.method,
               headers: request.headers,
               body: request.body,
+              cache: request.cache,
               signal: request.signal,
               redirect: request.redirect,
             },
