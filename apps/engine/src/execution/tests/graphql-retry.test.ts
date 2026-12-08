@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { resetCircuitBreaker } from "../../connectors/circuit-breaker.ts";
 import { connectors } from "../../db/schema/index.ts";
 import { runExecution } from "../engine.ts";
 import {
@@ -47,8 +48,9 @@ afterAll(async () => {
   await ctx.cleanup();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   requestCount = 0;
+  await resetCircuitBreaker(ctx.testDb.db, ctx.tenantId, connectorId);
 });
 
 async function createGqlWorkflow(

@@ -118,6 +118,14 @@ describe("growing the pause", () => {
 });
 
 describe("whether the pause blocks calls", () => {
+  test("reads the reset interval for older rows without a stored pause end", () => {
+    const row = { ...closed, circuit_state: "open", circuit_opened_at: new Date(T0) };
+    expect(circuitPauseBlocks(row, T0 + BASE - 1)).toBe(true);
+    expect(circuitPauseBlocks(row, T0 + BASE)).toBe(false);
+    expect(circuitPauseBlocks({ ...row, circuit_opened_at: null }, T0)).toBe(false);
+    expect(circuitPauseBlocks({ ...row, circuit_state: "closed" }, T0)).toBe(false);
+  });
+
   test("blocks until the stored end and not after", () => {
     const row = {
       circuit_state: "open",
