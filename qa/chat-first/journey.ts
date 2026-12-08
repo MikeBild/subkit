@@ -83,9 +83,61 @@ const slug = (text: string): string =>
     .replace(/^-|-$/g, "")
     .slice(0, 40);
 
-async function axeCheck(page: Page, source: string): Promise<AxeViolation[]> {
+const SETTLE_TIMEOUT_MS = 5_000;
+const CHAT_STATUS_BADGE = '[data-testid="chat-status"]';
+
+interface ContrastNode {
+  readonly target: string;
+  readonly html: string;
+  readonly fgColor: string | null;
+  readonly bgColor: string | null;
+  readonly contrastRatio: number | null;
+  readonly expectedContrastRatio: string | null;
+}
+
+interface BadgeContrast {
+  readonly state: string | null;
+  readonly tone: string | null;
+  readonly violations: readonly ContrastNode[];
+  readonly incomplete: readonly ContrastNode[];
+  readonly passes: number;
+}
+
+async function settleAnimations(page: Page): Promise<number> {
+  return page.evaluate(async (limit) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    const running = () =>
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity),
+        );
+    const deadline = performance.now() + limit;
+    await frame();
+    while (performance.now() < deadline) {
+      const active = running();
+      if (active.length === 0) return 0;
+      const left = Math.max(0, deadline - performance.now());
+      await Promise.race([
+        Promise.allSettled(active.map((animation) => animation.finished)),
+        new Promise((resolve) => setTimeout(resolve, left)),
+      ]);
+      await frame();
+    }
+    return running().length;
+  }, SETTLE_TIMEOUT_MS);
+}
+
+async function ensureAxe(page: Page, source: string): Promise<void> {
   const present = await page.evaluate(() => "axe" in window);
   if (!present) await page.evaluate(source);
+}
+
+async function axeCheck(page: Page, source: string): Promise<AxeViolation[]> {
+  await settleAnimations(page);
+  await ensureAxe(page, source);
   return page.evaluate(async () => {
     const axe = (
       window as unknown as {
@@ -107,6 +159,73 @@ async function axeCheck(page: Page, source: string): Promise<AxeViolation[]> {
     }));
   });
 }
+
+async function badgeContrastCheck(page: Page, source: string): Promise<BadgeContrast | null> {
+  const badge = page.locator(CHAT_STATUS_BADGE).first();
+  if (!(await badge.isVisible().catch(() => false))) return null;
+  await settleAnimations(page);
+  await ensureAxe(page, source);
+  return page.evaluate(async (selector) => {
+    interface AxeCheck {
+      readonly data?: {
+        readonly fgColor?: string;
+        readonly bgColor?: string;
+        readonly contrastRatio?: number;
+        readonly expectedContrastRatio?: string;
+      } | null;
+    }
+    interface AxeNode {
+      readonly target: readonly string[];
+      readonly html: string;
+      readonly any: readonly AxeCheck[];
+    }
+    interface AxeRule {
+      readonly nodes: readonly AxeNode[];
+    }
+    const axe = (
+      window as unknown as {
+        axe: {
+          run(
+            context: unknown,
+            options: unknown,
+          ): Promise<{ violations: AxeRule[]; incomplete: AxeRule[]; passes: AxeRule[] }>;
+        };
+      }
+    ).axe;
+    const element = document.querySelector(selector);
+    const result = await axe.run(
+      { include: [[selector]] },
+      {
+        runOnly: { type: "rule", values: ["color-contrast"] },
+        resultTypes: ["violations", "incomplete", "passes"],
+      },
+    );
+    const nodes = (rules: readonly AxeRule[]) =>
+      rules.flatMap((rule) =>
+        rule.nodes.map((node) => {
+          const data = node.any.find((check) => check.data)?.data ?? null;
+          return {
+            target: node.target.join(" "),
+            html: node.html.slice(0, 300),
+            fgColor: data?.fgColor ?? null,
+            bgColor: data?.bgColor ?? null,
+            contrastRatio: data?.contrastRatio ?? null,
+            expectedContrastRatio: data?.expectedContrastRatio ?? null,
+          };
+        }),
+      );
+    return {
+      state: element?.getAttribute("data-state") ?? null,
+      tone: element?.getAttribute("data-tone") ?? null,
+      violations: nodes(result.violations),
+      incomplete: nodes(result.incomplete),
+      passes: result.passes.reduce((sum, rule) => sum + rule.nodes.length, 0),
+    };
+  }, CHAT_STATUS_BADGE);
+}
+
+const contrastText = (node: ContrastNode): string =>
+  `${node.target}: ${node.fgColor ?? "?"} on ${node.bgColor ?? "?"}, ratio ${node.contrastRatio ?? "?"} (needs ${node.expectedContrastRatio ?? "?"})`;
 
 export const test = base.extend<{ journey: Journey }>({
   journey: async ({ page }, use, testInfo) => {
@@ -151,6 +270,9 @@ export const test = base.extend<{ journey: Journey }>({
             await record("failed", errorText(error));
             throw error;
           }
+          const unsettled = await settleAnimations(page);
+          if (unsettled > 0)
+            actual = `${actual}; ${unsettled} animations still running after ${SETTLE_TIMEOUT_MS} ms`;
           await page.screenshot({ path: join(dir, `${name}.png`) });
           evidence.push(`${id}/${name}.png`);
           const violations = await axeCheck(page, source);
@@ -183,20 +305,40 @@ export const test = base.extend<{ journey: Journey }>({
               `serious or critical axe findings after "${action}"`,
             )
             .toEqual([]);
+          const badge = await badgeContrastCheck(page, source);
+          if (badge !== null) {
+            writeFileSync(
+              join(dir, `${name}-badge-contrast.json`),
+              `${JSON.stringify(badge, null, 2)}\n`,
+            );
+            evidence.push(`${id}/${name}-badge-contrast.json`);
+            const label = `chat status badge ${badge.state ?? "?"} (${badge.tone ?? "?"})`;
+            if (badge.violations.length > 0)
+              actual = `${actual}; ${label} fails contrast ${badge.violations.map(contrastText).join(", ")}`;
+            else if (badge.incomplete.length > 0)
+              actual = `${actual}; ${label} contrast unverified ${badge.incomplete.map(contrastText).join(", ")}`;
+            else actual = `${actual}; ${label} passes contrast`;
+            expect
+              .soft(
+                badge.violations.map(contrastText),
+                `settled chat status badge contrast in state "${badge.state}" after "${action}"`,
+              )
+              .toEqual([]);
+          }
           const shot = options.baseline ? `${options.baseline}.png` : null;
           const compare =
             shot !== null &&
             (UPDATE_BASELINES || existsSync(testInfo.snapshotPath(shot, { kind: "screenshot" })));
           if (shot !== null && !compare)
             actual = `${actual}; no ${process.platform} baseline ${shot} yet`;
+          const errorsBeforeShot = testInfo.errors.length;
           if (shot !== null && compare)
             await expect
               .soft(options.target?.(page) ?? page, `baseline ${options.baseline}`)
               .toHaveScreenshot(shot, { mask: options.mask?.(page) ?? [] });
-          const softErrors = testInfo.errors.length - errorsBefore;
-          if (softErrors > (fresh.length > 0 ? 1 : 0))
+          if (testInfo.errors.length > errorsBeforeShot)
             actual = `${actual}; screenshot differs from baseline ${options.baseline}`;
-          await record(softErrors > 0 ? "failed" : "passed", actual);
+          await record(testInfo.errors.length > errorsBefore ? "failed" : "passed", actual);
         });
       },
     };
