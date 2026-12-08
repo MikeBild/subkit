@@ -262,7 +262,6 @@ test.each(["tiles", "rows"] as const)(
               const grouped = new Set<Element>();
               for (const dot of dots) {
                 const parent = dot.parentElement;
-                // The first dot and its adjacent label form one indicator, including Pill.
                 if (
                   parent?.matches(".inline-flex") &&
                   parent.textContent?.trim() === state &&
