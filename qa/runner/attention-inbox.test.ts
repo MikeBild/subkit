@@ -178,10 +178,12 @@ test("retiring-to-gone journey requires the Inbox retirement sentence and badge"
   expect(view("Endpoint retires on Mar 10, 2028\nRetirement announced").reason).toBe(false);
   expect(view(sentence).badge).toBe(false);
   expect(view(`${sentence}\nEndpoint gone`).gone_wording).toBe(true);
-  expect(goneView({ text: "The connector “Vendor” needs an update\nEndpoint gone" }, "en")).toEqual({
-    listed: true,
-    reason: true,
-    badge: true,
-    retiring_badge: false,
-  });
+  expect(goneView({ text: "The connector “Vendor” needs an update\nEndpoint gone" }, "en")).toEqual(
+    {
+      listed: true,
+      reason: true,
+      badge: true,
+      retiring_badge: false,
+    },
+  );
 });
