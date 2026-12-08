@@ -244,7 +244,7 @@ async function invoke(workflow,args,assertion){
     if(await allow.waitFor({timeout:5000}).then(()=>true,()=>false)){
       assert.equal(observations.slice(offset).filter(x=>x.source==='engine').length,0,'Provider called before approval');
       await page.screenshot({path:join(evidence,`run-${seq}-approval.png`)});
-      const [decision]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&/\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),allow.click()]);
+      const [decision]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&/\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),allow.click()]);
       receipt.approval_http=decision.status();
       assert.equal(receipt.approval_http,200);
     }

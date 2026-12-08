@@ -173,7 +173,7 @@ async function oneShot(workflow,input) {
   await allow.waitFor({timeout:10000});
   const beforeApproval=wire.length;
   const [decision]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&
-    /\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),allow.click()]);
+    /\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),allow.click()]);
   assert.equal(decision.status(),200);
   for(let i=0;i<50;i++){
     const list=await api('/v1/executions?workflow_id='+workflow.id);

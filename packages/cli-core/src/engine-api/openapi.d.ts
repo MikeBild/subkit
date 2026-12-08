@@ -9131,7 +9131,7 @@ export interface paths {
         };
         /**
          * List the steps on one of the person's devices that wait for their confirmation
-         * @description Only the device's person sees them. Answer one through the tool-call respond route of its conversation.
+         * @description Only the device's person sees them. Answer one on its card: find the card whose tool_call_id is the confirmation_id in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed}.
          */
         get: {
             parameters: {
@@ -41671,7 +41671,7 @@ export interface components {
         };
         VaultPaymentDecision: {
             payment: components["schemas"]["VaultPayment"];
-            /** @description The paused chat step this payment belongs to. Answer it right away with POST /v1/conversations/{conversation_id}/tool-calls/{tool_call_id}/respond and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself. */
+            /** @description The paused chat step this payment belongs to. Answer it right away on its card: find the card whose tool_call_id matches in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself. */
             resume: {
                 conversation_id: string;
                 tool_call_id: string;

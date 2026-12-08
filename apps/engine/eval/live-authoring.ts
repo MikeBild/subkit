@@ -231,6 +231,22 @@ export interface TurnOutcomeJson {
   pending_elicitation_id?: string;
 }
 
+export function cardAnswerRequest(
+  conversationId: string,
+  cardId: string,
+  output: unknown,
+): { path: string; body: string } {
+  const answer = asRecord(output);
+  return {
+    path: `/v1/conversations/${encodeURIComponent(conversationId)}/cards/${encodeURIComponent(cardId)}/act`,
+    body: JSON.stringify({ action: "answer", ...(answer ? { output: answer } : {}) }),
+  };
+}
+
+export function outcomeOfCardAnswer(json: unknown): TurnOutcomeJson {
+  return (asRecord(asRecord(json)?.outcome) as TurnOutcomeJson | null) ?? {};
+}
+
 export interface PendingElicitation {
   id: string;
   tool_name: string | null;
@@ -559,29 +575,26 @@ export async function runScenario(
     const sendTurn = async (message: string): Promise<string | null> => {
       if (!conversationId) return "conversation id missing";
       const current: PendingElicitation | null = pending;
-      const turnRes = current
-        ? await client.request(
-            `/v1/conversations/${conversationId}/elicitations/${current.id}/respond`,
-            {
-              method: "POST",
-              body: JSON.stringify({
-                output: spec.approve_pending
-                  ? approvalForElicitation(current.tool_name, current.input, message)
-                  : answerForElicitation(current.tool_name, current.input, message),
-              }),
-            },
+      const answer = current
+        ? cardAnswerRequest(
+            conversationId,
+            current.id,
+            spec.approve_pending
+              ? approvalForElicitation(current.tool_name, current.input, message)
+              : answerForElicitation(current.tool_name, current.input, message),
           )
+        : null;
+      const turnRes = answer
+        ? await client.request(answer.path, { method: "POST", body: answer.body })
         : await client.request(`/v1/conversations/${conversationId}/messages`, {
             method: "POST",
             body: JSON.stringify({ message }),
           });
       if (!turnRes.ok) {
-        return failureText(
-          turnRes,
-          current ? "POST …/elicitations/{id}/respond" : "POST …/messages",
-        );
+        return failureText(turnRes, answer ? "POST …/cards/{id}/act" : "POST …/messages");
       }
-      absorb((await turnRes.json()) as TurnOutcomeJson);
+      const json: unknown = await turnRes.json();
+      absorb(answer ? outcomeOfCardAnswer(json) : (json as TurnOutcomeJson));
       return null;
     };
 

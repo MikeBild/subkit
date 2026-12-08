@@ -467,14 +467,17 @@ describe("conversation and settings bodies follow the contract", () => {
     updated_at: STAMP,
   } satisfies Schemas["Conversation"];
 
-  test("respondElicitation sends RespondElicitationBody and reads pending_elicitation_id", async () => {
+  test("respondElicitation acts on the card and reads the outcome", async () => {
     const outcome = {
       conversation,
       events: [],
       status: "awaiting_input",
       pending_elicitation_id: "00000000-0000-4000-8000-000000000012",
     } satisfies Schemas["ConversationRunOutcome"];
-    const { client, seen } = fakeEngine(() => ({ status: 200, body: outcome }));
+    const { client, seen } = fakeEngine(() => ({
+      status: 200,
+      body: { card: {}, replayed: false, outcome },
+    }));
 
     const result = await client.respondElicitation(
       conversation.id,
@@ -483,12 +486,57 @@ describe("conversation and settings bodies follow the contract", () => {
       "looks right",
     );
 
-    expect(seen[0]?.path).toBe(`/v1/conversations/${conversation.id}/elicitations/e-1/respond`);
+    expect(seen[0]?.method).toBe("POST");
+    expect(seen[0]?.path).toBe(`/v1/conversations/${conversation.id}/cards/e-1/act`);
     expect(seen[0]?.body).toEqual({
+      action: "answer",
       output: { confirmed: true },
       reason: "looks right",
-    } satisfies Schemas["RespondElicitationBody"]);
+    } satisfies Schemas["ActChatCardBody"]);
     expect(result.pending_elicitation_id).toBe(outcome.pending_elicitation_id);
+  });
+
+  test("respondElicitation sends a typed text as an answer object", async () => {
+    const { client, seen } = fakeEngine(() => ({
+      status: 200,
+      body: { card: {}, replayed: false, outcome: { conversation, events: [], status: "active" } },
+    }));
+
+    await client.respondElicitation(conversation.id, "e-2", "Berlin");
+    await client.respondElicitation(conversation.id, "e-3", null);
+
+    expect(seen[0]?.body).toEqual({ action: "answer", output: { text: "Berlin" } });
+    expect(seen[1]?.body).toEqual({ action: "answer" });
+  });
+
+  test("respondElicitationStream acts on the card and turns a replay into an outcome frame", async () => {
+    const outcome = { conversation, events: [], status: "active" };
+    const { client, seen } = fakeEngine(() => ({
+      status: 200,
+      body: { card: {}, replayed: true, outcome },
+    }));
+
+    const response = await client.respondElicitationStream(conversation.id, "e-4", {
+      confirmed: false,
+    });
+
+    expect(seen[0]?.path).toBe(`/v1/conversations/${conversation.id}/cards/e-4/act`);
+    expect(seen[0]?.body).toEqual({ action: "answer", output: { confirmed: false } });
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    expect(await response.text()).toBe(`event: outcome\ndata: ${JSON.stringify(outcome)}\n\n`);
+  });
+
+  test("respondElicitationStream reports an answered card as an error frame", async () => {
+    const { client } = fakeEngine(() => ({
+      status: 200,
+      body: { card: { state: "fulfilled" }, replayed: true, outcome: null },
+    }));
+
+    const response = await client.respondElicitationStream(conversation.id, "e-5", {
+      confirmed: true,
+    });
+
+    expect(await response.text()).toContain('"code":"card_already_answered"');
   });
 
   test("setConversationToolPolicies sends ToolPoliciesPatchBody", async () => {
