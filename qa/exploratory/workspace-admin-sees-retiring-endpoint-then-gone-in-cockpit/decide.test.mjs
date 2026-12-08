@@ -27,8 +27,8 @@ function promised() {
     },
     missing: { connector_id: 'c-2', attention: null, readback: { status: 200, health_error_code: null } },
     cockpit: {
-      retiring: { en: row('QA-12 retiring', 'Retirement announced', 'Endpoint retires on Mar 10, 2028 · 1 min ago'),
-        de: row('QA-12 retiring', 'Abschaltung angekündigt', 'Endpunkt wird am 10.03.2028 abgeschaltet') },
+      retiring: { en: row('QA-12 retiring', 'Retirement announced', 'Retires on Mar 10, 2028 – update now.'),
+        de: row('QA-12 retiring', 'Abschaltung angekündigt', 'Läuft am 10.03.2028 aus – jetzt aktualisieren.') },
       gone: { en: row('QA-12 retiring', 'Endpoint gone', 'The endpoint no longer exists'),
         de: row('QA-12 retiring', 'Endpunkt gibt es nicht mehr', 'Den Endpunkt gibt es nicht mehr') },
       missing: { en: null, de: null },
@@ -45,9 +45,9 @@ test('the promised observation passes and fails with the main expectation flippe
   assert.match(flipped.deviation.row, /^AC-1 R-1 /);
 });
 
-test('the recorded run on v13.4.0 passes and fails with the main expectation flipped', () => {
+test('the historical Overview recording fails the owner-approved Inbox contract', () => {
   const recorded = () => JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
-  assert.equal(decide(recorded(), EXPECTATION).status, 'passed');
+  assert.equal(decide(recorded(), EXPECTATION).status, 'failed');
   const flipped = decide(recorded(), FLIPPED);
   assert.equal(flipped.status, 'failed');
   assert.match(flipped.deviation.row, /^AC-1 R-1 /);
@@ -62,7 +62,7 @@ test('the date in the Cockpit wording is the Sunset day in the UI language', () 
   assert.deepEqual(retiringView(promised().cockpit.retiring.en, 'en', DEADLINE), { listed: true, reason: true, badge: true, gone_wording: false });
   assert.deepEqual(retiringView(promised().cockpit.retiring.de, 'de', DEADLINE).reason, true);
   assert.equal(retiringView(row('x', 'Endpoint retires on Mar 11, 2028'), 'en', DEADLINE).reason, false);
-  assert.equal(WORDING.de.retiring('10.03.2028'), 'Endpunkt wird am 10.03.2028 abgeschaltet');
+  assert.equal(WORDING.de.retiring('10.03.2028'), 'Läuft am 10.03.2028 aus – jetzt aktualisieren.');
 });
 
 test('a missing row is reported as not listed, never as a pass', () => {
