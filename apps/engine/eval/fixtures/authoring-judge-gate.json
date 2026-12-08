@@ -1,6 +1,6 @@
 {
   "name": "authoring-judge-gate",
-  "description": "Preview judge gates the green-preview auto-commit on the user's GOAL: the 'Project: ()' wrong-content fixture (empty project names) is blocked with the missing items listed; the correct fixture (names + droplet specs present) passes and auto-commits.",
+  "description": "Preview judge advises on the user's GOAL without blocking the save: the 'Project: ()' wrong-content fixture (empty project names) still auto-commits and carries the failed verdict, the missing items and a judge_goal_mismatch hint; the correct fixture (names + droplet specs present) passes and auto-commits.",
   "flow": "judge",
   "input": {
     "goal": "Email me the DigitalOcean resources per project: include project names and droplet specs (CPU, memory, disk).",

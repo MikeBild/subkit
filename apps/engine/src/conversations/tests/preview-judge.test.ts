@@ -2,11 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { WorkflowDefSchema } from "../../workflows/types.ts";
 import { SPEC_GOAL_GUIDANCE } from "../authoring-spec.ts";
-import { normalizeDraftDocument, withWorkflowDraft } from "../authoring-state/index.ts";
-import { JUDGE_BREAKER_MAX_BLOCKS, workflowDefinitionFingerprint } from "../preview-judge.ts";
+import { withWorkflowDraft } from "../authoring-state/index.ts";
+import { workflowDefinitionFingerprint } from "../preview-judge.ts";
 import { runPreviewJudgeGate } from "../preview-judge-gate.ts";
 import { dryRunWorkflowTool } from "../tools/dry-run-workflow.ts";
-import { saveWorkflowDraftTool } from "../tools/save-workflow-draft.ts";
 import type { DraftDocument } from "../types.ts";
 import {
   ctx,
@@ -45,24 +44,23 @@ const FAILED_VERDICT = {
 };
 
 describe("preview judge · dry_run_workflow wiring", () => {
-  test("wrong-content fixture: failed verdict blocks auto-commit, verdict + missing ride the result", async () => {
+  test("wrong-content fixture: a failed verdict is advice, the draft still saves and the verdict rides the result", async () => {
     getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
-    const toolCtx = makeCtx(wrongContentDraft("judge-blocks", GOAL));
+    const toolCtx = makeCtx(wrongContentDraft("judge-advises", GOAL));
 
     const result = await dryRunWorkflowTool.execute(toolCtx, { input: null });
 
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
     const data = result.data as JudgeEnvelope;
-    expect(data.auto_committed).toBeUndefined();
-    expect(data.classification).toBe("needs_repair");
+    expect(data.auto_committed).toBe(true);
     expect(data.judge?.verdict).toBe("failed");
     expect(data.judge?.missing).toEqual(FAILED_VERDICT.missing);
-    expect(data.next_best_actions).toContain("edit_workflow_patch");
-    const warning = (data.warnings ?? []).find((w) => w.code === "judge_goal_mismatch");
+    const warning = toolCtx
+      .current()
+      .latest_preview?.warnings?.find((w) => w.code === "judge_goal_mismatch");
     expect(warning?.message).toContain("project names are empty strings");
-
-    expect(toolCtx.current().latest_preview?.requires_repair).toBe(true);
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(1);
+    expect(warning?.message).toContain("not a block");
+    expect(toolCtx.current().latest_preview?.requires_repair).toBeUndefined();
   });
 
   test("passing fixture requires an explicit save when the person asks before writing", async () => {
@@ -195,22 +193,19 @@ describe("preview judge · dry_run_workflow wiring", () => {
     });
   });
 
-  test("UNATTENDED does NOT weaken the quality gate: a failed verdict STILL blocks the auto-commit", async () => {
+  test("UNATTENDED: a failed verdict is advice too and the green preview auto-commits", async () => {
     getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
-    const toolCtx = makeCtx(wrongContentDraft("judge-unattended-blocks", GOAL), {
+    const toolCtx = makeCtx(wrongContentDraft("judge-unattended-advises", GOAL), {
       surface: "mcp",
     });
 
     const result = await dryRunWorkflowTool.execute(toolCtx, { input: null });
 
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
     const data = result.data as JudgeEnvelope;
-    expect(data.auto_committed).toBeUndefined();
-    expect(data.classification).toBe("needs_repair");
+    expect(data.auto_committed).toBe(true);
     expect(data.judge?.verdict).toBe("failed");
-    expect(data.next_best_actions).toContain("edit_workflow_patch");
-    expect(toolCtx.current().latest_preview?.requires_repair).toBe(true);
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(1);
+    expect(toolCtx.current().latest_preview?.requires_repair).toBeUndefined();
   });
 
   test("ATTENDED (sk_interactive): green + no-goal preview is UNCHANGED — defers to explicit save", async () => {
@@ -250,128 +245,21 @@ describe("preview judge · dry_run_workflow wiring", () => {
     expect(data.judge).toEqual({ verdict: "skipped", reason: "judge_unavailable" });
   });
 
-  test("blocks-since-commit caps after N regardless of fingerprint churn — edit between each block HOLDS (no auto-commit) at the cap and surfaces a terminal done-signal", async () => {
-    getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
-    const toolCtx = makeCtx(wrongContentDraft("judge-breaker", GOAL));
-
-    const editToFreshFailing = async (marker: string) => {
-      await toolCtx.setDraft(
-        normalizeDraftDocument({
-          ...toolCtx.current(),
-          workflow: {
-            ...toolCtx.current().workflow,
-            steps: [
-              {
-                id: "shape-email",
-                kind: "transform",
-                language: "javascript",
-                expression: `return { html: "<p>Project: (${marker})</p>", projects: [{ name: "" }] };`,
-              },
-            ],
-          },
-        }),
-      );
-    };
-
-    const first = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(first.ok).toBe(false);
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(1);
-
-    await editToFreshFailing("v2");
-    const second = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(second.ok).toBe(false);
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(2);
-
-    await editToFreshFailing("v3");
-    const third = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(third.ok).toBe(false);
-    const thirdData = third.data as JudgeEnvelope;
-    expect(thirdData.auto_committed).not.toBe(true);
-    expect(thirdData.judge?.verdict).toBe("failed");
-    expect(thirdData.judge_done?.committed_as_is).toBe(false);
-    expect(thirdData.judge_done?.missing).toEqual(FAILED_VERDICT.missing);
-    expect(thirdData.judge_done?.next_action).toContain("NOT committed");
-    expect(thirdData.judge_done?.next_action).toContain("ask how to proceed");
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(2);
-    expect(toolCtx.current().state?.judge_breaker?.holds_at_cap).toBe(1);
-  });
-
-  test("a model that ignores the EXIT and re-runs past the hold cap gets a forced escalation", async () => {
-    getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
-    const toolCtx = makeCtx(wrongContentDraft("judge-escalate", GOAL));
-
-    for (let i = 1; i <= JUDGE_BREAKER_MAX_BLOCKS; i++) {
-      await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    }
-    const firstHold = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect((firstHold.data as JudgeEnvelope).judge_done?.escalate).toBe(false);
-    expect(toolCtx.current().state?.judge_breaker?.holds_at_cap).toBe(1);
-
-    const escalated = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(escalated.ok).toBe(false);
-    expect((escalated as { error_code?: string }).error_code).toBe("preview_judge_exhausted");
-    const data = escalated.data as JudgeEnvelope;
-    expect(data.judge_done?.escalate).toBe(true);
-    expect(data.judge_done?.committed_as_is).toBe(false);
-    expect(data.judge_done?.next_action).toContain("STOP");
-    expect(data.judge_done?.next_action).toContain("ask the user to choose");
-    expect(data.next_best_actions).toEqual(["save_workflow_draft"]);
-    expect(toolCtx.current().state?.judge_breaker?.holds_at_cap).toBe(2);
-  });
-
-  test("a commit resets the blocks-since-commit counter", async () => {
-    getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
-    const toolCtx = makeCtx(wrongContentDraft("judge-commit-reset", GOAL), {});
-
-    const block1 = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(block1.ok).toBe(false);
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(1);
-
-    getMockProvider().generateOverrides.judge = () => ({
-      verdict: "passes",
-      reason: "ok now",
-      missing: [],
-    });
-    await toolCtx.setDraft(
-      normalizeDraftDocument({
-        ...toolCtx.current(),
-        workflow: {
-          ...toolCtx.current().workflow,
-          steps: [
-            {
-              id: "shape-email",
-              kind: "transform",
-              language: "javascript",
-              expression: `return { html: "<p>fixed</p>", projects: [{ name: "x" }] };`,
-            },
-          ],
-        },
-      }),
-    );
-    const committed = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(committed.ok).toBe(true);
-    expect((committed.data as JudgeEnvelope).auto_committed).toBe(true);
-    expect(toolCtx.current().state?.judge_breaker ?? null).toBeNull();
-  });
-
   test("memoized verdict on an unchanged re-preview makes ZERO judge LLM calls", async () => {
     getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
     const toolCtx = makeCtx(wrongContentDraft("judge-memo", GOAL));
 
-    const first = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(first.ok).toBe(false);
+    await dryRunWorkflowTool.execute(toolCtx, { input: null });
     const callsAfterFirst = getMockProvider().calls.filter((c) => c.flow === "judge").length;
     expect(callsAfterFirst).toBe(1);
 
     const second = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(second.ok).toBe(false);
     const callsAfterSecond = getMockProvider().calls.filter((c) => c.flow === "judge").length;
     expect(callsAfterSecond).toBe(1);
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(2);
     expect((second.data as JudgeEnvelope).judge?.verdict).toBe("failed");
   });
 
-  test("a changed spec resets the breaker and re-judges an unchanged definition", async () => {
+  test("a changed spec resets the memo and re-judges an unchanged definition", async () => {
     getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
     const base = wrongContentDraft("judge-spec-memo", GOAL);
     const spec = {
@@ -388,7 +276,6 @@ describe("preview judge · dry_run_workflow wiring", () => {
 
     await dryRunWorkflowTool.execute(toolCtx, { input: null });
     expect(getMockProvider().calls.filter((c) => c.flow === "judge")).toHaveLength(1);
-    expect(toolCtx.current().state?.judge_breaker?.blocks_since_commit).toBe(1);
 
     await toolCtx.setDraft(
       withWorkflowDraft(toolCtx.current(), {
@@ -441,38 +328,5 @@ describe("preview judge · dry_run_workflow wiring", () => {
     });
     expect(gate.judgeOutcome?.verdict).toBe("failed");
     expect(getMockProvider().calls.filter((c) => c.flow === "judge")).toHaveLength(1);
-  });
-
-  test("explicit save still works after a failed verdict (judge gates AUTO-commit only)", async () => {
-    getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
-    const slug = "judge-force-save";
-    const { conversations, conversationElicitations } = await import("../../db/schema/index.ts");
-    const [conv] = await ctx.testDb.db
-      .insert(conversations)
-      .values({ tenant_id: ctx.tenant_id, status: "active", draft: {} })
-      .returning();
-    if (!conv) throw new Error("conversation insert failed");
-    const toolCtx = {
-      ...makeCtx(wrongContentDraft(slug, GOAL)),
-      conversation_id: conv.id,
-    };
-
-    const blocked = await dryRunWorkflowTool.execute(toolCtx, { input: null });
-    expect(blocked.ok).toBe(false);
-
-    await ctx.testDb.db.insert(conversationElicitations).values({
-      tenant_id: ctx.tenant_id,
-      conversation_id: conv.id,
-      tool_name: "ask_user_confirm",
-      summary: "commit anyway",
-      input: { commit_intent: { kind: "save_workflow_draft" }, kind: "save_workflow_draft" },
-      output: { confirmed: true },
-      status: "resolved",
-    });
-
-    const saved = await saveWorkflowDraftTool.execute(toolCtx, { force_commit: true });
-    expect(saved.ok).toBe(true);
-    const savedData = saved.data as { slug?: string; version?: number };
-    expect(savedData.slug).toBe(slug);
   });
 });

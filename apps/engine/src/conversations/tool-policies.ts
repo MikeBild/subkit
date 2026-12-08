@@ -568,8 +568,8 @@ export function decideToolMode(args: {
   rule_covered?: boolean;
   workspace_rule_covered?: boolean;
   execution_data_transfer?: boolean;
+  creation_preparation?: boolean;
   task_run?: boolean;
-  model_checked?: boolean;
 }): ToolModeDecision {
   const { tool, category, input } = args;
   const askBeforeWriting = args.ask_before_writing === true;
@@ -600,20 +600,22 @@ export function decideToolMode(args: {
     return { mode: "confirm_before_execution", rule: "computed_from_input" };
   }
 
+  if (
+    args.creation_preparation === true &&
+    !askBeforeWriting &&
+    args.task_run !== true &&
+    !isDangerous &&
+    overrides[tool] !== "confirm_before_execution"
+  ) {
+    return { mode: "no_confirm", rule: "creation_preparation" };
+  }
+
   if (args.connector_trust === true && args.task_run !== true) {
     return { mode: "no_confirm", rule: "connector_trust" };
   }
 
   if (def?.neverGate && !overrides[tool]) {
     return { mode: "no_confirm", rule: "never_gate" };
-  }
-
-  if (
-    !askBeforeWriting &&
-    args.model_checked === false &&
-    (category === "tenant_write" || isDangerous)
-  ) {
-    return { mode: "confirm_before_execution", rule: "write_gate" };
   }
 
   const personCovered = personCoverRule({

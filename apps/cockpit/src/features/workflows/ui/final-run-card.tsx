@@ -32,6 +32,13 @@ const BLOCK_KEYS = {
   connector_switched_off: "finalRun.block.connector_switched_off",
 } as const;
 
+export interface FinalRunNotes {
+  modelUnchecked: boolean;
+  judgeGap: boolean;
+}
+
+const NO_NOTES: FinalRunNotes = { modelUnchecked: false, judgeGap: false };
+
 export function FinalRunCardView({
   receipt,
   state,
@@ -40,6 +47,7 @@ export function FinalRunCardView({
   locked = false,
   title,
   footnote,
+  notes = NO_NOTES,
   onAct,
   onDecline,
   onRetry,
@@ -52,6 +60,7 @@ export function FinalRunCardView({
   locked?: boolean;
   title: ReactNode;
   footnote?: ReactNode;
+  notes?: FinalRunNotes;
   onAct: (choice: FinalRunChoice) => void;
   onDecline: () => void;
   onRetry: () => void;
@@ -228,6 +237,16 @@ export function FinalRunCardView({
             <p className="text-muted-foreground" data-testid={`${testId}-first-run`}>
               {t(receipt.run_input_available ? "finalRun.firstRun" : "finalRun.noRunInput")}
             </p>
+            {notes.modelUnchecked ? (
+              <p role="note" data-testid={`${testId}-model-trust`}>
+                {t("finalRun.modelUnchecked")}
+              </p>
+            ) : null}
+            {notes.judgeGap ? (
+              <p role="note" data-testid={`${testId}-judge-gap`}>
+                {t("finalRun.judgeGap")}
+              </p>
+            ) : null}
             {blockReason && options?.environment !== "prod" ? (
               <div
                 role="note"
@@ -262,6 +281,7 @@ export function FinalRunCard({
   locked = false,
   title,
   footnote,
+  notes,
   onDecline,
   testId,
 }: {
@@ -271,6 +291,7 @@ export function FinalRunCard({
   locked?: boolean;
   title: ReactNode;
   footnote?: ReactNode;
+  notes?: FinalRunNotes;
   onDecline: () => void;
   testId: string;
 }) {
@@ -381,6 +402,7 @@ export function FinalRunCard({
       locked={locked || !active}
       title={title}
       footnote={footnote}
+      {...(notes ? { notes } : {})}
       onAct={(next) => void act(next)}
       onDecline={onDecline}
       onRetry={() => void load()}

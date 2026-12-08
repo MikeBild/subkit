@@ -9,6 +9,7 @@ import {
   updateSchedule,
 } from "../../../../scheduler/repo.ts";
 import type { ConversationTool } from "../../index.ts";
+import { preparesOpenCreation } from "../../sdk-wrap/invoke/creation-preparation.ts";
 
 const CronString = z
   .string()
@@ -74,6 +75,8 @@ export const createScheduleTool: ConversationTool = {
   requires_persisted_workflow: true,
   async execute(ctx, args: z.infer<typeof CreateInput>) {
     try {
+      const held = await preparesOpenCreation(ctx, "create_schedule", args);
+      const paused = held ? true : args.paused;
       const { row, status } = await createSchedule(ctx.db, {
         tenant_id: ctx.tenant_id,
         workflow_id: args.workflow_id,
@@ -81,7 +84,7 @@ export const createScheduleTool: ConversationTool = {
         ...(args.timezone !== undefined ? { timezone: args.timezone } : {}),
         ...(args.execution_mode !== undefined ? { execution_mode: args.execution_mode } : {}),
         ...(args.input !== undefined ? { input: args.input } : {}),
-        ...(args.paused !== undefined ? { paused: args.paused } : {}),
+        ...(paused !== undefined ? { paused } : {}),
         creator: ctx.principal ?? null,
       });
       await ctx.engineClient.audit_write({
@@ -99,12 +102,22 @@ export const createScheduleTool: ConversationTool = {
           input_changed: args.input !== undefined,
         },
       });
-      return { ok: true, data: { ...scheduleView(row), upsert_status: status } };
+      return {
+        ok: true,
+        data: {
+          ...scheduleView(row),
+          upsert_status: status,
+          ...(held ? { held_until_final_card: true, readiness_note: HELD_NOTE } : {}),
+        },
+      };
     } catch (err) {
       return invalidCronResponse(err);
     }
   },
 };
+
+const HELD_NOTE =
+  "The workflow is not confirmed yet, so this schedule is held. The one final card shows it and turns it on together with the workflow; nothing runs before that.";
 
 const ListInput = z
   .object({ workflow_id: z.string().uuid().optional() })

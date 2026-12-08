@@ -1,6 +1,6 @@
 {
   "name": "authoring-judge-sees-final-output",
-  "description": "The preview judge judges the FINAL output the caller receives, not the step artifacts: a raw forecast payload leaking through a missing output_transform is 'failed' and blocks the green preview; the shaped argmax result with a conforming output_schema 'passes'; a shaped result that violates the declared output_schema is downgraded to 'partial' by the deterministic type check even when the model says 'passes'. The judge prompt carries the final-output section, the schema and the raw-payload rule.",
+  "description": "The preview judge judges the FINAL output the caller receives, not the step artifacts: a raw forecast payload leaking through a missing output_transform is 'failed', and the warning rides the preview and the final card without blocking the save; the shaped argmax result with a conforming output_schema 'passes'; a shaped result that violates the declared output_schema is downgraded to 'partial' by the deterministic type check even when the model says 'passes'. The judge prompt carries the final-output section, the schema and the raw-payload rule.",
   "flow": "judge",
   "input": {
     "goal": "Return the hottest day of the forecast: the date and its maximum temperature.",

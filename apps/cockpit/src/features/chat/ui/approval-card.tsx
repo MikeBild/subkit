@@ -128,6 +128,10 @@ export function ChatApprovalCard({
         locked={locked || busy}
         title={title}
         footnote={deadlineNote}
+        notes={{
+          modelUnchecked: approval.modelUnchecked === true,
+          judgeGap: approval.judgeGap === true,
+        }}
         onDecline={() => onDecision(approval.id, false)}
         testId={testId}
       />

@@ -62,14 +62,12 @@ describe("dry_run_workflow · held-read nudge", () => {
       const toolCtx = makeCtx(heldChainDraft("held-read-hint"));
       const result = (await dryRunWorkflowTool.execute(toolCtx, { input: null })) as {
         ok: boolean;
-        message?: string;
         data?: { held_read_hint?: string };
       };
 
-      expect(result.ok).toBe(false);
+      expect(result.ok).toBe(true);
       expect(typeof result.data?.held_read_hint).toBe("string");
       expect(result.data?.held_read_hint).toContain("side_effects");
-      expect(result.message ?? "").toContain("side_effects");
     } finally {
       getMockProvider().generateOverrides = {};
     }

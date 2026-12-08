@@ -40,17 +40,17 @@
       "hash": "ca27193f0cf646b001e8e5472c3376b95597e4d773ba23de6680856261721a97",
       "proven_at": "2026-11-22"
     },
-    "authoring-judge-breaker": {
-      "hash": "b8f8d76a41d21396fcf5f5a082a7edff697359de16a4cf94c25e23c3f524b6ba",
-      "proven_at": "2026-11-22"
+    "authoring-judge-advisory-card": {
+      "hash": "5bab52131f3469e1328bf80970df2dfd0fdd56aa927e6523aa70ad6af93d6b9b",
+      "proven_at": "2026-12-08"
     },
     "authoring-judge-gate": {
-      "hash": "c948bd5a60e27c9fab1243da8c1ed85c18d0a0de970956233c542cd1331119c6",
-      "proven_at": "2026-11-22"
+      "hash": "c813721db5c89862547c791e2ade87e508f41bd36fb27e425df8b4dc124ff0f2",
+      "proven_at": "2026-12-08"
     },
     "authoring-judge-sees-final-output": {
-      "hash": "0546e7bd18db376fa6bd60b45fcf997ab49503e048f9642bf837c069b04b7d52",
-      "proven_at": "2026-11-22"
+      "hash": "ca76d21f7ce35c025aa254bda769277ee58758089992e0804f5b5f7b11d94e00",
+      "proven_at": "2026-12-08"
     },
     "authoring-one-shot-pipeline": {
       "hash": "24468ead7fad70734dedacf39ce88eecf2c1493a4204c5328eb20a283abffc02",

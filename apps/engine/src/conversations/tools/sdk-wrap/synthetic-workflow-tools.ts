@@ -24,7 +24,6 @@ import {
   logGateDecision,
   openHeldWritesApproval,
   recordConfirmationSkipped,
-  writesModelUnchecked,
 } from "../../confirmation.ts";
 import { createElicitation } from "../../elicitations.ts";
 import { executionSuppressionRefusal } from "../../execution-suppression.ts";
@@ -223,9 +222,6 @@ async function executeSyntheticRun(
       ...(transfersExecutionData ? { execution_data_transfer: true } : {}),
       ...(coverage.covered ? { authority_covered: true } : {}),
       ...(taskRun ? { task_run: true } : {}),
-      ...(!taskRun && writesModelUnchecked(ctx.tenant_id, askBeforeWriting)
-        ? { model_checked: false }
-        : {}),
       overrides: specificPolicy ? { run_workflow: specificPolicy } : {},
       ...(askBeforeWriting ? { ask_before_writing: true } : {}),
     });

@@ -10,7 +10,7 @@ import {
   finalRunActions,
   finalRunOutcome,
 } from "../model/final-run";
-import { FinalRunCardView } from "./final-run-card";
+import { FinalRunCardView, type FinalRunNotes } from "./final-run-card";
 
 const grant = {
   environment: "prod" as const,
@@ -57,6 +57,7 @@ function render(
   value: FinalRunReceipt | null,
   locale: Locale = "de",
   message?: string,
+  notes?: FinalRunNotes,
 ) {
   const html = renderToStaticMarkup(
     <I18nContext.Provider value={i18nValue(locale)}>
@@ -66,6 +67,7 @@ function render(
         choice={state === "acting" ? "run" : null}
         message={message}
         title={de["finalRun.runNow"]}
+        {...(notes ? { notes } : {})}
         onAct={() => {}}
         onDecline={() => {}}
         onRetry={() => {}}
@@ -257,5 +259,22 @@ describe("final run model", () => {
     expect(render("ready", open, "en").text).toContain(
       "Moves 1 public Connector to production: Open-Meteo",
     );
+  });
+
+  test("names an unchecked model and an advisory judge gap in one short line each", () => {
+    const plain = render("ready", receipt());
+    expect(plain.html).not.toContain('data-testid="card-model-trust"');
+    expect(plain.html).not.toContain('data-testid="card-judge-gap"');
+    const noted = render("ready", receipt(), "de", undefined, {
+      modelUnchecked: true,
+      judgeGap: true,
+    });
+    expect(noted.text).toContain(de["finalRun.modelUnchecked"]);
+    expect(noted.text).toContain(de["finalRun.judgeGap"]);
+    expect(enabled(noted.html, "card-run-now")).toBe(true);
+    for (const key of ["finalRun.modelUnchecked", "finalRun.judgeGap"] as const) {
+      expect(de[key].split(/\s+/).length).toBeLessThanOrEqual(30);
+      expect(de[key]).toContain("du ");
+    }
   });
 });

@@ -10,7 +10,7 @@ import { logger } from "../../../../logging/index.ts";
 import type { ToolPolicies } from "../../../../tools/types.ts";
 import { workflowExecutionEnvironment } from "../../../../workflows/execution-environment.ts";
 import { resolveWorkflowByIdOrSlug } from "../../../../workflows/lookup.ts";
-import { type WorkspaceRuleCover, writesModelUnchecked } from "../../../confirmation.ts";
+import type { WorkspaceRuleCover } from "../../../confirmation.ts";
 import { WORKFLOW_TOOL_PREFIX } from "../../authoring-palette.ts";
 import type { ToolContext, ToolResult } from "../../index.ts";
 import { taskRunMarkerOf } from "../task-run-guard.ts";
@@ -224,7 +224,6 @@ export async function releaseHeldRunByRule(p: {
   const preview = p.warnings?.find((warning) => warning.code === HELD_PREVIEW_WARNING_CODE);
   const principal = p.principal;
   if (!preview || principal?.kind !== "user" || taskRunMarkerOf(p.ctx)) return null;
-  if (writesModelUnchecked(p.ctx.tenant_id, p.ctx.ask_before_writing === true)) return null;
   const workflow = await resolveWorkflowByIdOrSlug(p.db, p.ctx.tenant_id, p.workflow_id);
   if (!workflow || workflow.current_version_id !== p.workflow_version_id) return null;
   const cover = await loadRuleCover(p.db, () => ({
