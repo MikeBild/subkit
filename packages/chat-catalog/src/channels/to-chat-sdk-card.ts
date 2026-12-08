@@ -12,7 +12,7 @@ import {
   type LinkButtonElement,
   Table,
 } from "chat";
-import { cardFallback, type FallbackLevel, type MessagingChannel } from "../cards/fallback.ts";
+import { cardFallback, type MessagingChannel } from "../cards/fallback.ts";
 import {
   type AnyCardAction,
   assertNever,
@@ -99,16 +99,14 @@ function actionsBlock(items: readonly (ButtonElement | LinkButtonElement)[]): Ca
   return items.length > 0 ? [Actions([...items])] : [];
 }
 
-function interactive(card: CatalogCard, labels: CardLabels, level: FallbackLevel): CardChild[] {
+function interactive(card: CatalogCard, labels: CardLabels): CardChild[] {
   const a = labels.actions;
   switch (card.kind) {
     case "choice":
       return [
-        ...(level === "native"
-          ? card.options.flatMap((option) =>
-              option.description ? [CardText(`${option.label}: ${option.description}`)] : [],
-            )
-          : []),
+        ...card.options.flatMap((option) =>
+          option.description ? [CardText(`${option.label}: ${option.description}`)] : [],
+        ),
         ...actionsBlock([
           ...card.options.map((option, index) =>
             button(card, "choose", option.label, index === 0 ? "primary" : "default", index),
@@ -274,7 +272,7 @@ export function toChatSdkCard(
   switch (level) {
     case "native":
     case "reduced":
-      return frame(interactive(card, labels, level));
+      return frame(interactive(card, labels));
     case "text":
       return frame([...readOnly(card, labels), ...actionsBlock(linkOut(card, labels))]);
     case "link":

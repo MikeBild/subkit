@@ -172,20 +172,59 @@ export function typedYesNo(text: string): boolean | null {
   return null;
 }
 
-function choiceValue(input: unknown, text: string): string | null {
+const OPTION_NUMBER = /^\d{1,2}$/u;
+const OPTION_NUMBERS = /^\d{1,2}(?:\s*[,;]?\s*\d{1,2})*$/u;
+
+function shownOptions(input: unknown): { value: string; label: string | null }[] {
   const options = record(input)?.options;
-  if (!Array.isArray(options)) return null;
+  if (!Array.isArray(options)) return [];
+  return options.flatMap((option) => {
+    const entry = record(option);
+    if (!entry || typeof entry.value !== "string" || entry.value.length === 0) return [];
+    return [{ value: entry.value, label: typeof entry.label === "string" ? entry.label : null }];
+  });
+}
+
+function numberedValue(options: readonly { value: string }[], typed: string): string | null {
+  if (!OPTION_NUMBER.test(typed)) return null;
+  return options[Number(typed) - 1]?.value ?? null;
+}
+
+function choiceValue(input: unknown, text: string): string | null {
+  const options = shownOptions(input);
+  if (options.length === 0) return null;
   const typed = normalized(text);
   if (!typed) return null;
   const matched = new Set<string>();
   for (const option of options) {
-    const entry = record(option);
-    if (!entry || typeof entry.value !== "string") continue;
-    const names = [entry.value, typeof entry.label === "string" ? entry.label : null];
-    if (names.some((name) => name !== null && normalized(name) === typed)) matched.add(entry.value);
+    const names = [option.value, option.label];
+    if (names.some((name) => name !== null && normalized(name) === typed))
+      matched.add(option.value);
   }
   const [only] = matched;
-  return matched.size === 1 && only !== undefined ? only : null;
+  if (matched.size === 1 && only !== undefined) return only;
+  return matched.size === 0 ? numberedValue(options, typed) : null;
+}
+
+function bound(input: unknown, key: "min" | "max"): number | null {
+  const value = record(input)?.[key];
+  return typeof value === "number" && Number.isInteger(value) ? value : null;
+}
+
+function multiValues(input: unknown, text: string): string[] | null {
+  const options = shownOptions(input);
+  const typed = normalized(text);
+  if (options.length === 0 || !OPTION_NUMBERS.test(typed)) return null;
+  const picked = new Set<number>();
+  for (const part of typed.split(/[\s,;]+/u).filter(Boolean)) {
+    const index = Number(part) - 1;
+    if (!OPTION_NUMBER.test(part) || options[index] === undefined) return null;
+    picked.add(index);
+  }
+  const min = bound(input, "min") ?? 1;
+  const max = bound(input, "max");
+  if (picked.size < min || (max !== null && picked.size > max)) return null;
+  return [...picked].sort((a, b) => a - b).flatMap((index) => options[index]?.value ?? []);
 }
 
 function singleFieldName(input: unknown): string | null {
@@ -286,6 +325,10 @@ export function typedReply(question: OpenQuestion, text: string): TypedReply {
     case "ask_user_choice": {
       const value = choiceValue(question.input, text);
       return value === null ? MESSAGE : { kind: "answer", output: { value } };
+    }
+    case "ask_user_multi": {
+      const values = multiValues(question.input, text);
+      return values === null ? MESSAGE : { kind: "answer", output: { values } };
     }
     case "ask_user_form": {
       const name = singleFieldName(question.input);

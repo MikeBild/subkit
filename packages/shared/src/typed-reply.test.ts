@@ -218,3 +218,95 @@ describe("a form that asks for a secret", () => {
     }
   });
 });
+
+describe("a typed option number answers the numbered card", () => {
+  const numbered = {
+    tool_name: "ask_user_choice",
+    input: {
+      question: "Which slot?",
+      options: [
+        { value: "mon", label: "Team sync", description: "Mon 10:00" },
+        { value: "tue", label: "Team sync", description: "Tue 14:00" },
+        { value: "wed", label: "Team sync", description: "Wed 09:00" },
+      ],
+    },
+  };
+
+  test("a typed 2 or 2. picks the second option", () => {
+    for (const text of ["2", "2.", " 2 "])
+      expect(typedReply(numbered, text)).toEqual({ kind: "answer", output: { value: "tue" } });
+    expect(typedReply(numbered, "1")).toEqual({ kind: "answer", output: { value: "mon" } });
+  });
+
+  test("a number outside the options or a list on a single choice does not match", () => {
+    for (const text of ["0", "4", "-1", "1, 3", "2a", "02x"])
+      expect(typedReply(numbered, text)).toEqual({ kind: "message" });
+  });
+
+  test("an exact label wins over an option number", () => {
+    const labelled = {
+      tool_name: "ask_user_choice",
+      input: {
+        options: [
+          { value: "first", label: "3" },
+          { value: "second", label: "1 week" },
+          { value: "third", label: "2 weeks" },
+        ],
+      },
+    };
+    expect(typedReply(labelled, "3")).toEqual({ kind: "answer", output: { value: "first" } });
+    expect(typedReply(labelled, "2")).toEqual({ kind: "answer", output: { value: "second" } });
+  });
+
+  test("numbers count only the options a card can show", () => {
+    const sparse = {
+      tool_name: "ask_user_choice",
+      input: {
+        options: [{ label: "broken" }, { value: "a", label: "A" }, { value: "b", label: "B" }],
+      },
+    };
+    expect(typedReply(sparse, "2")).toEqual({ kind: "answer", output: { value: "b" } });
+  });
+
+  test("a typed number picks the option on a commit choice card too", () => {
+    const commit = {
+      tool_name: "ask_user_choice",
+      input: {
+        question: "Which sheet?",
+        commit_intent: { kind: "execute_confirmed_tool_call" },
+        options: [
+          { value: "finance", label: "Finance" },
+          { value: "inbox", label: "Inbox" },
+        ],
+      },
+    };
+    expect(questionClass(commit)).toBe("authority");
+    expect(typedReply(commit, "2")).toEqual({ kind: "answer", output: { value: "inbox" } });
+    expect(typedReply(commit, "3")).toEqual({ kind: "message" });
+  });
+
+  test("a typed list of numbers picks those options on a multi-select card", () => {
+    const multi = { tool_name: "ask_user_multi", input: numbered.input };
+    expect(typedReply(multi, "1, 3")).toEqual({
+      kind: "answer",
+      output: { values: ["mon", "wed"] },
+    });
+    expect(typedReply(multi, "3 1 3")).toEqual({
+      kind: "answer",
+      output: { values: ["mon", "wed"] },
+    });
+    expect(typedReply(multi, "2.")).toEqual({ kind: "answer", output: { values: ["tue"] } });
+    for (const text of ["1, 4", "0", "1, Team sync", "today"])
+      expect(typedReply(multi, text)).toEqual({ kind: "message" });
+  });
+
+  test("a typed list outside the multi-select limits stays a message", () => {
+    const limited = { tool_name: "ask_user_multi", input: { ...numbered.input, min: 2, max: 2 } };
+    expect(typedReply(limited, "1")).toEqual({ kind: "message" });
+    expect(typedReply(limited, "1, 2, 3")).toEqual({ kind: "message" });
+    expect(typedReply(limited, "1, 2")).toEqual({
+      kind: "answer",
+      output: { values: ["mon", "tue"] },
+    });
+  });
+});
