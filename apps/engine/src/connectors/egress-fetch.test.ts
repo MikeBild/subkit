@@ -239,10 +239,7 @@ for (const override of [false, true]) {
       },
       { preconnect() {} },
     ) as typeof fetch;
-    const response = await guardedFetch(
-      { mode: "permissive", remote_origin: true },
-      transport,
-    )(
+    const response = await guardedFetch({ mode: "permissive", remote_origin: true }, transport)(
       new Request(start, { cache: override ? "default" : "no-store" }),
       override ? { cache: "no-store" } : undefined,
     );
