@@ -13385,10 +13385,10 @@
       "id": "cockpit-timezone-picker-reopens-with-fresh-search",
       "surface": "cockpit",
       "persona": "Workspace administrator",
-      "goal": "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone.",
+      "goal": "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
       "action": "Use Cockpit controls and verify the actual appearance or saved timezone.",
-      "expected": "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone.",
+      "expected": "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-cockpit-appearance-and-picker-reset, attempt shard-15/launcher-cockpit-appearance-and-picker-reset): verdict passed, classification engine_log_verified, assertions engine-log-verified. Reviewed readback: Signed retest matched the persisted control. Observed: {\"after\": \"UTC\", \"before\": \"UTC\", \"checked\": \"UTC\", \"filtered\": 1, \"final\": 419, \"finalLabel\": \"UTC\", \"initial\": 419, \"label\": \"UTC\", \"query\": \"\"}",
       "channel": "Cockpit",
       "source": {
@@ -13398,7 +13398,7 @@
       "suite": "launcher-cockpit-appearance-and-picker-reset",
       "status": "automated",
       "criteria": [
-        "apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone."
+        "Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected."
       ]
     },
     {
