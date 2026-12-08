@@ -27,11 +27,10 @@ describe("settings loading keeps the loaded layout", () => {
     expect(count(html, "size-8 shrink-0 rounded-lg")).toBeGreaterThan(2);
   });
 
-  test("external approvals keep heading, help, search and select rows", () => {
+  test("external approvals load as rule lines, with the editor folded away", () => {
     const html = render(<ExternalApprovalsSkeleton />);
-    expect(html).toContain(translate("de", "workspace.approvals.title"));
-    expect(html).toContain(translate("de", "workspace.approvals.help"));
-    expect(html).toContain("w-full rounded-md border bg-background px-3 py-2 text-sm");
+    expect(html).not.toContain(translate("de", "workspace.approvals.help"));
+    expect(html).not.toContain("w-full rounded-md border bg-background px-3 py-2 text-sm");
     expect(count(html, "border-b py-2")).toBe(4);
   });
 

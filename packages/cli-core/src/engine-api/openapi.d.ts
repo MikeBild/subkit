@@ -29988,7 +29988,7 @@ export interface paths {
         };
         /**
          * Allow or stop reversible SubKit changes from AI clients without an approval link
-         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
+         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
          */
         put: {
             parameters: {
@@ -39154,6 +39154,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */
@@ -39168,6 +39172,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */
@@ -39294,6 +39302,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */
@@ -39308,6 +39320,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */

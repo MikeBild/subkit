@@ -92,6 +92,11 @@ const AuthorityEnvironmentSchema = z
       "unavailable",
     ]),
     ready_for_new_run: z.boolean(),
+    authority_id: z
+      .string()
+      .nullable()
+      .describe("The approval to revoke; null when the summary carries no record."),
+    valid_from: z.string().nullable().describe("Since when the approval applies."),
     workflow_version_id: z
       .string()
       .nullable()

@@ -68,7 +68,7 @@ try {
   });
   await goal('http-setup-writing-rule-persists-through-unrelated-update',
     docs+':82,88; apps/engine/src/http/reference/notifications-and-quiet-hours.en.md:163',
-    'Always ask first starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled.',async row=>{
+    'Ask before writing starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled.',async row=>{
     async function snapshot() {
       const {ask_before_writing,ask_before_writing_chosen,first_job}=await read();
       return {ask_before_writing,ask_before_writing_chosen,first_job};

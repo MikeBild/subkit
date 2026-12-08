@@ -411,6 +411,9 @@ describe("the guided settings pages", () => {
     );
     expect(rules).toContain("<ExternalApprovals");
     expect(rules).toContain("<McpChangeApprovals");
+    expect(rules).toContain("<ConfirmedWorkflows");
+    expect(rules).toContain("<HeldRuns");
+    expect(rules).toContain("<ConfirmPlaces");
     expect(workspace).not.toContain("<ExternalApprovals");
     expect(workspace).not.toContain("<McpChangeApprovals");
   });

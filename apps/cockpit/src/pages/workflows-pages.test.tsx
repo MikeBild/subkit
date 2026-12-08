@@ -236,6 +236,8 @@ describe("workflow detail route", () => {
 const UNTIL_REVOKED = {
   state: "approved" as const,
   ready_for_new_run: true,
+  authority_id: null,
+  valid_from: null,
   workflow_version_id: "v1",
   version: 1,
   valid_until: null,

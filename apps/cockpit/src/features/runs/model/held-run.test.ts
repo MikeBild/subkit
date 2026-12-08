@@ -4,6 +4,8 @@ import { heldRunResolution } from "./held-run";
 const approved = (workflow_version_id: string) => ({
   state: "approved" as const,
   ready_for_new_run: true,
+  authority_id: null,
+  valid_from: null,
   workflow_version_id,
   version: 1,
   valid_until: null,

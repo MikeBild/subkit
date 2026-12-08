@@ -134,7 +134,7 @@ try {
     await owner.getByTestId('nav-settings').click();
     await owner.getByTestId('settings-area-nav-rules').click();
   }
-  stage = 'set Always ask first in Settings';
+  stage = 'set Ask before writing in Settings';
   await settings();
   const toggle = owner.getByTestId('settings-rules-ask-first-switch');
   results.initialAsk = { member:await ask(memberKey), counterpart:await ask(key) };

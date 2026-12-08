@@ -25220,6 +25220,20 @@
                       "ready_for_new_run": {
                         "type": "boolean"
                       },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
                       "workflow_version_id": {
                         "type": [
                           "string",
@@ -25258,6 +25272,8 @@
                     "required": [
                       "state",
                       "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
                       "workflow_version_id",
                       "version",
                       "valid_until",
@@ -25287,6 +25303,20 @@
                       "ready_for_new_run": {
                         "type": "boolean"
                       },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
                       "workflow_version_id": {
                         "type": [
                           "string",
@@ -25325,6 +25355,8 @@
                     "required": [
                       "state",
                       "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
                       "workflow_version_id",
                       "version",
                       "valid_until",
@@ -25888,6 +25920,20 @@
                       "ready_for_new_run": {
                         "type": "boolean"
                       },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
                       "workflow_version_id": {
                         "type": [
                           "string",
@@ -25926,6 +25972,8 @@
                     "required": [
                       "state",
                       "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
                       "workflow_version_id",
                       "version",
                       "valid_until",
@@ -25955,6 +26003,20 @@
                       "ready_for_new_run": {
                         "type": "boolean"
                       },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
                       "workflow_version_id": {
                         "type": [
                           "string",
@@ -25993,6 +26055,8 @@
                     "required": [
                       "state",
                       "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
                       "workflow_version_id",
                       "version",
                       "valid_until",
@@ -94428,7 +94492,7 @@
           "settings"
         ],
         "summary": "Allow or stop reversible SubKit changes from AI clients without an approval link",
-        "description": "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
+        "description": "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
         "security": [
           {
             "bearerAuth": []

@@ -26,9 +26,10 @@ afterAll(async () => {
 
 test("a full hosted allowance still permits only bound installation revocation receipts", async () => {
   const { installation } = await createOrReuseCockpitInstallation(ctx.db, ctx.tenantId, ctx.userId);
-  const sessions = await Promise.all(
-    Array.from({ length: 2 }, () =>
-      issueBrowserSession({
+  const sessions = [];
+  for (let index = 0; index < 2; index++) {
+    sessions.push(
+      await issueBrowserSession({
         db: ctx.db,
         tenantId: ctx.tenantId,
         userId: ctx.userId,
@@ -36,8 +37,8 @@ test("a full hosted allowance still permits only bound installation revocation r
         redirectTo: "/",
         via: "test",
       }),
-    ),
-  );
+    );
+  }
   await ctx.db.insert(notificationRules).values({
     tenant_id: ctx.tenantId,
     name: "hosted allowance headroom ".padEnd(8192, "x"),

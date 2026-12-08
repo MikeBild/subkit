@@ -138,6 +138,8 @@ export const Confirmed: Story = {
         prod: {
           state: "approved",
           ready_for_new_run: true,
+          authority_id: null,
+          valid_from: null,
           workflow_version_id: "v2",
           version: 2,
           valid_until: null,
