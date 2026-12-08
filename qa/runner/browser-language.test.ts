@@ -13,7 +13,7 @@ assert.ok(start >= 0 && end > start);
 const journey = source.slice(start, end);
 
 // Replay the real assertion against the icon-only header contract (TARGET.md Header).
-async function replay(persist = true, workspaceAfter = "en") {
+async function replay(persist = true, workspaceAfter = "en", documentAfter = "de", documentBefore = "en") {
   let reloaded = false;
   let selected = false;
   const row: { actual?: unknown } = {};
@@ -27,6 +27,10 @@ async function replay(persist = true, workspaceAfter = "en") {
     screenshot: async () => {},
   };
   const page = {
+    evaluate: async (read: () => string) =>
+      runInThisContext(`(document => (${read.toString()})())`)({
+        documentElement: { lang: reloaded ? documentAfter : documentBefore },
+      }),
     getByTestId: (id: string) => {
       if (id === "nav-settings") return nav;
       if (id === "account-menu-trigger") return { click: async () => {} };
@@ -63,6 +67,8 @@ test("bug #1099: browser language reads the icon-only settings accessible name a
     rendered: "Einstellungen",
     before: "en",
     after: "en",
+    documentBefore: "en",
+    documentAfter: "de",
   });
 });
 
@@ -72,4 +78,13 @@ test("browser language journey rejects a language that does not survive reload",
 
 test("browser language journey rejects a changed workspace language", async () => {
   await expect(replay(true, "de")).rejects.toThrow();
+});
+
+
+test("bug #1099: browser language journey rejects an English document with a German gear label", async () => {
+  await expect(replay(true, "en", "en")).rejects.toThrow();
+});
+
+test("browser language journey requires an English document before selection", async () => {
+  await expect(replay(true, "en", "de", "de")).rejects.toThrow();
 });
