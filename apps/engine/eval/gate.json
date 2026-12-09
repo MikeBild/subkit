@@ -238,6 +238,10 @@
       "hash": "9bd8bd1ef1ff37dd229714be50b5506d2fbf3aea430b7d9db4b156a0217ae44f",
       "proven_at": "2026-12-08"
     },
+    "gh-org-top-repos-table": {
+      "hash": "3f146b4fd3c472344e229f49cc01b4aa1609fa1cc441a8e776815320637a1516",
+      "proven_at": "2026-12-09"
+    },
     "ta-js-transform-input-scope": {
       "hash": "901e2731e58e643b844267f5c4b589b979a93ffa787adf88c6664e29c893a728",
       "proven_at": "2026-12-08"
