@@ -235,6 +235,15 @@ describe("GeneratedWorkflowSchema — step breadth bound (P2)", () => {
     expect(parsed.success).toBe(true);
   });
 
+  test("a zero token cap gives the generator an actionable correction", () => {
+    const budget = GeneratedWorkflowSchema.shape.max_llm_tokens_per_run;
+    expect(budget.safeParse(undefined).success).toBe(true);
+    expect(budget.safeParse(1).success).toBe(true);
+    const invalid = budget.safeParse(0);
+    expect(invalid.error?.issues[0]?.message).toContain("Omit the field");
+    expect(budget.description).toContain("positive integer");
+  });
+
   test("accepts workflow-level governance and runtime fields", () => {
     const parsed = GeneratedWorkflowSchema.safeParse({
       name: "budgeted",

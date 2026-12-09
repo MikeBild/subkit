@@ -115,6 +115,9 @@ function callsUnknownJsonataFunction(candidate: GeneratedWorkflow): boolean {
   });
 }
 
+const tokenCapGuidance =
+  "Use a positive integer for a per-run LLM token cap. Omit the field when the workflow has no such cap.";
+
 export const GeneratedWorkflowSchema = z.object({
   name: z.string().min(1).max(200),
   slug: z.string().min(1).max(SLUG_MAX_LENGTH).regex(SLUG_PATTERN),
@@ -130,7 +133,12 @@ export const GeneratedWorkflowSchema = z.object({
   output_transform_function: z.string().min(1).optional(),
   response_filters: z.array(ResponseFilterSchema).optional(),
   timeout_ms: z.number().int().positive().optional(),
-  max_llm_tokens_per_run: z.number().int().positive().optional(),
+  max_llm_tokens_per_run: z
+    .number()
+    .int()
+    .positive(tokenCapGuidance)
+    .optional()
+    .describe(tokenCapGuidance),
   runtime: WorkflowRuntimeSchema.optional(),
   trigger: TriggerSchema.optional(),
   steps: z.array(z.record(z.string(), z.unknown())).min(1).max(AUTHORING_MAX_STEPS),
