@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { readDiscoveryIndexForConnector } from "../connectors/discovery/service.ts";
 import type { DiscoveryResult } from "../connectors/discovery/types.ts";
 import {
@@ -17,25 +16,14 @@ import { logger } from "../logging/index.ts";
 import { recordAuthoringGateBlock } from "../observability/instrumentation.ts";
 import { renderSandboxGlobalsContract } from "../sandboxes/quickjs/stdlib/sandbox-globals.ts";
 import {
-  AUTHORING_MAX_STEPS,
-  SLUG_MAX_LENGTH,
-  SLUG_PATTERN,
-} from "../workflows/core/definition.ts";
-import {
   type DestinationPlaceholderViolation,
   type ValidationError,
   validateTenantWorkflowDef,
+  type WorkflowDef,
 } from "../workflows/index.ts";
 import { workflowJsonataSites } from "../workflows/jsonata-sites.ts";
 import { renderReportDeliveryContract } from "../workflows/report-delivery-boundary.ts";
 import { renderScopeShapeContract } from "../workflows/scope-shape.ts";
-import {
-  ResponseFilterSchema,
-  TriggerSchema,
-  type WorkflowDef,
-  WorkflowDefSchema,
-  WorkflowRuntimeSchema,
-} from "../workflows/types.ts";
 import {
   type AuthoringCriticReport,
   attributeCriticReview,
@@ -67,6 +55,7 @@ import {
   describeEndpointGroundingBlock,
   evaluateEndpointGrounding,
 } from "./endpoint-grounding.ts";
+import { type GeneratedWorkflow, GeneratedWorkflowSchema } from "./generated-workflow-schema.ts";
 import { groundingFingerprint } from "./intent-fingerprint.ts";
 import { detectNamedOutputFormat } from "./output-format.ts";
 import { type RecordedEvalReport, runRecordedEval } from "./recorded-eval.ts";
@@ -76,6 +65,8 @@ import { getLastPreview } from "./tools/last-preview-store.ts";
 import { describePlaceholderDestinations } from "./tools/placeholder-destination-gate.ts";
 import { collectProbedConnectorSlugs } from "./tools/probed-connectors.ts";
 import type { WorkflowDraftDocument } from "./types.ts";
+
+export { type GeneratedWorkflow, GeneratedWorkflowSchema } from "./generated-workflow-schema.ts";
 
 export const MAX_GENERATION_PASSES = 2;
 
@@ -115,37 +106,6 @@ function callsUnknownJsonataFunction(candidate: GeneratedWorkflow): boolean {
     }
   });
 }
-
-const tokenCapGuidance =
-  "Use a positive integer for a per-run LLM token cap. Omit the field when the workflow has no such cap.";
-
-export const GeneratedWorkflowSchema = z.object({
-  name: z.string().min(1).max(200),
-  slug: z.string().min(1).max(SLUG_MAX_LENGTH).regex(SLUG_PATTERN),
-  description: z.string().max(2000).optional(),
-  product_id: WorkflowDefSchema.shape.product_id,
-  required_caller_kind: WorkflowDefSchema.shape.required_caller_kind,
-  execution_privacy: WorkflowDefSchema.shape.execution_privacy,
-  input_schema: z.record(z.string(), z.unknown()).optional(),
-  output_schema: z.record(z.string(), z.unknown()).optional(),
-  validation_expression: z.string().min(1).optional(),
-  validation_function: z.string().min(1).optional(),
-  output_transform: z.string().optional(),
-  output_transform_function: z.string().min(1).optional(),
-  response_filters: z.array(ResponseFilterSchema).optional(),
-  timeout_ms: z.number().int().positive().optional(),
-  max_llm_tokens_per_run: z
-    .number()
-    .int()
-    .positive(tokenCapGuidance)
-    .optional()
-    .describe(tokenCapGuidance),
-  runtime: WorkflowRuntimeSchema.optional(),
-  trigger: TriggerSchema.optional(),
-  steps: z.array(z.record(z.string(), z.unknown())).min(1).max(AUTHORING_MAX_STEPS),
-});
-
-export type GeneratedWorkflow = z.infer<typeof GeneratedWorkflowSchema>;
 
 export interface AuthoringPipelineParams {
   ctx: ToolContext;
