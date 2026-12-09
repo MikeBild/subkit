@@ -31,6 +31,8 @@ import {
   type TrialAggregate,
 } from "./live-report.ts";
 
+import { localMailProofPassed } from "./local-mail-proof.ts";
+
 const SCENARIO_TIMEOUT_MS = 10 * 60_000;
 const DELETE_RETRY_ATTEMPTS = 3;
 const DELETE_RETRY_DELAY_MS = 2_000;
@@ -1017,7 +1019,18 @@ async function main(): Promise<void> {
           console.log("");
           continue;
         }
+        const proofDirectory = process.env.SUBKIT_EVAL_LOCAL_MAIL_PROOF_DIR;
+        const useLocalProof =
+          proofDirectory &&
+          new URL(args.engine_url).hostname === "127.0.0.1" &&
+          args.trials === 1 &&
+          specs.length === 1 &&
+          builtIn.has(spec.slug) &&
+          spec.slug === "droplet-specs-email";
         const score = scoreScenario(spec, outcome.value, {
+          ...(useLocalProof
+            ? { firstMailPreviewPassed: (id: unknown) => localMailProofPassed(proofDirectory, id) }
+            : {}),
           ask_before_writing: args.ask_before_writing,
         });
         scores.push(score);
