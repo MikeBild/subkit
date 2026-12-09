@@ -70,6 +70,7 @@ import {
 import { groundingFingerprint } from "./intent-fingerprint.ts";
 import { detectNamedOutputFormat } from "./output-format.ts";
 import { type RecordedEvalReport, runRecordedEval } from "./recorded-eval.ts";
+import { pendingAuthoringGuidanceRetry } from "./service/tool-state.ts";
 import type { ToolContext } from "./tools/index.ts";
 import { getLastPreview } from "./tools/last-preview-store.ts";
 import { describePlaceholderDestinations } from "./tools/placeholder-destination-gate.ts";
@@ -436,7 +437,15 @@ export async function runAuthoringPipeline(
   let lastGenerationError: string | null = null;
   let lastAbort: { reason: string; needs: GenerationNeed[] } | null = null;
   let regrounded = false;
-  let guidanceSkillSlugs: string[] = [];
+  let guidanceSkillSlugs = await pendingAuthoringGuidanceRetry(
+    ctx.db,
+    { tenant_id: ctx.tenant_id, conversation_id: ctx.conversation_id },
+    {
+      goal,
+      connector_refs: params.connector_ids ?? [],
+      ...(ctx.tool_call_id ? { current_tool_call_id: ctx.tool_call_id } : {}),
+    },
+  );
   let criticRan = false;
   let criticRejection: CriticRejectionDetail | null = null;
   const criticState: { review: CriticReviewRecord | null } = { review: null };

@@ -18,6 +18,58 @@ interface ConversationScope {
 
 type LoadedSkillEntries = Array<{ slug: string; last_turn: number }>;
 
+function record(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function authoringInputMatches(
+  input: unknown,
+  goal: string,
+  connector_refs: readonly string[],
+): boolean {
+  const data = record(input);
+  if (!data || data.goal !== goal) return false;
+  const connectorIds = data.connector_ids;
+  const connectorSlugs = data.connector_slugs;
+  if (
+    (connectorIds !== undefined && !Array.isArray(connectorIds)) ||
+    (connectorSlugs !== undefined && !Array.isArray(connectorSlugs))
+  ) {
+    return false;
+  }
+  const refs = [...(connectorIds ?? []), ...(connectorSlugs ?? [])];
+  if (!refs.every((ref) => typeof ref === "string")) return false;
+  return (
+    [...new Set(refs)].sort().join("\u0000") === [...new Set(connector_refs)].sort().join("\u0000")
+  );
+}
+
+function requestedGuidanceSlugs(output: unknown): string[] {
+  const data = record(output);
+  if (data?.error_code !== "authoring_generation_failed" || !Array.isArray(data.needs)) {
+    return [];
+  }
+  return [
+    ...new Set(
+      data.needs.flatMap((need) => {
+        const item = record(need);
+        return item?.kind === "skill_guidance" && typeof item.skill_slug === "string"
+          ? [item.skill_slug]
+          : [];
+      }),
+    ),
+  ];
+}
+
+function loadedSkillSlug(input: unknown, output: unknown): string | null {
+  const args = record(input);
+  const result = record(output);
+  const data = record(result?.data) ?? result;
+  return typeof args?.slug === "string" && data?.slug === args.slug ? args.slug : null;
+}
+
 function conversationRow(scope: ConversationScope) {
   return and(
     eq(conversations.tenant_id, scope.tenant_id),
@@ -54,6 +106,56 @@ export async function setConversationLoadedSkills(
   loaded_skills: LoadedSkillEntries,
 ): Promise<void> {
   await db.update(conversations).set({ loaded_skills }).where(conversationRow(scope));
+}
+
+export async function pendingAuthoringGuidanceRetry(
+  db: Executor,
+  scope: ConversationScope,
+  params: { goal: string; connector_refs: readonly string[]; current_tool_call_id?: string },
+): Promise<string[]> {
+  const calls = await db
+    .select({
+      id: conversationToolCalls.id,
+      tool: conversationToolCalls.tool,
+      input: conversationToolCalls.input,
+      output: conversationToolCalls.output,
+      outcome: conversationToolCalls.outcome,
+      created_at: conversationToolCalls.created_at,
+    })
+    .from(conversationToolCalls)
+    .where(
+      and(
+        eq(conversationToolCalls.tenant_id, scope.tenant_id),
+        eq(conversationToolCalls.conversation_id, scope.conversation_id),
+      ),
+    )
+    .orderBy(desc(conversationToolCalls.created_at))
+    .limit(24);
+  const failed = calls.find(
+    (call) => call.tool === "author_workflow" && call.id !== params.current_tool_call_id,
+  );
+  if (
+    !failed ||
+    !authoringInputMatches(failed.input, params.goal, params.connector_refs) ||
+    !failed.created_at
+  ) {
+    return [];
+  }
+  const requested = requestedGuidanceSlugs(failed.output);
+  if (requested.length === 0) return [];
+  const loadedAfter = new Set(
+    calls
+      .filter(
+        (call) =>
+          call.tool === "load_skill" &&
+          call.outcome === "ok" &&
+          call.created_at !== null &&
+          call.created_at > failed.created_at!,
+      )
+      .map((call) => loadedSkillSlug(call.input, call.output))
+      .filter((slug): slug is string => slug !== null),
+  );
+  return requested.filter((slug) => loadedAfter.has(slug));
 }
 
 export async function readConversationPlaybookMode(
