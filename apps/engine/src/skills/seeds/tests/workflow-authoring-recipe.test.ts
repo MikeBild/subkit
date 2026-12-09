@@ -63,15 +63,13 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
   });
 
   test("uses only read discovery and holds a write-only connector for preview", () => {
-    expect(workflowAuthoring).toMatch(
-      /Never use a POST, PUT, PATCH or DELETE as authoring\s+discovery/i,
-    );
+    expect(workflowAuthoring).toMatch(/Never\s+use POST, PUT, PATCH or DELETE as discovery/i);
     expect(workflowAuthoring).toMatch(/documented request contract/i);
     expect(workflowAuthoring).toMatch(/held preview/i);
   });
 
   test("declares a missing destination as input, previews it held, then asks", () => {
-    expect(workflowAuthoring).toMatch(/required workflow input without\s+a default/i);
+    expect(workflowAuthoring).toMatch(/required input without\s+a default/i);
     expect(workflowAuthoring).toMatch(/held preview,\s*then ask/i);
   });
 });
