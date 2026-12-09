@@ -3684,6 +3684,137 @@
           "can_change"
         ]
       },
+      "AiSelectionResult": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AiSetup"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "check": {
+                "$ref": "#/components/schemas/AiSelectionCheck"
+              }
+            },
+            "required": [
+              "check"
+            ]
+          }
+        ]
+      },
+      "AiSelectionCheck": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "description": "none — no check for the current model; pending — the check is still running after 20 seconds; passed; failed"
+          },
+          "connection_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "ai_connection_key_rejected",
+              "ai_connection_quota_exhausted",
+              "ai_connection_model_not_found",
+              "ai_connection_timeout",
+              "ai_connection_model_refused"
+            ],
+            "description": "Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The provider's own reason, redacted and at most 300 characters."
+          },
+          "suggested_model": {
+            "type": "string",
+            "description": "A smaller model of the same connection that answered the same check."
+          },
+          "suggested_model_terms_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Terms of the suggested model when they differ, for example for a free variant."
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "connection_id",
+          "model",
+          "checked_at"
+        ]
+      },
+      "AiConnectionCheckFailed": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Error"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "ai_connection_key_rejected",
+                  "ai_connection_quota_exhausted",
+                  "ai_connection_model_not_found",
+                  "ai_connection_timeout",
+                  "ai_connection_model_refused"
+                ],
+                "description": "Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal."
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "The provider's own reason, redacted and at most 300 characters."
+                  },
+                  "suggested_model": {
+                    "type": "string",
+                    "description": "A smaller model of the same connection that answered the same check."
+                  },
+                  "suggested_model_terms_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Terms of the suggested model when they differ, for example for a free variant."
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            },
+            "required": [
+              "details"
+            ]
+          }
+        ]
+      },
       "AiSelectionBody": {
         "type": "object",
         "properties": {
@@ -3730,6 +3861,22 @@
               "model"
             ],
             "additionalProperties": false
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "run",
+              "skip"
+            ],
+            "default": "run",
+            "description": "run — send a short test request to a newly chosen primary model before saving; skip — save without it (Continue anyway)."
+          },
+          "switched_from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u",
+            "description": "The model that failed the check when primary is the suggested model taken instead. Recorded in the audit log."
           }
         },
         "required": [
@@ -4024,6 +4171,13 @@
           "discover_model": {
             "type": "boolean",
             "description": "Discover and verify an unambiguous model before saving the connection."
+          },
+          "switched_from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u",
+            "description": "The model that failed the check when verify_model is the suggested model taken instead. Recorded in the audit log."
           },
           "base_url": {
             "type": "string",
@@ -59794,11 +59948,18 @@
             }
           },
           "422": {
-            "description": "Unusable endpoint",
+            "description": "The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AiConnectionCheckFailed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
                 }
               }
             }
@@ -59874,7 +60035,7 @@
           "settings"
         ],
         "summary": "Choose the model that answers and its fallback",
-        "description": "Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment.",
+        "description": "Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment. A newly chosen primary model first gets the same short test request as a new connection: when it fails within 20 seconds nothing is saved and the 422 names why, with a smaller model of the same connection that answered when there is one. After 20 seconds the choice is saved and the check finishes in the background; read its result from GET /v1/settings/ai/selection/check.",
         "security": [
           {
             "bearerAuth": []
@@ -59891,11 +60052,11 @@
         },
         "responses": {
           "200": {
-            "description": "Updated AI setup",
+            "description": "Updated AI setup with the result of the model check",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiSetup"
+                  "$ref": "#/components/schemas/AiSelectionResult"
                 }
               }
             }
@@ -59942,6 +60103,69 @@
           },
           "409": {
             "description": "Connection refused by workspace policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AiConnectionCheckFailed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings/ai/selection/check": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Read the result of the check for the chosen chat model",
+        "description": "The latest check of the chosen chat model: pending while it still runs in the background, then passed or failed with the reason and a suggested smaller model.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check of the chosen chat model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -63191,7 +63415,7 @@
             }
           },
           "422": {
-            "description": "invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created.",
+            "description": "invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64127,7 +64351,7 @@
             }
           },
           "422": {
-            "description": "llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active.",
+            "description": "llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active.",
             "content": {
               "application/json": {
                 "schema": {

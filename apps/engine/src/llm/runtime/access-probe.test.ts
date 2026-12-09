@@ -35,12 +35,25 @@ describe("probeVerdict — what a failed probe call means for the key", () => {
     expect(probeVerdict(apiError(429), "openai", "gpt-4.1-mini").ok).toBe(true);
   });
 
+  test("a 429 for exhausted quota is no credit left, not a rate limit", () => {
+    expect(
+      probeVerdict(
+        apiError(
+          429,
+          "You exceeded your current quota, please check your plan and billing details.",
+        ),
+        "openai",
+        "gpt-4.1-mini",
+      ),
+    ).toMatchObject({ ok: false, code: "quota_exhausted" });
+  });
+
   test("an empty balance, an unknown model and other refusals are named", () => {
     expect(probeVerdict(apiError(400, "Your credit balance is too low"), "anthropic", "m")).toEqual(
       {
         ok: false,
         model: "m",
-        code: "key_rejected",
+        code: "quota_exhausted",
         reason: "anthropic accepted the API key but has no quota or credit left",
       },
     );

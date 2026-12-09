@@ -197,6 +197,9 @@ describe("a refused save of a personal area", () => {
     expect(rejected ? de(rejected) : "").toBe(
       "Der Anbieter hat diesen Schlüssel abgelehnt. Prüfe, ob er vollständig und noch gültig ist.",
     );
+    expect(personalRefusal({ status: 422, code: "llm_provider_quota_exhausted" })).toBe(
+      "aiAccess.quotaExhausted",
+    );
     expect(personalRefusal({ status: 502, code: "llm_provider_unreachable" })).toBe(
       "aiAccess.unreachable",
     );

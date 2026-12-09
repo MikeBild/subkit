@@ -11,7 +11,6 @@ import { AuditAction } from "../../audit/index.ts";
 import { getConfig } from "../../config/index.ts";
 import { classifyLocalTarget, isPrivateOrLoopback } from "../../connectors/index.ts";
 import {
-  AiConnectionKeyRejected,
   AiConnectionModelSelectionRequired,
   AiConnectionProbeFailed,
   ConnectionModelId,
@@ -28,6 +27,7 @@ import {
   workspaceAccessFor,
 } from "../../llm/index.ts";
 import { IdParam } from "../common-schemas.ts";
+import { CHECK_FAILURE_422, rejectCheckFailure } from "./ai-connection-check.ts";
 import { defineOperation, isRejection, reject } from "./index.ts";
 
 const Kind = z.enum(AI_CONNECTION_KINDS);
@@ -79,6 +79,9 @@ const CreateBody = z
       .boolean()
       .optional()
       .describe("Discover and verify an unambiguous model before saving the connection."),
+    switched_from: ConnectionModelId.optional().describe(
+      "The model that failed the check when verify_model is the suggested model taken instead. Recorded in the audit log.",
+    ),
     base_url: BaseUrl.optional(),
     preset_id: z
       .string()
@@ -243,12 +246,16 @@ export const createAiConnectionOperation = defineOperation<
     try {
       const connection =
         input.verify_model || input.discover_model
-          ? await createVerifiedAiConnection(scope.db, actor, input, input.verify_model)
+          ? await createVerifiedAiConnection(
+              scope.db,
+              actor,
+              input,
+              input.verify_model,
+              input.switched_from ? { switched_from: input.switched_from } : {},
+            )
           : await createAiConnection(scope.db, actor, input);
       return connection ?? nameTaken();
     } catch (error) {
-      if (error instanceof AiConnectionKeyRejected)
-        return reject.unprocessable(error.message, undefined, "ai_connection_key_rejected");
       if (error instanceof AiConnectionModelSelectionRequired)
         return reject.unprocessable(
           error.manualModel
@@ -257,8 +264,7 @@ export const createAiConnectionOperation = defineOperation<
           { models: error.models, manual_model: error.manualModel },
           "ai_connection_model_selection_required",
         );
-      if (error instanceof AiConnectionProbeFailed)
-        return reject.unprocessable(error.message, undefined, "ai_connection_model_refused");
+      if (error instanceof AiConnectionProbeFailed) return rejectCheckFailure(error);
       throw error;
     }
   },
@@ -274,7 +280,7 @@ export const createAiConnectionOperation = defineOperation<
       401: "Unauthorized",
       403: "Forbidden",
       409: "Name in use",
-      422: "Unusable endpoint",
+      422: CHECK_FAILURE_422,
     },
     toInput: ({ json }) => json as z.infer<typeof CreateBody>,
     toBody: (result) => result,
