@@ -103,3 +103,7 @@ Resolve hook imports with TypeScript's module resolver using apps/cockpit/tsconf
 ## Review of c41edfd0e
 
 Retain TypeScript module resolution and lexical symbols for namespace imports of the actual context module. Represent the resolved namespace as a binding, resolve its useI18n export through the same member lookup as named imports, and follow local namespace/hook aliases and destructuring. Preserve each call's argument set. Real settings-caller controls cover alias and relative paths in DE/EN with supplied and omitted origin; foreign namespaces, other exports and shadowed parameters must not acquire the context binding. No UI, copy, exception, workflow or reference changes.
+
+## Review of 1ffebc025
+
+Normalize property and element accesses to the same member operation. For element accesses use the TypeScript checker's single string-literal type, including local const keys; unresolved or union keys do not prove a member. Reuse resolved module identity and lexical alias tracking for hook and translator access. Test both import paths against the actual settings caller, supplied and omitted arguments in both locales, plus foreign namespaces and shadowed keys. No UI, copy or baseline changes.

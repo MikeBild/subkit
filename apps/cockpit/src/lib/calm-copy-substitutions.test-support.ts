@@ -27,7 +27,7 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
     .createProgram([callerPath], { noLib: true, noResolve: true }, host)
     .getTypeChecker();
   type Binding = "namespace" | "hook" | "context" | "translator" | undefined;
-  const member = (owner: Binding, name: string): Binding =>
+  const member = (owner: Binding, name: string | undefined): Binding =>
     owner === "namespace" && name === "useI18n"
       ? "hook"
       : owner === "context" && name === "t"
@@ -38,12 +38,32 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
     ts.isStringLiteral(module.moduleSpecifier) &&
     ts.resolveModuleName(module.moduleSpecifier.text, callerPath, options, ts.sys, moduleCache)
       .resolvedModule?.resolvedFileName === contextPath;
+  const staticName = (node: ts.Node): string | undefined => {
+    const type = checker.getTypeAtLocation(node);
+    return type.isStringLiteral() ? type.value : undefined;
+  };
+  const propertyName = (node: ts.PropertyName): string | undefined =>
+    ts.isComputedPropertyName(node)
+      ? staticName(node.expression)
+      : ts.isIdentifier(node) || ts.isStringLiteral(node)
+        ? node.text
+        : undefined;
   const binding = (node: ts.Node, seen = new Set<ts.Node>()): Binding => {
     if (seen.has(node)) return undefined;
     seen.add(node);
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isNonNullExpression(node) ||
+      ts.isSatisfiesExpression(node)
+    )
+      return binding(node.expression, seen);
     if (ts.isCallExpression(node) && binding(node.expression, seen) === "hook") return "context";
     if (ts.isPropertyAccessExpression(node))
       return member(binding(node.expression, seen), node.name.text);
+    if (ts.isElementAccessExpression(node))
+      return member(binding(node.expression, seen), staticName(node.argumentExpression));
     if (ts.isIdentifier(node)) {
       const symbol = checker.getSymbolAtLocation(node);
       const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0];
@@ -65,7 +85,11 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
         if (ts.isVariableDeclaration(variable) && variable.initializer)
           return member(
             binding(variable.initializer, seen),
-            declaration.propertyName?.getText(source) ?? declaration.name.getText(source),
+            declaration.propertyName
+              ? propertyName(declaration.propertyName)
+              : ts.isIdentifier(declaration.name)
+                ? declaration.name.text
+                : undefined,
           );
       }
     }

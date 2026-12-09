@@ -153,7 +153,7 @@ test("R8 ignores a local hook shadowing the imported hook", () => {
 
 for (const locale of ["de", "en"])
   for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
-    for (const namespace of [false, true])
+    for (const namespace of [false, true, "bracket"])
       test(`R8 resolves the real caller module: ${locale} ${modulePath} namespace=${namespace}`, () => {
         const entry = copy.find(
           (item) =>
@@ -180,7 +180,14 @@ for (const locale of ["de", "en"])
                   ? 'translate("workspace.approvals.httpTargetInvalid", { origin: "https://fixture.invalid" })'
                   : 'translate("workspace.approvals.httpTargetInvalid")',
               )
-              .replaceAll("useCopy()", namespace ? "CopyContext.useI18n()" : "useCopy()");
+              .replaceAll(
+                "useCopy()",
+                namespace === "bracket"
+                  ? 'CopyContext["useI18n"]()'
+                  : namespace
+                    ? "CopyContext.useI18n()"
+                    : "useCopy()",
+              );
           });
         const clean = renderedGlossaryText(entry, usesFor(true));
         expect(clean).not.toContain("{origin}");
@@ -234,4 +241,30 @@ for (const source of [
 ])
   test(`R8 distinguishes unrelated namespace bindings: ${source}`, () => {
     expect(substitutionUses(source).has("fixture")).toBe(false);
+  });
+
+for (const setup of [
+  'const translate = CopyContext["useI18n"]()["t"];',
+  'const hookKey = "useI18n"; const methodKey = "t"; const translate = CopyContext[hookKey]()[methodKey];',
+  'const context = (CopyContext["useI18n"])(); const translate = (context["t"]);',
+  'const { ["useI18n"]: hook } = CopyContext; const { ["t"]: translate } = hook();',
+])
+  test(`R8 resolves statically known members: ${setup}`, () => {
+    expect(
+      substitutionUses(
+        'import * as CopyContext from "@/lib/i18n-context"; ' +
+          setup +
+          ' translate("fixture"); translate("fixture", {origin: url});',
+      ).get("fixture"),
+    ).toEqual([{}, { origin: " " }]);
+  });
+
+for (const setup of [
+  'import * as CopyContext from "@/lib/i18n"; const translate = CopyContext["useI18n"]()["t"]; translate("fixture");',
+  'import * as CopyContext from "@/lib/i18n-context"; function other(CopyContext) { CopyContext["useI18n"]()["t"]("fixture"); }',
+  'import * as CopyContext from "@/lib/i18n-context"; const key = "useI18n"; function other(key: string) { CopyContext[key]()["t"]("fixture"); }',
+  'import * as CopyContext from "@/lib/i18n-context"; const translate = CopyContext["other"]()["t"]; translate("fixture");',
+])
+  test(`R8 does not invent a static member binding: ${setup}`, () => {
+    expect(substitutionUses(setup).has("fixture")).toBe(false);
   });
