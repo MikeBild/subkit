@@ -225,6 +225,7 @@ export function AuditKindDetail({
       <Fields fields={fields} />
       {kind === "error" && technicalDisclosure === "inline" ? (
         <TechDetail
+          layout="block"
           kind="audit"
           disclosureLabel={t("audit.detail.technical")}
           title={t("audit.detail.technical")}

@@ -21,16 +21,11 @@ export function substitutionUses(text: string) {
   const checker = ts
     .createProgram(["copy.tsx"], { noLib: true, noResolve: true }, host)
     .getTypeChecker();
-  type Binding = "context" | "translator" | undefined;
+  type Binding = "hook" | "context" | "translator" | undefined;
   const binding = (node: ts.Node, seen = new Set<ts.Node>()): Binding => {
     if (seen.has(node)) return undefined;
     seen.add(node);
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "useI18n"
-    )
-      return "context";
+    if (ts.isCallExpression(node) && binding(node.expression, seen) === "hook") return "context";
     if (
       ts.isPropertyAccessExpression(node) &&
       node.name.text === "t" &&
@@ -38,7 +33,19 @@ export function substitutionUses(text: string) {
     )
       return "translator";
     if (ts.isIdentifier(node)) {
-      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+      const symbol = checker.getSymbolAtLocation(node);
+      const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+      if (declaration && ts.isImportSpecifier(declaration)) {
+        const imported = declaration.propertyName?.text ?? declaration.name.text;
+        const module = declaration.parent.parent.parent;
+        if (
+          imported === "useI18n" &&
+          ts.isImportDeclaration(module) &&
+          ts.isStringLiteral(module.moduleSpecifier) &&
+          module.moduleSpecifier.text === "@/lib/i18n-context"
+        )
+          return "hook";
+      }
       if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
         return binding(declaration.initializer, seen);
       if (

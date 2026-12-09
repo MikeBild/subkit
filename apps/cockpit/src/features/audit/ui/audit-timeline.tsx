@@ -425,6 +425,7 @@ function AuditDetail({
     facts.push({ tech: true, label: t("audit.timeline.fieldId"), value: fieldIds.join(", ") });
   const technical = (
     <TechDetail
+      layout="block"
       kind="audit"
       disclosureLabel={t("audit.detail.technical")}
       testId="audit-detail"

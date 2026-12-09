@@ -91,3 +91,7 @@ Integrate current main before correction and verify required 8b8b7520 ancestry o
 ## Review of 5a9bcdfc
 
 Keep ordinary change chips and facts in proportional text with shared translated field names; put exact changed field identifiers in the existing technical rows. Exercise populated and empty changes in the real page matrix. Resolve translator expressions recursively through TypeScript local binding symbols, including direct hook methods, instance aliases and translator aliases, retaining per-call substitutions. Both exploratory journeys wait for the selected visible event; setup-pair-policy opens ordinary details explicitly. Execute the actual journey blocks against the full-page fixture with a deterministically held list response after document load. Preserve ancestry, copy, exception limits, and pending visual sign-off.
+
+## Review of ebf1c9a3
+
+Use the supplied Main.dc.html:676 block typography (12px/18px monospace, pre-wrap) for Audit technical rows, at every viewport. Retain the shared disclosure controls and other layouts. Measure actual value text ranges in the full timeline, including long IDs, both locales and themes. Resolve the real Cockpit i18n-context import symbol before following hook/context/translator aliases; foreign same-name imports prove no translation binding. Catalogs and exceptions remain unchanged. Full reference pixel comparison remains pending.

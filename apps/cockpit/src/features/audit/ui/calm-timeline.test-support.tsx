@@ -17,7 +17,9 @@ export function timelineEntry(params: URLSearchParams) {
       : [],
     changed_fields: params.has("populated") ? ["workflow_approvals"] : [],
     trace_id: "trace-private-fixture",
-    execution_id: "execution-private-fixture",
+    execution_id: params.has("long")
+      ? "execution-private-" + "0123456789abcdef".repeat(10)
+      : "execution-private-fixture",
     reason:
       params.get("kind") === "error"
         ? (params.get("reason") ?? "raw_engine_failure_42")

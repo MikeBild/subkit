@@ -53,14 +53,14 @@ test.each(["de", "en"] as const)(
         ["change", "error"].flatMap((kind) =>
           (kind === "error"
             ? ["raw_engine_failure_42", "HTTP 418", "Please try again"]
-            : ["Updated handling", "populated"]
+            : ["Updated handling", "populated", "long"]
           ).map((reason) => ({ locale, kind, reason })),
         ),
       )) {
         for (const width of [375, 1280, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           await page.goto(
-            `http://localhost:${address.port}/audit-fixture?locale=${locale}&kind=${kind}&reason=${encodeURIComponent(reason)}${reason === "populated" ? "&populated=1" : ""}`,
+            `http://localhost:${address.port}/audit-fixture?locale=${locale}&kind=${kind}&reason=${encodeURIComponent(reason)}${reason === "populated" ? "&populated=1" : reason === "long" ? "&populated=1&long=1" : ""}`,
           );
           const event = page.getByTestId("audit-timeline-entry-open").first();
           await event.waitFor();
@@ -88,6 +88,45 @@ test.each(["de", "en"] as const)(
           expect(await detail.ariaSnapshot()).toContain("trace-private-fixture");
           if (reason === "populated")
             expect(await detail.ariaSnapshot()).toContain("workflow_approvals");
+          if (reason === "populated" || reason === "long") {
+            for (const dark of [false, true]) {
+              await page.evaluate(
+                (dark) => document.documentElement.classList.toggle("dark", dark),
+                dark,
+              );
+              const value = detail.getByText(
+                reason === "long"
+                  ? "execution-private-" + "0123456789abcdef".repeat(10)
+                  : "execution-private-fixture",
+                { exact: true },
+              );
+              await value.scrollIntoViewIfNeeded();
+              const metrics = await value.evaluate((node) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                return {
+                  width: node.getBoundingClientRect().width,
+                  height: range.getBoundingClientRect().height,
+                  font: getComputedStyle(node).fontSize,
+                  line: getComputedStyle(node).lineHeight,
+                  wrap: getComputedStyle(node).whiteSpace,
+                };
+              });
+              expect(metrics.width).toBeGreaterThan(100);
+              expect(metrics.height).toBeLessThan(reason === "long" ? 200 : 72);
+              expect(metrics.font).toBe("12px");
+              expect(metrics.line).toBe("18px");
+              expect(metrics.wrap).toBe("pre-wrap");
+              if (process.env.SOFAKIT_WORK && width !== 1280 && reason === "long")
+                await page.screenshot({
+                  path: `${process.env.SOFAKIT_WORK}/evidence/readable-${locale}-${width}-${dark}.jpg`,
+                  type: "jpeg",
+                  quality: 70,
+                });
+            }
+            await toggle.focus();
+          }
+
           if (kind === "error") expect(await detail.ariaSnapshot()).toContain(reason);
           await page.keyboard.press("Space");
           expect(await toggle.getAttribute("aria-expanded")).toBe("false");
@@ -163,7 +202,14 @@ test.each(["de", "en"] as const)(
               type: "jpeg",
               quality: 70,
             });
-          if (width >= 1280) await execute(page, assert, "execution-private-fixture");
+          if (width >= 1280)
+            await execute(
+              page,
+              assert,
+              reason === "long"
+                ? "execution-private-" + "0123456789abcdef".repeat(10)
+                : "execution-private-fixture",
+            );
         }
         await page.goto(
           `http://localhost:${address.port}/audit-fixture?locale=${locale}&forbidden=1`,

@@ -33,7 +33,7 @@ for (const locale of ["de", "en"])
     });
 
 for (const locale of ["de", "en"])
-  for (const method of [false, true, "alias", "direct"])
+  for (const method of [false, true, "alias", "direct", "import"])
     test(`R8 scans bare uses in another real component: ${locale}, method=${method}`, () => {
       const entry = copy.find(
         (item) =>
@@ -47,7 +47,7 @@ for (const locale of ["de", "en"])
           ? source
               .replace(
                 "const { t } = useI18n();",
-                method === "direct"
+                method === "direct" || method === "import"
                   ? "const translate = useI18n().t;"
                   : method === "alias"
                     ? "const { t: translate } = useI18n();"
@@ -57,12 +57,17 @@ for (const locale of ["de", "en"])
               )
               .replace(
                 't("workspace.mcpChanges.loadFailed")',
-                method === "alias" || method === "direct"
+                method === "alias" || method === "direct" || method === "import"
                   ? 'translate("workspace.approvals.httpTargetInvalid")'
                   : method
                     ? 'i18n.t("workspace.approvals.httpTargetInvalid")'
                     : 't("workspace.approvals.httpTargetInvalid")',
               )
+              .replace(
+                "import { useI18n }",
+                method === "import" ? "import { useI18n as useCopy }" : "import { useI18n }",
+              )
+              .replaceAll("useI18n()", method === "import" ? "useCopy()" : "useI18n()")
           : source;
       });
       const clean = renderedGlossaryText(entry);
@@ -76,7 +81,7 @@ for (const locale of ["de", "en"])
 
 test("R8 method calls retain supplied arguments and intentionally visible placeholders", () => {
   const uses = substitutionUses(
-    'const i18n = useI18n(); i18n.t("fixture", { origin: url }); i18n.t("fixture");',
+    'import { useI18n } from "@/lib/i18n-context"; const i18n = useI18n(); i18n.t("fixture", { origin: url }); i18n.t("fixture");',
   );
   expect(
     renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
@@ -85,7 +90,7 @@ test("R8 method calls retain supplied arguments and intentionally visible placeh
 
 test("R8 follows a destructured context alias with supplied and bare calls separately", () => {
   const uses = substitutionUses(
-    'const context = useI18n(); const { t: translate } = context; translate("fixture", { origin: url }); translate("fixture");',
+    'import { useI18n } from "@/lib/i18n-context"; const context = useI18n(); const { t: translate } = context; translate("fixture", { origin: url }); translate("fixture");',
   );
   expect(
     renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
@@ -100,7 +105,9 @@ for (const binding of [
 ])
   test(`R8 resolves translator binding: ${binding}`, () => {
     const uses = substitutionUses(
-      binding + ' translate("fixture", { origin: url }); translate("fixture");',
+      'import { useI18n } from "@/lib/i18n-context"; ' +
+        binding +
+        ' translate("fixture", { origin: url }); translate("fixture");',
     );
     expect(
       renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
@@ -109,8 +116,37 @@ for (const binding of [
 
 test("R8 resolves local aliases without confusing another scope's binding", () => {
   const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
     function visible() { const translate = useI18n().t; const next = translate; next("fixture"); }
     function unrelated() { const translate = unrelatedFunction; translate("fixture", {origin: url}); }
   `);
   expect(uses.get("fixture")).toEqual([{}]);
+});
+
+test("R8 ignores a foreign hook with the same imported name", () => {
+  expect(
+    substitutionUses(
+      'import { useI18n } from "foreign"; const translate = useI18n().t; translate("fixture");',
+    ).has("fixture"),
+  ).toBe(false);
+});
+
+for (const setup of [
+  'import { useI18n as useCopy } from "@/lib/i18n-context"; const hook = useCopy; const translate = hook().t;',
+  'import { useI18n as useCopy } from "@/lib/i18n-context"; const { t: translate } = useCopy();',
+])
+  test(`R8 follows imported hook aliases: ${setup}`, () => {
+    expect(
+      substitutionUses(setup + ' translate("fixture"); translate("fixture", {origin: url});').get(
+        "fixture",
+      ),
+    ).toEqual([{}, { origin: " " }]);
+  });
+
+test("R8 ignores a local hook shadowing the imported hook", () => {
+  expect(
+    substitutionUses(
+      'import { useI18n } from "@/lib/i18n-context"; function other(useI18n) { const translate = useI18n().t; translate("fixture"); }',
+    ).has("fixture"),
+  ).toBe(false);
 });
