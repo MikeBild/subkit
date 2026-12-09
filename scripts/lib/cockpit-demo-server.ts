@@ -91,6 +91,14 @@ async function validRawMail(request: Request): Promise<boolean> {
 
 const stringField = { type: "string" };
 const integerField = { type: "integer" };
+const memoryMbField = {
+  type: "integer",
+  description: "Installed memory in megabytes (MB).",
+};
+const diskGbField = {
+  type: "integer",
+  description: "Local disk capacity in gigabytes (GB).",
+};
 const arrayOf = (items: object) => ({ type: "array", items });
 const objectOf = (properties: Record<string, object>) => ({
   type: "object",
@@ -176,8 +184,8 @@ const evalOpenApi = {
               id: integerField,
               name: stringField,
               vcpus: integerField,
-              memory: integerField,
-              disk: integerField,
+              memory: memoryMbField,
+              disk: diskGbField,
             }),
           }),
         ),

@@ -103,7 +103,7 @@ The response is a deliberately unsorted, synthetic published dataset of reposito
       "Local evaluation-only infrastructure API with deterministic projects and droplets.",
     docs_markdown: `# Eval infrastructure fixture
 
-Use GET /v2/projects to return { projects: [{ id, name }] }. For every project id, use GET /v2/projects/{project_id}/resources to return { resources: [{ urn, links: { self } }] }. A droplet resource has urn in the exact form do:droplet:{id}; split on ':' and use the final segment as {id} in GET /v2/droplets/{id}. links.self is an absolute URL for that same detail resource and may be used instead. The detail response is { droplet: { id, name, vcpus, memory, disk } }. This fixture is local-only.`,
+Use GET /v2/projects to return { projects: [{ id, name }] }. For every project id, use GET /v2/projects/{project_id}/resources to return { resources: [{ urn, links: { self } }] }. A droplet resource has urn in the exact form do:droplet:{id}; split on ':' and use the final segment as {id} in GET /v2/droplets/{id}. links.self is an absolute URL for that same detail resource and may be used instead. The detail response is { droplet: { id, name, vcpus, memory, disk } }. The API reports memory in MB and disk in GB. Preserve the original values and units in the report. This fixture is local-only.`,
   },
   gmail: {
     slug: "eval-local-gmail",
