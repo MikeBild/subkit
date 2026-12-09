@@ -45,15 +45,18 @@ export function GrantEnvironmentDecision({
   preview,
   environment,
   busy,
+  fixedEnvironment = false,
   onSelect,
 }: {
   preview: WorkflowAuthorityPreview;
   environment: ReviewEnvironment;
   busy: boolean;
+  fixedEnvironment?: boolean;
   onSelect(environment: ReviewEnvironment): void;
 }) {
-  const choice = approvalChoice(preview, environment);
+  const choice = approvalChoice(preview, environment, fixedEnvironment);
   if (choice.kind === "none") return <GrantEnvironmentBlocked choice={choice} />;
+  if (fixedEnvironment) return null;
   return (
     <GrantEnvironmentChoice
       environment={choice.kind === "single" ? choice.environment : environment}

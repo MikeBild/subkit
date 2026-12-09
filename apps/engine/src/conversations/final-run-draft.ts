@@ -38,6 +38,21 @@ export function finalRunCardReachable(
   return finalRunNeedsLink(principal);
 }
 
+export function hasWorkflowEdit(draft: DraftDocument, workflowId: string): boolean {
+  const state = draft.state;
+  const bound = state?.persisted_resources.find(
+    (resource) => resource.kind === "workflow" && resource.id === workflowId,
+  );
+  if (!state || !bound) return false;
+  const saved = state.checkpoints.workflow_persisted;
+  return Boolean(
+    (bound.draft_version_id &&
+      bound.draft_version_id === bound.version_id &&
+      bound.draft_version_id !== bound.current_version_id) ||
+      (saved && state.workflow_mutation_seq > saved.mutation_seq),
+  );
+}
+
 export function finalRunCardFollows(p: {
   surface: string | undefined;
   principal: ResolvedPrincipal | null | undefined;
@@ -49,7 +64,7 @@ export function finalRunCardFollows(p: {
     (resource) => resource.kind === "workflow" && resource.id === p.workflow_id,
   );
   return (
-    !p.active &&
+    (!p.active || hasWorkflowEdit(p.draft, p.workflow_id)) &&
     finalRunCardReachable(p.surface, p.principal) &&
     bound !== undefined &&
     finalRunDraftDigest(p.draft) !== null
@@ -60,6 +75,6 @@ export const FINAL_RUN_CARD_FOLLOWS = {
   status: "final_run_card_follows",
   user_action: "final_run_card",
   message:
-    "This workflow was built in this chat and is not on yet. After your reply the engine shows its one final card: one click saves it, turns it on in production and runs it once. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.",
+    "The reviewed draft is ready for confirmation. After your reply the engine shows its one final card: one click saves it, turns it on in production and runs it once. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.",
   next_best_actions: [],
 } as const;

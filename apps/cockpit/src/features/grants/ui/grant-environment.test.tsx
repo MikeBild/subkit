@@ -35,10 +35,12 @@ const show = (
   value: WorkflowAuthorityPreview,
   locale: "de" | "en" = "de",
   environment: "dev" | "prod" = "dev",
+  fixedEnvironment = false,
 ) =>
   render(
     <GrantEnvironmentDecision
       preview={value}
+      fixedEnvironment={fixedEnvironment}
       environment={environment}
       busy={false}
       onSelect={() => {}}
@@ -57,6 +59,23 @@ const checked = (html: string, environment: "dev" | "prod") =>
   ).test(html);
 const disabled = (html: string, environment: "dev" | "prod") =>
   new RegExp(`disabled=""[^>]*data-testid="authority-environment-${environment}"`).test(html);
+
+describe("ordinary production approval", () => {
+  test("hides the environment selector when production is available", () => {
+    const both = preview(
+      { prod: open, dev: open },
+      { environment: "dev", reason: "started_manually" },
+    );
+    expect(show(both, "en", "prod", true)).not.toContain('data-testid="authority-environment"');
+  });
+
+  test("offers a production remedy when only the test connector is ready", () => {
+    const html = show(onlyTest, "en", "prod", true);
+    expect(html).toContain('data-testid="authority-decision-blocked"');
+    expect(html).toContain("Set up in Production");
+    expect(html).not.toContain('data-testid="authority-environment-dev"');
+  });
+});
 
 describe("one possible environment", () => {
   test("shows both options, fixes the possible one and says why", () => {
