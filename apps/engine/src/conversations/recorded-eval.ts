@@ -446,6 +446,15 @@ async function evaluateJavascriptSite(
           : "referenced step(s) have no fingerprint-valid recorded preview — run dry_run_workflow to record evidence",
     };
   }
+  if (requiresFinalValue && valueContainsOmission(input)) {
+    return {
+      site: site.site,
+      step_id: site.step_id,
+      status: "not_evaluated",
+      message:
+        "the final workflow step has truncated recorded preview data — run dry_run_workflow to record complete evidence",
+    };
+  }
   const outcome = requiresFinalValue
     ? await evaluateJsOutputFunction({ code: site.expression, root: input })
     : await evaluateJsBody({ code: site.expression, scope: recordedScope, input });

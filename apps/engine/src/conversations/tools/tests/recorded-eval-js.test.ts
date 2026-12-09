@@ -86,6 +86,34 @@ describe("runRecordedEval — javascript transform evaluation", () => {
     );
   });
 
+  test("output_transform_function does not certify a truncated final value", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return (input.items ?? []).map((item) => item.name);",
+      },
+      { latest_preview: evidenceFor(fetch, { _truncated: true }) },
+    );
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("not_evaluated");
+    expect(finding?.message).toContain("truncated recorded preview");
+  });
+
+  test("output_transform_function keeps a complete empty final value distinct", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return (input.items ?? []).map((item) => item.name);",
+      },
+      { latest_preview: evidenceFor(fetch, { items: [] }) },
+    );
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("empty_result");
+    expect(finding?.against_truncated_evidence).toBeUndefined();
+  });
+
   test("a good function body evaluates against recorded scope via input.scope.<id>.data", async () => {
     const fetch = fetchStep();
     const report = await runRecordedEval(
