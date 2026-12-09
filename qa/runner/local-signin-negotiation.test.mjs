@@ -18,6 +18,37 @@ test('bug #1027: authenticated SDK negotiation at the dev connector passes witho
   expect(o).toEqual(before);
 });
 
+// The owner approved concurrency only after the three required initialization rows.
+const orders = [[], [1], [6], [1, 6]];
+function concurrentReceipt(starts) {
+  const o = receipt();
+  for (const start of starts) for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions])
+    [rows[start + 3], rows[start + 4]] = [rows[start + 4], rows[start + 3]];
+  return o;
+}
+for (const starts of orders) test(`bug #1027: tools/list before GET in windows ${starts} preserves the raw receipt`, () => {
+  const o = concurrentReceipt(starts);
+  const before = structuredClone(o);
+  expect(decide(o)).toBe('passed');
+  expect(o).toEqual(before);
+});
+
+function permutations(items) {
+  return items.length === 0 ? [[]] : items.flatMap((item, index) =>
+    permutations(items.filter((_, i) => i !== index)).map(rest => [item, ...rest]));
+}
+for (const start of [1, 6]) for (const order of permutations([0, 1, 2, 3, 4])) {
+  if (['01234', '01243'].includes(order.join(''))) continue;
+  test(`rejects unapproved ordering ${order} in window ${start}`, () => {
+    const o = receipt();
+    for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) {
+      const window = rows.slice(start, start + 5);
+      rows.splice(start, 5, ...order.map(i => window[i]));
+    }
+    expect(decide(o)).toBe('failed');
+  });
+}
+
 const mutations = [
   ['wrong receiver host', o => { o.oauth.mcp_requests[1].origin = 'http://other:41001'; }],
   ['wrong receiver port', o => { o.oauth.mcp_requests[1].origin = 'http://localhost:41002'; }],
@@ -43,8 +74,8 @@ for (const start of [1, 6]) {
     [`${start}: unrelated method`, o => { for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) rows[start].rpc = 'ping'; }],
   );
 }
-for (const [name, mutate] of mutations) test(`negotiation rejects ${name}`, () => {
-  const o = receipt();
+for (const starts of orders) for (const [name, mutate] of mutations) test(`negotiation ${starts} rejects ${name}`, () => {
+  const o = concurrentReceipt(starts);
   mutate(o);
   expect(decide(o)).toBe('failed');
 });
