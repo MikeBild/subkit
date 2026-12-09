@@ -30,6 +30,9 @@ const mutations = [
 ];
 for (const start of [1, 6]) {
   mutations.push(
+    [`${start}: discovery at another destination`, o => { o.oauth.mcp_requests[start].origin = 'http://localhost:41002'; }],
+    [`${start}: discovery missing`, o => { for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) rows.splice(start, 1); if (start === 1) o.oauth.inspect_start--; }],
+    [`${start}: extra discovery`, o => { for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) rows.splice(start, 0, { ...rows[start] }); if (start === 1) o.oauth.inspect_start++; }],
     [`${start}: refused discovery token`, o => { o.oauth.mcp_decisions[start].accepted = false; }],
     [`${start}: missing discovery token verdict`, o => { delete o.oauth.mcp_decisions[start].accepted; }],
     [`${start}: wrong path`, o => { for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) rows[start].path = '/other'; }],
