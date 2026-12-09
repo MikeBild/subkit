@@ -49,6 +49,27 @@ for (const start of [1, 6]) for (const order of permutations([0, 1, 2, 3, 4])) {
   });
 }
 
+const missingEvidence = [
+  ['discovery and connector readback', o => {
+    delete o.oauth.connector;
+    for (const key of ['mcp_requests', 'mcp_decisions'])
+      o.oauth[key] = o.oauth[key].filter(row => row.rpc !== 'server/discover');
+    o.oauth.inspect_start--;
+  }],
+  ...[undefined, null, '', '   ', 42].map(id => [`invalid matching connector IDs ${String(id)}`, o => {
+    o.oauth.connector.id = id;
+    o.oauth.connector_id = id;
+  }]),
+];
+for (const starts of orders) for (const [name, mutate] of missingEvidence)
+  test(`bug #1027: incomplete receipt ${starts} rejects ${name}`, () => {
+    const o = concurrentReceipt(starts);
+    mutate(o);
+    const before = structuredClone(o);
+    expect(decide(o)).toBe('failed');
+    expect(o).toEqual(before);
+  });
+
 const mutations = [
   ['wrong receiver host', o => { o.oauth.mcp_requests[1].origin = 'http://other:41001'; }],
   ['wrong receiver port', o => { o.oauth.mcp_requests[1].origin = 'http://localhost:41002'; }],
