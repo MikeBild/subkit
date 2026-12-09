@@ -280,6 +280,13 @@ export function openQuestionCard(flow: CardFlow): CardEntry | null {
   return open.length === 1 ? (open[0] ?? null) : null;
 }
 
+export function cardIdForElicitation(flow: CardFlow, elicitationId: string): CardId | null {
+  const entry = Object.values(flow.cards).find(
+    (current) => current.card.elicitation_id === elicitationId,
+  );
+  return entry ? cardIdOf(entry.card) : null;
+}
+
 export function cardsSince(flow: CardFlow, since: string | null): CardEntry[] {
   const from = since ? Date.parse(since) : Number.NEGATIVE_INFINITY;
   return Object.values(flow.cards)

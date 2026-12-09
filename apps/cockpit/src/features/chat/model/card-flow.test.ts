@@ -3,6 +3,7 @@ import {
   type CardEvent,
   type CardFlow,
   canAct,
+  cardIdForElicitation,
   cardIdOf,
   closedNote,
   EMPTY_CARD_FLOW,
@@ -159,6 +160,24 @@ describe("closed card notes", () => {
       rule: null,
       savedOnly: false,
     });
+  });
+
+  test("a typed answer maps its elicitation to the matching card when several cards exist", () => {
+    const initial = run([
+      {
+        type: "received",
+        cards: [
+          serverCard({ id: "card-1", elicitation_id: "elicitation-1" }),
+          serverCard({ id: "card-2", elicitation_id: "elicitation-2" }),
+        ],
+      },
+    ]);
+    const cardId = cardIdForElicitation(initial, "elicitation-2");
+    expect(cardId).toBe(cardIdOf({ id: "card-2" }));
+    if (!cardId) throw new Error("Expected a card for the elicitation");
+    const flow = reduceCardFlow(initial, { type: "typed", cardId, text: "ja" });
+    expect(flow.cards["card-1"]?.typed).toBeNull();
+    expect(flow.cards["card-2"]?.typed).toBe("ja");
   });
 
   test("a card a workspace rule confirmed names the rule", () => {
