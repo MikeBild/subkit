@@ -155,3 +155,7 @@ Normalize statically known array/tuple spreads and their local/imported initiali
 ## Returned fixed tuples
 
 Use the existing TypeScript checker to expand proven fixed, required tuple elements when syntax/initializer tracing cannot resolve a spread expression. Preserve each element's type for key/default resolution; optional and rest shapes remain unresolved. Runtime-oracle and real settings matrices cover returned empty, undefined and overriding tuples with unchanged DE/EN substitutions, baseline and deadlines.
+
+## Mixed required tuple values
+
+Split a type-projected fixed tuple argument's union containing undefined at the shared projection point. Preserve source initializer provenance for ordinary expressions rather than replacing it with their wider annotated type. Resolve each concrete alternative normally and apply the existing initializer only to the undefined alternative. Preserve fixed tuple positions and each translation call's supplied values. Compare both runtime branches to static key/substitution sets, and retain the real settings matrix's DE/EN missing, supplied and definite-override controls. No copy, exception or deadline changes.

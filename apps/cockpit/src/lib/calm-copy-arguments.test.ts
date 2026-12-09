@@ -64,3 +64,26 @@ for (const shape of ["string[]", "readonly [string?]", "readonly [string, ...str
     `);
     expect([...uses]).toEqual([]);
   });
+
+test("R8 fixed tuple alternatives match both runtime branches", () => {
+  const declarations = `
+    const args = (): readonly ["other" | undefined] => [choose ? "other" : undefined];
+    function message(key = "default") { t(key); t(key, {origin: "value"}); }
+    message(...args());
+  `;
+  const expected = new Map<string, Record<string, string>[]>();
+  for (const choose of [false, true])
+    new Function("choose", "t", ts.transpile(declarations))(choose, (key: string, values = {}) =>
+      expected.set(key, [
+        ...(expected.get(key) ?? []),
+        Object.fromEntries(Object.keys(values).map((name) => [name, " "])),
+      ]),
+    );
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n();
+    declare const choose: boolean;
+    ${declarations}
+  `);
+  expect(uses).toEqual(expected);
+});

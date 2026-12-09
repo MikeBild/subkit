@@ -511,6 +511,7 @@ for (const scalar of [false, true])
           "undefined",
           "...([] as const)",
           "...empty()",
+          "...mixed()",
           "...returnedUndefined()",
           "...alternate()",
           "...([undefined] as const)",
@@ -530,6 +531,8 @@ for (const scalar of [false, true])
           .replace(
             "const { t } = useI18n();",
             `const { t } = useI18n();
+        const mixed = (): readonly ["workspace.mcpChanges.loadFailed" | undefined] =>
+          [tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined];
         const empty = (): readonly [] => [];
         const returnedUndefined = (): readonly [undefined] => [undefined];
         const alternate = (): readonly ["workspace.mcpChanges.loadFailed"] => ["workspace.mcpChanges.loadFailed"];
@@ -547,6 +550,10 @@ for (const scalar of [false, true])
         expect(uses.get("workspace.approvals.httpTargetInvalid")).toEqual(
           usesDefault ? [supplied ? { origin: " " } : {}] : undefined,
         );
+        if (argument === "...mixed()")
+          expect(uses.get("workspace.mcpChanges.loadFailed")).toEqual([
+            supplied ? { origin: " " } : {},
+          ]);
         for (const locale of ["de", "en"]) {
           const entry = copy.find(
             (item) =>

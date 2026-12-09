@@ -154,6 +154,16 @@ export function keyProvenance(program: ts.Program) {
       if (visited.has(value)) return [];
       visited = new Set(visited).add(value);
       const valueType = typeAt(value);
+      if (
+        projectedTypes.has(value) &&
+        valueType.isUnion() &&
+        valueType.types.some((part) => part.flags & ts.TypeFlags.Undefined)
+      )
+        return valueType.types.flatMap((part) => {
+          const alternative = ts.factory.createIdentifier("argumentAlternative");
+          projectedTypes.set(alternative, part);
+          return project(alternative, keys, defaults, visited);
+        });
       if (fallback && valueType.flags & ts.TypeFlags.Undefined)
         return project(fallback, keys, defaults, visited);
       if (defaults.size && ts.isConditionalExpression(value))
