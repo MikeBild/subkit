@@ -38,8 +38,18 @@ function authority(live: boolean) {
     id: AUTHORITY,
     workflow_id: WORKFLOW,
     workflow_version_id: V2,
-    effect_manifest_digest: "digest",
-    effect_manifest: {
+    digest: "digest",
+    eligible_for_repeated_runs: true,
+    approval_carries_over: false,
+    preparation_required: false,
+    boundary_growth: [],
+    suggested_bounds: { valid_from: NOW },
+    execution_shape: { requests: [], iterations: [] },
+    unavailable_steps: [],
+    request_refusals: [],
+    storage_refusals: [],
+    schedules: [],
+    manifest: {
       schema_version: 1,
       tenant_id: TENANT,
       workflow_id: WORKFLOW,
@@ -202,8 +212,18 @@ function grantPreview(environment: string, prodPossible: boolean) {
     workflow_id: WORKFLOW,
     workflow_version_id: V1,
     execution_environment: environment,
-    effect_manifest_digest: "digest",
-    effect_manifest: {
+    digest: "digest",
+    eligible_for_repeated_runs: true,
+    approval_carries_over: false,
+    preparation_required: false,
+    boundary_growth: [],
+    suggested_bounds: { valid_from: NOW },
+    execution_shape: { requests: [], iterations: [] },
+    unavailable_steps: [],
+    request_refusals: [],
+    storage_refusals: [],
+    schedules: [],
+    manifest: {
       schema_version: 1,
       tenant_id: TENANT,
       workflow_id: WORKFLOW,
@@ -255,21 +275,29 @@ async function firstGrantPreview(prodPossible: boolean) {
   });
   app.at(`/workflows/${WORKFLOW}`);
   await app.click("workflow-run-open");
+  const beforeApproval = app.seen.length;
   await app.click("workflow-run-request-approval");
   expect(app.find("authority-grant-dialog")).not.toBeNull();
-  const previews = app.seen.filter((entry) =>
-    entry.startsWith(`GET /v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`),
-  );
-  return previews.at(-1);
+  const previews = app.seen
+    .slice(beforeApproval)
+    .filter((entry) =>
+      entry.startsWith(`GET /v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`),
+    );
+  return { app, previews };
 }
 
 isolated("Workflow page › a first grant opens on production when dev is recommended", async () => {
-  expect(await firstGrantPreview(true)).toContain("environment=prod");
+  const { previews } = await firstGrantPreview(true);
+  expect(previews.at(-1)).toContain("environment=prod");
 });
 
 isolated(
-  "Workflow page › a first grant falls back to test when production is blocked",
+  "Workflow page › a first grant stays blocked when only the test environment is available",
   async () => {
-    expect(await firstGrantPreview(false)).toContain("environment=dev");
+    const { app, previews } = await firstGrantPreview(false);
+    expect(previews.at(-1)).toContain("environment=prod");
+    expect(previews.some((request) => request.includes("environment=dev"))).toBe(false);
+    expect(app.find("authority-decision-blocked")).not.toBeNull();
+    expect(app.find("authority-grant-confirm")).toBeNull();
   },
 );
