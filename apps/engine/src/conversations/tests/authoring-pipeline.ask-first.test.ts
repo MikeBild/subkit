@@ -224,6 +224,29 @@ describe("runAuthoringPipeline — ask-first: placeholder destinations are refus
     expect(fetchCalls).toBe(0);
   });
 
+  for (const [field, expression] of [
+    ["output_transform", '{ "recipient": $input.recipient }'],
+    ["validation_expression", "$input.recipient = 'recipient@example.test'"],
+  ] as const) {
+    tw(`a destination used by ${field} remains required`, async () => {
+      getMockProvider().generateOverrides.generate = () => ({
+        ...PARAMETERIZED_DEF,
+        [field]: expression,
+      });
+      const toolCtx = makeCtx();
+      const authored = await authorWorkflowTool.execute(toolCtx, {
+        goal: "Email the droplet report to a recipient supplied later.",
+        input_example: { recipient: "recipient@example.test" },
+      });
+      expect(authored.ok).toBe(true);
+      const preview = await dryRunWorkflowTool.execute(toolCtx, { input: {} });
+      expect(preview.ok).toBe(false);
+      if (preview.ok) throw new Error("unreachable");
+      expect((preview.data as { error_code?: string }).error_code).toBe("input_schema_violation");
+      expect(fetchCalls).toBe(0);
+    });
+  }
+
   tw(
     "an inferred placeholder sample is omitted so the held preview reports the missing recipient",
     async () => {

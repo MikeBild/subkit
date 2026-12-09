@@ -113,6 +113,13 @@ function collectFromJsonataAst(node: unknown, into: ObservationMap): void {
   }
 }
 
+export function jsonataInputNames(expression: string): string[] {
+  const observations: ObservationMap = new Map();
+  const ast = extractAst(expression) as AstNode | null;
+  if (ast) collectFromJsonataAst(ast, observations);
+  return [...observations.keys()];
+}
+
 const JS_INPUT_REF_PATTERNS = [
   /\binput\??\.input\??\.([A-Za-z_$][A-Za-z0-9_$]*)/g,
   /\binput\??\.input\[\s*["']([^"'\]]+)["']\s*\]/g,
@@ -161,8 +168,7 @@ function collectFromStep(step: DomainStepDef, into: ObservationMap): void {
   }
 
   if (step.kind === "branch" && step.when) {
-    const ast = extractAst(step.when) as AstNode | null;
-    if (ast) collectFromJsonataAst(ast, into);
+    for (const name of jsonataInputNames(step.when)) note(into, name);
   }
 }
 

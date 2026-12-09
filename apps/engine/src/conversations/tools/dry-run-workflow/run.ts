@@ -1,9 +1,13 @@
 import { actorOf } from "../../../audit/actor.ts";
 import { resolveDryRunEnvironment } from "../../../credentials/service.ts";
-import { requestRequiresPreparationHold } from "../../../execution/steps/request/side-effects.ts";
+import { requestRequiresPreparationHold } from "../../../execution/index.ts";
 import type { ExecutionMode, RunResult } from "../../../execution/types.ts";
-import { walkStrings } from "../../../workflows/core/walk-strings.ts";
-import { parsePlaceholders, synthesizeInputSchema } from "../../../workflows/index.ts";
+import {
+  jsonataInputNames,
+  parsePlaceholders,
+  synthesizeInputSchema,
+  walkStrings,
+} from "../../../workflows/index.ts";
 import type { StepDef, WorkflowDef } from "../../../workflows/types.ts";
 import { stepFixtureEnvelope } from "../../core/dry-run.ts";
 import {
@@ -91,11 +95,20 @@ function inputNamesForLiveStep(step: StepDef): Set<string> {
   return new Set(Object.keys(schema?.properties ?? {}));
 }
 
+function topLevelJsonataInputNames(definition: WorkflowDef): Set<string> {
+  return new Set([
+    ...(definition.output_transform ? jsonataInputNames(definition.output_transform) : []),
+    ...(definition.validation_expression
+      ? jsonataInputNames(definition.validation_expression)
+      : []),
+  ]);
+}
+
 function previewDefinition(definition: WorkflowDef, input: unknown): WorkflowDef {
   if (!record(definition.input_schema) || !Array.isArray(definition.input_schema.required)) {
     return definition;
   }
-  const readInputs = new Set<string>();
+  const readInputs = topLevelJsonataInputNames(definition);
   const heldDestinationCounts = new Map<string, number>();
   const allHeldInputCounts = new Map<string, number>();
   for (const step of definition.steps) {
