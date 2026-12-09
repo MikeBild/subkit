@@ -88,6 +88,52 @@ export function keyProvenance(program: ts.Program) {
     if (seen.has(node)) return [];
     seen = new Set(seen).add(node);
     const next = (value: ts.Node, projection = path) => resolve(value, projection, seen);
+    const project = (
+      value: ts.Node | undefined,
+      keys: string[],
+      defaults: ReadonlyMap<number, ts.Expression>,
+      visited = new Set<ts.Node>(),
+    ): string[] => {
+      const fallback = defaults.get(keys.length);
+      if (!value) return fallback ? project(fallback, keys, defaults, visited) : [];
+      if (visited.has(value)) return [];
+      visited = new Set(visited).add(value);
+      const valueType = checker.getTypeAtLocation(value);
+      if (fallback && valueType.flags & ts.TypeFlags.Undefined)
+        return project(fallback, keys, defaults, visited);
+      if (defaults.size && ts.isConditionalExpression(value))
+        return [
+          ...project(value.whenTrue, keys, defaults, visited),
+          ...project(value.whenFalse, keys, defaults, visited),
+        ];
+      if (!keys.length) return next(value, []);
+      if (ts.isObjectLiteralExpression(value)) {
+        const [name, ...rest] = keys;
+        const matching = value.properties.filter(
+          (property) =>
+            ts.isSpreadAssignment(property) ||
+            (property.name && property.name.getText().replace(/["']/g, "") === name),
+        );
+        if (!matching.length) return project(undefined, rest, defaults, visited);
+        return matching.flatMap((property) => {
+          if (ts.isSpreadAssignment(property))
+            return project(property.expression, keys, defaults, visited);
+          if (!property.name || property.name.getText().replace(/["']/g, "") !== name) return [];
+          if (ts.isPropertyAssignment(property))
+            return project(property.initializer, rest, defaults, visited);
+          if (ts.isShorthandPropertyAssignment(property)) {
+            const target = checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
+            if (target && ts.isVariableDeclaration(target) && target.initializer)
+              return project(target.initializer, rest, defaults, visited);
+          }
+          return [];
+        });
+      }
+      const target = symbolAt(value)?.valueDeclaration;
+      if (target && ts.isVariableDeclaration(target) && target.initializer)
+        return project(target.initializer, keys, defaults, visited);
+      return next(value, keys);
+    };
     if (ts.isStringLiteralLike(node)) return path.length ? [] : [node.text];
     if (
       ts.isParenthesizedExpression(node) ||
@@ -173,67 +219,20 @@ export function keyProvenance(program: ts.Program) {
         const owner = root.parent;
         const position = owner.parameters.indexOf(root);
         const actual = callers(owner as ts.SignatureDeclaration);
-        const project = (
-          value: ts.Node | undefined,
-          keys: string[],
-          visited = new Set<ts.Node>(),
-        ): string[] => {
-          const fallback = defaults.get(keys.length);
-          if (!value) return fallback ? project(fallback, keys, visited) : [];
-          if (visited.has(value)) return [];
-          visited = new Set(visited).add(value);
-          const valueType = checker.getTypeAtLocation(value);
-          if (fallback && valueType.flags & ts.TypeFlags.Undefined)
-            return project(fallback, keys, visited);
-          if (defaults.size && ts.isConditionalExpression(value))
-            return [
-              ...project(value.whenTrue, keys, visited),
-              ...project(value.whenFalse, keys, visited),
-            ];
-          if (!keys.length) return next(value, []);
-          if (ts.isObjectLiteralExpression(value)) {
-            const [name, ...rest] = keys;
-            const matching = value.properties.filter(
-              (property) =>
-                ts.isSpreadAssignment(property) ||
-                (property.name && property.name.getText().replace(/["']/g, "") === name),
-            );
-            if (!matching.length) return project(undefined, rest, visited);
-            return matching.flatMap((property) => {
-              if (ts.isSpreadAssignment(property))
-                return project(property.expression, keys, visited);
-              if (!property.name || property.name.getText().replace(/["']/g, "") !== name)
-                return [];
-              if (ts.isPropertyAssignment(property))
-                return project(property.initializer, rest, visited);
-              if (ts.isShorthandPropertyAssignment(property)) {
-                const target =
-                  checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
-                if (target && ts.isVariableDeclaration(target) && target.initializer)
-                  return project(target.initializer, rest, visited);
-              }
-              return [];
-            });
-          }
-          const target = symbolAt(value)?.valueDeclaration;
-          if (target && ts.isVariableDeclaration(target) && target.initializer)
-            return project(target.initializer, keys, visited);
-          return next(value, keys);
-        };
         if (actual.length)
-          return actual.flatMap((call) => project(call.arguments[position], projection));
+          return actual.flatMap((call) => project(call.arguments[position], projection, defaults));
         const renders = renderedCalls(owner as ts.SignatureDeclaration);
         if (position === 0 && renders.length) {
           const [name, ...rest] = projection;
           return renders.flatMap((element) =>
             element.attributes.properties.flatMap((attribute) => {
               if (ts.isJsxSpreadAttribute(attribute))
-                return project(attribute.expression, projection);
+                return project(attribute.expression, projection, defaults);
               if (attribute.name.getText() !== name || !attribute.initializer) return [];
               const value = ts.isJsxExpression(attribute.initializer)
                 ? attribute.initializer.expression
                 : attribute.initializer;
-              return value ? project(value, rest) : [];
+              return value ? project(value, rest, defaults) : [];
             }),
           );
         }
@@ -257,7 +256,13 @@ export function keyProvenance(program: ts.Program) {
         const actual = callers(owner as ts.SignatureDeclaration);
         if (actual?.length)
           return actual.flatMap((call) =>
-            call.arguments[position] ? next(call.arguments[position]) : [],
+            project(
+              call.arguments[position],
+              path,
+              declaration.initializer
+                ? new Map([[path.length, declaration.initializer]])
+                : new Map(),
+            ),
           );
       }
     }

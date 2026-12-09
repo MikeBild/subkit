@@ -143,3 +143,7 @@ Keep parameter-only projection and its producer tracing. Record binding initiali
 Apply the root parameter initializer at projection depth before binding-element defaults, including absent arguments and explicit undefined. Retain definite-value overrides and each translation call's substitutions. Extend the actual settings regression to all three equivalent invocations with supplied and missing origin.
 
 The import-form matrix analyzes each changed real caller and its resolved dependency graph, combining those records with one unchanged production snapshot after subtracting the original caller records. Two independent full production scans (missing/supplied) assert exact all-key/all-argument multiset equivalence. Retain all ten import-form cases and full glossary baseline coverage; no deadlines, retries or product code changes.
+
+## Review of e3d0dafb9
+
+Plain and destructured parameters share the same effective-argument projection before property traversal. Missing and undefined actual arguments select the declaration initializer; concrete arguments override it. The real settings scalar-default matrix complements the retained object-default matrix with omitted, undefined, explicit default and alternate keys, with and without supplied origin in both locales. No copy, exception or runtime deadline changes.
