@@ -133,3 +133,7 @@ Keep the import-form matrix in calm-copy-modules.test.ts and the forwarding/bind
 ## Minimized destructured-parameter correction
 
 Extend only binding elements rooted in parameters: accumulate the static object path and project the matching actual function argument, including shorthand values. JSX component invocations supply their actual props before any parameter-type fallback. Retain finite declared alternatives when no actual call exists. Unrelated local bindings, property accesses and producer fallback behavior remain unchanged. Differential per-call recording against 1657cd31d identifies the two JSX consumers (notifications error and diagnosis note) before extending their parameter inputs; preserve the production key/value records and glossary baseline. Keep plain, renamed/nested, uncalled finite and real settings missing/supplied controls.
+
+## Binding defaults after v560
+
+Keep parameter-only projection and its producer tracing. Record binding initializers at their projection depth: an absent property or an undefined value takes that initializer, while a supplied value overrides it. Test the actual settings helper in both locales with omitted, undefined and explicit alternate keys, with and without origin supplied. Retain the unchanged catalog baseline and isolated caller deadlines.

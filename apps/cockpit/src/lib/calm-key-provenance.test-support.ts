@@ -159,10 +159,12 @@ export function keyProvenance(program: ts.Program) {
       ];
     if (declaration && ts.isBindingElement(declaration)) {
       const projection = [...path];
+      const defaults = new Map<number, ts.Expression>();
       let root: ts.Node = declaration;
       while (ts.isBindingElement(root) && ts.isObjectBindingPattern(root.parent)) {
         const name = root.propertyName ?? root.name;
         if (root.dotDotDotToken || !(ts.isIdentifier(name) || ts.isStringLiteral(name))) break;
+        if (root.initializer) defaults.set(projection.length, root.initializer);
         projection.unshift(name.text);
         root = root.parent.parent;
       }
@@ -171,16 +173,32 @@ export function keyProvenance(program: ts.Program) {
         const position = owner.parameters.indexOf(root);
         const actual = callers(owner as ts.SignatureDeclaration);
         const project = (
-          value: ts.Node,
+          value: ts.Node | undefined,
           keys: string[],
           visited = new Set<ts.Node>(),
         ): string[] => {
+          const fallback = defaults.get(keys.length);
+          if (!value) return fallback ? project(fallback, keys, visited) : [];
           if (visited.has(value)) return [];
           visited = new Set(visited).add(value);
+          const valueType = checker.getTypeAtLocation(value);
+          if (fallback && valueType.flags & ts.TypeFlags.Undefined)
+            return project(fallback, keys, visited);
+          if (defaults.size && ts.isConditionalExpression(value))
+            return [
+              ...project(value.whenTrue, keys, visited),
+              ...project(value.whenFalse, keys, visited),
+            ];
           if (!keys.length) return next(value, []);
           if (ts.isObjectLiteralExpression(value)) {
             const [name, ...rest] = keys;
-            return value.properties.flatMap((property) => {
+            const matching = value.properties.filter(
+              (property) =>
+                ts.isSpreadAssignment(property) ||
+                (property.name && property.name.getText().replace(/["']/g, "") === name),
+            );
+            if (!matching.length) return project(undefined, rest, visited);
+            return matching.flatMap((property) => {
               if (ts.isSpreadAssignment(property))
                 return project(property.expression, keys, visited);
               if (!property.name || property.name.getText().replace(/["']/g, "") !== name)

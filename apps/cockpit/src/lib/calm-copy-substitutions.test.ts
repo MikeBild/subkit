@@ -499,3 +499,68 @@ test("R8 projects JSX parameter props from actual producers", () => {
   `);
   expect([...uses]).toEqual([["workspace.approvals.httpTargetInvalid", [{}]]]);
 });
+
+test("R8 binding defaults apply only to omitted or undefined settings keys", () => {
+  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  const original = readFileSync(caller, "utf8");
+  for (const argument of [
+    "{}",
+    "{ key: undefined }",
+    '{ key: "workspace.mcpChanges.loadFailed" }',
+  ]) {
+    for (const supplied of [false, true]) {
+      const source = original
+        .replace(
+          "const { t } = useI18n();",
+          `const { t } = useI18n();
+        type MessageKey = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
+        const message = ({ key = "workspace.approvals.httpTargetInvalid" }: {key?: MessageKey}) =>
+          t(key${supplied ? ', { origin: "https://fixture.invalid" }' : ""});`,
+        )
+        .replace('t("workspace.mcpChanges.loadFailed")', `message(${argument})`);
+      const uses = substitutionUses(source, caller);
+      const usesDefault = !argument.includes("loadFailed");
+      expect(uses.get("workspace.approvals.httpTargetInvalid")).toEqual(
+        usesDefault ? [supplied ? { origin: " " } : {}] : undefined,
+      );
+      for (const locale of ["de", "en"]) {
+        const entry = copy.find(
+          (item) =>
+            item.catalog === "cockpit" &&
+            item.locale === locale &&
+            item.key === "workspace.approvals.httpTargetInvalid",
+        )!;
+        if (usesDefault)
+          expect(renderedGlossaryText(entry, uses).includes("{origin}")).toBe(!supplied);
+      }
+    }
+  }
+});
+
+test("R8 nested defaults preserve supplied alternatives and undefined aliases", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n();
+    function message({ payload: { key: renamed = "default" } }: {payload: {key?: "other"}}) {
+      t(renamed); t(renamed, {origin: "example.test"});
+    }
+    const absent = undefined;
+    message({payload: {key: absent}});
+    const key = "other";
+    message({payload: {key}});
+  `);
+  expect([...uses]).toEqual([
+    ["default", [{}, { origin: " " }]],
+    ["other", [{}, { origin: " " }]],
+  ]);
+});
+
+test("R8 an undefined initializer does not invent a key or recurse", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n();
+    function message({ key = undefined }: {key?: string}) { t(key); }
+    message({});
+  `);
+  expect([...uses]).toEqual([]);
+});
