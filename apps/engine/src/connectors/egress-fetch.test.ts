@@ -247,3 +247,23 @@ for (const override of [false, true]) {
     expect(caches).toEqual(["no-store"]);
   });
 }
+
+test("OAuth transport preserves a granted local request through the checked fetch path", async () => {
+  const origin = "http://127.0.0.1:8431";
+  const send = mock(async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    expect(init?.method).toBe("POST");
+    expect(init?.redirect).toBe("manual");
+    return new Response(null, { status: 201 });
+  });
+  const fetchLocal = guardedFetch(
+    {
+      mode: "permissive",
+      local_mcp: { origin },
+      local_mcp_granted: true,
+      require_https_outside_local_scope: true,
+    },
+    Object.assign(send, { preconnect() {} }),
+  );
+  expect((await fetchLocal(new Request(origin, { method: "POST" }))).status).toBe(201);
+  expect(send).toHaveBeenCalledTimes(1);
+});
