@@ -43,7 +43,9 @@ journeyTest(
             timeout: 60_000,
           })
           .toBe(1);
-        expect((await executionsFor(journey.admin, workflowId))[0]?.execution_mode).toBe("prod");
+        expect((await executionsFor(journey.admin, workflowId))[0]?.execution_environment).toBe(
+          "prod",
+        );
         await expect.poll(() => pendingApproval(journey.person, conversationId)).toBeNull();
         await expect(approveButton(page)).toBeHidden();
         await expect(page.getByText(workflowReviewDe["finalRun.confirmedTyped"])).toBeVisible();

@@ -24,7 +24,7 @@ export interface ConversationDetail {
 
 interface ExecutionRow {
   readonly workflow_id: string | null;
-  readonly execution_mode: string;
+  readonly execution_environment: string;
 }
 
 export const approveButton = (page: Page): Locator =>
