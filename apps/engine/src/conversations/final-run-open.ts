@@ -112,7 +112,7 @@ export async function openFinalRunCardAfterTurn(
   if (
     !promised &&
     target &&
-    !hasWorkflowEdit(draft, target) &&
+    !(await hasWorkflowEdit(p.db, p.tenant_id, draft, target)) &&
     !(await workflowStillNew(p.db, p.tenant_id, target))
   )
     return result;

@@ -215,7 +215,7 @@ export const runWorkflowTool: ConversationTool = {
     );
     if (
       !wf.current_version_id ||
-      hasWorkflowEdit(currentDraft, workflowId) ||
+      (await hasWorkflowEdit(ctx.db, ctx.tenant_id, currentDraft, workflowId)) ||
       (bound?.persistence_kind === "draft" && bound.version_id !== wf.current_version_id)
     ) {
       const versions = {

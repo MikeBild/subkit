@@ -142,6 +142,14 @@ export async function workflowStillNew(
   workflow_id: string | null,
 ): Promise<boolean> {
   if (!workflow_id) return true;
+  return (await workflowCurrentVersionId(db, tenant_id, workflow_id)) === null;
+}
+
+export async function workflowCurrentVersionId(
+  db: Db,
+  tenant_id: string,
+  workflow_id: string,
+): Promise<string | null> {
   const [row] = await db
     .select({ current: workflows.current_version_id })
     .from(workflows)
@@ -153,7 +161,7 @@ export async function workflowStillNew(
       ),
     )
     .limit(1);
-  return row ? row.current === null : true;
+  return row?.current ?? null;
 }
 
 export async function conversationWorkflowTarget(
