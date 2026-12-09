@@ -12,20 +12,29 @@ const config = ts.readConfigFile(configPath, ts.sys.readFile);
 const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, resolve(sourceRoot, ".."));
 const moduleCache = ts.createModuleResolutionCache(sourceRoot, (path) => path, options);
 const contextPath = resolve(import.meta.dir, "i18n-context.ts");
+const parsedSources = new Map<string, ts.SourceFile>();
+function analysisProgram(inputs: Map<string, string>) {
+  const host = ts.createCompilerHost(options);
+  host.getSourceFile = (name, languageVersion) => {
+    const text = inputs.get(name) ?? host.readFile(name);
+    if (text === undefined) return undefined;
+    const cached = parsedSources.get(name);
+    if (cached?.text === text) return cached;
+    const source = ts.createSourceFile(name, text, languageVersion, true);
+    parsedSources.set(name, source);
+    return source;
+  };
+  return ts.createProgram([...inputs.keys()], options, host);
+}
+
 export function substitutionUses(text: string, callerPath = resolve(import.meta.dir, "copy.tsx")) {
+  const program = analysisProgram(new Map([[callerPath, text]]));
+  return sourceSubstitutionUses(program.getSourceFile(callerPath)!, program.getTypeChecker());
+}
+
+function sourceSubstitutionUses(source: ts.SourceFile, checker: ts.TypeChecker) {
+  const callerPath = source.fileName;
   const supplied = new Map<string, Record<string, string>[]>();
-  const source = ts.createSourceFile(
-    callerPath,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const host = ts.createCompilerHost({ noLib: true });
-  host.getSourceFile = (name) => (name === callerPath ? source : undefined);
-  const checker = ts
-    .createProgram([callerPath], { noLib: true, noResolve: true }, host)
-    .getTypeChecker();
   type Binding = "namespace" | "hook" | "context" | "translator" | undefined;
   const member = (owner: Binding, name: string | undefined): Binding =>
     owner === "namespace" && name === "useI18n"
@@ -95,11 +104,38 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
     }
     return undefined;
   };
+  const literalKeys = (node: ts.Node, seen = new Set<ts.Node>()): string[] => {
+    if (seen.has(node)) return [];
+    seen.add(node);
+    if (ts.isStringLiteralLike(node)) return [node.text];
+    if (ts.isConditionalExpression(node)) {
+      const yes = literalKeys(node.whenTrue, new Set(seen));
+      const no = literalKeys(node.whenFalse, new Set(seen));
+      return yes.length && no.length ? [...yes, ...no] : [];
+    }
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isNonNullExpression(node) ||
+      ts.isSatisfiesExpression(node)
+    )
+      return literalKeys(node.expression, seen);
+    let symbol = checker.getSymbolAtLocation(node);
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+    const declaration = symbol?.valueDeclaration;
+    if (
+      declaration &&
+      (ts.isVariableDeclaration(declaration) || ts.isPropertyAssignment(declaration)) &&
+      declaration.initializer
+    )
+      return literalKeys(declaration.initializer, seen);
+    const type = checker.getTypeAtLocation(node);
+    return type.isStringLiteral() ? [type.value] : [];
+  };
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
     if (!key) return;
-    const type = checker.getTypeAtLocation(key);
-    const alternatives = type.isUnion() ? type.types : [type];
-    if (!alternatives.every((alternative) => alternative.isStringLiteral())) return;
+    const alternatives = [...new Set(literalKeys(key))];
     const names =
       values && ts.isObjectLiteralExpression(values)
         ? values.properties.flatMap((property) =>
@@ -109,8 +145,8 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
           )
         : [];
     for (const alternative of alternatives)
-      supplied.set(alternative.value, [
-        ...(supplied.get(alternative.value) ?? []),
+      supplied.set(alternative, [
+        ...(supplied.get(alternative) ?? []),
         Object.fromEntries(names.map((name) => [name, " "])),
       ]);
   };
@@ -138,8 +174,11 @@ export function productionSubstitutionUses(
   readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8"),
 ) {
   const supplied = new Map<string, Record<string, string>[]>();
-  for (const path of sources)
-    for (const [key, uses] of substitutionUses(readSource(path), resolve(import.meta.dir, path)))
+  const inputs = new Map(sources.map((path) => [resolve(import.meta.dir, path), readSource(path)]));
+  const program = analysisProgram(inputs);
+  const checker = program.getTypeChecker();
+  for (const path of inputs.keys())
+    for (const [key, uses] of sourceSubstitutionUses(program.getSourceFile(path)!, checker))
       supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
   return supplied;
 }

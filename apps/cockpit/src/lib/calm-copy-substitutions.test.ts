@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { copy, violations } from "./calm-copy.test-support";
 import {
   productionSubstitutionUses,
@@ -329,3 +330,54 @@ test("R8 does not invent finite alternatives for a key widened to string", () =>
   `);
   expect([...uses.entries()]).toEqual([["fixture", [{ origin: " " }]]]);
 });
+
+for (const locale of ["de", "en"])
+  test(`R8 resolves imported key exports at the real settings caller: ${locale}`, () => {
+    const dir = mkdtempSync(new URL("./imported-key-fixtures-", import.meta.url).pathname);
+    try {
+      writeFileSync(
+        join(dir, "key.ts"),
+        'export const messageKey = "workspace.approvals.httpTargetInvalid";',
+      );
+      writeFileSync(
+        join(dir, "other.ts"),
+        'export const messageKey = "workspace.mcpChanges.loadFailed";',
+      );
+      writeFileSync(join(dir, "barrel.ts"), 'export { messageKey } from "./key";');
+      writeFileSync(
+        join(dir, "finite.ts"),
+        'declare const condition: boolean; export const messageKey = condition ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed";',
+      );
+      const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url)
+        .pathname;
+      const original = readFileSync(caller, "utf8");
+      const entry = copy.find(
+        (item) =>
+          item.catalog === "cockpit" &&
+          item.locale === locale &&
+          item.key === "workspace.approvals.httpTargetInvalid",
+      )!;
+      for (const module of ["key", "barrel", "finite", "other"])
+        for (const supplied of [false, true]) {
+          const source =
+            `import { messageKey } from "${dir}/${module}";
+` +
+            original.replace(
+              't("workspace.mcpChanges.loadFailed")',
+              supplied ? 't(messageKey, {origin: "https://fixture.invalid"})' : "t(messageKey)",
+            );
+          const uses = substitutionUses(source, caller);
+          const displayed = renderedGlossaryText(
+            entry,
+            new Map([[entry.key, [{ origin: " " }, ...(uses.get(entry.key) ?? [])]]]),
+          );
+          const expected = module !== "other" && !supplied;
+          expect(displayed.includes("{origin}")).toBe(expected);
+          expect(violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8")).toEqual(
+            expected ? [JSON.stringify(["cockpit", locale, "visible.fixture", "origin"])] : [],
+          );
+        }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });

@@ -115,3 +115,9 @@ Use the existing TypeScript single-string-literal resolver for translation key a
 ## Review of e49edbf6a
 
 Expand a translation argument's finite string-literal union into its possible keys using the existing TypeScript checker. Record the concrete call's values independently for each alternative. Keep single-member binding resolution unchanged; arbitrary strings, unknown types and shadowed dynamic keys prove no catalog key. Exercise the real settings caller's two-key conditional in DE/EN through both import paths, with supplied and omitted origin, alongside existing controls. Preserve all copy, exceptions, UI and review holds.
+
+## Review of e249c638d
+
+Use Cockpit's parsed TypeScript project options and resolving compiler host, retaining supplied source overrides for real-caller tests. Build one program per production scan and share its checker across callers. Imported literal keys and re-exports then use their resolved export types, with the existing finite-alternative and per-call argument rules. Standalone source tests use the same resolving host. Cover imported keys, re-exports and an unrelated identically named export at the actual settings caller in both locales. No copy, exception or UI changes.
+
+Follow aliased export symbols to their value initializers before expanding alternatives; broad catalog-key annotations on generic parameters alone do not prove a concrete key. Cache parsed sources by path and current text across analyses, while sharing one checker across each production scan. Re-read imported content so changing an export cannot leave stale analysis. Retain the normal isolated CI deadline and verify the complete caller suite through that entry.
