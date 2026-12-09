@@ -29,7 +29,9 @@ export const GeneratedWorkflowSchema = z.object({
   description: z.string().max(2000).optional(),
   product_id: WorkflowDefSchema.shape.product_id,
   required_caller_kind: WorkflowDefSchema.shape.required_caller_kind,
-  execution_privacy: WorkflowDefSchema.shape.execution_privacy,
+  execution_privacy: WorkflowDefSchema.shape.execution_privacy.describe(
+    "Preserve sensitive on existing workflows. Use sensitive for confidential data or when requested. Its preview shows metadata only. Omit this field for a new workflow that processes only public data and needs to show its result.",
+  ),
   input_schema: z.record(z.string(), z.unknown()).optional(),
   output_schema: z.record(z.string(), z.unknown()).optional(),
   validation_expression: z.string().min(1).optional(),
