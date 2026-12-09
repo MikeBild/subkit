@@ -11,6 +11,7 @@ import {
   bindScenarioInputs,
   buildLiveReport,
   CANARY_SPEC,
+  CONNECTOR_TURNS_MAX,
   type CreatedArtifact,
   collectCreatedArtifacts,
   deletionOrder,
@@ -632,6 +633,35 @@ async function fetchCreatedArtifacts(
   return { artifacts, tool_calls };
 }
 
+function isPendingToolOutput(output: unknown): boolean {
+  if (!output || typeof output !== "object" || Array.isArray(output)) return false;
+  const value = output as Record<string, unknown>;
+  return value.pending === true || value.status === "awaiting_confirmation";
+}
+
+function hasTerminalToolOutput(output: unknown): boolean {
+  return output !== undefined && output !== null && !isPendingToolOutput(output);
+}
+
+export function reconcileDetailToolCalls(
+  turns: ObservedTurn[],
+  detailCalls: ObservedToolCall[],
+): void {
+  const terminalById = new Map(
+    detailCalls
+      .filter((call) => call.call_id !== "" && hasTerminalToolOutput(call.output))
+      .map((call) => [call.call_id, call]),
+  );
+  for (const turn of turns) {
+    for (const call of turn.tool_calls) {
+      if (!isPendingToolOutput(call.output)) continue;
+      const terminal = terminalById.get(call.call_id);
+      if (!terminal || terminal.tool !== call.tool) continue;
+      call.output = terminal.output;
+    }
+  }
+}
+
 export async function runScenario(
   client: EngineClient,
   spec: LiveRunSpec,
@@ -696,6 +726,10 @@ export async function runScenario(
       }
       const json: unknown = await turnRes.json();
       absorb(answer ? outcomeOfCardAnswer(json) : (json as TurnOutcomeJson));
+      if (answer && turns.length <= CONNECTOR_TURNS_MAX) {
+        const detail = await fetchCreatedArtifacts(client, conversationId);
+        reconcileDetailToolCalls(turns, detail.tool_calls);
+      }
       return null;
     };
 

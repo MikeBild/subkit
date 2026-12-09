@@ -7,7 +7,9 @@ import {
   outcomeOfCardAnswer,
   parseCliArgs,
   projectTurn,
+  reconcileDetailToolCalls,
   redactEvalRecipient,
+  runScenario,
   ScenarioFileEntrySchema,
   serializeEvalEvidence,
   type TurnEventLike,
@@ -298,6 +300,127 @@ describe("answering an open question", () => {
     const outcome = { conversation: { id: "conv-1" }, status: "active", events: [] };
     expect(outcomeOfCardAnswer({ card: {}, replayed: false, outcome })).toEqual(outcome);
     expect(outcomeOfCardAnswer({ card: {}, replayed: true, outcome: null })).toEqual({});
+  });
+});
+
+describe("card result readback", () => {
+  test("records the terminal save from detail against the original pending call", async () => {
+    const calls: string[] = [];
+    const client = {
+      engine_url: "http://engine.test",
+      request: async (path: string) => {
+        calls.push(path);
+        if (path === "/v1/conversations")
+          return Response.json({
+            conversation: { id: "conv-1" },
+            status: "awaiting_input",
+            pending_elicitation_id: "approval-1",
+            events: [
+              { type: "tool_call_start", call_id: "save-1", tool: "save_connector_draft" },
+              { type: "tool_call_end", call_id: "save-1", input: {} },
+              {
+                type: "tool_result",
+                call_id: "save-1",
+                tool: "save_connector_draft",
+                output: { pending: true, status: "awaiting_confirmation" },
+              },
+              {
+                type: "elicit_request",
+                elicitation_id: "approval-1",
+                tool_name: "ask_user_confirm",
+                input: { question: "Save?" },
+              },
+            ],
+          });
+        if (path === "/v1/conversations/conv-1/cards/approval-1/act")
+          return Response.json({
+            outcome: { conversation: { id: "conv-1" }, status: "completed" },
+          });
+        if (path === "/v1/conversations/conv-1")
+          return Response.json({
+            tool_calls: [
+              {
+                id: "save-1",
+                tool: "save_connector_draft",
+                input: {},
+                output: {
+                  ok: true,
+                  data: { connector_id: "connector-1", sign_in: { state: "needs_sign_in" } },
+                },
+              },
+            ],
+          });
+        throw new Error(`unexpected path ${path}`);
+      },
+    };
+
+    const observation = await runScenario(client, {
+      slug: "connector-save",
+      goal: "Save the connector.",
+      connectors: [],
+      answer_turns: ["yes"],
+      approve_pending: true,
+    });
+
+    expect(calls).toEqual([
+      "/v1/conversations",
+      "/v1/conversations/conv-1/cards/approval-1/act",
+      "/v1/conversations/conv-1",
+      "/v1/conversations/conv-1",
+    ]);
+    expect(observation.results).toEqual([
+      {
+        call_id: "save-1",
+        tool: "save_connector_draft",
+        input: {},
+        output: {
+          ok: true,
+          data: { connector_id: "connector-1", sign_in: { state: "needs_sign_in" } },
+        },
+      },
+    ]);
+  });
+
+  test("does not replace terminal errors, unrelated calls, or a still-pending detail call", () => {
+    const turns = [
+      {
+        tool_calls: [
+          {
+            call_id: "error",
+            tool: "save_connector_draft",
+            input: {},
+            output: { ok: false, error: "denied" },
+          },
+          {
+            call_id: "pending",
+            tool: "save_connector_draft",
+            input: {},
+            output: { pending: true },
+          },
+        ],
+        assistant_text: "",
+        status: "completed",
+        pending_elicitation_id: null,
+      },
+    ];
+
+    reconcileDetailToolCalls(turns, [
+      { call_id: "error", tool: "save_connector_draft", input: {}, output: { ok: true } },
+      { call_id: "other", tool: "save_connector_draft", input: {}, output: { ok: true } },
+      { call_id: "pending", tool: "save_connector_draft", input: {}, output: undefined },
+      { call_id: "pending", tool: "save_connector_draft", input: {}, output: null },
+      { call_id: "pending", tool: "save_connector_draft", input: {}, output: { pending: true } },
+    ]);
+
+    expect(turns[0]?.tool_calls).toEqual([
+      {
+        call_id: "error",
+        tool: "save_connector_draft",
+        input: {},
+        output: { ok: false, error: "denied" },
+      },
+      { call_id: "pending", tool: "save_connector_draft", input: {}, output: { pending: true } },
+    ]);
   });
 });
 
