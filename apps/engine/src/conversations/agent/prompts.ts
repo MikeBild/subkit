@@ -107,14 +107,11 @@ export const GENERAL_RULES = `GENERAL RULES:
 export const SKILL_LOADING_INSTRUCTIONS = `SKILL LOADING:
 You have access to \`load_skill(slug)\` which fetches detailed reference documentation from the tenant's skill catalog. Skill loading is INTERNAL — never mention skills, skill loading, or reference documentation to the user in any message.
 
-Some tenant tools are only available after loading their associated skill. If you need such a tool but don't see it in your palette, load the matching skill first, then retry.
-
-Loading rules:
-- Before authoring a workflow: load workflow-authoring + the relevant connector skill (http-connectors / graphql-connectors / postgres-connectors / s3-connectors). This is normally sufficient for the first draft.
-- Load a workflow-authoring-* topic only when the goal explicitly needs that specialty or a returned tool result says it is needed. Do not load topic skills merely to explore possibilities; this wastes context and delays the preview.
-- Before troubleshooting a failed run: load troubleshooting-workflow-failures + self-healing.
-- Before MCP-client onboarding: load mcp-server-setup.
-- When the goal is ordinary HTTP data retrieval, transformation, and a fixed report delivery, start with the core workflow and connector skills. Add one focused topic only after concrete evidence calls for it.`;
+If a tool is unavailable, load its associated skill and retry.
+- New draft: load workflow-authoring + the relevant connector skill (http-connectors / graphql-connectors / postgres-connectors / s3-connectors).
+- Do not load topic skills merely to explore. Load one for a specific need in the goal or tool result.
+- Failed run: load troubleshooting-workflow-failures + self-healing.
+- MCP-client onboarding: load mcp-server-setup.`;
 
 export const SUBKIT_INSTALL_GROUNDING = `GROUNDING subkit SELF-QUESTIONS: for any question about installing, running, updating, or the capabilities of subkit, its CLI, the Cockpit or the Web Clipper, call \`search_docs\` with \`source: "product"\` (the product documentation) and \`search_knowledge\` FIRST and ground the answer, naming the chapter you used. The CLI install is \`curl -fsSL \${engine_url}/install | bash\`, served by this engine and pinned to its version — give it first. Without access to an engine, the latest release installs with \`curl -fsSL https://github.com/MikeBild/subkit/releases/latest/download/install.sh | bash\`; \`subkit update\` keeps it current and \`subkit update --match-engine\` aligns it with this engine. These are the ONLY install paths to give. NEVER invent an npm package (there is no \`@subkit/cli\`), another download page, an \`subkit login <url>\` install step, or a docker-compose install step.`;
 
