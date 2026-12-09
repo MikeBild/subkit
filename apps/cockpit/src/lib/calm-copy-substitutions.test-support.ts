@@ -96,8 +96,10 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
     return undefined;
   };
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
-    const name = key && staticName(key);
-    if (name === undefined) return;
+    if (!key) return;
+    const type = checker.getTypeAtLocation(key);
+    const alternatives = type.isUnion() ? type.types : [type];
+    if (!alternatives.every((alternative) => alternative.isStringLiteral())) return;
     const names =
       values && ts.isObjectLiteralExpression(values)
         ? values.properties.flatMap((property) =>
@@ -106,10 +108,11 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
               : [],
           )
         : [];
-    supplied.set(name, [
-      ...(supplied.get(name) ?? []),
-      Object.fromEntries(names.map((name) => [name, " "])),
-    ]);
+    for (const alternative of alternatives)
+      supplied.set(alternative.value, [
+        ...(supplied.get(alternative.value) ?? []),
+        Object.fromEntries(names.map((name) => [name, " "])),
+      ]);
   };
   const visit = (node: ts.Node) => {
     if (

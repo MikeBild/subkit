@@ -111,3 +111,7 @@ Normalize property and element accesses to the same member operation. For elemen
 ## Review of 5070a99a4
 
 Use the existing TypeScript single-string-literal resolver for translation key arguments as well as member names. Preserve each call's supplied values; unresolved keys do not prove a specific catalog entry. Extend the real settings caller matrix with local constant keys for both module paths and locales, retaining direct literal controls, correct substitutions and lexical shadowing. No UI, copy, exception or reference changes.
+
+## Review of e49edbf6a
+
+Expand a translation argument's finite string-literal union into its possible keys using the existing TypeScript checker. Record the concrete call's values independently for each alternative. Keep single-member binding resolution unchanged; arbitrary strings, unknown types and shadowed dynamic keys prove no catalog key. Exercise the real settings caller's two-key conditional in DE/EN through both import paths, with supplied and omitted origin, alongside existing controls. Preserve all copy, exceptions, UI and review holds.

@@ -153,7 +153,7 @@ test("R8 ignores a local hook shadowing the imported hook", () => {
 
 for (const locale of ["de", "en"])
   for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
-    for (const namespace of [false, true, "bracket", "constant"])
+    for (const namespace of [false, true, "bracket", "constant", "conditional"])
       test(`R8 resolves the real caller module: ${locale} ${modulePath} namespace=${namespace}`, () => {
         const entry = copy.find(
           (item) =>
@@ -182,7 +182,7 @@ for (const locale of ["de", "en"])
               )
               .replaceAll(
                 "useCopy()",
-                namespace === "bracket" || namespace === "constant"
+                namespace === "bracket" || namespace === "constant" || namespace === "conditional"
                   ? 'CopyContext["useI18n"]()'
                   : namespace
                     ? "CopyContext.useI18n()"
@@ -190,13 +190,15 @@ for (const locale of ["de", "en"])
               )
               .replace(
                 "const translate =",
-                namespace === "constant"
-                  ? 'const messageKey = "workspace.approvals.httpTargetInvalid"; const translate ='
-                  : "const translate =",
+                namespace === "conditional"
+                  ? 'const messageKey = tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed"; const translate ='
+                  : namespace === "constant"
+                    ? 'const messageKey = "workspace.approvals.httpTargetInvalid"; const translate ='
+                    : "const translate =",
               )
               .replaceAll(
                 'translate("workspace.approvals.httpTargetInvalid"',
-                namespace === "constant"
+                namespace === "constant" || namespace === "conditional"
                   ? "translate(messageKey"
                   : 'translate("workspace.approvals.httpTargetInvalid"',
               );
@@ -301,4 +303,29 @@ test("R8 does not confuse a shadowed dynamic key with an outer constant", () => 
     'import { useI18n } from "@/lib/i18n-context"; const translate = useI18n().t; const messageKey = "fixture"; function other(messageKey: string) { translate(messageKey); } translate(messageKey, {origin: url});',
   );
   expect(uses.get("fixture")).toEqual([{ origin: " " }]);
+});
+
+test("R8 records every finite key alternative with each call's own values", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const translate = useI18n().t;
+    const messageKey = condition ? "first" : "second";
+    translate(messageKey);
+    translate(messageKey, {origin: url});
+  `);
+  expect([...uses.keys()].sort()).toEqual(["first", "second"]);
+  for (const key of ["first", "second"]) expect(uses.get(key)).toEqual([{}, { origin: " " }]);
+});
+
+test("R8 does not invent finite alternatives for a key widened to string", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const translate = useI18n().t;
+    function render(dynamic: string) {
+      const messageKey = condition ? "fixture" : dynamic;
+      translate(messageKey);
+    }
+    translate("fixture", {origin: url});
+  `);
+  expect([...uses.entries()]).toEqual([["fixture", [{ origin: " " }]]]);
 });
