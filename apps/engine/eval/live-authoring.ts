@@ -469,7 +469,7 @@ export function approvalForElicitation(
   if (tool_name !== null && ASK_TOOLS.has(tool_name)) {
     return answerForElicitation(tool_name, input, answer);
   }
-  return { confirmed: true, reason: answer };
+  return { confirmed: true };
 }
 
 export function answerForElicitation(
@@ -558,6 +558,28 @@ export function createEngineClient(
       });
     },
   };
+}
+
+export function redactEvalRecipient(text: string, recipient: string | null): string {
+  if (!recipient) return text;
+  const literal = recipient.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const encoded = encodeURIComponent(recipient).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const literalRedacted = text
+    .replace(new RegExp(literal, "gi"), "[eval-recipient]")
+    .replace(new RegExp(encoded, "gi"), "[eval-recipient]");
+  return literalRedacted.replace(/[A-Za-z0-9_-]{16,}/g, (candidate) => {
+    try {
+      return new RegExp(literal, "i").test(Buffer.from(candidate, "base64url").toString("utf8"))
+        ? "[eval-recipient-mime]"
+        : candidate;
+    } catch {
+      return candidate;
+    }
+  });
+}
+
+export function serializeEvalEvidence(value: unknown, recipient: string | null): string {
+  return `${redactEvalRecipient(JSON.stringify(value, null, 2), recipient)}\n`;
 }
 
 function errorObservation(
@@ -803,7 +825,7 @@ export async function deleteArtifacts(
   return { deleted, failures };
 }
 
-function printScore(score: LiveScenarioScore): void {
+function printScore(score: LiveScenarioScore, recipient: string | null): void {
   const targetLine = Object.entries(score.targets)
     .map(([k, v]) => `${k}=${v}`)
     .join("  ");
@@ -815,7 +837,7 @@ function printScore(score: LiveScenarioScore): void {
       (score.tokens !== undefined ? `  tokens=${score.tokens}` : ""),
   );
   console.log(`  ${targetLine}`);
-  for (const note of score.notes) console.log(`  note: ${note}`);
+  for (const note of score.notes) console.log(`  note: ${redactEvalRecipient(note, recipient)}`);
 }
 
 function printAggregate(agg: TrialAggregate): void {
@@ -898,7 +920,8 @@ async function main(): Promise<void> {
       `  cleanup: deleted ${result.deleted.length}/${artifacts.length}` +
         (result.failures.length > 0 ? `  FAILED ${result.failures.length}` : ""),
     );
-    for (const failure of result.failures) console.log(`  cleanup failure: ${failure}`);
+    for (const failure of result.failures)
+      console.log(`  cleanup failure: ${redactEvalRecipient(failure, args.recipient)}`);
   };
 
   const runWithRetry = (spec: LiveRunSpec, key: string) =>
@@ -922,7 +945,9 @@ async function main(): Promise<void> {
         }
       },
       async (_obs, fault, error, attempt) => {
-        console.log(`  provider fault (${fault}), attempt ${attempt}/${MAX_ATTEMPTS}: ${error}`);
+        console.log(
+          `  provider fault (${fault}), attempt ${attempt}/${MAX_ATTEMPTS}: ${redactEvalRecipient(error, args.recipient)}`,
+        );
         if (args.cleanup) await cleanupNow(key);
       },
     );
@@ -963,7 +988,7 @@ async function main(): Promise<void> {
         });
         scores.push(score);
         trialScores.push(score);
-        printScore(score);
+        printScore(score, args.recipient);
         if (args.cleanup) await cleanupNow(key);
         console.log("");
       }
@@ -990,9 +1015,9 @@ async function main(): Promise<void> {
   });
 
   mkdirSync(dirname(args.out), { recursive: true });
-  writeFileSync(args.out, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  writeFileSync(args.out, serializeEvalEvidence(report, args.recipient), "utf8");
   const resultsOut = `${args.out.replace(/\.json$/, "")}.results.json`;
-  writeFileSync(resultsOut, `${JSON.stringify(observations, null, 2)}\n`, "utf8");
+  writeFileSync(resultsOut, serializeEvalEvidence(observations, args.recipient), "utf8");
   console.log(`Report: ${args.out}`);
   console.log(`Raw observations: ${resultsOut}`);
   console.log(
@@ -1000,7 +1025,9 @@ async function main(): Promise<void> {
       `provider faults: ${provider_faults.length}`,
   );
   for (const f of provider_faults) {
-    console.log(`  provider fault ${f.scenario} [trial ${f.trial}] ${f.fault}: ${f.error}`);
+    console.log(
+      `  provider fault ${f.scenario} [trial ${f.trial}] ${f.fault}: ${redactEvalRecipient(f.error, args.recipient)}`,
+    );
   }
   const proven = provenScenarios(
     scores.filter((s) => builtIn.has(s.scenario) && specs.some((spec) => spec.slug === s.scenario)),
