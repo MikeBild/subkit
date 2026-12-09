@@ -77,3 +77,9 @@ Use one Chromium layout-aware text traversal for status counting and dot groupin
 ## Review of 6ea98fcf
 
 Count text using its Range geometry and ancestor paint properties, without requiring a box on display:contents wrappers. Retain the element-box predicate for dots. Exercise nested boxless responsive labels and hidden/transparent ancestors in the real CSS browser matrix. Discover production translation callers across Cockpit src instead of four filenames, retaining each call's supplied values. A source-reader seam tests the actual external-approvals and mcp-change-approvals components together in both locales. Unknown expressions remain conservative. No copy, exception, runtime UI, workflow or reference changes.
+
+## Review of 419d0563
+
+Share Chromium text-range visibility between R4 and R6: retain display:contents text, intersect clipping/overflow boundaries, and reject hidden or transparent ancestors. Exercise clipped positive controls and boxless Courier New negative controls through the normal browser entries. Recognize method-form translator calls alongside bare calls, preserving separate argument sets and testing both locales across the real settings components.
+
+AuditTimelinePage's AuditDetail owns the existing All information disclosure; its technical facts are a direct sibling for every event. AuditKindDetail keeps its standalone inline disclosure by default; the full timeline selects external disclosure ownership and includes the raw error reason with the complete technical facts, avoiding duplicate toggles. Preserve the detail query's forbidden/unavailable guards and all ordinary facts and operation actions. The full-page browser fixture uses seeded API state with the actual page, providers, Vite and Cockpit stylesheet, verifies keyboard/focus, hidden accessibility state, and permissions in DE/EN at 375/1280/1440. Reference pixel equivalence remains unverified; the binding Audit wording and actor copy are unchanged.

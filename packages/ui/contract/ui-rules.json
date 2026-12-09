@@ -221,7 +221,8 @@
       "rule": "Three layers, always collapsed (`packages/ui/src/templates/detail-page.tsx` and `apps/cockpit/src/features/audit/ui/audit-kind-detail.tsx`): everyday language, then details, then \u201cTechnisch\u201d (EN \u201cTechnical\u201d) in Audit (`audit.detail.technical`), or \u201cDetails\u201d in other views (shared `err.tech`); IDs, slugs, paths, JSON and HTTP codes appear only in the third layer.",
       "enforced_by": [
         "apps/cockpit/src/features/audit/ui/calm-technical.test.tsx",
-        "tests/e2e/calm-technical.e2e.test.tsx"
+        "tests/e2e/calm-technical.e2e.test.tsx",
+        "tests/e2e/calm-timeline.e2e.test.ts"
       ]
     },
     "CALM-R7": {

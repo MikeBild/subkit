@@ -64,6 +64,7 @@ test("AC-5/9: rejects expanded, misnamed, duplicate and escaped technical fixtur
     `${valid}<code>raw</code>`,
     `${valid}<span class="font-mono">raw</span>`,
     `${valid}<pre>raw</pre>`,
+    `${valid}<span style="display:contents;font-family:Courier New">raw</span>`,
   ])
     expect(check(invalid).length).toBeGreaterThan(0);
 });

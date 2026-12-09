@@ -11,6 +11,7 @@ import {
   responsiveTechnicalClasses,
   styledContent,
 } from "../../packages/ui/src/test/cockpit-css.test-support";
+import { installPaintedText } from "../../packages/ui/src/test/painted-text.test-support";
 
 test("AC-5/9: browser validates localized accessible names and desktop-only monospace escapes", async () => {
   const { chromium } = await import("playwright");
@@ -40,6 +41,7 @@ test("AC-5/9: browser validates localized accessible names and desktop-only mono
           </UiProvider>,
         );
         await styledContent(page, html, css);
+        await installPaintedText(page);
         const toggle = page.locator("button[aria-expanded]");
         expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(1);
         await toggle.evaluate((node) => node.setAttribute("aria-label", "Debug"));
@@ -51,13 +53,14 @@ test("AC-5/9: browser validates localized accessible names and desktop-only mono
         }, title);
         expect(await page.getByRole("button", { name: title, exact: true }).count()).toBe(1);
         await styledContent(page, html, css);
+        await installPaintedText(page);
         const escapes = () =>
           page.locator("body *").evaluateAll(
             (nodes) =>
               nodes.filter((node) => {
                 const style = getComputedStyle(node);
                 return (
-                  node.textContent?.trim() &&
+                  window.calmPaintedText(node).trim() &&
                   style.fontFamily.split(",").some((family) =>
                     [
                       "monospace",
@@ -77,8 +80,6 @@ test("AC-5/9: browser validates localized accessible names and desktop-only mono
                         .toLowerCase(),
                     ),
                   ) &&
-                  node.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) &&
-                  [...node.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0) &&
                   !document
                     .querySelector('button[aria-expanded="true"]')
                     ?.parentElement?.querySelector(":scope > [data-layout]")
@@ -101,20 +102,26 @@ test("AC-5/9: browser validates localized accessible names and desktop-only mono
           });
         await toggle.focus();
         expect(await toggle.evaluate((node) => node === document.activeElement)).toBe(true);
-        for (const family of ["SFMono-Regular", "SF Mono", "Menlo", "Consolas", "Courier New"]) {
-          await page.locator("body").evaluate((body, family) => {
-            const span = document.createElement("span");
-            span.id = "named-font-control";
-            span.style.fontFamily = `"${family}"`;
-            span.textContent = "raw_engine_failure_42";
-            body.append(span);
-          }, family);
-          expect(await escapes(), `R6 named fixed-width family: ${family}`).toBe(1);
-          await page.locator("#named-font-control").evaluate((node) => node.remove());
-          expect(await escapes()).toBe(0);
-        }
+        for (const display of ["inline", "contents"])
+          for (const family of ["SFMono-Regular", "SF Mono", "Menlo", "Consolas", "Courier New"]) {
+            await page.locator("body").evaluate(
+              (body, { family, display }) => {
+                const span = document.createElement("span");
+                span.id = "named-font-control";
+                span.style.display = display;
+                span.style.fontFamily = `"${family}"`;
+                span.textContent = "raw_engine_failure_42";
+                body.append(span);
+              },
+              { family, display },
+            );
+            expect(await escapes(), `R6 named fixed-width family: ${family}`).toBe(1);
+            await page.locator("#named-font-control").evaluate((node) => node.remove());
+            expect(await escapes()).toBe(0);
+          }
         for (const className of responsiveTechnicalClasses) {
           await styledContent(page, html, css);
+          await installPaintedText(page);
           await page.locator("body").evaluate((body, family) => {
             const span = document.createElement("span");
             span.className = family;

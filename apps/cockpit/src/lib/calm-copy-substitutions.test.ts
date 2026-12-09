@@ -33,27 +33,44 @@ for (const locale of ["de", "en"])
     });
 
 for (const locale of ["de", "en"])
-  test(`R8 scans bare uses in another real component: ${locale}`, () => {
-    const entry = copy.find(
-      (item) =>
-        item.catalog === "cockpit" &&
-        item.locale === locale &&
-        item.key === "workspace.approvals.httpTargetInvalid",
-    )!;
-    const uses = productionSubstitutionUses((path) => {
-      const source = readFileSync(new URL(path, import.meta.url), "utf8");
-      return path.endsWith("/mcp-change-approvals.tsx")
-        ? source.replace(
-            't("workspace.mcpChanges.loadFailed")',
-            't("workspace.approvals.httpTargetInvalid")',
-          )
-        : source;
+  for (const method of [false, true])
+    test(`R8 scans bare uses in another real component: ${locale}, method=${method}`, () => {
+      const entry = copy.find(
+        (item) =>
+          item.catalog === "cockpit" &&
+          item.locale === locale &&
+          item.key === "workspace.approvals.httpTargetInvalid",
+      )!;
+      const uses = productionSubstitutionUses((path) => {
+        const source = readFileSync(new URL(path, import.meta.url), "utf8");
+        return path.endsWith("/mcp-change-approvals.tsx")
+          ? source
+              .replace(
+                "const { t } = useI18n();",
+                method ? "const i18n = useI18n(); const { t } = i18n;" : "const { t } = useI18n();",
+              )
+              .replace(
+                't("workspace.mcpChanges.loadFailed")',
+                method
+                  ? 'i18n.t("workspace.approvals.httpTargetInvalid")'
+                  : 't("workspace.approvals.httpTargetInvalid")',
+              )
+          : source;
+      });
+      const clean = renderedGlossaryText(entry);
+      expect(clean).not.toContain("{origin}");
+      const displayed = renderedGlossaryText(entry, uses);
+      expect(displayed).toContain("{origin}");
+      expect(
+        violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8"),
+      ).toHaveLength(1);
     });
-    const clean = renderedGlossaryText(entry);
-    expect(clean).not.toContain("{origin}");
-    const displayed = renderedGlossaryText(entry, uses);
-    expect(displayed).toContain("{origin}");
-    expect(violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8")).toHaveLength(
-      1,
-    );
-  });
+
+test("R8 method calls retain supplied arguments and intentionally visible placeholders", () => {
+  const uses = substitutionUses(
+    'const i18n = useI18n(); i18n.t("fixture", { origin: url }); i18n.t("fixture");',
+  );
+  expect(
+    renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
+  ).toBe("  MCP\n{origin} MCP");
+});

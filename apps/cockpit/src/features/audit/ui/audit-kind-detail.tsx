@@ -115,7 +115,15 @@ function detail(entry: TimelineEntry, key: string): string | null {
   return value === undefined || value === null || value === "" ? null : String(value);
 }
 
-export function AuditKindDetail({ entry, kind }: { entry: TimelineEntry; kind: AuditKind }) {
+export function AuditKindDetail({
+  entry,
+  kind,
+  technicalDisclosure = "inline",
+}: {
+  entry: TimelineEntry;
+  kind: AuditKind;
+  technicalDisclosure?: "inline" | "external";
+}) {
   const { t, dateTime } = useI18n();
   const missing = t("audit.timeline.notRecorded");
   const environment = detail(entry, "execution_environment") ?? detail(entry, "environment");
@@ -210,7 +218,7 @@ export function AuditKindDetail({ entry, kind }: { entry: TimelineEntry; kind: A
         )
       ) : null}
       <Fields fields={fields} />
-      {kind === "error" ? (
+      {kind === "error" && technicalDisclosure === "inline" ? (
         <TechDetail
           kind="audit"
           disclosureLabel={t("audit.detail.technical")}

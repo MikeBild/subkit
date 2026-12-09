@@ -8,6 +8,7 @@ import {
   responsiveStateClass,
   styledContent,
 } from "../../packages/ui/src/test/cockpit-css.test-support";
+import { installPaintedText } from "../../packages/ui/src/test/painted-text.test-support";
 
 test.each(
   (["tiles", "rows"] as const).flatMap((view) =>
@@ -41,37 +42,7 @@ test.each(
               const visible = (el: Element) =>
                 el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) &&
                 [...el.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0);
-              const visibleText = (root: Element) => {
-                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-                let text = "";
-                while (walker.nextNode()) {
-                  const node = walker.currentNode;
-                  const parent = node.parentElement;
-                  if (!parent || getComputedStyle(parent).visibility !== "visible") continue;
-                  let painted = true;
-                  for (
-                    let ancestor: Element | null = parent;
-                    ancestor;
-                    ancestor = ancestor.parentElement
-                  ) {
-                    const style = getComputedStyle(ancestor);
-                    if (
-                      style.display === "none" ||
-                      Number(style.opacity) === 0 ||
-                      style.contentVisibility === "hidden"
-                    ) {
-                      painted = false;
-                      break;
-                    }
-                  }
-                  if (!painted) continue;
-                  const range = document.createRange();
-                  range.selectNodeContents(node);
-                  if ([...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0))
-                    text += node.textContent ?? "";
-                }
-                return text;
-              };
+              const visibleText = window.calmPaintedText;
               let count = visibleText(row).split(state).length - 1;
               const dots = [...row.querySelectorAll(".rounded-full")].filter(
                 (el) =>
@@ -100,6 +71,7 @@ test.each(
       for (const width of [375, 1280, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await styledContent(page, html, css);
+        await installPaintedText(page);
         expect(await counts("Ready"), `R4 ${view} ${field} at ${width}px`).toEqual([1, 1, 0, 0]);
         expect(await counts("Paused")).toEqual([0, 0, 1, 0]);
         if (width === 1440 && process.env.SOFAKIT_WORK)
@@ -109,16 +81,24 @@ test.each(
             quality: 70,
           });
 
-        for (const style of ["display:none", "opacity:0", "visibility:hidden"]) {
+        for (const style of [
+          "display:none",
+          "opacity:0",
+          "visibility:hidden",
+          "sr-only",
+          "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)",
+        ]) {
           for (const ancestor of [false, true]) {
             await styledContent(page, html, css);
+            await installPaintedText(page);
             await page
               .locator("li")
               .first()
               .evaluate(
                 (item, { style, ancestor }) => {
                   const duplicate = document.createElement("span");
-                  duplicate.setAttribute("style", style);
+                  if (style === "sr-only") duplicate.className = style;
+                  else duplicate.setAttribute("style", style);
                   duplicate.innerHTML = ancestor
                     ? '<span style="display:contents"><span>Ready</span></span>'
                     : "Ready";
@@ -139,6 +119,7 @@ test.each(
           renderToStaticMarkup(<Pill tone="success">Ready</Pill>),
         ]) {
           await styledContent(page, html, css);
+          await installPaintedText(page);
           await page
             .locator("li")
             .first()

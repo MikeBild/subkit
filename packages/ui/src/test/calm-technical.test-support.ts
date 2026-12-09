@@ -33,6 +33,9 @@ export function technicalErrors(root: ParentNode, title: string, open = false): 
   for (const node of root.querySelectorAll("kbd, samp, tt, code, pre, [class], [style]")) {
     const mono =
       node.matches('kbd, samp, tt, code, pre, [style*="monospace"], [style*="--font-mono"]') ||
+      /courier|consolas|menlo|sf[ -]?mono|liberation mono|dejavu sans mono/i.test(
+        node.getAttribute("style") ?? "",
+      ) ||
       [...node.classList].some((token) => token.split(":").at(-1) === "font-mono");
     if (mono && (!open || !panel?.contains(node))) errors.push("escaped technical content");
   }

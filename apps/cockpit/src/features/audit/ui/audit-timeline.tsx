@@ -299,20 +299,13 @@ function AuditEntryButton({
           className="flex flex-col gap-3 rounded-b-panel border border-t-0 bg-muted/30 p-3"
           data-testid="audit-entry-details"
         >
-          <AuditKindDetail entry={entry} kind={kind} />
-          <details className="text-sm">
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-              {t("audit.detail.all")}
-            </summary>
-            <div className="mt-3">
-              <AuditDetail
-                entry={entry}
-                zone={zone}
-                identities={identities}
-                onOperation={onOperation}
-              />
-            </div>
-          </details>
+          <AuditKindDetail entry={entry} kind={kind} technicalDisclosure="external" />
+          <AuditDetail
+            entry={entry}
+            zone={zone}
+            identities={identities}
+            onOperation={onOperation}
+          />
         </div>
       ) : null}
     </div>
@@ -434,6 +427,9 @@ function AuditDetail({
           ? t("audit.timeline.otherReason")
           : missing,
     },
+    ...(entryKind(current) === "error" && current.reason
+      ? [{ tech: true, label: t("audit.column.reason"), value: current.reason }]
+      : []),
     { tech: true, label: t("audit.timeline.trace"), value: current.trace_id || missing },
     { tech: true, label: t("audit.timeline.operation"), value: current.correlation_id || missing },
     {
@@ -443,87 +439,97 @@ function AuditDetail({
         : missing,
     },
   ];
+  const technical = (
+    <TechDetail
+      kind="audit"
+      disclosureLabel={t("audit.detail.technical")}
+      testId="audit-detail"
+      rows={facts
+        .filter((fact) => fact.tech && fact.value !== missing)
+        .map((fact) => [fact.label, fact.value])}
+    />
+  );
   return (
-    <div className="flex flex-col gap-5" data-testid="audit-detail-facts">
-      {detail.isPending && <DetailsPanelSkeleton rows={3} />}
-      {detail.error && (
-        <DataState
-          state="error"
-          line={t("audit.detail.refreshFailed")}
-          onRetry={() => void detail.refetch()}
-          testId="audit-detail-stale"
-        />
-      )}
-      <Receipt quote={auditReceiptQuote(current)} testId="audit-detail-receipt" />
-      <div
-        className={`rounded-lg border p-4 ${current.result === "denied" || current.result === "error" ? "border-destructive/30 bg-destructive/5 text-destructive-ink" : "border-success/40 bg-success/10 text-success-ink"}`}
-      >
-        <div className="text-sm font-semibold">{auditResultLabel(current.result, t).text}</div>
-        <div className="mt-1 text-xs">{actionLabel(current.action, t)}</div>
-      </div>
-      <section className="rounded-lg border p-4" data-testid="audit-change-summary">
-        <SectionHeading className="mb-3">{t("audit.timeline.changeSummary")}</SectionHeading>
-        {current.changes?.length ? (
-          <div className="flex flex-col gap-3">
-            {current.changes.map((change) => (
-              <div key={change.field} className="border-t pt-2 text-xs">
-                <div className="font-medium">{changeFieldLabel(change.field, t)}</div>
-                <code
-                  className="mt-0.5 block text-xs text-muted-foreground"
-                  title={t("audit.timeline.fieldId")}
-                >
-                  {change.field}
-                </code>
-                <div className="mt-1 grid gap-2 sm:grid-cols-2">
-                  <div>
-                    <span className="text-muted-foreground">
-                      {t("audit.timeline.beforeValue")}:{" "}
-                    </span>
-                    {auditChangeValue(change.field, change.before, current.resource_type, t)}
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">
-                      {t("audit.timeline.afterValue")}:{" "}
-                    </span>
-                    {auditChangeValue(change.field, change.after, current.resource_type, t)}
-                  </div>
-                </div>
-              </div>
-            ))}
+    <>
+      {technical}
+      <details className="text-sm">
+        <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+          {t("audit.detail.all")}
+        </summary>
+        <div className="mt-3 flex flex-col gap-5" data-testid="audit-detail-facts">
+          {detail.isPending && <DetailsPanelSkeleton rows={3} />}
+          {detail.error && (
+            <DataState
+              state="error"
+              line={t("audit.detail.refreshFailed")}
+              onRetry={() => void detail.refetch()}
+              testId="audit-detail-stale"
+            />
+          )}
+          <Receipt quote={auditReceiptQuote(current)} testId="audit-detail-receipt" />
+          <div
+            className={`rounded-lg border p-4 ${current.result === "denied" || current.result === "error" ? "border-destructive/30 bg-destructive/5 text-destructive-ink" : "border-success/40 bg-success/10 text-success-ink"}`}
+          >
+            <div className="text-sm font-semibold">{auditResultLabel(current.result, t).text}</div>
+            <div className="mt-1 text-xs">{actionLabel(current.action, t)}</div>
           </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t("audit.timeline.noChangeValues")}</p>
-        )}
-      </section>
-      <FactList
-        items={facts
-          .filter((fact) => !fact.tech)
-          .map((fact) => ({
-            label: fact.label,
-            value: <span className="break-words">{fact.value}</span>,
-          }))}
-      />
-      <TechDetail
-        kind="audit"
-        disclosureLabel={t("audit.detail.technical")}
-        testId="audit-detail"
-        rows={facts
-          .filter((fact) => fact.tech && fact.value !== missing)
-          .map((fact) => [fact.label, fact.value])}
-      />
-      {current.correlation_id ? (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onOperation(current.correlation_id!)}
-          data-testid="audit-related-operation"
-        >
-          {t("audit.timeline.sameOperation")}
-        </Button>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t("audit.timeline.unknownRelation")}</p>
-      )}
-    </div>
+          <section className="rounded-lg border p-4" data-testid="audit-change-summary">
+            <SectionHeading className="mb-3">{t("audit.timeline.changeSummary")}</SectionHeading>
+            {current.changes?.length ? (
+              <div className="flex flex-col gap-3">
+                {current.changes.map((change) => (
+                  <div key={change.field} className="border-t pt-2 text-xs">
+                    <div className="font-medium">{changeFieldLabel(change.field, t)}</div>
+                    <code
+                      className="mt-0.5 block text-xs text-muted-foreground"
+                      title={t("audit.timeline.fieldId")}
+                    >
+                      {change.field}
+                    </code>
+                    <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <span className="text-muted-foreground">
+                          {t("audit.timeline.beforeValue")}:{" "}
+                        </span>
+                        {auditChangeValue(change.field, change.before, current.resource_type, t)}
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">
+                          {t("audit.timeline.afterValue")}:{" "}
+                        </span>
+                        {auditChangeValue(change.field, change.after, current.resource_type, t)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t("audit.timeline.noChangeValues")}</p>
+            )}
+          </section>
+          <FactList
+            items={facts
+              .filter((fact) => !fact.tech)
+              .map((fact) => ({
+                label: fact.label,
+                value: <span className="break-words">{fact.value}</span>,
+              }))}
+          />
+          {current.correlation_id ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onOperation(current.correlation_id!)}
+              data-testid="audit-related-operation"
+            >
+              {t("audit.timeline.sameOperation")}
+            </Button>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("audit.timeline.unknownRelation")}</p>
+          )}
+        </div>
+      </details>
+    </>
   );
 }
 export function AuditTimelinePage() {

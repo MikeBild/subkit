@@ -10,7 +10,11 @@ import {
 } from "../apps/engine/scripts/audit/test-layer-source";
 
 const repo = resolve(import.meta.dir, "..");
-const entries = ["tests/e2e/calm-state.e2e.test.tsx", "tests/e2e/calm-technical.e2e.test.tsx"];
+const entries = [
+  "tests/e2e/calm-state.e2e.test.tsx",
+  "tests/e2e/calm-technical.e2e.test.tsx",
+  "tests/e2e/calm-timeline.e2e.test.ts",
+];
 test("Calm browser entries follow production and fixture changes in the affected graph", () => {
   const reverse = buildReverseGraph(
     repoSourceFiles(repo),
@@ -24,7 +28,10 @@ test("Calm browser entries follow production and fixture changes in the affected
     ["packages/ui/src/templates/detail-page.tsx", entries[1]],
     ["apps/cockpit/src/features/audit/ui/audit-kind-detail.tsx", entries[1]],
     ["apps/cockpit/src/features/audit/model/audit-entries-fixtures.ts", entries[1]],
-    ...entries.map((entry) => ["packages/ui/src/test/cockpit-css.test-support.ts", entry]),
+    ["apps/cockpit/src/features/audit/ui/audit-timeline.tsx", entries[2]],
+    ...entries
+      .slice(0, 2)
+      .map((entry) => ["packages/ui/src/test/cockpit-css.test-support.ts", entry]),
   ] as const) {
     expect(
       selectAffected({ changed: [source!], testFiles: entries, reverse, depth: Infinity }).tests,

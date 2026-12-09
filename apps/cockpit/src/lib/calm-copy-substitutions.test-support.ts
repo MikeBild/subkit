@@ -34,8 +34,8 @@ export function substitutionUses(text: string) {
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "t"
+      ((ts.isIdentifier(node.expression) && node.expression.text === "t") ||
+        (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "t"))
     )
       record(node.arguments[0], node.arguments[1]);
     if (ts.isObjectLiteralExpression(node)) {

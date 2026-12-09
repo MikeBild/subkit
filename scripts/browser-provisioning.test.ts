@@ -16,6 +16,7 @@ for (const path of [
   "apps/engine/src/auth/local-passkey.int.test.ts",
   "tests/e2e/calm-state.e2e.test.tsx",
   "tests/e2e/calm-technical.e2e.test.tsx",
+  "tests/e2e/calm-timeline.e2e.test.ts",
   "apps/cockpit/src/lib/i18n-glossary.test.ts",
   "packages/ui/src/test/calm-state.test.tsx",
   "apps/cockpit/src/features/audit/ui/calm-technical.test.tsx",
