@@ -110,6 +110,75 @@ describe("respondElicitation — validation re-prompt", () => {
     expect(rowAfter?.status).toBe("pending");
   });
 
+  test("rejects a placeholder recipient without resolving the card, then accepts a real recipient", async () => {
+    const conversation_id = await freshConversation();
+    await testDb.db.insert(conversationMessages).values({
+      tenant_id,
+      conversation_id,
+      role: "user",
+      content: "Send the completed report to the selected recipient.",
+    });
+    const elicitation = openedElicitation(
+      await createElicitation(
+        {
+          tenant_id,
+          conversation_id,
+          tool_call_id: null,
+          tool_name: "ask_user_form",
+          summary: "Choose a recipient",
+          input: {
+            question: "Who receives the report?",
+            fields: [{ name: "recipient", label: "Recipient", type: "text", required: true }],
+          },
+          actor_id: null,
+        },
+        testDb.db,
+      ),
+    );
+    getMockProvider().setConversePlan(conversation_id, []);
+
+    let rejected: ElicitationValidationError | undefined;
+    try {
+      await respondElicitationForTest(
+        {
+          tenant_id,
+          conversation_id,
+          elicitation_id: elicitation.id,
+          actor_id: null,
+          output: { values: { recipient: "test@example.com" } },
+        },
+        testDb.db,
+      );
+    } catch (err) {
+      if (err instanceof ElicitationValidationError) rejected = err;
+      else throw err;
+    }
+
+    expect(rejected?.field_errors).toEqual([
+      {
+        name: "recipient",
+        message: "enter a real delivery destination, not an example address or placeholder",
+      },
+    ]);
+    expect(rejected?.pending_elicitation.id).toBe(elicitation.id);
+    const stillPending = await getElicitation(tenant_id, elicitation.id, testDb.db);
+    expect(stillPending?.status).toBe("pending");
+    expect(JSON.stringify(stillPending?.input)).not.toContain("test@example.com");
+
+    getMockProvider().setConversePlan(conversation_id, [{ text: "The recipient is recorded." }]);
+    await respondElicitationForTest(
+      {
+        tenant_id,
+        conversation_id,
+        elicitation_id: elicitation.id,
+        actor_id: null,
+        output: { values: { recipient: "#betrieb" } },
+      },
+      testDb.db,
+    );
+    expect((await getElicitation(tenant_id, elicitation.id, testDb.db))?.status).toBe("resolved");
+  });
+
   test("valid answer for a required form field does NOT throw a validation error", async () => {
     const conversation_id = await freshConversation();
 

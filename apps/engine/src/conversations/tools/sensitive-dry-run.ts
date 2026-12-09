@@ -9,7 +9,7 @@ import type {
 } from "../../execution/types.ts";
 import { logger } from "../../logging/index.ts";
 import { recordExecutionDryRun } from "../../observability/instrumentation.ts";
-import type { WorkflowDef } from "../../workflows/types.ts";
+import { unsetWriteInputs, type WorkflowDef } from "../../workflows/index.ts";
 import { withLatestPreview } from "../authoring-state/index.ts";
 import { buildLifecyclePayload } from "./authoring-contract.ts";
 import type { ToolContext, ToolResult } from "./index.ts";
@@ -167,6 +167,12 @@ function summaryLine(summary: SensitiveTestRunSummary): string {
   return `Sensitive test run ${outcome}: ${counts.total} step(s), ${counts.succeeded} succeeded, ${counts.failed} failed, ${counts.held} held. ${SENSITIVE_CONTENT_NOTE}`;
 }
 
+export function sensitiveFailureCode(summary: SensitiveTestRunSummary): string | undefined {
+  return summary.steps.find(
+    (step) => FAILED_STEP_STATUSES.has(step.status) && step.failure !== undefined,
+  )?.failure?.code;
+}
+
 export async function runSensitiveDryRun(p: {
   ctx: ToolContext;
   definition: WorkflowDef;
@@ -225,6 +231,14 @@ export async function runSensitiveDryRun(p: {
 
   const summary = sensitiveTestRunSummary(run, performance.now() - startedAt);
   const green = summary.status === "succeeded" && summary.output_schema !== "failed";
+  const held = new Set(summary.steps.filter((step) => step.held).map((step) => step.id));
+  const missingDestinations = unsetWriteInputs(
+    {
+      steps: p.definition.steps.filter((step) => held.has(step.id)),
+      input_schema: p.definition.input_schema,
+    },
+    p.previewInput,
+  );
   const line = summaryLine(summary);
   for (const step of summary.steps) {
     ctx.onLog?.(
@@ -276,12 +290,16 @@ export async function runSensitiveDryRun(p: {
     dry_run_duration_ms: summary.duration_ms,
   });
 
-  const firstFailure = summary.steps.find((step) => step.failure)?.failure?.code;
+  const firstFailure = sensitiveFailureCode(summary);
   const nextActions = green
-    ? ["save_workflow_draft"]
+    ? missingDestinations.length > 0
+      ? ["ask_user_form"]
+      : ["save_workflow_draft"]
     : ["inspect_workflow_draft", "edit_workflow_patch"];
   const nextPrompt = green
-    ? "The sensitive test run is green. Report only the metadata, then call save_workflow_draft so the human approval gate decides."
+    ? missingDestinations.length > 0
+      ? "The sensitive test run is green and held a write with a missing destination. Report only metadata, then ask for the real destination with one ask_user_form on this result."
+      : "The sensitive test run is green. Report only the metadata, then call save_workflow_draft so the human approval gate decides."
     : "Fix the draft from the step kinds, statuses and safe failure codes only, then re-run dry_run_workflow. Values stay withheld.";
   return {
     ok: green,
@@ -301,7 +319,7 @@ export async function runSensitiveDryRun(p: {
       {
         execution_id: run.execution_id,
         summary: line,
-        save_required: green,
+        save_required: green && missingDestinations.length === 0,
         next_best_actions: nextActions,
         next_prompt: nextPrompt,
         sensitive_test_run: summary,
