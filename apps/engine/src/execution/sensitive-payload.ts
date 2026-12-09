@@ -99,6 +99,7 @@ const safeFailureCodes = new Set([
   "graphql_path_required",
   "data_selector_error",
   "input_schema_violation",
+  "output_transform_failed",
   "invalid",
   "caller_required",
   "caller_saved_workflow_required",
@@ -130,6 +131,8 @@ const safeFailureCodes = new Set([
 ]);
 
 const SAFE_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
+  output_transform_failed:
+    "The workflow output transform failed. Check the output transform against the final step output and validate the workflow before retrying.",
   execution_authority_required:
     "No approval covers this run. Review and approve the workflow, then run again. Nothing was sent by this step.",
   execution_authority_expired:
