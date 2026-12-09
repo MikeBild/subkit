@@ -369,3 +369,49 @@ describe("recorded final validation", () => {
     ).toBe("ok");
   });
 });
+
+describe("recorded output contract", () => {
+  const fetch = fetchStep();
+  const output_schema = { type: "object", required: ["summary"] };
+  const workflow = {
+    steps: [fetch],
+    output_schema,
+    output_transform_function: "return input;",
+    validation_function: "return true;",
+  };
+
+  test("an identity transform can pass validation while violating the output schema", async () => {
+    const report = await runRecordedEval(workflow, {
+      latest_preview: evidenceFor(fetch, { items: [1, 2] }),
+    });
+    expect(report.ok).toBe(false);
+    expect(report.gates.output_contract?.status).toBe("violated");
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+    expect(report.summary).toContain("violates output_schema");
+  });
+
+  test("checks the transformed output and distinguishes an invalid contract", async () => {
+    const transformed = { ...workflow, output_transform_function: 'return { summary: "ok" };' };
+    const evidence = { latest_preview: evidenceFor(fetch, { items: [1] }) };
+    expect((await runRecordedEval(transformed, evidence)).gates.output_contract?.status).toBe(
+      "passed",
+    );
+    expect(
+      (await runRecordedEval({ ...transformed, output_schema: { type: "unknown" } }, evidence))
+        .gates.output_contract?.status,
+    ).toBe("invalid_schema");
+  });
+
+  test("reports incomplete or private evidence as unevaluated", async () => {
+    for (const preview of [
+      null,
+      evidenceFor(fetch, { _truncated: true }),
+      { ...evidenceFor(fetch, { summary: "ok" })!, redacted: true },
+    ]) {
+      const report = await runRecordedEval(workflow, { latest_preview: preview });
+      expect(report.gates.output_contract?.status).toBe("not_evaluated");
+    }
+  });
+});

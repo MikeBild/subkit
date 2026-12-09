@@ -7,6 +7,7 @@ import {
   findUnknownFunctionCalls,
   formatError as formatJsonataError,
 } from "../execution/jsonata-engine.ts";
+import { checkOutputContract } from "../execution/output-contract.ts";
 import { applyResponseFilters } from "../execution/response-filter.ts";
 import { logger } from "../logging/index.ts";
 import { recordAuthoringGateBlock } from "../observability/instrumentation.ts";
@@ -91,6 +92,7 @@ export interface RecordedEvalReport {
   expressions: RecordedEvalExpressionFinding[];
   scope_refs: RecordedEvalScopeRef[];
   gates: {
+    output_contract?: { status: "passed" | "violated" | "invalid_schema" | "not_evaluated" };
     transform: { ok: boolean; blocks: TransformGateBlock[] };
   };
   missing_evidence: RecordedEvalMissingEvidence[];
@@ -164,7 +166,7 @@ function recordedWorkflowOutputRoot(
   return { ok: false };
 }
 
-async function recordedValidationInput(
+async function recordedFinalOutput(
   workflow: WorkflowLike,
   evidence: RecordedEvalEvidence,
   fingerprints: ReadonlyMap<string, string>,
@@ -621,6 +623,21 @@ export async function runRecordedEval(
       stored !== undefined && stored !== null ? stored : { data: trace.output_preview };
   }
 
+  const finalOutput =
+    workflow.validation_function || workflow.output_schema
+      ? await recordedFinalOutput(workflow, evidence, fingerprints)
+      : { ok: false as const };
+  let outputContract: RecordedEvalReport["gates"]["output_contract"];
+  if (workflow.output_schema) {
+    if (finalOutput.ok) {
+      const result = checkOutputContract(finalOutput.root, workflow.output_schema);
+      outputContract = {
+        status: !result.ok ? "invalid_schema" : result.valid ? "passed" : "violated",
+      };
+    } else {
+      outputContract = { status: "not_evaluated" };
+    }
+  }
   const sites = collectExpressionSites(workflow);
   const outputRoot = recordedWorkflowOutputRoot(steps, recordedScope);
   const expressions: RecordedEvalExpressionFinding[] = [];
@@ -647,10 +664,7 @@ export async function runRecordedEval(
 
     const isOutputTransformFunction = site.site === "output_transform_function";
     const requiresFinalValue = isOutputTransformFunction || site.site === "validation_function";
-    const siteRoot =
-      site.site === "validation_function"
-        ? await recordedValidationInput(workflow, evidence, fingerprints)
-        : outputRoot;
+    const siteRoot = site.site === "validation_function" ? finalOutput : outputRoot;
     const evaluable =
       site.evaluable &&
       (requiresFinalValue
@@ -780,7 +794,9 @@ export async function runRecordedEval(
     (f) => f.status === "empty_result" && f.against_truncated_evidence === true,
   );
   const hasJsonataEmptyResults = blockingEmptyResults.some((f) => languageOf(f) === "jsonata");
-  const gatesOk = transformGate.ok;
+  const contractFailed =
+    outputContract?.status === "violated" || outputContract?.status === "invalid_schema";
+  const gatesOk = transformGate.ok && !contractFailed;
 
   const repairedCount = expressions.filter((f) => f.repair?.repaired === true).length;
 
@@ -788,7 +804,7 @@ export async function runRecordedEval(
   if (repairedCount > 0) {
     next_actions.push("edit_workflow_patch");
   }
-  if (hasCompileErrors || hasEvalErrors) {
+  if (contractFailed || hasCompileErrors || hasEvalErrors) {
     next_actions.push("edit_workflow_patch");
   }
   if (hasEmptyResults) {
@@ -823,7 +839,11 @@ export async function runRecordedEval(
   }
   if (hasEvalErrors) problems.push("evaluation error(s) against recorded scope");
   if (hasEmptyResults) problems.push("empty result(s) over recorded evidence");
-  if (!gatesOk) {
+  if (outputContract?.status === "violated")
+    problems.push("recorded final output violates output_schema");
+  if (outputContract?.status === "invalid_schema")
+    problems.push("output_schema could not be compiled");
+  if (!transformGate.ok) {
     const codecBlocks = transformGate.blocks.filter(isHandRolledCodecBlock);
     const previewBlocks = transformGate.blocks.filter((b) => !isHandRolledCodecBlock(b)).length;
     if (previewBlocks > 0) {
@@ -858,6 +878,7 @@ export async function runRecordedEval(
     scope_refs,
     gates: {
       transform: { ok: transformGate.ok, blocks: transformGate.blocks },
+      ...(outputContract ? { output_contract: outputContract } : {}),
     },
     missing_evidence,
     next_actions: [...new Set(next_actions)],
