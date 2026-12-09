@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { applyResponseFilters, checkOutputContract } from "../execution/index.ts";
 import { buildJsonataBindings } from "../execution/jsonata-bindings.ts";
 import {
   compile as compileJsonata,
@@ -7,11 +8,10 @@ import {
   findUnknownFunctionCalls,
   formatError as formatJsonataError,
 } from "../execution/jsonata-engine.ts";
-import { checkOutputContract } from "../execution/output-contract.ts";
-import { applyResponseFilters } from "../execution/response-filter.ts";
 import { logger } from "../logging/index.ts";
 import { recordAuthoringGateBlock } from "../observability/instrumentation.ts";
 import { extractJsScopeReferences } from "../sandboxes/quickjs/scope-references.ts";
+import type { WorkflowDef } from "../workflows/index.ts";
 import { lintJsBody } from "../workflows/js-body-lint.ts";
 import { extractStepIdReferences } from "../workflows/levenshtein.ts";
 import {
@@ -19,7 +19,6 @@ import {
   validateBareIterationIdentifiers,
 } from "../workflows/reference-validator.ts";
 import { enumerateScopePaths, summarizeScopeShape } from "../workflows/scope-shape.ts";
-import type { WorkflowDef } from "../workflows/types.ts";
 import {
   checkJsBodySyntax,
   evaluateJsBody,
