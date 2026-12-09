@@ -91,7 +91,7 @@ function Inbox({
   permissions: readonly string[];
   onReview: (review: string) => void;
 }) {
-  const { t, dateTime } = useI18n();
+  const { t, dateTime, locale } = useI18n();
   const navigate = useNavigate();
   const client = useQueryClient();
   const attention = useAttention(permissions);
@@ -114,7 +114,9 @@ function Inbox({
     const open = (attention.query.data?.items ?? []).filter(
       (item) => !attention.hidden.has(item.id) && item.reason !== "intake_collected",
     );
-    const fromAttention = open.map((item) => attentionInboxItem(item, t, now.getTime()));
+    const fromAttention = open.map((item) =>
+      attentionInboxItem(item, t, now.getTime(), (value) => formatDate(locale, value)),
+    );
     const fromClips = clipInboxItems(clips.data?.items ?? [], {
       t,
       href: (ids) => chatNewHref({ intakeItemIds: ids }),
@@ -132,7 +134,17 @@ function Inbox({
         }),
       );
     return sortByUrgency([...fromAttention, ...fromClips]).filter((item) => !later.has(item.id));
-  }, [attention.query.data, attention.hidden, clips.data, archived.data, archive, later, t, now]);
+  }, [
+    attention.query.data,
+    attention.hidden,
+    clips.data,
+    archived.data,
+    archive,
+    later,
+    t,
+    now,
+    locale,
+  ]);
   const model = useUrlCollection(items, config);
   const done = async (selected: readonly InboxItem[]) => {
     for (const item of selected) {
@@ -169,6 +181,8 @@ function Inbox({
   const entry = (item: InboxItem): CollectionEntry => ({
     title: item.title,
     sub: item.detail,
+    subLayout: item.status ? "wrap" : "truncate",
+    status: item.status,
     lead: INBOX_KIND_ICON[item.kind],
     meta: dateTime(item.at),
     action: item.action ? { label: item.action.label, onAction: () => act(item) } : undefined,

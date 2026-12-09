@@ -97,6 +97,9 @@ export const collectionsEn = {
   "ibx.archiveNote": "done items stay 30 days in the archive",
   "ibx.doneToast": "{count} done",
   "ibx.laterToast": "{count} moved to tomorrow",
+  "ibx.retirement.soon": "Retires on {date} – update now.",
+  "ibx.retirement.past": "Unavailable since {date}.",
+  "ibx.retirement.undated": "Retiring soon.",
   "ibx.open": "Open",
 } as const;
 
@@ -201,5 +204,8 @@ export const collectionsDe: Record<keyof typeof collectionsEn, string> = {
   "ibx.archiveNote": "Erledigtes bleibt 30 Tage im Archiv",
   "ibx.doneToast": "{count} erledigt",
   "ibx.laterToast": "{count} auf morgen verschoben",
+  "ibx.retirement.soon": "Läuft am {date} aus – jetzt aktualisieren.",
+  "ibx.retirement.past": "Seit {date} nicht mehr verfügbar.",
+  "ibx.retirement.undated": "Wird bald eingestellt.",
   "ibx.open": "Öffnen",
 };

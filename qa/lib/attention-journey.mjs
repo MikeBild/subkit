@@ -265,8 +265,9 @@ export async function inboxRows(page) {
       for (let p = e.parentElement; p; p = p.parentElement) if (p.dataset?.testid) sections.push(p.dataset.testid);
       return { testid: e.id, name: title?.textContent?.trim() ?? null,
         hint: heading?.nextElementSibling?.textContent?.trim() ?? null,
-        text: e.innerText ?? e.textContent, sections,
+        text: e.innerText ?? [...e.querySelectorAll("span")].filter(part => !part.querySelector("span")).map(part => part.textContent).join("\n"), sections,
         attributes: Object.fromEntries([...e.attributes].map(a => [a.name, a.value])) };
+
     }));
 }
 

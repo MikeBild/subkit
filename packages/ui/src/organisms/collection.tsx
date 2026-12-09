@@ -23,6 +23,7 @@ import { type ReactNode, useId, useState } from "react";
 export interface CollectionEntry {
   title: string;
   sub?: string | undefined;
+  subLayout?: "truncate" | "wrap" | undefined;
   meta?: string | undefined;
   chain?: readonly FlowStep[] | undefined;
   bars?: readonly RunOutcome[] | undefined;
@@ -320,7 +321,16 @@ export function Collection<T>({
         <Lead entry={view} />
         <span className="flex min-w-0 flex-1 basis-48 flex-col">
           <Title entry={view} />
-          {sub ? <span className="truncate text-xs text-muted-foreground">{sub}</span> : null}
+          {sub ? (
+            <span
+              className={cn(
+                "text-xs text-muted-foreground",
+                view.subLayout === "wrap" ? "whitespace-normal break-words" : "truncate",
+              )}
+            >
+              {sub}
+            </span>
+          ) : null}
         </span>
         {view.bars ? <RunBars history={view.bars} /> : null}
         <Status entry={view} />
@@ -357,7 +367,16 @@ export function Collection<T>({
           ) : null}
           <span className="flex min-w-0 flex-1 flex-col">
             <Title entry={view} />
-            {sub ? <span className="truncate text-xs text-muted-foreground">{sub}</span> : null}
+            {sub ? (
+              <span
+                className={cn(
+                  "text-xs text-muted-foreground",
+                  view.subLayout === "wrap" ? "whitespace-normal break-words" : "truncate",
+                )}
+              >
+                {sub}
+              </span>
+            ) : null}
             {view.state ? (
               <span className="mt-2 flex">
                 <State entry={view} />
