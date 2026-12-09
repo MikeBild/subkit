@@ -14,7 +14,6 @@ import {
 } from "../db/schema/index.ts";
 import { draftApprovalDecision, workflowApprovalDecision } from "../execution/index.ts";
 import { boundaryEffectsOf, pairApprovalRequired } from "../identity/index.ts";
-import { personalDefaultEnvironment } from "../identity/setup-preferences.ts";
 import { invalidateTenantState } from "../operator/index.ts";
 import { can } from "../rbac/evaluator.ts";
 import { createScheduleLocked } from "../scheduler/repo.ts";
@@ -40,11 +39,11 @@ import {
   PrepareWorkflowReviewSchema,
   type WorkflowReviewReceipt,
 } from "../workflows/review-receipt.ts";
-
 import { heldScheduleOf, readReviewTriggerState } from "../workflows/review-triggers.ts";
 import { recordWorkspaceRuleApproval } from "./confirmation.ts";
 import { appendSnapshot, loadDraft } from "./draft.ts";
 import { resolveElicitation } from "./elicitations.ts";
+import { elicitationDue } from "./final-run-expiry.ts";
 import { commitWorkflowAtomic, workflowDefFromDraft } from "./persistence/commit-workflow.ts";
 import { confirmedBoundaries } from "./persistence/confirmed-boundaries.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
@@ -71,57 +70,10 @@ import {
 } from "./service/task-run-access.ts";
 import type { ToolContext } from "./tools/index.ts";
 import type { DraftDocument } from "./types.ts";
+import { fail, WorkflowReviewError } from "./workflow-review-errors.ts";
 import { assertReviewedToolPinsCurrent } from "./workflow-review-tool-pins.ts";
 
-const REVIEW_ERROR_STATUS: Record<string, number> = {
-  authority_permission_denied: 403,
-  csrf_rejected: 403,
-  human_session_required: 401,
-  workflow_review_forbidden: 403,
-  workflow_review_not_found: 404,
-  workflow_review_stale: 409,
-  pair_approval_required: 422,
-  conversation_not_found: 404,
-  review_elicitation_unavailable: 410,
-  workflow_draft_unavailable: 422,
-  workflow_review_authority_unavailable: 422,
-  workflow_review_actions_invalid: 422,
-  destructive_skill_confirmation_required: 422,
-  invalid_definition: 422,
-  slug_conflict: 422,
-  workflow_review_save_failed: 422,
-  mcp_tool_changed: 422,
-  mcp_tool_unavailable: 422,
-  workflow_review_expired: 410,
-  pair_schedule_unsupported: 422,
-  authority_window_invalid: 422,
-  authority_effect_unbound: 422,
-  workflow_not_ready: 422,
-  preview_failed: 422,
-  no_prior_approval: 422,
-  warnings_unacknowledged: 422,
-  partial_success_not_acknowledged: 422,
-  no_meaningful_change: 422,
-  playground_no_persist: 422,
-  sensitive_save_override_forbidden: 403,
-  run_input_unavailable: 422,
-};
-
-export class WorkflowReviewError extends Error {
-  readonly status: number;
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "WorkflowReviewError";
-    this.status = REVIEW_ERROR_STATUS[code] ?? 422;
-  }
-}
-
-function fail(code: string, message: string): never {
-  throw new WorkflowReviewError(code, message);
-}
+export { WorkflowReviewError };
 
 function asReviewError(error: unknown): never {
   const code = (error as { code?: unknown } | null)?.code;
@@ -224,6 +176,8 @@ export async function prepareWorkflowReview(
       .limit(1);
     if (elicitation?.tool_name !== "ask_user_confirm" || !isPendingWorkflowSave(elicitation.input))
       fail("review_elicitation_unavailable", "the pending save confirmation is unavailable");
+    if (elicitationDue(elicitation.expires_at))
+      fail("card_expired", "the card expired; ask again for a new one");
     const [draft] = await tx
       .select()
       .from(conversationDrafts)
@@ -320,21 +274,6 @@ export async function prepareWorkflowReview(
           : null),
     );
     const { valid_from, valid_until, max_runs } = suggestedBounds;
-    const preferred =
-      input.grant?.environment ?? (await personalDefaultEnvironment(tx, p.tenant_id, p.principal));
-    const devEligible =
-      (preferred === "dev" || (!input.grant && !manifest.eligible_for_repeated_runs)) &&
-      (
-        await resolveWorkflowReviewManifest(
-          {
-            tenant_id: p.tenant_id,
-            workflow_id: saved?.id ?? null,
-            definition: saved_definition,
-            environment: "dev",
-          },
-          tx,
-        )
-      ).eligible_for_repeated_runs;
     const approvalEnvironment = input.grant?.environment ?? "prod";
     const approval = await draftApprovalDecision(tx, {
       tenant_id: p.tenant_id,
@@ -380,11 +319,9 @@ export async function prepareWorkflowReview(
       actions: { activate: input.activate, grant: input.grant, schedule: input.schedule },
       suggested_actions: {
         activate: false,
-        grant: devEligible
-          ? { environment: "dev" as const, valid_from, valid_until, max_runs }
-          : manifest.eligible_for_repeated_runs
-            ? { environment: "prod" as const, valid_from, valid_until, max_runs }
-            : null,
+        grant: manifest.eligible_for_repeated_runs
+          ? { environment: approvalEnvironment, valid_from, valid_until, max_runs }
+          : null,
         schedule:
           trigger?.kind === "schedule" && typeof trigger.cron === "string"
             ? {
@@ -632,6 +569,7 @@ export async function finalizeConfirmedReview(
         .select({
           id: conversationElicitations.id,
           tool_call_id: conversationElicitations.tool_call_id,
+          expires_at: conversationElicitations.expires_at,
         })
         .from(conversationElicitations)
         .where(
@@ -647,6 +585,8 @@ export async function finalizeConfirmedReview(
         .limit(1);
       if (!elicitation)
         fail("workflow_review_stale", "the confirmation changed; prepare the review again");
+      if (elicitationDue(elicitation.expires_at))
+        fail("card_expired", "the card expired; ask again for a new one");
       const latest = await loadDraft(p.tenant_id, p.conversation_id, tx, p.principal);
       if (workflowJsonDigest(latest) !== snapshot.conversation_draft_digest)
         fail("workflow_review_stale", "the draft changed; prepare it again");

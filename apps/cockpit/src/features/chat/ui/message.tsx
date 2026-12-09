@@ -120,7 +120,6 @@ export function ChatMessage({
   askAgainCallId = null,
   onAskAgain = () => {},
   onAutomationAdjust,
-  onAutomationSingleRun,
   onInstruction,
   latestPreviewCallId = null,
   savedPreviews = NO_SAVED_PREVIEWS,
@@ -159,7 +158,6 @@ export function ChatMessage({
   askAgainCallId?: string | null;
   onAskAgain?: (request: ExpiredRequest) => void;
   onAutomationAdjust: (workflowId: string) => void;
-  onAutomationSingleRun: (workflowId: string) => void;
   onInstruction: (instruction: ChatInstruction) => void;
   latestPreviewCallId?: string | null;
   savedPreviews?: ReadonlyMap<string, ChatWorkflowRef>;
@@ -365,6 +363,7 @@ export function ChatMessage({
           locked={approvalBusy && busyCardId !== approval.id}
           error={approvalError}
           onDecision={onApproval}
+          onAskAgain={onAskAgain}
           testId={`chat-message-${messageIndex}-approval`}
         />
       );
@@ -413,7 +412,6 @@ export function ChatMessage({
           tool={tool}
           conversationId={conversationId}
           onAdjust={onAutomationAdjust}
-          onPrepareSingleRun={onAutomationSingleRun}
         />
       );
     const expired = askAgainCallId === tool.toolCallId ? expiredRequest(tool) : null;

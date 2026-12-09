@@ -51,6 +51,7 @@ export function replaceAiRoleRoute(
   actor: ConnectionActor,
   role: AiModelRole,
   targets: Target[],
+  auditNote: Readonly<Record<string, unknown>> = {},
 ) {
   return withTenantScope(db, actor.tenant_id, (scoped) =>
     scoped.transaction(async (tx) => {
@@ -107,7 +108,7 @@ export function replaceAiRoleRoute(
           action: AuditAction.SETTINGS_CHANGED,
           resource_type: "llm_role_route",
           resource_id: role,
-          metadata: { targets },
+          metadata: { targets, ...auditNote },
         },
         tx,
       );

@@ -173,7 +173,7 @@ export const setupEn = {
   "rules.empty": "No rules yet",
   "rules.emptyText": "After “Allow once” in chat you can save a recurring action as a rule.",
   "rules.loadFailed": "Your rules could not be loaded",
-  "rules.askFirst.label": "Always ask first",
+  "rules.askFirst.label": "Ask before writing",
   "rules.askFirst.hint":
     "SubKit asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking until you revoke it. Reading never asks.",
   "rules.askFirst.failed": "Your choice could not be saved",
@@ -476,7 +476,7 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
   "rules.emptyText":
     "Nach „Einmal erlauben“ im Chat kannst du eine wiederkehrende Aktion als Regel speichern.",
   "rules.loadFailed": "Deine Regeln konnten nicht geladen werden",
-  "rules.askFirst.label": "Immer vorher fragen",
+  "rules.askFirst.label": "Vor dem Schreiben fragen",
   "rules.askFirst.hint":
     "SubKit fragt vor einem Schreibzugriff, der noch nicht bestätigt ist. Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage, bis du sie widerrufst. Lesen fragt nie.",
   "rules.askFirst.failed": "Deine Auswahl konnte nicht gespeichert werden",

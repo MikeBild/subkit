@@ -31,6 +31,7 @@ Every surface sets up AI the same way: connect a provider, choose the model, set
 - **CLI:** `subkit ai setup` walks through the four steps. `subkit ai models` lists every reachable model with its price per reply, `subkit ai use <model> --fallback <model>` saves the choice, `subkit ai budget set <amount|none>` sets the limit in US dollars.
 - **SubKit Desktop:** **Settings** › your server › **AI & models** opens the same Cockpit page.
 - **API:** `GET /v1/settings/ai/setup` returns providers, priced models, the selection, the budget and the next step; `PUT /v1/settings/ai/selection` saves the model and fallback.
+- **Model check:** a new connection and a newly chosen model first get a short test request. If the model does not answer, setup names why: `ai_connection_key_rejected`, `ai_connection_quota_exhausted` (no credit or quota left), `ai_connection_model_not_found`, `ai_connection_timeout` or `ai_connection_model_refused`, with the provider’s reason. A short rate limit still passes. When a smaller model of the same connection answers, the response carries `suggested_model`; send it with `switched_from` to switch, or send `check: "skip"` to continue anyway. After 20 seconds the choice is saved and the check finishes in the background; `GET /v1/settings/ai/selection/check` and the chat show its result.
 
 The model list comes live from each provider’s key and is cached for ten minutes. Gateways such as OpenRouter, Vercel, LiteLLM or Bifrost show an estimate from the price list for models SubKit knows. Providers without a model list, such as Azure deployments, accept a typed model or deployment ID. A model without a known price is not counted toward the budget; add its price under **Advanced** or on the **Usage** page. The chosen model answers chat and also drafts, background steps, reviews and summaries unless a role has its own assignment. Anthropic and OpenAI don’t let other apps such as SubKit use a Claude or ChatGPT subscription without their approval, so SubKit uses an API key billed by usage.
 
@@ -62,12 +63,12 @@ For named connections, usage reports and the monthly budget use the estimated co
 
 ## Workspace approval settings
 
-Two workspace settings decide when a person approves an action. Both live under **Settings → Team & costs → Approval rules**, only administrators change them, and neither is part of the engine configuration below:
+Two workspace settings decide when a person approves an action. Both live under **Settings → Team & costs → Rules**, only administrators change them, and neither is part of the engine configuration below:
 
 | Setting | Covers | Default |
 | --- | --- | --- |
-| **Request and device approvals** | Requests to external systems and desktop actions. | Asks before writes. |
-| **Allow changes to SubKit from AI clients without asking** | Reversible create and update tools an AI client calls directly over MCP. Deleting, revoking, accepting proposals, credentials, and “Always ask first” still ask. | Off. |
+| **Your rules** | Requests to external systems and desktop actions. | Asks before writes. |
+| **Allow changes to SubKit from AI clients without asking** | Reversible create and update tools an AI client calls directly over MCP. Deleting, revoking, accepting proposals, credentials, and “Ask before writing” still ask. | Off. |
 
 “When SubKit asks” describes both settings and lists every tool by class.
 

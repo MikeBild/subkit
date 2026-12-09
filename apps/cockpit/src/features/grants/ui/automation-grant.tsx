@@ -49,12 +49,10 @@ export function AutomationToolCard({
   conversationId,
   tool,
   onAdjust,
-  onPrepareSingleRun,
 }: {
   conversationId?: string;
   tool: ToolPart;
   onAdjust?: (workflowId: string) => void;
-  onPrepareSingleRun?: (workflowId: string) => void;
 }) {
   const automation = chatAutomationTool(tool);
   const workflowId = automation?.workflowId ?? "";
@@ -71,7 +69,6 @@ export function AutomationToolCard({
           workflowId={workflowId}
           workflow={workflow.data.current}
           onAdjust={onAdjust ? () => onAdjust(workflowId) : undefined}
-          onPrepareSingleRun={onPrepareSingleRun ? () => onPrepareSingleRun(workflowId) : undefined}
         />
       ) : workflow.isPending ? (
         <Loadable loading skeleton={<AutomationCardSkeleton />}>
@@ -123,13 +120,11 @@ function AutomationCardBody({
   workflowId,
   workflow,
   onAdjust,
-  onPrepareSingleRun,
 }: {
   conversationId?: string;
   workflowId: string;
   workflow: AutomationWorkflow;
   onAdjust?: () => void;
-  onPrepareSingleRun?: () => void;
 }) {
   const { t } = useI18n();
   const session = useSession();
@@ -192,7 +187,6 @@ function AutomationCardBody({
           testId="chat-automation-tool-review"
           triggerLabel={t(card.actionKey)}
           onAdjust={onAdjust}
-          onPrepareSingleRun={onPrepareSingleRun}
         />
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -206,7 +200,6 @@ function AutomationCardBody({
                 testId="chat-automation-tool-review-prod"
                 triggerLabel={t("chat.automationCard.review.prod")}
                 onAdjust={onAdjust}
-                onPrepareSingleRun={onPrepareSingleRun}
               />
             ) : (
               <AutomationGrant
@@ -218,7 +211,6 @@ function AutomationCardBody({
                 triggerLabel={t("chat.automationCard.review.dev")}
                 triggerVariant="outline"
                 onAdjust={onAdjust}
-                onPrepareSingleRun={onPrepareSingleRun}
               />
             ),
           )}
@@ -235,7 +227,6 @@ export function AutomationGrant({
   testId,
   triggerLabel,
   triggerVariant = "default",
-  onPrepareSingleRun,
   onAdjust,
 }: {
   conversationId?: string;
@@ -244,7 +235,6 @@ export function AutomationGrant({
   testId: string;
   triggerLabel?: string;
   triggerVariant?: "default" | "outline";
-  onPrepareSingleRun?: () => void;
   onAdjust?: () => void;
 }) {
   const { t } = useI18n();
@@ -342,7 +332,6 @@ export function AutomationGrant({
           </div>
         ) : undefined
       }
-      onSingleRun={onPrepareSingleRun}
       onAdjust={onAdjust}
       initialEnvironment={environment}
       triggerTestId={testId}

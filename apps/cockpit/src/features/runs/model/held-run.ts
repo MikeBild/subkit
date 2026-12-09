@@ -17,3 +17,12 @@ export function heldRunResolution(
   if (run.workflow_version_id === current && covers(run.execution_environment)) return "send";
   return covers("prod") || covers("dev") ? "run" : "confirm";
 }
+
+export function heldRunRelease(
+  children: readonly { id: string; hold_writes?: boolean; created_at: string }[] | undefined,
+): string | null {
+  const sent = (children ?? [])
+    .filter((child) => child.hold_writes === false)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return sent[0]?.id ?? null;
+}

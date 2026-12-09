@@ -169,7 +169,7 @@ test.each([true, false])(
         });
       const invalid = await connectInSettings("missing-model");
       expect(invalid.status).toBe(422);
-      expect(await invalid.json()).toMatchObject({ code: "ai_connection_model_refused" });
+      expect(await invalid.json()).toMatchObject({ code: "ai_connection_model_not_found" });
       expect(await workspaceUsage()).toEqual(setupUsage);
       const selection = await connectInSettings();
       expect(selection.status).toBe(422);

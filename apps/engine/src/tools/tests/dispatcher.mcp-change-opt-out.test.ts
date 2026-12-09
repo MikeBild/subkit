@@ -184,7 +184,7 @@ describe("tools/dispatcher — reversible SubKit changes from AI clients", () =>
     }
   });
 
-  test("with the setting on “Always ask first” still asks", async () => {
+  test("with the setting on “Ask before writing” still asks", async () => {
     const principal = await person("ask-first@test.local");
     await setOptOut(true, principal.id);
     const owner = { tenant_id: principal.tenant_id, user_id: principal.id };

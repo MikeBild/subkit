@@ -1,16 +1,17 @@
 // Pure verdict of the journey workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit
 // (QA-12 AC-1 and AC-3, features/QA-12-1331-attention-overview/spec.md, design.md next to it).
 // `observed` is recorded by journey.mjs; the expectation is fixed before the run from the release
-// notes v13.4.0 for API behavior and the owner decision in #1190 for current Inbox wording.
-// Rows are compared in order; the first deviating row decides.
-import { httpDate } from '../../lib/retiring-vendor.mjs';
+// notes v13.4.0 (release-notes.generated.ts#L2614 at the pinned commit) and the code lines the spec
+// cites for exact values and wording. Rows are compared in order; the first deviating row decides.
+import { cockpitDate, httpDate } from '../../lib/retiring-vendor.mjs';
 
-// Inbox uses attentionSentence for needs_update in both phases. The API checks below
-// distinguish retirement from removal; legacy gone wording remains a negative control.
+// Owner decision on #1189: Inbox retirement sentences and existing connector badges.
 export const WORDING = {
-  en: { update: name => `The connector “${name}” needs an update`, gone: 'The endpoint no longer exists',
+  en: { retiring: date => `Retires on ${date} – update now.`, gone: 'needs an update', forbiddenGone: 'The endpoint no longer exists',
+    goneSentence: name => `The connector “${name}” needs an update`,
     retiringBadge: 'Retirement announced', goneBadge: 'Endpoint gone' },
-  de: { update: name => `Der Konnektor „${name}“ braucht eine Aktualisierung`, gone: 'Den Endpunkt gibt es nicht mehr',
+  de: { retiring: date => `Läuft am ${date} aus – jetzt aktualisieren.`, gone: 'braucht eine Aktualisierung', forbiddenGone: 'Den Endpunkt gibt es nicht mehr',
+    goneSentence: name => `Der Konnektor „${name}“ braucht eine Aktualisierung`,
     retiringBadge: 'Abschaltung angekündigt', goneBadge: 'Endpunkt gibt es nicht mehr' },
 };
 export const LANGUAGES = ['en', 'de'];
@@ -27,21 +28,21 @@ export const EXPECTATION = {
 export const FLIPPED = { ...EXPECTATION, retiring: { ...EXPECTATION.retiring, class: 'failing', severity: 'urgent' } };
 
 const has = (row, text) => typeof row?.text === 'string' && row.text.includes(text);
-// A badge is a line of its own in the row (NeedRow `state`); matching the whole line keeps the German
-// gone badge „Endpunkt gibt es nicht mehr“ apart from the reason „Den Endpunkt gibt es nicht mehr“.
+// A badge is a line of its own in the row (Collection status), separate from the error sentence.
 const badge = (row, text) => typeof row?.text === 'string' && row.text.split('\n').some(line => line.trim() === text);
+const goneWording = (row, w) => has(row, w.gone) || has(row, w.forbiddenGone) || badge(row, w.goneBadge);
 const placement = item => item ? { class: item.class, severity: item.severity, reason: item.reason } : null;
 const entry = item => item ? { class: item.class, severity: item.severity, reason: item.reason, deadline: item.deadline } : null;
 
 // What a Cockpit row shows, as booleans, so expected and actual compare as plain values.
-export function retiringView(row, language) {
+export function retiringView(row, language, deadline) {
   const w = WORDING[language];
-  return { listed: Boolean(row), reason: Boolean(row?.name) && has(row, w.update(row.name)),
-    gone_wording: has(row, w.gone) || badge(row, w.goneBadge) };
+  return { listed: Boolean(row), reason: has(row, w.retiring(cockpitDate(language, deadline))),
+    badge: badge(row, w.retiringBadge), gone_wording: goneWording(row, w) };
 }
 export function goneView(row, language) {
   const w = WORDING[language];
-  return { listed: Boolean(row), reason: Boolean(row?.name) && has(row, w.update(row.name)), retiring_badge: badge(row, w.retiringBadge) };
+  return { listed: Boolean(row), reason: typeof row?.name === 'string' && row.name.length > 0 && has(row, w.goneSentence(row.name)), badge: badge(row, w.goneBadge), retiring_badge: badge(row, w.retiringBadge) };
 }
 
 // observed: { sunset_ms, retiring: { attention, readback, log }, gone: { attention, readback },
@@ -60,9 +61,9 @@ export function rows(observed, expectation = EXPECTATION) {
       { connector_id: observed.retiring.connector_id, sunset: httpDate(observed.sunset_ms) }, observed.retiring.log],
   ];
   for (const language of LANGUAGES) {
-    out.push([`AC-1 R-4 Cockpit Inbox (${language}) shows the connector title and localized update sentence without gone wording`,
-      { listed: true, reason: true, gone_wording: false },
-      retiringView(observed.cockpit.retiring[language], language)]);
+    out.push([`AC-1 R-4 Cockpit Inbox (${language}) shows the retirement date and badge, not the gone wording`,
+      { listed: true, reason: true, badge: true, gone_wording: false },
+      retiringView(observed.cockpit.retiring[language], language, deadline)]);
   }
   out.push(
     ['AC-3 G-1 GET /v1/attention after the 410: the same connector is an urgent failure',
@@ -70,13 +71,13 @@ export function rows(observed, expectation = EXPECTATION) {
     ['AC-3 G-2 readback with a separate admin key: health_error_code', { status: 200, health_error_code: g.health_error_code }, observed.gone.readback],
   );
   for (const language of LANGUAGES) {
-    out.push([`AC-3 G-3 Cockpit Inbox (${language}) shows the connector title and localized update sentence without a retirement badge`,
-      { listed: true, reason: true, retiring_badge: false }, goneView(observed.cockpit.gone[language], language)]);
+    out.push([`AC-3 G-3 Cockpit Inbox (${language}) shows the gone wording and badge, not "Retirement announced"`,
+      { listed: true, reason: true, badge: true, retiring_badge: false }, goneView(observed.cockpit.gone[language], language)]);
   }
   out.push(['AC-3 N-1 negative control: a 404 is no "gone" (no endpoint_removed, no gone wording in the Cockpit)',
     { status: 200, endpoint_removed: false, en: false, de: false },
     { status: observed.missing.readback?.status, endpoint_removed: observed.missing.readback?.health_error_code === 'endpoint_removed',
-      en: has(observed.cockpit.missing.en, WORDING.en.gone) || badge(observed.cockpit.missing.en, WORDING.en.goneBadge), de: has(observed.cockpit.missing.de, WORDING.de.gone) || badge(observed.cockpit.missing.de, WORDING.de.goneBadge) }]);
+      en: goneWording(observed.cockpit.missing.en, WORDING.en), de: goneWording(observed.cockpit.missing.de, WORDING.de) }]);
   return out;
 }
 

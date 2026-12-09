@@ -12,26 +12,26 @@ Dieses Kapitel ist für alle, die im Chat oder mit Aufgaben arbeiten und wissen 
 Danach kannst du eine Frage-Karte lesen und beantworten, eine wiederkehrende Aktion als Regel speichern und festlegen, dass SubKit vor jedem Schreibzugriff fragt, der noch nicht bestätigt ist.
 Du weißt dann auch genau, unter welchen Bedingungen etwas ohne Frage läuft und wo diese Prüfung ihre Grenzen hat.
 
-### Freigaben für deinen Arbeitsbereich einstellen
+### Deine Regeln für den Arbeitsbereich
 
-Öffne als Administrator **Einstellungen → Team & Kosten → Freigaberegeln → Freigaben für Anfragen und Geräteaktionen**. Neue Arbeitsbereiche fragen vor schreibenden Aktionen. Wähle **Ohne Rückfrage** für den Arbeitsbereich, einen Treiber, einen Connector oder eine einzelne Aktion. Die genaueste passende Regel gilt. Für einen HTTP-Aufruf kannst du zum Beispiel genau `POST https://api.openai.com/v1/responses` auswählen. Für MCP wählst du das Tool. Desktop-Aktionen und andere Connectoren stehen in derselben Liste.
+Öffne als Administrator **Einstellungen → Team & Kosten → Regeln**. Unter **Deine Regeln** steht in einfachen Worten, was jede Regel erlaubt. Öffne **Regel hinzufügen oder ändern**. Neue Arbeitsbereiche fragen vor schreibenden Aktionen. Wähle **Ohne Rückfrage** für den Arbeitsbereich, einen Treiber, einen Connector oder eine einzelne Aktion. Die genaueste passende Regel gilt. Für einen HTTP-Aufruf kannst du zum Beispiel genau `POST https://api.openai.com/v1/responses` auswählen. Für MCP wählst du das Tool. Desktop-Aktionen und andere Connectoren stehen in derselben Liste.
 
-Speichere die Änderung. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst.
+Wähle **Regeln speichern**. Eine Regel schreibst du einmal; sie gilt im Chat und für gespeicherte Workflows. Bestehende Connectoren, Workflows und Aufgaben kannst du einzeln für die neuen Regeln auswählen. Andere Arbeitsbereiche verwalten ihre Regeln selbst.
 
-Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Lauf ohne Rückfrage. Das gilt für einen ersten Lauf, einen Lauf über das eigene Tool des Workflows und einen erneuten Lauf, auch wenn du **Vor dem Schreiben fragen** gewählt hast: Eine Regel, die ein Administrator festgelegt hat, ist eine dauerhafte Bestätigung durch einen Menschen. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde. Dort stehen auch die bestehenden Connectors, Workflows und Aufgaben, die eine Regel noch nicht erreicht. **Regeln auch hier anwenden** wählt sie aus, und **Freigaben speichern** wendet deine Regeln auf sie an.
+Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Run ohne Rückfrage. Das gilt für einen ersten Run, einen Run über das eigene Tool des Workflows und einen erneuten Run, auch wenn du **Vor dem Schreiben fragen** gewählt hast: Eine Regel, die ein Administrator festgelegt hat, ist eine dauerhafte Bestätigung durch einen Menschen. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde. Dort stehen auch die bestehenden Connectors, Workflows und Aufgaben, die eine Regel noch nicht erreicht. **Regeln auch hier anwenden** wählt sie aus, und **Regeln speichern** wendet deine Regeln auf sie an.
 
 Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Tools externer MCP-Server, Schritte in Workflows und Aufgaben) und für Desktop-Aktionen. Drei Dinge bleiben außen vor:
 
 - **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.
-- **„Immer vorher fragen“.** Ist diese persönliche Regel eingeschaltet, fragt ein einzelner Connector-Aufruf oder ein Tool eines externen MCP-Servers vor dem Schreiben, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt. Ein gespeicherter Workflow, dessen Schreibzugriffe eine Regel vollständig abdeckt, startet im Chat trotzdem ohne Rückfrage.
+- **„Vor dem Schreiben fragen“.** Ist diese persönliche Regel eingeschaltet, fragt ein einzelner Connector-Aufruf oder ein Tool eines externen MCP-Servers vor dem Schreiben, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt. Ein gespeicherter Workflow, dessen Schreibzugriffe eine Regel vollständig abdeckt, startet im Chat trotzdem ohne Rückfrage.
 - **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern oder eine Version wiederherstellen ist aus einem KI-Client über MCP keine Anfrage an ein externes System und fragt deshalb. Wie du als Administrator umkehrbare Änderungen ohne Rückfrage zulässt, steht im nächsten Abschnitt. Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer und lassen sich nicht abschalten.
 
 ### Änderungen an SubKit über KI-Clients
 
 Standardmäßig fragt jede Änderung, die ein KI-Client wie Claude oder ChatGPT über MCP an SubKit selbst vornimmt, über einen Freigabe-Link nach. Als Administrator kannst du umkehrbare Änderungen ohne diesen Link zulassen:
 
-1. Öffne **Einstellungen → Team & Kosten → Freigaberegeln**.
-2. Schalte unter **Freigaben für Anfragen und Geräteaktionen** die Einstellung **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** ein.
+1. Öffne **Einstellungen → Team & Kosten → Regeln**.
+2. Schalte unten auf der Seite die Einstellung **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** ein.
 
 Die Einstellung ist in jedem neuen Arbeitsbereich aus. Nur Administratoren sehen und ändern sie, und zwar in einer Browser-Sitzung. Der Audit-Trail hält jede Änderung als `workspace.mcp_change_approvals_changed` fest.
 
@@ -48,7 +48,7 @@ In einem neuen Workflow braucht ein öffentlicher Connector ohne Anmeldung keine
 Eine umkehrbare Änderung fragt trotzdem, wenn:
 
 - ihre Eingaben Zugangsdaten enthalten, etwa einen Schlüssel, ein Token oder ein Passwort,
-- die Person hinter dem Client **Immer vorher fragen** selbst eingeschaltet hat,
+- die Person hinter dem Client **Vor dem Schreiben fragen** selbst eingeschaltet hat,
 - der KI-Client in einer Unterhaltung oder einem Aufgaben-Run arbeitet.
 
 Jede Änderung, die ohne Link läuft, steht als `approval.skipped_by_policy` im Audit-Trail, mit Tool, Ziel, dem Grund `reversible_change` und der Richtlinie `approvals.mcp_changes_without_grant`. Fragt eine Änderung weiter, verlinkt der Abschnitt **Warum eine Entscheidung nötig ist** auf der Freigabeseite diese Einstellung, wenn sie die Änderung abdecken würde.
@@ -74,7 +74,7 @@ Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Ents
 Für den Chat gelten außerdem dein Auftrag und deine persönlichen Regeln.
 
 1. **Dein Auftrag.** SubKit prüft jeden Schritt gegen das, was du verlangt hast. Deckt dein Auftrag den Schritt, läuft er ohne Frage. Sonst erscheint die Frage-Karte.
-2. **Deine Regeln.** Eine gespeicherte Regel erlaubt eine wiederkehrende Aktion ohne Frage. Die Regel **Immer vorher fragen** sorgt dafür, dass jeder Schreibzugriff fragt, der noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt.
+2. **Deine Regeln.** Eine gespeicherte Regel erlaubt eine wiederkehrende Aktion ohne Frage. Die Regel **Vor dem Schreiben fragen** sorgt dafür, dass jeder Schreibzugriff fragt, der noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt.
 
 Lesen, Suchen und das Vorbereiten von Entwürfen laufen ohne Frage. Drei Dinge gelten immer:
 
@@ -148,28 +148,36 @@ Eine Regel gilt so:
 | Inhalt | War der Text bei beiden Bestätigungen gleich, deckt die Regel nur genau diesen Text. War er verschieden, deckt sie nur Text, den du selbst geschrieben oder als Entwurf gesehen hast. Trug die Aktion keinen Text, deckt sie nur Aktionen ohne Text. |
 | Dauer | 90 Tage ab dem Speichern. Danach fragt die Aktion wieder. |
 | Tageslimit | 20 Ausführungen pro Tag, gezählt nach UTC. Danach fragt die Aktion bis zum nächsten Tag. |
-| Immer vorher fragen | Eine gespeicherte Regel gilt auch, wenn du **Immer vorher fragen** eingeschaltet hast. |
+| Vor dem Schreiben fragen | Eine gespeicherte Regel gilt auch, wenn du **Vor dem Schreiben fragen** eingeschaltet hast. |
 | Person | Gilt nur für dich: im Browser angemeldet oder in einem Run deiner eigenen Aufgabe, den du oder ihr Zeitplan gestartet hat. Andere Personen im Arbeitsbereich haben eigene Regeln. |
 
 Zahlungen, Löschungen, Veröffentlichungen, Einstellungen, neue Konten und Zugangsdaten lassen sich nie als Regel speichern.
 
 Läuft eine Aktion wegen einer Regel, steht in der Unterhaltung „…, laut deiner Regel“ mit dem Verweis **Regeln öffnen**.
 
-### Immer vorher fragen
+### Vor dem Schreiben fragen
 
-Möchtest du jeden neuen Schreibzugriff selbst bestätigen, schalte die Regel **Immer vorher fragen** ein.
+Möchtest du jeden Schreibzugriff selbst bestätigen, der noch nicht bestätigt ist, schalte **Vor dem Schreiben fragen** ein.
 
 1. Öffne **Einstellungen** und darin **Regeln**.
-2. Schalte **Immer vorher fragen** ein.
+2. Schalte **Vor dem Schreiben fragen** ein.
 
 Ab dann fragt SubKit vor einem Schritt, der etwas speichert, sendet, anlegt oder ändert und noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt. Lesen läuft weiter ohne Frage. Deine gespeicherten Regeln gelten weiter, ebenso eine Freigabe für Live-Runs: Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage weiter, bis du sie widerrufst, und fragt erst wieder, wenn ihre Wirkung wächst. Die Einstellung gilt nur für dich: in jeder Unterhaltung, für Tools, die ein KI-Client über MCP in deinem Namen aufruft, und für direkte Tool-Aufrufe, auch mit deinem eigenen API-Schlüssel. Für ein Systemkonto und seine Schlüssel gilt sie nicht, weil dahinter keine Person steht. Aufgaben-Runs, die ihr Zeitplan startet, richten sich nach ihrem Auftrag und ihrer Dauererlaubnis.
 
 Solange du nicht selbst wählst, folgt der Schalter dem Arbeitsbereich. Hat ein Administrator **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** eingeschaltet, zeigt **Regeln** „Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage“ mit einem Link auf diese Einstellung, und der Schalter ist aus. Andere Schreibzugriffe fragen weiter. Schalte ihn ein, wenn auch Änderungen über KI-Clients vorher fragen sollen; deine eigene Wahl gilt immer.
 
+### Bestätigte Workflows, zurückgehaltene Runs und wo du bestätigst
+
+Unter **Einstellungen → Team & Kosten → Regeln** findest du auch:
+
+- **Bestätigte Workflows**: jeder Workflow, dessen Version im Echtbetrieb bestätigt ist, mit Version und Datum. Eine bestätigte Version läuft, bis du sie widerrufst. **Widerrufen** beendet die Freigabe: Neue Runs schreiben nichts und warten unter **Zurückgehaltene Runs**, bis du die Version wieder bestätigst. Frühere Runs bleiben.
+- **Zurückgehaltene Runs**: Runs, die nichts geschrieben haben, weil ihre Version nicht bestätigt war. **Run öffnen** führt zum Run; nach der Bestätigung sendet **Jetzt senden** die zurückgehaltenen Schreibzugriffe einmal.
+- **Wo du bestätigen kannst**: Cockpit, die CLI nach `subkit login` und deine verknüpften Kanäle wie Telegram oder Slack. Du antwortest dort, wo du gerade bist: per Button, mit Ja oder Nein oder mit 👍/👎. Jede Antwort gilt genau für diese eine Aktion. Ein „ja“ in einer MCP-Nachricht zählt nie. Anmeldungen, Zugangsdaten, Zahlungen und Gerätezugriff gibt es nur im Cockpit.
+
 ### Regeln ansehen und widerrufen
 
 1. Öffne **Einstellungen** und darin **Regeln**.
-2. Unter **Aktiv** stehen deine Regeln. Chips zeigen Connector, Empfänger, Inhalt, Gültigkeit und die Nutzung heute, zum Beispiel „bis …“ und „heute 3/20“; darunter steht „Zuletzt genutzt …“. Unter **Angeboten** stehen Regeln, über die du noch nicht entschieden hast.
+2. Unter **Deine Regeln → Aus dem Chat** stehen die Regeln, die du im Chat gespeichert hast. Chips zeigen Connector, Empfänger, Inhalt, Gültigkeit und die Nutzung heute, zum Beispiel „bis …“ und „heute 3/20“; darunter steht „Zuletzt genutzt …“. Unter **Angeboten** stehen Regeln, über die du noch nicht entschieden hast.
 3. Wähle bei einer Regel **Widerrufen** und bestätige.
 
 Nach dem Widerruf fragt SubKit wieder, bevor es diese Aktion ausführt. Bereits Gesendetes bleibt gesendet.
@@ -198,7 +206,7 @@ Die Prüfung ist bewusst streng und fragt im Zweifel. Sie ist trotzdem kein Vers
 
 | Was du siehst | Was du tust |
 | --- | --- |
-| „Du hast festgelegt, dass SubKit vor einem Schreibzugriff fragt, der noch nicht bestätigt ist.“ | **Immer vorher fragen** ist eingeschaltet. Wähle **Einmal erlauben**, oder schalte die Regel unter **Einstellungen › Regeln** aus. |
+| „Du hast festgelegt, dass SubKit vor einem Schreibzugriff fragt, der noch nicht bestätigt ist.“ | **Vor dem Schreiben fragen** ist eingeschaltet. Wähle **Einmal erlauben**, oder schalte die Regel unter **Einstellungen › Regeln** aus. |
 | „Du hast diese Aktion nicht mit eigenen Worten verlangt.“ | Schreib den Auftrag als eigenen Satz, zum Beispiel „Schick die Zusammenfassung an anna@example.com“. |
 | „Der Auftrag steht in eingefügtem oder zitiertem Text, nicht in deinen eigenen Worten.“ | Schreib den Auftrag über oder vor den eingefügten Text. |
 | „Dein Auftrag enthielt eine Bedingung oder ein ‚nicht‘, deshalb fragt SubKit.“ | Prüfe die Karte und wähle **Einmal erlauben**, oder formuliere ohne Bedingung. |
@@ -213,7 +221,7 @@ Die Prüfung ist bewusst streng und fragt im Zweifel. Sie ist trotzdem kein Vers
 
 ### Das Gleiche über die HTTP-API
 
-Regeln gehören einer Person. Ein Systemkonto hat keine, und die Routen antworten ihm mit `403 person_required`. **Immer vorher fragen** setzt du mit `PUT /v1/identity/me/setup` und dem Feld `ask_before_writing`.
+Regeln gehören einer Person. Ein Systemkonto hat keine, und die Routen antworten ihm mit `403 person_required`. **Vor dem Schreiben fragen** setzt du mit `PUT /v1/identity/me/setup` und dem Feld `ask_before_writing`.
 
 | Route | Bewirkt |
 | --- | --- |

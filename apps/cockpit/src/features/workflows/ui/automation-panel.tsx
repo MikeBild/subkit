@@ -108,6 +108,7 @@ export interface WorkflowAutomation {
   noteRejectedRepair: (stepId: string) => void;
   refresh: () => void;
   runEnvironment: RunEnvironment | null | undefined;
+  grantEnvironment: "dev" | "prod" | undefined;
 }
 
 export function useWorkflowAutomation(
@@ -281,6 +282,7 @@ export function useWorkflowAutomation(
     refresh,
     runEnvironment:
       items === null || authorities.error ? undefined : liveRunEnvironment(items, now),
+    grantEnvironment: undecided || environment === null ? undefined : environment,
   };
 }
 
@@ -627,7 +629,7 @@ export function WorkflowStatus({
             target.kind === "prepared" ? "authority.versionPrepared" : "authority.versionRunning",
             { version: target.version == null ? "—" : `v${target.version}` },
           )}
-          initialEnvironment={state.environment}
+          initialEnvironment={automation.grantEnvironment}
           openRequest={automation.grantRequest}
           onCompleted={automation.refresh}
         />

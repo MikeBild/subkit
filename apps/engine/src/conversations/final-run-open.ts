@@ -7,9 +7,13 @@ import { type ElicitationRecord, listElicitationsForConversation } from "./elici
 import { isFinalRunCard } from "./final-run-confirm.ts";
 import {
   FINAL_RUN_CARD_FOLLOWS,
+  finalRunCardReachable,
   finalRunDraftDigest,
-  rendersFinalRunCard,
+  finalRunNeedsLink,
+  hasWorkflowEdit,
 } from "./final-run-draft.ts";
+import { expireDueFinalRunCards } from "./final-run-expiry.ts";
+import { requestFinalRunLink } from "./final-run-link.ts";
 import { detectUserIntent } from "./intent-detector.ts";
 import type { RunLoopResult } from "./loop/types.ts";
 import { modelUnchecked } from "./model-trust.ts";
@@ -18,7 +22,6 @@ import {
   insertFinalRunCard,
   workflowStillNew,
 } from "./persistence/final-run-store.ts";
-import { principalReviewSession } from "./persistence/workflow-review-view.ts";
 import { readTaskRunScope } from "./service/task-run-access.ts";
 import type { DraftDocument, TurnEvent } from "./types.ts";
 
@@ -40,6 +43,10 @@ function promisedWorkflow(events: readonly TurnEvent[]): string | null {
       return data.workflow_id;
   }
   return null;
+}
+
+export function probedThisTurn(events: readonly TurnEvent[]): boolean {
+  return events.some((event) => event.type === "tool_result" && event.tool === "dry_run_workflow");
 }
 
 const RUN_REQUEST =
@@ -94,8 +101,7 @@ export async function openFinalRunCardAfterTurn(
   result: RunLoopResult,
 ): Promise<RunLoopResult> {
   if (result.status === "awaiting_input" || result.status === "abandoned") return result;
-  if (!rendersFinalRunCard(p.surface) || !p.principal || !principalReviewSession(p.principal))
-    return result;
+  if (!p.principal || !finalRunCardReachable(p.surface, p.principal)) return result;
   if (await readTaskRunScope(p.db, p.tenant_id, p.conversation_id)) return result;
   const draft = await loadDraft(p.tenant_id, p.conversation_id, p.db, p.principal);
   const digest = finalRunDraftDigest(draft);
@@ -103,11 +109,28 @@ export async function openFinalRunCardAfterTurn(
   const promised = promisedWorkflow(result.events);
   const target =
     promised ?? (await conversationWorkflowTarget(p.db, p.tenant_id, p.conversation_id));
-  if (!(await workflowStillNew(p.db, p.tenant_id, target))) return result;
+  if (
+    !promised &&
+    target &&
+    !(await hasWorkflowEdit(p.db, p.tenant_id, draft, target)) &&
+    !(await workflowStillNew(p.db, p.tenant_id, target))
+  )
+    return result;
+  await expireDueFinalRunCards(p.db, p);
   const questions = await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db);
   if (questions.some((question) => question.status === "pending")) return result;
   if (!promised && answeredForDraft(questions, digest, p.user_message)) return result;
+  const link = finalRunNeedsLink(p.principal)
+    ? await requestFinalRunLink(p.db, {
+        principal: p.principal,
+        surface: p.surface,
+        conversation_id: p.conversation_id,
+        draft_digest: digest,
+      })
+    : null;
+  if (finalRunNeedsLink(p.principal) && !link) return result;
   const copy = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
+  const text = link ? copy.linkText : probedThisTurn(result.events) ? copy.probed : copy.ready;
   const input = {
     question: copy.question,
     kind: "save_workflow_draft",
@@ -115,25 +138,27 @@ export async function openFinalRunCardAfterTurn(
     commit_intent: { kind: "save_workflow_draft", payload: {}, description: copy.summary },
     draft_digest: digest,
     ...finalCardNotes(p.tenant_id, draft),
+    ...link?.fields,
   };
   const opened = await insertFinalRunCard(p.db, {
+    ...(link ? { id: link.elicitation_id } : {}),
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
-    text: copy.text,
+    text,
     summary: copy.summary,
     input,
   });
   logger.info({
     module: "conversation",
     action: "final_run.card_opened",
-    msg: "the green trial run of a new workflow ends at its one final-run card",
+    msg: "the successful workflow trial opened its final-run card",
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
     elicitation_id: opened.elicitation_id,
     workflow_id: target,
   });
   const events: TurnEvent[] = [
-    { type: "message", role: "assistant", content: copy.text, id: opened.message_id },
+    { type: "message", role: "assistant", content: text, id: opened.message_id },
     {
       type: "tool_call_start",
       call_id: opened.tool_call_id,

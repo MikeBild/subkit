@@ -568,7 +568,10 @@ export async function listConnectorCredentials(
 }
 
 export function isCircuitOpenBlocking(
-  connector: Pick<ConnectorView, "circuit_state" | "circuit_opened_at" | "circuit_reset_ms">,
+  connector: Pick<
+    ConnectorView,
+    "circuit_state" | "circuit_opened_at" | "circuit_reset_ms" | "circuit_open_until"
+  >,
   now_ms: number = Date.now(),
 ): boolean {
   return isCircuitOpenBlockingAt(connector, now_ms);

@@ -11,6 +11,7 @@ import {
   type TurnEvent,
 } from "@cli-core/index.ts";
 import { VERSION } from "@cli-core/version.ts";
+import { finalRunLinkUrl } from "@shared/final-run-link.ts";
 import { uploadPath } from "./commands/files.ts";
 import type { ResolvedProfile } from "./config.ts";
 import {
@@ -24,6 +25,7 @@ import { EngineClient } from "./engine-client.ts";
 import { formatCitationsFooter, terminalAssistantCitations } from "./lib/citations-footer.ts";
 import { loadMemory } from "./memory.ts";
 import { resolveMentions } from "./mentions.ts";
+import { FINAL_RUN_LINK_LINE } from "./render/final-run-link.ts";
 import { humanizeValidationError } from "./repl/error-humanize.ts";
 import { saveSessionMetadata } from "./sessions.ts";
 import { loadSettings } from "./settings.ts";
@@ -624,6 +626,8 @@ export async function runHeadless(opts: HeadlessRunOptions): Promise<HeadlessRun
         }
       }
     }
+    const finalRunLink = finalRunLinkUrl(streamState.pendingElicitation?.input);
+    if (finalRunLink) writeLine(stdout, `${FINAL_RUN_LINK_LINE} ${finalRunLink}`);
     if (!opts.quiet) {
       for (const w of resolved.warnings) stderr.write(`subkit: ${w}\n`);
     }

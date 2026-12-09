@@ -377,7 +377,6 @@ describe("a continuation of the background driver in the conversation", () => {
         onDecision={() => {}}
         onReauth={() => {}}
         onAutomationAdjust={() => {}}
-        onAutomationSingleRun={() => {}}
         onInstruction={() => {}}
         liveReviews={new Set()}
         nameFor={() => null}

@@ -45,8 +45,8 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
     const expectedAnchors = [
       "1. **Load skills.**",
       "2. **`list_connectors`.**",
-      "3. **`probe_connector` (MANDATORY",
-      "4. **`call_connector` (probe supplement).**",
+      "3. **Read-only `probe_connector` (MANDATORY",
+      "4. **Read-only `call_connector` (probe supplement).**",
       "5. **`search_docs` and `search_knowledge`.**",
       "6. **Only then** call `author_workflow`",
     ];
@@ -60,6 +60,17 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
 
   test("explicitly documents 'load more skills rather than fewer'", () => {
     expect(workflowAuthoring).toMatch(/load more skills rather than fewer/i);
+  });
+
+  test("uses only read discovery and holds a write-only connector for preview", () => {
+    expect(workflowAuthoring).toMatch(/Never\s+use POST, PUT, PATCH or DELETE as discovery/i);
+    expect(workflowAuthoring).toMatch(/documented request contract/i);
+    expect(workflowAuthoring).toMatch(/held preview/i);
+  });
+
+  test("declares a missing destination as input, previews it held, then asks", () => {
+    expect(workflowAuthoring).toMatch(/required input without\s+a default/i);
+    expect(workflowAuthoring).toMatch(/held preview,\s*then ask/i);
   });
 });
 

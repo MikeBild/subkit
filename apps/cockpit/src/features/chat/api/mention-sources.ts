@@ -238,13 +238,11 @@ export function useMentionCandidates(
     candidates,
     isLoading:
       active &&
-      (workflows.isLoading ||
-        connectors.isLoading ||
-        sources.isLoading ||
-        skills.isLoading ||
-        files.isLoading ||
-        intake.isLoading ||
-        categories.isLoading),
+      (q !== (query ?? "").trim() ||
+        categories.isLoading ||
+        [workflows, connectors, sources, skills, files, intake].some(
+          (source) => source.isLoading || source.isPlaceholderData,
+        )),
   };
 }
 

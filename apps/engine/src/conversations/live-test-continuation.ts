@@ -34,6 +34,7 @@ interface ContinuationInput {
   conversation_id: string | undefined;
   workflow_id: string;
   workflow_version_id: string;
+  execution_environment?: "dev" | "prod" | undefined;
   boss: PgBoss | undefined;
 }
 
@@ -74,7 +75,7 @@ async function liveTestForApprovedVersion(
   return rekeyed;
 }
 
-export async function continueConversationDevLiveTest(
+export async function continueConversationLiveTest(
   input: ContinuationInput,
 ): Promise<LiveTestContinuationResult> {
   const conversation_id = input.conversation_id;
@@ -90,9 +91,10 @@ export async function continueConversationDevLiveTest(
     return blocked("conversation_forbidden");
   const draft = await loadDraft(tenant_id, conversation_id, input.db, input.principal);
   const pending = draft.session?.live_test;
+  const environment = input.execution_environment ?? pending?.environment;
   if (
     !pending ||
-    (pending.environment !== "dev" && pending.environment !== "prod") ||
+    !environment ||
     pending.workflow_id !== input.workflow_id ||
     pending.input_digest !== workflowJsonDigest(pending.input) ||
     pending.state === "succeeded"
@@ -116,7 +118,7 @@ export async function continueConversationDevLiveTest(
       workflow_id: input.workflow_id,
       workflow_version_id: input.workflow_version_id,
       expected_workflow_version_id: input.workflow_version_id,
-      execution_environment: live_test.environment,
+      execution_environment: environment,
       request_source: "chat",
       input: live_test.input,
       idempotency_key: live_test.idempotency_key,

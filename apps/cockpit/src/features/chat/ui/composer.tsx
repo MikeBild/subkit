@@ -171,6 +171,7 @@ export function ChatComposer({
     references,
     setReferences,
     candidates,
+    loading: isLoading,
     onQueryChange: setQuery,
     onPickFile: (candidate) =>
       onAttach([

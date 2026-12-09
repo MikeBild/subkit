@@ -261,7 +261,13 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
         });
         const skip = retrySkip(write, p.run_writes);
         if (skip)
-          throw notRepeatedError({ skip, status: res.status, rate_limited: true, health_hint });
+          throw notRepeatedError({
+            skip,
+            status: res.status,
+            rate_limited: true,
+            health_hint,
+            retry_after: res.headers["retry-after"] ?? null,
+          });
         if (rateLimit.kind === "fail" || (attempt >= p.max_attempts && res.status !== 429)) {
           logger.warn({
             module: "execution",
@@ -278,7 +284,7 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
             `upstream rate limit (http ${res.status}) does not reset before the ${p.deadline_scope} deadline; run the workflow again after the provider's reset time`,
             "upstream_rate_limited",
             res.status,
-            { health_hint },
+            { health_hint, retry_after: res.headers["retry-after"] ?? null },
           );
         }
         if (attempt >= p.max_attempts) {

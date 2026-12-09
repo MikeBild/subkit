@@ -138,29 +138,190 @@ function portalPage(look: PageLook, body: string, opts: { wide?: boolean; footer
   });
 }
 
-export function approvalStatusPage(
+export type DecisionResultKind = "allowed" | "declined" | "expired" | "answered" | "problem";
+
+export interface DecisionResult {
+  kind: DecisionResultKind;
+  title: string;
+  sentence: string;
+  next: string;
+  status?: 200 | 400;
+  conversationId?: string | null;
+  executionId?: string | null;
+}
+
+const RESULT_ICONS: Record<DecisionResultKind, { tone: string; path: string }> = {
+  allowed: { tone: "success", path: '<path d="M20 6 9 17l-5-5"/>' },
+  declined: { tone: "neutral", path: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' },
+  expired: {
+    tone: "warning",
+    path: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  },
+  answered: {
+    tone: "info",
+    path: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  },
+  problem: {
+    tone: "neutral",
+    path: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  },
+};
+
+const RESULT_STYLES = `
+.result{display:grid;justify-items:center;gap:8px;padding:8px 0 4px;text-align:center;min-width:0}
+.result-icon{display:grid;place-items:center;width:56px;height:56px;margin-bottom:8px;border-radius:999px;background:var(--muted);color:var(--muted-foreground)}
+.result-icon svg{width:28px;height:28px}
+.result-icon.success{background:color-mix(in srgb,var(--success) 14%,transparent);color:var(--success)}
+.result-icon.warning{background:color-mix(in srgb,var(--warning) 16%,transparent);color:var(--warning)}
+.result-icon.info{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.result-what{font-size:16px;line-height:24px;font-weight:500;overflow-wrap:anywhere}
+.result-actions{display:grid;gap:12px;justify-items:stretch}.result-actions .link{justify-self:center}
+`;
+
+const MAX_LABEL = 40;
+
+function shortLabel(value: string): string {
+  return value.length > MAX_LABEL ? `${value.slice(0, MAX_LABEL - 1)}…` : value;
+}
+
+export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): string {
+  const result = copy.result;
+  const direct = view.preview?.direct_connector;
+  const reviews = direct
+    ? [direct.review]
+    : (view.preview?.prepared_workflow?.request_reviews ?? []);
+  const bound = reviews.length > 0 ? reviews : (view.preview?.would_write ?? []);
+  if (bound.length > 1) return result.whatRequests.replace("{count}", String(bound.length));
+  const first = bound[0];
+  const target = first ? approvalDisplayTarget(first.url) : null;
+  if (first && target)
+    return result.whatTarget
+      .replace("{operation}", scrubString(first.method ?? copy.unspecified))
+      .replace("{target}", shortLabel(target));
+  const subject = view.preview?.subject;
+  if (subject) {
+    const rename = subject.changes.some(
+      (change) => change.field === "name" || change.field === "slug",
+    );
+    return (rename ? result.whatRename : result.whatChange).replace(
+      "{workflow}",
+      shortLabel(subjectLabel(subject)),
+    );
+  }
+  const tool = shortLabel(scrubString(view.tool));
+  const actionTarget = view.preview?.action?.target;
+  if (actionTarget)
+    return result.whatToolTarget
+      .replace("{tool}", tool)
+      .replace("{target}", shortLabel(approvalTargetLabel(actionTarget)));
+  return result.whatTool.replace("{tool}", tool);
+}
+
+function resultIcon(kind: DecisionResultKind): string {
+  const icon = RESULT_ICONS[kind];
+  return `<span class="result-icon ${icon.tone}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${icon.path}</svg></span>`;
+}
+
+export function decisionResultPage(
   look: PageLook,
-  title: string,
-  message: string,
-  status: 200 | 400 = 400,
+  result: DecisionResult,
 ): { html: string; status: 200 | 400 } {
-  const copy = approvalCopy(look.locale);
+  const copy = approvalCopy(look.locale).result;
+  const primary = result.conversationId
+    ? `<a class="button primary" href="/cockpit/chat/${encodeURIComponent(result.conversationId)}" data-testid="decision-chat-link">${escapeHtml(copy.toChat)}</a>`
+    : cockpitLink(look.locale);
+  const run = result.executionId
+    ? `<a class="link" href="/cockpit/runs/${encodeURIComponent(result.executionId)}" data-testid="decision-run-link">${escapeHtml(copy.viewRun)}</a>`
+    : "";
+  const role = result.kind === "problem" ? "alert" : "status";
   return {
-    status,
-    html: portalPage(
+    status: result.status ?? 200,
+    html: renderSinglePage({
       look,
-      `${pageHead({ title, slot: "auth-heading", line: message })}<p class="note" role="note"><span class="strong">${copy.outcome}.</span> ${copy.outcomeHelp}</p>${pageActions(cockpitLink(look.locale))}`,
-    ),
+      surface: "auth",
+      attributes: ' data-approval-product="subkit"',
+      styles: RESULT_STYLES,
+      body: `<div class="result" role="${role}" data-testid="decision-result" data-result-kind="${result.kind}">${resultIcon(result.kind)}<h1 data-sk-slot="auth-heading">${escapeHtml(result.title)}</h1><p class="result-what" data-testid="decision-sentence">${escapeHtml(result.sentence)}</p><p class="muted" data-testid="decision-next">${escapeHtml(result.next)}</p></div><div class="result-actions" data-sk-slot="failure-actions">${primary}${run}</div>`,
+    }),
   };
 }
 
-export function alreadyDecidedPage(view: ApprovalPortalView, look: PageLook) {
+export function decidedResult(
+  view: ApprovalPortalView,
+  look: PageLook,
+  decision: "approve" | "decline",
+  opts: { resumed: boolean; conversationId?: string | null },
+): DecisionResult {
   const copy = approvalCopy(look.locale);
-  if (view.state === "declined")
-    return approvalStatusPage(look, copy.declinedTitle, copy.declinedMessage);
-  if (view.state === "consumed")
-    return approvalStatusPage(look, copy.consumedTitle, copy.consumedMessage, 200);
-  return approvalStatusPage(look, copy.approvedTitle, copy.approvedMessage, 200);
+  const what = decisionSubject(view, copy);
+  const allowed = decision === "approve";
+  return {
+    kind: allowed ? "allowed" : "declined",
+    title: allowed ? copy.result.allowedTitle : copy.result.declinedTitle,
+    sentence: (allowed ? copy.result.allowed : copy.result.declined).replace("{what}", what),
+    next: opts.resumed && allowed ? copy.result.continues : copy.result.close,
+    conversationId: opts.conversationId ?? null,
+  };
+}
+
+export function answeredResult(
+  view: ApprovalPortalView,
+  look: PageLook,
+  conversationId: string | null = null,
+): DecisionResult {
+  const result = approvalCopy(look.locale).result;
+  const sentence =
+    view.state === "declined"
+      ? result.answeredDeclined
+      : view.state === "consumed"
+        ? result.answeredUsed
+        : result.answeredGranted;
+  return {
+    kind: "answered",
+    title: result.answeredTitle,
+    sentence,
+    next: result.close,
+    conversationId,
+    executionId: view.execution_id ?? null,
+  };
+}
+
+export function expiredResult(look: PageLook): DecisionResult {
+  const result = approvalCopy(look.locale).result;
+  return {
+    kind: "expired",
+    title: result.expiredTitle,
+    sentence: result.expired,
+    next: result.newLink,
+    status: 400,
+  };
+}
+
+export type ProblemKind = "link" | "sign" | "check";
+
+export function problemResult(
+  look: PageLook,
+  problem: ProblemKind | { title?: string; sentence: string },
+): DecisionResult {
+  const result = approvalCopy(look.locale).result;
+  if (typeof problem === "object")
+    return {
+      kind: "problem",
+      title: problem.title ?? result.refusedTitle,
+      sentence: problem.sentence,
+      next: result.nothingChanged,
+      status: 400,
+    };
+  const title = { link: result.linkTitle, sign: result.signTitle, check: result.checkTitle }[
+    problem
+  ];
+  return {
+    kind: "problem",
+    title,
+    sentence: result[problem],
+    next: result.nothingDecided,
+    status: 400,
+  };
 }
 
 export function buildApprovalDecisionHtml(

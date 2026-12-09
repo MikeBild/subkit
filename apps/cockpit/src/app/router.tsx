@@ -28,6 +28,7 @@ import { AuditPage } from "@/pages/audit";
 import { CatalogDetailPage, type DetailResource } from "@/pages/catalog-detail";
 import { ChatPage } from "@/pages/chat";
 import { DocsArticlePage, DocsIndexPage } from "@/pages/docs";
+import { FinalRunLinkPage } from "@/pages/final-run-link";
 import { InboxPage } from "@/pages/inbox";
 import { RunPage } from "@/pages/run-page";
 import { SettingsPage } from "@/pages/settings";
@@ -218,6 +219,12 @@ const runRoute = createRoute({
   component: RunPage,
 });
 
+const finalRunRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/final-run",
+  component: FinalRunLinkPage,
+});
+
 const docsRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/docs", component: DocsIndexPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/docs/$slug", component: DocsArticlePage }),
@@ -261,6 +268,7 @@ const routeTree = rootRoute.addChildren([
   ...filesRoutes,
   ...docsRoutes,
   runRoute,
+  finalRunRoute,
 ]);
 
 export const router = createRouter({

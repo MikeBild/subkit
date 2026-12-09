@@ -185,11 +185,10 @@ mention does not enforce anything at runtime.
 - **Hand-assembling a new workflow step-by-step.** Initial authoring
   is ONE `author_workflow` call (the grounded pipeline builder); use
   `edit_workflow_patch` only for targeted edits afterwards.
-- **Skipping `probe_connector` or `call_connector` before `author_workflow`.**
-  The pipeline generates against guesses. A missed probe is the highest-
-  leverage source of authoring failures — verified across 364 dry-run
-  retries in one session. Probe every connector, call the primary
-  endpoint, then author. No exceptions.
+- **Skipping available read evidence before `author_workflow`.** Probe safe
+  reads before generation. For write-only connectors, use the documented
+  request contract, required destination input and held preview; never write
+  for discovery.
 
 ## Provider-compatible tool palettes
 

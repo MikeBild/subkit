@@ -74,6 +74,7 @@ import {
   useConversationList,
   usePinnedConversations,
   useRunOfConversation,
+  useSavedWorkflowBadgeKey,
   useSendSupport,
   useSupportDraft,
   waitsForPerson,
@@ -279,6 +280,11 @@ export function ChatPage() {
   const heldSchedules = useHeldSchedules(session.permissions);
   const targetWorkflowId =
     !run && resume?.active_target.kind === "workflow" ? resume.active_target.id : null;
+  const savedBadgeKey = useSavedWorkflowBadgeKey(
+    targetWorkflowId,
+    resume?.stage === "workflow_saved",
+    session.permissions,
+  );
   const heldTarget = heldSchedules.find((schedule) => schedule.workflow_id === targetWorkflowId);
   const nextActionSaid =
     anyQuestion || resume?.stage === "workflow_saved" || !resume
@@ -332,7 +338,7 @@ export function ChatPage() {
       : waitsForYou
         ? { label: t("chat.outcome.awaiting_you"), state: "awaiting_input" }
         : resume?.stage === "workflow_saved"
-          ? { label: t("chat.resume.stage.workflowSaved"), state: "committed" }
+          ? { label: t(savedBadgeKey), state: "committed" }
           : null;
   const listRows = useMemo(
     () =>
@@ -413,13 +419,6 @@ export function ChatPage() {
   });
   const budget = budgetPill(budgetPressure(budgetSummary(monthStatus.data)));
   const busy = sendPending || decidePending;
-  const showPreparation = Boolean(
-    resume?.unsaved &&
-      resume?.stage !== "workflow_draft_conflict" &&
-      targetWorkflowId &&
-      !anyQuestion &&
-      status === "ready",
-  );
   const showDraftConflict = Boolean(
     resume?.stage === "workflow_draft_conflict" &&
       targetWorkflowId &&
@@ -432,16 +431,6 @@ export function ChatPage() {
       !resume?.unsaved &&
       targetWorkflowId &&
       !reviewCards.has(targetWorkflowId) &&
-      !anyQuestion &&
-      status === "ready",
-  );
-  const showProdLiveTest = Boolean(
-    resume?.active_target.environment === "prod" &&
-      !heldTarget &&
-      !resume?.unsaved &&
-      !liveTest &&
-      readyAutomations > 0 &&
-      targetWorkflowId &&
       !anyQuestion &&
       status === "ready",
   );
@@ -677,13 +666,11 @@ export function ChatPage() {
                   unanchoredDecision={lookups.unanchored(pendingDecision)}
                   unanchoredChoice={lookups.unanchored(pendingChoice)}
                   unanchoredForm={lookups.unanchored(pendingForm)}
-                  showPreparation={showPreparation}
                   showDraftConflict={showDraftConflict}
                   liveTest={liveTest}
                   showScheduleStep={showScheduleStep}
                   heldTarget={heldTarget}
                   targetWorkflowId={targetWorkflowId}
-                  showProdLiveTest={showProdLiveTest}
                   unsaved={resume?.unsaved}
                   readyAutomations={readyAutomations}
                   readySchedules={readySchedules}

@@ -48,6 +48,8 @@ export const runsEn = {
     "Runs in production with the confirmed version v{version}. Its writes go out without asking again.",
   "run.requestApproval": "Confirm for production",
   "runs.held.send": "Send now",
+  "runs.held.sentOpen": "Open the sent run",
+  "runs.held.sentHint": "The held writes were sent once. The run that sent them has the result.",
   "runs.held.sendHint": "Your approval covers this version. One click sends the held writes once.",
   "run.environment": "Environment",
   "run.environment.dev": "Test",
@@ -413,6 +415,9 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
     "Läuft im Echtbetrieb mit der bestätigten Version v{version}. Seine Schreibzugriffe gehen ohne weitere Rückfrage raus.",
   "run.requestApproval": "Echtbetrieb bestätigen",
   "runs.held.send": "Jetzt senden",
+  "runs.held.sentOpen": "Gesendeten Run öffnen",
+  "runs.held.sentHint":
+    "Die zurückgehaltenen Schreibzugriffe wurden einmal gesendet. Das Ergebnis steht im Run, der sie gesendet hat.",
   "runs.held.sendHint":
     "Deine Freigabe deckt diese Version. Ein Klick sendet die zurückgehaltenen Schreibzugriffe einmal.",
   "run.environment": "Umgebung",

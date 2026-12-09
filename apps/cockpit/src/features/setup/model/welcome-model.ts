@@ -50,6 +50,7 @@ export type WelcomeFailure =
   | "timezone"
   | "stale"
   | "keyRejected"
+  | "quotaExhausted"
   | "providerUnreachable"
   | "providerUnavailable"
   | "tooManyAttempts"
@@ -70,6 +71,7 @@ export function welcomeFailure(error: { status: number; code: string | null }): 
   if (error.code === "llm_access_not_stored") return "notStored";
   const refusal = aiAccessRefusal(error.code);
   if (refusal === "keyRejected") return "keyRejected";
+  if (refusal === "quotaExhausted") return "quotaExhausted";
   if (refusal === "unreachable") return "providerUnreachable";
   if (refusal) return "providerUnavailable";
   if (error.status === 429 || error.status === 503 || UNAVAILABLE_CODES.has(error.code ?? ""))
@@ -80,7 +82,7 @@ export function welcomeFailure(error: { status: number; code: string | null }): 
 export type WelcomeFailurePlace = "key" | "timezone" | "alert";
 
 export function welcomeFailurePlace(failure: WelcomeFailure): WelcomeFailurePlace {
-  if (failure === "keyRejected") return "key";
+  if (failure === "keyRejected" || failure === "quotaExhausted") return "key";
   if (failure === "timezone") return "timezone";
   return "alert";
 }
@@ -89,6 +91,7 @@ export function welcomeFailureKey(failure: WelcomeFailure): TranslationKey {
   if (failure === "unavailable") return "welcome.unavailable";
   if (failure === "timezone") return "welcome.timezoneError";
   if (failure === "keyRejected") return AI_ACCESS_REFUSAL_KEY.keyRejected;
+  if (failure === "quotaExhausted") return AI_ACCESS_REFUSAL_KEY.quotaExhausted;
   if (failure === "providerUnreachable") return AI_ACCESS_REFUSAL_KEY.unreachable;
   if (failure === "providerUnavailable") return AI_ACCESS_REFUSAL_KEY.providerUnavailable;
   if (failure === "tooManyAttempts") return "welcome.ai.tooMany";

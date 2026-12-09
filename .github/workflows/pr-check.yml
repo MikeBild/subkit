@@ -113,7 +113,7 @@ jobs:
           echo "$(wc -l < affected.txt) affected test files, $(wc -l < shard.txt) in shard $SHARD"
       - name: Install Chromium for affected browser tests
         run: |
-          if grep -Eq '^tests/e2e/|^apps/engine/src/auth/local-passkey\.int\.test\.ts$' shard.txt; then
+          if grep -Eq '^tests/e2e/|^apps/engine/src/auth/local-(passkey|password-browser)\.int\.test\.ts$' shard.txt; then
             bunx --no-install playwright install --with-deps chromium
           fi
       - name: Coverage floor of the changed source files

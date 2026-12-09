@@ -7,13 +7,13 @@ import { runHref, WORKFLOW_RUN_ANCHOR, workflowHref } from "@/app/links";
 import { reportFailure } from "@/lib/action-failure";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { type HeldRunResolution, heldRunResolution } from "../model/held-run";
+import { type HeldRunResolution, heldRunRelease, heldRunResolution } from "../model/held-run";
 import { rerunFailureText } from "../model/runs-model";
 
 type Execution = components["schemas"]["Execution"];
 
 export interface HeldRunAction {
-  kind: Exclude<HeldRunResolution, "confirm">;
+  kind: Exclude<HeldRunResolution, "confirm"> | "sent";
   labelKey: TranslationKey;
   hintKey: TranslationKey | null;
   pending: boolean;
@@ -34,6 +34,13 @@ export function useHeldRunAction(
     enabled,
     queryFn: () => apiCall("get", "/v1/workflows/{id}", { path: { id: workflowId ?? "" } }),
   });
+  const children = useQuery({
+    queryKey: ["runs", "released", run.id],
+    enabled: options.held,
+    queryFn: () =>
+      apiCall("get", "/v1/executions", { query: { parent_execution_id: run.id, limit: 20 } }),
+  });
+  const sent = heldRunRelease(children.data?.items);
   const release = useMutation({
     mutationKey: ["run-release", run.id],
     mutationFn: () =>
@@ -49,6 +56,14 @@ export function useHeldRunAction(
     onError: (error) =>
       reportFailure(rerunFailureText(error instanceof ApiError ? error : null, t), error),
   });
+  if (sent)
+    return {
+      kind: "sent",
+      labelKey: "runs.held.sentOpen",
+      hintKey: "runs.held.sentHint",
+      pending: false,
+      run: () => navigate(runHref(sent)),
+    };
   if (!enabled || !workflow.data || !workflowId) return null;
   const kind = heldRunResolution(run, workflow.data);
   if (kind === "confirm") return null;

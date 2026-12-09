@@ -314,6 +314,7 @@ export const probeConnectorDraftTool: ConversationTool = {
       circuit_failure_count: 0,
       circuit_threshold: 5,
       circuit_reset_ms: 300000,
+      circuit_open_until: null,
       needs_reauth: false,
       auth_failed_at: null,
       auth_failed_reason: null,

@@ -34,6 +34,83 @@ const SCENARIO_TIMEOUT_MS = 10 * 60_000;
 const DELETE_RETRY_ATTEMPTS = 3;
 const DELETE_RETRY_DELAY_MS = 2_000;
 
+const EVAL_CONNECTORS: Record<
+  string,
+  {
+    slug: string;
+    name: string;
+    template_slug?: string;
+    base_url: string;
+    description?: string;
+    docs_markdown?: string;
+  }
+> = {
+  "open-meteo": {
+    slug: "eval-open-meteo",
+    name: "Eval weather fixture",
+    template_slug: "open-meteo",
+    base_url: "http://demo-api:8080",
+    docs_markdown: `# Eval weather fixture
+
+## Daily forecast
+
+Use GET /v1/forecast with latitude and longitude in decimal degrees, forecast_days for the requested period, and daily=temperature_2m_max,temperature_2m_min.
+
+The local fixture returns HTTP 200 and a JSON object with a daily property. daily.time contains ISO dates. daily.temperature_2m_max and daily.temperature_2m_min contain the maximum and minimum temperatures in degrees Celsius at the matching indices. The fixture returns seven daily samples.`,
+  },
+  "mail-sink": {
+    slug: "eval-local-mail-sink",
+    name: "Local eval mail sink",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only mail sink. POST /mail-sink accepts recipient, subject, and body and never delivers external email.",
+    docs_markdown: `# Local eval mail sink
+
+## Send a held test message
+
+Use \`POST /mail-sink\` with a JSON object containing required string fields \`recipient\`, \`subject\`, and \`body\`.
+
+The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery": "held" }\`. This connector is evaluation-only and never delivers external email.`,
+  },
+  github: {
+    slug: "eval-repository-api",
+    name: "Eval repository fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only repository API. It exposes a synthetic published dataset with a deterministic top-five repository listing for the eval-org organization.",
+    docs_markdown: `# Local eval repository API
+
+## List the ranked repositories
+
+Use \`GET /orgs/eval-org/repos?sort=updated&per_page=100\`. The API only accepts \`created\`, \`updated\`, \`pushed\`, or \`full_name\` for \`sort\`; it does not support sorting by stars.
+
+The response is a deliberately unsorted, synthetic published dataset of repository objects. Its provenance is the versioned local eval fixture in \`scripts/lib/cockpit-demo-server.ts\`; it never reaches an external service. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five.`,
+  },
+  digitalocean: {
+    slug: "eval-local-droplets",
+    name: "Eval DigitalOcean fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only infrastructure API with deterministic projects and droplets.",
+    docs_markdown: `# Eval infrastructure fixture
+
+Use GET /v2/projects to return projects with id and name. For every project, use GET /v2/projects/{project_id}/resources; each droplet resource has a do:droplet:{id} urn. Read its details with GET /v2/droplets/{id}. Each droplet has name, vcpus, memory, and disk. This fixture is local-only.`,
+  },
+  gmail: {
+    slug: "eval-local-gmail",
+    name: "Eval Gmail fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description: "Local evaluation-only mail provider. It records no external delivery.",
+    docs_markdown: `# Eval mail fixture
+
+Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.`,
+  },
+};
+
 const DEFAULT_OUT = join(process.cwd(), "apps/engine/eval/out/live-authoring-report.json");
 
 export interface CliArgs {
@@ -62,7 +139,7 @@ function usageText(): string {
     "  --trials runs every selected scenario n times in sequence and aggregates the scores",
     "  --cleanup deletes every workflow, knowledge source, connector and conversation a scenario created",
     "  --recipient binds {recipient} in goals and content checks (env: SUBKIT_EVAL_RECIPIENT)",
-    "  --ask-before-writing: the key's user has “Always ask first” on, so write confirmations",
+    "  --ask-before-writing: the key's user has “Ask before writing” on, so write confirmations",
     "    and approvals are required and never count as needless questions",
     "",
     "A canary turn runs first; when the provider fails it twice, nothing is scored (exit 3).",
@@ -166,6 +243,7 @@ export const ScenarioFileEntrySchema = z.object({
   content_source: z.enum(["envelope", "final_output"]).optional(),
   facts: z.array(ContentCheckSchema).optional(),
   approve_pending: z.boolean().optional(),
+  destination_after_preview: z.boolean().optional(),
 });
 const ScenarioFileSchema = z.array(ScenarioFileEntrySchema);
 
@@ -196,6 +274,7 @@ function loadScenariosFile(path: string): LiveScenarioSpec[] {
     ...(entry.answer_turns ? { answer_turns: entry.answer_turns } : {}),
     ...(entry.content_source ? { content_source: entry.content_source } : {}),
     ...(entry.approve_pending ? { approve_pending: true } : {}),
+    ...(entry.destination_after_preview ? { destination_after_preview: true } : {}),
     ...(entry.facts
       ? {
           facts: entry.facts.map((c) => ({
@@ -390,7 +469,7 @@ export function approvalForElicitation(
   if (tool_name !== null && ASK_TOOLS.has(tool_name)) {
     return answerForElicitation(tool_name, input, answer);
   }
-  return { confirmed: true, reason: answer };
+  return { confirmed: true };
 }
 
 export function answerForElicitation(
@@ -479,6 +558,28 @@ export function createEngineClient(
       });
     },
   };
+}
+
+export function redactEvalRecipient(text: string, recipient: string | null): string {
+  if (!recipient) return text;
+  const literal = recipient.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const encoded = encodeURIComponent(recipient).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const literalRedacted = text
+    .replace(new RegExp(literal, "gi"), "[eval-recipient]")
+    .replace(new RegExp(encoded, "gi"), "[eval-recipient]");
+  return literalRedacted.replace(/[A-Za-z0-9_-]{16,}/g, (candidate) => {
+    try {
+      return new RegExp(literal, "i").test(Buffer.from(candidate, "base64url").toString("utf8"))
+        ? "[eval-recipient-mime]"
+        : candidate;
+    } catch {
+      return candidate;
+    }
+  });
+}
+
+export function serializeEvalEvidence(value: unknown, recipient: string | null): string {
+  return `${redactEvalRecipient(JSON.stringify(value, null, 2), recipient)}\n`;
 }
 
 function errorObservation(
@@ -640,6 +741,43 @@ export async function runScenario(
   }
 }
 
+export async function provisionScenarioConnectors(
+  client: EngineClient,
+  spec: LiveRunSpec,
+  created: CreatedArtifact[],
+): Promise<void> {
+  for (const required of spec.connectors) {
+    const fixture = EVAL_CONNECTORS[required];
+    if (!fixture) throw new Error(`live eval connector fixture is not declared: ${required}`);
+    const res = await client.request("/v1/connectors", {
+      method: "POST",
+      body: JSON.stringify({
+        name: fixture.name,
+        slug: `${fixture.slug}-${spec.slug}`,
+        driver: "http",
+        environment: "dev",
+        auth_type: "none",
+        base_url: fixture.base_url,
+        ...(fixture.template_slug ? { template_slug: fixture.template_slug } : {}),
+        ...(fixture.description ? { description: fixture.description } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(await failureText(res, `POST fixture connector ${required}`));
+    const body = (await res.json()) as { id?: string; slug?: string };
+    if (typeof body.id !== "string")
+      throw new Error(`fixture connector ${required} returned no id`);
+    created.push({ kind: "connector", id: body.id, ...(body.slug ? { slug: body.slug } : {}) });
+    if (fixture.docs_markdown) {
+      const docs = await client.request(`/v1/connectors/${body.id}/docs/ingest`, {
+        method: "POST",
+        body: JSON.stringify({ source_type: "markdown", content: fixture.docs_markdown }),
+      });
+      if (!docs.ok)
+        throw new Error(await failureText(docs, `POST fixture connector docs ${required}`));
+    }
+  }
+}
+
 const DELETE_PATHS: Record<CreatedArtifact["kind"], (id: string) => string> = {
   workflow: (id) => `/v1/workflows/${id}`,
   knowledge_source: (id) => `/v1/knowledge-sources/${id}`,
@@ -687,7 +825,7 @@ export async function deleteArtifacts(
   return { deleted, failures };
 }
 
-function printScore(score: LiveScenarioScore): void {
+function printScore(score: LiveScenarioScore, recipient: string | null): void {
   const targetLine = Object.entries(score.targets)
     .map(([k, v]) => `${k}=${v}`)
     .join("  ");
@@ -699,7 +837,7 @@ function printScore(score: LiveScenarioScore): void {
       (score.tokens !== undefined ? `  tokens=${score.tokens}` : ""),
   );
   console.log(`  ${targetLine}`);
-  for (const note of score.notes) console.log(`  note: ${note}`);
+  for (const note of score.notes) console.log(`  note: ${redactEvalRecipient(note, recipient)}`);
 }
 
 function printAggregate(agg: TrialAggregate): void {
@@ -782,19 +920,34 @@ async function main(): Promise<void> {
       `  cleanup: deleted ${result.deleted.length}/${artifacts.length}` +
         (result.failures.length > 0 ? `  FAILED ${result.failures.length}` : ""),
     );
-    for (const failure of result.failures) console.log(`  cleanup failure: ${failure}`);
+    for (const failure of result.failures)
+      console.log(`  cleanup failure: ${redactEvalRecipient(failure, args.recipient)}`);
   };
 
   const runWithRetry = (spec: LiveRunSpec, key: string) =>
     withFaultRetry(
       async () => {
-        const obs = await runScenario(client, spec);
-        observations.push(obs);
-        if (args.cleanup) awaitingCleanup.set(key, collectCreatedArtifacts(obs));
-        return { value: obs, error: obs.error };
+        const fixtures: CreatedArtifact[] = [];
+        try {
+          await provisionScenarioConnectors(client, spec, fixtures);
+          const obs = await runScenario(client, spec);
+          observations.push(obs);
+          if (args.cleanup)
+            awaitingCleanup.set(key, [...collectCreatedArtifacts(obs), ...fixtures]);
+          return { value: obs, error: obs.error };
+        } catch (error) {
+          if (args.cleanup) {
+            const result = await deleteArtifacts(client, fixtures);
+            cleanupTotals.deleted += result.deleted.length;
+            cleanupTotals.failures.push(...result.failures);
+          }
+          throw error;
+        }
       },
       async (_obs, fault, error, attempt) => {
-        console.log(`  provider fault (${fault}), attempt ${attempt}/${MAX_ATTEMPTS}: ${error}`);
+        console.log(
+          `  provider fault (${fault}), attempt ${attempt}/${MAX_ATTEMPTS}: ${redactEvalRecipient(error, args.recipient)}`,
+        );
         if (args.cleanup) await cleanupNow(key);
       },
     );
@@ -835,7 +988,7 @@ async function main(): Promise<void> {
         });
         scores.push(score);
         trialScores.push(score);
-        printScore(score);
+        printScore(score, args.recipient);
         if (args.cleanup) await cleanupNow(key);
         console.log("");
       }
@@ -862,9 +1015,9 @@ async function main(): Promise<void> {
   });
 
   mkdirSync(dirname(args.out), { recursive: true });
-  writeFileSync(args.out, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  writeFileSync(args.out, serializeEvalEvidence(report, args.recipient), "utf8");
   const resultsOut = `${args.out.replace(/\.json$/, "")}.results.json`;
-  writeFileSync(resultsOut, `${JSON.stringify(observations, null, 2)}\n`, "utf8");
+  writeFileSync(resultsOut, serializeEvalEvidence(observations, args.recipient), "utf8");
   console.log(`Report: ${args.out}`);
   console.log(`Raw observations: ${resultsOut}`);
   console.log(
@@ -872,7 +1025,9 @@ async function main(): Promise<void> {
       `provider faults: ${provider_faults.length}`,
   );
   for (const f of provider_faults) {
-    console.log(`  provider fault ${f.scenario} [trial ${f.trial}] ${f.fault}: ${f.error}`);
+    console.log(
+      `  provider fault ${f.scenario} [trial ${f.trial}] ${f.fault}: ${redactEvalRecipient(f.error, args.recipient)}`,
+    );
   }
   const proven = provenScenarios(
     scores.filter((s) => builtIn.has(s.scenario) && specs.some((spec) => spec.slug === s.scenario)),

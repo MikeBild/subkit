@@ -7,7 +7,9 @@ import {
   outcomeOfCardAnswer,
   parseCliArgs,
   projectTurn,
+  redactEvalRecipient,
   ScenarioFileEntrySchema,
+  serializeEvalEvidence,
   type TurnEventLike,
 } from "../live-authoring.ts";
 
@@ -283,12 +285,12 @@ describe("createEngineClient", () => {
 });
 
 describe("answering an open question", () => {
-  test("acts on the question's card with the answer as output", () => {
-    const request = cardAnswerRequest("conv 1", "card-1", { confirmed: true, reason: "go" });
+  test("acts on the approval card with the contract-valid confirmation output", () => {
+    const request = cardAnswerRequest("conv 1", "card-1", { confirmed: true });
     expect(request.path).toBe("/v1/conversations/conv%201/cards/card-1/act");
     expect(JSON.parse(request.body)).toEqual({
       action: "answer",
-      output: { confirmed: true, reason: "go" },
+      output: { confirmed: true },
     });
   });
 
@@ -296,5 +298,36 @@ describe("answering an open question", () => {
     const outcome = { conversation: { id: "conv-1" }, status: "active", events: [] };
     expect(outcomeOfCardAnswer({ card: {}, replayed: false, outcome })).toEqual(outcome);
     expect(outcomeOfCardAnswer({ card: {}, replayed: true, outcome: null })).toEqual({});
+  });
+});
+
+describe("persisted eval evidence", () => {
+  test("redacts a configured recipient from report and raw-observation text", () => {
+    const recipient = "operator@held.example.test";
+    expect(
+      serializeEvalEvidence(
+        { notes: [`sent to ${recipient}`], nested: { recipient }, unrelated: "safe" },
+        recipient,
+      ),
+    ).toBe(
+      '{\n  "notes": [\n    "sent to [eval-recipient]"\n  ],\n  "nested": {\n    "recipient": "[eval-recipient]"\n  },\n  "unrelated": "safe"\n}\n',
+    );
+    expect(
+      redactEvalRecipient(
+        "mailto:OPERATOR%40HELD.EXAMPLE.TEST?recipient=operator@held.example.test",
+        recipient,
+      ),
+    ).toBe("mailto:[eval-recipient]?recipient=[eval-recipient]");
+  });
+
+  test("redacts a MIME raw value containing the configured recipient", () => {
+    const recipient = "operator@held.example.test";
+    const raw = Buffer.from(
+      `To: ${recipient.toUpperCase()}\r\nSubject: report\r\n\r\nbody`,
+      "utf8",
+    ).toString("base64url");
+    expect(redactEvalRecipient(`mail raw=${raw}`, recipient)).toBe(
+      "mail raw=[eval-recipient-mime]",
+    );
   });
 });

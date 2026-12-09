@@ -10,6 +10,10 @@ const workflow = readFileSync(
 );
 const affected = workflow.slice(workflow.indexOf("\n  affected:"));
 
+test("affected shards install Chromium for every local browser sign-in test", () => {
+  expect(affected).toContain("local-(passkey|password-browser)");
+});
+
 test("the changed source coverage floor includes renamed files", () => {
   const selection = affected.match(/changed=\$\(git diff[^\n]+/)?.[0];
   expect(selection).toBeDefined();

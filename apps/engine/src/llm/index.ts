@@ -3,6 +3,7 @@ export {
   AI_SETUP_CACHE_MS,
   type AiSetupView,
   clearAiSetupCache,
+  readAiPrimary,
   readAiSetup,
   writeAiSelection,
 } from "./ai-setup.ts";
@@ -93,6 +94,11 @@ export * from "./provider-errors.ts";
 export { chatHistoryWithoutTools } from "./runtime/cache-blocks.ts";
 export { testConnectionCapabilities } from "./runtime/connection-capability-test.ts";
 export {
+  AI_CONNECTION_CHECK_CODES,
+  AI_CONNECTION_CHECK_MESSAGES,
+  type AiConnectionCheckCode,
+} from "./runtime/connection-check.ts";
+export {
   AiConnectionKeyRejected,
   AiConnectionModelSelectionRequired,
   AiConnectionProbeFailed,
@@ -138,6 +144,15 @@ export { createToolSelection } from "./runtime/tool-selection.ts";
 export * from "./runtime/transcription.ts";
 export * from "./runtime/workspace-access.ts";
 export * from "./runtime-context.ts";
+export {
+  AI_SELECTION_CHECK_STATES,
+  type AiSelectionCheck,
+  checkSelectedModel,
+  readSelectionCheck,
+  recordSelectionCheck,
+  setSelectionCheckTimingForTests,
+  settleSelectionChecksForTests,
+} from "./selection-check.ts";
 export { parsePlaceholders } from "./substitution/parser.ts";
 export {
   type ResolverContext,

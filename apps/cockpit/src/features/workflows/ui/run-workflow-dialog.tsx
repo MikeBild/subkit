@@ -20,6 +20,7 @@ import {
   type UnavailableConnector,
 } from "@/features/grants";
 import { useOpenRunSheet } from "@/features/workflows/hooks/run-sheet";
+import { directStart } from "@/features/workflows/model/direct-start";
 import { runRefusalKey } from "@/features/workflows/model/workflow-preview";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -57,6 +58,7 @@ export function RunWorkflowDialog({
   triggerLabel,
   triggerTestId = "workflow-run-open",
   openRequest,
+  startOnRequest = false,
   openOnAnchor,
   wording,
 }: {
@@ -70,6 +72,7 @@ export function RunWorkflowDialog({
   triggerLabel?: string;
   triggerTestId?: string;
   openRequest?: number;
+  startOnRequest?: boolean;
   openOnAnchor?: string;
   workflowId: string;
   workflowName: string;
@@ -79,11 +82,14 @@ export function RunWorkflowDialog({
   const sheets = useOpenRunSheet();
   const [open, setOpen] = useState(false);
   const requested = useRef<number | undefined>(undefined);
+  const [starting, setStarting] = useState(false);
   useEffect(() => {
     if (openRequest === undefined || openRequest === requested.current) return;
     requested.current = openRequest;
-    if (!disabled) setOpen(true);
-  }, [openRequest, disabled]);
+    if (disabled) return;
+    if (startOnRequest) setStarting(true);
+    else setOpen(true);
+  }, [openRequest, disabled, startOnRequest]);
   const anchored = useRef(false);
   useEffect(() => {
     if (!openOnAnchor || anchored.current || disabled) return;
@@ -97,7 +103,7 @@ export function RunWorkflowDialog({
 
   const schema = useQuery({
     queryKey: ["workflow", workflowId, "input-schema"],
-    enabled: open,
+    enabled: open || starting,
     queryFn: () => apiCall("get", "/v1/workflows/{id}/input-schema", { path: { id: workflowId } }),
   });
   const form = inputForm(schema.data?.schema ?? null);
@@ -119,11 +125,11 @@ export function RunWorkflowDialog({
 
   const queryClient = useQueryClient();
   const run = useMutation({
-    mutationFn: () =>
+    mutationFn: (input: typeof built.input = built.input) =>
       startWorkflowRun(
         workflowId,
         liveEnvironment,
-        built.input,
+        input,
         approvedRun
           ? { versionId: approvedRun.versionId, idempotencyKey: crypto.randomUUID() }
           : undefined,
@@ -144,6 +150,7 @@ export function RunWorkflowDialog({
       if (result.execution_id) sheets.run(result.execution_id);
     },
     onError: (error) => {
+      setOpen(true);
       const refused = refusedConnector(error);
       if (refused) {
         setFailure({
@@ -174,6 +181,17 @@ export function RunWorkflowDialog({
       });
     },
   });
+
+  useEffect(() => {
+    if (!starting || schema.isPending) return;
+    const decision = directStart(schema.data);
+    setStarting(false);
+    if (decision.kind === "start") run.mutate(decision.input);
+    else {
+      setChecked(true);
+      setOpen(true);
+    }
+  }, [starting, schema.isPending, schema.data, run]);
 
   const failureFix =
     failure?.kind === "connector" && !wording ? connectorFix(failure.connector) : null;
@@ -229,7 +247,7 @@ export function RunWorkflowDialog({
       }}
       onSubmit={() => {
         setChecked(true);
-        if (built.errors.length === 0) run.mutate();
+        if (built.errors.length === 0) run.mutate(built.input);
       }}
       cancelTestId="workflow-run-cancel"
       actions={

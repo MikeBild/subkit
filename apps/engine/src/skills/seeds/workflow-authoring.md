@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [authoring, workflow]
 audience: [authoring]
-version: 46
+version: 47
 ---
 
 # Authoring workflows in a conversation
@@ -55,25 +55,19 @@ All five fields support `${caller.<field>}` placeholders. Never use `${$caller.p
 
 ## The canonical flow
 
-**Proof-before-proposal contract.** Before calling `author_workflow` or
-`edit_workflow_patch`, you MUST have a successful
-`probe_connector` (or `call_connector`) result for EVERY connector the
-workflow will use. A probe verifies that the credential resolves and the
-base URL responds; a `call_connector` call on a primary endpoint records
-the real response shape. Skipping this step is the largest single source
-of authoring-time errors — the pipeline generates against guesses, and
-the session-level failure rate for un-probed connectors is 364 dry-run
-retries in the worst recorded session.
+**Proof-before-proposal contract.** Ground every connector with a successful
+read-only `probe_connector` or `call_connector` when it has a safe read. Never
+use POST, PUT, PATCH or DELETE as discovery. For a write-only connector, use
+its documented request contract and the held preview with declared destination
+input. Skipping available read evidence makes the pipeline generate guesses.
 
 1. **Ground** — `get_engine_status`, then `list_connectors` to see what's
    already wired. For EVERY connector the workflow will call:
-   (a) `probe_connector` to verify credentials and base URL respond — a
-   successful probe records the real response shape as shape evidence;
-   (b) `call_connector` on the primary endpoint(s) when the probe alone
-   does not cover the response shape you need (e.g. pagination, a
-   collection endpoint, a nested resource); and
+   (a) a read-only `probe_connector`; (b) a read-only `call_connector` when
+   the probe does not cover the needed shape; and
    (c) `search_docs` / `search_knowledge` when the endpoint surface is
-   unclear. Only proceed to step 2 once EVERY connector has a green probe.
+   unclear. For no-safe-read connectors, use the documented request contract;
+   never dispatch a write to manufacture evidence.
 2. **`author_workflow`** (ONE call) — pass the user's goal VERBATIM plus the
    connector ids/slugs (and an `input_example` when the user supplied one).
    Pass an explicitly requested workflow `name` and `slug` in those tool fields.
@@ -124,9 +118,10 @@ publish steps use real upstream data to produce held request artifacts for
 the judge. A full-live preview requires explicit confirmation to record a
 write's actual response. Use destinations supplied by the user (recipient,
 channel or webhook URL), never fabricate placeholders like `test@example.com`.
-Before drafting, ask for missing source and
-destination on one card. If an answer gives an example destination, name
-that value and ask for the real one. Keep every other supplied input.
+For a missing destination, declare a required input without a default (for
+example `${input.recipient}`), run the held preview, then ask on that result.
+Never ask before preview or invent a value. If an answer is an example, name it
+and ask for the real one.
 
 ## Build vs run — do not confuse them
 
@@ -187,17 +182,12 @@ shape that fails at runtime. Follow the order:
    `s3-connectors`, `graphql-connectors`) and any domain skill the tenant
    has seeded.
 2. **`list_connectors`.** Note `id`, `slug`, `base_url`, stored credentials.
-3. **`probe_connector` (MANDATORY — do not skip).** Verify credential
-   resolves and base URL responds. A green probe records the response
-   shape as evidence that grounds generation. Call this for EVERY
-   connector the workflow will use. Skipping the probe is the primary
-   cause of authoring-time failures — the pipeline generates against
-   guesses instead of real shapes.
-4. **`call_connector` (probe supplement).** Call the primary endpoint(s)
-   and capture the real response shape when the probe alone does not
-   cover the endpoint you need (collection endpoints, nested resources,
-   paginated lists). Prefer `call_connector` over guessing response shape
-   from documentation.
+3. **Read-only `probe_connector` (MANDATORY when available).** Verify a safe
+   read and record its shape. For write-only connectors, use the documented
+   request contract; never probe with a write.
+4. **Read-only `call_connector` (probe supplement).** Capture a needed read
+   shape. For a write-only operation, preserve documented method, URL and body;
+   the held preview is the first resolved request artifact.
 5. **`search_docs` and `search_knowledge`.** Look up endpoints, auth,
    pagination, response structure. Do not guess paths from the URL.
    For a POST search/report API, use one request step with

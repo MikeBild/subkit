@@ -1,5 +1,5 @@
 import { redactKnownValues } from "@shared/redaction.ts";
-import { persistCircuitState } from "../../../connectors/circuit-breaker.ts";
+import { claimCircuitProbe } from "../../../connectors/circuit-breaker.ts";
 import { serializeXmlBody } from "../../../connectors/drivers/http.ts";
 import {
   connectorlessProtocol,
@@ -215,16 +215,20 @@ async function resolveConnector(
     await heldWriteMayUseFallback(p.ctx.db, p.ctx.tenant_id, connector, state.holdThisStep),
   );
   if (refusal) return { result: failedStep(d, refusal) };
-  if (connector.circuit_state === "open") {
-    if (isCircuitOpenBlocking(connector)) {
+  if (connector.circuit_state !== "closed") {
+    const probe =
+      !isCircuitOpenBlocking(connector, d.clock.now()) &&
+      (await claimCircuitProbe(p.ctx.db, connector, d.clock.now()));
+    if (!probe) {
       return {
         result: failedStep(d, {
           code: "circuit_open",
-          message: "connector circuit breaker is open — requests blocked until reset",
+          message:
+            "connector circuit breaker is open — requests blocked until the pause ends and one probe call answers",
         }),
       };
     }
-    await persistCircuitState(p.ctx.db, connector, { circuit_state: "half-open" });
+    return { connector: { ...connector, circuit_state: "half-open" }, resolution };
   }
   return { connector, resolution };
 }

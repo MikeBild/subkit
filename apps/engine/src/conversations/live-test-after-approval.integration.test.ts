@@ -13,7 +13,7 @@ import { createBoss, disposeBoss } from "../queue/boss.ts";
 import { databaseNow } from "../test-helpers/database-clock.ts";
 import { workflowJsonDigest } from "../workflows/canonical-json.ts";
 import { previewWorkflowAuthority } from "../workflows/execution-authorities.ts";
-import { continueConversationDevLiveTest } from "./live-test-continuation.ts";
+import { continueConversationLiveTest } from "./live-test-continuation.ts";
 import { type ConversationTestCtx, createConversationTestCtx } from "./tests/setup.ts";
 
 let ctx: ConversationTestCtx;
@@ -151,7 +151,7 @@ async function savedDraftWithPendingLiveTest(messages: string[]) {
 test("a run requested with the approval of the reviewed version starts", async () => {
   const f = await savedDraftWithPendingLiveTest([]);
   await approveWithActivation(f.workflow.id, f.first.id);
-  const result = await continueConversationDevLiveTest({
+  const result = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: principal(),
     boss,
@@ -166,7 +166,7 @@ test("a run requested with the approval starts after adopted bounds created a ne
   const f = await savedDraftWithPendingLiveTest([]);
   const adopted = await version(f.workflow.id, f.slug, 2);
   await approveWithActivation(f.workflow.id, adopted.id);
-  const result = await continueConversationDevLiveTest({
+  const result = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: principal(),
     boss,
@@ -183,7 +183,7 @@ test("an earlier save-only wish does not block the run the person later requests
     "Jetzt freigeben und einmal live ausführen",
   ]);
   await approveWithActivation(f.workflow.id, f.first.id);
-  const result = await continueConversationDevLiveTest({
+  const result = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: principal(),
     boss,
@@ -197,7 +197,7 @@ test("an earlier save-only wish does not block the run the person later requests
 test("a manual-start preference is not read as a ban on the requested run", async () => {
   const f = await savedDraftWithPendingLiveTest(["Nicht automatisch starten"]);
   await approveWithActivation(f.workflow.id, f.first.id);
-  const result = await continueConversationDevLiveTest({
+  const result = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: principal(),
     boss,
@@ -211,7 +211,7 @@ test("a manual-start preference is not read as a ban on the requested run", asyn
 test("a blocked run names its cause", async () => {
   const f = await savedDraftWithPendingLiveTest(["Nicht automatisch starten"]);
   await approveWithActivation(f.workflow.id, f.first.id);
-  const result = await continueConversationDevLiveTest({
+  const result = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: principal(),
     boss,

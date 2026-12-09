@@ -60,7 +60,7 @@ With this answer, every workflow approval in the workspace needs two different p
 
 Each change applies right away to the setting named.
 
-When SubKit asks before a step is not a setup answer. Your request and your rules decide it; “When SubKit asks” explains how, including the rule **Always ask first**.
+When SubKit asks before a step is not a setup answer. Your request and your rules decide it; “When SubKit asks” explains how, including the rule **Ask before writing**.
 
 The overview of **Settings** shows your choice in one line, for example “Test first · Right away”.
 

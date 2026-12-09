@@ -7,4 +7,5 @@ export function registerWorkflowReviewRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, conversationWorkflowReviewOperations.prepare);
   toHonoRoute(app, conversationWorkflowReviewOperations.get);
   toHonoRoute(app, conversationWorkflowReviewOperations.finalize);
+  toHonoRoute(app, conversationWorkflowReviewOperations.resolveLink);
 }

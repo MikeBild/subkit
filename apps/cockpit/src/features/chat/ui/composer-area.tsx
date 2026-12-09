@@ -21,6 +21,7 @@ import { type QueuedTurn, queueReducer, readyToSend } from "../model/queue";
 import type { ChatText } from "../model/text";
 import { BudgetPill } from "./budget-pill";
 import { ChatComposer } from "./composer";
+import { ModelCheckLine } from "./model-check-line";
 import { ComposerTrayNotice } from "./tray-view";
 import { TrialNotice } from "./trial-notice";
 import { UsageMeter } from "./usage-meter";
@@ -98,6 +99,7 @@ export function ChatComposerArea({
             (turn.sendError instanceof ApiError && turn.sendError.code === "ai_access_missing")
           }
         />
+        <ModelCheckLine />
         {starters}
         {composerHint?.question ? (
           <div className="mb-2 flex min-w-0 items-start gap-1" data-testid="chat-composer-question">

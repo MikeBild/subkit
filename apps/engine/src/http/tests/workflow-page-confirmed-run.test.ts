@@ -91,6 +91,8 @@ test("the workflow detail names the confirmed production approval, as the list d
   const approved = {
     state: "approved",
     ready_for_new_run: true,
+    authority_id: expect.any(String),
+    valid_from: expect.any(String),
     workflow_version_id: f.version.id,
     version: 1,
     valid_until: null,

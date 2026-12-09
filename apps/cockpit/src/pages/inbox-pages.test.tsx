@@ -12,6 +12,7 @@ import {
   tomorrowMorning,
 } from "@/features/inbox/model/inbox-items";
 import { de, item, W } from "@/features/overview/model/overview-model-fixtures.ts";
+import { retirementGerman } from "@/lib/i18n/retirement-test-fixtures";
 import { INBOX_CLIPS_KEY, InboxPage } from "./inbox";
 
 let clipCount = 0;
@@ -143,3 +144,31 @@ describe("inbox page", () => {
     expect(english).toContain("Questions");
   });
 });
+
+for (const locale of ["de", "en"] as const) {
+  test(`Inbox renders the retirement sentence and badge in ${locale}`, async () => {
+    const client = seeded();
+    client.setQueryData(["attention"], {
+      items: [
+        item({
+          id: "connector:retiring",
+          kind: "connector",
+          class: "decide",
+          reason: "needs_update",
+          subject: { kind: "connector", id: "retiring", name: "Vendor" },
+        }),
+      ],
+      snoozed: [],
+      sources: {},
+    });
+    const markup = await show(<InboxPage permissions={PERMISSIONS} />, client, locale);
+    expect(markup).toContain("attention:connector:retiring");
+    expect(markup).toContain(locale === "de" ? retirementGerman.undated : "Retiring soon.");
+    expect(markup).toContain(
+      locale === "de" ? retirementGerman.retiringBadge : "Retirement announced",
+    );
+    expect(markup).not.toContain(
+      locale === "de" ? retirementGerman.genericUpdate : "needs an update",
+    );
+  });
+}

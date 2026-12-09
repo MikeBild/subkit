@@ -32,12 +32,14 @@ export type LocalAiAccess =
 
 export type LocalAiRefusal =
   | "llm_key_rejected"
+  | "llm_provider_quota_exhausted"
   | "llm_model_unavailable"
   | "llm_provider_unreachable"
   | "llm_provider_unavailable";
 
 const PROBE_REFUSAL = {
   key_rejected: "llm_key_rejected",
+  quota_exhausted: "llm_provider_quota_exhausted",
   model_unavailable: "llm_model_unavailable",
   unreachable: "llm_provider_unreachable",
   misconfigured: "llm_provider_unavailable",

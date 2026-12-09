@@ -358,7 +358,6 @@ const LAYER_ONE_KEYS = [
   "aiSetup.budget.title",
   "aiSetup.budget.help",
   "aiSetup.row.question",
-  "workspace.approvals.title",
   "workspace.approvals.help",
   "workspace.mcpChanges.label",
   "workspace.mcpChanges.on",

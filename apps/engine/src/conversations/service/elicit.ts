@@ -1,4 +1,5 @@
 import { type LocalConfirmation, localConfirmationOf } from "@shared/device/confirmation.ts";
+import { finalRunLinkUrl } from "@shared/final-run-link.ts";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { auditAwait } from "../../audit/audit.ts";
@@ -135,6 +136,18 @@ async function driveElicitation(
   const pendingRow = await getElicitation(p.tenant_id, p.elicitation_id, exec);
   if (!pendingRow || pendingRow.conversation_id !== p.conversation_id)
     throw new ElicitationNotFoundError(p.elicitation_id);
+  const linked = pendingRow.status === "pending" ? finalRunLinkUrl(pendingRow.input) : null;
+  if (linked && interpretConfirmDecision(p.output) === "confirmed")
+    throw new ElicitationValidationError(
+      pendingRow.id,
+      [{ name: "confirmed", message: `confirm this final run on its card in SubKit: ${linked}` }],
+      {
+        id: pendingRow.id,
+        tool_name: pendingRow.tool_name,
+        summary: pendingRow.summary,
+        input: pendingRow.input,
+      },
+    );
   const confirmation =
     pendingRow.status === "pending" ? localConfirmationOf(pendingRow.input) : null;
   const local = confirmation

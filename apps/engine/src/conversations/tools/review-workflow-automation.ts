@@ -95,13 +95,15 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
     const workflow = await getWorkflow(ctx.tenant_id, workflow_id, ctx.db);
     if (
       workflow &&
-      finalRunCardFollows({
+      (await finalRunCardFollows({
+        db: ctx.db,
+        tenant_id: ctx.tenant_id,
         surface: ctx.surface,
         principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
         draft: ctx.getDraft(),
         workflow_id,
         active: workflow.current_version_id !== null,
-      })
+      }))
     )
       return { ok: true, data: { ...FINAL_RUN_CARD_FOLLOWS, workflow_id } };
     const review = await buildAutomationReview(ctx, workflow_id);
@@ -116,8 +118,7 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
     const previewCheckpoint = draft.state?.checkpoints.workflow_previewed;
     const inputDigest = preview?.input === undefined ? null : workflowJsonDigest(preview.input);
     if (
-      saved?.environment === "dev" &&
-      saved.workflow_version_id &&
+      saved?.workflow_version_id &&
       persisted?.version_id === saved.workflow_version_id &&
       persistedCheckpoint?.ok === true &&
       persistedCheckpoint.mutation_seq === draft.state?.workflow_mutation_seq &&
@@ -144,7 +145,6 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
             live_test: {
               workflow_id,
               workflow_version_id: saved.workflow_version_id,
-              environment: "dev",
               input: preview.input,
               input_digest: inputDigest,
               idempotency_key: `conversation-live-test:${ctx.conversation_id}:${saved.workflow_version_id}:${inputDigest}`,

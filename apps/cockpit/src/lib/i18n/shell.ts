@@ -15,12 +15,11 @@ export const shellEn = {
   "palette.workflow": "Workflow",
   "palette.agent": "Agent",
   "palette.conversation": "Conversation",
-  "workspace.approvals.loadFailed": "Could not load approvals.",
+  "workspace.approvals.loadFailed": "Could not load your rules.",
   "workspace.approvals.inheritAllow": "Default · allow without asking",
   "workspace.approvals.inheritAsk": "Default · ask before writes",
   "workspace.approvals.ask": "Always ask",
   "workspace.approvals.allow": "Allow without asking",
-  "workspace.approvals.title": "Request and device approvals",
   "workspace.approvals.help":
     "Applies to everything created after you save. Add existing connectors, workflows and tasks below.",
   "workspace.approvals.search": "Search actions",
@@ -39,7 +38,7 @@ export const shellEn = {
   "workspace.approvals.adopt": "Apply to existing resources",
   "workspace.approvals.clear": "Clear selection",
   "workspace.approvals.all": "Select all",
-  "workspace.approvals.save": "Save approvals",
+  "workspace.approvals.save": "Save rules",
   "workspace.approvals.saved": "Saved",
   "workspace.approvals.saveFailed": "Save failed.",
   "workspace.approvals.saveInvalid":
@@ -64,14 +63,14 @@ export const shellEn = {
   "workspace.approvals.covers.askConnector": "Writes to {connector} ask first.",
   "workspace.approvals.covers.allowOperation": "{operation} on {connector} runs without asking.",
   "workspace.approvals.covers.askOperation": "{operation} on {connector} asks first.",
-  "workspace.approvals.covers.usedOnce": "Applied once",
-  "workspace.approvals.covers.usedTimes": "Applied {count} times",
-  "workspace.approvals.covers.unused": "Not applied yet",
+  "workspace.approvals.covers.usedOnce": "Used once",
+  "workspace.approvals.covers.usedTimes": "Used {count} times",
+  "workspace.approvals.covers.unused": "Not used yet",
   "workspace.mcpChanges.label": "Allow changes to SubKit from AI clients without asking",
   "workspace.mcpChanges.covers":
     "Covers reversible changes an AI client such as Claude or ChatGPT makes directly, such as saving a task or changing a workflow. The audit records every skipped approval.",
   "workspace.mcpChanges.alwaysAsks":
-    "Always asks for: deleting, revoking, accepting or publishing proposals, inputs with credentials, a connector’s full response, changes to connectors, access rights and settings – and for anyone who turned on “Always ask first”.",
+    "Always asks for: deleting, revoking, accepting or publishing proposals, inputs with credentials, a connector’s full response, changes to connectors, access rights and settings – and for anyone who turned on “Ask before writing”.",
   "workspace.mcpChanges.on": "These changes run without an approval link.",
   "workspace.mcpChanges.off": "Every change asks for an approval link first.",
   "workspace.mcpChanges.loadFailed": "Could not load the setting for changes from AI clients.",
@@ -269,7 +268,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "palette.workflow": "Workflow",
   "palette.agent": "Agent",
   "palette.conversation": "Unterhaltung",
-  "workspace.approvals.loadFailed": "Freigaben konnten nicht geladen werden.",
+  "workspace.approvals.loadFailed": "Deine Regeln konnten nicht geladen werden.",
   "workspace.approvals.covers.title": "Was deine Regeln abdecken",
   "workspace.approvals.covers.help":
     "Ein von einer Regel erlaubter Schreibzugriff läuft ohne Rückfrage, auch in Workflows, die du im Chat startest. Was vor deiner ersten Regel entstand, erreicht sie erst, wenn du es dazunimmst.",
@@ -292,14 +291,13 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
     "Vor Schreibzugriffen auf {connector} fragt SubKit nach.",
   "workspace.approvals.covers.allowOperation": "{operation} auf {connector} läuft ohne Rückfrage.",
   "workspace.approvals.covers.askOperation": "Vor {operation} auf {connector} fragt SubKit nach.",
-  "workspace.approvals.covers.usedOnce": "Einmal angewendet",
-  "workspace.approvals.covers.usedTimes": "{count}-mal angewendet",
-  "workspace.approvals.covers.unused": "Noch nicht angewendet",
+  "workspace.approvals.covers.usedOnce": "Einmal genutzt",
+  "workspace.approvals.covers.usedTimes": "{count}-mal genutzt",
+  "workspace.approvals.covers.unused": "Noch nicht genutzt",
   "workspace.approvals.inheritAllow": "Standard · ohne Rückfrage",
   "workspace.approvals.inheritAsk": "Standard · vor dem Schreiben fragen",
   "workspace.approvals.ask": "Jedes Mal fragen",
   "workspace.approvals.allow": "Ohne Rückfrage",
-  "workspace.approvals.title": "Freigaben für Anfragen und Geräteaktionen",
   "workspace.approvals.help":
     "Gilt für alles, was nach dem Speichern neu entsteht. Bestehende Konnektoren, Workflows und Aufgaben nimmst du unten dazu.",
   "workspace.approvals.search": "Aktionen suchen",
@@ -318,7 +316,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.adopt": "Auch auf bestehende Ressourcen anwenden",
   "workspace.approvals.clear": "Auswahl aufheben",
   "workspace.approvals.all": "Alle auswählen",
-  "workspace.approvals.save": "Freigaben speichern",
+  "workspace.approvals.save": "Regeln speichern",
   "workspace.approvals.saved": "Gespeichert",
   "workspace.approvals.saveFailed": "Speichern fehlgeschlagen.",
   "workspace.approvals.saveInvalid":
@@ -330,7 +328,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.mcpChanges.covers":
     "Gilt für umkehrbare Änderungen, die ein KI-Client wie Claude oder ChatGPT direkt auslöst, etwa eine Aufgabe speichern oder einen Workflow ändern. Jede übersprungene Freigabe steht im Audit.",
   "workspace.mcpChanges.alwaysAsks":
-    "Immer gefragt wird bei: Löschen, Widerrufen, Vorschläge übernehmen oder veröffentlichen, Eingaben mit Zugangsdaten, der vollständigen Antwort eines Konnektors, Änderungen an Konnektoren, Rechten und Einstellungen – und bei allen, die „Immer vorher fragen“ eingeschaltet haben.",
+    "Immer gefragt wird bei: Löschen, Widerrufen, Vorschläge übernehmen oder veröffentlichen, Eingaben mit Zugangsdaten, der vollständigen Antwort eines Konnektors, Änderungen an Konnektoren, Rechten und Einstellungen – und bei allen, die „Vor dem Schreiben fragen“ eingeschaltet haben.",
   "workspace.mcpChanges.on": "Diese Änderungen laufen ohne Freigabe-Link.",
   "workspace.mcpChanges.off": "Jede Änderung fragt vorher über einen Freigabe-Link.",
   "workspace.mcpChanges.loadFailed":

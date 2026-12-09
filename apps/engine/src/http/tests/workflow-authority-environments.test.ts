@@ -187,7 +187,7 @@ test("a connector that exists only in Production makes Production the only possi
   expect(dev.recommended_environment).toEqual({ environment: "prod", reason: "only_possible" });
 });
 
-test("a connector in both environments follows the context", async () => {
+test("a connector in both environments recommends production for manual and scheduled runs", async () => {
   const slug = `both-${suffix(6)}`;
   const devConnector = await connector(slug, "dev");
   await connector(slug, "prod");
@@ -198,7 +198,7 @@ test("a connector in both environments follows the context", async () => {
     prod: { possible: true, reasons: [] },
   });
   expect(manual.dev.recommended_environment).toEqual({
-    environment: "dev",
+    environment: "prod",
     reason: "started_manually",
   });
   await ctx.db.insert(workflowsSchedules).values({

@@ -40,6 +40,8 @@ import {
   type MentionCandidate,
   type MentionCandidateType,
   type MentionQuery,
+  mentionCandidateKey,
+  mentionEnter,
   splitByMentions,
 } from "@/features/chat/model/mentions";
 import { connectorService, ServiceIcon, useConnectorRecords } from "@/features/connectors";
@@ -95,7 +97,7 @@ const GROUP_HEADING = {
   file: "chat.mention.files",
 } as const;
 
-const candidateKey = (c: Pick<MentionCandidate, "type" | "id">) => `${c.type}:${c.id}`;
+const candidateKey = mentionCandidateKey;
 
 interface MentionGroup {
   type: MentionCandidateType;
@@ -109,6 +111,7 @@ interface UseMentionInputOptions {
   references: ConversationReference[];
   setReferences: (next: ConversationReference[]) => void;
   candidates: readonly MentionCandidate[];
+  loading?: boolean;
   onQueryChange: (query: string | null) => void;
   onPickFile?: (candidate: MentionCandidate) => void;
 }
@@ -120,6 +123,7 @@ export function useMentionInput({
   references,
   setReferences,
   candidates,
+  loading = false,
   onQueryChange,
   onPickFile,
 }: UseMentionInputOptions) {
@@ -127,6 +131,7 @@ export function useMentionInput({
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const pendingCaret = useRef<number | null>(null);
   const mentionKey = useRef<string | null>(null);
+  const pickWhenFound = useRef<string | null>(null);
 
   const groups = useMemo<MentionGroup[]>(() => {
     if (!mention) return [];
@@ -254,13 +259,12 @@ export function useMentionInput({
         return true;
       }
       if (e.key === "Enter" || e.key === "Tab") {
-        const item = flat[index] ?? flat[0];
-        if (item) {
-          e.preventDefault();
-          select(item);
-          return true;
-        }
-        return false;
+        const decision = mentionEnter({ loading, candidates: flat, highlighted });
+        if (decision.kind === "pass") return false;
+        e.preventDefault();
+        if (decision.kind === "wait") pickWhenFound.current = mentionKey.current;
+        else select(decision.candidate);
+        return true;
       }
       if (e.key === "Escape") {
         e.preventDefault();
@@ -269,8 +273,16 @@ export function useMentionInput({
       }
       return false;
     },
-    [deleteToken, mention, flat, highlighted, select, close],
+    [deleteToken, mention, flat, highlighted, select, close, loading],
   );
+
+  useEffect(() => {
+    const waiting = pickWhenFound.current;
+    if (waiting === null || loading) return;
+    pickWhenFound.current = null;
+    const first = flat[0];
+    if (first && waiting === mentionKey.current) select(first);
+  }, [loading, flat, select]);
 
   const onChange = useCallback(
     (text: string, caret: number | null) => {

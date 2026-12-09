@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   connectors,
   conversationElicitations,
+  conversationMessages,
   conversations,
   type Db,
   workflows,
@@ -67,6 +68,7 @@ export async function insertFinalRunCard(
   p: {
     tenant_id: string;
     conversation_id: string;
+    id?: string;
     text: string;
     summary: string;
     input: Record<string, unknown>;
@@ -88,6 +90,7 @@ export async function insertFinalRunCard(
     const [card] = await tx
       .insert(conversationElicitations)
       .values({
+        ...(p.id ? { id: p.id } : {}),
         tenant_id: p.tenant_id,
         conversation_id: p.conversation_id,
         tool_call_id: toolCallId,
@@ -139,6 +142,14 @@ export async function workflowStillNew(
   workflow_id: string | null,
 ): Promise<boolean> {
   if (!workflow_id) return true;
+  return (await workflowCurrentVersionId(db, tenant_id, workflow_id)) === null;
+}
+
+export async function workflowCurrentVersionId(
+  db: Db,
+  tenant_id: string,
+  workflow_id: string,
+): Promise<string | null> {
   const [row] = await db
     .select({ current: workflows.current_version_id })
     .from(workflows)
@@ -150,7 +161,7 @@ export async function workflowStillNew(
       ),
     )
     .limit(1);
-  return row ? row.current === null : true;
+  return row?.current ?? null;
 }
 
 export async function conversationWorkflowTarget(
@@ -164,4 +175,21 @@ export async function conversationWorkflowTarget(
     .where(and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id)))
     .limit(1);
   return row?.target ?? null;
+}
+
+export async function rewriteFinalRunCardText(
+  db: Db,
+  p: { tenant_id: string; conversation_id: string; message_id: string; text: string },
+): Promise<void> {
+  await db
+    .update(conversationMessages)
+    .set({ content: { text: p.text, fast_path: true } })
+    .where(
+      and(
+        eq(conversationMessages.tenant_id, p.tenant_id),
+        eq(conversationMessages.conversation_id, p.conversation_id),
+        eq(conversationMessages.id, p.message_id),
+        eq(conversationMessages.role, "assistant"),
+      ),
+    );
 }

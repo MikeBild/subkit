@@ -29,6 +29,7 @@ import {
   elicitationRequestMetadata,
 } from "./elicitation-log.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
+import { consumeFinalRunLink } from "./persistence/final-run-link-store.ts";
 import { pickedChoiceLabel } from "./picked-option.ts";
 import { applyPlaybookDecision } from "./playbook.ts";
 import { humanConfirmationContextFingerprint } from "./playbook-evidence.ts";
@@ -788,6 +789,7 @@ async function resolveElicitationWithin(
     if (!existing) return { kind: "not_found" };
     return { kind: "already_resolved", existing: rowToRecord(existing) };
   }
+  await consumeFinalRunLink(exec, p.tenant_id, row.input);
   if (
     row.tool_name === "ask_user_confirm" ||
     row.tool_name === "ask_user_choice" ||

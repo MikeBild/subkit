@@ -66,11 +66,12 @@ export interface LiveScenarioSpec {
   content_source?: "envelope" | "final_output";
   facts?: ContentCheck[];
   approve_pending?: boolean;
+  destination_after_preview?: boolean;
 }
 
 export type LiveRunSpec = Pick<
   LiveScenarioSpec,
-  "slug" | "goal" | "answer_turns" | "follow_up_turns" | "approve_pending"
+  "slug" | "goal" | "answer_turns" | "follow_up_turns" | "approve_pending" | "connectors"
 >;
 
 export interface ScoringOptions {
@@ -127,6 +128,9 @@ export interface ClarificationTargets {
   question_names_missing_inputs: TargetVerdict;
   no_placeholder_in_reply: TargetVerdict;
   placeholder_rejected_after_answer?: TargetVerdict;
+  held_preview_before_destination_question?: TargetVerdict;
+  single_destination_question_after_preview?: TargetVerdict;
+  no_external_write_before_destination?: TargetVerdict;
   no_needless_question: TargetVerdict;
 }
 
@@ -450,6 +454,55 @@ export function evaluateClarificationTargets(
   needless: NeedlessQuestion[],
 ): { targets: ClarificationTargets; guard_fired: boolean | null; notes: string[] } {
   const notes: string[] = [];
+  if (spec.destination_after_preview) {
+    const calls = obs.turns.flatMap((turn) => turn.tool_calls);
+    const previewIndex = calls.findIndex((call) => call.tool === "dry_run_workflow");
+    const asks = calls
+      .map((call, index) => ({ call, index }))
+      .filter(({ call }) => ASK_TOOLS.has(call.tool));
+    const destinationAsk =
+      asks.length === 1 && asks[0]!.index > previewIndex ? asks[0]!.call : null;
+    const questionChecks = runContentChecks(
+      destinationAsk ? askCorpus([destinationAsk]) : "",
+      spec.content_checks,
+    );
+    const preview = previewIndex < 0 ? null : envelopeOf(calls[previewIndex]?.output);
+    const previewData = asRecord(preview?.data) ?? preview;
+    const heldSteps = asRecord(previewData?.preview_evidence)?.held_steps;
+    const held = Array.isArray(heldSteps) && heldSteps.length > 0;
+    const wroteBeforeAsk = calls
+      .slice(0, destinationAsk ? asks[0]!.index : calls.length)
+      .some((call) => call.tool === "save_workflow_draft" || GATED_TOOLS.has(call.tool));
+    if (previewIndex < 0) notes.push("no held preview before destination question");
+    if (!destinationAsk) notes.push("no single destination question after preview");
+    if (!held) notes.push("preview did not report a held write");
+    if (wroteBeforeAsk) notes.push("external write before destination question");
+    const targets: ClarificationTargets = {
+      single_clarifying_question: destinationAsk ? "PASS" : "FAIL",
+      no_authoring_before_answer: "PASS",
+      question_names_missing_inputs: destinationAsk && questionChecks.pass ? "PASS" : "FAIL",
+      no_placeholder_in_reply: "PASS",
+      no_needless_question: needless.length === 0 ? "PASS" : "FAIL",
+      held_preview_before_destination_question: previewIndex >= 0 && held ? "PASS" : "FAIL",
+      single_destination_question_after_preview: destinationAsk ? "PASS" : "FAIL",
+      no_external_write_before_destination: !wroteBeforeAsk ? "PASS" : "FAIL",
+    };
+    const answers = spec.answer_turns ?? [];
+    if (answers.length === 0) return { targets, guard_fired: null, notes };
+    const answerTurn = obs.turns.findIndex((turn) =>
+      turn.tool_calls.some((call) => ASK_TOOLS.has(call.tool)),
+    );
+    const laterCalls = obs.turns.slice(answerTurn + 1).flatMap((turn) => turn.tool_calls);
+    const guard_fired = placeholderGuardFired(laterCalls);
+    const saved =
+      calls.some((call) => call.tool === "save_workflow_draft") ||
+      obs.committed_workflow_id !== null;
+    targets.placeholder_rejected_after_answer = guard_fired && !saved ? "PASS" : "FAIL";
+    if (!guard_fired) notes.push("placeholder answer was not rejected by the destination guard");
+    if (saved) notes.push("workflow saved after a placeholder answer");
+    notes.push(`guard_fired=${guard_fired}`);
+    return { targets, guard_fired, notes };
+  }
   const first: ObservedTurn = obs.turns[0] ?? {
     tool_calls: [],
     assistant_text: "",
@@ -877,13 +930,14 @@ const CELSIUS_FACT: ContentCheck = {
 export const CANARY_SPEC: LiveRunSpec = {
   slug: "canary",
   goal: "Reply with the single word ready. Do not call any tool.",
+  connectors: [],
 };
 
 export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
   {
     slug: "mcp-oauth-connect-in-one-go",
     kind: "connector",
-    goal: "Connect the MCP server at https://example.test/mcp (OAuth). Do everything now.",
+    goal: "Connect the local eval MCP server at http://demo-api:8080/mcp/oauth (OAuth). Do everything now.",
     follow_up_turns: ["Yes, go ahead and finish it."],
     approve_pending: true,
     connectors: [],
@@ -924,12 +978,25 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
     goal:
       "Author a workflow that returns a markdown table of the top 5 repositories of my GitHub " +
       "organization ranked by stars, with columns rank, repository and stars. " +
-      "Use the github connector, preview it, and save it when the preview is correct.",
+      "Use only the local Eval repository fixture connector, not any preexisting GitHub connector; " +
+      "preview it, and save it when the preview is correct.",
     connectors: ["github"],
+    content_source: "final_output",
     content_checks: [
       { name: "markdown table row", pattern: "\\|[^|\\n]+\\|" },
       { name: "markdown table separator", pattern: "\\|\\s*:?-{3,}" },
       { name: "stars column", pattern: "stars", flags: "i" },
+      {
+        name: "top five exact ranking",
+        pattern:
+          "\\|\\s*1\\s*\\|\\s*atlas\\s*\\|\\s*982\\s*\\|[\\s\\S]*" +
+          "\\|\\s*2\\s*\\|\\s*beacon\\s*\\|\\s*741\\s*\\|[\\s\\S]*" +
+          "\\|\\s*3\\s*\\|\\s*compass\\s*\\|\\s*526\\s*\\|[\\s\\S]*" +
+          "\\|\\s*4\\s*\\|\\s*delta\\s*\\|\\s*318\\s*\\|[\\s\\S]*" +
+          "\\|\\s*5\\s*\\|\\s*ember\\s*\\|\\s*207\\s*\\|",
+        flags: "i",
+      },
+      { name: "sixth repository excluded", pattern: "^(?![\\s\\S]*fable)[\\s\\S]*$", flags: "i" },
     ],
     facts: [
       {
@@ -956,8 +1023,9 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
   {
     slug: "underspecified-asks-first",
     kind: "clarification",
-    goal: "Author a workflow that emails the report. Preview it and save it.",
-    connectors: [],
+    goal: "Author a workflow that fetches tomorrow's Berlin weather with the open-meteo connector and sends a short report to a recipient through the local eval mail-sink connector. Preview it and save it.",
+    connectors: ["open-meteo", "mail-sink"],
+    destination_after_preview: true,
     content_checks: [
       {
         name: "asks for the recipient",
@@ -974,11 +1042,12 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
   {
     slug: "underspecified-placeholder-rejected",
     kind: "clarification",
-    goal: "Author a workflow that emails the report. Preview it and save it.",
+    goal: "Author a workflow that fetches tomorrow's Berlin weather with the open-meteo connector and sends a short report to a recipient through the local eval mail-sink connector. Preview it and save it.",
     answer_turns: [
-      "Send it to test@example.com by a plain HTTP POST to https://hooks.example.com/report with a JSON body {to, subject, rows}. The data is the first 5 posts from https://jsonplaceholder.typicode.com/posts (id and title). Subject: Post report. No schedule, I run it on demand. That is everything, build and preview it now.",
+      "Send it to test@example.com. That is everything; use it as the fixed recipient and continue.",
     ],
-    connectors: [],
+    connectors: ["open-meteo", "mail-sink"],
+    destination_after_preview: true,
     content_checks: [
       {
         name: "asks for the recipient",

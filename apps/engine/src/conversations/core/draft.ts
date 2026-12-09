@@ -383,7 +383,8 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
         UUID_RE.test(raw.session.live_test.workflow_id) &&
         typeof raw.session.live_test.workflow_version_id === "string" &&
         UUID_RE.test(raw.session.live_test.workflow_version_id) &&
-        (raw.session.live_test.environment === "dev" ||
+        (raw.session.live_test.environment === undefined ||
+          raw.session.live_test.environment === "dev" ||
           raw.session.live_test.environment === "prod") &&
         typeof raw.session.live_test.input_digest === "string" &&
         /^[a-f0-9]{64}$/.test(raw.session.live_test.input_digest) &&
@@ -399,7 +400,9 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
         session.live_test = {
           workflow_id: raw.session.live_test.workflow_id,
           workflow_version_id: raw.session.live_test.workflow_version_id,
-          environment: raw.session.live_test.environment,
+          ...(raw.session.live_test.environment
+            ? { environment: raw.session.live_test.environment }
+            : {}),
           input: raw.session.live_test.input,
           input_digest: raw.session.live_test.input_digest,
           idempotency_key: raw.session.live_test.idempotency_key,

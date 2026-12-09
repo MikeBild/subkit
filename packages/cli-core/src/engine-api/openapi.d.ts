@@ -2366,13 +2366,13 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Unusable endpoint */
+                /** @description The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered. */
                 422: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": components["schemas"]["AiConnectionCheckFailed"] | components["schemas"]["Error"];
                     };
                 };
             };
@@ -2453,7 +2453,7 @@ export interface paths {
         get?: never;
         /**
          * Choose the model that answers and its fallback
-         * @description Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment.
+         * @description Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment. A newly chosen primary model first gets the same short test request as a new connection: when it fails within 20 seconds nothing is saved and the 422 names why, with a smaller model of the same connection that answered when there is one. After 20 seconds the choice is saved and the check finishes in the background; read its result from GET /v1/settings/ai/selection/check.
          */
         put: {
             parameters: {
@@ -2468,13 +2468,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Updated AI setup */
+                /** @description Updated AI setup with the result of the model check */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AiSetup"];
+                        "application/json": components["schemas"]["AiSelectionResult"];
                     };
                 };
                 /** @description Invalid input */
@@ -2522,8 +2522,74 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnectionCheckFailed"] | components["schemas"]["Error"];
+                    };
+                };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/selection/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the result of the check for the chosen chat model
+         * @description The latest check of the chosen chat model: pending while it still runs in the background, then passed or failed with the reason and a suggested smaller model.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Check of the chosen chat model */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSelectionCheck"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5229,7 +5295,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created. */
+                /** @description invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -6082,7 +6148,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active. */
+                /** @description llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -11369,7 +11435,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Activate a reviewed saved draft from a human browser without authorizing runs; a run starts only when start_run is set */
+        /** Activate a reviewed saved draft from a human browser without authorizing runs; start_run with conversation_id starts the run that chat prepared, in the chosen execution_environment (dev or prod) */
         post: {
             parameters: {
                 query?: never;
@@ -11396,7 +11462,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Activated without execution authority; no run starts unless start_run is set */
+                /** @description Activated without execution authority; live_test reports the run start_run requested, in the chosen execution_environment, or not_requested */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -11553,7 +11619,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Grant a reviewed finite boundary from an authenticated human browser; no run starts unless start_run is set */
+        /** Grant a reviewed finite boundary from an authenticated human browser; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
         post: {
             parameters: {
                 query?: never;
@@ -11587,7 +11653,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -11755,7 +11821,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -11841,7 +11907,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -25743,6 +25809,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/final-run-links/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FinalRunLinkResolve"];
+                };
+            };
+            responses: {
+                /** @description The final-run card this link opens, or why it does not */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FinalRunLink"];
+                    };
+                };
+                /** @description Human session required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/conversations/{id}/suggest-next/feedback": {
         parameters: {
             query?: never;
@@ -29940,7 +30054,7 @@ export interface paths {
         };
         /**
          * Allow or stop reversible SubKit changes from AI clients without an approval link
-         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
+         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
          */
         put: {
             parameters: {
@@ -33618,6 +33732,52 @@ export interface components {
             /** @description Whether the caller may raise the limit or continue this month. */
             can_change: boolean;
         };
+        AiSelectionResult: components["schemas"]["AiSetup"] & {
+            check: components["schemas"]["AiSelectionCheck"];
+        };
+        AiSelectionCheck: {
+            /**
+             * @description none — no check for the current model; pending — the check is still running after 20 seconds; passed; failed
+             * @enum {string}
+             */
+            status: "none" | "pending" | "passed" | "failed";
+            /** Format: uuid */
+            connection_id: string | null;
+            model: string | null;
+            /**
+             * @description Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal.
+             * @enum {string}
+             */
+            code?: "ai_connection_key_rejected" | "ai_connection_quota_exhausted" | "ai_connection_model_not_found" | "ai_connection_timeout" | "ai_connection_model_refused";
+            /** @description The provider's own reason, redacted and at most 300 characters. */
+            reason?: string;
+            /** @description A smaller model of the same connection that answered the same check. */
+            suggested_model?: string;
+            /**
+             * Format: uri
+             * @description Terms of the suggested model when they differ, for example for a free variant.
+             */
+            suggested_model_terms_url?: string;
+            checked_at: string | null;
+        };
+        AiConnectionCheckFailed: components["schemas"]["Error"] & {
+            /**
+             * @description Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal.
+             * @enum {string}
+             */
+            code?: "ai_connection_key_rejected" | "ai_connection_quota_exhausted" | "ai_connection_model_not_found" | "ai_connection_timeout" | "ai_connection_model_refused";
+            details: {
+                /** @description The provider's own reason, redacted and at most 300 characters. */
+                reason: string;
+                /** @description A smaller model of the same connection that answered the same check. */
+                suggested_model?: string;
+                /**
+                 * Format: uri
+                 * @description Terms of the suggested model when they differ, for example for a free variant.
+                 */
+                suggested_model_terms_url?: string;
+            };
+        };
         AiSelectionBody: {
             primary: {
                 /** Format: uuid */
@@ -33630,6 +33790,14 @@ export interface components {
                 connection_id: string;
                 model: string;
             } | null;
+            /**
+             * @description run — send a short test request to a newly chosen primary model before saving; skip — save without it (Continue anyway).
+             * @default run
+             * @enum {string}
+             */
+            check?: "run" | "skip";
+            /** @description The model that failed the check when primary is the suggested model taken instead. Recorded in the audit log. */
+            switched_from?: string;
         };
         AiRoleRoutes: {
             items: {
@@ -33690,6 +33858,8 @@ export interface components {
             verify_model?: string;
             /** @description Discover and verify an unambiguous model before saving the connection. */
             discover_model?: boolean;
+            /** @description The model that failed the check when verify_model is the suggested model taken instead. Recorded in the audit log. */
+            switched_from?: string;
             /** Format: uri */
             base_url?: string;
             /** @description The provider preset the connection was set up from, such as litellm or bifrost. Lets SubKit recognize a gateway on any address. */
@@ -39106,6 +39276,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */
@@ -39120,6 +39294,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */
@@ -39246,6 +39424,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */
@@ -39260,6 +39442,10 @@ export interface components {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
                     /** @description The workflow version this approval covers. */
                     workflow_version_id: string | null;
                     /** @description The version number this approval covers. */
@@ -44616,6 +44802,18 @@ export interface components {
                     reason: string | null;
                 } | null;
             } | null;
+        };
+        FinalRunLink: {
+            /** @enum {string} */
+            status: "open" | "unknown" | "expired" | "used" | "forbidden" | "changed" | "session_required";
+            /** Format: uuid */
+            conversation_id?: string;
+            /** Format: uuid */
+            elicitation_id?: string;
+            expires_at?: string;
+        };
+        FinalRunLinkResolve: {
+            grant: string;
         };
         SuggestNextFeedbackResponse: {
             /** @enum {boolean} */

@@ -38,6 +38,7 @@ export function notRepeatedError(p: {
   status: number;
   rate_limited: boolean;
   health_hint?: Record<string, unknown> | undefined;
+  retry_after?: string | null | undefined;
 }): RequestError {
   return new RequestError(
     notRepeatedMessage(p.skip, p.status),
@@ -45,6 +46,7 @@ export function notRepeatedError(p: {
     p.status,
     {
       ...(p.health_hint ? { health_hint: p.health_hint } : {}),
+      ...(p.retry_after ? { retry_after: p.retry_after } : {}),
       retry: retrySkipFacts(p.skip),
     },
   );
