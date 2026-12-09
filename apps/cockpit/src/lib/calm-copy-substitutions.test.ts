@@ -153,71 +153,6 @@ test("R8 ignores a local hook shadowing the imported hook", () => {
   ).toBe(false);
 });
 
-for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
-  for (const namespace of [false, true, "bracket", "constant", "conditional"])
-    test(`R8 resolves the real caller module: ${modulePath} namespace=${namespace}`, () => {
-      const usesFor = (supplied: boolean) =>
-        productionSubstitutionUses((path) => {
-          const source = readFileSync(new URL(path, import.meta.url), "utf8");
-          if (!path.endsWith("/mcp-change-approvals.tsx")) return source;
-          return source
-            .replace(
-              'import { useI18n } from "@/lib/i18n-context"',
-              namespace
-                ? `import * as CopyContext from "${modulePath}"`
-                : `import { useI18n as useCopy } from "${modulePath}"`,
-            )
-            .replaceAll("useI18n()", "useCopy()")
-            .replace("const { t } = useCopy();", "const translate = useCopy().t;")
-            .replace(
-              't("workspace.mcpChanges.loadFailed")',
-              supplied
-                ? 'translate("workspace.approvals.httpTargetInvalid", { origin: "https://fixture.invalid" })'
-                : 'translate("workspace.approvals.httpTargetInvalid")',
-            )
-            .replaceAll(
-              "useCopy()",
-              namespace === "bracket" || namespace === "constant" || namespace === "conditional"
-                ? 'CopyContext["useI18n"]()'
-                : namespace
-                  ? "CopyContext.useI18n()"
-                  : "useCopy()",
-            )
-            .replace(
-              "const translate =",
-              namespace === "conditional"
-                ? 'const messageKey = tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed"; const translate ='
-                : namespace === "constant"
-                  ? 'const messageKey = "workspace.approvals.httpTargetInvalid"; const translate ='
-                  : "const translate =",
-            )
-            .replaceAll(
-              'translate("workspace.approvals.httpTargetInvalid"',
-              namespace === "constant" || namespace === "conditional"
-                ? "translate(messageKey"
-                : 'translate("workspace.approvals.httpTargetInvalid"',
-            );
-        });
-      const suppliedUses = usesFor(true);
-      const bareUses = usesFor(false);
-      for (const locale of ["de", "en"]) {
-        const entry = copy.find(
-          (item) =>
-            item.catalog === "cockpit" &&
-            item.locale === locale &&
-            item.key === "workspace.approvals.httpTargetInvalid",
-        )!;
-        const clean = renderedGlossaryText(entry, suppliedUses);
-        expect(clean).not.toContain("{origin}");
-        expect(violations([{ ...entry, key: "visible.fixture", text: clean }], "R8")).toEqual([]);
-        const displayed = renderedGlossaryText(entry, bareUses);
-        expect(displayed).toContain("{origin}");
-        expect(violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8")).toEqual([
-          JSON.stringify(["cockpit", locale, "visible.fixture", "origin"]),
-        ]);
-      }
-    });
-
 test("R8 rejects a same-named export from a resolved foreign module", () => {
   const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
   expect(
@@ -385,3 +320,108 @@ for (const locale of ["de", "en"])
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+test("R8 retains finite parameter types and aliases per call", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    type Key = "one" | "two";
+    type Alias = Key;
+    function Demo(key: Alias) {
+      const { t: translate } = useI18n();
+      const alias = key;
+      translate(alias);
+      translate(key, {origin: "example.test"});
+      translate("control");
+    }
+  `);
+  expect([...uses]).toEqual([
+    ["one", [{}, { origin: " " }]],
+    ["two", [{}, { origin: " " }]],
+    ["control", [{}]],
+  ]);
+});
+
+test("R8 specializes broad array and property forwarders from their values", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    import type { TranslationKey } from "@/lib/i18n";
+    const { t } = useI18n();
+    function errors(keys: readonly TranslationKey[]) { return keys.map(key => t(key)); }
+    function values(): TranslationKey[] {
+      const result: TranslationKey[] = [];
+      result.push("workspace.approvals.httpTargetInvalid");
+      return result;
+    }
+    errors(values());
+    const items: {labelKey: TranslationKey}[] = [{labelKey: "nav.chat"}];
+    function select() { return items.find(item => condition); }
+    const nav = select();
+    t(nav.labelKey);
+  `);
+  expect([...uses]).toEqual([
+    ["workspace.approvals.httpTargetInvalid", [{}]],
+    ["nav.chat", [{}]],
+  ]);
+});
+
+test("R8 traces real admin and dock producers without catalog-wide false uses", () => {
+  const dockPath = new URL("../app/shell-dock.tsx", import.meta.url).pathname;
+  const dock = substitutionUses(readFileSync(dockPath, "utf8"), dockPath);
+  expect(dock.get("nav.chat")).toEqual([{}]);
+  expect(dock.has("workspace.approvals.httpTargetInvalid")).toBe(false);
+  const clean = productionSubstitutionUses();
+  expect(clean.get("apps.error.appId")).toContainEqual({});
+  expect(clean.get("nav.chat")).toContainEqual({});
+  expect(clean.get("workspace.approvals.httpTargetInvalid")).not.toContainEqual({});
+  const changed = productionSubstitutionUses((path) => {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    return path.endsWith("/app-settings-dialog.tsx")
+      ? source.replace(
+          "dialogError(tried, errors, save.error, t)",
+          'dialogError(tried, ["workspace.approvals.httpTargetInvalid"], save.error, t)',
+        )
+      : source;
+  });
+  for (const locale of ["de", "en"]) {
+    const entry = copy.find(
+      (item) =>
+        item.catalog === "cockpit" &&
+        item.locale === locale &&
+        item.key === "workspace.approvals.httpTargetInvalid",
+    )!;
+    expect(renderedGlossaryText(entry, clean)).not.toContain("{origin}");
+    expect(renderedGlossaryText(entry, changed)).toContain("{origin}");
+  }
+});
+
+test("R8 finite settings parameters keep missing and supplied calls distinct in both locales", () => {
+  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  const original = readFileSync(caller, "utf8");
+  for (const supplied of [false, true]) {
+    const source = original
+      .replace(
+        "const { t } = useI18n();",
+        `const { t } = useI18n();
+      type Key = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
+      const message = (key: Key) => t(key${supplied ? ', {origin: "https://fixture.invalid"}' : ""});`,
+      )
+      .replace(
+        't("workspace.mcpChanges.loadFailed")',
+        'message(tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed")',
+      );
+    const uses = substitutionUses(source, caller);
+    for (const locale of ["de", "en"]) {
+      const entry = copy.find(
+        (item) =>
+          item.catalog === "cockpit" &&
+          item.locale === locale &&
+          item.key === "workspace.approvals.httpTargetInvalid",
+      )!;
+      const displayed = renderedGlossaryText(entry, uses);
+      expect(displayed.includes("{origin}")).toBe(!supplied);
+      expect(violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8")).toEqual(
+        supplied ? [] : [JSON.stringify(["cockpit", locale, "visible.fixture", "origin"])],
+      );
+    }
+  }
+});

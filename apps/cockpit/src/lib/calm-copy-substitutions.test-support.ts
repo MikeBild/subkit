@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import ts from "typescript";
+import { keyProvenance } from "./calm-key-provenance.test-support";
 import { interpolate } from "./i18n";
 
 const sourceRoot = resolve(import.meta.dir, "..");
@@ -29,10 +30,18 @@ function analysisProgram(inputs: Map<string, string>) {
 
 export function substitutionUses(text: string, callerPath = resolve(import.meta.dir, "copy.tsx")) {
   const program = analysisProgram(new Map([[callerPath, text]]));
-  return sourceSubstitutionUses(program.getSourceFile(callerPath)!, program.getTypeChecker());
+  return sourceSubstitutionUses(
+    program.getSourceFile(callerPath)!,
+    program.getTypeChecker(),
+    keyProvenance(program),
+  );
 }
 
-function sourceSubstitutionUses(source: ts.SourceFile, checker: ts.TypeChecker) {
+function sourceSubstitutionUses(
+  source: ts.SourceFile,
+  checker: ts.TypeChecker,
+  literalKeys: (node: ts.Node) => string[],
+) {
   const callerPath = source.fileName;
   const supplied = new Map<string, Record<string, string>[]>();
   type Binding = "namespace" | "hook" | "context" | "translator" | undefined;
@@ -104,35 +113,6 @@ function sourceSubstitutionUses(source: ts.SourceFile, checker: ts.TypeChecker) 
     }
     return undefined;
   };
-  const literalKeys = (node: ts.Node, seen = new Set<ts.Node>()): string[] => {
-    if (seen.has(node)) return [];
-    seen.add(node);
-    if (ts.isStringLiteralLike(node)) return [node.text];
-    if (ts.isConditionalExpression(node)) {
-      const yes = literalKeys(node.whenTrue, new Set(seen));
-      const no = literalKeys(node.whenFalse, new Set(seen));
-      return yes.length && no.length ? [...yes, ...no] : [];
-    }
-    if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isAsExpression(node) ||
-      ts.isTypeAssertionExpression(node) ||
-      ts.isNonNullExpression(node) ||
-      ts.isSatisfiesExpression(node)
-    )
-      return literalKeys(node.expression, seen);
-    let symbol = checker.getSymbolAtLocation(node);
-    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-    const declaration = symbol?.valueDeclaration;
-    if (
-      declaration &&
-      (ts.isVariableDeclaration(declaration) || ts.isPropertyAssignment(declaration)) &&
-      declaration.initializer
-    )
-      return literalKeys(declaration.initializer, seen);
-    const type = checker.getTypeAtLocation(node);
-    return type.isStringLiteral() ? [type.value] : [];
-  };
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
     if (!key) return;
     const alternatives = [...new Set(literalKeys(key))];
@@ -177,8 +157,13 @@ export function productionSubstitutionUses(
   const inputs = new Map(sources.map((path) => [resolve(import.meta.dir, path), readSource(path)]));
   const program = analysisProgram(inputs);
   const checker = program.getTypeChecker();
+  const literalKeys = keyProvenance(program);
   for (const path of inputs.keys())
-    for (const [key, uses] of sourceSubstitutionUses(program.getSourceFile(path)!, checker))
+    for (const [key, uses] of sourceSubstitutionUses(
+      program.getSourceFile(path)!,
+      checker,
+      literalKeys,
+    ))
       supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
   return supplied;
 }
