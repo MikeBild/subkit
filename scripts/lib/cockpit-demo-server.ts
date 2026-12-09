@@ -32,6 +32,63 @@ const repositories = [
   { name: "ember", stargazers_count: 207 },
 ];
 
+const projects = [
+  { id: "5d8c9f4a-2f64-4ea5-a274-b40bd2a26b5a", name: "Orbit" },
+  { id: "987d54c6-1a70-4ddb-91ad-3a2f00c6c49e", name: "Harbor" },
+];
+
+const droplets = [
+  {
+    id: 101,
+    name: "Aurora",
+    vcpus: 4,
+    memory: 8192,
+    disk: 160,
+  },
+  {
+    id: 202,
+    name: "Bay",
+    vcpus: 2,
+    memory: 4096,
+    disk: 80,
+  },
+];
+
+function oauthMetadata(origin: string) {
+  return {
+    issuer: origin,
+    authorization_endpoint: `${origin}/authorize`,
+    token_endpoint: `${origin}/token`,
+    registration_endpoint: `${origin}/register`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none"],
+  };
+}
+
+function invalidMailFixture(): Response {
+  return Response.json({ code: "invalid_raw_message", fixture: true }, { status: 400 });
+}
+
+async function validRawMail(request: Request): Promise<boolean> {
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return false;
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const raw = (payload as Record<string, unknown>).raw;
+  if (typeof raw !== "string" || raw.length === 0 || !/^[A-Za-z0-9_-]+$/.test(raw)) return false;
+  try {
+    const message = Buffer.from(raw, "base64url").toString("utf8");
+    return /^(?:[!-9;-~]+):[^\r\n]*(?:\r?\n[ \t][^\r\n]*)*\r?\n/m.test(message);
+  } catch {
+    return false;
+  }
+}
+
 const repositoryOpenApi = {
   openapi: "3.1.0",
   info: { title: "Local eval repository API", version: "1.0.0" },
@@ -81,7 +138,9 @@ const repositoryOpenApi = {
 };
 
 export async function demoResponse(request: Request): Promise<Response> {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const origin = url.origin;
   if (path === "/openapi.json") return Response.json(repositoryOpenApi);
   if (path === "/health") return Response.json({ status: "ok", fixture: true });
   if (path === "/users") return Response.json({ users: contacts });
@@ -99,11 +158,71 @@ export async function demoResponse(request: Request): Promise<Response> {
   if (path === "/orgs/eval-org/repos") {
     if (request.method !== "GET")
       return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
-    const sort = new URL(request.url).searchParams.get("sort");
+    const sort = url.searchParams.get("sort");
     if (sort && !["created", "updated", "pushed", "full_name"].includes(sort))
       return Response.json({ code: "invalid_sort", fixture: true }, { status: 400 });
     return Response.json(repositories);
   }
+  if (path === "/v2/projects") {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    return Response.json({ projects });
+  }
+  const resourcesMatch = path.match(/^\/v2\/projects\/([^/]+)\/resources$/);
+  if (resourcesMatch) {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    const project = projects.find((row) => row.id === resourcesMatch[1]);
+    if (!project) return Response.json({ id: "not_found", fixture: true }, { status: 404 });
+    const droplet = project.name === "Orbit" ? droplets[0] : droplets[1];
+    return Response.json({
+      resources: [
+        {
+          urn: `do:droplet:${droplet.id}`,
+          status: "ok",
+          assigned_at: "2026-12-09T00:00:00Z",
+          links: { self: `${origin}/v2/droplets/${droplet.id}` },
+        },
+      ],
+    });
+  }
+  const dropletMatch = path.match(/^\/v2\/droplets\/(\d+)$/);
+  if (dropletMatch) {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    const droplet = droplets.find((row) => row.id === Number(dropletMatch[1]));
+    if (!droplet) return Response.json({ id: "not_found", fixture: true }, { status: 404 });
+    return Response.json({ droplet });
+  }
+  if (path === "/gmail/v1/users/me/messages/send") {
+    if (request.method !== "POST")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    if (!(await validRawMail(request))) return invalidMailFixture();
+    return Response.json({ id: "held-local-message", fixture: true, delivery: "held" });
+  }
+  if (path === "/mcp/oauth")
+    return Response.json(
+      { error: "unauthorized", fixture: true },
+      {
+        status: 401,
+        headers: {
+          "www-authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp/oauth"`,
+        },
+      },
+    );
+  if (path === "/.well-known/oauth-protected-resource/mcp/oauth")
+    return Response.json({
+      resource: `${origin}/mcp/oauth`,
+      authorization_servers: [origin],
+      bearer_methods_supported: ["header"],
+    });
+  if (path === "/.well-known/oauth-authorization-server")
+    return Response.json(oauthMetadata(origin));
+  if (path === "/register" && request.method === "POST")
+    return Response.json(
+      { client_id: "eval-local-mcp", token_endpoint_auth_method: "none" },
+      { status: 201 },
+    );
   if (path === "/v1/forecast")
     return Response.json({
       daily: {

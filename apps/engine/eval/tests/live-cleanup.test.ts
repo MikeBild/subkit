@@ -325,3 +325,50 @@ test("forecast docs identify the local operation and partial provisioning preser
   expect(contract).toContain("daily.temperature_2m_max");
   expect(fixtures).toEqual([{ kind: "connector", id: "weather-id", slug: "eval-open-meteo-test" }]);
 });
+
+test("droplet and mail fixtures disclose their local contracts before authoring", async () => {
+  const fixtures: CreatedArtifact[] = [];
+  const docs: string[] = [];
+  let next = 0;
+  const client: EngineClient = {
+    engine_url: "http://engine.example.test",
+    async request(path, init) {
+      if (path === "/v1/connectors") {
+        next += 1;
+        return Response.json({ id: `fixture-${next}`, slug: `fixture-${next}` });
+      }
+      docs.push(JSON.parse(String(init?.body)).content);
+      return Response.json({ accepted: true });
+    },
+  };
+  await provisionScenarioConnectors(
+    client,
+    { slug: "droplet-specs-email", goal: "report", connectors: ["digitalocean", "gmail"] },
+    fixtures,
+  );
+  expect(docs.join("\n")).toContain("GET /v2/projects/{project_id}/resources");
+  expect(docs.join("\n")).toContain("GET /v2/droplets/{id}");
+  expect(docs.join("\n")).toContain("raw: a base64url RFC 2822 MIME message");
+  expect(fixtures).toHaveLength(2);
+});
+
+test("repository fixture identifies its synthetic published provenance", async () => {
+  const fixtures: CreatedArtifact[] = [];
+  const docs: string[] = [];
+  const client: EngineClient = {
+    engine_url: "http://engine.example.test",
+    async request(path, init) {
+      if (path === "/v1/connectors")
+        return Response.json({ id: "repository-id", slug: "repository" });
+      docs.push(JSON.parse(String(init?.body)).content);
+      return Response.json({ accepted: true });
+    },
+  };
+  await provisionScenarioConnectors(
+    client,
+    { slug: "gh-org-top-repos-table", goal: "report", connectors: ["github"] },
+    fixtures,
+  );
+  expect(docs.join("\n")).toContain("synthetic published dataset");
+  expect(docs.join("\n")).toContain("scripts/lib/cockpit-demo-server.ts");
+});

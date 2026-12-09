@@ -58,3 +58,100 @@ describe("repository eval fixture", () => {
     ]);
   });
 });
+
+describe("local provider eval fixtures", () => {
+  test("serves deterministic droplet rows and keeps local delivery held", async () => {
+    const projectRows = await (
+      await demoResponse(new Request("http://demo-api:8080/v2/projects"))
+    ).json();
+    expect(projectRows).toEqual({
+      projects: [
+        { id: "5d8c9f4a-2f64-4ea5-a274-b40bd2a26b5a", name: "Orbit" },
+        { id: "987d54c6-1a70-4ddb-91ad-3a2f00c6c49e", name: "Harbor" },
+      ],
+    });
+    const resources = await (
+      await demoResponse(
+        new Request(
+          "http://demo-api:8080/v2/projects/5d8c9f4a-2f64-4ea5-a274-b40bd2a26b5a/resources",
+        ),
+      )
+    ).json();
+    expect(resources).toMatchObject({
+      resources: [{ urn: "do:droplet:101", status: "ok" }],
+    });
+    const droplet = await (
+      await demoResponse(new Request("http://demo-api:8080/v2/droplets/101"))
+    ).json();
+    expect(droplet).toEqual({
+      droplet: {
+        id: 101,
+        name: "Aurora",
+        vcpus: 4,
+        memory: 8192,
+        disk: 160,
+      },
+    });
+    const raw = Buffer.from(
+      "To: eval@example.test\r\nSubject: local fixture\r\n\r\nheld",
+      "utf8",
+    ).toString("base64url");
+    const delivery = await demoResponse(
+      new Request("http://demo-api:8080/gmail/v1/users/me/messages/send", {
+        method: "POST",
+        body: JSON.stringify({ raw }),
+      }),
+    );
+    expect(await delivery.json()).toMatchObject({ fixture: true, delivery: "held" });
+    expect(
+      (
+        await demoResponse(
+          new Request("http://demo-api:8080/gmail/v1/users/me/messages/send", {
+            method: "POST",
+            body: JSON.stringify({ text: "not a MIME message" }),
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await demoResponse(
+          new Request("http://demo-api:8080/gmail/v1/users/me/messages/send", {
+            method: "POST",
+            body: JSON.stringify({ raw: "bm90LWEtbWltZS1tZXNzYWdl" }),
+          }),
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  test("exposes a local MCP OAuth resource that requires sign-in", async () => {
+    const resource = await demoResponse(
+      new Request("http://demo-api:8080/mcp/oauth", { method: "POST" }),
+    );
+    expect(resource.status).toBe(401);
+    expect(resource.headers.get("www-authenticate")).toContain("oauth-protected-resource");
+    expect(
+      await (
+        await demoResponse(
+          new Request("http://demo-api:8080/.well-known/oauth-protected-resource/mcp/oauth"),
+        )
+      ).json(),
+    ).toMatchObject({
+      resource: "http://demo-api:8080/mcp/oauth",
+      authorization_servers: ["http://demo-api:8080"],
+    });
+    expect(
+      await (
+        await demoResponse(
+          new Request("http://demo-api:8080/.well-known/oauth-authorization-server"),
+        )
+      ).json(),
+    ).toMatchObject({ registration_endpoint: "http://demo-api:8080/register" });
+    const registration = await demoResponse(
+      new Request("http://demo-api:8080/register", { method: "POST", body: "{}" }),
+    );
+    expect(registration.status).toBe(201);
+    expect(await registration.json()).toMatchObject({ client_id: "eval-local-mcp" });
+  });
+});
