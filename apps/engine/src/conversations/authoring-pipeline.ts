@@ -66,6 +66,7 @@ import {
   buildGroundingIndex,
   describeEndpointGroundingBlock,
   evaluateEndpointGrounding,
+  missingNamedRequestConnectors,
 } from "./endpoint-grounding.ts";
 import { groundingFingerprint } from "./intent-fingerprint.ts";
 import { detectNamedOutputFormat } from "./output-format.ts";
@@ -739,6 +740,17 @@ export async function runAuthoringPipeline(
           block_count: groundingErrors.length,
           reasons: grounding.blocks.map((b) => b.reason),
         });
+      }
+      const missingConnectors = missingNamedRequestConnectors(goal, connectors, candidate.steps);
+      if (missingConnectors.length > 0) {
+        passErrors = missingConnectors.map((slug) => ({
+          path: "steps",
+          message: `The draft omits the requested operation on connector ${slug}. Include its documented operation as a workflow step. A write with an unknown destination uses a runtime input and stays held during preview.`,
+        }));
+        priorFindings = renderValidationFindings(passErrors);
+        lastGenerationError = priorFindings.join(" ");
+        if (!definition) validationErrors = passErrors;
+        continue;
       }
       definition = candidate;
       definitionPass = pass;
