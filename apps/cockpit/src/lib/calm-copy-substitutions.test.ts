@@ -425,3 +425,77 @@ test("R8 finite settings parameters keep missing and supplied calls distinct in 
     }
   }
 });
+
+test("R8 destructured settings parameters keep missing and supplied calls distinct in both locales", () => {
+  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  const original = readFileSync(caller, "utf8");
+  for (const supplied of [false, true]) {
+    const source = original
+      .replace(
+        "const { t } = useI18n();",
+        `const { t } = useI18n();
+      type Key = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
+      const message = ({ key }: { key: Key }) => t(key${supplied ? ', {origin: "https://fixture.invalid"}' : ""});
+      const key: Key = tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed";`,
+      )
+      .replace('t("workspace.mcpChanges.loadFailed")', "message({ key })");
+    const uses = substitutionUses(source, caller);
+    for (const locale of ["de", "en"]) {
+      const entry = copy.find(
+        (item) =>
+          item.catalog === "cockpit" &&
+          item.locale === locale &&
+          item.key === "workspace.approvals.httpTargetInvalid",
+      )!;
+      const displayed = renderedGlossaryText(entry, uses);
+      expect(displayed.includes("{origin}")).toBe(!supplied);
+      expect(violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8")).toEqual(
+        supplied ? [] : [JSON.stringify(["cockpit", locale, "visible.fixture", "origin"])],
+      );
+    }
+  }
+});
+
+test("R8 projects nested parameter bindings without expanding broad annotations", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    import type { TranslationKey } from "@/lib/i18n";
+    const { t } = useI18n();
+    function message({ payload: { key: renamed } }: { payload: { key: TranslationKey } }) {
+      t(renamed);
+      t(renamed, { origin: "example.test" });
+    }
+    const key = "workspace.approvals.httpTargetInvalid";
+    message({ payload: { key } });
+  `);
+  expect([...uses]).toEqual([["workspace.approvals.httpTargetInvalid", [{}, { origin: " " }]]]);
+});
+
+test("R8 retains uncalled narrow destructured parameter alternatives", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    function message({ key }: { key: "one" | "two" }) {
+      const { t } = useI18n();
+      t(key);
+      t(key, { origin: "example.test" });
+    }
+  `);
+  expect([...uses]).toEqual([
+    ["one", [{}, { origin: " " }]],
+    ["two", [{}, { origin: " " }]],
+  ]);
+});
+
+test("R8 projects JSX parameter props from actual producers", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    import type { TranslationKey } from "@/lib/i18n";
+    function Message({ keyName }: { keyName: TranslationKey }) {
+      const { t } = useI18n();
+      return t(keyName);
+    }
+    const keyName = "workspace.approvals.httpTargetInvalid";
+    const view = <Message keyName={keyName} />;
+  `);
+  expect([...uses]).toEqual([["workspace.approvals.httpTargetInvalid", [{}]]]);
+});

@@ -3,6 +3,7 @@ import ts from "typescript";
 export function keyProvenance(program: ts.Program) {
   const checker = program.getTypeChecker();
   const allCalls: ts.CallExpression[] = [];
+  const elements: (ts.JsxOpeningElement | ts.JsxSelfClosingElement)[] = [];
   const symbolAt = (node: ts.Node) => {
     const symbol = checker.getSymbolAtLocation(node);
     return symbol && symbol.flags & ts.SymbolFlags.Alias
@@ -11,10 +12,31 @@ export function keyProvenance(program: ts.Program) {
   };
   const index = (node: ts.Node) => {
     if (ts.isCallExpression(node)) allCalls.push(node);
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) elements.push(node);
     ts.forEachChild(node, index);
   };
   for (const source of program.getSourceFiles())
     if (!source.isDeclarationFile && !source.fileName.includes("node_modules")) index(source);
+  const renderIndex = new Map<ts.Declaration, typeof elements>();
+  let indexedRenders = false;
+  const renderedCalls = (owner: ts.SignatureDeclaration) => {
+    if (!indexedRenders) {
+      for (const element of elements) {
+        const target = symbolAt(element.tagName)?.valueDeclaration;
+        const declaration =
+          target &&
+          ts.isVariableDeclaration(target) &&
+          target.initializer &&
+          (ts.isArrowFunction(target.initializer) || ts.isFunctionExpression(target.initializer))
+            ? target.initializer
+            : target;
+        if (declaration)
+          renderIndex.set(declaration, [...(renderIndex.get(declaration) ?? []), element]);
+      }
+      indexedRenders = true;
+    }
+    return renderIndex.get(owner) ?? [];
+  };
   const calls = new Map<ts.SignatureDeclaration, ts.CallExpression[]>();
   const pushes = new Map<ts.Symbol, ts.Expression[]>();
   const callers = (owner: ts.SignatureDeclaration) => {
@@ -135,6 +157,72 @@ export function keyProvenance(program: ts.Program) {
           (value) => next(value),
         ),
       ];
+    if (declaration && ts.isBindingElement(declaration)) {
+      const projection = [...path];
+      let root: ts.Node = declaration;
+      while (ts.isBindingElement(root) && ts.isObjectBindingPattern(root.parent)) {
+        const name = root.propertyName ?? root.name;
+        if (root.dotDotDotToken || !(ts.isIdentifier(name) || ts.isStringLiteral(name))) break;
+        projection.unshift(name.text);
+        root = root.parent.parent;
+      }
+      if (ts.isParameter(root) && ts.isFunctionLike(root.parent)) {
+        const owner = root.parent;
+        const position = owner.parameters.indexOf(root);
+        const actual = callers(owner as ts.SignatureDeclaration);
+        const project = (
+          value: ts.Node,
+          keys: string[],
+          visited = new Set<ts.Node>(),
+        ): string[] => {
+          if (visited.has(value)) return [];
+          visited = new Set(visited).add(value);
+          if (!keys.length) return next(value, []);
+          if (ts.isObjectLiteralExpression(value)) {
+            const [name, ...rest] = keys;
+            return value.properties.flatMap((property) => {
+              if (ts.isSpreadAssignment(property))
+                return project(property.expression, keys, visited);
+              if (!property.name || property.name.getText().replace(/["']/g, "") !== name)
+                return [];
+              if (ts.isPropertyAssignment(property))
+                return project(property.initializer, rest, visited);
+              if (ts.isShorthandPropertyAssignment(property)) {
+                const target =
+                  checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
+                if (target && ts.isVariableDeclaration(target) && target.initializer)
+                  return project(target.initializer, rest, visited);
+              }
+              return [];
+            });
+          }
+          const target = symbolAt(value)?.valueDeclaration;
+          if (target && ts.isVariableDeclaration(target) && target.initializer)
+            return project(target.initializer, keys, visited);
+          return next(value, keys);
+        };
+        if (actual.length)
+          return actual.flatMap((call) =>
+            call.arguments[position] ? project(call.arguments[position], projection) : [],
+          );
+        const renders = renderedCalls(owner as ts.SignatureDeclaration);
+        if (position === 0 && renders.length) {
+          const [name, ...rest] = projection;
+          return renders.flatMap((element) =>
+            element.attributes.properties.flatMap((attribute) => {
+              if (ts.isJsxSpreadAttribute(attribute))
+                return project(attribute.expression, projection);
+              if (attribute.name.getText() !== name || !attribute.initializer) return [];
+              const value = ts.isJsxExpression(attribute.initializer)
+                ? attribute.initializer.expression
+                : attribute.initializer;
+              return value ? project(value, rest) : [];
+            }),
+          );
+        }
+        return path.length ? [] : typeKeys(node);
+      }
+    }
     if (declaration && ts.isParameter(declaration)) {
       const owner = declaration.parent;
       if (ts.isArrowFunction(owner) || ts.isFunctionExpression(owner)) {
