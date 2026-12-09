@@ -7,6 +7,7 @@ import {
   findUnknownFunctionCalls,
   formatError as formatJsonataError,
 } from "../execution/jsonata-engine.ts";
+import { applyResponseFilters } from "../execution/response-filter.ts";
 import { logger } from "../logging/index.ts";
 import { recordAuthoringGateBlock } from "../observability/instrumentation.ts";
 import { extractJsScopeReferences } from "../sandboxes/quickjs/scope-references.ts";
@@ -17,6 +18,7 @@ import {
   validateBareIterationIdentifiers,
 } from "../workflows/reference-validator.ts";
 import { enumerateScopePaths, summarizeScopeShape } from "../workflows/scope-shape.ts";
+import type { WorkflowDef } from "../workflows/types.ts";
 import {
   checkJsBodySyntax,
   evaluateJsBody,
@@ -117,6 +119,8 @@ interface WorkflowLike {
   steps: ReadonlyArray<Record<string, unknown>>;
   output_transform?: string;
   output_transform_function?: string;
+  validation_function?: string;
+  response_filters?: WorkflowDef["response_filters"];
   output_schema?: Record<string, unknown>;
 }
 
@@ -158,6 +162,55 @@ function recordedWorkflowOutputRoot(
     return { ok: true, root: (envelope as { data: unknown }).data };
   }
   return { ok: false };
+}
+
+async function recordedValidationInput(
+  workflow: WorkflowLike,
+  evidence: RecordedEvalEvidence,
+  fingerprints: ReadonlyMap<string, string>,
+): Promise<{ ok: true; root: unknown } | { ok: false }> {
+  const preview = evidence.latest_preview;
+  if (!preview || preview.redacted || preview.mode === "schema_only") return { ok: false };
+  const scope: Record<string, { data: unknown }> = {};
+  for (const trace of preview.step_traces ?? []) {
+    if (
+      !trace.fingerprint ||
+      trace.fingerprint !== fingerprints.get(trace.step_id) ||
+      trace.status !== "succeeded" ||
+      ("held" in trace && trace.held === true) ||
+      trace.output_preview === undefined ||
+      valueContainsOmission(trace.output_preview)
+    )
+      return { ok: false };
+    scope[trace.step_id] = { data: trace.output_preview };
+  }
+  if ([...fingerprints.keys()].some((id) => !(id in scope))) return { ok: false };
+  const last = recordedWorkflowOutputRoot(workflow.steps, scope);
+  if (!last.ok) return last;
+  let value = last.root;
+  if (workflow.output_transform) {
+    const input = preview.input ?? evidence.input;
+    if (input === undefined && workflow.output_transform.includes("$input")) return { ok: false };
+    const transformed = await evaluateWithTimeout(
+      workflow.output_transform,
+      value,
+      buildJsonataBindings(scope, input),
+    );
+    if (!transformed.ok) return { ok: false };
+    if (transformed.value !== undefined) value = transformed.value;
+  } else if (workflow.output_transform_function) {
+    const transformed = await evaluateJsOutputFunction({
+      code: workflow.output_transform_function,
+      root: value,
+    });
+    if (!transformed.ok) return { ok: false };
+    if (transformed.value !== undefined) value = transformed.value;
+  }
+  try {
+    return { ok: true, root: applyResponseFilters(workflow.response_filters, value) };
+  } catch {
+    return { ok: false };
+  }
 }
 
 function collectExpressionSites(workflow: WorkflowLike): ExpressionSite[] {
@@ -213,6 +266,15 @@ function collectExpressionSites(workflow: WorkflowLike): ExpressionSite[] {
       step_id: null,
       language: "javascript",
       expression: workflow.output_transform_function,
+      evaluable: true,
+    });
+  }
+  if (typeof workflow.validation_function === "string" && workflow.validation_function) {
+    sites.push({
+      site: "validation_function",
+      step_id: null,
+      language: "javascript",
+      expression: workflow.validation_function,
       evaluable: true,
     });
   }
@@ -466,6 +528,16 @@ async function evaluateJavascriptSite(
       message: outcome.message,
     };
   }
+  if (site.site === "validation_function") {
+    return outcome.value === false
+      ? {
+          site: site.site,
+          step_id: null,
+          status: "eval_error",
+          message: "validation_function returned false",
+        }
+      : { site: site.site, step_id: null, status: "ok" };
+  }
   if (isEmptyEvalResult(outcome.value)) {
     const truncated = refsHaveTruncatedEvidence(refs, recordedScope);
     const candidates = requiresFinalValue
@@ -574,10 +646,15 @@ export async function runRecordedEval(
     }
 
     const isOutputTransformFunction = site.site === "output_transform_function";
+    const requiresFinalValue = isOutputTransformFunction || site.site === "validation_function";
+    const siteRoot =
+      site.site === "validation_function"
+        ? await recordedValidationInput(workflow, evidence, fingerprints)
+        : outputRoot;
     const evaluable =
       site.evaluable &&
-      (isOutputTransformFunction
-        ? outputRoot.ok
+      (requiresFinalValue
+        ? siteRoot.ok
         : refs.length > 0 && refs.every((ref) => ref in recordedScope));
     expressions.push(
       site.language === "javascript"
@@ -586,8 +663,8 @@ export async function runRecordedEval(
             refs,
             evaluable,
             recordedScope,
-            isOutputTransformFunction && outputRoot.ok ? outputRoot.root : (evidence.input ?? null),
-            isOutputTransformFunction,
+            requiresFinalValue && siteRoot.ok ? siteRoot.root : (evidence.input ?? null),
+            requiresFinalValue,
           )
         : await evaluateJsonataSite(
             site,
@@ -605,8 +682,9 @@ export async function runRecordedEval(
   if (options.repair) {
     const repairable = expressions.filter(
       (f): f is RecordedEvalExpressionFinding & { status: "compile_error" | "empty_result" } =>
-        f.status === "compile_error" ||
-        (f.status === "empty_result" && f.against_truncated_evidence !== true),
+        f.site !== "validation_function" &&
+        (f.status === "compile_error" ||
+          (f.status === "empty_result" && f.against_truncated_evidence !== true)),
     );
     if (repairable.length > MAX_REPAIR_FINDINGS) {
       repair_skipped = {

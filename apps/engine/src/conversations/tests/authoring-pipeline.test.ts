@@ -37,6 +37,7 @@ describe("runAuthoringPipeline — one-shot contract", () => {
       slug: "final-value-report",
       steps: [fetch],
       output_transform_function: "return input.scope.fetch.data.items;",
+      validation_function: "return Array.isArray(input);",
     });
     const toolCtx = makeCtx();
     const draft = createEmptyDraftDocument();
@@ -70,6 +71,10 @@ describe("runAuthoringPipeline — one-shot contract", () => {
       (entry) => entry.site === "output_transform_function",
     );
     expect(finding?.status).toBe("eval_error");
+    expect(
+      result.recorded_eval.expressions.find((entry) => entry.site === "validation_function")
+        ?.status,
+    ).toBe("not_evaluated");
     expect(result.recorded_eval.ok).toBe(false);
   });
 

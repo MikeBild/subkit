@@ -296,4 +296,76 @@ describe("runRecordedEval — javascript transform evaluation", () => {
     );
     expect(report.ok).toBe(true);
   });
+
+  test("validation_function checks a complete final value", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      { steps: [fetch], validation_function: "return input.items.length === 2;" },
+      { latest_preview: evidenceFor(fetch, { items: [{ name: "Ada" }] }) },
+    );
+    expect(report.expressions.find((f) => f.site === "validation_function")?.status).toBe(
+      "eval_error",
+    );
+  });
+});
+
+describe("recorded final validation", () => {
+  const fetch = fetchStep();
+  const definition = {
+    steps: [fetch],
+    output_transform_function: "return { count: input.items.length };",
+    validation_function: "return input.count === 2;",
+  };
+  const full = evidenceFor(fetch, { items: [1, 2] })!;
+
+  test("checks the transformed output rather than the last step payload", async () => {
+    const report = await runRecordedEval(definition, { latest_preview: full });
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+  });
+
+  test("applies the JSONata output transform and output filters in runtime order", async () => {
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform: '{"count": $count(items), "internal": true}',
+        response_filters: [{ target: "KEYS", action: "REMOVE", pattern: "^internal$" }],
+        validation_function: 'return input.count === 2 && !("internal" in input);',
+      },
+      { latest_preview: full },
+    );
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+  });
+
+  test("a failed output transform leaves no final output for validation", async () => {
+    const report = await runRecordedEval(
+      { ...definition, output_transform_function: 'throw new Error("synthetic transform error");' },
+      { latest_preview: full },
+    );
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("not_evaluated");
+  });
+
+  test("does not validate redacted or partial step evidence", async () => {
+    for (const preview of [{ ...full, redacted: true }, evidenceFor(fetch, { _truncated: true })]) {
+      const report = await runRecordedEval(definition, { latest_preview: preview });
+      expect(
+        report.expressions.find((finding) => finding.site === "validation_function")?.status,
+      ).toBe("not_evaluated");
+    }
+  });
+
+  test("does not repair the validation rule or reject permitted non-false returns", async () => {
+    const report = await runRecordedEval(
+      { steps: [fetch], validation_function: "return null;" },
+      { latest_preview: full },
+    );
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+  });
 });

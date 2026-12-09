@@ -918,6 +918,10 @@ export async function runAuthoringPipeline(
       ...(definition.output_transform_function !== undefined
         ? { output_transform_function: definition.output_transform_function }
         : {}),
+      ...(definition.response_filters ? { response_filters: definition.response_filters } : {}),
+      ...(definition.validation_function !== undefined
+        ? { validation_function: definition.validation_function }
+        : {}),
       ...(definition.output_schema !== undefined
         ? { output_schema: definition.output_schema }
         : {}),
