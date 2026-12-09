@@ -81,16 +81,18 @@ function authorizationRequests(rows) {
 }
 
 // Scoped to this journey and SDK 2.4.0 (75b1f064d); owner decision #1027.
-// Keep every row, including the GET stream, and require the observed ordering.
+// Keep every row, including the GET stream, and require either owner-approved post-initialization order.
 function authenticatedDiscovery(rows, negotiated = false) {
   if (negotiated) {
+    const toolsFirst = rows[3]?.rpc === 'tools/list';
+    const completion = toolsFirst ? [['POST', 'tools/list'], ['GET', undefined]] : [['GET', undefined], ['POST', 'tools/list']];
     const expected = [
       ['POST', 'server/discover'], ['POST', 'initialize'],
-      ['POST', 'notifications/initialized'], ['GET', undefined], ['POST', 'tools/list'],
+      ['POST', 'notifications/initialized'], ...completion,
     ];
     return rows.length === expected.length && rows.every((r, i) =>
       r.path === '/mcp' && !r.query && r.accepted === true &&
-      r.method === expected[i][0] && r.rpc === expected[i][1]) && fixtureTool(rows[4].tools);
+      r.method === expected[i][0] && r.rpc === expected[i][1]) && fixtureTool(rows[toolsFirst ? 3 : 4].tools);
   }
   return mcpDiscoveryRequests(rows, '/mcp') && rows.every(d => d.accepted === true) &&
     fixtureTool(rows.find(d => d.rpc === 'tools/list').tools);

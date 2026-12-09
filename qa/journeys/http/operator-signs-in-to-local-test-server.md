@@ -8,4 +8,4 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Then (acceptance criteria):**
 
 1. No sign-in, Bearer and custom-header probes succeed; a wrong key is refused.
-2. Local MCP OAuth completes without a public base URL; probe and inspection each retain the exact authenticated server/discover, initialize, notifications/initialized, GET stream, tools/list order at the saved dev connector destination.
+2. Local MCP OAuth completes without a public base URL; probe and inspection each retain all five authenticated rows at the saved dev connector destination: server/discover, initialize, notifications/initialized, then exactly GET stream and tools/list in either order (owner-approved concurrency, issue #1027).

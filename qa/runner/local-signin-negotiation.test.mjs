@@ -74,6 +74,22 @@ for (const start of [1, 6]) {
     [`${start}: unrelated method`, o => { for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) rows[start].rpc = 'ping'; }],
   );
 }
+for (const start of [1, 6]) for (let offset = 0; offset < 5; offset++) {
+  const index = start + offset;
+  mutations.push(
+    [`${index}: wrong row destination`, o => { o.oauth.mcp_requests[index].origin = 'http://localhost:41002'; }],
+    [`${index}: refused row token`, o => { o.oauth.mcp_decisions[index].accepted = false; }],
+    [`${index}: missing row`, o => { for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) rows.splice(index, 1); if (start === 1) o.oauth.inspect_start--; }],
+    [`${index}: extra row`, o => { for (const rows of [o.oauth.mcp_requests, o.oauth.mcp_decisions]) rows.splice(index, 0, { ...rows[index] }); if (start === 1) o.oauth.inspect_start++; }],
+  );
+}
+mutations.push(
+  ['failed inspection', o => { o.oauth.inspect_status = 500; }],
+  ['missing inspection tool', o => { o.oauth.inspect_tools = []; }],
+  ['missing returned tools', o => { for (const row of o.oauth.mcp_decisions) delete row.tools; }],
+  ['extra token exchange', o => { o.oauth.token_requests++; }],
+  ['wrong issuer count', o => { o.oauth.as_count++; }],
+);
 for (const starts of orders) for (const [name, mutate] of mutations) test(`negotiation ${starts} rejects ${name}`, () => {
   const o = concurrentReceipt(starts);
   mutate(o);
