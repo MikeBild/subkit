@@ -245,12 +245,15 @@ export function specNeedsRecipient(spec: LiveScenarioSpec): boolean {
 }
 
 export function extractLlmPasses(results: ObservedToolCall[]): number | null {
-  for (const r of results) {
-    if (r.tool !== "author_workflow") continue;
-    const env = envelopeOf(r.output);
-    if (env && typeof env.attempts === "number") return env.attempts;
+  let total: number | null = null;
+  for (const result of results) {
+    if (result.tool !== "author_workflow") continue;
+    const attempts = envelopeOf(result.output)?.attempts;
+    if (typeof attempts !== "number" || !Number.isSafeInteger(attempts) || attempts < 0)
+      return null;
+    total = (total ?? 0) + attempts;
   }
-  return null;
+  return total;
 }
 
 export function extractPreviews(results: ObservedToolCall[]): Array<Record<string, unknown>> {
