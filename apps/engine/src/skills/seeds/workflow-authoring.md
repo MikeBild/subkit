@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [authoring, workflow]
 audience: [authoring]
-version: 46
+version: 47
 ---
 
 # Authoring workflows in a conversation
@@ -56,24 +56,31 @@ All five fields support `${caller.<field>}` placeholders. Never use `${$caller.p
 ## The canonical flow
 
 **Proof-before-proposal contract.** Before calling `author_workflow` or
-`edit_workflow_patch`, you MUST have a successful
-`probe_connector` (or `call_connector`) result for EVERY connector the
-workflow will use. A probe verifies that the credential resolves and the
-base URL responds; a `call_connector` call on a primary endpoint records
-the real response shape. Skipping this step is the largest single source
-of authoring-time errors — the pipeline generates against guesses, and
-the session-level failure rate for un-probed connectors is 364 dry-run
-retries in the worst recorded session.
+`edit_workflow_patch`, ground EVERY connector the workflow will use with a
+successful read-only `probe_connector` (or read-only `call_connector`) when
+the connector exposes a safe read. A probe verifies that the credential
+resolves and the base URL responds; a read call on a primary endpoint records
+the real response shape. Never use a POST, PUT, PATCH or DELETE as authoring
+discovery just because the connector is otherwise write-only. For a connector
+whose documented surface has no safe read, use its documented request contract,
+schema and endpoint documentation as the evidence, then let the held preview
+resolve the declared destination input. Skipping available read evidence is the
+largest single source of authoring-time errors — the pipeline generates against
+guesses, and the session-level failure rate for un-probed connectors is 364
+dry-run retries in the worst recorded session.
 
 1. **Ground** — `get_engine_status`, then `list_connectors` to see what's
    already wired. For EVERY connector the workflow will call:
-   (a) `probe_connector` to verify credentials and base URL respond — a
-   successful probe records the real response shape as shape evidence;
-   (b) `call_connector` on the primary endpoint(s) when the probe alone
-   does not cover the response shape you need (e.g. pagination, a
-   collection endpoint, a nested resource); and
+   (a) a read-only `probe_connector` to verify credentials and base URL
+   respond — a successful probe records the real response shape as shape
+   evidence; (b) a read-only `call_connector` on primary endpoint(s) when
+   the probe alone does not cover the response shape you need (e.g.
+   pagination, a collection endpoint, a nested resource); and
    (c) `search_docs` / `search_knowledge` when the endpoint surface is
-   unclear. Only proceed to step 2 once EVERY connector has a green probe.
+   unclear. If the connector has no safe read, use the documented request
+   contract instead; do not dispatch a write to manufacture evidence. Only
+   proceed to step 2 once every connector has either read evidence or its
+   documented write contract.
 2. **`author_workflow`** (ONE call) — pass the user's goal VERBATIM plus the
    connector ids/slugs (and an `input_example` when the user supplied one).
    Pass an explicitly requested workflow `name` and `slug` in those tool fields.
@@ -124,9 +131,12 @@ publish steps use real upstream data to produce held request artifacts for
 the judge. A full-live preview requires explicit confirmation to record a
 write's actual response. Use destinations supplied by the user (recipient,
 channel or webhook URL), never fabricate placeholders like `test@example.com`.
-Before drafting, ask for missing source and
-destination on one card. If an answer gives an example destination, name
-that value and ask for the real one. Keep every other supplied input.
+When a destination is missing, declare it as a required workflow input without
+a default (for example `${input.recipient}`), build and run the held preview,
+then ask for every missing destination on that result. Do not ask before the
+preview or substitute an invented value. If an answer gives an example
+destination, name that value and ask for the real one. Keep every other
+supplied input.
 
 ## Build vs run — do not confuse them
 
@@ -187,17 +197,18 @@ shape that fails at runtime. Follow the order:
    `s3-connectors`, `graphql-connectors`) and any domain skill the tenant
    has seeded.
 2. **`list_connectors`.** Note `id`, `slug`, `base_url`, stored credentials.
-3. **`probe_connector` (MANDATORY — do not skip).** Verify credential
-   resolves and base URL responds. A green probe records the response
-   shape as evidence that grounds generation. Call this for EVERY
-   connector the workflow will use. Skipping the probe is the primary
-   cause of authoring-time failures — the pipeline generates against
-   guesses instead of real shapes.
-4. **`call_connector` (probe supplement).** Call the primary endpoint(s)
-   and capture the real response shape when the probe alone does not
-   cover the endpoint you need (collection endpoints, nested resources,
-   paginated lists). Prefer `call_connector` over guessing response shape
-   from documentation.
+3. **Read-only `probe_connector` (MANDATORY when available).** Verify
+   credential resolves and base URL responds without changing remote data.
+   A green probe records the response shape as evidence that grounds
+   generation. Call this for EVERY connector with a safe read. If the
+   connector exposes only writes, do not probe it with a write: use its
+   documented request contract instead.
+4. **Read-only `call_connector` (probe supplement).** Call primary read
+   endpoint(s) and capture the real response shape when the probe alone
+   does not cover the endpoint you need (collection endpoints, nested
+   resources, paginated lists). For a write-only operation, preserve its
+   documented method, URL and body contract for generation; the held preview,
+   not a discovery write, is the first resolved request artifact.
 5. **`search_docs` and `search_knowledge`.** Look up endpoints, auth,
    pagination, response structure. Do not guess paths from the URL.
    For a POST search/report API, use one request step with
