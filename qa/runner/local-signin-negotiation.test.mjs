@@ -4,7 +4,7 @@ import { decide } from '../exploratory/operator-signs-in-to-local-test-server/jo
 
 // Captured on 282f43e09: both windows are discover, initialize, initialized, GET, tools/list.
 const receipt = () => {
-  const o = structuredClone(observed) as any;
+  const o = structuredClone(observed);
   o.oauth.connector = { id: o.oauth.connector_id, environment: 'dev', base_url: 'http://localhost:41001/mcp' };
   o.oauth.receiver_origin = 'http://localhost:41001';
   for (const row of o.oauth.mcp_requests) row.origin = o.oauth.receiver_origin;
@@ -18,7 +18,7 @@ test('bug #1027: authenticated SDK negotiation at the dev connector passes witho
   expect(o).toEqual(before);
 });
 
-const mutations: [string, (o: any) => void][] = [
+const mutations = [
   ['wrong receiver host', o => { o.oauth.mcp_requests[1].origin = 'http://other:41001'; }],
   ['wrong receiver port', o => { o.oauth.mcp_requests[1].origin = 'http://localhost:41002'; }],
   ['wrong configured destination', o => { o.oauth.connector.base_url = 'http://localhost:41002/mcp'; }],
@@ -44,4 +44,25 @@ for (const [name, mutate] of mutations) test(`negotiation rejects ${name}`, () =
   const o = receipt();
   mutate(o);
   expect(decide(o)).toBe('failed');
+});
+
+test('discovery never bypasses the fixture token guard', async () => {
+  const { guarded } = await import('../exploratory/operator-signs-in-to-local-test-server/journey.mjs');
+  const { mcpHandler, startLoopbackService } = await import('../lib/local-connectors.mjs');
+  const decisions = [];
+  const service = await startLoopbackService('127.0.0.1', guarded(
+    (headers) => headers.authorization === 'Bearer synthetic-issued', decisions, mcpHandler(),
+  ));
+  try {
+    for (const token of [null, 'wrong-environment-token', 'synthetic-issued']) {
+      const response = await fetch(service.origin + '/mcp', {
+        method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'server/discover' }),
+      });
+      expect(response.status).toBe(token === 'synthetic-issued' ? 200 : 401);
+      if (token === 'synthetic-issued') expect((await response.json()).error.code).toBe(-32601);
+    }
+    expect(decisions.map(d => d.accepted)).toEqual([false, false, true]);
+    expect(service.requests.map((r) => r.body.method)).toEqual(['server/discover', 'server/discover', 'server/discover']);
+  } finally { await service.close(); }
 });

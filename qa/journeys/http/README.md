@@ -447,7 +447,7 @@
 | [operator-reaches-local-s3-sftp-and-postgres](operator-reaches-local-s3-sftp-and-postgres.md) | Connect an S3-compatible bucket, an SFTP folder and a PostgreSQL database that run on the same computer and check each connection. | automated |
 | [operator-retains-valid-cadence-after-invalid-interval-edit](operator-retains-valid-cadence-after-invalid-interval-edit.md) | Gültigen Zeitplan nach einer fehlerhaften Intervalländerung behalten | spec only |
 | [operator-sees-expired-billable-budget-lease-committed-on-read](operator-sees-expired-billable-budget-lease-committed-on-read.md) | Read a settled billable unit after its lease expires | spec only |
-| [operator-signs-in-to-local-test-server](operator-signs-in-to-local-test-server.md) | Declared by launcher-operator-signs-in-to-local-test-server | automated |
+| [operator-signs-in-to-local-test-server](operator-signs-in-to-local-test-server.md) | Sign in to local services and verify authenticated SDK negotiation at the saved dev connector destination | automated |
 | [operator-trusts-local-https-with-own-ca](operator-trusts-local-https-with-own-ca.md) | Declared by launcher-operator-trusts-local-https-with-own-ca | automated |
 | [package-archive-manifest-reconciles-embedded-workflow-digest](package-archive-manifest-reconciles-embedded-workflow-digest.md) | Read and verify the workflow payload hash embedded in the exported manifest. | spec only |
 | [package-archive-route-rejects-ordinary-file-and-preserves-it](package-archive-route-rejects-ordinary-file-and-preserves-it.md) | Keep an ordinary file accessible but do not serve it as a package archive. | spec only |

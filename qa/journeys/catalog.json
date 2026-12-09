@@ -30542,7 +30542,11 @@
       "surface": "http",
       "suite": "launcher-operator-signs-in-to-local-test-server",
       "status": "automated",
-      "goal": "Declared by launcher-operator-signs-in-to-local-test-server"
+      "goal": "Sign in to local services and verify authenticated SDK negotiation at the saved dev connector destination",
+      "criteria": [
+        "No sign-in, Bearer and custom-header probes succeed; a wrong key is refused.",
+        "Local MCP OAuth completes without a public base URL; probe and inspection each retain the exact authenticated server/discover, initialize, notifications/initialized, GET stream, tools/list order at the saved dev connector destination."
+      ]
     },
     {
       "id": "operator-trusts-local-https-with-own-ca",
