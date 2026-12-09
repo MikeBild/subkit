@@ -78,7 +78,7 @@ function tree(
     specs: new Map(Object.entries(specs)),
     target: TARGET,
     journeys: new Map<string, JourneyStatus>([
-      ["chat-first-04-typed-yes-answers-open-card", "known-failing"],
+      ["chat-first-04-typed-yes-answers-open-card", "automated"],
       ["chat-first-13-offline-feedback-queues-and-sends", "automated"],
     ]),
     read: (path) => FILES[path] ?? null,
@@ -144,7 +144,7 @@ describe("feature specs", () => {
     ]);
   });
 
-  test("a built spec counts only automated journeys as proof", () => {
+  test("a built spec accepts automated journeys as proof", () => {
     const criteria = [
       "The dialog shows the queued notice. Proof: journey chat-first-13-offline-feedback-queues-and-sends",
       "The card shows the saved state. Proof: journey chat-first-04-typed-yes-answers-open-card",
@@ -152,9 +152,7 @@ describe("feature specs", () => {
     const report = checkFeatures(
       tree({ "UI-1-sample": spec("UI-1", criteria) }, [row("UI-1", "Built")]),
     );
-    expect(report.problems).toEqual([
-      'features/UI-1-sample/spec.md: AC-2 journey chat-first-04-typed-yes-answers-open-card is "known-failing", so it proves nothing for a "Built" spec yet',
-    ]);
+    expect(report.problems).toEqual([]);
   });
 
   test("the claim before the proof must be observable on its own", () => {

@@ -5,16 +5,26 @@ import { expect, type Journey } from "./journey.ts";
 export const CARD_PROMPT = "please list users from the api";
 export const WORKFLOW_SLUG = "list-users";
 
-interface WorkflowRow {
+export interface WorkflowRow {
   readonly id: string;
   readonly slug: string;
   readonly draft_version_id: string | null;
   readonly updated_at: string;
+  readonly lifecycle?: string;
 }
 
-interface ConversationDetail {
+export interface ConversationDetail {
+  readonly conversation: {
+    readonly id: string;
+    readonly target_workflow_id: string | null;
+  };
   readonly resume_summary?: { readonly pending_approval?: { readonly id: string } | null } | null;
   readonly messages: readonly { readonly role: string }[];
+}
+
+interface ExecutionRow {
+  readonly workflow_id: string | null;
+  readonly execution_mode: string;
 }
 
 export const approveButton = (page: Page): Locator =>
@@ -39,6 +49,11 @@ export const conversationOf = (engine: Engine, id: string): Promise<Conversation
 
 export async function pendingApproval(engine: Engine, id: string): Promise<string | null> {
   return (await conversationOf(engine, id)).resume_summary?.pending_approval?.id ?? null;
+}
+
+export async function executionsFor(engine: Engine, workflowId: string): Promise<ExecutionRow[]> {
+  const listed = await engine.get<{ items: ExecutionRow[] }>("/v1/executions");
+  return listed.items.filter((row) => row.workflow_id === workflowId);
 }
 
 export const conversationIdOf = (page: Page): string => {
@@ -76,6 +91,31 @@ export async function startCardConversation(page: Page, journey: Journey): Promi
     },
   );
   return conversationIdOf(page);
+}
+
+export async function startFinalCardConversation(
+  page: Page,
+  journey: Journey,
+): Promise<{
+  readonly conversationId: string;
+  readonly workflowId: string;
+}> {
+  const created = await journey.person.post<{
+    conversation: { readonly id: string };
+  }>("/v1/conversations", { setup_sample: "tickets" }, 201);
+  const conversationId = created.conversation.id;
+  await journey.person.post(
+    `/v1/conversations/${conversationId}/preview`,
+    { environment: "dev", preview_only: true },
+    200,
+  );
+  await journey.person.post(`/v1/conversations/${conversationId}/setup-sample/final-run`, {}, 201);
+  await page.goto(`/cockpit/chat/${conversationId}`);
+  await expect(approveButton(page)).toBeVisible({ timeout: 60_000 });
+  const detail = await conversationOf(journey.person, conversationId);
+  if (!detail.conversation.target_workflow_id) throw new Error("Final card has no saved workflow");
+  await expect.poll(() => pendingApproval(journey.person, conversationId)).not.toBeNull();
+  return { conversationId, workflowId: detail.conversation.target_workflow_id };
 }
 
 export async function saveThroughCard(page: Page, journey: Journey, id: string): Promise<void> {
