@@ -236,7 +236,7 @@ describe("runAuthoringPipeline — one-shot contract", () => {
       expect(result.ok).toBe(true);
       if (!result.ok) throw new Error("unreachable");
       expect(result.attempts).toBe(1);
-      expect(result.next).toBe("dry_run_workflow");
+      expect(result.next).toBe("dry_run_step");
       expect(result.validation.ok).toBe(true);
       expect(result.definition.slug).toBe("top-repos-digest");
       const transform = result.definition.steps.find((s) => s.kind === "transform");

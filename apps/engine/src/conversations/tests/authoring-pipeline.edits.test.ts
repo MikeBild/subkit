@@ -39,6 +39,8 @@ describe("author_workflow — tool envelope", () => {
     const result = await authorWorkflowTool.execute(makeCtx(), { goal: "Prepare a read report" });
     expect(result.ok).toBe(true);
     const data = result.data as { recorded_eval: RecordedEvalReport };
+    expect(result.data).toMatchObject({ next_step: "dry_run_step", next_step_id: "fetch" });
+    expect(result.data).toMatchObject({ next_hint: expect.stringContaining("Run dry_run_step") });
     expect(data.recorded_eval.next_actions).toContain("dry_run_step");
     expect(data.recorded_eval.next_actions).not.toContain("dry_run_workflow");
   });
@@ -88,7 +90,7 @@ describe("author_workflow — tool envelope", () => {
         definition: { slug: string };
         persistence: string;
       };
-      expect(data.next_step).toBe("dry_run_workflow");
+      expect(data.next_step).toBe("dry_run_step");
       expect(data.attempts).toBe(1);
       expect(data.definition.slug).toBe("top-repos-digest");
       expect(data.persistence).toBe("draft_only");

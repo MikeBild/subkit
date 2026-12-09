@@ -134,7 +134,7 @@ export type AuthoringPipelineResult =
       critic_rejection?: CriticRejectionDetail;
       critic: AuthoringCriticReport;
       candidate_swap?: CandidateSwap;
-      next: "dry_run_workflow";
+      next: "dry_run_step" | "dry_run_workflow";
     }
   | {
       ok: false;
@@ -949,11 +949,13 @@ export async function runAuthoringPipeline(
     recordedEval.expressions.filter((f) => f.status !== "ok").length +
     recordedEval.gates.transform.blocks.length +
     Number(contractStatus === "violated" || contractStatus === "invalid_schema");
-  const nextAction = "dry_run_workflow";
+  const nextAction = recordedEval.next_actions.includes("dry_run_step")
+    ? "dry_run_step"
+    : "dry_run_workflow";
   ctx.onLog?.(
     findingCount > 0 ? "warn" : "info",
     findingCount > 0
-      ? `emit · draft stashed with ${findingCount} recorded-eval finding(s) — next: apply repairs, then ${nextAction}`
+      ? `emit · draft stashed with ${findingCount} recorded-eval finding(s) — next preview: ${nextAction}`
       : `emit · draft stashed clean — next: ${nextAction}`,
   );
   const note = deadlineExceeded

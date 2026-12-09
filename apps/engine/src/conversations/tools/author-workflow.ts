@@ -148,7 +148,7 @@ export const authorWorkflowTool: ConversationTool = {
   use_case:
     "Use whenever the user asks to build/create/author a workflow. This is THE builder; apply targeted follow-up edits afterwards with edit_workflow_patch.",
   important_notes: [
-    "Writes to the conversation draft only. Definitions use dry_run_workflow next; a green, judged ordinary preview auto-commits. A sensitive definition gets a metadata-only test run (statuses, counts, check verdicts, never values) and then waits for an explicit inactive save.",
+    "Writes to the conversation draft only. Follow next_step to preview; a green, judged ordinary preview auto-commits. A sensitive definition gets a metadata-only test run (statuses, counts, check verdicts, never values) and then waits for an explicit inactive save.",
     "Pass the user's goal VERBATIM and pass any explicitly requested name/slug in their fields. Verify them before preview; an ordinary green preview can save immediately. Do not defer requested naming to update_workflow after saving.",
     "Pass a user-supplied example input payload as `input_example`. It is persisted as the workflow's sample and becomes the input contract the run/dry-run present. Never infer an example destination: omit an unknown recipient, channel, URL or upload target so the held preview can report it missing. A run/dry-run TEST payload is separate and is never written into the workflow.",
     "Pass each known connector id or slug directly. Use find_connector when an identity is unclear and get_connector when you need its detailed configuration or exact placeholder tokens. Recorded endpoint samples and docs ground generation. Probe or call a safe read first when it exists; never dispatch a write as discovery. For a write-only operation, use its documented request contract and let the held preview produce the first resolved request artifact.",
@@ -308,6 +308,9 @@ export const authorWorkflowTool: ConversationTool = {
 
     const nextDraft = ctx.getDraft();
     const sensitiveDefinition = result.definition.execution_privacy === "sensitive";
+    const firstRead = result.recorded_eval.missing_evidence.find(
+      (item) => item.next_action === "dry_run_step",
+    );
     return {
       ok: true,
       data: buildDraftMutationPayload(nextDraft, {
@@ -333,13 +336,16 @@ export const authorWorkflowTool: ConversationTool = {
           ...(result.candidate_swap ? { candidate_swap: result.candidate_swap } : {}),
           persistence: "draft_only" as const,
           next_step: result.next,
-          next_hint: sensitiveDefinition
-            ? result.recorded_eval.ok
-              ? "Run dry_run_workflow: the sensitive test run returns metadata only, never values. Then save it inactive."
-              : "Apply the recorded_eval findings via edit_workflow_patch, then run the metadata-only dry_run_workflow before an inactive save."
-            : result.recorded_eval.ok
-              ? "Preview with dry_run_workflow — a green, judged preview auto-commits."
-              : "Apply the recorded_eval findings (verified repairs ride findings[].repair.expression) via edit_workflow_patch, then dry_run_workflow.",
+          ...(firstRead ? { next_step_id: firstRead.step_id } : {}),
+          next_hint: firstRead
+            ? `Run dry_run_step on \`${firstRead.step_id}\` with the recorded input. Check downstream paths against the returned shape, correct any mismatch, then run dry_run_workflow.`
+            : sensitiveDefinition
+              ? result.recorded_eval.ok
+                ? "Run dry_run_workflow: the sensitive test run returns metadata only, never values. Then save it inactive."
+                : "Apply the recorded_eval findings via edit_workflow_patch, then run the metadata-only dry_run_workflow before an inactive save."
+              : result.recorded_eval.ok
+                ? "Preview with dry_run_workflow — a green, judged preview auto-commits."
+                : "Apply the recorded_eval findings (verified repairs ride findings[].repair.expression) via edit_workflow_patch, then dry_run_workflow.",
         },
       }),
     };
