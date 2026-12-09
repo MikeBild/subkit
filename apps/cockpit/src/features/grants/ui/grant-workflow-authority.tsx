@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { type ApiResponse, apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 import { listDevices } from "@/api/devices";
-import { startWorkflowRun } from "@/api/workflow-run";
 import { cockpitApiHref } from "@/app/installation-context";
 import { absolute, chatNewHref } from "@/app/links";
 import { useSession } from "@/app/session";
@@ -34,6 +33,7 @@ import {
   automationQueryKeys,
   invalidateWorkflowAutomation,
 } from "@/features/grants/api/automation-queries";
+import { useRunAfterGrant } from "@/features/grants/api/run-after-grant";
 import { authorityIssues, authorityProblems } from "@/features/grants/model/authority-issues";
 import {
   proposalStepIds,
@@ -65,7 +65,6 @@ import {
   type AuthorityPages,
   withProvisionalAuthority,
 } from "@/features/grants/model/optimistic-authorities";
-import { runAfterGrant } from "@/features/grants/model/run-after-grant";
 import {
   acceptReview,
   authorityGrantInputUntil,
@@ -188,30 +187,17 @@ export function GrantWorkflowAuthority({
   const pairMode = pairRequired && !activation;
   const activateBeforePair = Boolean(onSetupGrant && activation && pairRequired);
   const sheets = useOpenRunSheet();
-  const inputSchema = useQuery({
-    queryKey: ["workflow", workflowId, "input-schema"],
+  const { runPlan, runIfNotStarted } = useRunAfterGrant({
+    workflowId,
+    environment,
     enabled: open && !onSetupGrant && session.permissions.includes("workflow:run"),
-    queryFn: () => apiCall("get", "/v1/workflows/{id}/input-schema", { path: { id: workflowId } }),
-  });
-  const runPlan = runAfterGrant(inputSchema.data);
-  const directRun = useMutation({
-    mutationFn: (input: Parameters<typeof startWorkflowRun>[2]) =>
-      startWorkflowRun(workflowId, environment, input),
-    onSuccess: (result) => {
+    onStarted: (executionId) => {
       toast.success(t("run.startedToast"));
       void invalidateWorkflowAutomation(client, workflowId);
-      if (result.execution_id) sheets.run(result.execution_id);
+      if (executionId) sheets.run(executionId);
     },
-    onError: () => reportFailure(t("run.failed")),
+    onFailed: () => reportFailure(t("run.failed")),
   });
-  function runIfNotStarted(result: unknown) {
-    const state =
-      result && typeof result === "object" && "live_test" in result
-        ? (result.live_test as { state?: string } | null)?.state
-        : undefined;
-    if ((state ?? "not_requested") !== "not_requested" || runPlan.kind !== "start") return;
-    directRun.mutate(runPlan.input);
-  }
   const titleFacts = useQuery({
     queryKey: ["authority-title", workflowId, reviewVersionId],
     enabled: open && session.permissions.includes("workflow:read"),
