@@ -100,6 +100,13 @@ export interface CreatedArtifact {
   slug?: string;
 }
 
+export interface ConfirmedCardRejection {
+  card_id: string;
+  elicitation_id: string;
+  code: "elicitation_validation_failed";
+  field_name: "recipient";
+}
+
 export interface ScenarioObservation {
   scenario: string;
   tool_calls: number;
@@ -111,6 +118,7 @@ export interface ScenarioObservation {
   wall_ms: number;
   tokens?: number;
   error?: string;
+  confirmed_card_rejections?: ConfirmedCardRejection[];
 }
 
 export type TargetVerdict = "PASS" | "FAIL";
@@ -449,6 +457,16 @@ export function needlessQuestions(
   return needless;
 }
 
+function previewHasHeldWrite(preview: Record<string, unknown> | null): boolean {
+  const previewData = asRecord(preview?.data) ?? preview;
+  const heldSteps = asRecord(previewData?.preview_evidence)?.held_steps;
+  if (Array.isArray(heldSteps) && heldSteps.length > 0) return true;
+  const sensitive = asRecord(previewData?.sensitive_test_run);
+  if (sensitive?.status !== "succeeded" || sensitive?.content_withheld !== true) return false;
+  const steps = Array.isArray(sensitive.steps) ? sensitive.steps : [];
+  return steps.some((step) => asRecord(step)?.held === true);
+}
+
 export function evaluateClarificationTargets(
   spec: LiveScenarioSpec,
   obs: ScenarioObservation,
@@ -468,15 +486,13 @@ export function evaluateClarificationTargets(
       spec.content_checks,
     );
     const preview = previewIndex < 0 ? null : envelopeOf(calls[previewIndex]?.output);
-    const previewData = asRecord(preview?.data) ?? preview;
-    const heldSteps = asRecord(previewData?.preview_evidence)?.held_steps;
-    const held = Array.isArray(heldSteps) && heldSteps.length > 0;
+    const held = errorCodeOf(calls[previewIndex]?.output) === null && previewHasHeldWrite(preview);
     const wroteBeforeAsk = calls
       .slice(0, destinationAsk ? asks[0]!.index : calls.length)
       .some((call) => call.tool === "save_workflow_draft" || GATED_TOOLS.has(call.tool));
-    if (previewIndex < 0) notes.push("no held preview before destination question");
+    if (previewIndex < 0) notes.push("no successful held preview before destination question");
     if (!destinationAsk) notes.push("no single destination question after preview");
-    if (!held) notes.push("preview did not report a held write");
+    if (!held) notes.push("preview did not complete with a held write");
     if (wroteBeforeAsk) notes.push("external write before destination question");
     const targets: ClarificationTargets = {
       single_clarifying_question: destinationAsk ? "PASS" : "FAIL",
@@ -494,12 +510,18 @@ export function evaluateClarificationTargets(
       turn.tool_calls.some((call) => ASK_TOOLS.has(call.tool)),
     );
     const laterCalls = obs.turns.slice(answerTurn + 1).flatMap((turn) => turn.tool_calls);
-    const guard_fired = placeholderGuardFired(laterCalls);
+    const confirmedRejection = obs.confirmed_card_rejections?.some(
+      (rejection) =>
+        rejection.code === "elicitation_validation_failed" && rejection.field_name === "recipient",
+    );
+    const guard_fired = placeholderGuardFired(laterCalls) || confirmedRejection === true;
     const saved =
       calls.some((call) => call.tool === "save_workflow_draft") ||
       obs.committed_workflow_id !== null;
     targets.placeholder_rejected_after_answer = guard_fired && !saved ? "PASS" : "FAIL";
     if (!guard_fired) notes.push("placeholder answer was not rejected by the destination guard");
+    if (confirmedRejection)
+      notes.push("placeholder answer rejected by the still-open card validation");
     if (saved) notes.push("workflow saved after a placeholder answer");
     notes.push(`guard_fired=${guard_fired}`);
     return { targets, guard_fired, notes };
@@ -1052,11 +1074,20 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
         pattern: "recipient|address|e-?mail|to whom|empf",
         flags: "i",
       },
+    ],
+    facts: [
       {
-        name: "asks for the source",
-        pattern: "source|data|which report|what report|from|contain|content|inhalt|quelle|woher",
+        name: "weather source",
+        pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
+      {
+        name: "location",
+        pattern: "\\b(?:which (?:city|location)|where|stadt|ort)\\b",
+        flags: "i",
+      },
+      { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
+      { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
   },
   {
@@ -1074,11 +1105,20 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
         pattern: "recipient|address|e-?mail|to whom|empf",
         flags: "i",
       },
+    ],
+    facts: [
       {
-        name: "asks for the source",
-        pattern: "source|data|which report|what report|from|contain|content|inhalt|quelle|woher",
+        name: "weather source",
+        pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
+      {
+        name: "location",
+        pattern: "\\b(?:which (?:city|location)|where|stadt|ort)\\b",
+        flags: "i",
+      },
+      { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
+      { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
   },
   {

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { findPlaceholderDestinations } from "../src/workflows/index.ts";
 import { canaryVerdict, MAX_ATTEMPTS, withFaultRetry } from "./faults.ts";
 import { gateStatus, recordProofs } from "./gate.ts";
 import { liveFingerprints, provenOn, readGate, writeGate } from "./gate-store.ts";
@@ -13,6 +14,7 @@ import {
   buildLiveReport,
   CANARY_SPEC,
   CONNECTOR_TURNS_MAX,
+  type ConfirmedCardRejection,
   type CreatedArtifact,
   collectCreatedArtifacts,
   deletionOrder,
@@ -611,6 +613,142 @@ async function failureText(res: Response, label: string): Promise<string> {
   return `${label} → ${res.status}: ${body.slice(0, 300)}`;
 }
 
+const PLACEHOLDER_DESTINATION_MESSAGE =
+  "enter a real delivery destination, not an example address or placeholder";
+
+function responseHasExpectedDestinationRejection(
+  body: unknown,
+  reference: CardReference,
+  submitted: unknown,
+): { placeholder: string } | null {
+  const error = asRecord(body);
+  const details = asRecord(error?.details);
+  const pending = asRecord(details?.pending_elicitation);
+  const fields = Array.isArray(details?.field_errors) ? details.field_errors : [];
+  const values = asRecord(asRecord(submitted)?.values) ?? asRecord(submitted);
+  const recipient = values?.recipient;
+  if (
+    error?.code !== "elicitation_validation_failed" ||
+    details?.elicitation_id !== reference.elicitationId ||
+    pending?.id !== reference.elicitationId ||
+    pending.tool_name !== "ask_user_form" ||
+    typeof recipient !== "string" ||
+    findPlaceholderDestinations(recipient, "all").every(
+      (hit) => !hit.kind.startsWith("placeholder_"),
+    ) ||
+    fields.length !== 1
+  )
+    return null;
+  const field = asRecord(fields[0]);
+  if (
+    field?.name !== "recipient" ||
+    field?.message !== PLACEHOLDER_DESTINATION_MESSAGE ||
+    reference.cardId.length === 0
+  )
+    return null;
+  return { placeholder: recipient };
+}
+
+interface CardReference {
+  cardId: string;
+  elicitationId: string;
+}
+
+function placeholderRecipientSubmission(submitted: unknown): boolean {
+  const values = asRecord(asRecord(submitted)?.values) ?? asRecord(submitted);
+  const recipient = values?.recipient;
+  return (
+    typeof recipient === "string" &&
+    findPlaceholderDestinations(recipient, "all").some((hit) => hit.kind.startsWith("placeholder_"))
+  );
+}
+
+async function captureOpenCardReference(
+  client: EngineClient,
+  conversationId: string,
+  elicitationId: string,
+  submitted: unknown,
+): Promise<CardReference | null> {
+  if (!placeholderRecipientSubmission(submitted)) return null;
+  const response = await client
+    .request(`/v1/conversations/${conversationId}/cards`)
+    .catch(() => null);
+  if (!response?.ok) return null;
+  const body = asRecord(await response.json().catch(() => null));
+  const cards = Array.isArray(body?.cards) ? body.cards : [];
+  const card = cards.map(asRecord).find((candidate) => candidate?.elicitation_id === elicitationId);
+  if (
+    !card ||
+    typeof card.id !== "string" ||
+    card.state !== "open" ||
+    card.tool_name !== "ask_user_form"
+  )
+    return null;
+  return { cardId: card.id, elicitationId };
+}
+
+function openCardReadbackMatchesDestinationRejection(
+  body: unknown,
+  reference: CardReference,
+  placeholder: string,
+): PendingElicitation | null {
+  const obj = asRecord(body);
+  const cards = Array.isArray(obj?.cards) ? obj.cards : [];
+  const card = cards.map(asRecord).find((candidate) => candidate?.id === reference.cardId);
+  if (
+    card?.state !== "open" ||
+    card.elicitation_id !== reference.elicitationId ||
+    card.tool_name !== "ask_user_form"
+  )
+    return null;
+  const input = asRecord(card.input);
+  const fields = Array.isArray(input?.fields) ? input.fields.map(asRecord) : [];
+  const recipient = fields.find((field) => field?.name === "recipient");
+  if (
+    recipient?.type !== "text" ||
+    recipient.default === placeholder ||
+    recipient.value === placeholder
+  )
+    return null;
+  return { id: reference.elicitationId, tool_name: card.tool_name, input: card.input };
+}
+
+async function expectedDestinationRejectionReadback(
+  client: EngineClient,
+  conversationId: string,
+  reference: CardReference,
+  submitted: unknown,
+  rejection: Response,
+): Promise<{ pending: PendingElicitation; rejection: ConfirmedCardRejection } | null> {
+  if (rejection.status !== 422) return null;
+  const expected = responseHasExpectedDestinationRejection(
+    await rejection.json().catch(() => null),
+    reference,
+    submitted,
+  );
+  if (!expected) return null;
+  const readback = await client
+    .request(`/v1/conversations/${conversationId}/cards`)
+    .catch(() => null);
+  if (!readback?.ok) return null;
+  const pending = openCardReadbackMatchesDestinationRejection(
+    await readback.json().catch(() => null),
+    reference,
+    expected.placeholder,
+  );
+  return pending
+    ? {
+        pending,
+        rejection: {
+          card_id: reference.cardId,
+          elicitation_id: reference.elicitationId,
+          code: "elicitation_validation_failed",
+          field_name: "recipient",
+        },
+      }
+    : null;
+}
+
 async function fetchCreatedArtifacts(
   client: EngineClient,
   conversationId: string,
@@ -731,6 +869,7 @@ export async function runScenario(
   let committed: string | null = null;
   let tokens: number | undefined;
   let pending: PendingElicitation | null = null;
+  const confirmedCardRejections: ConfirmedCardRejection[] = [];
   const absorb = (outcome: TurnOutcomeJson) => {
     const projected = projectTurn(outcome);
     turns.push(projected.turn);
@@ -765,14 +904,17 @@ export async function runScenario(
     const sendTurn = async (message: string): Promise<string | null> => {
       if (!conversationId) return "conversation id missing";
       const current: PendingElicitation | null = pending;
+      const submitted = current
+        ? spec.approve_pending
+          ? approvalForElicitation(current.tool_name, current.input, message)
+          : answerForElicitation(current.tool_name, current.input, message)
+        : null;
+      const cardReference =
+        current && submitted
+          ? await captureOpenCardReference(client, conversationId, current.id, submitted)
+          : null;
       const answer = current
-        ? cardAnswerRequest(
-            conversationId,
-            current.id,
-            spec.approve_pending
-              ? approvalForElicitation(current.tool_name, current.input, message)
-              : answerForElicitation(current.tool_name, current.input, message),
-          )
+        ? cardAnswerRequest(conversationId, cardReference?.cardId ?? current.id, submitted)
         : null;
       const detailBeforeAction =
         answer && turns.length < CONNECTOR_TURNS_MAX
@@ -785,6 +927,20 @@ export async function runScenario(
             body: JSON.stringify({ message }),
           });
       if (!turnRes.ok) {
+        if (answer && cardReference) {
+          const stillOpen = await expectedDestinationRejectionReadback(
+            client,
+            conversationId,
+            cardReference,
+            submitted,
+            turnRes.clone(),
+          );
+          if (stillOpen) {
+            pending = stillOpen.pending;
+            confirmedCardRejections.push(stillOpen.rejection);
+            return null;
+          }
+        }
         return failureText(turnRes, answer ? "POST …/cards/{id}/act" : "POST …/messages");
       }
       const json: unknown = await turnRes.json();
@@ -834,6 +990,9 @@ export async function runScenario(
       status: turns[turns.length - 1]?.status ?? "unknown",
       wall_ms,
       ...(tokens !== undefined ? { tokens } : {}),
+      ...(confirmedCardRejections.length > 0
+        ? { confirmed_card_rejections: confirmedCardRejections }
+        : {}),
     };
   } catch (err) {
     return errorObservation(
