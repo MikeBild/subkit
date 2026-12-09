@@ -375,7 +375,7 @@ export const getConnectorOperation = defineOperation<ConnectorGetInput, Connecto
     name: "get_connector",
     description:
       "Fetch a single connector by id, plus the placeholder tokens to use in workflow steps.",
-    use_case: `Call before authoring a step that hits this connector — the returned \`placeholders\` field tells you exactly which \${cred.<slug>.<field>} and \${connector.<slug>.*} tokens are wired up in this environment.`,
+    use_case: `Call when writing a connector or credential placeholder — the returned \`placeholders\` field tells you exactly which \${cred.<slug>.<field>} and \${connector.<slug>.*} tokens are wired up in this environment.`,
     important_notes: [
       "`placeholders.credentials` is empty when no credential is configured; create one before writing a step that expects it.",
       "`placeholders` reflects the connector's active environment only — a dev connector does not expose prod tokens.",
