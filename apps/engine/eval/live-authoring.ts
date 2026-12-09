@@ -694,8 +694,7 @@ function openCardReadbackMatchesDestinationRejection(
   const cards = Array.isArray(obj?.cards) ? obj.cards : [];
   const card = cards.map(asRecord).find((candidate) => candidate?.id === reference.cardId);
   if (
-    !card ||
-    card.state !== "open" ||
+    card?.state !== "open" ||
     card.elicitation_id !== reference.elicitationId ||
     card.tool_name !== "ask_user_form"
   )

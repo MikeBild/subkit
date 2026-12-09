@@ -564,4 +564,61 @@ describe("clarification · destination follows a held preview", () => {
     });
     expect(scenarioPassed(score)).toBe(true);
   });
+
+  test("accepts a successful metadata-only sensitive preview with a held step", () => {
+    const score = scoreScenario(
+      destinationSpec,
+      observation(destinationSpec, [
+        turn(
+          [
+            call(
+              "dry_run_workflow",
+              {},
+              {
+                sensitive_test_run: {
+                  status: "succeeded",
+                  content_withheld: true,
+                  steps: [{ id: "send", held: true }],
+                },
+              },
+            ),
+            call("ask_user_form", {
+              question: "Who is the recipient?",
+              fields: [{ name: "recipient", label: "Recipient", type: "text" }],
+            }),
+          ],
+          "awaiting_input",
+        ),
+      ]),
+    );
+    expect((score.targets as ClarificationTargets).held_preview_before_destination_question).toBe(
+      "PASS",
+    );
+  });
+
+  test("does not infer a held preview from failed or unheld sensitive metadata", () => {
+    for (const sensitive_test_run of [
+      { status: "failed", content_withheld: true, steps: [{ id: "send", held: true }] },
+      { status: "succeeded", content_withheld: true, steps: [{ id: "send", held: false }] },
+    ]) {
+      const score = scoreScenario(
+        destinationSpec,
+        observation(destinationSpec, [
+          turn(
+            [
+              call("dry_run_workflow", {}, { sensitive_test_run }),
+              call("ask_user_form", {
+                question: "Who is the recipient?",
+                fields: [{ name: "recipient", label: "Recipient", type: "text" }],
+              }),
+            ],
+            "awaiting_input",
+          ),
+        ]),
+      );
+      expect((score.targets as ClarificationTargets).held_preview_before_destination_question).toBe(
+        "FAIL",
+      );
+    }
+  });
 });

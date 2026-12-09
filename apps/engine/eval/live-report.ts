@@ -457,6 +457,16 @@ export function needlessQuestions(
   return needless;
 }
 
+function previewHasHeldWrite(preview: Record<string, unknown> | null): boolean {
+  const previewData = asRecord(preview?.data) ?? preview;
+  const heldSteps = asRecord(previewData?.preview_evidence)?.held_steps;
+  if (Array.isArray(heldSteps) && heldSteps.length > 0) return true;
+  const sensitive = asRecord(previewData?.sensitive_test_run);
+  if (sensitive?.status !== "succeeded" || sensitive?.content_withheld !== true) return false;
+  const steps = Array.isArray(sensitive.steps) ? sensitive.steps : [];
+  return steps.some((step) => asRecord(step)?.held === true);
+}
+
 export function evaluateClarificationTargets(
   spec: LiveScenarioSpec,
   obs: ScenarioObservation,
@@ -476,12 +486,7 @@ export function evaluateClarificationTargets(
       spec.content_checks,
     );
     const preview = previewIndex < 0 ? null : envelopeOf(calls[previewIndex]?.output);
-    const previewData = asRecord(preview?.data) ?? preview;
-    const heldSteps = asRecord(previewData?.preview_evidence)?.held_steps;
-    const held =
-      errorCodeOf(calls[previewIndex]?.output) === null &&
-      Array.isArray(heldSteps) &&
-      heldSteps.length > 0;
+    const held = errorCodeOf(calls[previewIndex]?.output) === null && previewHasHeldWrite(preview);
     const wroteBeforeAsk = calls
       .slice(0, destinationAsk ? asks[0]!.index : calls.length)
       .some((call) => call.tool === "save_workflow_draft" || GATED_TOOLS.has(call.tool));
