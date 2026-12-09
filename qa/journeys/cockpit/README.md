@@ -647,7 +647,7 @@
 | [chat-first-02-gmail-login-cancelled-card-stays-usable](chat-first-02-gmail-login-cancelled-card-stays-usable.md) | Keep working when the Gmail login is cancelled | spec only |
 | [chat-first-03-agent-failed-run-repaired-in-chat](chat-first-03-agent-failed-run-repaired-in-chat.md) | Create an agent, let it fail once and repair it from the chat | spec only |
 | [chat-first-03-agent-permission-declined-run-stays-stopped](chat-first-03-agent-permission-declined-run-stays-stopped.md) | Decline an agent's permission and see it stop safely | spec only |
-| [chat-first-04-typed-yes-answers-open-card](chat-first-04-typed-yes-answers-open-card.md) | Confirm the one open final-run card by typing “ja” | known failing |
+| [chat-first-04-typed-yes-answers-open-card](chat-first-04-typed-yes-answers-open-card.md) | Confirm the one open final-run card by typing “ja” | automated |
 | [chat-first-04-yes-without-open-card-writes-nothing](chat-first-04-yes-without-open-card-writes-nothing.md) | Typing “ja” without an open card is no confirmation | automated |
 | [chat-first-04-double-click-has-one-effect](chat-first-04-double-click-has-one-effect.md) | A double click saves exactly once | automated |
 | [chat-first-04-reload-mid-turn-resumes-card](chat-first-04-reload-mid-turn-resumes-card.md) | A reload in the middle of a turn resumes the card | automated |

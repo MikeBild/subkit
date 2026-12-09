@@ -30,6 +30,36 @@ describe("truncateForLlm", () => {
     expect(serialized).toMatch(/\[omitted: \d+ chars · shape: .+ — get_raw_result/);
   });
 
+  it("keeps the recorded evaluation outcome and next action available after truncation", () => {
+    const recorded_eval = {
+      ok: false,
+      summary: "Preview the draft to collect missing evidence.",
+      next_actions: ["dry_run_workflow"],
+      expressions: Array.from({ length: 10 }, () => ({ message: "x".repeat(1500) })),
+    };
+    const result = truncateForLlm({ recorded_eval });
+    expect(result.truncated).toBe(true);
+    expect(result.data).toMatchObject({
+      recorded_eval: {
+        ok: false,
+        summary: recorded_eval.summary,
+        next_actions: ["dry_run_workflow"],
+      },
+    });
+    expect((result.data as { recorded_eval: { _note: string } }).recorded_eval._note).toContain(
+      'path=["recorded_eval"]',
+    );
+    expect(getRawResult(result.raw_ref!)).toEqual({ recorded_eval });
+  });
+
+  it("keeps oversized recorded evaluation summaries behind the raw reference", () => {
+    const report = { ok: false, summary: "x".repeat(12_000), next_actions: ["dry_run_workflow"] };
+    const result = truncateForLlm({ recorded_eval: report });
+    expect(result.truncated).toBe(true);
+    expect(JSON.stringify(result.data).length).toBeLessThan(TRUNCATE_INTERNALS.MAX_JSON_CHARS);
+    expect(getRawResult(result.raw_ref!)).toEqual({ recorded_eval: report });
+  });
+
   it("keeps small omitted branches compact (no shape annotation)", () => {
     clearRawStore();
     const repos = Array.from({ length: 16 }, (_, i) => ({

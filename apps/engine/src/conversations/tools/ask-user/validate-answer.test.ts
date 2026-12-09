@@ -13,6 +13,42 @@ const formInput = {
 };
 
 describe("validateElicitationAnswer — ask_user_form", () => {
+  test("rejects a placeholder only for a text delivery field, not sample or non-delivery fields", () => {
+    const input = {
+      question: "Where should this go?",
+      fields: [
+        { name: "recipient", label: "Recipient", type: "text" as const, required: true },
+        { name: "sample_recipient", label: "Sample recipient", type: "text" as const },
+        {
+          name: "recipient_kind",
+          label: "Recipient kind",
+          type: "select" as const,
+          options: [{ value: "test@example.com", label: "Example" }],
+        },
+        { name: "message", label: "Message", type: "text" as const },
+      ],
+    };
+
+    expect(
+      validateElicitationAnswer("ask_user_form", input, {
+        values: {
+          recipient: "test@example.com",
+          sample_recipient: "test@example.com",
+          recipient_kind: "test@example.com",
+          message: "Send the test@example.com example in the report.",
+        },
+      }),
+    ).toStrictEqual({
+      ok: false,
+      field_errors: [
+        {
+          name: "recipient",
+          message: "enter a real delivery destination, not an example address or placeholder",
+        },
+      ],
+    });
+  });
+
   test("required field missing → field error naming the field", () => {
     const result = validateElicitationAnswer("ask_user_form", formInput, { username: "" });
     expect(result.ok).toBe(false);
@@ -81,6 +117,39 @@ describe("validateElicitationAnswer — ask_user_form", () => {
       values: { username: "bob", config_json: '{"x":1}' },
     });
     expect(result.ok).toBe(true);
+  });
+
+  test("rejects an example destination while retaining a correctable recipient form", () => {
+    const input = {
+      question: "Who receives the report?",
+      fields: [{ name: "recipient", label: "Recipient", type: "text" as const, required: true }],
+    };
+    expect(
+      validateElicitationAnswer("ask_user_form", input, { recipient: "test@example.com" }),
+    ).toEqual({
+      ok: false,
+      field_errors: [
+        {
+          name: "recipient",
+          message: "enter a real delivery destination, not an example address or placeholder",
+        },
+      ],
+    });
+    expect(validateElicitationAnswer("ask_user_form", input, { recipient: "#betrieb" })).toEqual({
+      ok: true,
+    });
+  });
+
+  test("does not reject example-shaped values in non-destination fields", () => {
+    const input = {
+      question: "Add a note",
+      fields: [{ name: "message", label: "Message", type: "text" as const, required: true }],
+    };
+    expect(
+      validateElicitationAnswer("ask_user_form", input, { message: "Send to test@example.com" }),
+    ).toEqual({
+      ok: true,
+    });
   });
 
   test("decline {confirmed:false} always ok:true even with missing required fields", () => {

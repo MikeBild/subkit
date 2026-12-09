@@ -35344,25 +35344,24 @@
       "surface": "cockpit",
       "persona": "Workspace owner on a fresh SubKit with the mock LLM",
       "goal": "Confirm the one open final-run card by typing “ja”",
-      "given": "Person setting ask_before_writing; a users API connector; the mock plan for “please list users from the api” ends with one final-run card after the trial run.",
+      "given": "A fresh tickets setup sample was previewed successfully and has exactly one final-run card.",
       "action": "Type “ja” in the composer while the card is open.",
-      "expected": "The final-run card is confirmed: the list-users workflow is saved, turned on and runs once; no approval stays pending.",
-      "readback": "Workflow list over the system API key and the conversation's pending approval over a second personal API key.",
+      "expected": "The final-run card is confirmed: its workflow is active, exactly one production run starts and no approval stays pending.",
+      "readback": "Workflow and execution lists over the system API key and the conversation's pending approval over a second personal API key.",
       "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/chat-first/chat-robustness.journey.ts",
         "line": null
       },
-      "status": "known-failing",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "A typed “ja” confirms the one open final-run card",
-        "The list-users workflow is saved and active, exactly one run starts and no approval stays pending",
-        "The card shows its confirmed state, names the typed reply as the source and offers no further decision"
+        "The setup-sample workflow is active, exactly one production run starts and no approval stays pending",
+        "The originally opened final-run card shows the typed “ja” confirmation; the chat shows the successful single run and offers no further decision"
       ],
       "suite": "chat-first",
-      "severity": "major",
-      "reason": "#1177 sends a typed “ja” on the final-run card to the server; the harness still expects defect F024, so a chat-first rerun and a harness update decide the status"
+      "severity": "major"
     },
     {
       "id": "chat-first-04-yes-without-open-card-writes-nothing",

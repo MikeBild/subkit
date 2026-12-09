@@ -6,6 +6,7 @@ import {
   type CardFlow,
   type CardId,
   canAct,
+  cardIdForElicitation,
   EMPTY_CARD_FLOW,
   isCardBusy,
   reduceCardFlow,
@@ -96,12 +97,17 @@ export function useCardState(conversationId: string | null) {
   );
 
   const typed = useCallback((cardId: CardId, text: string) => {
-    dispatch({ type: "typed", cardId, text });
+    dispatch({ type: "typed", cardId, text, at: new Date().toISOString() });
+  }, []);
+
+  const typedElicitation = useCallback((elicitationId: string, text: string) => {
+    const cardId = cardIdForElicitation(flowRef.current, elicitationId);
+    if (cardId) dispatch({ type: "typed", cardId, text, at: new Date().toISOString() });
   }, []);
 
   const busy = useCallback((cardId: string) => isCardBusy(flow.cards[cardId]), [flow]);
   const entries = useMemo(() => Object.values(flow.cards), [flow]);
-  return { flow, entries, act, busy, received, typed, refresh: cards.refetch };
+  return { flow, entries, act, busy, received, typed, typedElicitation, refresh: cards.refetch };
 }
 
 export type CardState = ReturnType<typeof useCardState>;

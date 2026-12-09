@@ -348,6 +348,9 @@ test("droplet and mail fixtures disclose their local contracts before authoring"
   );
   expect(docs.join("\n")).toContain("GET /v2/projects/{project_id}/resources");
   expect(docs.join("\n")).toContain("GET /v2/droplets/{id}");
+  expect(docs.join("\n")).toContain("memory in MB");
+  expect(docs.join("\n")).toContain("disk in GB");
+  expect(docs.join("\n")).toContain("Preserve the original values and units");
   expect(docs.join("\n")).toContain("raw: a base64url RFC 2822 MIME message");
   expect(fixtures).toHaveLength(2);
 });

@@ -1,4 +1,9 @@
 import { z } from "@hono/zod-openapi";
+import {
+  findPlaceholderDestinations,
+  parsePlaceholders,
+  type WorkflowDef,
+} from "../../workflows/index.ts";
 import { runAuthoringPipeline } from "../authoring-pipeline.ts";
 import { nextActionsForNeeds } from "../authoring-regrounding.ts";
 import {
@@ -55,6 +60,76 @@ const inputSchema = z
   .openapi("AuthorWorkflowToolInput");
 
 const MAX_SLUG_SUFFIX = 20;
+const DESTINATION_FIELD = /^(?:to|recipient|recipients|email|address|channel|webhook|url)$/i;
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS", "LIST", "SELECT"]);
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function inferredDestinationInputNames(
+  value: unknown,
+  definition: WorkflowDef,
+  goal: string,
+): Set<string> {
+  if (!record(value)) return new Set();
+  const placeholderKeys = new Set(
+    Object.entries(value)
+      .filter(
+        ([, entry]) =>
+          typeof entry === "string" &&
+          !goal.includes(entry) &&
+          findPlaceholderDestinations(entry, "all").length > 0,
+      )
+      .map(([key]) => key),
+  );
+  if (placeholderKeys.size === 0) return new Set();
+  const found = new Set<string>();
+  const scan = (node: unknown, key = ""): void => {
+    if (typeof node === "string") {
+      const trimmed = node.trim();
+      const { tokens, errors } = parsePlaceholders(trimmed);
+      const token = errors.length === 0 && tokens.length === 1 ? tokens[0] : undefined;
+      const input =
+        token?.kind === "input" && token.span.start === 0 && token.span.end === trimmed.length
+          ? token.path[0]
+          : undefined;
+      if (input && DESTINATION_FIELD.test(key) && placeholderKeys.has(input)) found.add(input);
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const entry of node) scan(entry, key);
+      return;
+    }
+    if (record(node)) {
+      for (const [childKey, entry] of Object.entries(node)) scan(entry, childKey);
+    }
+  };
+  for (const step of definition.steps) {
+    if (step.kind !== "request" || READ_METHODS.has((step.method ?? "GET").toUpperCase())) continue;
+    scan(step.body);
+    scan(step.form);
+    scan(step.headers);
+    scan(step.query);
+    scan(step.report_delivery);
+  }
+  const properties =
+    record(definition.input_schema) && record(definition.input_schema.properties)
+      ? definition.input_schema.properties
+      : {};
+  return new Set(
+    [...found].filter((key) => {
+      const sample = value[key];
+      const property = properties[key];
+      return !record(property) || property.default === undefined || property.default === sample;
+    }),
+  );
+}
+
+function removeInferredDestinationSample(value: unknown, inferredInputs: Set<string>): unknown {
+  if (!record(value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !inferredInputs.has(key)));
+}
 
 export async function slugPastArchived(ctx: ToolContext, slug: string): Promise<string> {
   const existing = await resolveSavedWorkflow(ctx, slug);
@@ -75,10 +150,10 @@ export const authorWorkflowTool: ConversationTool = {
   important_notes: [
     "Writes to the conversation draft only. Definitions use dry_run_workflow next; a green, judged ordinary preview auto-commits. A sensitive definition gets a metadata-only test run (statuses, counts, check verdicts, never values) and then waits for an explicit inactive save.",
     "Pass the user's goal VERBATIM and pass any explicitly requested name/slug in their fields. Verify them before preview; an ordinary green preview can save immediately. Do not defer requested naming to update_workflow after saving.",
-    "When the user supplied (or you can infer) an example input payload, pass it as `input_example`. It is persisted as the workflow's sample and becomes the input contract the run/dry-run present — a far more reliable idiom than hand-writing an input_schema. A run/dry-run TEST payload is a separate thing and is never written into the workflow.",
+    "Pass a user-supplied example input payload as `input_example`. It is persisted as the workflow's sample and becomes the input contract the run/dry-run present. Never infer an example destination: omit an unknown recipient, channel, URL or upload target so the held preview can report it missing. A run/dry-run TEST payload is separate and is never written into the workflow.",
     "Pass each known connector id or slug directly. Use find_connector when an identity is unclear and get_connector when you need its detailed configuration or exact placeholder tokens. Recorded endpoint samples and docs ground generation. Probe or call a safe read first when it exists; never dispatch a write as discovery. For a write-only operation, use its documented request contract and let the held preview produce the first resolved request artifact.",
     "The result's `recorded_eval` may carry findings and verified `repair` proposals; a valid definition is stashed with them — apply repairs via edit_workflow_patch, then preview with dry_run_workflow (metadata-only for sensitive definitions). A definition that fails workflow validation is never stashed: the call refuses with authoring_definition_invalid and the previous draft stays.",
-    "Destinations (recipients, channels, webhook URLs, upload targets) come from the user: when the goal does not name them, model each as a required workflow input without a default, then build and run the held preview before asking with one ask_user_form on that result. A generated definition that fills a destination with a placeholder is refused with authoring_definition_invalid, `requires_user_input: true` and `placeholder_destinations` naming each field; never retry with another placeholder.",
+    "Destinations (recipients, channels, webhook URLs, upload targets) come from the user: when the goal does not name them, model each as a workflow input without a default, then build and run the held preview before asking with one ask_user_form on that result. A generated definition that fills a destination with a placeholder is refused with authoring_definition_invalid, `requires_user_input: true` and `placeholder_destinations` naming each field; never retry with another placeholder.",
     "When generation aborts for missing evidence, the result lists `needs`. The engine already re-grounded the named routes and recorded shapes once; follow `next_best_actions` (discover, probe or fetch docs for the named operation) before calling again. With `requires_user_input: true`, ask the user with the prefilled `user_prompt` payload — its default is the production or approved connector — and never guess the answer.",
     "No live HTTP fires inside this call; generation cost rides the tenant token budget (≤2 generation passes + bounded expression repair).",
   ],
@@ -176,6 +251,13 @@ export const authorWorkflowTool: ConversationTool = {
       };
     }
 
+    const inferredInputs = inferredDestinationInputNames(
+      args.input_example,
+      result.definition as WorkflowDef,
+      args.goal,
+    );
+    const inputExample = removeInferredDestinationSample(args.input_example, inferredInputs);
+
     if (args.name !== undefined) result.definition.name = args.name;
     if (args.slug !== undefined) result.definition.slug = args.slug;
     const authoredSlug = result.definition.slug;
@@ -209,14 +291,14 @@ export const authorWorkflowTool: ConversationTool = {
     if (
       args.name !== undefined ||
       slugChanged ||
-      (args.input_example !== undefined && args.input_example !== null)
+      (inputExample !== undefined && inputExample !== null)
     ) {
       const withSample = {
         ...getWorkflowDraft(ctx.getDraft()),
         ...(args.name !== undefined ? { name: args.name } : {}),
         ...(slugChanged ? { slug: result.definition.slug } : {}),
-        ...(args.input_example !== undefined && args.input_example !== null
-          ? { input_schema_sample: args.input_example }
+        ...(inputExample !== undefined && inputExample !== null
+          ? { input_schema_sample: inputExample }
           : {}),
       };
       await ctx.setDraft(

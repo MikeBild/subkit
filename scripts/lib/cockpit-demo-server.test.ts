@@ -87,6 +87,14 @@ describe("repository eval fixture", () => {
 
 describe("local provider eval fixtures", () => {
   test("serves deterministic droplet rows and keeps local delivery held", async () => {
+    const spec = await (
+      await demoResponse(new Request("http://demo-api:8080/openapi.json"))
+    ).json();
+    const dropletSchema =
+      spec.paths["/v2/droplets/{id}"].get.responses["200"].content["application/json"].schema
+        .properties.droplet.properties;
+    expect(dropletSchema.memory.description).toContain("megabytes (MB)");
+    expect(dropletSchema.disk.description).toContain("gigabytes (GB)");
     const projectRows = await (
       await demoResponse(new Request("http://demo-api:8080/v2/projects"))
     ).json();
@@ -118,6 +126,13 @@ describe("local provider eval fixtures", () => {
         disk: 160,
       },
     });
+    expect(droplet.droplet.memory).toBe(8192);
+    expect(droplet.droplet.disk).toBe(160);
+    const secondDroplet = await (
+      await demoResponse(new Request("http://demo-api:8080/v2/droplets/202"))
+    ).json();
+    expect(secondDroplet.droplet.memory).toBe(4096);
+    expect(secondDroplet.droplet.disk).toBe(80);
     const raw = Buffer.from(
       "To: eval@example.test\r\nSubject: local fixture\r\n\r\nheld",
       "utf8",
