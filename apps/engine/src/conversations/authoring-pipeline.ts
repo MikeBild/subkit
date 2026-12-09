@@ -915,6 +915,9 @@ export async function runAuthoringPipeline(
       ...(definition.output_transform !== undefined
         ? { output_transform: definition.output_transform }
         : {}),
+      ...(definition.output_transform_function !== undefined
+        ? { output_transform_function: definition.output_transform_function }
+        : {}),
       ...(definition.output_schema !== undefined
         ? { output_schema: definition.output_schema }
         : {}),
