@@ -32,7 +32,7 @@ import {
 import { cardFromEvent } from "../api/cards";
 import { reduceActivity, startActivity, type TurnActivity } from "../model/activity";
 import type { ChatApprovalOptions } from "../model/approval";
-import type { CardId, ServerCard } from "../model/card-flow";
+import type { ServerCard } from "../model/card-flow";
 import type { ChoiceAnswer } from "../model/choice";
 import { asStreamedDiff, type RestoreComposer, type StreamedDiff } from "../model/labels";
 import { applyLiveCall, type LiveCall, reduceLiveCall } from "../model/live-calls";
