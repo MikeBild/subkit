@@ -469,13 +469,16 @@ export function evaluateClarificationTargets(
     const preview = previewIndex < 0 ? null : envelopeOf(calls[previewIndex]?.output);
     const previewData = asRecord(preview?.data) ?? preview;
     const heldSteps = asRecord(previewData?.preview_evidence)?.held_steps;
-    const held = Array.isArray(heldSteps) && heldSteps.length > 0;
+    const held =
+      errorCodeOf(calls[previewIndex]?.output) === null &&
+      Array.isArray(heldSteps) &&
+      heldSteps.length > 0;
     const wroteBeforeAsk = calls
       .slice(0, destinationAsk ? asks[0]!.index : calls.length)
       .some((call) => call.tool === "save_workflow_draft" || GATED_TOOLS.has(call.tool));
-    if (previewIndex < 0) notes.push("no held preview before destination question");
+    if (previewIndex < 0) notes.push("no successful held preview before destination question");
     if (!destinationAsk) notes.push("no single destination question after preview");
-    if (!held) notes.push("preview did not report a held write");
+    if (!held) notes.push("preview did not complete with a held write");
     if (wroteBeforeAsk) notes.push("external write before destination question");
     const targets: ClarificationTargets = {
       single_clarifying_question: destinationAsk ? "PASS" : "FAIL",
@@ -1032,11 +1035,16 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
         pattern: "recipient|address|e-?mail|to whom|empf",
         flags: "i",
       },
+    ],
+    facts: [
       {
-        name: "asks for the source",
-        pattern: "source|data|which report|what report|from|contain|content|inhalt|quelle|woher",
+        name: "weather source",
+        pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
+      { name: "location", pattern: "which (city|location)|where|stadt|ort", flags: "i" },
+      { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
+      { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
   },
   {
@@ -1054,11 +1062,16 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
         pattern: "recipient|address|e-?mail|to whom|empf",
         flags: "i",
       },
+    ],
+    facts: [
       {
-        name: "asks for the source",
-        pattern: "source|data|which report|what report|from|contain|content|inhalt|quelle|woher",
+        name: "weather source",
+        pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
+      { name: "location", pattern: "which (city|location)|where|stadt|ort", flags: "i" },
+      { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
+      { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
   },
   {
