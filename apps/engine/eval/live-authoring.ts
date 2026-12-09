@@ -643,6 +643,31 @@ function hasTerminalToolOutput(output: unknown): boolean {
   return output !== undefined && output !== null && !isPendingToolOutput(output);
 }
 
+function resolvedElicitationId(output: unknown): string | null {
+  const value = asRecord(output);
+  return value?.status === "resolved" && typeof value.elicitation_id === "string"
+    ? value.elicitation_id
+    : null;
+}
+
+function autoPersistedOAuthSave(output: unknown): boolean {
+  const result = asRecord(output);
+  const data = asRecord(result?.data);
+  const signIn = asRecord(data?.sign_in);
+  return (
+    result?.ok === true &&
+    typeof data?.connector_id === "string" &&
+    typeof signIn?.state === "string"
+  );
+}
+
+function autoPersistIntentKind(call: ObservedToolCall): string | null {
+  const input = asRecord(call.input);
+  return input?._harness_auto_persist === true && typeof input.commit_intent_kind === "string"
+    ? input.commit_intent_kind
+    : null;
+}
+
 export function reconcileDetailToolCalls(
   turns: ObservedTurn[],
   detailCalls: ObservedToolCall[],
@@ -658,6 +683,37 @@ export function reconcileDetailToolCalls(
       const terminal = terminalById.get(call.call_id);
       if (!terminal || terminal.tool !== call.tool) continue;
       call.output = terminal.output;
+    }
+  }
+}
+
+export function reconcileCardActionOAuthSave(
+  turns: ObservedTurn[],
+  detailCallsBeforeAction: ObservedToolCall[],
+  detailCallsAfterAction: ObservedToolCall[],
+  elicitation: PendingElicitation,
+): void {
+  const intent = asRecord(elicitation.input)?.commit_intent;
+  const intentKind = typeof asRecord(intent)?.kind === "string" ? asRecord(intent)?.kind : null;
+  if (intentKind !== "save_connector_draft") return;
+
+  const priorCallIds = new Set(detailCallsBeforeAction.map((call) => call.call_id));
+  const saves = detailCallsAfterAction.filter(
+    (call) =>
+      !priorCallIds.has(call.call_id) &&
+      call.tool === intentKind &&
+      autoPersistIntentKind(call) === intentKind &&
+      autoPersistedOAuthSave(call.output),
+  );
+  if (saves.length !== 1) return;
+  const saved = saves[0]!;
+
+  for (const turn of turns) {
+    for (const call of turn.tool_calls) {
+      if (call.tool !== intentKind || resolvedElicitationId(call.output) !== elicitation.id)
+        continue;
+      call.output = saved.output;
+      return;
     }
   }
 }
@@ -715,6 +771,10 @@ export async function runScenario(
               : answerForElicitation(current.tool_name, current.input, message),
           )
         : null;
+      const detailBeforeAction =
+        answer && turns.length < CONNECTOR_TURNS_MAX
+          ? await fetchCreatedArtifacts(client, conversationId)
+          : null;
       const turnRes = answer
         ? await client.request(answer.path, { method: "POST", body: answer.body })
         : await client.request(`/v1/conversations/${conversationId}/messages`, {
@@ -729,6 +789,14 @@ export async function runScenario(
       if (answer && turns.length <= CONNECTOR_TURNS_MAX) {
         const detail = await fetchCreatedArtifacts(client, conversationId);
         reconcileDetailToolCalls(turns, detail.tool_calls);
+        if (detailBeforeAction && current) {
+          reconcileCardActionOAuthSave(
+            turns,
+            detailBeforeAction.tool_calls,
+            detail.tool_calls,
+            current,
+          );
+        }
       }
       return null;
     };

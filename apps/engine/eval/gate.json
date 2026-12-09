@@ -238,9 +238,17 @@
       "hash": "9bd8bd1ef1ff37dd229714be50b5506d2fbf3aea430b7d9db4b156a0217ae44f",
       "proven_at": "2026-12-08"
     },
+    "gh-org-top-repos-table": {
+      "hash": "3f146b4fd3c472344e229f49cc01b4aa1609fa1cc441a8e776815320637a1516",
+      "proven_at": "2026-12-09"
+    },
     "ta-js-transform-input-scope": {
-      "hash": "901e2731e58e643b844267f5c4b589b979a93ffa787adf88c6664e29c893a728",
-      "proven_at": "2026-12-08"
+      "hash": "1e7d3efb61feca817fd75a22af5e71bbf54a72997a75cbd7a71976121187724f",
+      "proven_at": "2026-12-09"
+    },
+    "ta-jsonata-variable-block": {
+      "hash": "e24d5c43496d185d7ef1b87c84ce39dd7afee9727b7fcbd502e9cae5b1a3bb3a",
+      "proven_at": "2026-12-09"
     },
     "underspecified-asks-first": {
       "hash": "1c4c97f5e7ce7a430577b02ec30a1f0ba31602f1f02cfe6b805e5481adeb39b0",
@@ -251,8 +259,8 @@
       "proven_at": "2026-11-30"
     },
     "weather-ranking-table": {
-      "hash": "7d64d01ac898d8bcd3827cebc4c01ed9b3445757389dac5527950c1050152aac",
-      "proven_at": "2026-12-08"
+      "hash": "b3250d99f3728fefe17afa83f38b9326a47ca11c58597d046851f9ce7125ad1e",
+      "proven_at": "2026-12-09"
     }
   }
 }
