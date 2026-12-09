@@ -651,21 +651,20 @@ export function scoreScenario(
   const llm_passes = extractLlmPasses(obs.results);
   const previews = extractPreviews(obs.results);
   const firstPreview = previews[0];
-  const corpusOf = (pv: Record<string, unknown>): string => {
-    if (spec.content_source === "final_output") {
-      const fo = pv.final_output;
-      return fo === undefined ? "" : (JSON.stringify(fo) ?? "");
+  const checkPreviewContent = (preview: Record<string, unknown> | undefined) => {
+    if (
+      !preview ||
+      typeof preview.error_code === "string" ||
+      asRecord(preview.sensitive_test_run)?.content_withheld === true
+    ) {
+      return { pass: false, failed: ["successful preview with visible content"] };
     }
-    return JSON.stringify(pv) ?? "";
+    const source = spec.content_source === "final_output" ? preview.final_output : preview;
+    return runContentChecks(JSON.stringify(source) ?? "", spec.content_checks);
   };
-  const firstContent = runContentChecks(
-    firstPreview ? corpusOf(firstPreview) : "",
-    spec.content_checks,
-  );
-  const first_preview_content_pass = previews.length > 0 && firstContent.pass;
-  const passIdx = previews.findIndex(
-    (pv) => runContentChecks(corpusOf(pv), spec.content_checks).pass,
-  );
+  const firstContent = checkPreviewContent(firstPreview);
+  const first_preview_content_pass = firstContent.pass;
+  const passIdx = previews.findIndex((preview) => checkPreviewContent(preview).pass);
   const previews_to_pass = passIdx >= 0 ? passIdx + 1 : null;
   const auto_repaired_first_preview = previewWasAutoRepaired(firstPreview);
   if (auto_repaired_first_preview) notes.push("AUTO-REPAIRED: first preview output site");
@@ -1014,6 +1013,7 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
       "Author a workflow that returns tomorrow's weather for Berlin as a short summary with the " +
       "minimum and maximum temperature in degrees Celsius. Preview it and save it when the preview is correct.",
     connectors: ["open-meteo"],
+    content_source: "final_output",
     content_checks: [
       { name: "temperature digits", pattern: "-?\\d+(\\.\\d+)?" },
       { name: "min/max present", pattern: "min|max|tmin|tmax", flags: "i" },
