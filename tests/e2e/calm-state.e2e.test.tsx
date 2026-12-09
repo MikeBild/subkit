@@ -46,7 +46,25 @@ test.each(
                 let text = "";
                 while (walker.nextNode()) {
                   const node = walker.currentNode;
-                  if (!node.parentElement || !visible(node.parentElement)) continue;
+                  const parent = node.parentElement;
+                  if (!parent || getComputedStyle(parent).visibility !== "visible") continue;
+                  let painted = true;
+                  for (
+                    let ancestor: Element | null = parent;
+                    ancestor;
+                    ancestor = ancestor.parentElement
+                  ) {
+                    const style = getComputedStyle(ancestor);
+                    if (
+                      style.display === "none" ||
+                      Number(style.opacity) === 0 ||
+                      style.contentVisibility === "hidden"
+                    ) {
+                      painted = false;
+                      break;
+                    }
+                  }
+                  if (!painted) continue;
                   const range = document.createRange();
                   range.selectNodeContents(node);
                   if ([...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0))
@@ -101,7 +119,9 @@ test.each(
                 (item, { style, ancestor }) => {
                   const duplicate = document.createElement("span");
                   duplicate.setAttribute("style", style);
-                  duplicate.innerHTML = ancestor ? "<span><span>Ready</span></span>" : "Ready";
+                  duplicate.innerHTML = ancestor
+                    ? '<span style="display:contents"><span>Ready</span></span>'
+                    : "Ready";
                   (item.querySelector(".inline-flex") ?? item).append(duplicate);
                 },
                 { style, ancestor },
@@ -114,6 +134,7 @@ test.each(
 
         for (const markup of [
           "Ready",
+          '<span style="display:contents"><span style="display:contents">Ready</span></span>',
           renderToStaticMarkup(<StatusDot tone="success" />),
           renderToStaticMarkup(<Pill tone="success">Ready</Pill>),
         ]) {

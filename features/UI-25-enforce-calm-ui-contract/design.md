@@ -73,3 +73,7 @@ The browser entries are tests/e2e/calm-state.e2e.test.tsx and tests/e2e/calm-tec
 ## Review of 59ae13427
 
 Use one Chromium layout-aware text traversal for status counting and dot grouping, with opacity checked through ancestors as well as geometry and CSS visibility. Hidden and transparent subtree controls remain positive; responsive painted duplicates remain negative. Retain every translator call's argument set, including empty sets, and scan the rendered text from each use rather than overwriting a key-wide substitution map. Test both caller orders using the actual approvals source. Preserve existing labels, exceptions, browser provisioning and reference scope.
+
+## Review of 6ea98fcf
+
+Count text using its Range geometry and ancestor paint properties, without requiring a box on display:contents wrappers. Retain the element-box predicate for dots. Exercise nested boxless responsive labels and hidden/transparent ancestors in the real CSS browser matrix. Discover production translation callers across Cockpit src instead of four filenames, retaining each call's supplied values. A source-reader seam tests the actual external-approvals and mcp-change-approvals components together in both locales. Unknown expressions remain conservative. No copy, exception, runtime UI, workflow or reference changes.

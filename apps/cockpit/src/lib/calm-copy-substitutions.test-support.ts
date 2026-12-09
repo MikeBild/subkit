@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import ts from "typescript";
 import { interpolate } from "./i18n";
 
-const sources = [
-  "../features/settings/external-approvals.tsx",
-  "../features/chat/model/start-model.ts",
-  "../features/vault/detail-parts.tsx",
-  "../features/vault/model/entries.ts",
-];
+const sourceRoot = resolve(import.meta.dir, "..");
+const sources = [...new Bun.Glob("**/*.{ts,tsx}").scanSync(sourceRoot)]
+  .filter((path) => !/\.(test|test-support|stories)\.|fixtures|(?:^|\/)i18n(?:\/|\.)/.test(path))
+  .map((path) => relative(import.meta.dir, resolve(sourceRoot, path)));
 export function substitutionUses(text: string) {
   const supplied = new Map<string, Record<string, string>[]>();
   const source = ts.createSourceFile(
@@ -52,10 +51,16 @@ export function substitutionUses(text: string) {
   visit(source);
   return supplied;
 }
-const supplied = new Map<string, Record<string, string>[]>();
-for (const path of sources)
-  for (const [key, uses] of substitutionUses(readFileSync(new URL(path, import.meta.url), "utf8")))
-    supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
+export function productionSubstitutionUses(
+  readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8"),
+) {
+  const supplied = new Map<string, Record<string, string>[]>();
+  for (const path of sources)
+    for (const [key, uses] of substitutionUses(readSource(path)))
+      supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
+  return supplied;
+}
+const supplied = productionSubstitutionUses();
 export function renderedGlossaryText(
   entry: { catalog: string; key: string; text: string },
   uses = supplied,
