@@ -34,6 +34,62 @@ const SCENARIO_TIMEOUT_MS = 10 * 60_000;
 const DELETE_RETRY_ATTEMPTS = 3;
 const DELETE_RETRY_DELAY_MS = 2_000;
 
+const EVAL_CONNECTORS: Record<
+  string,
+  {
+    slug: string;
+    name: string;
+    template_slug?: string;
+    base_url: string;
+    description?: string;
+    docs_markdown?: string;
+  }
+> = {
+  "open-meteo": {
+    slug: "eval-open-meteo",
+    name: "Eval weather fixture",
+    template_slug: "open-meteo",
+    base_url: "http://demo-api:8080",
+    docs_markdown: `# Eval weather fixture
+
+## Daily forecast
+
+Use GET /v1/forecast with latitude and longitude in decimal degrees, forecast_days for the requested period, and daily=temperature_2m_max,temperature_2m_min.
+
+The local fixture returns HTTP 200 and a JSON object with a daily property. daily.time contains ISO dates. daily.temperature_2m_max and daily.temperature_2m_min contain the maximum and minimum temperatures in degrees Celsius at the matching indices. The fixture returns seven daily samples.`,
+  },
+  "mail-sink": {
+    slug: "eval-local-mail-sink",
+    name: "Local eval mail sink",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only mail sink. POST /mail-sink accepts recipient, subject, and body and never delivers external email.",
+    docs_markdown: `# Local eval mail sink
+
+## Send a held test message
+
+Use \`POST /mail-sink\` with a JSON object containing required string fields \`recipient\`, \`subject\`, and \`body\`.
+
+The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery": "held" }\`. This connector is evaluation-only and never delivers external email.`,
+  },
+  github: {
+    slug: "eval-repository-api",
+    name: "Eval repository fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only repository API. It exposes a deterministic top-five repository listing for the eval-org organization.",
+    docs_markdown: `# Local eval repository API
+
+## List the ranked repositories
+
+Use \`GET /orgs/eval-org/repos?sort=updated&per_page=100\`. The API only accepts \`created\`, \`updated\`, \`pushed\`, or \`full_name\` for \`sort\`; it does not support sorting by stars.
+
+The response is a deliberately unsorted JSON array of repository objects. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five. This fixture never reaches an external service.`,
+  },
+};
+
 const DEFAULT_OUT = join(process.cwd(), "apps/engine/eval/out/live-authoring-report.json");
 
 export interface CliArgs {
@@ -166,6 +222,7 @@ export const ScenarioFileEntrySchema = z.object({
   content_source: z.enum(["envelope", "final_output"]).optional(),
   facts: z.array(ContentCheckSchema).optional(),
   approve_pending: z.boolean().optional(),
+  destination_after_preview: z.boolean().optional(),
 });
 const ScenarioFileSchema = z.array(ScenarioFileEntrySchema);
 
@@ -196,6 +253,7 @@ function loadScenariosFile(path: string): LiveScenarioSpec[] {
     ...(entry.answer_turns ? { answer_turns: entry.answer_turns } : {}),
     ...(entry.content_source ? { content_source: entry.content_source } : {}),
     ...(entry.approve_pending ? { approve_pending: true } : {}),
+    ...(entry.destination_after_preview ? { destination_after_preview: true } : {}),
     ...(entry.facts
       ? {
           facts: entry.facts.map((c) => ({
@@ -640,6 +698,43 @@ export async function runScenario(
   }
 }
 
+export async function provisionScenarioConnectors(
+  client: EngineClient,
+  spec: LiveRunSpec,
+  created: CreatedArtifact[],
+): Promise<void> {
+  for (const required of spec.connectors) {
+    const fixture = EVAL_CONNECTORS[required];
+    if (!fixture) throw new Error(`live eval connector fixture is not declared: ${required}`);
+    const res = await client.request("/v1/connectors", {
+      method: "POST",
+      body: JSON.stringify({
+        name: fixture.name,
+        slug: `${fixture.slug}-${spec.slug}`,
+        driver: "http",
+        environment: "dev",
+        auth_type: "none",
+        base_url: fixture.base_url,
+        ...(fixture.template_slug ? { template_slug: fixture.template_slug } : {}),
+        ...(fixture.description ? { description: fixture.description } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(await failureText(res, `POST fixture connector ${required}`));
+    const body = (await res.json()) as { id?: string; slug?: string };
+    if (typeof body.id !== "string")
+      throw new Error(`fixture connector ${required} returned no id`);
+    created.push({ kind: "connector", id: body.id, ...(body.slug ? { slug: body.slug } : {}) });
+    if (fixture.docs_markdown) {
+      const docs = await client.request(`/v1/connectors/${body.id}/docs/ingest`, {
+        method: "POST",
+        body: JSON.stringify({ source_type: "markdown", content: fixture.docs_markdown }),
+      });
+      if (!docs.ok)
+        throw new Error(await failureText(docs, `POST fixture connector docs ${required}`));
+    }
+  }
+}
+
 const DELETE_PATHS: Record<CreatedArtifact["kind"], (id: string) => string> = {
   workflow: (id) => `/v1/workflows/${id}`,
   knowledge_source: (id) => `/v1/knowledge-sources/${id}`,
@@ -788,10 +883,22 @@ async function main(): Promise<void> {
   const runWithRetry = (spec: LiveRunSpec, key: string) =>
     withFaultRetry(
       async () => {
-        const obs = await runScenario(client, spec);
-        observations.push(obs);
-        if (args.cleanup) awaitingCleanup.set(key, collectCreatedArtifacts(obs));
-        return { value: obs, error: obs.error };
+        const fixtures: CreatedArtifact[] = [];
+        try {
+          await provisionScenarioConnectors(client, spec, fixtures);
+          const obs = await runScenario(client, spec);
+          observations.push(obs);
+          if (args.cleanup)
+            awaitingCleanup.set(key, [...collectCreatedArtifacts(obs), ...fixtures]);
+          return { value: obs, error: obs.error };
+        } catch (error) {
+          if (args.cleanup) {
+            const result = await deleteArtifacts(client, fixtures);
+            cleanupTotals.deleted += result.deleted.length;
+            cleanupTotals.failures.push(...result.failures);
+          }
+          throw error;
+        }
       },
       async (_obs, fault, error, attempt) => {
         console.log(`  provider fault (${fault}), attempt ${attempt}/${MAX_ATTEMPTS}: ${error}`);

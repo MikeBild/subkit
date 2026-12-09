@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { deleteArtifacts, type EngineClient } from "../live-authoring.ts";
+import {
+  deleteArtifacts,
+  type EngineClient,
+  provisionScenarioConnectors,
+} from "../live-authoring.ts";
 import {
   artifactsFromToolResult,
   type CreatedArtifact,
@@ -295,4 +299,29 @@ describe("deleteArtifacts", () => {
     const result = await deleteArtifacts(client, [{ kind: "workflow", id: "w1" }]);
     expect(result.failures).toEqual(["DELETE workflow:w1 → connect ECONNREFUSED"]);
   });
+});
+
+test("forecast docs identify the local operation and partial provisioning preserves its cleanup id", async () => {
+  const fixtures: CreatedArtifact[] = [];
+  let contract = "";
+  const client: EngineClient = {
+    engine_url: "http://engine.example.test",
+    async request(path, init) {
+      if (path === "/v1/connectors")
+        return Response.json({ id: "weather-id", slug: "eval-open-meteo-test" });
+      expect(path).toBe("/v1/connectors/weather-id/docs/ingest");
+      contract = JSON.parse(String(init?.body)).content;
+      return new Response("ingest failed", { status: 503 });
+    },
+  };
+  await expect(
+    provisionScenarioConnectors(
+      client,
+      { slug: "test", goal: "forecast", connectors: ["open-meteo"] },
+      fixtures,
+    ),
+  ).rejects.toThrow("503");
+  expect(contract).toContain("GET /v1/forecast");
+  expect(contract).toContain("daily.temperature_2m_max");
+  expect(fixtures).toEqual([{ kind: "connector", id: "weather-id", slug: "eval-open-meteo-test" }]);
 });
