@@ -3,6 +3,7 @@ import { networkInterfaces } from "node:os";
 import type { Db } from "../db/client.ts";
 import { McpDbOAuthClientProvider } from "../mcp/client/oauth-provider.ts";
 import { runWithTestEnv } from "../test-helpers/determinism/env.ts";
+import { _withDriverFetchForTests } from "./drivers/fetch-seam.ts";
 import { executePlannedHttpRequest } from "./drivers/http.ts";
 import { _withEgressLookupForTests, _withEgressTenantOriginForTests } from "./egress-guard.ts";
 
@@ -114,14 +115,17 @@ test("bug #1025: own local connector and non-local private redirect remain reach
 });
 
 test("bug #1025: remote OAuth accepts Request inputs without bypassing local-target checks", async () => {
-  // bind-wildcard-allowed: remote-origin regression binds one explicit non-loopback interface, never a wildcard.
-  const remote = Bun.serve({
-    hostname: remoteHost,
-    port: 0,
-    async fetch(request) {
-      return new Response(await request.text());
+  let transportCalls = 0;
+  const echo = Object.assign(
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      transportCalls++;
+      const received = new Request(input, init);
+      expect(received.method).toBe("POST");
+      expect(new URL(received.url).protocol).toBe("https:");
+      return new Response(await received.text());
     },
-  });
+    { preconnect() {} },
+  );
   const provider = new McpDbOAuthClientProvider({
     db,
     tenant_id: "fixture",
@@ -133,24 +137,22 @@ test("bug #1025: remote OAuth accepts Request inputs without bypassing local-tar
     interactive: true,
     request_source: "api",
   });
-  try {
-    await runWithTestEnv({ NODE_ENV: "development" }, () =>
-      _withEgressTenantOriginForTests(
-        async () => "self_hosted",
-        async () => {
+  await runWithTestEnv({ NODE_ENV: "development" }, () =>
+    _withEgressTenantOriginForTests(
+      async () => "self_hosted",
+      () =>
+        _withDriverFetchForTests(echo, async () => {
           const response = await provider.fetch(
-            new Request(remote.url, { method: "POST", body: "payload" }),
+            new Request("https://93.184.216.34/resource", { method: "POST", body: "payload" }),
           );
           expect(await response.text()).toBe("payload");
           await expect(provider.fetch(new Request("http://127.0.0.1/token"))).rejects.toThrow(
             "local_target_from_remote_origin",
           );
-        },
-      ),
-    );
-  } finally {
-    remote.stop(true);
-  }
+          expect(transportCalls).toBe(1);
+        }),
+    ),
+  );
 });
 
 test("bug #1025: remote OAuth hostname resolving to loopback is refused", async () => {
