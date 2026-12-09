@@ -97,12 +97,12 @@ export function useCardState(conversationId: string | null) {
   );
 
   const typed = useCallback((cardId: CardId, text: string) => {
-    dispatch({ type: "typed", cardId, text });
+    dispatch({ type: "typed", cardId, text, at: new Date().toISOString() });
   }, []);
 
   const typedElicitation = useCallback((elicitationId: string, text: string) => {
     const cardId = cardIdForElicitation(flowRef.current, elicitationId);
-    if (cardId) dispatch({ type: "typed", cardId, text });
+    if (cardId) dispatch({ type: "typed", cardId, text, at: new Date().toISOString() });
   }, []);
 
   const busy = useCallback((cardId: string) => isCardBusy(flow.cards[cardId]), [flow]);

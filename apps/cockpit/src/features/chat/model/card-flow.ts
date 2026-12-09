@@ -75,6 +75,7 @@ export interface CardEntry {
   readonly pending: ActRequest | null;
   readonly failure: CardFailure | null;
   readonly typed: string | null;
+  readonly typedAt: string | null;
 }
 
 export interface CardFlow {
@@ -100,7 +101,12 @@ export type CardEvent =
       readonly card: ServerCard | null;
     }
   | { readonly type: "failed"; readonly cardId: CardId }
-  | { readonly type: "typed"; readonly cardId: CardId; readonly text: string };
+  | {
+      readonly type: "typed";
+      readonly cardId: CardId;
+      readonly text: string;
+      readonly at?: string;
+    };
 
 type Transition<T extends CardEvent["type"]> = (
   flow: CardFlow,
@@ -111,7 +117,7 @@ const newer = (incoming: ServerCard, current: ServerCard) =>
   Date.parse(incoming.updated_at) >= Date.parse(current.updated_at);
 
 function merge(entry: CardEntry | undefined, card: ServerCard): CardEntry {
-  if (!entry) return { card, pending: null, failure: null, typed: null };
+  if (!entry) return { card, pending: null, failure: null, typed: null, typedAt: null };
   if (entry.card.state !== "open" && card.state === "open") return entry;
   if (!newer(card, entry.card) && card.state === entry.card.state) return entry;
   return {
@@ -172,7 +178,7 @@ const TRANSITIONS: { readonly [K in CardEvent["type"]]: Transition<K> } = {
     const entry = flow.cards[event.cardId];
     const text = event.text.trim();
     if (!entry || !text || entry.typed === text) return flow;
-    return put(flow, { ...entry, typed: text });
+    return put(flow, { ...entry, typed: text, typedAt: event.at ?? null });
   },
 };
 
