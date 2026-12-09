@@ -151,3 +151,7 @@ Plain and destructured parameters share the same effective-argument projection b
 ## Tuple argument normalization
 
 Normalize statically known array/tuple spreads and their local/imported initializers into runtime argument positions before both parameter branches apply shared defaults. Unknown spreads remain unknown, never proven omission. Keep parameter projection and producer tracing unchanged. Compare scanner key results to executed JavaScript for empty tuples, explicit overrides and positional shifts; retain real settings DE/EN supplied/missing controls and existing isolated deadlines.
+
+## Returned fixed tuples
+
+Use the existing TypeScript checker to expand proven fixed, required tuple elements when syntax/initializer tracing cannot resolve a spread expression. Preserve each element's type for key/default resolution; optional and rest shapes remain unresolved. Runtime-oracle and real settings matrices cover returned empty, undefined and overriding tuples with unchanged DE/EN substitutions, baseline and deadlines.

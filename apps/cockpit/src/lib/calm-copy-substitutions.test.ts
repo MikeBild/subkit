@@ -510,6 +510,9 @@ for (const scalar of [false, true])
           "",
           "undefined",
           "...([] as const)",
+          "...empty()",
+          "...returnedUndefined()",
+          "...alternate()",
           "...([undefined] as const)",
           '...(["workspace.mcpChanges.loadFailed"] as const)',
           '"workspace.approvals.httpTargetInvalid"',
@@ -527,6 +530,9 @@ for (const scalar of [false, true])
           .replace(
             "const { t } = useI18n();",
             `const { t } = useI18n();
+        const empty = (): readonly [] => [];
+        const returnedUndefined = (): readonly [undefined] => [undefined];
+        const alternate = (): readonly ["workspace.mcpChanges.loadFailed"] => ["workspace.mcpChanges.loadFailed"];
         type MessageKey = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
         const message = (${
           scalar
@@ -537,7 +543,7 @@ for (const scalar of [false, true])
           )
           .replace('t("workspace.mcpChanges.loadFailed")', `message(${argument})`);
         const uses = substitutionUses(source, caller);
-        const usesDefault = !argument.includes("loadFailed");
+        const usesDefault = !argument.includes("loadFailed") && !argument.includes("alternate");
         expect(uses.get("workspace.approvals.httpTargetInvalid")).toEqual(
           usesDefault ? [supplied ? { origin: " " } : {}] : undefined,
         );

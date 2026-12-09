@@ -77,8 +77,10 @@ export function keyProvenance(program: ts.Program) {
       );
     return pushes.get(symbol)!;
   };
+  const projectedTypes = new Map<ts.Node, ts.Type>();
+  const typeAt = (node: ts.Node) => projectedTypes.get(node) ?? checker.getTypeAtLocation(node);
   const typeKeys = (node: ts.Node): string[] => {
-    const type = checker.getTypeAtLocation(node);
+    const type = typeAt(node);
     const alternatives = type.isUnion() ? type.types : [type];
     return alternatives.every((part) => part.isStringLiteral())
       ? alternatives.map((part) => (part as ts.StringLiteralType).value)
@@ -110,9 +112,22 @@ export function keyProvenance(program: ts.Program) {
       return values;
     }
     const target = symbolAt(node)?.valueDeclaration;
-    return target && ts.isVariableDeclaration(target) && target.initializer
-      ? tupleElements(target.initializer, seen)
-      : undefined;
+    if (target && ts.isVariableDeclaration(target) && target.initializer) {
+      const values = tupleElements(target.initializer, seen);
+      if (values) return values;
+    }
+    const type = typeAt(node);
+    if (!checker.isTupleType(type)) return undefined;
+    const tuple = type as ts.TypeReference;
+    if (
+      (tuple.target as ts.TupleType).elementFlags.some((flag) => flag !== ts.ElementFlags.Required)
+    )
+      return undefined;
+    return checker.getTypeArguments(tuple).map((elementType) => {
+      const value = ts.factory.createIdentifier("tupleValue");
+      projectedTypes.set(value, elementType);
+      return value;
+    });
   };
   const argumentAt = (call: ts.CallExpression, position: number): ts.Expression | undefined => {
     let index = 0;
@@ -138,7 +153,7 @@ export function keyProvenance(program: ts.Program) {
       if (!value) return fallback ? project(fallback, keys, defaults, visited) : [];
       if (visited.has(value)) return [];
       visited = new Set(visited).add(value);
-      const valueType = checker.getTypeAtLocation(value);
+      const valueType = typeAt(value);
       if (fallback && valueType.flags & ts.TypeFlags.Undefined)
         return project(fallback, keys, defaults, visited);
       if (defaults.size && ts.isConditionalExpression(value))
@@ -309,6 +324,7 @@ export function keyProvenance(program: ts.Program) {
       }
     }
     if (path.length) return [];
+    if (projectedTypes.has(node)) return typeKeys(node);
     if (declaration && ts.isParameter(declaration)) return typeKeys(node);
     const type = checker.getTypeAtLocation(node);
     return type.isStringLiteral() ? [type.value] : [];
