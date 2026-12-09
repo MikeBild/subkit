@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { setConfigKey } from "../../config/loader.ts";
+import { loadConfig, setConfigKey } from "../../config/loader.ts";
 import { insertMcpOAuthState } from "../../connectors/oauth-states.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { now } from "../../utils/clock.ts";
+import { withMcpCredentialObserver } from "./credential-observation.ts";
 import { makeMcpOAuthProvider } from "./oauth-provider.ts";
 import { sdkAuth } from "./sdk-auth.ts";
 import { seedMcpConnector } from "./test-fixtures.ts";
@@ -11,6 +12,10 @@ import { seedMcpConnector } from "./test-fixtures.ts";
 let ctx: TestDb;
 beforeAll(async () => {
   ctx = await createTestDb("local-issuer-1027");
+  await loadConfig({
+    env: { DATABASE_URL: ctx.url, NODE_ENV: "test" },
+    configPathOverride: `${process.env.SOFAKIT_WORK ?? "/tmp"}/oauth-1027-config.json`,
+  });
   await setConfigKey("server.public_base_url", "", { force: true });
 });
 afterAll(async () => {
@@ -116,7 +121,11 @@ test("bug #1027: local MCP discovers a separate local issuer, signs in and renew
     ).toBe("AUTHORIZED");
     expect((await callback.tokens())?.access_token).toBe("access-1");
     const renewal = provider(false);
-    expect(await sdkAuth(renewal, { serverUrl, fetchFn: renewal.fetch })).toBe("AUTHORIZED");
+    expect(
+      await withMcpCredentialObserver(undefined, () =>
+        sdkAuth(renewal, { serverUrl, fetchFn: renewal.fetch }),
+      ),
+    ).toBe("AUTHORIZED");
     expect((await renewal.tokens())?.access_token).toBe("access-2");
     expect(grants).toEqual(["authorization_code", "refresh_token"]);
   } finally {
