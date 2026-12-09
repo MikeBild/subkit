@@ -1,8 +1,10 @@
 import { hyperlink } from "@chat-ui/index.ts";
 import { lastAssistantText, type SkSessionState, type TurnEvent } from "@cli-core/index.ts";
 import { OAuthApprovalInputSchema } from "@shared/elicitation-constants.ts";
+import { finalRunLinkUrl } from "@shared/final-run-link.ts";
 import { formatCitationsFooter, terminalAssistantCitations } from "../lib/citations-footer.ts";
 import { BrowserUrlSchema, defaultOpenBrowser } from "../lib/open-browser.ts";
+import { FINAL_RUN_LINK_LINE } from "../render/final-run-link.ts";
 
 type RenderLineSink = (s: string) => void;
 
@@ -48,6 +50,11 @@ export const renderFrame = (ev: TurnEvent, line: RenderLineSink): void => {
       break;
     }
     case "elicit_request": {
+      const finalRunLink = finalRunLinkUrl(ev.input);
+      if (finalRunLink) {
+        line(`  ! ${FINAL_RUN_LINK_LINE} ${hyperlink(finalRunLink)}`);
+        break;
+      }
       const oauthUrl = extractOAuthUrl(ev.input);
       if (oauthUrl) {
         line(`  ! authorization needed: ${ev.summary}`);

@@ -266,7 +266,7 @@ describe("HTTP temporary execution previews", () => {
     expect(response.status).toBe(404);
   });
 
-  test("a saved workflow without authority is durably held, including explicit preview and rerun", async () => {
+  test("a saved workflow without authority is durably held; releasing its held run without authority is refused", async () => {
     const [workflow] = await ctx.db
       .insert(workflows)
       .values({
@@ -314,8 +314,15 @@ describe("HTTP temporary execution previews", () => {
         headers: { authorization: `Bearer ${ctx.apiKey}`, "content-type": "application/json" },
         body: JSON.stringify({ hold_writes: false }),
       });
-      expect(rerun.status).toBe(200);
-      const rerunResult = RunResponseSchema.parse(await rerun.json());
+      expect(rerun.status).toBe(409);
+      expect(await rerun.json()).toMatchObject({ code: "execution_authority_required" });
+      const held = await fetch(`${ctx.baseUrl}/v1/executions/${result.execution_id}/rerun`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${ctx.apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      expect(held.status).toBe(200);
+      const rerunResult = RunResponseSchema.parse(await held.json());
       expect(rerunResult.hold_writes).toBe(true);
       expect(rerunResult.steps?.find((step) => step.step_key === "send")?.held).toBe(true);
     }

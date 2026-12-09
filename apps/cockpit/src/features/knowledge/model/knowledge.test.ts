@@ -10,11 +10,9 @@ import {
   entryView,
   failedSourceRemedy,
   fileView,
-  groupBy,
   isOpenEntry,
   lineDiff,
   MAX_FILE,
-  matches,
   previewedUpload,
   relTime,
   sectionTarget,
@@ -88,18 +86,6 @@ function proposal(
 }
 
 describe("list helpers", () => {
-  it("matches is case-insensitive and an empty query matches everything", () => {
-    expect(matches("", "x")).toBe(true);
-    expect(matches("ORDERS", "Orders API", null)).toBe(true);
-    expect(matches("zzz", "Orders API", undefined)).toBe(false);
-  });
-  it("groupBy keeps first-seen group order, null key gives one group", () => {
-    expect(groupBy([1, 2, 3, 4], (n) => (n % 2 ? "odd" : "even"))).toEqual([
-      ["odd", [1, 3]],
-      ["even", [2, 4]],
-    ]);
-    expect(groupBy([1], null)).toEqual([["", [1]]]);
-  });
   it("relTime counts minutes, hours and days back from now", () => {
     expect(relTime("2026-11-21T11:59:50Z", NOW, "en")).toBe("1 min. ago");
     expect(relTime("2026-11-21T10:00:00Z", NOW, "en")).toBe("2 hr. ago");

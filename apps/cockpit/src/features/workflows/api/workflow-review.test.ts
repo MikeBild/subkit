@@ -35,7 +35,16 @@ test("ambiguous completion errors require checking the persisted result", () => 
 });
 
 test("a changed or expired receipt requires another review", () => {
-  expect(workflowReviewFailure(new ApiError(409, {}, null), true)).toBe("stale");
+  expect(
+    workflowReviewFailure(new ApiError(409, { code: "workflow_review_stale" }, null), true),
+  ).toBe("stale");
+  expect(workflowReviewFailure(new ApiError(409, {}, null), true)).toBe("blocked");
+  expect(
+    workflowReviewFailure(
+      new ApiError(410, { code: "review_elicitation_unavailable" }, null),
+      false,
+    ),
+  ).toBe("superseded");
   expect(workflowReviewFailure(new ApiError(410, {}, null), true)).toBe("expired");
   expect(workflowReviewFailure(new ApiError(422, {}, null), true)).toBe("blocked");
   expect(workflowReviewFailure(new ApiError(403, {}, null), true)).toBe("failed");

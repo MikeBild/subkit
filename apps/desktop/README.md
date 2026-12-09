@@ -157,8 +157,9 @@ build as too old for it.
 ## Server contract the shell codes against
 
 The shell needs a server of at least `MIN_SERVER_VERSION` in `src/shared/server-contract.ts`,
-the first release with the local capabilities, the live view and the device routes. It reports
-an older server as too old.
+the first release with the local capabilities, the live view, the device routes and the card
+route `POST /v1/conversations/{id}/cards/{card_id}/act` that answers a step waiting on this
+device. It reports an older server as too old.
 
 - `GET /.well-known/service-descriptor.json` with `version` and `clients.desktop`:
   `min_version` and `login` with `start`, `session`, `callback` (`subkit://callback`),

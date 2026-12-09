@@ -49,6 +49,7 @@ import {
   deliverPendingNativeElicitationCore,
   type NativeElicitationTransport,
 } from "./conversation-native-elicitation.ts";
+import { finalRunLinkReply } from "./final-run-link-reply.ts";
 import { buildToolAnnotations } from "./tool-meta.ts";
 import { projectTurnEnvelopeForClient } from "./turn-projection.ts";
 
@@ -570,6 +571,13 @@ export async function handleConversationTool(
       });
       const refusal = await refuseApprovalElicitation(db, principal, parsed.data);
       if (refusal) return refusal;
+      const linked = await finalRunLinkReply(db, principal, {
+        tool: name,
+        conversation_id: parsed.data.conversation_id,
+        elicitation_id: parsed.data.elicitation_id,
+        output: parsed.data.output,
+      });
+      if (linked) return linked;
       return await withReservedConversationTurn(
         db,
         principal.tenant_id,
@@ -624,6 +632,17 @@ export async function handleConversationTool(
     if (name === "conversation_commit") {
       const parsed = CommitArgs.safeParse(args);
       if (!parsed.success) return errorText("conversation_id is required");
+      const linked =
+        (await isConversationReadable(db, {
+          tenant_id: principal.tenant_id,
+          conversation_id: parsed.data.conversation_id,
+          principal,
+        })) &&
+        (await finalRunLinkReply(db, principal, {
+          tool: name,
+          conversation_id: parsed.data.conversation_id,
+        }));
+      if (linked) return linked;
       return readConversationCommit(db, principal, parsed.data.conversation_id);
     }
 

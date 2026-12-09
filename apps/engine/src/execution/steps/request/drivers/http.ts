@@ -42,7 +42,7 @@ import {
 import { GOVERNANCE_REFUSALS } from "../../../state.ts";
 import type { RequestDigest, RequestMeta, StepResult } from "../../../types.ts";
 import { buildStepErrorDetail } from "../../error-detail.ts";
-import { requestFailureEvidence } from "../circuit-evidence.ts";
+import { requestFailureEvidence, requestRateLimit } from "../circuit-evidence.ts";
 import { RequestError } from "../errors.ts";
 import type { DoOnePageParams } from "../http-attempt.ts";
 import {
@@ -632,6 +632,7 @@ async function httpFailure(x: HttpExchange, err: unknown): Promise<StepResult> {
       p.ctx.db,
       activeConnector,
       requestFailureEvidence(err, d.timeout_ctrl.signal.aborted && !p.ctx.signal.aborted),
+      { started_at_ms: d.start, now_ms: d.clock.now(), rate_limit: requestRateLimit(err) },
     );
   }
   if (

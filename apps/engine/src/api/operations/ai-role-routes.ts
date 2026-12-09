@@ -120,6 +120,12 @@ export const setAiRoleRouteOperation = defineOperation<
         undefined,
         "ai_connection_policy_refused",
       );
+    if (saved === "capability_missing")
+      return reject.unprocessable(
+        `The chosen model cannot serve the ${input.role} role. Pick a model with that capability.`,
+        undefined,
+        "ai_role_capability_missing",
+      );
     return saved === "missing_connection" ? reject.notFound("AI connection") : input;
   },
   http: {
@@ -138,7 +144,7 @@ export const setAiRoleRouteOperation = defineOperation<
       403: "Forbidden",
       404: "Connection not found",
       409: "Connection refused by workspace policy",
-      422: "The hosted trial role takes one target",
+      422: "The hosted trial role takes one target, or a model lacks the role's capability",
     },
     toInput: ({ param, json }) => ({
       ...(param as z.infer<typeof PathParams>),

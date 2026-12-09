@@ -10,6 +10,10 @@ const workflow = readFileSync(
 );
 const affected = workflow.slice(workflow.indexOf("\n  affected:"));
 
+test("affected shards install Chromium for every local browser sign-in test", () => {
+  expect(affected).toContain("local-(passkey|password-browser)");
+});
+
 test("the changed source coverage floor includes renamed files", () => {
   const selection = affected.match(/changed=\$\(git diff[^\n]+/)?.[0];
   expect(selection).toBeDefined();
@@ -86,6 +90,57 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
     expect(affected).toMatch(/path: \$\{\{ runner\.temp \}\}\/shard-logs\/\*\*\/\*\.log/);
     expect(affected).toContain("apps/engine/src/notifications/cockpit-push-attention.test.ts");
     expect(affected).toContain(file);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Docker test files never run while browser tests share the runner network", () => {
+  const root = mkdtempSync(join(tmpdir(), "subkit-pr-docker-apart-"));
+  const head = join(root, "head");
+  const runnerTemp = join(root, "runner-temp");
+  const events = join(root, "events.log");
+  const files = [
+    "apps/engine/src/http/routes/cockpit-events.test.ts",
+    "tests/docker/bootstrap.docker.test.ts",
+    "tests/docker/surface-crud.docker.test.ts",
+    "tests/e2e/invited-first-run.e2e.test.ts",
+  ];
+  try {
+    mkdirSync(head);
+    mkdirSync(runnerTemp);
+    writeFileSync(join(head, "shard.txt"), `${files.join("\n")}\n`);
+    writeFileSync(
+      join(root, "bun"),
+      [
+        "#!/bin/sh",
+        'if [ "$1" != scripts/test-files-isolated.ts ]; then exit 0; fi',
+        `echo "start $2" >> "${events}"`,
+        "sleep 0.3",
+        `echo "end $2" >> "${events}"`,
+        "exit 0",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const script = affected
+      .split("Run the shard and compare failures with the base commit")[1]!
+      .split("        run: |\n")[1]!
+      .split("      - name:")[0]!
+      .replace(/^ {10}/gm, "");
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      cwd: head,
+      env: { ...process.env, PATH: `${root}:${process.env.PATH}`, RUNNER_TEMP: runnerTemp },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("all shard tests passed");
+    const log = readFileSync(events, "utf8").trim().split("\n");
+    expect(log).toHaveLength(files.length * 2);
+    const firstDockerStart = log.findIndex((line) => /^start .*\.docker\.test\.ts$/.test(line));
+    const lastOtherEnd = log.findLastIndex(
+      (line) => line.startsWith("end ") && !line.endsWith(".docker.test.ts"),
+    );
+    expect(firstDockerStart).toBeGreaterThan(lastOtherEnd);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

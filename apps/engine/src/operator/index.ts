@@ -6,4 +6,5 @@ export {
   type SnoozePlan,
   splitSnoozed,
 } from "./core/attention.ts";
+export { buildOperatorHealthSummary } from "./health-digest.ts";
 export { invalidateTenantState } from "./tenant-state.ts";

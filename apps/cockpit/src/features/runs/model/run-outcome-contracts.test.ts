@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import fc from "fast-check";
 import {
+  runHeaderBadge,
   runPermissionBasis,
   runPermissionEvidence,
   runTraceEvidence,
@@ -101,4 +102,21 @@ test("trace evidence only builds an audit link for a recorded trace and permitte
     id: "trace",
     href: null,
   });
+});
+
+test("the run header badge shows a held run as waiting and every other run by its status", () => {
+  expect(runHeaderBadge({ status: "succeeded", outcome: { kind: "held" } })).toEqual({
+    held: true,
+    state: "you",
+  });
+  expect(runHeaderBadge({ status: "succeeded", outcome: null, held_effects: true })).toEqual({
+    held: true,
+    state: "you",
+  });
+  expect(runHeaderBadge({ status: "succeeded" })).toEqual({ held: false, state: "done" });
+  expect(runHeaderBadge({ status: "failed", outcome: { kind: "failed" } })).toEqual({
+    held: false,
+    state: "failed",
+  });
+  expect(runHeaderBadge({ status: "unknown_status" })).toEqual({ held: false, state: "stopped" });
 });

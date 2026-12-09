@@ -7,8 +7,8 @@ audience: public
 ---
 ## Dein erster Workflow
 
-Am Ende dieses Kapitels hast du einen freigegebenen Workflow und einen ersten Run, dessen Schritte du nachlesen kannst.
-Du beschreibst eine Aufgabe im Chat, speicherst den Workflow, gibst ihn frei, startest ihn und liest das Ergebnis.
+Am Ende dieses Kapitels hast du einen bestätigten Workflow und einen ersten Run, dessen Schritte du nachlesen kannst.
+Du beschreibst eine Aufgabe im Chat, lässt SubKit sie ausprobieren, bestätigst sie einmal und liest das Ergebnis.
 Das funktioniert in SubKit Cloud und auf einer selbst betriebenen Engine gleich.
 
 Willst du zuerst mit Beispieldaten arbeiten, führt dich der persönliche Einstieg bis zum ersten Probe-Run. [SubKit auf dich einstellen](setup.md#subkit-auf-dich-einstellen)
@@ -40,53 +40,45 @@ Selbst betrieben ohne Anmeldeanbieter? Wähle stattdessen **Mit API-Schlüssel a
 
 Gut zu wissen: Eine kleine Aufgabe lässt sich leichter prüfen. Erweitern kannst du den Workflow später im selben Chat.
 
-### Den Workflow speichern
+### Ausprobieren lassen
 
-Ist der Workflow fertig, speichert SubKit ihn als inaktive Version. Je nach Freigabeeinstellung bestätigst du das Speichern. Speichern startet nichts. Der Workflow erscheint jetzt unter **Workflows**.
-
-Mit der Regel **Immer vorher fragen** zeigt SubKit vorher eine Karte **Workflow-Entwurf speichern**:
-
-1. Öffne **Was sich ändert** und lies, welche Schritte und Ziele enthalten sind.
-2. Wähle **Inaktive Version speichern**.
-
-[Wann SubKit fragt](setup.md#wann-subkit-fragt) erklärt, welche Schritte fragen und welche ohne Frage laufen.
+Ist der Workflow fertig, probiert SubKit ihn in einem Probe-Run aus. Ein Probe-Run liest wirklich aus deinen Systemen und hält jede Anfrage zurück, die etwas ändern würde. So wird nichts geschrieben. Bis hierhin fragt SubKit nichts, und außerhalb von SubKit hat sich nichts geändert.
 
 Ohne Chat legst du einen Workflow unter **Workflows** mit **Workflow erstellen** an. Der Assistent führt dich durch **Wie**, **Was**, **Wann** und **Prüfen**.
 
-### Freigeben, worauf er zugreifen darf
+### Einmal bestätigen
 
-Eine neue Version berührt nichts außerhalb von SubKit, bis ein Mensch sie freigibt.
-Ohne Freigabe startet ein Run nur als Probe-Run ohne Wirkung.
+Ein neuer Workflow berührt nichts außerhalb von SubKit, bis ein Mensch ihn bestätigt. Nach einem bestandenen Probe-Run zeigt der Chat dafür eine Karte:
 
-1. Öffne **Workflows** und klicke auf deinen Workflow. Seine Seite öffnet sich mit dem Tab **Übersicht**.
-   Die Statuszeile zeigt **Wartet auf Freigabe** oder **Nicht freigegeben**.
-2. Wähle in der Statuszeile **Freigeben**.
-3. Prüfe **Umgebung**, **Gültigkeit** sowie **Operationen und externe Ziele**.
-4. Bestätige mit **Freigeben**.
-   **Nur übernehmen** übernimmt die Version, ohne Runs freizugeben.
-
-![Freigabedialog für „Invoice export v1“ mit der Umgebung „Test“, der Gültigkeit „Bis auf Widerruf“, einem Lesezugriff auf die Sales reporting API, keinem Schreibzugriff und den Schaltflächen „Nur übernehmen“ und „Freigeben“](images/first-workflow-approval.de.webp)
-
-Die Freigabe startet keinen Run. Eine Freigabe gilt für eine Umgebung und eine Dauer.
-Eine neue Version braucht keine neue Freigabe, solange sie nicht mehr Systeme, Adressen oder Schreibrechte anfasst als die freigegebene. Greift sie weiter, fragt SubKit erneut und nennt den Unterschied.
-Unter **Übersicht › Freigaben** kannst du sie jederzeit widerrufen.
-Hat eine Freigabe noch ein Ablaufdatum, macht **Unbefristet machen** im selben Tab daraus eine Freigabe bis auf Widerruf und hebt auch eine Run-Grenze auf. Ist nur noch eine Run-Grenze übrig, heißt die Aktion **Run-Grenze aufheben**.
-Bietet dir der Chat eine Freigabe an, öffnet sie denselben Dialog.
-
-| Feld | Was es festlegt |
+| Zeile | Was sie sagt |
 | --- | --- |
-| **Umgebung** | Wo die Runs erlaubt sind, zum Beispiel **Echtbetrieb**. |
-| **Operationen und externe Ziele** | Welche Dienste und Adressen der Workflow erreicht. Jeder Dienst trägt das Logo seines Anbieters. |
-| **Gültigkeit** | Wie lange die Freigabe gilt: **7 Tage**, **30 Tage** oder **Bis auf Widerruf**. **Bis auf Widerruf** ist vorausgewählt. Dieselbe Wahl hast du, wenn du im Chat eine gespeicherte Änderung prüfst. |
+| **Läuft in** | Wo der Workflow läuft: **Echtbetrieb** oder **Test**. |
+| **Was er tut** | Jeder Connector mit dem, was der Workflow dort liest oder schreibt. |
+| **Danach automatisch** | Der Zeitplan, wenn der Workflow einen hat. |
+| „Der erste Run nutzt die Eingaben aus dem Probe-Run.“ | Der erste echte Run wiederholt den Probe-Run, diesmal mit seinen Schreibzugriffen. |
 
-**Start aus dem Chat.** Auch mit **Immer vorher fragen** fragt SubKit vor einem Start nicht, wenn eine gültige Freigabe genau diesen Run deckt: dieselbe Version, dieselbe Umgebung und unveränderte Wirkung. Der Audit-Trail nennt die Freigabe, die den Start gedeckt hat. In zwei Fällen fragt SubKit weiterhin: wenn ein Run Daten aus einem früheren Run weitergibt und wenn du der Unterhaltung gesagt hast, jeden Start zu bestätigen.
+Wähle einen von drei Buttons:
 
-**Wenn SubKit ohne neue Version erneut fragt.** Eine Freigabe gilt für die Connectors, wie sie geprüft wurden. Wird ein Connector neu angemeldet oder ändert sich seine Konfiguration, braucht der Workflow heute eine neue Prüfung, auch wenn seine Schritte gleich geblieben sind.
+- **Speichern und jetzt ausführen** speichert den Workflow, schaltet ihn ein und startet den ersten Run. Der Chat macht mit dem Ergebnis weiter.
+- **Nur speichern** speichert ihn als Entwurf. Noch läuft nichts.
+- **Nicht jetzt** schaltet nichts ein. Bitte später im Chat darum, ihn auszuführen, dann öffnet sich die Karte wieder.
 
-**Wenn Freigeben fehlt.** Ein Schritt braucht eine Grenze, bevor eine Freigabe ihn abdecken kann. Eine Grenze legt fest, wohin der Schritt senden oder speichern darf, welche Werte sich ändern dürfen und wie viel er senden darf. Fehlt eine Grenze, lautet der Status **Umbau nötig vor der Freigabe** und bietet **Grenzen festlegen** an.
+Hat der Probe-Run keine Eingaben hinterlassen, heißt der erste Button **Im Echtbetrieb einschalten** oder **In der Testumgebung einschalten**: Er speichert den Workflow und schaltet ihn ohne Run ein.
+
+Du kannst auch im Chat antworten. Ist das die einzige offene Karte, wirkt „ja“ oder „los“ wie **Speichern und jetzt ausführen** und „nur speichern“ wie **Nur speichern**. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst. Eine Freigaberegel deines Arbeitsbereichs, die jede Wirkung des Workflows abdeckt, bestätigt ihn für dich. Die Karte zeigt dann „Durch die Regel ‚…‘ bestätigt.“ [Wann SubKit fragt](setup.md#wann-subkit-fragt) erklärt diese Regeln.
+
+Diese eine Bestätigung deckt Speichern, Einschalten, den Zeitplan und den ersten Run ab, auch bei einem Workflow, der nur liest. Eine bestätigte Version läuft ohne Rückfrage weiter, auch nach Zeitplan, bis du sie unter **Übersicht › Freigaben** widerrufst. Eine neue Version braucht keine neue Bestätigung, solange sie nicht mehr Systeme, Adressen oder Schreibrechte anfasst als die bestätigte. Greift sie weiter, fragt SubKit erneut und nennt den Unterschied. Bei Vier-Augen-Freigabe zeigt die Karte „Gespeichert. Eine zweite Person muss noch zustimmen, bevor er läuft.“
+
+**Start aus dem Chat.** Schaltest du **Vor dem Schreiben fragen** ein, kommt nur eine Frage hinzu: SubKit fragt vor einem Schreibzugriff, der noch nicht bestätigt ist. Ein Start aus dem Chat läuft deshalb ohne Rückfrage, wenn die Bestätigung genau diesen Run deckt: dieselbe Version, dieselbe Umgebung und unveränderte Wirkung. Der Audit-Trail nennt die Bestätigung, die den Start gedeckt hat. In zwei Fällen fragt SubKit weiterhin: wenn ein Run Daten aus einem früheren Run weitergibt und wenn du der Unterhaltung gesagt hast, jeden Start zu bestätigen. [Wann SubKit fragt](setup.md#wann-subkit-fragt) erklärt die Einstellung.
+
+**Wenn SubKit ohne neue Version erneut fragt.** Eine Bestätigung gilt für die Connectors, wie sie geprüft wurden. Wird ein Connector neu angemeldet oder ändert sich seine Konfiguration, braucht der Workflow eine neue Bestätigung, auch wenn seine Schritte gleich geblieben sind.
+
+**Ein Connector, den es nur in Test gibt.** Braucht er keine Anmeldung, etwa eine öffentliche Wetter-API, sagt die Karte „Übernimmt 1 öffentlichen Konnektor in den Echtbetrieb: …“, und deine Bestätigung zieht ihn zusammen mit dem Workflow dorthin um. Der Workflow behält seine Version, nichts muss doppelt angelegt werden, und der Audit-Trail hält den Umzug fest. Danach gibt es den Connector nicht mehr in Test, auch nicht für andere Workflows, die ihn nutzen. Ein neuer Workflow damit bekommt trotzdem seinen Probe-Run: Der Probe-Run liest über den umgezogenen Connector und hält jede Anfrage zurück, die etwas ändern würde. Ein Run in Test, der etwas schreiben würde, wird abgelehnt. Ein Connector mit Anmeldung oder Schlüssel bleibt in Test. Die Karte sagt dann, dass es ihn nur in der Testumgebung gibt, und du bittest SubKit im Chat, ihn in den Echtbetrieb zu übernehmen. Dafür braucht es das Recht `connector:promote`.
+
+**Wenn ein Schritt eine Grenze braucht.** Ein Schritt braucht eine Grenze, bevor eine Bestätigung ihn abdecken kann. Eine Grenze legt fest, wohin der Schritt senden oder speichern darf, welche Werte sich ändern dürfen und wie viel er senden darf. Fehlt eine Grenze, lautet der Status **Umbau nötig vor der Freigabe** und bietet **Grenzen festlegen** an.
 
 1. Wähle **Grenzen festlegen**. SubKit liest, was der Schritt in früheren Runs getan hat, und listet die vorgeschlagenen Grenzen auf.
-2. Prüfe die Liste und wähle **Grenzen übernehmen**. SubKit speichert eine neue Version und zeigt sie dir zur Freigabe. Werte, die eine Grenze auflistet, werden im Workflow gespeichert, prüfe sie deshalb vor der Freigabe.
+2. Prüfe die Liste und wähle **Grenzen übernehmen**. SubKit speichert eine neue Version und zeigt sie dir zur Bestätigung. Werte, die eine Grenze auflistet, werden im Workflow gespeichert, prüfe sie deshalb vor der Bestätigung.
 3. Ist der Schritt noch nie gelaufen, wähle **Probe-Run starten**. Ein Probe-Run liest wirklich aus deinen Systemen und hält jede Anfrage zurück, die etwas ändern würde. So wird nichts geschrieben.
 
 Vier Arten von Schritten können eine Grenze bekommen, die sie bisher nicht bekommen konnten:
@@ -104,7 +96,7 @@ Manches bleibt außerhalb jeder Grenze, weil die Grenze sonst nichts mehr aussag
 - eine Mail, deren Empfänger aus Daten stammen,
 - Daten, die aus einem früheren Run weitergegeben werden.
 
-Wähle bei solchen Schritten **Im Chat beheben**: SubKit baut genau diese Schritte um, prüft sie ohne Live-Wirkungen und speichert einen Entwurf. Danach gibst du die neue Version frei.
+Wähle bei solchen Schritten **Im Chat beheben**: SubKit baut genau diese Schritte um, prüft sie ohne Live-Wirkungen und speichert einen Entwurf. Danach bestätigst du die neue Version.
 
 **Entfernen, was der Workflow angelegt hat.** Ein Workflow, der etwas anlegt und später wieder entfernt, kann diese IDs nicht im Voraus auflisten. SubKit führt stattdessen ein Verzeichnis dessen, was jeder Workflow angelegt hat:
 
@@ -114,15 +106,17 @@ Wähle bei solchen Schritten **Im Chat beheben**: SubKit baut genau diese Schrit
 - Eine ID wird höchstens einmal entfernt. Wiederholt sich die Entfernung, durch einen erneuten Versuch oder einen späteren Run, sendet SubKit nichts, und der Schritt gelingt mit genau der Ausgabe der ersten Entfernung. Nur das Audit-Protokoll und die Logs kennzeichnen sie als wiederholt und nennen den Run und Schritt, die die ID entfernt haben; ein sensibler Workflow speichert diese Ausgabe versiegelt. Eine Entfernung, die bestätigt wurde, bevor SubKit solche Ausgaben gespeichert hat, wird ohne Ausgabe wiederholt und sendet weiterhin nichts. Bleibt der Ausgang einer Entfernung unklar, etwa nach einer Zeitüberschreitung oder einem Serverfehler, lehnt SubKit jede weitere Entfernung dieser ID mit `delete_target_outcome_unknown` ab. Prüfe dann das Zielsystem.
 - Ein Probe-Run hält beide Schritte zurück und vermerkt nichts.
 
-### Den Workflow starten
+### Erneut ausführen
 
-1. Wähle auf der Workflow-Seite **Starten**.
+1. Wähle auf der Workflow-Seite **Jetzt ausführen**.
 2. Fülle das Formular aus, wenn der Workflow Eingaben verlangt. Alle Eingaben auf einmal tippst du unter **Alle Eingaben als Text** ein.
-3. Wähle **Starten**, um zu bestätigen. Der Dialog sagt **Startet einen Run mit der freigegebenen Version.**
-   Ohne Freigabe heißt der Button **Probe-Run starten**.
+3. Wähle **Starten**, um zu bestätigen. Bei einer bestätigten Version sagt der Dialog **Läuft im Echtbetrieb mit der bestätigten Version v… Seine Schreibzugriffe gehen ohne weitere Rückfrage raus.**
+   Ohne Bestätigung heißt der Button **Probe-Run starten**. **Echtbetrieb bestätigen** daneben öffnet den Freigabedialog: Prüfe **Umgebung** sowie **Operationen und externe Ziele** und wähle **Freigeben**.
 
 Du siehst **Run gestartet**. Ist der Button nicht verfügbar, nennt der Hinweis den Grund, zum Beispiel
-**Schalte den Workflow vor dem Starten ein.**
+**Schalte den Workflow vor dem Starten ein.** Auf der Seite eines beendeten Runs startet **Erneut starten** dieselbe Version noch einmal.
+
+**Zurückgehaltene Runs.** Ein Run, dessen Schreibzugriffe zurückgehalten wurden, steht im Verlauf als **Gehalten · nichts geschrieben**. Er zählt nie als erfolgreich und fließt nicht in die Erfolgsquote ein. Sobald deine Bestätigung seine Version deckt, bietet die Seite des Runs **Jetzt senden** an: Ein Klick sendet die zurückgehaltenen Schreibzugriffe einmal.
 
 ### Das Ergebnis prüfen
 
@@ -133,7 +127,7 @@ Du siehst **Run gestartet**. Ist der Button nicht verfügbar, nennt der Hinweis 
 
    ![Erfolgreicher Run von „CRM contact sync“ mit einem Schritt „Dienst abfragen“, dem Auftraggeber „API“ und den eingeklappten Abschnitten „Warum erlaubt“ und „Technische Angaben“](images/first-workflow-run-result.de.webp)
 
-3. Optional: Wähle **Im Audit-Trail**, um zu sehen, wer den Run gestartet und freigegeben hat.
+3. Optional: Wähle **Im Audit-Trail**, um zu sehen, wer den Run gestartet und bestätigt hat.
 
 ### Einen einzelnen Schritt ausprobieren
 
@@ -161,9 +155,10 @@ Gut zu wissen:
 
 | Was du siehst | Was du tust |
 | --- | --- |
-| Das Ergebnis des Runs ist mit **Ergebnis des Probe-Runs – nicht geschrieben** überschrieben | Die Version ist noch nicht freigegeben. Folge „Freigeben, worauf er zugreifen darf“. |
-| „Nicht gestartet (…): Für diesen Run gibt es keine gültige Freigabe.“ | Die Freigabe fehlt, ist abgelaufen oder aufgebraucht. Gib erneut frei oder verlängere sie. |
-| „… muss neu verbunden werden“ | Öffne den Connector unter **Connectors** und wähle **Neu anmelden**. |
+| Das Ergebnis des Runs ist mit **Ergebnis des Probe-Runs – nicht geschrieben** überschrieben | Die Version ist noch nicht bestätigt. Folge „Einmal bestätigen“. |
+| „Nicht gestartet (…): Für diesen Run gibt es keine gültige Freigabe.“ | Die Bestätigung fehlt oder wurde widerrufen. Bitte im Chat darum, den Workflow auszuführen, oder wähle auf der Workflow-Seite **Echtbetrieb bestätigen**. |
+| **Gehalten · nichts geschrieben** | Die Schreibzugriffe wurden zurückgehalten. Öffne den Run und wähle **Jetzt senden**, sobald deine Bestätigung die Version deckt. |
+| „… muss neu verbunden werden“ | Öffne den Connector unter **Einstellungen** › **Konnektoren** und wähle **Neu anmelden**. |
 | **Du darfst diesen Workflow nicht starten.** | Bitte eine Administratorin oder einen Administrator um eine Rolle, die Workflows starten darf. |
 | Ein Schritt ist fehlgeschlagen | Öffne den Run, lies den Fehler und beschreibe ihn im selben Chat. SubKit schlägt eine Korrektur vor, die du erneut prüfst. |
 

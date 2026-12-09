@@ -7,7 +7,6 @@ export const REFUSAL_COPY: Record<
   Record<RefusalKind, { title: string; line: (retryAfter: number | null) => string }> & {
     reload: string;
     code: string;
-    context: string;
   }
 > = {
   en: {
@@ -34,7 +33,6 @@ export const REFUSAL_COPY: Record<
     },
     reload: "Reload",
     code: "Code",
-    context: "Engine",
   },
   de: {
     rate_limited: {
@@ -61,6 +59,5 @@ export const REFUSAL_COPY: Record<
     },
     reload: "Neu laden",
     code: "Code",
-    context: "Engine",
   },
 };

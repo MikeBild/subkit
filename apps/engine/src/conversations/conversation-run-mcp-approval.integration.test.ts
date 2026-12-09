@@ -37,7 +37,10 @@ const fakeClient: McpClientLike = {
 };
 
 async function withResourceServer<T>(run: () => Promise<T>): Promise<T> {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   await closeDb();
   testEnv.DATABASE_URL = tdb.url;
   try {

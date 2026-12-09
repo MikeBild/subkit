@@ -3,8 +3,7 @@ import { createHash,randomBytes } from 'node:crypto';
 import { readFileSync,writeFileSync } from 'node:fs';
 const out=process.env.QA_RESULTS, base=process.env.QA_BASE;
 assert.equal(new URL(base).hostname,'127.0.0.1');
-const release=JSON.parse(readFileSync(out+'/release.json'));
-const version=release.tag.replace(/^v/,'');
+const version=JSON.parse(readFileSync(out+'/release.json')).version;
 const now=()=>new Date().toISOString();
 const report={started:now(),surface:'Engine HTTP',http:[],attempts:[]};
 const hash=body=>createHash('sha256').update(body).digest('hex');
@@ -60,7 +59,7 @@ await goal('http-reference-bilingual-bundle-preserves-translated-chapter',llms+'
   assert.equal(a.status,200);assert.equal(b.status,200);
   const bundle=JSON.parse(a.body),page=bundle.pages.find(p=>p.slug==='desktop-sign-in'),en=page?.locales.en,de=page?.locales.de;
   row.actual={versions:[a.headers.get('x-subkit-docs-version'),b.headers.get('x-subkit-docs-version')],locales:bundle.locales,en:en?.title,de:de?.title,headings:[en?.headings.length,de?.headings.length],sameBundle:hash(a.bytes)===hash(b.bytes),hasTopLevelVersion:Object.hasOwn(bundle,'version')};
-  assert.deepEqual(bundle.locales,['en','de']);assert.deepEqual(row.actual.versions,[release.version,release.version]);
+  assert.deepEqual(bundle.locales,['en','de']);assert.deepEqual(row.actual.versions,[version,version]);
   assert.equal(row.actual.sameBundle,true);assert.equal(row.actual.hasTopLevelVersion,false);
   assert.ok(en?.title&&de?.title&&en.title!==de.title&&en.body!==de.body);
   assert.ok(en.headings.length>0&&de.headings.length>0);

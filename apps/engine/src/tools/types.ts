@@ -13,6 +13,7 @@ export type ToolModeRule =
   | "workspace_external_rule"
   | "workspace_change_rule"
   | "connector_trust"
+  | "creation_preparation"
   | "authority_covered"
   | "user_instruction"
   | "standing_rule"

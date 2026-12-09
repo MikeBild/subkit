@@ -16,6 +16,7 @@ import { logger } from "../../../logging/index.ts";
 import { recordRequestRetry } from "../../../observability/instrumentation.ts";
 import type { Clock } from "../../clock.ts";
 import type { MaterializedRequest } from "../../prepared-request.ts";
+import type { RunWrites } from "../../types.ts";
 import { RequestError } from "./errors.ts";
 import {
   type RateLimitDeadlineScope,
@@ -24,6 +25,7 @@ import {
   rateLimitSleepOverride,
 } from "./rate-limit.ts";
 import { backoffMs, isIdempotent, type RetryPolicy } from "./retry.ts";
+import { notRepeatedError, requestIsWrite, retrySkip } from "./write-retry.ts";
 
 export interface FetchAttemptResult {
   status: number;
@@ -121,6 +123,7 @@ export interface DoOnePageParams {
   connector_slug?: string | null;
   retry_policy: RetryPolicy;
   retry_safe: boolean;
+  run_writes?: RunWrites;
   accepted_statuses?: ReadonlySet<number>;
   idempotency_key_base?: string;
   last_idempotency_key?: { value: string | null };
@@ -191,6 +194,7 @@ export function classifyTransportError(
 export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult> {
   let attempt = 0;
   let lastErr: unknown = null;
+  const write = requestIsWrite(p.method, p.retry_safe);
   while (attempt < p.max_attempts) {
     attempt += 1;
     if (attempt > 1) p.retry_counter.value += 1;
@@ -233,7 +237,8 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
         }
         return res;
       }
-      const is_additional_retry_status = p.retry_policy.additional_retry_statuses.has(res.status);
+      const is_additional_retry_status =
+        !write && p.retry_policy.additional_retry_statuses.has(res.status);
       const rateLimit =
         res.status === 403 || res.status === 429
           ? rateLimitDelayMs({
@@ -254,6 +259,15 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
           retry_after_s: after != null ? Math.round(after / 1000) : null,
           rate_limited: true,
         });
+        const skip = retrySkip(write, p.run_writes);
+        if (skip)
+          throw notRepeatedError({
+            skip,
+            status: res.status,
+            rate_limited: true,
+            health_hint,
+            retry_after: res.headers["retry-after"] ?? null,
+          });
         if (rateLimit.kind === "fail" || (attempt >= p.max_attempts && res.status !== 429)) {
           logger.warn({
             module: "execution",
@@ -270,7 +284,7 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
             `upstream rate limit (http ${res.status}) does not reset before the ${p.deadline_scope} deadline; run the workflow again after the provider's reset time`,
             "upstream_rate_limited",
             res.status,
-            { health_hint },
+            { health_hint, retry_after: res.headers["retry-after"] ?? null },
           );
         }
         if (attempt >= p.max_attempts) {
@@ -303,7 +317,31 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
         continue;
       }
       if (res.status >= 500) {
-        if (!p.retry_safe && !isIdempotent(p.method) && !is_additional_retry_status) {
+        const skip = retrySkip(write, res.status === 503 ? p.run_writes : undefined);
+        if (skip)
+          throw notRepeatedError({
+            skip,
+            status: res.status,
+            rate_limited: false,
+            health_hint: healthHintMeta(res.status, res.headers, {
+              slug: p.connector_slug,
+              url: p.url,
+            }),
+          });
+        const unavailable =
+          res.status === 503
+            ? rateLimitDelayMs({
+                status: res.status,
+                headers: res.headers,
+                body: res.body,
+                attempt,
+                now_ms: rateLimitNow(),
+                backoff_base_ms: p.retry_policy.backoff_base_ms,
+                deadline_ms: p.deadline_ms,
+                limited: true,
+              })
+            : null;
+        if (attempt >= p.max_attempts || unavailable?.kind === "fail") {
           throw new RequestError(`http ${res.status}`, "http_5xx", res.status, {
             health_hint: healthHintMeta(res.status, res.headers, {
               slug: p.connector_slug,
@@ -311,15 +349,10 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
             }),
           });
         }
-        if (attempt >= p.max_attempts) {
-          throw new RequestError(`http ${res.status}`, "http_5xx", res.status, {
-            health_hint: healthHintMeta(res.status, res.headers, {
-              slug: p.connector_slug,
-              url: p.url,
-            }),
-          });
-        }
-        const wait = backoffMs(attempt, p.retry_policy.backoff_base_ms);
+        const wait =
+          unavailable?.kind === "wait"
+            ? unavailable.delay_ms
+            : backoffMs(attempt, p.retry_policy.backoff_base_ms);
         logger.info({
           module: "execution",
           action: "request.retry",
@@ -333,7 +366,7 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
           connector_id: p.connector_id ?? null,
         });
         recordRequestRetry({ connector_id: p.connector_id ?? null, reason: "http_5xx" });
-        await sleep(wait, p.signal);
+        await (rateLimitSleepOverride() ?? sleep)(wait, p.signal);
         continue;
       }
       if (is_additional_retry_status) {

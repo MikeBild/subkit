@@ -15,6 +15,7 @@ import { deviceLabel } from "../shared/server-contract.ts";
 import type { ErrorLog } from "./error-log.ts";
 import type { IpcHandle } from "./local-ipc.ts";
 import { LocalWorkspaceController } from "./local-workspace.ts";
+import { deviceMemorySource } from "./memory-profile.ts";
 import type { SecretVault } from "./vault.ts";
 
 export interface LocalShellHost {
@@ -44,6 +45,7 @@ export class LocalWorkspaceShell {
       resourcesPath: process.resourcesPath,
       repo: resolve(app.getAppPath(), "../.."),
       deviceLabel: () => deviceLabel(hostname()),
+      memory: () => deviceMemorySource.current(),
       sessionFor: (origin) => host.sessionFor(origin),
       window: () => host.connectWindow(),
       onChange: () => host.render(),

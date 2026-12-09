@@ -54,7 +54,9 @@ import {
 } from "@/features/runs";
 import { useOpenRunSheet } from "@/features/workflows/hooks/run-sheet";
 import { reviewTarget } from "@/features/workflows/model/review-target";
+import { recordText, workflowSummary } from "@/features/workflows/model/workflow-record";
 import {
+  deletedConnectorReference,
   STRIP_STATE_KEYS,
   stripActionKey,
   type WaitingConnector,
@@ -78,6 +80,7 @@ import {
   workflowSchedules,
   workflowVersions,
 } from "../model/automation-panel-model";
+import { ScheduleAutoPauseNotice, workflowSchedulesQuery } from "./schedule-auto-pause";
 import {
   type WorkflowDiagnosis,
   WorkflowGateDiagnosis,
@@ -105,6 +108,7 @@ export interface WorkflowAutomation {
   noteRejectedRepair: (stepId: string) => void;
   refresh: () => void;
   runEnvironment: RunEnvironment | null | undefined;
+  grantEnvironment: "dev" | "prod" | undefined;
 }
 
 export function useWorkflowAutomation(
@@ -278,6 +282,7 @@ export function useWorkflowAutomation(
     refresh,
     runEnvironment:
       items === null || authorities.error ? undefined : liveRunEnvironment(items, now),
+    grantEnvironment: undecided || environment === null ? undefined : environment,
   };
 }
 
@@ -624,11 +629,71 @@ export function WorkflowStatus({
             target.kind === "prepared" ? "authority.versionPrepared" : "authority.versionRunning",
             { version: target.version == null ? "—" : `v${target.version}` },
           )}
-          initialEnvironment={state.environment}
+          initialEnvironment={automation.grantEnvironment}
           openRequest={automation.grantRequest}
           onCompleted={automation.refresh}
         />
       ) : null}
     </div>
+  );
+}
+
+export function WorkflowStatusBlock({
+  record,
+  title,
+  permissions,
+  automation,
+  lastRun,
+  views,
+  noSteps,
+  onOffersApproval,
+  onAddStep,
+}: {
+  record: Record<string, unknown>;
+  title: string;
+  permissions: readonly string[];
+  automation: WorkflowAutomation;
+  lastRun:
+    | (Pick<Execution, "status" | "started_at" | "created_at"> & { held_effects?: boolean })
+    | null;
+  views: readonly { definition: { connectorId: string | null; connector: string | null } }[];
+  noSteps: boolean;
+  onOffersApproval?: (offers: boolean) => void;
+  onAddStep?: () => void;
+}) {
+  const id = automation.workflowId;
+  const autoPaused = Boolean(
+    useQuery(workflowSchedulesQuery(id)).data?.schedules.some((entry) => entry.auto_pause),
+  );
+  const waiting = useWaitingConnector(
+    views.map((view) => ({
+      connectorId: view.definition.connectorId,
+      connector: view.definition.connector,
+    })),
+  );
+  const lastExecutedAt = recordText(record, "last_executed_at");
+  return (
+    <>
+      <ScheduleAutoPauseNotice workflowId={id} canWrite={permissions.includes("workflow:write")} />
+      <WorkflowStatus
+        automation={automation}
+        workflow={workflowSummary(record)}
+        workflowName={title}
+        health={recordText(record, "health_state")}
+        disabled={record.lifecycle === "archived"}
+        lastRun={
+          lastRun ??
+          (lastExecutedAt
+            ? { status: "unknown", started_at: lastExecutedAt, created_at: lastExecutedAt }
+            : null)
+        }
+        waitingConnector={deletedConnectorReference(record.connector_references) ?? waiting}
+        autoPaused={autoPaused}
+        permissions={permissions}
+        noSteps={noSteps}
+        onOffersApproval={onOffersApproval}
+        onAddStep={onAddStep}
+      />
+    </>
   );
 }

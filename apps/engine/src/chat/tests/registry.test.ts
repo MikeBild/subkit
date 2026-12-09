@@ -1,22 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import type { ChatAdapter } from "../adapter.ts";
+import type { ChannelGateway as ChatAdapter } from "../gateway.ts";
 import { ChatAdapterRegistry } from "../registry.ts";
-import type {
-  ApprovalCard,
-  ChatDelivery,
-  ChatEvent,
-  ChatPlatform,
-  VerifiedEvent,
-} from "../types.ts";
+import type { ChatDelivery, ChatPlatform } from "../types.ts";
 
 function makeFakeAdapter(platform: ChatPlatform = "slack"): ChatAdapter {
   return {
     platform,
-    verify: async () => null as VerifiedEvent | null,
-    receive: async (ev: VerifiedEvent) => ev as unknown as ChatEvent,
     send: async (_: ChatDelivery) => ({ platform_message_id: "m" }),
     update: async () => {},
-    sendApproval: async (_: ApprovalCard) => ({ platform_message_id: "ap" }),
+    ingest: async () => new Response(null),
   };
 }
 
@@ -28,10 +20,10 @@ describe("ChatAdapterRegistry.unregister", () => {
     r.register({ tenant_id: "t1", platform: "slack", workspace_id: "T_A" }, a);
     r.register({ tenant_id: "t2", platform: "slack", workspace_id: "T_B" }, b);
     r.registerFallback("slack", a);
-    expect(r.findVerifier("slack")).toBe(a);
+    expect(r.findInbound("slack", undefined)).toBe(a);
 
     r.unregister({ tenant_id: "t1", platform: "slack", workspace_id: "T_A" });
-    expect(r.findVerifier("slack")).toBe(b);
+    expect(r.findInbound("slack", undefined)).toBe(b);
   });
 
   test("removing the only adapter clears the fallback", () => {
@@ -39,10 +31,10 @@ describe("ChatAdapterRegistry.unregister", () => {
     const a = makeFakeAdapter();
     r.register({ tenant_id: "t1", platform: "slack", workspace_id: "T_A" }, a);
     r.registerFallback("slack", a);
-    expect(r.findVerifier("slack")).toBe(a);
+    expect(r.findInbound("slack", undefined)).toBe(a);
 
     r.unregister({ tenant_id: "t1", platform: "slack", workspace_id: "T_A" });
-    expect(r.findVerifier("slack")).toBeNull();
+    expect(r.findInbound("slack", undefined)).toBeNull();
   });
 
   test("removing a non-fallback adapter leaves the fallback intact", () => {
@@ -54,6 +46,6 @@ describe("ChatAdapterRegistry.unregister", () => {
     r.registerFallback("slack", a);
 
     r.unregister({ tenant_id: "t2", platform: "slack", workspace_id: "T_B" });
-    expect(r.findVerifier("slack")).toBe(a);
+    expect(r.findInbound("slack", undefined)).toBe(a);
   });
 });

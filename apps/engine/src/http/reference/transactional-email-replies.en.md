@@ -64,12 +64,12 @@ You can also describe this workflow in the Cockpit chat. The chat knows this pro
 2. In the source, save the request UUID and the original payload before sending.
 3. Send the UUID in the signed body and in `webhook-id`.
 4. Ask an operator to review version, sender, connection, signed source, field paths, byte limit and run limits.
-5. Activate the workflow and approve it.
+5. Confirm the workflow once: in the chat with **Save and run now**, or on the workflow page with **Confirm for production**. **Save and run now** repeats the trial run with its writes and sends one real reply, so give the trial run a controlled recipient.
 
 ### Test the reply
 
 1. Send a test request to a controlled recipient.
-2. Check that the signed source still exists after activation.
+2. Check that the signed source still exists after the confirmation.
 3. Connect the public form.
 4. Send the same request twice and check that one message arrives.
 

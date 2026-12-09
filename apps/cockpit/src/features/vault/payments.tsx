@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Panel } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { CreditCard } from "lucide-react";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { toast } from "sonner";
@@ -376,6 +377,28 @@ export function PaymentApprovalFor({ id, onClose }: { id: string; onClose(): voi
   );
 }
 
+const PAYMENT_PANEL = "px-4 py-1";
+const PAYMENT_ROW = "flex flex-wrap items-center gap-3 py-3";
+
+export function PaymentRowsSkeleton({ rows = 1 }: { rows?: number }) {
+  return (
+    <Panel className={PAYMENT_PANEL}>
+      <ul aria-hidden className="divide-y" data-slot="payment-rows-skeleton">
+        {Array.from({ length: rows }, (_, index) => (
+          <li key={index} className={PAYMENT_ROW}>
+            <Skeleton className="size-4" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3 w-28" />
+            </span>
+            <Skeleton className="h-10 w-24 rounded-control" />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 export function PaymentsSection({
   linkedId,
   onLinkHandled,
@@ -386,7 +409,7 @@ export function PaymentsSection({
   const { t, locale } = useI18n();
   const [openId, setOpenId] = useState<string | null>(linkedId);
   const { payments, items, open, missing, forget } = useOpenPayment(openId);
-  if (!payments.isPending && !payments.isError && items.length === 0 && !openId) return null;
+  if (!payments.isError && items.length === 0 && !openId) return null;
   return (
     <section
       className="grid gap-2"
@@ -396,7 +419,12 @@ export function PaymentsSection({
       <SectionHeading id="vault-payments-title">{t("vault.payments.title")}</SectionHeading>
       <p className="text-sm text-muted-foreground">{t("vault.payments.intro")}</p>
       {payments.isPending ? (
-        <DataState state="loading" testId="vault-payments-loading" />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          testId="vault-payments-loading"
+          skeleton={<PaymentRowsSkeleton />}
+        />
       ) : payments.isError ? (
         <DataState
           state="error"
@@ -410,12 +438,12 @@ export function PaymentsSection({
           {t("vault.payments.empty")}
         </p>
       ) : (
-        <Panel className="px-4 py-1">
+        <Panel className={PAYMENT_PANEL}>
           <ul className="divide-y">
             {items.map((payment) => (
               <li
                 key={payment.id}
-                className="flex flex-wrap items-center gap-3 py-3"
+                className={PAYMENT_ROW}
                 data-testid={`vault-payment-${payment.id}`}
               >
                 <CreditCard aria-hidden="true" className="size-4 text-muted-foreground" />

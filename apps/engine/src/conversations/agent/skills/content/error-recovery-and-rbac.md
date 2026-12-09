@@ -25,7 +25,7 @@ ACCESS RULES (RBAC):
 
 AUDIT + ELICITATION:
 - Every tenant_write you execute writes an audit_log entry via the tool. Surface that back.
-- ask_user_confirm pauses the loop until the operator answers. On `confirmed`: proceed. On `declined`: explain the next option. On `partial`: apply only the approved subset.
+- An engine card pauses the loop until the person answers (several open cards: ask which one). On `confirmed`: proceed. On `declined`: explain the next option. On `partial`: apply only the approved subset.
 
 TOOL INTERACTION LOGS:
 - Tool results may include an `interactionLog` array recording user UI actions on that specific tool call. Treat it as immutable history. A `user_tested` entry does NOT mean the change was applied — only `user_confirmed` or `user_partial` mean applied.

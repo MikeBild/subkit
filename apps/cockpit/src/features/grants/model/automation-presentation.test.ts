@@ -4,6 +4,7 @@ import {
   automationCard,
   carryOverChoice,
   recommendedAutomationEnvironment,
+  scheduleNoteKey,
 } from "@/features/grants/model/automation-presentation";
 import { automationState } from "@/features/grants/model/automation-state";
 import {
@@ -177,4 +178,17 @@ test("automation cards retain the actionable and calm state contracts", () => {
       0,
     ),
   ).toMatchObject({ hintKey: "chat.automationCard.review.hint.any" });
+});
+
+test("the schedule note only speaks about a schedule that exists", () => {
+  const daily = { kind: "schedule", cron: "0 8 * * *", tz: "Europe/Berlin" };
+  expect(scheduleNoteKey(undefined, undefined)).toBeNull();
+  expect(scheduleNoteKey(null, { kind: "request" })).toBeNull();
+  expect(scheduleNoteKey({ kind: "request" }, { kind: "request" })).toBeNull();
+  expect(scheduleNoteKey(daily, { ...daily })).toBe("chat.activation.scheduleKept");
+  expect(scheduleNoteKey(daily, { ...daily, cron: "0 9 * * *" })).toBe(
+    "chat.activation.scheduleChanged",
+  );
+  expect(scheduleNoteKey(null, daily)).toBe("chat.activation.scheduleChanged");
+  expect(scheduleNoteKey(daily, undefined)).toBe("chat.activation.scheduleChanged");
 });

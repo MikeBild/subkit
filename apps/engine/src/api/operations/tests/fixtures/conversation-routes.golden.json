@@ -75,7 +75,7 @@
   "http.reviews.prepare.api-key": "{\"status\":403,\"body\":{\"code\":\"human_confirmation_required\",\"message\":\"a signed-in browser session is required to review a workflow\",\"trace_id\":\"<trace>\"}}",
   "http.reviews.prepare.cross-site": "{\"status\":403,\"body\":{\"code\":\"csrf_rejected\",\"message\":\"cross-site browser writes are not allowed\"}}",
   "http.reviews.prepare.invalid": "{\"status\":400,\"body\":{\"code\":\"bad_request\",\"message\":\"request validation failed\",\"trace_id\":\"<trace>\",\"details\":{\"formErrors\":[],\"fieldErrors\":{\"elicitation_id\":[\"Invalid input: expected string, received undefined\"],\"activate\":[\"Invalid input: expected boolean, received string\"]}}}}",
-  "http.reviews.prepare.missing": "{\"status\":409,\"body\":{\"code\":\"review_elicitation_unavailable\",\"message\":\"the pending save confirmation is unavailable\",\"trace_id\":\"<trace>\"}}",
+  "http.reviews.prepare.missing": "{\"status\":410,\"body\":{\"code\":\"review_elicitation_unavailable\",\"message\":\"the pending save confirmation is unavailable\",\"trace_id\":\"<trace>\"}}",
   "http.reviews.prepare.no-csrf": "{\"status\":403,\"body\":{\"code\":\"csrf_rejected\",\"message\":\"a valid X-Subkit-CSRF header is required\"}}",
   "http.snapshots": "{\"status\":200,\"body\":{\"ok\":true,\"tool\":\"list_draft_snapshots\",\"tool_call_id\":\"<uuid:7>\",\"data\":{\"count\":0,\"snapshots\":[]},\"logs\":[],\"diffs\":[]}}",
   "http.snapshots.invalid": "{\"status\":400,\"body\":{\"code\":\"bad_request\",\"message\":\"request validation failed\",\"trace_id\":\"<trace>\",\"details\":{\"formErrors\":[],\"fieldErrors\":{\"limit\":[\"Too small: expected number to be >=1\"]}}}}",

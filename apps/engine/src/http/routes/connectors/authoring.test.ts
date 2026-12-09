@@ -55,6 +55,7 @@ async function post(path: string, body: unknown): Promise<Response> {
 
 beforeAll(async () => {
   __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
     makeClient: () => fakeMcpClient(),
     makeTransport: (_row, headers) => {
       mcpHeaders = headers;

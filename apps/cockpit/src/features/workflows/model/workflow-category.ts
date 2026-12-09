@@ -1,3 +1,5 @@
+import { JOINING_WORDS } from "@/lib/i18n/joining-words";
+
 export const UNCATEGORIZED = "other";
 
 const UPPER_CASE = new Set([
@@ -23,9 +25,10 @@ const UPPER_CASE = new Set([
 
 const PROPER_NAMES: Readonly<Record<string, string>> = { subkit: "SubKit" };
 
-function humanizeWord(word: string): string {
+function humanizeWord(word: string, first: boolean): string {
   const lower = word.toLowerCase();
   if (UPPER_CASE.has(lower)) return lower.toUpperCase();
+  if (!first && JOINING_WORDS.has(lower)) return lower;
   const proper = PROPER_NAMES[lower];
   if (proper) return proper;
   return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
@@ -40,7 +43,7 @@ export function humanizeCategory(category: string, uncategorized: string): strin
     if (!word) continue;
     const separator = tokens[index - 1] ?? "";
     if (label) label += separator === "-" && /^\d/.test(word) ? "-" : " ";
-    label += humanizeWord(word);
+    label += humanizeWord(word, !label);
   }
   return label;
 }

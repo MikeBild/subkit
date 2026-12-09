@@ -35,7 +35,8 @@ export {
   type TableParseOptions,
   TableParseOptionsSchema,
 } from "./table-options.ts";
-export type { XlsxFormat, XlsxParseOutput, XlsxTableResult } from "./xlsx.ts";
+export type { XlsxFormat, XlsxParseOutput, XlsxTableResult, XlsxWorkbookSheet } from "./xlsx.ts";
+export { parseXlsxSheets } from "./xlsx.ts";
 
 type BinaryParseResult =
   | PdfParseOutput

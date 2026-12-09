@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
+  answerAsk,
   askedEvent,
   CONFIRMATION_REQUESTED,
+  type ConfirmationSend,
   confirmationsPath,
   type PendingAsk,
   pendingAsks,
   requestedDevice,
-  respondBody,
-  respondPath,
 } from "./live-confirmations.ts";
 
 const confirmation = {
@@ -52,11 +52,57 @@ describe("a step on this device waits for the person", () => {
     ).toMatchObject({ command_id: "tc-1" });
   });
 
-  test("the answer goes to the conversation's tool-call respond route", () => {
-    expect(respondPath({ conversation_id: "conv 1", confirmation_id: "tc/1" })).toBe(
-      "/v1/conversations/conv%201/tool-calls/tc%2F1/respond",
+  test("the answer acts on the open card of the step's tool call", async () => {
+    const sent: { method: string; path: string; body?: unknown }[] = [];
+    const send: ConfirmationSend = async (method, path, body) => {
+      sent.push({ method, path, ...(body === undefined ? {} : { body: JSON.parse(body) }) });
+      if (method === "GET")
+        return {
+          status: 200,
+          json: {
+            cards: [
+              { id: "card-done", tool_call_id: "tc/1", state: "fulfilled" },
+              { id: "card-else", tool_call_id: "tc-2", state: "open" },
+              { id: "card/open", tool_call_id: "tc/1", state: "open" },
+            ],
+          },
+        };
+      return { status: 200, json: {} };
+    };
+    const answered = await answerAsk(
+      send,
+      { conversation_id: "conv 1", confirmation_id: "tc/1" },
+      "confirm",
     );
-    expect(JSON.parse(respondBody("confirm"))).toEqual({ output: { confirmed: true } });
-    expect(JSON.parse(respondBody("decline"))).toEqual({ output: { confirmed: false } });
+    expect(answered).toEqual({ status: 200 });
+    expect(sent).toEqual([
+      { method: "GET", path: "/v1/conversations/conv%201/cards" },
+      {
+        method: "POST",
+        path: "/v1/conversations/conv%201/cards/card%2Fopen/act",
+        body: { action: "answer", output: { confirmed: true } },
+      },
+    ]);
+  });
+
+  test("a declined step answers confirmed false and a step without a card sends nothing", async () => {
+    const posts: unknown[] = [];
+    const send =
+      (cards: unknown): ConfirmationSend =>
+      async (method, _path, body) => {
+        if (method === "GET") return { status: 200, json: { cards } };
+        posts.push(JSON.parse(body ?? "null"));
+        return { status: 200, json: {} };
+      };
+    await answerAsk(
+      send([{ id: "card-1", tool_call_id: "tc-1", state: "open" }]),
+      { conversation_id: "conv-1", confirmation_id: "tc-1" },
+      "decline",
+    );
+    expect(posts).toEqual([{ action: "answer", output: { confirmed: false } }]);
+    expect(
+      await answerAsk(send([]), { conversation_id: "conv-1", confirmation_id: "tc-1" }, "confirm"),
+    ).toEqual({ status: 404 });
+    expect(posts).toHaveLength(1);
   });
 });

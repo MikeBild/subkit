@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { isDangerousTool } from "../dangerous-tools.ts";
-import { decideToolMode, getApprovalMode, resolveToolMode } from "../tool-policies.ts";
+import { decideToolMode, resolveToolMode } from "../tool-policies.ts";
 
 const FAKE_MCP_TOOL = "mcp_examplemcp__create_page";
 const FAKE_MCP_TOOL_2 = "mcp_acme__search_items";
@@ -88,21 +88,6 @@ describe("resolveToolMode — per-conversation overrides and the external-MCP di
       overrides: {},
     });
     expect(mode).toBe("confirm_before_execution");
-  });
-});
-
-describe("getApprovalMode — mcp_ prefix", () => {
-  it("getApprovalMode returns approval_before for mcp_ tools", () => {
-    expect(getApprovalMode(FAKE_MCP_TOOL)).toBe("approval_before");
-    expect(getApprovalMode(FAKE_MCP_TOOL_2)).toBe("approval_before");
-  });
-
-  it("getApprovalMode uses mcp_ prefix check, not TOOL_POLICIES lookup", () => {
-    expect(getApprovalMode("mcp_anynamespace__any_tool")).toBe("approval_before");
-  });
-
-  it("getApprovalMode returns auto for unknown non-mcp tools (regression guard)", () => {
-    expect(getApprovalMode("unknown_tool_xyz")).toBe("auto");
   });
 });
 

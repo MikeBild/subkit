@@ -40,17 +40,17 @@
       "hash": "ca27193f0cf646b001e8e5472c3376b95597e4d773ba23de6680856261721a97",
       "proven_at": "2026-11-22"
     },
-    "authoring-judge-breaker": {
-      "hash": "b8f8d76a41d21396fcf5f5a082a7edff697359de16a4cf94c25e23c3f524b6ba",
-      "proven_at": "2026-11-22"
+    "authoring-judge-advisory-card": {
+      "hash": "5bab52131f3469e1328bf80970df2dfd0fdd56aa927e6523aa70ad6af93d6b9b",
+      "proven_at": "2026-12-08"
     },
     "authoring-judge-gate": {
-      "hash": "c948bd5a60e27c9fab1243da8c1ed85c18d0a0de970956233c542cd1331119c6",
-      "proven_at": "2026-11-22"
+      "hash": "c813721db5c89862547c791e2ade87e508f41bd36fb27e425df8b4dc124ff0f2",
+      "proven_at": "2026-12-08"
     },
     "authoring-judge-sees-final-output": {
-      "hash": "0546e7bd18db376fa6bd60b45fcf997ab49503e048f9642bf837c069b04b7d52",
-      "proven_at": "2026-11-22"
+      "hash": "ca76d21f7ce35c025aa254bda769277ee58758089992e0804f5b5f7b11d94e00",
+      "proven_at": "2026-12-08"
     },
     "authoring-one-shot-pipeline": {
       "hash": "24468ead7fad70734dedacf39ce88eecf2c1493a4204c5328eb20a283abffc02",
@@ -234,9 +234,13 @@
     }
   },
   "live": {
+    "berlin-weather-summary": {
+      "hash": "9bd8bd1ef1ff37dd229714be50b5506d2fbf3aea430b7d9db4b156a0217ae44f",
+      "proven_at": "2026-12-08"
+    },
     "ta-js-transform-input-scope": {
-      "hash": "10599f3d3624015c971aa9890bfa4b8559934b18826baae5b2cee21b82296c45",
-      "proven_at": "2026-11-30"
+      "hash": "901e2731e58e643b844267f5c4b589b979a93ffa787adf88c6664e29c893a728",
+      "proven_at": "2026-12-08"
     },
     "underspecified-asks-first": {
       "hash": "1c4c97f5e7ce7a430577b02ec30a1f0ba31602f1f02cfe6b805e5481adeb39b0",
@@ -245,6 +249,10 @@
     "underspecified-placeholder-rejected": {
       "hash": "94aa98be62eb1b7c8fd08c7f031163fcfcc2ab1ffba94db8919a6aef0e437109",
       "proven_at": "2026-11-30"
+    },
+    "weather-ranking-table": {
+      "hash": "7d64d01ac898d8bcd3827cebc4c01ed9b3445757389dac5527950c1050152aac",
+      "proven_at": "2026-12-08"
     }
   }
 }

@@ -1,3 +1,4 @@
+import { type FieldLocale, fieldTitle, isMachineKey } from "@shared/i18n/field-titles.ts";
 import type { ConversationDetail } from "@/api/client";
 import type { CatalogLabel } from "@/lib/machine-label";
 
@@ -68,11 +69,13 @@ export function initialFieldValue(field: ChatFormField): string | boolean | stri
 export function formFieldLabel(
   field: Pick<ChatFormField, "name" | "label">,
   known: Readonly<Record<string, string>>,
+  locale: FieldLocale = "en",
 ): CatalogLabel {
-  if (field.label && field.label !== field.name) return { text: field.label, machine: false };
+  if (field.label && field.label !== field.name && !isMachineKey(field.label))
+    return { text: field.label, machine: false };
   const named = known[field.name];
   if (named) return { text: named, machine: false };
-  return { text: field.name, machine: true };
+  return { text: fieldTitle(field, locale), machine: false };
 }
 
 export function formValues(

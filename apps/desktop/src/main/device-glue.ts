@@ -8,16 +8,16 @@ import { browserCliPath } from "../shared/local/browser-runtime.ts";
 import type { ComputerSnapshot } from "../shared/local/computer-allowances.ts";
 import { wireAllowances } from "../shared/local/files-allowances.ts";
 import {
+  answerAsk,
   askedEvent,
   confirmationsPath,
   type PendingAsk,
   pendingAsks,
   requestedDevice,
-  respondBody,
-  respondPath,
 } from "../shared/local/live-confirmations.ts";
 import { endsSession } from "../shared/local/live-progress.ts";
 import type { LiveDecision } from "../shared/local/live-view-model.ts";
+import { browserSessionConfig } from "../shared/local/memory-profile.ts";
 import { permissionGranted } from "../shared/local/permission-model.ts";
 import { MacPermissions } from "../shared/local/permission-port.ts";
 import type { RunnerBrowserConfig, RunnerState } from "../shared/local/runner-port.ts";
@@ -26,6 +26,7 @@ import { createBrowserHost } from "./browser-host.ts";
 import { KeepAwake } from "./keep-awake.ts";
 import { type LivePort, LiveUi } from "./live-ui.ts";
 import { LocalWiring } from "./local-wiring.ts";
+import { deviceMemorySource } from "./memory-profile.ts";
 import { electronPermissionSystem } from "./permissions-mac.ts";
 import { RunnerWiring } from "./runner-wiring.ts";
 import type { SecretVault } from "./vault.ts";
@@ -207,6 +208,7 @@ export class DeviceGlue {
       version: runtime.version,
       data_dir: join(this.userData, "browser"),
       sites: sites.flatMap((site) => (site.kind === "site" ? [site] : [])),
+      ...browserSessionConfig(deviceMemorySource.current().profile),
     };
   }
 
@@ -255,12 +257,14 @@ export class DeviceGlue {
     const api = this.options.target()?.api;
     if (!ask || !api) return;
     this.asks.delete(confirmationId);
-    const response = await api
-      .send("POST", respondPath(ask), respondBody(decision))
-      .catch((error: unknown) => {
-        this.options.onError("live.confirm", error);
-        return null;
-      });
+    const response = await answerAsk(
+      (method, path, body) => api.send(method, path, body),
+      ask,
+      decision,
+    ).catch((error: unknown) => {
+      this.options.onError("live.confirm", error);
+      return null;
+    });
     if (response && response.status >= 300)
       this.options.onError("live.confirm", new Error(`respond ${response.status}`));
   }

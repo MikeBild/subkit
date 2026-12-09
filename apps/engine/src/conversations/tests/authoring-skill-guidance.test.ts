@@ -85,8 +85,8 @@ describe("authoring generation guidance with the real seed skills (#900)", () =>
     const system = call?.system ?? "";
     expect(countTokens(system)).toBeLessThan(SYSTEM_PROMPT_CEILING);
     expect(system).toContain("# Skill index for this generation");
-    expect(system).toContain("`gmail-report-automation` — Gmail Report Automation");
-    expect(system).toContain("# Gmail Report Automation");
+    expect(system).toContain("`gmail-report-automation` — Gmail report automation");
+    expect(system).toContain("# Gmail report automation");
     expect(system).toContain("`connector-creation-guidance`");
     expect(system).toContain("(load on demand)");
     expect(fetchCalls).toBe(0);
@@ -112,7 +112,7 @@ describe("authoring generation guidance with the real seed skills (#900)", () =>
     expect(result.ok).toBe(true);
     const system = generateCalls()[0]?.system ?? "";
     expect(countTokens(system)).toBeLessThan(SYSTEM_PROMPT_CEILING);
-    expect(system).not.toContain("# Gmail Report Automation");
+    expect(system).not.toContain("# Gmail report automation");
   });
 
   tw(
@@ -147,10 +147,10 @@ describe("authoring generation guidance with the real seed skills (#900)", () =>
       const [first, second] = generateCalls();
       expect(first?.system).not.toContain("# Self-Healing");
       expect(first?.system).toContain(
-        "`self-healing` — Self-Healing And Patch Candidates [runtime] (load on demand)",
+        "`self-healing` — Self-healing and patch candidates [runtime] (load on demand)",
       );
       expect(second?.system).toContain(
-        "`self-healing` — Self-Healing And Patch Candidates [runtime] (included below)",
+        "`self-healing` — Self-healing and patch candidates [runtime] (included below)",
       );
     },
   );

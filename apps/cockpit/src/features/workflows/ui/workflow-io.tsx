@@ -12,6 +12,8 @@ import {
 } from "@/lib/workflow-inputs";
 import { useWorkflowInvocation } from "./workflow-invocation";
 
+const IO_BODY = "flex flex-col gap-6";
+
 function useTypeWord() {
   const { t } = useI18n();
   return (field: InputField) => {
@@ -82,7 +84,24 @@ export function WorkflowInputOutput({
     false,
     "workflow-output-table",
   );
-  if (!draftDefinition && query.isPending) return <DataState state="loading" />;
+  if (!draftDefinition && query.isPending)
+    return (
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="workflow-io-loading"
+        skeleton={
+          <div className={IO_BODY}>
+            <Section label={t("input.title")}>
+              <FactList items={[]} loading={3} />
+            </Section>
+            <Section label={t("output.title")}>
+              <FactList items={[]} loading={2} />
+            </Section>
+          </div>
+        }
+      />
+    );
   if (!draftDefinition && (query.error || !query.data))
     return (
       <DataState
@@ -95,7 +114,7 @@ export function WorkflowInputOutput({
     );
   const note = "text-sm text-muted-foreground";
   return (
-    <div className="flex flex-col gap-6" data-testid="workflow-io">
+    <div className={IO_BODY} data-testid="workflow-io">
       <Section label={t("input.title")} testId="workflow-input">
         {form.kind === "none" ? (
           <p className={note} data-testid="workflow-input-none">

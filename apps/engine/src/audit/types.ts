@@ -335,6 +335,7 @@ export const AuditAction = {
   INTAKE_PROPOSAL_REJECTED: "intake_proposal.rejected",
 
   FEEDBACK_SUBMITTED: "feedback.submitted",
+  SUPPORT_REPLIED: "support.replied",
 
   DISCOVERY_RUN_CREATED: "discovery.run_created",
   DISCOVERY_RUN_COMPLETED: "discovery.run_completed",

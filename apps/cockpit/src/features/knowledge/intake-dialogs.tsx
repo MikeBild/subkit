@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { MarkdownEditor } from "@ui/organisms/markdown-editor";
 import { useEffect, useRef, useState } from "react";
 import { type CreateIntakeClipInput, createIntakeClip, type IntakeClip } from "@/api/intake";
 import { SelectField, TextField } from "@/components/cockpit/form-field";
@@ -9,7 +10,6 @@ import {
   FieldError,
   FieldLabel,
   FormDialog,
-  MarkdownEditor,
 } from "@/components/cockpit/patterns";
 import { categoryChoices, normalizeCategoryInput } from "@/features/catalog";
 import { humanizeCategory, UNCATEGORIZED } from "@/features/workflows/model";
@@ -120,7 +120,7 @@ export function IntakeEditDialog({
           label={t("knowledge.content")}
           value={body}
           onChange={setBody}
-          rows={10}
+          minHeight={256}
           invalid={!body}
           testId="intake-edit-body"
         />
@@ -241,7 +241,7 @@ export function IntakeNoteDialog({
           label={t("knowledge.content")}
           value={body}
           onChange={setBody}
-          rows={10}
+          minHeight={256}
           invalid={touched && !body.trim()}
           testId="intake-add-body"
         />

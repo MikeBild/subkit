@@ -54,6 +54,7 @@ function main(patch: Partial<ConnectState> = {}): ConnectState {
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
     ...patch,
   };
@@ -104,6 +105,7 @@ function stubBridge(
     answerDiagnostics: record("answerDiagnostics") as ConnectBridge["answerDiagnostics"],
     updateAction: record("updateAction") as ConnectBridge["updateAction"],
     reportProblem: record("reportProblem") as ConnectBridge["reportProblem"],
+    openLiveView: record("openLiveView") as ConnectBridge["openLiveView"],
     copyDiagnostics: record("copyDiagnostics") as ConnectBridge["copyDiagnostics"],
     saveDiagnostics: record("saveDiagnostics") as ConnectBridge["saveDiagnostics"],
     submitReport: record("submitReport") as ConnectBridge["submitReport"],

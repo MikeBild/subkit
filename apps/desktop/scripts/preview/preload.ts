@@ -29,6 +29,7 @@ const connect: ConnectBridge = {
   },
   updateAction: async () => {},
   reportProblem: async () => {},
+  openLiveView: async () => {},
   copyDiagnostics: async () => {},
   copyText: async () => true,
   saveDiagnostics: async () => {},

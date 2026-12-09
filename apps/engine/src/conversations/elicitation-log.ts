@@ -39,3 +39,19 @@ export function logElicitationDecided(
   if (action === AuditAction.APPROVAL_REJECTED) logger.warn(entry);
   else logger.info(entry);
 }
+
+export function elicitationRequestMetadata(p: {
+  tool_name: string;
+  summary: string;
+  conversation_id: string;
+  input: unknown;
+}): Record<string, unknown> {
+  return {
+    tool_name: p.tool_name,
+    summary: p.summary,
+    conversation_id: p.conversation_id,
+    ...(p.tool_name === "ask_user_confirm"
+      ? { confirmation_kind: (p.input as { kind?: string })?.kind ?? "generic" }
+      : {}),
+  };
+}

@@ -1,22 +1,15 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useQuery } from "@tanstack/react-query";
+import { STATUS_PILL_TONE } from "@ui/lib/status-vocabulary";
 import { cn } from "@ui/lib/utils";
+import { InfiniteSentinel } from "@ui/molecules/infinite-sentinel";
+import { Timeline, type TimelineItem, TimelineRow, TimelineSkeleton } from "@ui/organisms/timeline";
 import { type ReactNode, useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
 import { useActorDirectory } from "@/app/actor-directory";
-import {
-  DataState,
-  FilterBar,
-  InfiniteSentinel,
-  RowsSkeleton,
-  statusTone,
-  TabBody,
-  Timeline,
-  type TimelineGroup,
-} from "@/components/cockpit/patterns";
+import { DataState, FilterBar, statusTone, TabBody } from "@/components/cockpit/patterns";
 import { DurationBars, durationBars } from "@/features/operations";
 import {
-  failedStatusesFor,
   formatRunDuration,
   isExecutionRecord,
   RUN_STATUSES,
@@ -30,18 +23,32 @@ import {
   type DayLabel,
   groupRunsByDay,
   runStartedAt,
-  successRate,
 } from "@/features/workflows/model/workflow-flow";
+import {
+  type WeekCountKind,
+  weekCountQuery,
+  weekSuccessRate,
+} from "@/features/workflows/model/workflow-run-views";
 import { causeClassLabel } from "@/lib/cause-class";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { statusLabel } from "@/lib/status-label";
+import { runStateLabel, statusLabel } from "@/lib/status-label";
 import { useInfiniteList } from "@/lib/use-infinite-list";
 
 type ExecutionListItem = components["schemas"]["ExecutionListItem"];
 
 const PAGE_SIZE = 25;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+function useWeekCount(workflowId: string, from: string, kind: WeekCountKind) {
+  return useQuery({
+    queryKey: ["workflow-runs-week", workflowId, from, kind],
+    queryFn: () =>
+      apiCall("get", "/v1/executions", {
+        query: { workflow_id: workflowId, started_from: from, ...weekCountQuery(kind), limit: 1 },
+      }),
+  });
+}
 
 function useWeek(workflowId: string): {
   total: number | undefined;
@@ -52,33 +59,10 @@ function useWeek(workflowId: string): {
 } {
   const { t } = useI18n();
   const [from] = useState(() => new Date(Date.now() - WEEK_MS).toISOString());
-  const scope = { workflow_id: workflowId, started_from: from };
-  const week = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from],
-    queryFn: () => apiCall("get", "/v1/executions", { query: { ...scope, limit: 1 } }),
-  });
-  const failedStatuses = failedStatusesFor("all");
-  const failed = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from, failedStatuses],
-    queryFn: () =>
-      apiCall("get", "/v1/executions", {
-        query: { ...scope, status: failedStatuses ?? "", limit: 1 },
-      }),
-  });
-  const finished = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from, "finished"],
-    queryFn: () =>
-      apiCall("get", "/v1/executions", {
-        query: { ...scope, status: "succeeded,failed,aborted,timed_out", limit: 1 },
-      }),
-  });
-  const held = useQuery({
-    queryKey: ["workflow-runs-week", workflowId, from, "held"],
-    queryFn: () =>
-      apiCall("get", "/v1/executions", {
-        query: { ...scope, status: "succeeded", held_effects: "true", limit: 1 },
-      }),
-  });
+  const week = useWeekCount(workflowId, from, "total");
+  const failed = useWeekCount(workflowId, from, "failed");
+  const finished = useWeekCount(workflowId, from, "finished");
+  const held = useWeekCount(workflowId, from, "held");
   const summary = weekSummary(week.data?.total, failed.data?.total);
   return {
     total: week.data?.total,
@@ -174,41 +158,50 @@ export function WorkflowRuns({
     [locale],
   );
   const average = averageDurationMs(rows.map((run) => runDurationMs(run)));
-  const rate = successRate(week.finished, week.failed, week.held);
-  const groups: TimelineGroup[] = groupRunsByDay(rows, new Date()).map((group) => ({
-    label: dayLabel(group.label),
-    items: group.items.map((run, index) => {
+  const rate = weekSuccessRate(week);
+  const days = groupRunsByDay(rows, new Date());
+  const dayOfRun = new Map(
+    days.flatMap((group) => group.items.map((run) => [run.id, group] as const)),
+  );
+  const items: TimelineItem[] = days.flatMap((group) =>
+    group.items.map((run, index) => {
       const duration = runDurationMs(run);
       const cause = run.failure?.cause_class;
       const caller = runCaller(run, directory, t);
       const started = runStartedAt(run);
       const displayState = runDisplayState(run.status, undefined, run.held_effects);
+      const tone = displayState === "held" ? "warn" : statusTone(displayState);
+      const testId = `workflow-run-${group.key}-${index}`;
       return {
         id: run.id,
-        tone: displayState === "held" ? "warn" : statusTone(displayState),
-        time: clock.format(new Date(started)),
-        dateTime: started,
-        title: displayState === "held" ? t("runs.list.held") : statusLabel(t, displayState),
-        meta: cause && cause !== "ok" ? causeClassLabel(cause, t).text : undefined,
-        aside: (
-          <>
-            <span className="hidden w-40 truncate text-right text-xs text-muted-foreground sm:inline">
-              {caller.who}
-            </span>
-            <span className="w-14 text-right text-xs tabular-nums text-muted-foreground">
-              {duration === null ? "—" : formatRunDuration(locale, duration)}
-            </span>
-          </>
+        at: started,
+        tone: STATUS_PILL_TONE[tone],
+        testId,
+        content: (
+          <TimelineRow
+            title={runStateLabel(t, run)}
+            meta={cause && cause !== "ok" ? causeClassLabel(cause, t).text : undefined}
+            aside={
+              <>
+                <span className="hidden w-40 truncate text-right text-xs text-muted-foreground sm:inline">
+                  {caller.who}
+                </span>
+                <span className="w-14 text-right text-xs tabular-nums text-muted-foreground">
+                  {duration === null ? "—" : formatRunDuration(locale, duration)}
+                </span>
+              </>
+            }
+            onOpen={() => sheets.run(run.id)}
+            label={t("workflowRuns.open", {
+              when: dateTime(started),
+              status: runStateLabel(t, run),
+            })}
+            testId={testId}
+          />
         ),
-        onOpen: () => sheets.run(run.id),
-        label: t("workflowRuns.open", {
-          when: dateTime(started),
-          status: displayState === "held" ? t("runs.list.held") : statusLabel(t, displayState),
-        }),
-        testId: `workflow-run-${group.key}-${index}`,
       };
     }),
-  }));
+  );
   return (
     <TabBody testId="workflow-history" summary={week.summary ?? t("workflowRuns.title")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="workflow-runs-tiles">
@@ -258,7 +251,11 @@ export function WorkflowRuns({
             testId="workflow-runs-error"
           />
         ) : query.isPending ? (
-          <RowsSkeleton count={3} testId="workflow-runs-loading" />
+          <TimelineSkeleton
+            rows={3}
+            label={t("platform.inProgress")}
+            testId="workflow-runs-loading"
+          />
         ) : rows.length === 0 ? (
           <DataState
             state="empty"
@@ -268,7 +265,16 @@ export function WorkflowRuns({
           />
         ) : (
           <>
-            <Timeline groups={groups} testId="workflow-runs-timeline" />
+            <Timeline
+              items={items}
+              lang={locale === "de" ? "de" : "en"}
+              time={(at) => clock.format(new Date(at))}
+              groupOf={(item) => {
+                const group = dayOfRun.get(item.id);
+                return { key: group?.key ?? "", label: group ? dayLabel(group.label) : "" };
+              }}
+              testId="workflow-runs-timeline"
+            />
             <InfiniteSentinel infinite={list.infinite} testId="workflow-runs-more" />
           </>
         )}

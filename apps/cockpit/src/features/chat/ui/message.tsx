@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import type { UiMessage } from "@/api/client";
 import { MessageResponse } from "@/components/ai-elements/message";
 import {
+  resultRepeatsInput,
   Tool,
   ToolContent,
   ToolHeader,
@@ -15,13 +16,13 @@ import {
 import {
   Bubble,
   BubbleContent,
+  Button,
   Message,
   MessageContent,
   TechnicalDetails,
 } from "@/components/cockpit/patterns";
 import { AutomationToolCard } from "@/features/grants";
 import { NoteResultCard, noteResultOf } from "@/features/notes";
-import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { nameIdentifiers, type ResolvedIdentifier } from "@/lib/identifiers";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
@@ -45,6 +46,7 @@ import {
 import { bubbleSide } from "../model/bubble-model";
 import type { ChatChoice, ChoiceAnswer } from "../model/choice";
 import { answerSources } from "../model/citations";
+import { type ExpiredRequest, expiredRequest } from "../model/expired-request";
 import type { ChatForm } from "../model/form";
 import {
   actionLabel,
@@ -57,21 +59,30 @@ import {
   type ChatInstruction,
   type ChatWorkflowRef,
   chatJudgeFindings,
+  chatPreviewOutput,
   chatSensitivePreview,
 } from "../model/preview-cards";
 import { type ChatReauth, chatReauth } from "../model/reauth";
 import { referencesFromPart } from "../model/references";
-import { abstained, type RunRef } from "../model/run-approval";
+import { abstained, abstentionOf, type RunRef } from "../model/run-approval";
 import { messageAuthor } from "../model/session";
-import { type FoldedItem, isQuestionStep, stepHasProblem, stepIsRunning } from "../model/steps";
+import {
+  type FoldedItem,
+  isQuestionStep,
+  stepHasProblem,
+  stepIsRunning,
+  stepWasStopped,
+} from "../model/steps";
 import { isRunContinuation } from "../model/task-run";
 import { chatSensitiveTestRun } from "../model/test-run";
 import type { ChatText } from "../model/text";
 import { patchCandidateId, toolNameOf, toolPartVerdict } from "../model/tool-parts";
 import { groupMessageParts, type TranscriptGroup } from "../model/transcript";
 import { ChatApprovalCard } from "./approval-card";
+import { useChatAuthor } from "./author";
 import { ChatCardBoundary, type ChatCardKind } from "./card-boundary";
 import { ChatChoiceCard } from "./choice-card";
+import { ChatExpiredRequestCard } from "./expired-request-card";
 import { ChatFormCard } from "./form-card";
 import { ChatJudgeFindingsCard } from "./judge-findings-card";
 import { ChatMcpApp } from "./mcp-app";
@@ -82,7 +93,7 @@ import { ToolPolicyNote } from "./policy";
 import { ChatReauthCard } from "./reauth-card";
 import { CHAT_INDENT, CHAT_INNER_GAP } from "./rhythm";
 import { RunApprovalCard } from "./run-approval-card";
-import { ChatRunResultCard } from "./run-result-card";
+import { ChatPreviewResultView, ChatRunResultCard } from "./run-result-card";
 import { ChatSensitivePreviewCard } from "./sensitive-preview-card";
 import { SourcesLine } from "./sources-line";
 import { Receipt, StepGroup, type StepLine } from "./step-group";
@@ -101,12 +112,14 @@ export function ChatMessage({
   onChoice,
   answersQuestion = false,
   approvalBusy,
+  busyCardId = null,
   approvalError,
   onApproval,
   onDecision,
   onReauth,
+  askAgainCallId = null,
+  onAskAgain = () => {},
   onAutomationAdjust,
-  onAutomationSingleRun,
   onInstruction,
   latestPreviewCallId = null,
   savedPreviews = NO_SAVED_PREVIEWS,
@@ -119,8 +132,10 @@ export function ChatMessage({
   items,
   actions,
   runApprovalFor = () => null,
+  onSuggest,
 }: {
   runApprovalFor?: (toolCallId: string) => RunRef | null;
+  onSuggest?: (text: string) => void;
   items?: readonly FoldedItem[];
   actions?: ReactNode;
   conversationId?: string;
@@ -135,12 +150,14 @@ export function ChatMessage({
   onChoice: (id: string, answer: ChoiceAnswer) => void;
   answersQuestion?: boolean;
   approvalBusy: boolean;
+  busyCardId?: string | null;
   approvalError: boolean;
   onApproval: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   onDecision: (toolCallId: string, approved: boolean) => void;
   onReauth: (action: ChatReauth) => void;
+  askAgainCallId?: string | null;
+  onAskAgain?: (request: ExpiredRequest) => void;
   onAutomationAdjust: (workflowId: string) => void;
-  onAutomationSingleRun: (workflowId: string) => void;
   onInstruction: (instruction: ChatInstruction) => void;
   latestPreviewCallId?: string | null;
   savedPreviews?: ReadonlyMap<string, ChatWorkflowRef>;
@@ -151,7 +168,8 @@ export function ChatMessage({
   onOpenFile?: (fileId: string) => void;
   continued?: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
+  const author = useChatAuthor();
   const from = messageAuthor(message.role);
   const side = bubbleSide(message.role);
   let bubbles = 0;
@@ -165,7 +183,7 @@ export function ChatMessage({
         </Bubble>
       );
     return (
-      <ChatBubble key={key} answer={side === "answer"} continued={joined}>
+      <ChatBubble key={key} answer={side === "answer"} continued={joined} author={author}>
         <div className="min-w-0 [overflow-wrap:anywhere]" data-testid={testId}>
           {body}
         </div>
@@ -204,11 +222,7 @@ export function ChatMessage({
       data-action-scope="message"
       data-testid={`chat-message-${messageIndex}`}
       data-side={side}
-      title={
-        from === "assistant"
-          ? [message.model, formatDateTime(locale, message.created_at)].filter(Boolean).join(" · ")
-          : undefined
-      }
+      title={from === "assistant" ? (message.model ?? undefined) : undefined}
     >
       <MessageContent className="gap-0" data-testid={`chat-message-${messageIndex}-content`}>
         {from === "system" ? (
@@ -345,9 +359,11 @@ export function ChatMessage({
           key={`${message.id}-approval-${partIndex}`}
           approval={withWorkflowName(approval, workflowNameFor)}
           conversationId={conversationId}
-          busy={approvalBusy}
+          busy={busyCardId === approval.id}
+          locked={approvalBusy && busyCardId !== approval.id}
           error={approvalError}
           onDecision={onApproval}
+          onAskAgain={onAskAgain}
           testId={`chat-message-${messageIndex}-approval`}
         />
       );
@@ -357,7 +373,8 @@ export function ChatMessage({
         <ChatFormCard
           key={`${message.id}-form-${partIndex}`}
           form={form}
-          busy={approvalBusy}
+          busy={busyCardId === form.id}
+          locked={approvalBusy && busyCardId !== form.id}
           error={approvalError}
           onAnswer={onForm}
           testId={`chat-message-${messageIndex}-form`}
@@ -380,7 +397,8 @@ export function ChatMessage({
         <ChatChoiceCard
           key={`${message.id}-choice-${partIndex}`}
           choice={choice}
-          busy={approvalBusy}
+          busy={busyCardId === choice.id}
+          locked={approvalBusy && busyCardId !== choice.id}
           error={approvalError}
           onAnswer={onChoice}
           testId={`chat-message-${messageIndex}-choice`}
@@ -394,7 +412,17 @@ export function ChatMessage({
           tool={tool}
           conversationId={conversationId}
           onAdjust={onAutomationAdjust}
-          onPrepareSingleRun={onAutomationSingleRun}
+        />
+      );
+    const expired = askAgainCallId === tool.toolCallId ? expiredRequest(tool) : null;
+    if (expired)
+      return (
+        <ChatExpiredRequestCard
+          key={`${message.id}-ask-again-${partIndex}`}
+          request={expired}
+          busy={approvalBusy}
+          onAskAgain={onAskAgain}
+          testId={`chat-message-${messageIndex}-ask-again`}
         />
       );
     const reauth = chatReauth(tool, window.location.origin);
@@ -500,6 +528,7 @@ export function ChatMessage({
   function renderAbstention(tool: ToolPart, partIndex: number): ReactNode {
     const target = runApprovalFor(tool.toolCallId);
     const testId = `chat-message-${messageIndex}-cannot-help-${partIndex}`;
+    const { reason, suggestion } = abstentionOf(tool);
     return (
       <div
         key={`${message.id}-cannot-help-${partIndex}`}
@@ -507,11 +536,32 @@ export function ChatMessage({
         data-testid={testId}
       >
         <p className="text-sm" data-testid={`${testId}-line`}>
-          {t("tool.cannotHelp.line")}
+          {reason ?? t("tool.cannotHelp.line")}
         </p>
+        {suggestion ? (
+          <div className="grid justify-items-start gap-1" data-testid={`${testId}-suggestion`}>
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("tool.cannotHelp.suggestion")}
+            </p>
+            {onSuggest ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-auto min-h-8 justify-start whitespace-normal py-1.5 text-left text-sm"
+                aria-label={t("tool.cannotHelp.useSuggestion", { text: suggestion })}
+                data-testid={`${testId}-suggestion-use`}
+                onClick={() => onSuggest(suggestion)}
+              >
+                {suggestion}
+              </Button>
+            ) : (
+              <p className="text-sm">{suggestion}</p>
+            )}
+          </div>
+        ) : null}
         {target ? <RunApprovalCard target={target} testId={`${testId}-approval`} /> : null}
         <TechnicalDetails testId={`${testId}-technical`}>
-          <ToolInput input={tool.input} />
           <ToolOutput output={tool.output} errorText={tool.errorText} />
         </TechnicalDetails>
       </div>
@@ -573,7 +623,7 @@ export function ChatMessage({
             {t("tool.stale.description")}
           </p>
         )}
-        <ToolInput input={tool.input} />
+        {resultRepeatsInput(tool.input, tool.output) ? null : <ToolInput input={tool.input} />}
         {candidateId && (
           <PatchProposalDiff
             candidateId={candidateId}
@@ -615,7 +665,8 @@ export function ChatMessage({
         : null;
     const liveRunId = meta.runKind === "live" ? liveRunExecutionId(tool.output) : null;
     const runApproval = runApprovalFor(tool.toolCallId);
-    if (!resultLink && !liveRunId && !runApproval) return null;
+    const preview = chatPreviewOutput(tool);
+    if (!resultLink && !liveRunId && !runApproval && !preview) return null;
     return (
       <div key={`${message.id}-result-${partIndex}`} className="grid gap-3">
         {resultLink ? (
@@ -634,6 +685,14 @@ export function ChatMessage({
           <ChatRunResultCard
             executionId={liveRunId}
             testId={`chat-message-${messageIndex}-tool-${partIndex}-result`}
+            onFix={() => onInstruction({ message: t("remedy.chatPrompt"), references: [] })}
+          />
+        ) : null}
+        {preview ? (
+          <ChatPreviewResultView
+            output={preview.output}
+            executionId={preview.executionId}
+            testId={`chat-message-${messageIndex}-tool-${partIndex}-preview-result`}
           />
         ) : null}
       </div>
@@ -645,13 +704,28 @@ export function ChatMessage({
       const meta = toolMeta(tool);
       const running = stepIsRunning(tool);
       const problem = stepHasProblem(tool);
+      const stopped = stepWasStopped(tool);
       const quiet = meta.headerOutcomeKey === null || meta.headerOutcomeKey === "tool.outcome.done";
       const background = toolTier(meta.name) === "background";
       return {
         key: tool.toolCallId,
         label: running && background ? backgroundLabel(t, meta.name, true) : meta.title,
-        state: problem ? "problem" : running ? "running" : quiet ? "ok" : "neutral",
-        outcome: quiet || !meta.headerOutcomeKey ? null : t(meta.headerOutcomeKey),
+        state: problem
+          ? "problem"
+          : stopped
+            ? "stopped"
+            : running
+              ? "running"
+              : didNotRun(meta.verdict)
+                ? "skipped"
+                : quiet
+                  ? "ok"
+                  : "neutral",
+        outcome: stopped
+          ? t("chat.steps.stopped")
+          : quiet || !meta.headerOutcomeKey
+            ? null
+            : t(meta.headerOutcomeKey),
         testId: `chat-message-${messageIndex}-step-${tool.toolCallId}`,
         details: background ? null : toolDetails(tool, 0, meta),
       };

@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-boundaries
 scope: global
-title: Workflow Effect Boundaries
+title: Workflow effect boundaries
 description: How to remedy `dynamic_request` and `destructive_effect` in an automation review: `s3.scope` for storage steps, `boundary` for http steps, declared `report_delivery`, and what a `call` step approval covers.
 activates_when: [{"kind":"diagnosis","codes":["dynamic_request","destructive_effect","created_by_workflow_misplaced","delete_target_not_created_by_workflow","delete_target_already_deleted","delete_target_outcome_unknown","records_created_misplaced","created_resource_unrecorded","unbound_workflow_call","boundary_contradicted_by_history","request_outside_declared_boundary","request_host_not_allowed","request_destination_unbounded","allowed_hosts_unpinned","path_class_misplaced","child_unavailable","target_not_static","child_calls_workflow"]},{"kind":"tool","tool":"diagnose_workflow"},{"kind":"tool","tool":"review_workflow_automation"},{"kind":"intent_keyword","word":"s3.scope"},{"kind":"intent_keyword","word":"max_body_bytes"},{"kind":"intent_keyword","word":"dynamic_request"},{"kind":"intent_keyword","word":"destructive_effect"},{"kind":"intent_keyword","word":"records_created"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 1
 ---
 
-# Workflow Effect Boundaries
+# Workflow effect boundaries
 
 Start with **Set limits** on the workflow page, using earlier runs or a write-held trial. Author manually only if it finds none.
 

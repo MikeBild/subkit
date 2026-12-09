@@ -18,10 +18,15 @@ export class ConversationNotFoundError extends Error {
 export class PendingElicitationBlockedError extends Error {
   readonly code = "pending_elicitation_blocked";
   readonly pending_elicitation: PendingElicitationSummary;
+  readonly typed_answer: Readonly<Record<string, unknown>> | null;
 
-  constructor(pending: PendingElicitationSummary) {
+  constructor(
+    pending: PendingElicitationSummary,
+    typed_answer: Readonly<Record<string, unknown>> | null = null,
+  ) {
     super("resolve the pending dialog before sending another prompt");
     this.name = "PendingElicitationBlockedError";
+    this.typed_answer = typed_answer;
     this.pending_elicitation =
       "input" in pending
         ? { ...pending, input: elicitationInputForClient(pending.input) }

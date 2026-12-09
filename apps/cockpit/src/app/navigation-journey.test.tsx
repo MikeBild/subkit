@@ -1,18 +1,13 @@
 import { expect } from "bun:test";
 import { de, type Journey, journeys, mount } from "./journey-fixtures";
-import { NAVIGATION } from "./navigation";
+import { NAVIGATION, navigationTarget } from "./navigation";
 import { pageRoutes } from "./page-journey-fixtures";
 import { ALL_PERMISSIONS, bootstrapFor } from "./workspace-journey-fixtures";
 
 const isolated = journeys(import.meta.path);
 
-const ITEMS = NAVIGATION.flatMap((group) => group.items);
-const SIDEBAR = ITEMS.filter((item) => item.place !== "settings").map((item) => item.path);
-const ACCOUNT = ITEMS.filter((item) => item.place === "settings").map((item) => item.path);
-
-function testIdFor(path: string) {
-  return path === "/" ? "nav-overview" : `nav-${path.slice(1)}`;
-}
+const ITEMS = NAVIGATION;
+const SHELL = ITEMS.filter((item) => item.place !== "settings");
 
 function current(app: Journey) {
   const pathname = app.dom.window.location.pathname.slice(app.base.length);
@@ -23,26 +18,8 @@ function where(app: Journey) {
   return `${current(app)}${app.dom.window.location.search}`;
 }
 
-async function openAccountItem(app: Journey, path: string, visited: string[]) {
-  await app.press("account-menu-trigger");
-  expect(app.find("account-menu")).not.toBeNull();
-  const link = app.find(`account-link-${path.slice(1)}`);
-  if (link) {
-    await app.clickElement(link);
-    return;
-  }
-  await app.key("account-menu", "Escape");
-  if (current(app) !== "/settings") {
-    await app.click("nav-settings");
-    visited.push(where(app));
-  }
-  await app.click("settings-area-nav-access");
-  visited.push(where(app));
-  await app.click("settings-access-api");
-}
-
 async function walkMenu(installation: boolean) {
-  const start = SIDEBAR.find((path) => path !== "/") ?? "/workflows";
+  const start = "/workflows";
   const app = await mount(start, {
     installation,
     permissions: ALL_PERMISSIONS,
@@ -50,16 +27,11 @@ async function walkMenu(installation: boolean) {
   });
   expect(current(app)).toBe(start);
   const visited = [where(app)];
-  for (const path of SIDEBAR.filter((item) => item !== start)) {
-    await app.click(testIdFor(path));
-    expect(current(app)).toBe(path);
-    app.at(app.dom.window.location.pathname.slice(app.base.length));
-    visited.push(where(app));
-  }
-  for (const path of ACCOUNT) {
-    await openAccountItem(app, path, visited);
-    expect(current(app)).toBe(path);
-    app.at(path);
+  for (const item of SHELL.filter((entry) => entry.path !== start)) {
+    await app.click(item.testId);
+    expect(where(app)).toBe(navigationTarget(item));
+    app.at(current(app));
+    expect(app.find(item.testId)?.getAttribute("aria-current")).toBe("page");
     visited.push(where(app));
   }
   for (let index = visited.length - 2; index >= 0; index -= 1) {
@@ -79,8 +51,8 @@ async function deepLink(installation: boolean, path: string) {
     permissions: ALL_PERMISSIONS,
     routes: pageRoutes("de"),
   });
-  expect(current(app)).toBe(path);
-  app.at(app.dom.window.location.pathname.slice(app.base.length));
+  expect(where(app)).toBe(path);
+  app.at(current(app));
   expect(app.find("cockpit-shell")).not.toBeNull();
   expect(app.missingKeys()).toEqual([]);
 }
@@ -109,16 +81,23 @@ isolated("Navigation › test responses stay visible across pages", async () => 
     }),
   });
   expect(app.find("ai-test-responses")?.textContent).toBe(de("settings.ai.testResponsesEnabled"));
-  await app.click("nav-overview");
-  app.at("/");
+  await app.click("nav-chat");
+  app.at("/chat");
   expect(app.find("ai-test-responses")?.getAttribute("data-tone")).toBe("warn");
 });
 
 for (const item of ITEMS) {
-  isolated(`Deep link › ${item.path} opens directly under the plain cockpit`, async () => {
-    await deepLink(false, item.path);
+  const target = navigationTarget(item);
+  isolated(`Deep link › ${target} opens directly under the plain cockpit`, async () => {
+    await deepLink(false, target);
   });
-  isolated(`Deep link › ${item.path} opens directly under an installation`, async () => {
-    await deepLink(true, item.path);
+  isolated(`Deep link › ${target} opens directly under an installation`, async () => {
+    await deepLink(true, target);
   });
 }
+
+isolated("Navigation › the start address opens the chat", async () => {
+  const app = await mount("/", { permissions: ALL_PERMISSIONS, routes: pageRoutes("de") });
+  expect(current(app)).toBe("/chat");
+  expect(app.find("nav-chat")?.getAttribute("aria-current")).toBe("page");
+});

@@ -1,0 +1,92 @@
+import type { Locator, Page } from "@playwright/test";
+import type { Engine } from "./engine.ts";
+import { expect, type Journey } from "./journey.ts";
+
+export const CARD_PROMPT = "please list users from the api";
+export const WORKFLOW_SLUG = "list-users";
+
+interface WorkflowRow {
+  readonly id: string;
+  readonly slug: string;
+  readonly draft_version_id: string | null;
+  readonly updated_at: string;
+}
+
+interface ConversationDetail {
+  readonly resume_summary?: { readonly pending_approval?: { readonly id: string } | null } | null;
+  readonly messages: readonly { readonly role: string }[];
+}
+
+export const approveButton = (page: Page): Locator =>
+  page.locator('[data-testid$="-approval-approve"], [data-testid$="-approval-run-now"]').last();
+export const saveOnlyButton = (page: Page): Locator =>
+  page.locator('[data-testid$="-approval-save-only"]').last();
+export const approvalCard = (page: Page): Locator =>
+  page.locator('[data-testid$="-approval"]').last();
+export const composer = (page: Page): Locator => page.getByTestId("chat-composer-input");
+
+export async function savedWorkflows(engine: Engine): Promise<WorkflowRow[]> {
+  const listed = await engine.get<{ items: WorkflowRow[] }>("/v1/workflows");
+  return listed.items.filter((row) => row.slug === WORKFLOW_SLUG);
+}
+
+export async function removeSavedWorkflows(engine: Engine): Promise<void> {
+  for (const row of await savedWorkflows(engine)) await engine.delete(`/v1/workflows/${row.id}`);
+}
+
+export const conversationOf = (engine: Engine, id: string): Promise<ConversationDetail> =>
+  engine.get<ConversationDetail>(`/v1/conversations/${id}`);
+
+export async function pendingApproval(engine: Engine, id: string): Promise<string | null> {
+  return (await conversationOf(engine, id)).resume_summary?.pending_approval?.id ?? null;
+}
+
+export const conversationIdOf = (page: Page): string => {
+  const match = /\/chat\/([0-9a-f-]{36})/.exec(page.url());
+  if (!match?.[1]) throw new Error(`No conversation id in ${page.url()}`);
+  return match[1];
+};
+
+export async function startCardConversation(page: Page, journey: Journey): Promise<string> {
+  await removeSavedWorkflows(journey.admin);
+  await journey.step(
+    "Open a new chat with the users API as context",
+    "The composer is ready for a message",
+    async () => {
+      await page.goto(`/cockpit/chat/new?connector_id=${journey.fixture.connectorId}`);
+      await expect(composer(page)).toBeVisible();
+    },
+  );
+  await journey.step(
+    `Send “${CARD_PROMPT}”`,
+    "The turn ends with one open card “Workflow-Entwurf speichern” and the engine holds one pending approval",
+    async () => {
+      await composer(page).fill(CARD_PROMPT);
+      await page.getByTestId("chat-composer-submit").click();
+      await expect(approveButton(page)).toBeVisible({ timeout: 180_000 });
+      const id = conversationIdOf(page);
+      await expect.poll(() => pendingApproval(journey.person, id)).not.toBeNull();
+      expect(await savedWorkflows(journey.admin)).toHaveLength(0);
+      return `Card visible, pending approval held for conversation ${id}, nothing saved yet`;
+    },
+    {
+      baseline: "chat-card-open",
+      target: approvalCard,
+      mask: (current) => [current.locator('[data-testid$="-approval-deadline"]')],
+    },
+  );
+  return conversationIdOf(page);
+}
+
+export async function saveThroughCard(page: Page, journey: Journey, id: string): Promise<void> {
+  await journey.step(
+    "Choose “Only save” on the card (finalRun.saveOnly)",
+    "Exactly one inactive list-users draft is saved and no approval stays pending",
+    async () => {
+      await saveOnlyButton(page).click();
+      await expect.poll(() => savedWorkflows(journey.admin).then((rows) => rows.length)).toBe(1);
+      await expect.poll(() => pendingApproval(journey.person, id)).toBeNull();
+      return "One list-users workflow saved, pending approval cleared";
+    },
+  );
+}

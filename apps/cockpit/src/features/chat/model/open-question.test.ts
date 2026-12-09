@@ -50,7 +50,7 @@ describe("the question the composer answers", () => {
     });
   });
 
-  test("a confirmation that releases a write keeps a typed yes as a message", () => {
+  test("a typed yes answers the one open confirmation that releases a write", () => {
     const question = openQuestionOf(
       detail("ask_user_confirm", undefined, {
         question: "Send it?",
@@ -58,7 +58,11 @@ describe("the question the composer answers", () => {
       }),
       NOW,
     );
-    expect(question && typedReply(question, "ja")).toEqual({ kind: "message" });
+    expect(question && typedReply(question, "ja, speichern")).toEqual({
+      kind: "answer",
+      output: { confirmed: true },
+    });
+    expect(question && typedReply(question, "nur an Ada")).toEqual({ kind: "message" });
   });
 
   test("an expired or missing question is no question", () => {

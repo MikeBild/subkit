@@ -433,6 +433,7 @@ async function executeExternalMcpTool(
     return { ok: false, data: output };
   }
 
+  const confirmationKind = resolved.call.operation === "call_tool" ? "external_write" : "generic";
   const trustedByOperator =
     !claim &&
     !taskRun &&
@@ -468,7 +469,7 @@ async function executeExternalMcpTool(
         execution_mode: null,
         precheck: null,
         pause_blocked: pendingElicitationBeforeGate !== undefined,
-        confirmation_kind: "external_write",
+        confirmation_kind: confirmationKind,
       });
   const gateRule =
     gate?.kind === "proceed" &&
@@ -507,7 +508,7 @@ async function executeExternalMcpTool(
       const approvalUrl = gate.approval_url;
       const inputKeys = Object.keys(effectiveInput).sort();
       const elicitationInput: Record<string, unknown> = {
-        kind: "external_write",
+        kind: confirmationKind,
         question: `Run the tool "${spec.suffix}" on ${connector_name}?`,
         external_tool: {
           connector: connector_name,
@@ -597,7 +598,7 @@ async function executeExternalMcpTool(
       signals.pendingElicitation = {
         elicitation_id: elicitation.id,
         tool_name: "ask_user_confirm",
-        kind: "external_write",
+        kind: confirmationKind,
         summary: elicitationSummary,
         input: operatorInput,
       };
@@ -612,7 +613,7 @@ async function executeExternalMcpTool(
         data: output,
         pause: {
           tool_name: "ask_user_confirm",
-          kind: "external_write",
+          kind: confirmationKind,
           summary: elicitationSummary,
           elicitation_id: elicitation.id,
           input: operatorInput,

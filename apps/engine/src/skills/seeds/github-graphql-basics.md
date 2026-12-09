@@ -1,7 +1,7 @@
 ---
 slug: github-graphql-basics
 scope: connector
-title: GitHub GraphQL API Basics
+title: GitHub GraphQL API basics
 description: How to author workflows against the github-graphql connector — query structure, pagination, rate-limit costs.
 activates_when: [{"kind":"connector_template","slug":"github-graphql"},{"kind":"intent_keyword","word":"github graphql"},{"kind":"intent_keyword","word":"github-graphql"},{"kind":"intent_keyword","word":"github v4"},{"kind":"intent_keyword","word":"graphql query"},{"kind":"intent_keyword","word":"pageInfo"},{"kind":"intent_keyword","word":"endCursor"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [connector:github-graphql]
 version: 6
 ---
 
-# GitHub GraphQL API Basics
+# GitHub GraphQL API basics
 
 The `github-graphql` connector targets `https://api.github.com/graphql`. A REST token can also authenticate GraphQL, but access still depends on its permissions. Private repository reads need repository access; private Projects also need `read:project` for read-only access. Check the token's actual scopes before authoring Project queries. Do not request the write-capable `project` scope merely to read a Project.
 

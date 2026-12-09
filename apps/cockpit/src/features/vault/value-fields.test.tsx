@@ -51,6 +51,32 @@ test("the login password stays a single-line password input", () => {
   expect(tag(html, "vault-add-password")).toContain('type="password"');
 });
 
+test("password managers leave the secret fields alone", () => {
+  const secret = render(
+    <ValueFields
+      idPrefix="vault-add"
+      draft={{ kind: "secret", token: "", username: "", password: "" }}
+      onChange={() => {}}
+      error={null}
+    />,
+    "de",
+  );
+  const login = render(
+    <ValueFields
+      idPrefix="vault-add"
+      draft={{ kind: "login", token: "", username: "", password: "" }}
+      onChange={() => {}}
+      error={null}
+    />,
+    "de",
+  );
+  for (const field of [tag(secret, "vault-add-token"), tag(login, "vault-add-password")]) {
+    expect(field).toContain('autoComplete="off"');
+    expect(field).toContain("data-1p-ignore");
+    expect(field).toContain('data-lpignore="true"');
+  }
+});
+
 function isolated(name: string, body: () => Promise<void>) {
   test(name, async () => {
     if (process.env[CHILD_FLAG] !== "1") {

@@ -1,4 +1,4 @@
-import robotsParser, { type Robot } from "robots-parser";
+import robotsParser from "robots-parser";
 import { getConfig } from "../config/loader.ts";
 import type { Executor } from "../db/client.ts";
 import { logger } from "../logging/index.ts";
@@ -8,6 +8,8 @@ import { fetchWithEgressGuard } from "./egress-fetch.ts";
 
 const ROBOTS_FETCH_TIMEOUT_MS = 5_000;
 export const ROBOTS_MAX_BYTES = 512 * 1024;
+
+type Robot = ReturnType<typeof robotsParser>;
 
 interface Entry {
   parsed: Robot | null;

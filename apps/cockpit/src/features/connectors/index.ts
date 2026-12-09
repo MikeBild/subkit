@@ -45,6 +45,8 @@ export {
   connectorCard,
   connectorHealth,
   type Health,
+  type SigninFinished,
+  signinFinished,
 } from "./model/connectors-model";
 export type { ConnectorSignIn } from "./model/create-connector-model";
 export { ConnectorPage } from "./ui/connector-page";

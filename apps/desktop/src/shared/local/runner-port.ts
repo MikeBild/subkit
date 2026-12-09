@@ -20,6 +20,7 @@ export const RunnerBrowserConfigSchema = z
     version: z.string().min(1).max(64),
     data_dir: z.string().min(1).max(4096),
     sites: z.array(SiteAllowanceSchema).max(1000),
+    max_sessions: z.number().int().min(1).max(16).optional(),
   })
   .strict();
 export type RunnerBrowserConfig = z.infer<typeof RunnerBrowserConfigSchema>;

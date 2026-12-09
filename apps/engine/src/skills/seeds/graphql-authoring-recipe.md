@@ -1,7 +1,7 @@
 ---
 slug: graphql-authoring-recipe
 scope: global
-title: GraphQL Authoring Recipe
+title: GraphQL authoring recipe
 description: Step-by-step recipe for GraphQL workflows — introspection-first schema check, filter discovery, Relay pagination, fan-out reduction, and partial-error handling.
 activates_when: [{"kind":"connector_driver","driver":"graphql"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [driver:graphql]
 version: 2
 ---
 
-# GraphQL Authoring Recipe
+# GraphQL authoring recipe
 
 Use this recipe in order. Each phase builds on the previous one.
 

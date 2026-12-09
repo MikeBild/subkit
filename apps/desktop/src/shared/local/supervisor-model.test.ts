@@ -154,6 +154,23 @@ describe("postgres settings", () => {
     expect(tcp).toContain("port=55001");
   });
 
+  test("the light profile lowers connections, workers and buffers and keeps the rest", () => {
+    const socket = { kind: "socket", directory: "/tmp/subkit" } as const;
+    const light = laptopPostgresSettings(socket, "light");
+    expect(light).toContain("shared_buffers=32MB");
+    expect(light).toContain("max_connections=25");
+    expect(light).toContain("max_worker_processes=2");
+    expect(light).toContain("max_parallel_workers=1");
+    expect(light).toContain("autovacuum_max_workers=1");
+    expect(light).toContain("jit=off");
+    expect(light).toContain("unix_socket_directories=/tmp/subkit");
+    expect(laptopPostgresSettings(socket, "standard")).toEqual(laptopPostgresSettings(socket));
+    const standard = laptopPostgresSettings(socket, "standard");
+    expect(standard).toContain("max_worker_processes=4");
+    expect(standard).toContain("max_parallel_workers=2");
+    expect(standard).not.toContain("autovacuum_max_workers=1");
+  });
+
   test("builds the engine database URL for a socket and for loopback", () => {
     expect(databaseUrl({ kind: "socket", directory: "/tmp/subkit" }, "p@ss")).toBe(
       "postgres://subkit:p%40ss@/postgres?host=%2Ftmp%2Fsubkit",

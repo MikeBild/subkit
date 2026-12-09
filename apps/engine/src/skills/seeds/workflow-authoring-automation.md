@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-automation
 scope: global
-title: Workflow Automation Readiness
+title: Workflow automation readiness
 description: Finishing a saved workflow for automatic operation: preview and save pitfalls, the in-chat review, automation states, previews with saved schedule input, repair preparation before the review card, and how to talk to the user meanwhile.
 activates_when: [{"kind":"tool","tool":"review_workflow_automation"},{"kind":"tool","tool":"list_schedules"},{"kind":"tool","tool":"save_workflow_draft"},{"kind":"tool","tool":"run_workflow"},{"kind":"intent_keyword","word":"automatisch"},{"kind":"intent_keyword","word":"automatic"},{"kind":"intent_keyword","word":"recurring"},{"kind":"intent_keyword","word":"regelmäßig"},{"kind":"intent_keyword","word":"automatischen betrieb"},{"kind":"intent_keyword","word":"automatic operation"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 1
 ---
 
-# Workflow Automation Readiness
+# Workflow automation readiness
 
 ## Chat completion and human review
 

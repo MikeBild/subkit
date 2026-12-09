@@ -201,9 +201,42 @@ const budgetSet = defineCommand({
   },
 });
 
+export function freeConnectionName(label: string, setup: AiSetup): string {
+  const taken = new Set(setup.connections.map((connection) => connection.name.toLowerCase()));
+  if (!taken.has(label.toLowerCase())) return label;
+  let index = 2;
+  while (taken.has(`${label} ${index}`.toLowerCase())) index += 1;
+  return `${label} ${index}`;
+}
+
+interface StepSpinner {
+  start(message: string): void;
+  stop(message: string, code?: number): void;
+}
+
+export async function checkedStep<T>(
+  spinner: StepSpinner,
+  running: string,
+  done: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  spinner.start(running);
+  try {
+    const result = await task();
+    spinner.stop(done);
+    return result;
+  } catch (error) {
+    spinner.stop(error instanceof Error ? error.message : String(error), 1);
+    throw error;
+  }
+}
+
 const COMMON = ["anthropic", "openai", "gemini", "openrouter", "mistral", "litellm", "bifrost"];
 
-async function connectProvider(client: ReturnType<typeof makeClientFromArgs>): Promise<boolean> {
+async function connectProvider(
+  client: ReturnType<typeof makeClientFromArgs>,
+  setup: AiSetup,
+): Promise<boolean> {
   const presets = AI_PROVIDER_PRESETS.filter((preset) => COMMON.includes(preset.id));
   const picked = await prompts.select({
     message: "Which AI provider?",
@@ -237,17 +270,17 @@ async function connectProvider(client: ReturnType<typeof makeClientFromArgs>): P
         : `${preset.label} API key (optional)`,
   });
   if (prompts.isCancel(key) || (!key && preset.requiresKey === true)) return false;
-  const spinner = prompts.spinner();
-  spinner.start("Checking the connection");
-  await client.createAiConnection({
-    name: preset.label,
-    kind: preset.kind,
-    preset_id: preset.id,
-    ...(baseUrl ? { base_url: baseUrl } : {}),
-    ...(key ? { api_key: key } : {}),
-    discover_model: true,
-  });
-  spinner.stop(`${preset.label} connected`);
+  const name = freeConnectionName(preset.label, setup);
+  await checkedStep(prompts.spinner(), "Checking the connection", `${name} connected`, () =>
+    client.createAiConnection({
+      name,
+      kind: preset.kind,
+      preset_id: preset.id,
+      ...(baseUrl ? { base_url: baseUrl } : {}),
+      ...(key ? { api_key: key } : {}),
+      discover_model: true,
+    }),
+  );
   return true;
 }
 
@@ -283,7 +316,7 @@ const setupCommand = defineCommand({
         prompts.log.info(
           "Anthropic and OpenAI don't let other apps such as SubKit use a Claude or ChatGPT subscription without their approval. SubKit uses an API key billed by usage; the monthly budget caps the cost.",
         );
-        if (!(await connectProvider(client))) return prompts.outro("Nothing changed.");
+        if (!(await connectProvider(client, setup))) return prompts.outro("Nothing changed.");
         setup = await client.getAiSetup(true);
       } else {
         const more = await prompts.confirm({
@@ -291,7 +324,7 @@ const setupCommand = defineCommand({
           initialValue: false,
         });
         if (prompts.isCancel(more)) return prompts.outro("Nothing changed.");
-        if (more && (await connectProvider(client))) setup = await client.getAiSetup(true);
+        if (more && (await connectProvider(client, setup))) setup = await client.getAiSetup(true);
       }
       const primary = await pickModel(setup, "Which model answers?", null);
       if (primary === undefined) return prompts.outro("Nothing changed.");

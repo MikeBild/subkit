@@ -20,6 +20,8 @@ import { hostedQuotaError } from "../db/hosted-quota-errors.ts";
 import { connectorDocumentChunks, connectorDocuments, connectors } from "../db/schema/index.ts";
 import { isTransientDbError } from "../db/transient.ts";
 import {
+  EMBEDDING_MODEL,
+  localQueryReady,
   queryEmbedder,
   vectorScoreCandidates,
   type WorkspaceEmbedder,
@@ -659,7 +661,7 @@ export async function searchDocs(p: SearchParams, db: Executor): Promise<SearchH
   const candidateLimit = Math.min(Math.max(limit * 5, limit), 250);
   const embedder = await workspaceEmbedder(db, p.tenant_id);
 
-  const cacheKey = `${searchCacheKey(p)}:${embedder.model}`;
+  const cacheKey = `${searchCacheKey(p)}:${embedder.model}:${await localQueryReady()}`;
   const cached = searchCache.get(cacheKey);
   if (cached) return cached;
   const out = await db.execute(sql`
@@ -738,6 +740,7 @@ async function fuseDocsWithVectors(
   limit: number,
   embedder: WorkspaceEmbedder,
 ): Promise<SearchHit[]> {
+  if (embedder.model === EMBEDDING_MODEL && !(await localQueryReady())) return hits;
   if (!(await embedder.available())) return hits;
   const scopeOut = await db.execute(sql`
     SELECT

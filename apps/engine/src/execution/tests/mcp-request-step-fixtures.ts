@@ -35,7 +35,10 @@ export function mcpRequestStepFixtures(state: {
     inFlight: 0,
     peakInFlight: 0,
     rendezvous: 0,
+    readRendezvous: 0,
   };
+
+  let readBarrier = Promise.withResolvers<void>();
 
   function resetRemote(): void {
     remote.toolCalls = [];
@@ -55,6 +58,8 @@ export function mcpRequestStepFixtures(state: {
     remote.inFlight = 0;
     remote.peakInFlight = 0;
     remote.rendezvous = 0;
+    remote.readRendezvous = 0;
+    readBarrier = Promise.withResolvers<void>();
   }
 
   async function enterCall(signal: AbortSignal | undefined): Promise<void> {
@@ -130,6 +135,10 @@ export function mcpRequestStepFixtures(state: {
       remote.resourceReads.push(params.uri);
       try {
         await enterCall(options?.signal);
+        if (remote.readRendezvous > 1) {
+          if (remote.inFlight >= remote.readRendezvous) readBarrier.resolve();
+          await readBarrier.promise;
+        }
         return { contents: [{ uri: params.uri, text: "resource body" }] };
       } finally {
         remote.inFlight -= 1;

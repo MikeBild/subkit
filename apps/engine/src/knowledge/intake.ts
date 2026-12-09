@@ -12,6 +12,7 @@ import {
 } from "../db/schema/intake.ts";
 import { recordAdmittedKnowledgeBaseline } from "../identity/index.ts";
 import { redactSecretShapes } from "../logging/scrub-secrets.ts";
+import { emitIntakeItemChange } from "../pubsub/index.ts";
 import { absorbedRequestKey, intakeGroupKey } from "./core/intake-dedupe.ts";
 import { canMoveIntakeItem } from "./core/intake-status.ts";
 import {
@@ -164,8 +165,9 @@ export async function createIntakeItem(
   deps: IntakeDedupeDeps = {},
 ): Promise<IntakeItemView> {
   const db = exec;
+  const independent = p.independent_note === true && p.source_url === undefined;
   const similar_id =
-    p.actor.kind === "anonymous"
+    p.actor.kind === "anonymous" || independent
       ? null
       : await similarOpenIntakeItem(
           exec,
@@ -256,6 +258,7 @@ export async function createIntakeItem(
               .limit(1)
           )[0];
         if (!row) throw new Error("intake item insertion failed");
+        if (inserted[0]) await emitIntakeItemChange(tx, p.tenant_id, row.id);
         if (!inserted[0]) {
           if (row.creation_request_digest !== digest)
             throw new IntakeConflictError(
@@ -452,6 +455,7 @@ export async function patchIntakeItem(
           .where(and(eq(intakeItems.tenant_id, p.tenant_id), eq(intakeItems.id, p.id)))
           .returning();
         if (!row) throw new Error("intake item update failed");
+        await emitIntakeItemChange(tx, p.tenant_id, row.id);
         const staleReason =
           p.category !== undefined
             ? "intake_category_changed"
@@ -510,6 +514,7 @@ export async function deleteDiscardedIntakeItem(
     await tx
       .delete(intakeItems)
       .where(and(eq(intakeItems.tenant_id, p.tenant_id), eq(intakeItems.id, p.id)));
+    await emitIntakeItemChange(tx, p.tenant_id, p.id);
     await recordIntakeAudit(
       tx,
       p.tenant_id,

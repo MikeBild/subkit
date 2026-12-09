@@ -175,7 +175,6 @@ describe("toolOutcomeKey", () => {
       "confirmed",
       "partial",
       "declined",
-      "auto_declined",
       "oauth_success",
       "oauth_failure",
     ];

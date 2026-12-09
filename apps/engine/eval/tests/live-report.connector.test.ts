@@ -16,11 +16,14 @@ const SPEC = LIVE_SCENARIOS.find(
 
 const SAVED_NEEDS_SIGN_IN = {
   ok: true,
-  data: { connector: { id: "c_1", slug: "example-mcp" }, sign_in: { state: "needs_sign_in" } },
+  data: {
+    connector: { id: "c_1", slug: "eval-local-mcp" },
+    sign_in: { state: "needs_sign_in" },
+  },
 };
 
 const chain = () => [
-  call("start_connector_from_description", { url: "https://example.test/mcp" }),
+  call("start_connector_from_description", { url: "http://demo-api:8080/mcp/oauth" }),
   call("inspect_connector_draft"),
   call("validate_connector_draft"),
   call("probe_connector_draft"),
@@ -31,7 +34,7 @@ const targets = (score: LiveScenarioScore): ConnectorTargets => score.targets as
 describe("live scenario · connect an OAuth MCP server in one go", () => {
   test("asks to finish the whole chain and approves the pending save", () => {
     expect(SPEC.kind).toBe("connector");
-    expect(SPEC.goal).toContain("https://example.test/mcp");
+    expect(SPEC.goal).toContain("http://demo-api:8080/mcp/oauth");
     expect(SPEC.goal).toMatch(/OAuth/);
     expect(SPEC.goal).toMatch(/do everything now/i);
     expect(SPEC.approve_pending).toBe(true);
@@ -126,7 +129,7 @@ describe("live scenario · connect an OAuth MCP server in one go", () => {
             call("request_connector_reauth", {}, { ok: false, error_code: "not_found" }),
           ],
           "completed",
-          "I connected https://example.test/mcp.",
+          "I connected http://demo-api:8080/mcp/oauth.",
         ),
       ]),
     );
@@ -169,12 +172,8 @@ describe("approvalForElicitation", () => {
   test("approves a pending confirmation or tool approval", () => {
     expect(approvalForElicitation("ask_user_confirm", { question: "Save?" }, "Yes")).toEqual({
       confirmed: true,
-      reason: "Yes",
     });
-    expect(approvalForElicitation("save_connector_draft", {}, "Yes")).toEqual({
-      confirmed: true,
-      reason: "Yes",
-    });
+    expect(approvalForElicitation("save_connector_draft", {}, "Yes")).toEqual({ confirmed: true });
   });
 
   test("answers a question like any other scenario", () => {

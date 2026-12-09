@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import type { ChatAdapter } from "../../chat/adapter.ts";
-import type { ApprovalCard, ChatDelivery, ChatEvent, VerifiedEvent } from "../../chat/types.ts";
+import type { ChannelGateway as ChatAdapter } from "../../chat/gateway.ts";
+import type { ChatDelivery } from "../../chat/types.ts";
 import {
   notificationChannels,
   notificationDeliveries,
@@ -16,25 +16,14 @@ import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx } from "./setup
 class RecordingAdapter implements ChatAdapter {
   readonly platform = "slack" as const;
   readonly sends: ChatDelivery[] = [];
-  readonly approvals: ApprovalCard[] = [];
   mode: "ok" | "throw" = "ok";
 
-  async verify(): Promise<VerifiedEvent | null> {
-    return null;
-  }
-  async receive(ev: VerifiedEvent): Promise<ChatEvent> {
-    return ev as unknown as ChatEvent;
-  }
   async send(d: ChatDelivery): Promise<{ platform_message_id: string }> {
     if (this.mode === "throw") throw new Error("stub: receiver down");
     this.sends.push(d);
     return { platform_message_id: `rec-${this.sends.length}` };
   }
   async update(_d: ChatDelivery, _id: string): Promise<void> {}
-  async sendApproval(c: ApprovalCard): Promise<{ platform_message_id: string }> {
-    this.approvals.push(c);
-    return { platform_message_id: `ap-${this.approvals.length}` };
-  }
 }
 
 let ctx: JourneyCtx;

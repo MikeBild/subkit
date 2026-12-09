@@ -221,7 +221,7 @@ test("a drafted text is shown in full, scrollable, with the reason and what was 
   expect(de).toContain(
     "Der Text stammt nicht von dir und du hast ihn noch nicht als Entwurf gesehen. Lies ihn, bevor er rausgeht.",
   );
-  expect(de).toContain("Technische Angaben: adds the link https://example.com/q3");
+  expect(de).toContain("Details: adds the link https://example.com/q3");
   const en = render(drafted, "en");
   expect(en).toContain("Full text");
   expect(en).not.toContain("Scroll inside the box");
@@ -344,4 +344,85 @@ test("the question line bolds the structured values to check, never model markup
   );
   expect(question).toContain("Send **all** &lt;i&gt;money&lt;/i&gt;?");
   expect(question).not.toContain("<strong");
+});
+
+test("authorization keeps the actual completion question visible", () => {
+  const html = render(
+    {
+      ...gated,
+      oauth: "complete",
+      question: "Have you completed the authorization in your browser?",
+      authorizationUrl: "https://example.test/authorize",
+    },
+    "en",
+  );
+  expect(html).toContain("Have you completed the authorization in your browser?");
+  expect(html).toContain("https://example.test/authorize");
+});
+
+test("potential writes and retrievals have distinct decision labels", () => {
+  const write = render({ ...approval, kind: "external_write" }, "en");
+  const read = render({ ...approval, kind: "generic" }, "en");
+  expect(write).toContain("Approve external changes?");
+  expect(write).toContain("may change external data");
+  expect(read).not.toContain("Approve external changes?");
+});
+
+test("held writes retain the preview question instead of promising a whole run", () => {
+  const html = render(
+    { ...gated, heldWrites: true, question: "Daily report preview held one write. Perform it?" },
+    "en",
+  );
+  expect(html).toContain("Daily report preview held one write. Perform it?");
+  expect(html).not.toContain("all its external actions");
+  expect(html).toContain("Approve previewed changes?");
+});
+
+function renderFinalCard(expiresAt: string): string {
+  const client = new QueryClient();
+  const value = {
+    locale: "de",
+    preference: "de",
+    setPreference() {},
+    t: (key, values) => translate("de", key, values),
+    tn: (key, count, values) => translatePlural("de", key, count, values),
+    dateTime: (date) => String(date),
+  } as I18nValue;
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <I18nContext.Provider value={value}>
+        <TooltipProvider>
+          <ChatApprovalCard
+            approval={{
+              id: "card",
+              toolCallId: "call",
+              question: "Save, switch on and run once?",
+              description: null,
+              savesInactiveWorkflow: true,
+              expiresAt,
+            }}
+            conversationId="0b5f4b0e-0c55-4d4e-9f1f-0d6f0b8b7a11"
+            busy={false}
+            error={false}
+            onDecision={() => {}}
+            onAskAgain={() => {}}
+            testId="approval"
+          />
+        </TooltipProvider>
+      </I18nContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+
+test("a final card past its deadline turns into ask again right away, before the server sweep", () => {
+  const html = renderFinalCard("2001-01-01T00:00:00Z");
+  expect(html).toContain('data-testid="approval-ask-again-ask"');
+  expect(html).toContain(translate("de", "chat.askAgain.action"));
+  expect(html).toContain(translate("de", "chat.askAgain.expired"));
+  expect(html).not.toContain('data-testid="approval-run-now"');
+});
+
+test("a final card before its deadline stays the final card", () => {
+  const html = renderFinalCard("2030-01-01T00:00:00Z");
+  expect(html).not.toContain("approval-ask-again");
 });

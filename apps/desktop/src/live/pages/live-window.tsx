@@ -1,5 +1,6 @@
 import { errorCatalog } from "@shared/error-catalog.ts";
 import { UiProvider } from "@ui/lib/ui-context";
+import { TooltipProvider } from "@ui/molecules/tooltip";
 import { Workflow } from "lucide-react";
 import { useMemo } from "react";
 import type { LiveWindowState } from "../../shared/live-ipc.ts";
@@ -16,11 +17,13 @@ export function LiveWindow({ state, actions }: { state: LiveWindowState; actions
       appName="SubKit"
       errors={errorCatalog(state.locale)}
     >
-      {state.view === "overlay" ? (
-        <OverlayPill live={state.live} t={t} actions={actions} />
-      ) : (
-        <LiveView live={state.live} t={t} actions={actions} />
-      )}
+      <TooltipProvider>
+        {state.view === "overlay" ? (
+          <OverlayPill live={state.live} t={t} actions={actions} />
+        ) : (
+          <LiveView live={state.live} t={t} actions={actions} />
+        )}
+      </TooltipProvider>
     </UiProvider>
   );
 }

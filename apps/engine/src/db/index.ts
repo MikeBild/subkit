@@ -15,6 +15,23 @@ export {
   readAdvisoryLockSnapshot,
 } from "./client.ts";
 export {
+  afterKey,
+  afterKeyFlag,
+  type CollectionPage,
+  type CollectionWindow,
+  formatCollectionCursor,
+  INVALID_CURSOR_HINT,
+  InvalidCollectionCursorError,
+  type KeyCast,
+  type KeyColumn,
+  type KeyDirection,
+  type KeyedRow,
+  keyOrder,
+  keySelect,
+  pageKeyedRows,
+  parseCollectionCursor,
+} from "./collection-keyset.ts";
+export {
   databaseClientOptions,
   databaseConnectionSettings,
   databasePoolOptions,
@@ -47,6 +64,7 @@ export {
 } from "./keyset-cursor.ts";
 export type { ListResult } from "./list-result.ts";
 export {
+  catalogGroupKeyColumns,
   catalogGroupOrder,
   resolveWindowTotal,
   totalOverWindow,
@@ -67,6 +85,7 @@ export { attentionSnoozes } from "./schema/attention-snoozes.ts";
 export { auditLog } from "./schema/audit.ts";
 export { catalogCategories } from "./schema/catalog_categories.ts";
 export { telegramBots, telegramPairingCodes } from "./schema/chat.ts";
+export type { ChatCardKind, ChatCardRow, ChatCardState } from "./schema/chat_cards.ts";
 export {
   cloudBrokerDeliveries,
   cloudBrokerInstances,
@@ -138,6 +157,8 @@ export {
   authIdentities,
   authProviderConfigs,
   callerBudgetUnits,
+  chatCardMessages,
+  chatCards,
   chatComposerAttachments,
   chatEventsSeen,
   chatIdentities,

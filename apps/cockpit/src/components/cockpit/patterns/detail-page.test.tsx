@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DetailPage } from "./detail-page";
-import { SideDetailsContext } from "./side-details";
+import { DetailPage, DetailPageLoading } from "./detail-page";
 import { renderInRouter } from "./test-utils";
 
 const page = (
@@ -15,11 +14,11 @@ const page = (
 );
 
 describe("detail page layers (R6)", () => {
-  test("technical facts sit only in a closed “Technische Angaben” section at the end", async () => {
+  test("technical facts sit only in a closed “Details” disclosure at the end", async () => {
     const html = await renderInRouter(page);
     const toggle = html.indexOf('data-testid="p-technical-toggle"');
     expect(toggle).toBeGreaterThan(html.indexOf("Inhalt"));
-    expect(html).toContain("Technische Angaben");
+    expect(html).toContain(">Details</button>");
     expect(html).toContain('data-testid="p-technical"');
     expect(html).toMatch(
       /data-testid="p-technical"[^>]*data-state="closed"|data-state="closed"[^>]*data-testid="p-technical"/,
@@ -28,18 +27,42 @@ describe("detail page layers (R6)", () => {
     expect(html).not.toContain("Technisch<");
   });
 
-  test("a side panel never pulls the facts out into an open column", async () => {
+  test("the English page names the disclosure “Details”", async () => {
+    const html = await renderInRouter(page, "en");
+    expect(html).toContain(">Details</button>");
+  });
+});
+
+describe("detail page loading", () => {
+  const back = { to: "/workflows", label: "Workflows" };
+
+  test("draws only the header slots, strip and tabs the loaded page has", async () => {
     const html = await renderInRouter(
-      <SideDetailsContext.Provider value={{ target: null }}>{page}</SideDetailsContext.Provider>,
+      <DetailPageLoading
+        testId="l"
+        back={back}
+        purpose
+        purposeLines={1}
+        tabs
+        badge={false}
+        strip={false}
+      >
+        <p data-x="body">body</p>
+      </DetailPageLoading>,
     );
-    expect(html).toContain('data-testid="p-technical-toggle"');
-    expect(html).toContain("Technische Angaben");
-    expect(html).not.toContain("side-details-technical");
-    expect(html).not.toContain("route_release");
+    expect(html).toContain('data-slot="page-header-grid"');
+    expect(html).toContain('data-slot="page-purpose-loading"');
+    expect(html).toContain('class="flex max-w-3xl items-start pt-0.5 @xl:col-span-2 h-5"');
+    expect(html).toContain('data-slot="detail-tabs-loading"');
+    expect(html).not.toContain('data-testid="l-strip"');
+    expect(html).not.toContain("rounded-full");
+    expect(html).toContain('data-x="body"');
   });
 
-  test("the English page names the section “Technical details”", async () => {
-    const html = await renderInRouter(page, "en");
-    expect(html).toContain("Technical details");
+  test("keeps the strip, badge and action placeholders by default", async () => {
+    const html = await renderInRouter(<DetailPageLoading testId="l" back={back} />);
+    expect(html).toContain('data-testid="l-strip"');
+    expect(html).toContain('data-slot="page-actions"');
+    expect(html).not.toContain('data-slot="detail-tabs-loading"');
   });
 });

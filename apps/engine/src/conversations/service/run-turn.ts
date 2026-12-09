@@ -16,13 +16,17 @@ import type { ElicitationBridge } from "../elicitation-bridge.ts";
 import { elicitationRefusalOutput } from "../elicitation-refusal.ts";
 import { createElicitation } from "../elicitations.ts";
 import { tryFastPath } from "../fast-path.ts";
+import { confirmFinalRunByRule, finalRunFollowUp } from "../final-run-confirm.ts";
+import { expireDueFinalRunCards } from "../final-run-expiry.ts";
 import { type RunLoopResult, runLoop } from "../loop/index.ts";
 import { appendMessage, insertToolCall, updateToolCallOutput } from "../persistence/index.ts";
+import type { FinalizeFollowUp } from "../persistence/workflow-review-run.ts";
 import type { ConversationReference } from "../references.ts";
 import { refreshConversationTitle, shouldRefreshTitle } from "../title.ts";
 import { conversationTurnId, markConversationTurnFailed } from "../turns.ts";
 import type { TaskRunMarker, TurnEvent } from "../types.ts";
 import { getConversation } from "./get.ts";
+import { applyCannedMockPlan } from "./mock-plans.ts";
 import type { ConversationTurnOutcome } from "./shared.ts";
 import {
   assertConversationWriter,
@@ -58,6 +62,7 @@ export interface RunConversationTurnParams {
   elicitationBridge?: ElicitationBridge;
   event?: RequestCredentialFormEvent;
   principal?: ResolvedPrincipal | null;
+  final_run_follow_up?: FinalizeFollowUp;
 }
 
 export async function runConversationTurn(
@@ -97,6 +102,7 @@ async function driveConversationTurn(
   p: RunConversationTurnParams,
   exec: Db,
 ): Promise<ConversationTurnOutcome> {
+  if (p.user_message) await expireDueFinalRunCards(exec, p);
   const conv = await getConversation(
     p.tenant_id,
     p.conversation_id,
@@ -127,6 +133,14 @@ async function driveConversationTurn(
     if (!updated) throw new Error("conversation disappeared");
     return { conversation: updated.conversation, result };
   }
+
+  if (p.user_message)
+    await applyCannedMockPlan({
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      message: p.user_message,
+      connector_id: conv.conversation.target_connector_id,
+    });
 
   if (p.principal && p.user_message) {
     const hit = await tryFastPath({
@@ -189,7 +203,7 @@ async function finishLoopTurn(
   conv: LoadedConversation,
   askBeforeWriting: boolean,
 ): Promise<ConversationTurnOutcome> {
-  const result = await runLoop({
+  const loopResult = await runLoop({
     db: exec,
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
@@ -215,6 +229,22 @@ async function finishLoopTurn(
       : {}),
     ...(p.elicitationBridge ? { elicitationBridge: p.elicitationBridge } : {}),
   });
+  const ruled =
+    loopResult.status === "awaiting_input" && p.principal
+      ? await confirmFinalRunByRule(
+          {
+            tenant_id: p.tenant_id,
+            conversation_id: p.conversation_id,
+            principal: p.principal,
+            ...(p.locale ? { locale: p.locale } : {}),
+          },
+          exec,
+          { boss: (p.final_run_follow_up ?? (await finalRunFollowUp(exec))).boss },
+        )
+      : null;
+  const result: RunLoopResult = ruled
+    ? await resumeAfterRule(p, exec, askBeforeWriting, loopResult)
+    : loopResult;
 
   const updated = await getConversation(
     p.tenant_id,
@@ -254,6 +284,34 @@ async function finishLoopTurn(
   }
 
   return { conversation: updated.conversation, result };
+}
+
+async function resumeAfterRule(
+  p: RunConversationTurnParams,
+  exec: Db,
+  askBeforeWriting: boolean,
+  before: RunLoopResult,
+): Promise<RunLoopResult> {
+  const conv = await getConversation(p.tenant_id, p.conversation_id, exec);
+  if (!conv) throw new Error("conversation disappeared");
+  const resumed = await runLoop({
+    db: exec,
+    tenant_id: p.tenant_id,
+    conversation_id: p.conversation_id,
+    actor_id: p.actor_id,
+    ...(p.principal ? { principal: p.principal } : {}),
+    ...(p.locale ? { locale: p.locale } : {}),
+    connector_id: conv.conversation.target_connector_id,
+    workflow_id: conv.conversation.target_workflow_id,
+    user_message: null,
+    resumed_decision: { tool_name: "ask_user_confirm", status: "resolved", confirmed: true },
+    turn_abort_ctrl: p.turn_abort_ctrl,
+    ...(p.surface ? { surface: p.surface } : {}),
+    ...(p.onEvent ? { onEvent: p.onEvent } : {}),
+    ...(askBeforeWriting ? { ask_before_writing: true } : {}),
+    ...(p.elicitationBridge ? { elicitationBridge: p.elicitationBridge } : {}),
+  });
+  return { ...resumed, events: [...before.events, ...resumed.events] };
 }
 
 async function runRequestCredentialFormEvent(

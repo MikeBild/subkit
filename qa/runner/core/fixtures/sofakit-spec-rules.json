@@ -1,0 +1,15 @@
+{
+  "featureId": "^[A-Z][A-Z0-9]{0,9}-\\d{1,5}$",
+  "placeholder": "^\\s*[-*]\\s+(\\[ \\]\\s*)?(AC-\\d+:\\s*)?(\u2026|\\.\\.\\.)\\s*$|<Feature name>|<role>|<action>|<benefit>|<decision>|<reason>|\\bPROJ-X\\b|\\bTODO\\b|\\bTBD\\b",
+  "vague": "\\b(fast|faster|quick|quickly|slow|intuitive|intuitively|robust|easy|easily|user[- ]friendly|simple|simply|nice|good|properly|appropriate|appropriately|reasonable|seamless|seamlessly|efficient|efficiently|responsive|smooth|smoothly|modern|clean|correctly|secure|scalable|performant)\\b",
+  "observable": "[`\"\u201c\u201e\u00ab']|\\d|\\b(show|shows|shown|display|displays|displayed|return|returns|returned|respond|responds|response|status|redirect|redirects|redirected|list|lists|listed|contain|contains|appear|appears|visible|hidden|disabled|enabled|send|sends|sent|save|saves|saved|store|stores|stored|persist|persists|create|creates|created|delete|deletes|deleted|remove|removes|removed|reject|rejects|rejected|refuse|refuses|error|message|print|prints|output|outputs|exit|exits|download|downloads|navigate|navigates|open|opens|close|closes|count|counts|equal|equals|becomes|changes to|receive|receives|email|then|highlight|highlights|sorted|marked|checked|unchecked|lands on|takes .* to)\\b",
+  "unquoted": "`[^`]*`|\"[^\"]*\"|\u201c[^\u201d]*\u201d|\u201e[^\u201c\u201d]*[\u201c\u201d]|\u00ab[^\u00bb]*\u00bb",
+  "requiredSections": [
+    "User stories",
+    "Acceptance criteria",
+    "Edge cases",
+    "Out of scope"
+  ],
+  "nextFreeId": "Next free ID:\\s*`?([A-Z][A-Z0-9]*-\\d+)`?",
+  "source": "MikeBild/sofakit src/domain/factory/spec-tools.ts"
+}

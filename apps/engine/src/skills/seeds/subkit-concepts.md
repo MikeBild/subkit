@@ -1,7 +1,7 @@
 ---
 slug: subkit-concepts
 scope: global
-title: subkit Core Concepts
+title: SubKit core concepts
 description: The minimum mental model an agent needs to author, run, and reason about subkit workflows.
 activates_when: [{"kind":"baseline"},{"kind":"intent_keyword","word":"$caller"},{"kind":"intent_keyword","word":"caller identity"},{"kind":"intent_keyword","word":"aufruferidentität"},{"kind":"intent_keyword","word":"aufrufer"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 5
 ---
 
-# subkit Core Concepts
+# SubKit core concepts
 
 subkit is a governance-first workflow engine. Every workflow is a list of **steps**
 executed by the engine, backed by PostgreSQL, and scoped to a tenant. This document

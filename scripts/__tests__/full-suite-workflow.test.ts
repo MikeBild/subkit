@@ -11,6 +11,13 @@ const workflow = readFileSync(
 const report = workflow.slice(workflow.indexOf("      - name: Open or update"));
 const script = report.split("        run: |\n")[1].replace(/^ {10}/gm, "");
 
+test("nightly shards install Chromium for every local browser sign-in test", () => {
+  const shard = workflow.slice(
+    workflow.indexOf("      - name: Run this shard of every test file, isolated"),
+  );
+  expect(shard).toContain("local-(passkey|password-browser)");
+});
+
 for (const scenario of [
   { name: "discovery failure", output: "", status: 1, succeeds: false },
   {

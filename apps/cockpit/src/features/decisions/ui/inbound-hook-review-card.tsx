@@ -1,7 +1,7 @@
 import { Badge } from "@ui/atoms/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@ui/molecules/card";
 import type { InboundHookAutomation } from "@/api/decisions";
-import { StatusBadge } from "@/components/cockpit/patterns";
+import { SectionSubheading, StatusBadge } from "@/components/cockpit/patterns";
 import { AutomationGrant } from "@/features/grants";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -17,7 +17,9 @@ export function InboundHookReviewCard({ hook }: { hook: InboundHookAutomation })
             <Badge variant="outline">{hook.environment.toUpperCase()}</Badge>
           </div>
           <CardTitle>
-            <h3 className="break-words">{t("hooks.held.title", { slug: hook.slug })}</h3>
+            <SectionSubheading className="break-words">
+              {t("hooks.held.title", { slug: hook.slug })}
+            </SectionSubheading>
           </CardTitle>
           <CardDescription>
             {t(concrete ? "hooks.held.concreteShort" : "hooks.held.authorityShort")}

@@ -9,6 +9,8 @@ import {
 } from "../error-codes.ts";
 
 export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
+  connector_timeout:
+    "the connector did not answer in time, so the outcome is unknown. Retry a read once; never repeat a write before checking whether it took effect. If it times out again, tell the user the connector is slow or unavailable and offer report_problem.",
   invalid_local_command:
     "the local command could not be read. Ask the user for the exact command and its arguments, then retry start_connector_from_description with that command. Never guess a command.",
   local_command_confirmation_not_writable:
@@ -177,7 +179,7 @@ export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
   connector_has_no_base_url:
     "this connector has no base_url to introspect — pass base_url (the API endpoint) or ingestion_url explicitly to discover_connector_endpoints, or set the connector's base_url first",
   connector_missing:
-    "no connector is bound for this operation — call find_connector or start_connector_from_description to create one",
+    'no connector is bound in the environment this operation needs. If the connector already exists in the other environment (usually DEV), never create a second one: a connector without credentials (auth none) moves to PROD by itself when the workflow is approved for Production, and a connector with credentials or OAuth moves with promote_connector(strategy:"move") once the user asks for PROD. Only when find_connector finds no connector at all, call start_connector_from_description to create one',
   oauth_requires_template:
     "this oauth2 draft has no template, so its oauth metadata cannot be authored on the draft — call start_connector_from_template with an existing template, or register one via POST /v1/connector-templates (admin); do not retry update_connector_draft with oauth fields",
   auth_param_name_in_config:

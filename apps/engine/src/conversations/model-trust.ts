@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { AiConnectionKind } from "@shared/llm-providers.ts";
-import type { DeploymentMode } from "../config/deployment-mode.ts";
+import { currentDeploymentMode, type DeploymentMode, getConfig } from "../config/index.ts";
 
 const namedConnection = new AsyncLocalStorage<{ tenantId: string; checked: boolean }>();
 
@@ -43,4 +43,16 @@ export function writesModelChecked(mode: DeploymentMode, llm: ModelTrustInput): 
   const baseUrl =
     settings && typeof settings === "object" && "base_url" in settings ? settings.base_url : "";
   return typeof baseUrl !== "string" || baseUrl.trim() === "";
+}
+
+export function modelUnchecked(tenantId: string): boolean {
+  const mode = currentDeploymentMode();
+  if (mode !== "local_workspace") return false;
+  const checked = namedConnectionChecked(tenantId);
+  if (checked !== undefined) return !checked;
+  try {
+    return !writesModelChecked(mode, getConfig(tenantId).llm);
+  } catch {
+    return true;
+  }
 }

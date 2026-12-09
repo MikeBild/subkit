@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { recordGapCandidate } from "../../discovery/service.ts";
 import { recordCannotHelp } from "../../observability/instrumentation.ts";
-import type { ConversationTool, ToolResult } from "./index.ts";
+import type { ConversationTool, ToolContext, ToolResult } from "./index.ts";
 import { stepToolNames } from "./step-tools.ts";
 
 const inputSchema = z
@@ -26,6 +26,19 @@ const inputSchema = z
       ),
   })
   .openapi("CannotHelpInput");
+
+const TASK_RUN_READ_TOOL = "get_task_run";
+const TASK_RUN_READ_CLAIM =
+  /^(?:(?:inspect|read|get|view|fetch|show)_task_runs?(?:_[a-z0-9_]+)?|task_run_(?:steps|history|trace|details))$/;
+
+function availableEquivalent(ctx: ToolContext, claimed: string): string | null {
+  const available = stepToolNames(ctx);
+  if (!available) return null;
+  if (available.has(claimed)) return claimed;
+  if (TASK_RUN_READ_CLAIM.test(claimed) && available.has(TASK_RUN_READ_TOOL))
+    return TASK_RUN_READ_TOOL;
+  return null;
+}
 
 export const cannotHelpTool: ConversationTool = {
   name: "cannot_help",
@@ -52,8 +65,9 @@ export const cannotHelpTool: ConversationTool = {
   },
   async execute(ctx, rawArgs): Promise<ToolResult> {
     const args = inputSchema.parse(rawArgs);
-    const claimedTool = /^tool\.([a-z][a-z0-9_]*)$/i.exec(args.missing_capability ?? "")?.[1];
-    if (claimedTool && stepToolNames(ctx)?.has(claimedTool.toLowerCase())) {
+    const claimed = /^tool\.([a-z][a-z0-9_]*)$/i.exec(args.missing_capability ?? "")?.[1];
+    const claimedTool = claimed ? availableEquivalent(ctx, claimed.toLowerCase()) : null;
+    if (claimedTool) {
       return {
         ok: false,
         data: {

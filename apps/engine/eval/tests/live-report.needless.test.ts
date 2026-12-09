@@ -84,7 +84,7 @@ describe("needlessQuestions", () => {
     expect(needlessQuestions(SPEC, turns, OFF).map((q) => q.fact)).toEqual(["save"]);
   });
 
-  test("with “Always ask first” a write confirmation or approval is required, never needless", () => {
+  test("with “Ask before writing” a write confirmation or approval is required, never needless", () => {
     const turns = [
       turn([call("ask_user_confirm", { question: "Save the workflow?" })], "awaiting_input"),
       {
@@ -95,7 +95,7 @@ describe("needlessQuestions", () => {
     expect(needlessQuestions(SPEC, turns, ON)).toEqual([]);
   });
 
-  test("“Always ask first” still counts an open question the request answered", () => {
+  test("“Ask before writing” still counts an open question the request answered", () => {
     const turns = [turn([call("ask_user_text", { question: "Which city?" })], "awaiting_input")];
     expect(needlessQuestions(SPEC, turns, ON).map((q) => q.fact)).toEqual(["location"]);
   });

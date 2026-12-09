@@ -1,7 +1,7 @@
 ---
 slug: governed-delivery
 scope: global
-title: Governed Report Delivery
+title: Governed report delivery
 description: Why a report e-mail step is refused by the execution gate, the exact message shape the report profile accepts, and how to repair it — prepare or declare, never `boundary`, never another mail provider.
 activates_when: [{"kind":"diagnosis","codes":["report_delivery_unprepared","report_delivery_unobserved","report_delivery_unreachable","report_delivery_contradicted","not_json_raw","not_base64url","not_utf8","header_control_byte","header_folded","header_not_allowed","header_duplicate","missing_headers","sender_invalid","recipient_invalid","extra_recipients","multipart_unsupported","content_type_unsupported","transfer_encoding_unsupported","body_not_base64","recipient_differs","sender_differs","content_type_differs"]},{"kind":"tool","tool":"diagnose_workflow"},{"kind":"tool","tool":"propose_workflow_repair"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [connector:google-gmail]
 version: 1
 ---
 
-# Governed Report Delivery
+# Governed report delivery
 
 A workflow that e-mails a report runs unattended only after a human granted it
 a finite execution authority. The authority binds every write the workflow can

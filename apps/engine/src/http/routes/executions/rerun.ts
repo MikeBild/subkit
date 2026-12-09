@@ -7,6 +7,7 @@ import {
   authorizeSensitiveResume,
   findVisibleExecutionRow,
   findVisibleExecutionWorkflowId,
+  heldRunReleasable,
   isSensitivePayload,
   loadRerunSafety,
   recoverExecutionPayload,
@@ -47,7 +48,7 @@ const rerunRoute = createRoute({
   tags: ["executions"],
   summary: "Rerun an execution with lineage to the original",
   description:
-    "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=.",
+    "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=. A rerun of a workflow that writes is held, except `hold_writes:false` on a succeeded run whose writes were all held: that sends them once under the version's approval (a repeat replays the same run) or is refused when no approval covers it.",
   security: [{ bearerAuth: [] }],
   request: {
     params: IdParam,
@@ -123,7 +124,9 @@ export function registerRerunRoute(app: OpenAPIHono<AppEnv>): void {
     }
 
     const safety = await loadRerunSafety(db, principal.tenant_id, original);
-    const forcedHoldWrites = safety.mode !== "repeat_safe";
+    const release =
+      body.hold_writes === false && (await heldRunReleasable(db, principal.tenant_id, original));
+    const forcedHoldWrites = safety.mode !== "repeat_safe" && !release;
 
     await enforceSavedWorkflowAllowlist(principal, original.workflow_id, db);
 
@@ -171,7 +174,7 @@ export function registerRerunRoute(app: OpenAPIHono<AppEnv>): void {
         workflow_version_id: original.workflow_version_id,
         execution_authority_id: body.execution_authority_id,
         hold_writes: forcedHoldWrites ? true : body.hold_writes,
-        idempotency_key: body.idempotency_key,
+        idempotency_key: release ? `held-release:${original.id}` : body.idempotency_key,
         request_source,
         parent_execution_id: original.id,
         execution_environment: execution_mode,

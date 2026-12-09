@@ -331,7 +331,7 @@ describe("declined-intent · wired through two real turns", () => {
     return ev && ev.type === "tool_result" ? (ev.output as Record<string, unknown>) : undefined;
   }
 
-  test("declining ask_user_confirm, then an identical re-proposal in a later turn, answers already_declined without re-pausing", async () => {
+  test("declining ask_user_confirm, then asking again in a new message, pauses for the same proposal again", async () => {
     const conversationId = await seedReadyConversation();
 
     getMockProvider().setConversePlan(conversationId, [
@@ -373,16 +373,60 @@ describe("declined-intent · wired through two real turns", () => {
         conversation_id: conversationId,
         actor_id: ctx.user_id,
         ask_before_writing: true,
-        message: "please review this proposal again",
+        message: "doch, mach",
       },
       ctx.testDb.db,
     );
 
+    expect(turn2.result.status).toBe("awaiting_input");
+    expect(
+      findToolResult(turn2.result.events, "ask_user_confirm")?.already_declined,
+    ).toBeUndefined();
+    const reloaded = await loadDraft(ctx.tenant_id, conversationId, ctx.testDb.db);
+    expect(reloaded.state?.last_denied_intent ?? null).toBeNull();
+  });
+
+  test("a refusing message after a decline keeps the identical re-proposal declined", async () => {
+    const conversationId = await seedReadyConversation();
+    getMockProvider().setConversePlan(conversationId, [
+      { tool: "ask_user_confirm", args: PROPOSAL },
+    ]);
+    const turn1 = await appendMessageWithTurn(
+      {
+        tenant_id: ctx.tenant_id,
+        conversation_id: conversationId,
+        actor_id: ctx.user_id,
+        ask_before_writing: true,
+        message: "please review this proposal",
+      },
+      ctx.testDb.db,
+    );
+    await respondElicitationForTest(
+      {
+        tenant_id: ctx.tenant_id,
+        conversation_id: conversationId,
+        elicitation_id: turn1.result.pending_elicitation_id!,
+        actor_id: ctx.user_id,
+        ask_before_writing: true,
+        output: { confirmed: false },
+      },
+      ctx.testDb.db,
+    );
+    getMockProvider().setConversePlan(conversationId, [
+      { tool: "ask_user_confirm", args: PROPOSAL },
+    ]);
+    const turn2 = await appendMessageWithTurn(
+      {
+        tenant_id: ctx.tenant_id,
+        conversation_id: conversationId,
+        actor_id: ctx.user_id,
+        ask_before_writing: true,
+        message: "nein",
+      },
+      ctx.testDb.db,
+    );
     expect(turn2.result.status).not.toBe("awaiting_input");
-    const output = findToolResult(turn2.result.events, "ask_user_confirm");
-    expect(output).toBeDefined();
-    expect(output?.confirmed).toBe(false);
-    expect(output?.already_declined).toBe(true);
+    expect(findToolResult(turn2.result.events, "ask_user_confirm")?.already_declined).toBe(true);
   });
 
   test("an EDITED proposal (different commit_intent) after a decline still pauses normally", async () => {

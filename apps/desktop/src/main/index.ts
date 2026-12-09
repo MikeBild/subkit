@@ -11,6 +11,7 @@ import { diagnosticsText } from "./diagnostics.ts";
 import { releaseEarlyGuard } from "./early-guard.ts";
 import { hasDebugSwitch, installGlobalGuards } from "./hardening.ts";
 import { launchedHidden } from "./login-item.ts";
+import { deviceMemorySource } from "./memory-profile.ts";
 import { Shell } from "./shell.ts";
 import { showStartupFailure } from "./startup-failure.ts";
 
@@ -39,6 +40,7 @@ function openLog(): void {
     packaged: app.isPackaged,
     channel: CHANNEL.channel,
   });
+  deviceMemorySource.current();
 }
 
 function fallbackDiagnostics(): string {

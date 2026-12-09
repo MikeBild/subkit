@@ -287,6 +287,7 @@ export async function issueBrowserSession(opts: {
   via: string;
   authIdentityId?: string;
   installationId?: string;
+  loginProvider?: string;
   metadata?: Record<string, unknown>;
 }): Promise<Response> {
   try {
@@ -348,6 +349,7 @@ export async function issueBrowserSession(opts: {
       user_id: opts.userId,
       tenant_id: opts.tenantId,
       ...(opts.installationId ? { installation_id: opts.installationId } : {}),
+      ...(opts.loginProvider ? { login_provider: opts.loginProvider } : {}),
     },
     lifetime.absolute_ms,
   );

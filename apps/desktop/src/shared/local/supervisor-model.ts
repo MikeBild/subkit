@@ -1,5 +1,6 @@
 import { LOCAL_READY_EVENT } from "@shared/device/local-launch.ts";
 import { segmentsUnder } from "@shared/local-policy/paths.ts";
+import type { MemoryProfile } from "./memory-profile.ts";
 import type { RestartPlan } from "./restart-policy.ts";
 
 export const LOCAL_DATABASE = "postgres";
@@ -96,7 +97,20 @@ export type DatabaseEndpoint =
   | { kind: "socket"; directory: string }
   | { kind: "tcp"; host: "127.0.0.1"; port: number };
 
-export function laptopPostgresSettings(endpoint: DatabaseEndpoint): string[] {
+const LIGHT_POSTGRES_SETTINGS: Readonly<Record<string, string>> = {
+  shared_buffers: "32MB",
+  max_connections: "25",
+  maintenance_work_mem: "32MB",
+  effective_cache_size: "128MB",
+  max_worker_processes: "2",
+  max_parallel_workers: "1",
+  autovacuum_max_workers: "1",
+};
+
+export function laptopPostgresSettings(
+  endpoint: DatabaseEndpoint,
+  profile: MemoryProfile = "standard",
+): string[] {
   const settings: Record<string, string> = {
     shared_buffers: "64MB",
     max_connections: "50",
@@ -113,6 +127,7 @@ export function laptopPostgresSettings(endpoint: DatabaseEndpoint): string[] {
     max_parallel_workers_per_gather: "0",
     logging_collector: "off",
     log_min_messages: "warning",
+    ...(profile === "light" ? LIGHT_POSTGRES_SETTINGS : {}),
     ...(endpoint.kind === "socket"
       ? {
           listen_addresses: "",

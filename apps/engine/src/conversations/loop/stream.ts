@@ -93,6 +93,7 @@ export async function consumeAttemptStream(
         reportedBudget: timeoutBudgetOf(thrown),
         turnBudgetMs: attempt.turnBudgetMs,
         firstChunkMs: attempt.firstChunkTimeoutMs,
+        chunkMs: attempt.chunkTimeoutMs,
       });
       if (timeoutBudget !== null)
         throw new LlmTimeoutError(phase, timeoutBudget, { cause: thrown });

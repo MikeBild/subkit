@@ -1,5 +1,6 @@
 import { resolvePublicBaseUrl } from "../conversations/public/tool-contract.ts";
 import type { RunLoopResult } from "../conversations/types.ts";
+import { CHANNEL_NOTICES, type ChannelNotices } from "./i18n/channel-notices.ts";
 
 const INTAKE_REVIEW_TOOLS = new Set(["list_intake_items", "get_intake_item"]);
 
@@ -15,6 +16,7 @@ export function intakeReviewHandoff(
   outcome: RunLoopResult,
   conversationId: string,
   publicBaseUrl: string | null = resolvePublicBaseUrl(),
+  notices: ChannelNotices = CHANNEL_NOTICES.en,
 ): string | null {
   const reviewed = outcome.events.some(
     (event) =>
@@ -25,5 +27,5 @@ export function intakeReviewHandoff(
   if (!reviewed) return null;
   const path = `/cockpit/chat/${encodeURIComponent(conversationId)}`;
   const url = publicBaseUrl ? `${publicBaseUrl.replace(/\/+$/, "")}${path}` : path;
-  return `Continue this review in SubKit: ${url}\nReview the exact proposal and confirm it before it becomes knowledge or a skill.`;
+  return notices.reviewHandoff(url);
 }

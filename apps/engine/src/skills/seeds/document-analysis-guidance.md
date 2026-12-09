@@ -1,7 +1,7 @@
 ---
 slug: document-analysis-guidance
 scope: global
-title: Document Analysis Guidance
+title: Document analysis guidance
 description: Guides the LLM when analyzing uploaded API specification files (OpenAPI, an API request collection, HAR, GraphQL, PDF, image).
 activates_when: [{"kind":"baseline"},{"kind":"intent_keyword","word":"openapi"},{"kind":"intent_keyword","word":"swagger"},{"kind":"intent_keyword","word":"yaml"},{"kind":"intent_keyword","word":"postman"},{"kind":"intent_keyword","word":"har"},{"kind":"intent_keyword","word":"graphql"},{"kind":"intent_keyword","word":"pdf"},{"kind":"intent_keyword","word":"image"},{"kind":"intent_keyword","word":"screenshot"},{"kind":"intent_keyword","word":"upload"},{"kind":"intent_keyword","word":"specification"},{"kind":"intent_keyword","word":"spec"},{"kind":"intent_keyword","word":"api-doc"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 3
 ---
 
-# Document Analysis Guidance
+# Document analysis guidance
 
 When a user uploads an API specification file, follow this structured process before generating any workflow steps.
 

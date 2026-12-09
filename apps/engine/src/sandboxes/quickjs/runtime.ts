@@ -78,6 +78,21 @@ async function loadModule(): Promise<QuickJSWASMModule> {
   return _mod;
 }
 
+export function classifySandboxFailure(
+  err: unknown,
+  timedOut: boolean,
+  interrupted: boolean,
+  stats: SandboxStats,
+): SandboxError {
+  if (timedOut) return new SandboxTimeoutError("sandbox exceeded wall-clock budget", stats);
+  if (err instanceof SandboxError) return err;
+  const message = err instanceof Error ? err.message : String(err);
+  if (interrupted) return new SandboxInterruptError(message, stats);
+  if (/memory/i.test(message) || /out of memory/i.test(message))
+    return new SandboxMemoryError(message, stats);
+  return new SandboxRuntimeError(message, stats);
+}
+
 export interface RunJsOptions {
   code: string;
   input: unknown;
@@ -295,17 +310,9 @@ export async function runJsInCurrentProcess<T = unknown>(
     }
     return { output: parsed as T, stats };
   } catch (err) {
-    if (err instanceof SandboxError) throw err;
-    const message = err instanceof Error ? err.message : String(err);
     samplePeakMemory();
     const stats = makeStats();
-    if (interrupted) {
-      throw new SandboxInterruptError(message, stats);
-    }
-    if (/memory/i.test(message) || /out of memory/i.test(message)) {
-      throw new SandboxMemoryError(message, stats);
-    }
-    throw new SandboxRuntimeError(message, stats);
+    throw classifySandboxFailure(err, timedOut, interrupted, stats);
   } finally {
     disposeQuietly(context);
     disposeQuietly(runtime);
