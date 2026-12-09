@@ -61,6 +61,7 @@ const inputSchema = z
 
 const MAX_SLUG_SUFFIX = 20;
 const DESTINATION_FIELD = /^(?:to|recipient|recipients|email|address|channel|webhook|url)$/i;
+const INFERRED_DESTINATION_SAMPLE_FIELD = /^(?:to|recipient|recipients)$/i;
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS", "LIST", "SELECT"]);
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -73,18 +74,24 @@ function inferredDestinationInputNames(
   goal: string,
 ): Set<string> {
   if (!record(value)) return new Set();
-  const placeholderKeys = new Set(
-    Object.entries(value)
-      .filter(
-        ([, entry]) =>
-          typeof entry === "string" &&
-          !goal.includes(entry) &&
-          findPlaceholderDestinations(entry, "all").length > 0,
-      )
+  const placeholderEntries = Object.entries(value).filter(
+    (entry): entry is [string, string] =>
+      typeof entry[1] === "string" &&
+      !goal.includes(entry[1]) &&
+      findPlaceholderDestinations(entry[1], "all").length > 0,
+  );
+  const placeholderKeys = new Set(placeholderEntries.map(([key]) => key));
+  if (placeholderKeys.size === 0) return new Set();
+  const wholePlaceholderKeys = new Set(
+    placeholderEntries
+      .filter(([, entry]) => {
+        const sample = entry.trim();
+        return findPlaceholderDestinations(sample, "all").some((hit) => hit.match === sample);
+      })
       .map(([key]) => key),
   );
-  if (placeholderKeys.size === 0) return new Set();
   const found = new Set<string>();
+  const readInputs = new Set<string>();
   const scan = (node: unknown, key = ""): void => {
     if (typeof node === "string") {
       const trimmed = node.trim();
@@ -106,12 +113,38 @@ function inferredDestinationInputNames(
     }
   };
   for (const step of definition.steps) {
-    if (step.kind !== "request" || READ_METHODS.has((step.method ?? "GET").toUpperCase())) continue;
+    if (step.kind !== "request") continue;
+    const isRead = READ_METHODS.has((step.method ?? "GET").toUpperCase());
+    if (isRead) {
+      const read = (node: unknown): void => {
+        if (typeof node === "string") {
+          for (const token of parsePlaceholders(node).tokens) {
+            if (token.kind === "input" && token.path[0]) readInputs.add(token.path[0]);
+          }
+          return;
+        }
+        if (Array.isArray(node)) {
+          for (const entry of node) read(entry);
+          return;
+        }
+        if (record(node)) for (const entry of Object.values(node)) read(entry);
+      };
+      read([step.url, step.path, step.headers, step.query, step.body, step.form]);
+      continue;
+    }
     scan(step.body);
     scan(step.form);
     scan(step.headers);
     scan(step.query);
     scan(step.report_delivery);
+  }
+  const hasWrite = definition.steps.some(
+    (step) => step.kind === "request" && !READ_METHODS.has((step.method ?? "GET").toUpperCase()),
+  );
+  if (hasWrite) {
+    for (const key of wholePlaceholderKeys) {
+      if (INFERRED_DESTINATION_SAMPLE_FIELD.test(key) && !readInputs.has(key)) found.add(key);
+    }
   }
   const properties =
     record(definition.input_schema) && record(definition.input_schema.properties)
