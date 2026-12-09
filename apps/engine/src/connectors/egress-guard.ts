@@ -102,9 +102,18 @@ export type EgressTenantScope =
 export type EgressGuardContext = EgressTenantScope & {
   mode?: EgressGuardMode;
   remote_origin?: true;
+  require_https_outside_local_scope?: true;
   local_mcp?: LocalMcpScope;
   local_mcp_granted?: boolean;
 };
+
+export function allowsDirectEgress(ctx: EgressGuardContext): boolean {
+  return (
+    resolveEgressGuardMode(ctx) === "permissive" &&
+    !ctx.remote_origin &&
+    !ctx.require_https_outside_local_scope
+  );
+}
 
 export function grantedLocalTarget(url: URL, ctx: EgressGuardContext): boolean {
   return (
@@ -242,6 +251,14 @@ export function assertEgressAllowed(url: URL | string, ctx: EgressGuardContext):
     throw new EgressBlockedError("local_target_from_remote_origin", host);
   }
 
+  if (
+    ctx.require_https_outside_local_scope &&
+    parsed.protocol !== "https:" &&
+    !(parsed.protocol === "http:" && grantedLocalTarget(parsed, ctx))
+  ) {
+    throw new EgressBlockedError("https_required", host);
+  }
+
   if (grantedLocalTarget(parsed, ctx)) {
     logger.info({
       module: "egress_guard",
@@ -296,7 +313,7 @@ export async function resolveAllowedEgressAddresses(
 
   const localClass = grantedLocalTarget(parsed, ctx) ? classifyLocalTarget(parsed) : null;
 
-  if (resolveEgressGuardMode(ctx) === "permissive" && !ctx.remote_origin) return [];
+  if (allowsDirectEgress(ctx)) return [];
 
   const host = stripBrackets(parsed.hostname.toLowerCase());
   if (localClass !== null) {
