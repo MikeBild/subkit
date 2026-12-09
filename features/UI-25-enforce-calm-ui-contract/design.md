@@ -99,3 +99,7 @@ Use the supplied Main.dc.html:676 block typography (12px/18px monospace, pre-wra
 ## Review of 4a8be6646
 
 Resolve hook imports with TypeScript's module resolver using apps/cockpit/tsconfig.json and the actual caller filename. Compare the resolved module identity with the context source, retaining imported export and lexical binding checks. Pass each discovered production path into the existing per-source analyzer. Test alias and relative imports on the real settings caller with supplied and bare uses in DE/EN, plus foreign-module and shadowing controls. No UI, copy, baseline, workflow or release-session change.
+
+## Review of c41edfd0e
+
+Retain TypeScript module resolution and lexical symbols for namespace imports of the actual context module. Represent the resolved namespace as a binding, resolve its useI18n export through the same member lookup as named imports, and follow local namespace/hook aliases and destructuring. Preserve each call's argument set. Real settings-caller controls cover alias and relative paths in DE/EN with supplied and omitted origin; foreign namespaces, other exports and shadowed parameters must not acquire the context binding. No UI, copy, exception, workflow or reference changes.

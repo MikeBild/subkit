@@ -26,51 +26,47 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
   const checker = ts
     .createProgram([callerPath], { noLib: true, noResolve: true }, host)
     .getTypeChecker();
-  type Binding = "hook" | "context" | "translator" | undefined;
+  type Binding = "namespace" | "hook" | "context" | "translator" | undefined;
+  const member = (owner: Binding, name: string): Binding =>
+    owner === "namespace" && name === "useI18n"
+      ? "hook"
+      : owner === "context" && name === "t"
+        ? "translator"
+        : undefined;
+  const isContextModule = (module: ts.Node) =>
+    ts.isImportDeclaration(module) &&
+    ts.isStringLiteral(module.moduleSpecifier) &&
+    ts.resolveModuleName(module.moduleSpecifier.text, callerPath, options, ts.sys, moduleCache)
+      .resolvedModule?.resolvedFileName === contextPath;
   const binding = (node: ts.Node, seen = new Set<ts.Node>()): Binding => {
     if (seen.has(node)) return undefined;
     seen.add(node);
     if (ts.isCallExpression(node) && binding(node.expression, seen) === "hook") return "context";
-    if (
-      ts.isPropertyAccessExpression(node) &&
-      node.name.text === "t" &&
-      binding(node.expression, seen) === "context"
-    )
-      return "translator";
+    if (ts.isPropertyAccessExpression(node))
+      return member(binding(node.expression, seen), node.name.text);
     if (ts.isIdentifier(node)) {
       const symbol = checker.getSymbolAtLocation(node);
       const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0];
       if (declaration && ts.isImportSpecifier(declaration)) {
         const imported = declaration.propertyName?.text ?? declaration.name.text;
         const module = declaration.parent.parent.parent;
-        if (
-          imported === "useI18n" &&
-          ts.isImportDeclaration(module) &&
-          ts.isStringLiteral(module.moduleSpecifier) &&
-          ts.resolveModuleName(
-            module.moduleSpecifier.text,
-            callerPath,
-            options,
-            ts.sys,
-            moduleCache,
-          ).resolvedModule?.resolvedFileName === contextPath
-        )
-          return "hook";
+        if (isContextModule(module)) return member("namespace", imported);
       }
-      if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
-        return binding(declaration.initializer, seen);
       if (
         declaration &&
-        ts.isBindingElement(declaration) &&
-        (declaration.propertyName?.getText(source) ?? declaration.name.getText(source)) === "t"
-      ) {
+        ts.isNamespaceImport(declaration) &&
+        isContextModule(declaration.parent.parent)
+      )
+        return "namespace";
+      if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
+        return binding(declaration.initializer, seen);
+      if (declaration && ts.isBindingElement(declaration)) {
         const variable = declaration.parent.parent;
-        if (
-          ts.isVariableDeclaration(variable) &&
-          variable.initializer &&
-          binding(variable.initializer, seen) === "context"
-        )
-          return "translator";
+        if (ts.isVariableDeclaration(variable) && variable.initializer)
+          return member(
+            binding(variable.initializer, seen),
+            declaration.propertyName?.getText(source) ?? declaration.name.getText(source),
+          );
       }
     }
     return undefined;
