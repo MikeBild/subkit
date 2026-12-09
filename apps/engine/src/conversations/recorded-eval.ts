@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { applyResponseFilters, checkOutputContract } from "../execution/index.ts";
 import { buildJsonataBindings } from "../execution/jsonata-bindings.ts";
 import {
   compile as compileJsonata,
@@ -10,6 +11,7 @@ import {
 import { logger } from "../logging/index.ts";
 import { recordAuthoringGateBlock } from "../observability/instrumentation.ts";
 import { extractJsScopeReferences } from "../sandboxes/quickjs/scope-references.ts";
+import type { WorkflowDef } from "../workflows/index.ts";
 import { lintJsBody } from "../workflows/js-body-lint.ts";
 import { extractStepIdReferences } from "../workflows/levenshtein.ts";
 import {
@@ -17,7 +19,11 @@ import {
   validateBareIterationIdentifiers,
 } from "../workflows/reference-validator.ts";
 import { enumerateScopePaths, summarizeScopeShape } from "../workflows/scope-shape.ts";
-import { checkJsBodySyntax, evaluateJsBody } from "./js-transform-eval.ts";
+import {
+  checkJsBodySyntax,
+  evaluateJsBody,
+  evaluateJsOutputFunction,
+} from "./js-transform-eval.ts";
 import { fingerprintsById } from "./step-fingerprint.ts";
 import {
   describeTransformGateBlock,
@@ -85,6 +91,7 @@ export interface RecordedEvalReport {
   expressions: RecordedEvalExpressionFinding[];
   scope_refs: RecordedEvalScopeRef[];
   gates: {
+    output_contract?: { status: "passed" | "violated" | "invalid_schema" | "not_evaluated" };
     transform: { ok: boolean; blocks: TransformGateBlock[] };
   };
   missing_evidence: RecordedEvalMissingEvidence[];
@@ -112,6 +119,9 @@ interface RecordedEvalOptions {
 interface WorkflowLike {
   steps: ReadonlyArray<Record<string, unknown>>;
   output_transform?: string;
+  output_transform_function?: string;
+  validation_function?: string;
+  response_filters?: WorkflowDef["response_filters"];
   output_schema?: Record<string, unknown>;
 }
 
@@ -155,6 +165,55 @@ function recordedWorkflowOutputRoot(
   return { ok: false };
 }
 
+async function recordedFinalOutput(
+  workflow: WorkflowLike,
+  evidence: RecordedEvalEvidence,
+  fingerprints: ReadonlyMap<string, string>,
+): Promise<{ ok: true; root: unknown } | { ok: false }> {
+  const preview = evidence.latest_preview;
+  if (!preview || preview.redacted || preview.mode === "schema_only") return { ok: false };
+  const scope: Record<string, { data: unknown }> = {};
+  for (const trace of preview.step_traces ?? []) {
+    if (
+      !trace.fingerprint ||
+      trace.fingerprint !== fingerprints.get(trace.step_id) ||
+      trace.status !== "succeeded" ||
+      ("held" in trace && trace.held === true) ||
+      trace.output_preview === undefined ||
+      valueContainsOmission(trace.output_preview)
+    )
+      return { ok: false };
+    scope[trace.step_id] = { data: trace.output_preview };
+  }
+  if ([...fingerprints.keys()].some((id) => !(id in scope))) return { ok: false };
+  const last = recordedWorkflowOutputRoot(workflow.steps, scope);
+  if (!last.ok) return last;
+  let value = last.root;
+  if (workflow.output_transform) {
+    const input = preview.input ?? evidence.input;
+    if (input === undefined && workflow.output_transform.includes("$input")) return { ok: false };
+    const transformed = await evaluateWithTimeout(
+      workflow.output_transform,
+      value,
+      buildJsonataBindings(scope, input),
+    );
+    if (!transformed.ok) return { ok: false };
+    if (transformed.value !== undefined) value = transformed.value;
+  } else if (workflow.output_transform_function) {
+    const transformed = await evaluateJsOutputFunction({
+      code: workflow.output_transform_function,
+      root: value,
+    });
+    if (!transformed.ok) return { ok: false };
+    if (transformed.value !== undefined) value = transformed.value;
+  }
+  try {
+    return { ok: true, root: applyResponseFilters(workflow.response_filters, value) };
+  } catch {
+    return { ok: false };
+  }
+}
+
 function collectExpressionSites(workflow: WorkflowLike): ExpressionSite[] {
   const sites: ExpressionSite[] = [];
   const controlFlowChildren = collectControlFlowChildIds(workflow.steps);
@@ -196,6 +255,27 @@ function collectExpressionSites(workflow: WorkflowLike): ExpressionSite[] {
       step_id: null,
       language: "jsonata",
       expression: workflow.output_transform,
+      evaluable: true,
+    });
+  }
+  if (
+    typeof workflow.output_transform_function === "string" &&
+    workflow.output_transform_function
+  ) {
+    sites.push({
+      site: "output_transform_function",
+      step_id: null,
+      language: "javascript",
+      expression: workflow.output_transform_function,
+      evaluable: true,
+    });
+  }
+  if (typeof workflow.validation_function === "string" && workflow.validation_function) {
+    sites.push({
+      site: "validation_function",
+      step_id: null,
+      language: "javascript",
+      expression: workflow.validation_function,
       evaluable: true,
     });
   }
@@ -397,6 +477,7 @@ async function evaluateJavascriptSite(
   evaluable: boolean,
   recordedScope: Record<string, unknown>,
   input: unknown,
+  requiresFinalValue = false,
 ): Promise<RecordedEvalExpressionFinding> {
   const lint = lintJsBody(site.expression);
   if (lint.length > 0) {
@@ -421,13 +502,25 @@ async function evaluateJavascriptSite(
       site: site.site,
       step_id: site.step_id,
       status: "not_evaluated",
-      message:
-        refs.length === 0
+      message: requiresFinalValue
+        ? "the final workflow step has no fingerprint-valid recorded preview — run dry_run_workflow to record evidence"
+        : refs.length === 0
           ? "no input.scope references — syntax check only"
           : "referenced step(s) have no fingerprint-valid recorded preview — run dry_run_workflow to record evidence",
     };
   }
-  const outcome = await evaluateJsBody({ code: site.expression, scope: recordedScope, input });
+  if (requiresFinalValue && valueContainsOmission(input)) {
+    return {
+      site: site.site,
+      step_id: site.step_id,
+      status: "not_evaluated",
+      message:
+        "the final workflow step has truncated recorded preview data — run dry_run_workflow to record complete evidence",
+    };
+  }
+  const outcome = requiresFinalValue
+    ? await evaluateJsOutputFunction({ code: site.expression, root: input })
+    : await evaluateJsBody({ code: site.expression, scope: recordedScope, input });
   if (!outcome.ok) {
     return {
       site: site.site,
@@ -436,16 +529,30 @@ async function evaluateJavascriptSite(
       message: outcome.message,
     };
   }
+  if (site.site === "validation_function") {
+    return outcome.value === false
+      ? {
+          site: site.site,
+          step_id: null,
+          status: "eval_error",
+          message: "validation_function returned false",
+        }
+      : { site: site.site, step_id: null, status: "ok" };
+  }
   if (isEmptyEvalResult(outcome.value)) {
     const truncated = refsHaveTruncatedEvidence(refs, recordedScope);
-    const candidates = pathCandidatesFor(refs, recordedScope, "input.scope");
+    const candidates = requiresFinalValue
+      ? []
+      : pathCandidatesFor(refs, recordedScope, "input.scope");
     return {
       site: site.site,
       step_id: site.step_id,
       status: "empty_result",
       message: truncated
         ? EMPTY_AGAINST_TRUNCATED_MESSAGE
-        : "function body returned an empty result against the recorded scope — either the input.scope.<step_id>.data path is wrong, or a filter matched no rows",
+        : requiresFinalValue
+          ? "function body returned an empty result against the recorded final value"
+          : "function body returned an empty result against the recorded scope — either the input.scope.<step_id>.data path is wrong, or a filter matched no rows",
       ...(truncated ? { against_truncated_evidence: true } : {}),
       ...(candidates.length > 0 ? { path_candidates: candidates } : {}),
     };
@@ -515,7 +622,23 @@ export async function runRecordedEval(
       stored !== undefined && stored !== null ? stored : { data: trace.output_preview };
   }
 
+  const finalOutput =
+    workflow.validation_function || workflow.output_schema
+      ? await recordedFinalOutput(workflow, evidence, fingerprints)
+      : { ok: false as const };
+  let outputContract: RecordedEvalReport["gates"]["output_contract"];
+  if (workflow.output_schema) {
+    if (finalOutput.ok) {
+      const result = checkOutputContract(finalOutput.root, workflow.output_schema);
+      outputContract = {
+        status: !result.ok ? "invalid_schema" : result.valid ? "passed" : "violated",
+      };
+    } else {
+      outputContract = { status: "not_evaluated" };
+    }
+  }
   const sites = collectExpressionSites(workflow);
+  const outputRoot = recordedWorkflowOutputRoot(steps, recordedScope);
   const expressions: RecordedEvalExpressionFinding[] = [];
   const scope_refs: RecordedEvalScopeRef[] = [];
 
@@ -538,11 +661,24 @@ export async function runRecordedEval(
       });
     }
 
+    const isOutputTransformFunction = site.site === "output_transform_function";
+    const requiresFinalValue = isOutputTransformFunction || site.site === "validation_function";
+    const siteRoot = site.site === "validation_function" ? finalOutput : outputRoot;
     const evaluable =
-      site.evaluable && refs.length > 0 && refs.every((ref) => ref in recordedScope);
+      site.evaluable &&
+      (requiresFinalValue
+        ? siteRoot.ok
+        : refs.length > 0 && refs.every((ref) => ref in recordedScope));
     expressions.push(
       site.language === "javascript"
-        ? await evaluateJavascriptSite(site, refs, evaluable, recordedScope, evidence.input ?? null)
+        ? await evaluateJavascriptSite(
+            site,
+            refs,
+            evaluable,
+            recordedScope,
+            requiresFinalValue && siteRoot.ok ? siteRoot.root : (evidence.input ?? null),
+            requiresFinalValue,
+          )
         : await evaluateJsonataSite(
             site,
             refs,
@@ -559,8 +695,9 @@ export async function runRecordedEval(
   if (options.repair) {
     const repairable = expressions.filter(
       (f): f is RecordedEvalExpressionFinding & { status: "compile_error" | "empty_result" } =>
-        f.status === "compile_error" ||
-        (f.status === "empty_result" && f.against_truncated_evidence !== true),
+        f.site !== "validation_function" &&
+        (f.status === "compile_error" ||
+          (f.status === "empty_result" && f.against_truncated_evidence !== true)),
     );
     if (repairable.length > MAX_REPAIR_FINDINGS) {
       repair_skipped = {
@@ -582,14 +719,13 @@ export async function runRecordedEval(
         .map((finding) => ({ finding, site: siteByName.get(finding.site) }))
         .filter((t) => t.site !== undefined)
         .slice(0, MAX_PIPELINE_REPAIRS);
-      const outputRoot = recordedWorkflowOutputRoot(steps, recordedScope);
       await Promise.all(
         targets.map(async ({ finding, site }) => {
           const resolved = site!;
           const refs = referencedStepIds(resolved, stepIds);
           const hasRecordedScope = refs.length > 0 && refs.every((ref) => ref in recordedScope);
           const evaluation: TransformEvaluation | undefined =
-            resolved.site === "output_transform"
+            resolved.site === "output_transform" || resolved.site === "output_transform_function"
               ? outputRoot.ok
                 ? {
                     kind: "workflow_output",
@@ -657,7 +793,9 @@ export async function runRecordedEval(
     (f) => f.status === "empty_result" && f.against_truncated_evidence === true,
   );
   const hasJsonataEmptyResults = blockingEmptyResults.some((f) => languageOf(f) === "jsonata");
-  const gatesOk = transformGate.ok;
+  const contractFailed =
+    outputContract?.status === "violated" || outputContract?.status === "invalid_schema";
+  const gatesOk = transformGate.ok && !contractFailed;
 
   const repairedCount = expressions.filter((f) => f.repair?.repaired === true).length;
 
@@ -665,7 +803,7 @@ export async function runRecordedEval(
   if (repairedCount > 0) {
     next_actions.push("edit_workflow_patch");
   }
-  if (hasCompileErrors || hasEvalErrors) {
+  if (contractFailed || hasCompileErrors || hasEvalErrors) {
     next_actions.push("edit_workflow_patch");
   }
   if (hasEmptyResults) {
@@ -700,7 +838,11 @@ export async function runRecordedEval(
   }
   if (hasEvalErrors) problems.push("evaluation error(s) against recorded scope");
   if (hasEmptyResults) problems.push("empty result(s) over recorded evidence");
-  if (!gatesOk) {
+  if (outputContract?.status === "violated")
+    problems.push("recorded final output violates output_schema");
+  if (outputContract?.status === "invalid_schema")
+    problems.push("output_schema could not be compiled");
+  if (!transformGate.ok) {
     const codecBlocks = transformGate.blocks.filter(isHandRolledCodecBlock);
     const previewBlocks = transformGate.blocks.filter((b) => !isHandRolledCodecBlock(b)).length;
     if (previewBlocks > 0) {
@@ -735,6 +877,7 @@ export async function runRecordedEval(
     scope_refs,
     gates: {
       transform: { ok: transformGate.ok, blocks: transformGate.blocks },
+      ...(outputContract ? { output_contract: outputContract } : {}),
     },
     missing_evidence,
     next_actions: [...new Set(next_actions)],

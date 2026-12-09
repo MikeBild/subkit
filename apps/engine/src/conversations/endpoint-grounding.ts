@@ -135,6 +135,39 @@ function resolveConnectorKey(step: RequestLike): string | null {
   return m ? (m[1] as string) : null;
 }
 
+export function missingNamedRequestConnectors(
+  goal: string,
+  connectors: ReadonlyArray<{ id: string; slug: string }>,
+  steps: ReadonlyArray<Record<string, unknown>>,
+): string[] {
+  const used = new Set<string>();
+  for (const step of steps) {
+    if (step.kind === "transform") continue;
+    if (!isRequestStep(step)) return [];
+    const key = resolveConnectorKey(step);
+    if (!key) return [];
+    used.add(key);
+  }
+  const names = new Set(goal.toLowerCase().split(/[^a-z0-9_-]+/));
+  return connectors
+    .filter(
+      (connector) =>
+        names.has(connector.slug) && !used.has(connector.id) && !used.has(connector.slug),
+    )
+    .map((connector) => connector.slug);
+}
+
+export function namedConnectorFindings(
+  goal: string,
+  connectors: ReadonlyArray<{ id: string; slug: string }>,
+  steps: ReadonlyArray<Record<string, unknown>>,
+): Array<{ path: string; message: string }> {
+  return missingNamedRequestConnectors(goal, connectors, steps).map((slug) => ({
+    path: "steps",
+    message: `The draft omits the requested operation on connector ${slug}. Include its documented operation as a workflow step. A write with an unknown destination uses a runtime input and stays held during preview.`,
+  }));
+}
+
 function hasExplicitContentType(headers: unknown): boolean {
   if (typeof headers !== "object" || headers === null) return false;
   return Object.keys(headers as Record<string, unknown>).some(

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   aggregateTrials,
   type ClarificationTargets,
+  LIVE_SCENARIOS,
   type LiveScenarioScore,
   type LiveScenarioSpec,
   type ScenarioObservation,
@@ -209,6 +210,32 @@ describe("scoreScenario · placeholder answer (negative scenario)", () => {
 });
 
 describe("scoreScenario · convergence metric (previews_to_pass / converged)", () => {
+  test("the Berlin summary requires returned content from a successful preview", () => {
+    const spec = LIVE_SCENARIOS.find((s) => s.slug === "berlin-weather-summary")!;
+    const summary = "Tomorrow in Berlin: min 4 °C, max 9 °C";
+    for (const output of [
+      { error_code: "preview_needs_repair", final_output: summary },
+      { sensitive_test_run: { content_withheld: true, output_schema: "minimum 0" } },
+      { sensitive_test_run: { content_withheld: true }, final_output: summary },
+      { step_results: [{ minimum: 4, maximum: 9 }], final_output: null },
+    ]) {
+      const score = scoreScenario(
+        spec,
+        observation(spec, [
+          turn(
+            [
+              call("dry_run_workflow", {}, output),
+              call("dry_run_workflow", {}, { final_output: summary }),
+            ],
+            "committed",
+          ),
+        ]),
+      );
+      expect(score.first_preview_content_pass).toBe(false);
+      expect(score.previews_to_pass).toBe(2);
+    }
+  });
+
   const FINAL_SPEC: LiveScenarioSpec = {
     slug: "conv-probe",
     kind: "authoring",
