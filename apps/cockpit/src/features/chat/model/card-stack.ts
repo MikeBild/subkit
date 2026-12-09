@@ -117,7 +117,12 @@ export function cardStackOf(
     }
     const note = closedNote(flow, entry);
     if (!note || !showsClosed(note)) continue;
-    if (Date.parse(entry.card.updated_at) < from) continue;
+    const confirmedThisTurn =
+      note.kind === "fulfilled" &&
+      note.typed !== null &&
+      entry.typedAt !== null &&
+      Date.parse(entry.typedAt) >= from;
+    if (Date.parse(entry.card.updated_at) < from && !confirmedThisTurn) continue;
     closed.push({
       id: cardIdOf(entry.card),
       headline: cardHeadline(entry.card),
