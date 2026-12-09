@@ -1,3 +1,4 @@
+import { supportDe } from "../../apps/cockpit/src/lib/i18n/support.ts";
 import { workflowReviewDe } from "../../apps/cockpit/src/lib/i18n/workflow-review.ts";
 import {
   approveButton,
@@ -51,7 +52,7 @@ journeyTest(
         const closedCard = page.locator(
           `[data-testid="chat-closed-card"][data-card-id="${cardId}"]`,
         );
-        await expect(closedCard).toContainText("Bestätigt mit „ja“");
+        await expect(closedCard).toContainText(supportDe["card.typed"].replace("{text}", "ja"));
         await expect(page.getByRole("group", { name: "Einzel-Run" })).toBeVisible();
         return "The originally opened final card shows the typed confirmation; its workflow is active with one production run and no pending decision";
       },
