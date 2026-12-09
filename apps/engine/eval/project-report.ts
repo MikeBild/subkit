@@ -2,10 +2,11 @@ const projects = [
   { project: "orbit", machine: "aurora", cpu: 4, memory: 8192, disk: 160 },
   { project: "harbor", machine: "bay", cpu: 2, memory: 4096, disk: 80 },
 ];
+const sizeUnit = "mib|mb|gib|gb|mebibytes?|megabytes?|gibibytes?|gigabytes?";
 
 function measurements(text: string, label: string): number[] {
   const size = "(\\d+(?:\\.\\d+)?)";
-  const unit = "(mib|mb|gib|gb)";
+  const unit = `(${sizeUnit})`;
   const field = `(?:${label})`;
   const pattern = new RegExp(
     `\\b${field}\\s*\\(${unit}\\)\\s*[:=]\\s*${size}\\b(?![.,]\\d|\\s*(?:bytes?|[kmgt]i?b)\\b)` +
@@ -18,6 +19,14 @@ function measurements(text: string, label: string): number[] {
     gb: 1_000_000_000,
     mib: 1_048_576,
     gib: 1_073_741_824,
+    mebibyte: 1_048_576,
+    mebibytes: 1_048_576,
+    megabyte: 1_000_000,
+    megabytes: 1_000_000,
+    gibibyte: 1_073_741_824,
+    gibibytes: 1_073_741_824,
+    gigabyte: 1_000_000_000,
+    gigabytes: 1_000_000_000,
   };
   return Array.from(text.matchAll(pattern), (match) => {
     const value = Number(match[2] ?? match[3] ?? match[5]);
@@ -42,7 +51,7 @@ function tableRows(lines: string[], projectHeading: string | undefined): string 
     !separator.every((cell) => /^:?-{3,}:?$/.test(cell))
   )
     return null;
-  const labels = header.map((cell) => cell.replace(/\s*\((?:mib|mb|gib|gb)\)$/, ""));
+  const labels = header.map((cell) => cell.replace(new RegExp(`\\s*\\((?:${sizeUnit})\\)$`), ""));
   const project = labels.findIndex((label) => /^(?:project|projekt)$/.test(label));
   const machine = labels.findIndex((label) => /^(?:droplet|machine|maschine)$/.test(label));
   const cpu = labels.findIndex((label) => /^vcpus?$/.test(label));
@@ -59,13 +68,13 @@ function tableRows(lines: string[], projectHeading: string | undefined): string 
     if (values.length !== header.length) return null;
     const size = (column: number) => {
       const value = values[column] ?? "";
-      const unit = header[column]?.match(/\((mib|mb|gib|gb)\)$/)?.[1];
+      const unit = header[column]?.match(new RegExp(`\\((${sizeUnit})\\)$`))?.[1];
       return unit ? `${value} ${unit}` : value;
     };
     if (
       !/^\d+$/.test(values[cpu] ?? "") ||
       ![size(memory), size(disk)].every((value) =>
-        /^\d+(?:\.\d+)?\s*(?:mib|mb|gib|gb)$/.test(value),
+        new RegExp(`^\\d+(?:\\.\\d+)?\\s*(?:${sizeUnit})$`).test(value),
       ) ||
       !projects.some((p) => p.project === (projectHeading ?? values[project])) ||
       !projects.some((p) => p.machine === values[machine])

@@ -69,6 +69,12 @@ test("binds the synthetic machine and its measurements to the named project", ()
   const valid = [orbit, harbor].join("\n");
   expect(projectReportMatches(valid)).toBe(true);
   expect(projectReportMatches([harbor, orbit].join("\n"))).toBe(true);
+  expect(
+    projectReportMatches(
+      "Orbit\nAurora: 4 vCPUs, memory: 8192 megabytes, disk: 160 gigabytes\n" +
+        "Harbor\nBay: 2 vCPUs, memory: 4096 megabytes, disk: 80 gigabytes",
+    ),
+  ).toBe(true);
   for (const invalid of [
     valid.replace("Orbit", "Harbor"),
     valid.replace("Aurora", "Bay"),
@@ -77,6 +83,8 @@ test("binds the synthetic machine and its measurements to the named project", ()
     valid.replace("vCPUs: 2", "vCPUs: 2.5"),
     valid.replace("80 GB disk", ""),
     valid.replace("80 GB disk", "80 GB disk; disk: 900 GB"),
+    valid.replace("8192 MB", "8192 gibibytes"),
+    valid.replace("Aurora", "Bay").replace("8192 MB", "8192 megabytes"),
   ])
     expect(projectReportMatches(invalid)).toBe(false);
 });
@@ -173,10 +181,16 @@ test("binds columns by header in a tabular report and rejects extra machines", (
   const table =
     "| Machine | Disk (GB) | Project | RAM (MB) | vCPUs |\n|---|---:|---|---:|---:|\n| Aurora | 160 | Orbit | 8192 | 4 |\n| Bay | 80 | Harbor | 4096 | 2 |";
   expect(projectReportMatches(table)).toBe(true);
+  expect(
+    projectReportMatches(
+      table.replace("Disk (GB)", "Disk (gigabytes)").replace("RAM (MB)", "RAM (megabytes)"),
+    ),
+  ).toBe(true);
   for (const invalid of [
     table.replace("8192", "4096"),
     table.replace("Aurora", "Bay"),
     table.replace("Disk (GB)", "RAM (MB)"),
+    table.replace("Disk (GB)", "Disk (gibibytes)"),
     `${table}\n| Extra | 80 | Harbor | 4096 | 2 |`,
   ]) {
     expect(projectReportMatches(invalid)).toBe(false);
