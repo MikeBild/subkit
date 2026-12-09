@@ -99,7 +99,6 @@ export interface CreatedArtifact {
   slug?: string;
 }
 
-/** A server-confirmed, still-open validation rejection; it is not a tool call. */
 export interface ConfirmedCardRejection {
   card_id: string;
   elicitation_id: string;
