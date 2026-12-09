@@ -172,12 +172,8 @@ describe("approvalForElicitation", () => {
   test("approves a pending confirmation or tool approval", () => {
     expect(approvalForElicitation("ask_user_confirm", { question: "Save?" }, "Yes")).toEqual({
       confirmed: true,
-      reason: "Yes",
     });
-    expect(approvalForElicitation("save_connector_draft", {}, "Yes")).toEqual({
-      confirmed: true,
-      reason: "Yes",
-    });
+    expect(approvalForElicitation("save_connector_draft", {}, "Yes")).toEqual({ confirmed: true });
   });
 
   test("answers a question like any other scenario", () => {
