@@ -16,6 +16,36 @@ export function substitutionUses(text: string) {
     true,
     ts.ScriptKind.TSX,
   );
+  const aliases = new Set<string>();
+  const instances = new Set<string>();
+  const bindings = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer) {
+      const init = node.initializer;
+      const context =
+        (ts.isCallExpression(init) &&
+          ts.isIdentifier(init.expression) &&
+          init.expression.text === "useI18n") ||
+        (ts.isIdentifier(init) && instances.has(init.text));
+      if (context && ts.isIdentifier(node.name)) instances.add(node.name.text);
+      if (context && ts.isObjectBindingPattern(node.name))
+        for (const element of node.name.elements)
+          if (
+            (element.propertyName?.getText(source) ?? element.name.getText(source)) === "t" &&
+            ts.isIdentifier(element.name)
+          )
+            aliases.add(element.name.text);
+      if (
+        ts.isIdentifier(node.name) &&
+        ts.isPropertyAccessExpression(init) &&
+        ts.isIdentifier(init.expression) &&
+        instances.has(init.expression.text) &&
+        init.name.text === "t"
+      )
+        aliases.add(node.name.text);
+    }
+    ts.forEachChild(node, bindings);
+  };
+  bindings(source);
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
     if (!key || !ts.isStringLiteral(key)) return;
     const names =
@@ -34,7 +64,8 @@ export function substitutionUses(text: string) {
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
-      ((ts.isIdentifier(node.expression) && node.expression.text === "t") ||
+      ((ts.isIdentifier(node.expression) &&
+        (node.expression.text === "t" || aliases.has(node.expression.text))) ||
         (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "t"))
     )
       record(node.arguments[0], node.arguments[1]);

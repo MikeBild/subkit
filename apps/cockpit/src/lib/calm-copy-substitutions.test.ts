@@ -33,7 +33,7 @@ for (const locale of ["de", "en"])
     });
 
 for (const locale of ["de", "en"])
-  for (const method of [false, true])
+  for (const method of [false, true, "alias"])
     test(`R8 scans bare uses in another real component: ${locale}, method=${method}`, () => {
       const entry = copy.find(
         (item) =>
@@ -47,13 +47,19 @@ for (const locale of ["de", "en"])
           ? source
               .replace(
                 "const { t } = useI18n();",
-                method ? "const i18n = useI18n(); const { t } = i18n;" : "const { t } = useI18n();",
+                method === "alias"
+                  ? "const { t: translate } = useI18n();"
+                  : method
+                    ? "const i18n = useI18n(); const { t } = i18n;"
+                    : "const { t } = useI18n();",
               )
               .replace(
                 't("workspace.mcpChanges.loadFailed")',
-                method
-                  ? 'i18n.t("workspace.approvals.httpTargetInvalid")'
-                  : 't("workspace.approvals.httpTargetInvalid")',
+                method === "alias"
+                  ? 'translate("workspace.approvals.httpTargetInvalid")'
+                  : method
+                    ? 'i18n.t("workspace.approvals.httpTargetInvalid")'
+                    : 't("workspace.approvals.httpTargetInvalid")',
               )
           : source;
       });
@@ -69,6 +75,15 @@ for (const locale of ["de", "en"])
 test("R8 method calls retain supplied arguments and intentionally visible placeholders", () => {
   const uses = substitutionUses(
     'const i18n = useI18n(); i18n.t("fixture", { origin: url }); i18n.t("fixture");',
+  );
+  expect(
+    renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
+  ).toBe("  MCP\n{origin} MCP");
+});
+
+test("R8 follows a destructured context alias with supplied and bare calls separately", () => {
+  const uses = substitutionUses(
+    'const context = useI18n(); const { t: translate } = context; translate("fixture", { origin: url }); translate("fixture");',
   );
   expect(
     renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),

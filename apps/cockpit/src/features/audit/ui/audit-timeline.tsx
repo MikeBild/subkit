@@ -420,7 +420,8 @@ function AuditDetail({
     {
       label: t("audit.column.reason"),
       value: reason
-        ? reason.machine
+        ? reason.machine ||
+          (entryKind(current) === "error" && /\bHTTP\s+\d{3}\b/i.test(reason.text))
           ? t("audit.timeline.otherReason")
           : reason.text
         : current.reason_redacted

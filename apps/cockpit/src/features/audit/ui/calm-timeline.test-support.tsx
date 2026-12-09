@@ -16,7 +16,11 @@ export function mountTimeline() {
     ...ENTRY,
     kind: params.get("kind") === "error" ? ("error" as const) : ("change" as const),
     trace_id: "trace-private-fixture",
-    reason: params.get("kind") === "error" ? "raw_engine_failure_42" : "Updated handling",
+    execution_id: "execution-private-fixture",
+    reason:
+      params.get("kind") === "error"
+        ? (params.get("reason") ?? "raw_engine_failure_42")
+        : "Updated handling",
   };
   createRoot(document.getElementById("root")!).render(
     <UiProvider lang={locale}>

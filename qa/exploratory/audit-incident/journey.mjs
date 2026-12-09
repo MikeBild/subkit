@@ -209,9 +209,17 @@ try{
   note({runAuditLink:runAuditUrl.pathname+runAuditUrl.search});
   query.set('entry',audit[0].id);
   await page.goto(base+'/cockpit/audit?'+query);
-  const facts=page.getByTestId('audit-detail-facts');
-  await facts.getByTestId('audit-detail-technical-toggle').click();
-  await facts.getByText(runId,{exact:true}).first().waitFor({timeout:10000});
+  const openedEvent=page.getByTestId('audit-timeline-event').filter({
+    has:page.getByTestId('audit-timeline-entry-open').and(page.locator('[aria-expanded="true"]'))
+  });
+  assert.equal(await openedEvent.count(),1);
+  const technicalToggle=openedEvent.getByTestId('audit-detail-technical-toggle');
+  assert.equal(await technicalToggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await openedEvent.getByText(runId,{exact:true}).count(),0);
+  assert.ok(!(await openedEvent.ariaSnapshot()).split('\n').filter(line=>!line.trim().startsWith('- /url:')).join('\n').includes(runId));
+  await technicalToggle.click();
+  await openedEvent.getByText(runId,{exact:true}).first().waitFor({timeout:10000});
+  assert.equal(await technicalToggle.getAttribute('aria-expanded'),'true');
   await page.getByText('Synthetic dispatch operator',{exact:true}).first().waitFor({timeout:10000});
   const eventRows=await page.getByTestId('audit-timeline-entry-open').count();
   assert.equal(eventRows,1);
