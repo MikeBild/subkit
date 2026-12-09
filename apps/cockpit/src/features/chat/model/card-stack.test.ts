@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { actFromCatalog, cardRef, supportDelivery, toCatalogCard } from "./card-catalog";
-import { EMPTY_CARD_FLOW, reduceCardFlow, type ServerCard } from "./card-flow";
+import {
+  type CardEvent,
+  cardIdOf,
+  EMPTY_CARD_FLOW,
+  reduceCardFlow,
+  type ServerCard,
+} from "./card-flow";
 import { CARD_TIME, later, serverCard } from "./card-samples";
 import { cardStackOf, type StackMessage, stackMessagesOf } from "./card-stack";
 
@@ -147,7 +153,7 @@ describe("card stack", () => {
   });
 
   test("a typed confirmation stays visible when its server timestamp predates the reply", () => {
-    const flow = [
+    const events: CardEvent[] = [
       {
         type: "received",
         cards: [
@@ -160,7 +166,7 @@ describe("card stack", () => {
       } as const,
       {
         type: "typed",
-        cardId: "typed-card" as const,
+        cardId: cardIdOf({ id: "typed-card" }),
         text: "ja",
         at: later(2),
       } as const,
@@ -173,14 +179,15 @@ describe("card stack", () => {
           updated_at: CARD_TIME,
         }),
       } as const,
-    ].reduce(reduceCardFlow, EMPTY_CARD_FLOW);
+    ];
+    const flow = events.reduce(reduceCardFlow, EMPTY_CARD_FLOW);
     expect(cardStackOf(flow, [user], LABELS).closed.map((item): string => item.id)).toEqual([
       "typed-card",
     ]);
   });
 
   test("a typed confirmation from an earlier turn is hidden after a later reply", () => {
-    const flow = [
+    const events: CardEvent[] = [
       {
         type: "received",
         cards: [
@@ -194,11 +201,12 @@ describe("card stack", () => {
       } as const,
       {
         type: "typed",
-        cardId: "typed-card" as const,
+        cardId: cardIdOf({ id: "typed-card" }),
         text: "ja",
         at: later(1),
       } as const,
-    ].reduce(reduceCardFlow, EMPTY_CARD_FLOW);
+    ];
+    const flow = events.reduce(reduceCardFlow, EMPTY_CARD_FLOW);
     expect(cardStackOf(flow, [{ ...user, created_at: later(2) }], LABELS).closed).toEqual([]);
   });
 
