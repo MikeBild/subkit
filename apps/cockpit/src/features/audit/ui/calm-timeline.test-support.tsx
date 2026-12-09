@@ -8,13 +8,14 @@ import { listQueryKey } from "@/lib/use-infinite-list";
 import { ENTRY } from "../model/audit-samples";
 import { AuditTimelinePage } from "./audit-timeline";
 
-export function mountTimeline() {
-  const params = new URLSearchParams(location.search);
-  const locale = params.get("locale") === "de" ? "de" : "en";
-  const permissions = params.has("forbidden") ? [] : ["audit:read"];
-  const entry = {
+export function timelineEntry(params: URLSearchParams) {
+  return {
     ...ENTRY,
     kind: params.get("kind") === "error" ? ("error" as const) : ("change" as const),
+    changes: params.has("populated")
+      ? [{ field: "workflow_approvals", before: "pair", after: "single" }]
+      : [],
+    changed_fields: params.has("populated") ? ["workflow_approvals"] : [],
     trace_id: "trace-private-fixture",
     execution_id: "execution-private-fixture",
     reason:
@@ -22,21 +23,31 @@ export function mountTimeline() {
         ? (params.get("reason") ?? "raw_engine_failure_42")
         : "Updated handling",
   };
+}
+export function mountTimeline() {
+  const params = new URLSearchParams(location.search);
+  const locale = params.get("locale") === "de" ? "de" : "en";
+  const permissions = params.has("forbidden") ? [] : ["audit:read"];
+  const entry = timelineEntry(params);
   createRoot(document.getElementById("root")!).render(
     <UiProvider lang={locale}>
       <SessionContext.Provider value={bootstrapFor(locale, permissions)}>
         <StoryHarness
           locale={locale}
-          seed={[[["audit-entry", entry.id], entry]]}
-          prefixSeed={[
-            [
-              listQueryKey("/v1/audit-log", {}).slice(0, 3),
-              {
-                pages: [{ items: [entry], next_cursor: null }],
-                pageParams: [null],
-              },
-            ],
-          ]}
+          seed={params.has("delayed") ? [] : [[["audit-entry", entry.id], entry]]}
+          prefixSeed={
+            params.has("delayed")
+              ? []
+              : [
+                  [
+                    listQueryKey("/v1/audit-log", {}).slice(0, 3),
+                    {
+                      pages: [{ items: [entry], next_cursor: null }],
+                      pageParams: [null],
+                    },
+                  ],
+                ]
+          }
         >
           {() => <AuditTimelinePage />}
         </StoryHarness>

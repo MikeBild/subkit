@@ -212,6 +212,7 @@ try{
   const openedEvent=page.getByTestId('audit-timeline-event').filter({
     has:page.getByTestId('audit-timeline-entry-open').and(page.locator('[aria-expanded="true"]'))
   });
+  await openedEvent.waitFor({state:"visible",timeout:10000});
   assert.equal(await openedEvent.count(),1);
   const technicalToggle=openedEvent.getByTestId('audit-detail-technical-toggle');
   assert.equal(await technicalToggle.getAttribute('aria-expanded'),'false');

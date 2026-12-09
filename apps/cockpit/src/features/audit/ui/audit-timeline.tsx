@@ -1,3 +1,11 @@
+import {
+  auditChangeValue,
+  changedFieldsDescription,
+  changeFieldLabel,
+} from "../model/audit-change-copy";
+
+export { auditChangeValue, changedFieldsDescription } from "../model/audit-change-copy";
+
 import { useQuery } from "@tanstack/react-query";
 import { DetailsPanelSkeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
@@ -129,39 +137,6 @@ function actionLabel(action: string, t: ReturnType<typeof useI18n>["t"]): string
     },
     t,
   );
-}
-function changeFieldLabel(field: string, t: ReturnType<typeof useI18n>["t"]): string {
-  if (field === "name" || field === "display_name" || field === "title")
-    return t("audit.meta.name");
-  if (field === "status") return t("audit.meta.status");
-  if (field === "enabled") return t("audit.timeline.enabledField");
-  if (field === "filename") return t("audit.timeline.fileNameField");
-  return t("audit.timeline.otherField");
-}
-export function changedFieldsDescription(
-  fields: readonly string[],
-  t: ReturnType<typeof useI18n>["t"],
-): string {
-  return fields.map((field) => `${changeFieldLabel(field, t)} (${field})`).join(", ");
-}
-export function auditChangeValue(
-  field: string,
-  value: string | number | boolean | null,
-  resourceType: string,
-  t: ReturnType<typeof useI18n>["t"],
-): string {
-  if (value === null) return t("audit.timeline.emptyValue");
-  if (field === "status" && resourceType === "knowledge_source" && typeof value === "string") {
-    const statuses: Record<string, TranslationKey> = {
-      active: "audit.timeline.knowledgeStatus.active",
-      inactive: "audit.timeline.knowledgeStatus.inactive",
-      processing: "audit.timeline.knowledgeStatus.processing",
-      error: "audit.timeline.knowledgeStatus.error",
-    };
-    const key = statuses[value];
-    if (key) return `${t(key)} (${value})`;
-  }
-  return String(value);
 }
 export function unverifiedApiKeyClient(entry: TimelineEntry): boolean {
   return (
@@ -440,6 +415,14 @@ function AuditDetail({
         : missing,
     },
   ];
+  const fieldIds = [
+    ...new Set([
+      ...(current.changed_fields ?? []),
+      ...(current.changes ?? []).map((change) => change.field),
+    ]),
+  ];
+  if (fieldIds.length)
+    facts.push({ tech: true, label: t("audit.timeline.fieldId"), value: fieldIds.join(", ") });
   const technical = (
     <TechDetail
       kind="audit"
@@ -481,12 +464,6 @@ function AuditDetail({
                 {current.changes.map((change) => (
                   <div key={change.field} className="border-t pt-2 text-xs">
                     <div className="font-medium">{changeFieldLabel(change.field, t)}</div>
-                    <code
-                      className="mt-0.5 block text-xs text-muted-foreground"
-                      title={t("audit.timeline.fieldId")}
-                    >
-                      {change.field}
-                    </code>
                     <div className="mt-1 grid gap-2 sm:grid-cols-2">
                       <div>
                         <span className="text-muted-foreground">

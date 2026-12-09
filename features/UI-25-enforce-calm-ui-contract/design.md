@@ -87,3 +87,7 @@ AuditTimelinePage's AuditDetail owns the existing All information disclosure; it
 ## Review of 62fd55af
 
 Integrate current main before correction and verify required 8b8b7520 ancestry on the remote head. Keep HTTP status reasons in error-event technical facts, preserving human reasons and change-event behavior. Extend the actual timeline matrix to open ordinary details while Technical is closed and inspect both visible text and the accessibility tree. Discover destructured translator aliases from useI18n bindings, retaining separate supplied arguments per call. Scope incident journey lookups to the sole expanded event; execute its actual selector block against the full-page fixture, asserting execution ID is absent before opening Technical and present afterward. No copy, exception or reference changes.
+
+## Review of 5a9bcdfc
+
+Keep ordinary change chips and facts in proportional text with shared translated field names; put exact changed field identifiers in the existing technical rows. Exercise populated and empty changes in the real page matrix. Resolve translator expressions recursively through TypeScript local binding symbols, including direct hook methods, instance aliases and translator aliases, retaining per-call substitutions. Both exploratory journeys wait for the selected visible event; setup-pair-policy opens ordinary details explicitly. Execute the actual journey blocks against the full-page fixture with a deterministically held list response after document load. Preserve ancestry, copy, exception limits, and pending visual sign-off.

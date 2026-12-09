@@ -33,7 +33,7 @@ for (const locale of ["de", "en"])
     });
 
 for (const locale of ["de", "en"])
-  for (const method of [false, true, "alias"])
+  for (const method of [false, true, "alias", "direct"])
     test(`R8 scans bare uses in another real component: ${locale}, method=${method}`, () => {
       const entry = copy.find(
         (item) =>
@@ -47,15 +47,17 @@ for (const locale of ["de", "en"])
           ? source
               .replace(
                 "const { t } = useI18n();",
-                method === "alias"
-                  ? "const { t: translate } = useI18n();"
-                  : method
-                    ? "const i18n = useI18n(); const { t } = i18n;"
-                    : "const { t } = useI18n();",
+                method === "direct"
+                  ? "const translate = useI18n().t;"
+                  : method === "alias"
+                    ? "const { t: translate } = useI18n();"
+                    : method
+                      ? "const i18n = useI18n(); const { t } = i18n;"
+                      : "const { t } = useI18n();",
               )
               .replace(
                 't("workspace.mcpChanges.loadFailed")',
-                method === "alias"
+                method === "alias" || method === "direct"
                   ? 'translate("workspace.approvals.httpTargetInvalid")'
                   : method
                     ? 'i18n.t("workspace.approvals.httpTargetInvalid")'
@@ -88,4 +90,27 @@ test("R8 follows a destructured context alias with supplied and bare calls separ
   expect(
     renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
   ).toBe("  MCP\n{origin} MCP");
+});
+
+for (const binding of [
+  "const translate = useI18n().t;",
+  "const first = useI18n().t; const translate = first;",
+  "const context = useI18n(); const other = context; const translate = other.t;",
+  "const { t: first } = useI18n(); const translate = first;",
+])
+  test(`R8 resolves translator binding: ${binding}`, () => {
+    const uses = substitutionUses(
+      binding + ' translate("fixture", { origin: url }); translate("fixture");',
+    );
+    expect(
+      renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
+    ).toBe("  MCP\n{origin} MCP");
+  });
+
+test("R8 resolves local aliases without confusing another scope's binding", () => {
+  const uses = substitutionUses(`
+    function visible() { const translate = useI18n().t; const next = translate; next("fixture"); }
+    function unrelated() { const translate = unrelatedFunction; translate("fixture", {origin: url}); }
+  `);
+  expect(uses.get("fixture")).toEqual([{}]);
 });

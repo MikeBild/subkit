@@ -3,13 +3,13 @@ import { Pill } from "@ui/atoms/pill";
 import { Skel } from "@ui/atoms/skeleton";
 import { ROLE_ICON } from "@ui/lib/flow-vocabulary";
 import { TechDetail } from "@ui/molecules/error-notice";
-import { VersionChips } from "@ui/molecules/version-chips";
 import { ArrowRight, Check, X } from "lucide-react";
 import { apiCall } from "@/api/call";
 import { absolute } from "@/app/links";
 import { Button, FactList } from "@/components/cockpit/patterns";
 import { useRunStepVocabulary } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
+import { auditChangeValue, changeFieldLabel } from "../model/audit-change-copy";
 import { auditReasonLabel, auditResultLabel } from "../model/audit-entries";
 import { type AuditKind, auditEffects, auditJumps } from "../model/audit-kinds";
 import { accessLabel, sourceLabel } from "../model/audit-labels";
@@ -207,12 +207,17 @@ export function AuditKindDetail({
       ) : null}
       {kind === "change" ? (
         entry.changes.length > 0 ? (
-          <VersionChips
-            chips={entry.changes.map((change) => ({
-              text: `${change.field}: ${String(change.before)} → ${String(change.after)}`,
-              tone: "neutral" as const,
-            }))}
-          />
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {entry.changes.map((change) => (
+              <Pill
+                key={change.field}
+                tone="neutral"
+                className="h-auto min-h-6 whitespace-normal break-words py-1"
+              >
+                {`${changeFieldLabel(change.field, t)}: ${auditChangeValue(change.field, change.before, entry.resource_type, t)} → ${auditChangeValue(change.field, change.after, entry.resource_type, t)}`}
+              </Pill>
+            ))}
+          </span>
         ) : (
           <p className="text-xs text-muted-foreground">{t("audit.detail.noDiff")}</p>
         )

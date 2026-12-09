@@ -16,36 +16,47 @@ export function substitutionUses(text: string) {
     true,
     ts.ScriptKind.TSX,
   );
-  const aliases = new Set<string>();
-  const instances = new Set<string>();
-  const bindings = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && node.initializer) {
-      const init = node.initializer;
-      const context =
-        (ts.isCallExpression(init) &&
-          ts.isIdentifier(init.expression) &&
-          init.expression.text === "useI18n") ||
-        (ts.isIdentifier(init) && instances.has(init.text));
-      if (context && ts.isIdentifier(node.name)) instances.add(node.name.text);
-      if (context && ts.isObjectBindingPattern(node.name))
-        for (const element of node.name.elements)
-          if (
-            (element.propertyName?.getText(source) ?? element.name.getText(source)) === "t" &&
-            ts.isIdentifier(element.name)
-          )
-            aliases.add(element.name.text);
+  const host = ts.createCompilerHost({ noLib: true });
+  host.getSourceFile = (name) => (name === "copy.tsx" ? source : undefined);
+  const checker = ts
+    .createProgram(["copy.tsx"], { noLib: true, noResolve: true }, host)
+    .getTypeChecker();
+  type Binding = "context" | "translator" | undefined;
+  const binding = (node: ts.Node, seen = new Set<ts.Node>()): Binding => {
+    if (seen.has(node)) return undefined;
+    seen.add(node);
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "useI18n"
+    )
+      return "context";
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === "t" &&
+      binding(node.expression, seen) === "context"
+    )
+      return "translator";
+    if (ts.isIdentifier(node)) {
+      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+      if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
+        return binding(declaration.initializer, seen);
       if (
-        ts.isIdentifier(node.name) &&
-        ts.isPropertyAccessExpression(init) &&
-        ts.isIdentifier(init.expression) &&
-        instances.has(init.expression.text) &&
-        init.name.text === "t"
-      )
-        aliases.add(node.name.text);
+        declaration &&
+        ts.isBindingElement(declaration) &&
+        (declaration.propertyName?.getText(source) ?? declaration.name.getText(source)) === "t"
+      ) {
+        const variable = declaration.parent.parent;
+        if (
+          ts.isVariableDeclaration(variable) &&
+          variable.initializer &&
+          binding(variable.initializer, seen) === "context"
+        )
+          return "translator";
+      }
     }
-    ts.forEachChild(node, bindings);
+    return undefined;
   };
-  bindings(source);
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
     if (!key || !ts.isStringLiteral(key)) return;
     const names =
@@ -64,9 +75,8 @@ export function substitutionUses(text: string) {
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
-      ((ts.isIdentifier(node.expression) &&
-        (node.expression.text === "t" || aliases.has(node.expression.text))) ||
-        (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "t"))
+      (binding(node.expression) === "translator" ||
+        (ts.isIdentifier(node.expression) && node.expression.text === "t"))
     )
       record(node.arguments[0], node.arguments[1]);
     if (ts.isObjectLiteralExpression(node)) {
