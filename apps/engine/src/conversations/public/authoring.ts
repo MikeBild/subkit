@@ -17,6 +17,7 @@ export { getTaskRunCheck, getTaskRunMarker, withoutTaskRunCheck } from "../core/
 export { loadDraft, loadFocusExecution } from "../draft.ts";
 export { surfaceFromClientHeader, turnSurfaceFromClientHeader } from "../lifecycle-view.ts";
 export { continueConversationLiveTest } from "../live-test-continuation.ts";
+export { approvalConversationId } from "../native-url-elicitation.ts";
 export { messageHasText } from "../parts.ts";
 export { readPlaybook, updatePlaybook } from "../playbook.ts";
 export {
