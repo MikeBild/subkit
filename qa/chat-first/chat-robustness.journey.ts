@@ -20,7 +20,7 @@ journeyTest(
   "chat-first-04-typed-yes-answers-open-card",
   "typed “ja” confirms the one open final card",
   async ({ page, journey }) => {
-    const { conversationId, workflowId } = await startFinalCardConversation(page, journey);
+    const { cardId, conversationId, workflowId } = await startFinalCardConversation(page, journey);
     await journey.step(
       "Type “ja” in the composer and send it",
       "The final card is confirmed by the typed reply: its workflow is active, one production run starts, and no decision stays open",
@@ -48,8 +48,12 @@ journeyTest(
         );
         await expect.poll(() => pendingApproval(journey.person, conversationId)).toBeNull();
         await expect(approveButton(page)).toBeHidden();
+        const closedCard = page.locator(
+          `[data-testid="chat-closed-card"][data-card-id="${cardId}"]`,
+        );
+        await expect(closedCard).toContainText("Bestätigt mit „ja“");
         await expect(page.getByRole("group", { name: "Einzel-Run" })).toBeVisible();
-        return "The one final card was confirmed by the typed reply; the workflow is active with one production run and no pending decision";
+        return "The originally opened final card shows the typed confirmation; its workflow is active with one production run and no pending decision";
       },
     );
   },

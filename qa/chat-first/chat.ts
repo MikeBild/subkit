@@ -27,6 +27,12 @@ interface ExecutionRow {
   readonly execution_environment: string;
 }
 
+interface CardRow {
+  readonly id: string;
+  readonly state: string;
+  readonly elicitation_id: string | null;
+}
+
 export const approveButton = (page: Page): Locator =>
   page.locator('[data-testid$="-approval-approve"], [data-testid$="-approval-run-now"]').last();
 export const saveOnlyButton = (page: Page): Locator =>
@@ -99,6 +105,7 @@ export async function startFinalCardConversation(
 ): Promise<{
   readonly conversationId: string;
   readonly workflowId: string;
+  readonly cardId: string;
 }> {
   await page.goto("/cockpit/chat/new");
   await page.getByTestId("setup-sample").click();
@@ -115,7 +122,16 @@ export async function startFinalCardConversation(
   const detail = await conversationOf(journey.person, conversationId);
   if (!detail.conversation.target_workflow_id) throw new Error("Final card has no saved workflow");
   await expect.poll(() => pendingApproval(journey.person, conversationId)).not.toBeNull();
-  return { conversationId, workflowId: detail.conversation.target_workflow_id };
+  const approvalId = await pendingApproval(journey.person, conversationId);
+  if (!approvalId) throw new Error("Final card approval disappeared before the card readback");
+  const cards = await journey.person.get<{ cards: CardRow[] }>(
+    `/v1/conversations/${conversationId}/cards`,
+  );
+  const card = cards.cards.find(
+    (current) => current.state === "open" && current.elicitation_id === approvalId,
+  );
+  if (!card) throw new Error(`No open card matched approval ${approvalId}`);
+  return { conversationId, workflowId: detail.conversation.target_workflow_id, cardId: card.id };
 }
 
 export async function saveThroughCard(page: Page, journey: Journey, id: string): Promise<void> {
