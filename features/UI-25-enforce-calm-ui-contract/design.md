@@ -159,3 +159,7 @@ Use the existing TypeScript checker to expand proven fixed, required tuple eleme
 ## Mixed required tuple values
 
 Split a type-projected fixed tuple argument's union containing undefined at the shared projection point. Preserve source initializer provenance for ordinary expressions rather than replacing it with their wider annotated type. Resolve each concrete alternative normally and apply the existing initializer only to the undefined alternative. Preserve fixed tuple positions and each translation call's supplied values. Compare both runtime branches to static key/substitution sets, and retain the real settings matrix's DE/EN missing, supplied and definite-override controls. No copy, exception or deadline changes.
+
+## Aliased effective arguments
+
+Follow resolved variable initializers and type-only expression wrappers inside the shared argument projector before delegating scalar key resolution. Retain the default map and cycle guard while following source provenance, so conditional undefined branches behind aliases select the same default as direct expressions. Do not expand arbitrary source types. Extend the runtime two-branch oracle and actual settings DE/EN matrix for direct conditionals, local/chained aliases and retained returned tuples; preserve baseline and process limits.

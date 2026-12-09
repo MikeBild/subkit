@@ -32,7 +32,6 @@ for (const locale of ["de", "en"])
         violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8"),
       ).toHaveLength(1);
     });
-
 for (const method of [false, true, "alias", "direct", "import"])
   test(`R8 scans bare uses in another real component: method=${method}`, () => {
     const uses = productionSubstitutionUses((path) => {
@@ -80,7 +79,6 @@ for (const method of [false, true, "alias", "direct", "import"])
       ).toHaveLength(1);
     }
   });
-
 test("R8 method calls retain supplied arguments and intentionally visible placeholders", () => {
   const uses = substitutionUses(
     'import { useI18n } from "@/lib/i18n-context"; const i18n = useI18n(); i18n.t("fixture", { origin: url }); i18n.t("fixture");',
@@ -89,7 +87,6 @@ test("R8 method calls retain supplied arguments and intentionally visible placeh
     renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
   ).toBe("  MCP\n{origin} MCP");
 });
-
 test("R8 follows a destructured context alias with supplied and bare calls separately", () => {
   const uses = substitutionUses(
     'import { useI18n } from "@/lib/i18n-context"; const context = useI18n(); const { t: translate } = context; translate("fixture", { origin: url }); translate("fixture");',
@@ -98,7 +95,6 @@ test("R8 follows a destructured context alias with supplied and bare calls separ
     renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
   ).toBe("  MCP\n{origin} MCP");
 });
-
 for (const binding of [
   "const translate = useI18n().t;",
   "const first = useI18n().t; const translate = first;",
@@ -115,7 +111,6 @@ for (const binding of [
       renderedGlossaryText({ catalog: "cockpit", key: "fixture", text: "{origin} MCP" }, uses),
     ).toBe("  MCP\n{origin} MCP");
   });
-
 test("R8 resolves local aliases without confusing another scope's binding", () => {
   const uses = substitutionUses(`
     import { useI18n } from "@/lib/i18n-context";
@@ -124,7 +119,6 @@ test("R8 resolves local aliases without confusing another scope's binding", () =
   `);
   expect(uses.get("fixture")).toEqual([{}]);
 });
-
 test("R8 ignores a foreign hook with the same imported name", () => {
   expect(
     substitutionUses(
@@ -132,7 +126,6 @@ test("R8 ignores a foreign hook with the same imported name", () => {
     ).has("fixture"),
   ).toBe(false);
 });
-
 for (const setup of [
   'import { useI18n as useCopy } from "@/lib/i18n-context"; const hook = useCopy; const translate = hook().t;',
   'import { useI18n as useCopy } from "@/lib/i18n-context"; const { t: translate } = useCopy();',
@@ -144,7 +137,6 @@ for (const setup of [
       ),
     ).toEqual([{}, { origin: " " }]);
   });
-
 test("R8 ignores a local hook shadowing the imported hook", () => {
   expect(
     substitutionUses(
@@ -152,7 +144,6 @@ test("R8 ignores a local hook shadowing the imported hook", () => {
     ).has("fixture"),
   ).toBe(false);
 });
-
 test("R8 rejects a same-named export from a resolved foreign module", () => {
   const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
   expect(
@@ -512,6 +503,9 @@ for (const scalar of [false, true])
           "...([] as const)",
           "...empty()",
           "...mixed()",
+          "selected",
+          "selectedAlias",
+          'tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined',
           "...returnedUndefined()",
           "...alternate()",
           "...([undefined] as const)",
@@ -531,6 +525,8 @@ for (const scalar of [false, true])
           .replace(
             "const { t } = useI18n();",
             `const { t } = useI18n();
+        const selected = tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
+        const selectedAlias = selected;
         const mixed = (): readonly ["workspace.mcpChanges.loadFailed" | undefined] =>
           [tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined];
         const empty = (): readonly [] => [];
@@ -546,11 +542,17 @@ for (const scalar of [false, true])
           )
           .replace('t("workspace.mcpChanges.loadFailed")', `message(${argument})`);
         const uses = substitutionUses(source, caller);
-        const usesDefault = !argument.includes("loadFailed") && !argument.includes("alternate");
+        const usesDefault =
+          (!argument.includes("loadFailed") || argument.includes("tenant")) &&
+          !argument.includes("alternate");
         expect(uses.get("workspace.approvals.httpTargetInvalid")).toEqual(
           usesDefault ? [supplied ? { origin: " " } : {}] : undefined,
         );
-        if (argument === "...mixed()")
+        if (
+          argument === "...mixed()" ||
+          argument.startsWith("selected") ||
+          argument.includes("tenant")
+        )
           expect(uses.get("workspace.mcpChanges.loadFailed")).toEqual([
             supplied ? { origin: " " } : {},
           ]);

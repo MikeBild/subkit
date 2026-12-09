@@ -171,6 +171,17 @@ export function keyProvenance(program: ts.Program) {
           ...project(value.whenTrue, keys, defaults, visited),
           ...project(value.whenFalse, keys, defaults, visited),
         ];
+      if (
+        ts.isParenthesizedExpression(value) ||
+        ts.isAsExpression(value) ||
+        ts.isTypeAssertionExpression(value) ||
+        ts.isNonNullExpression(value) ||
+        ts.isSatisfiesExpression(value)
+      )
+        return project(value.expression, keys, defaults, visited);
+      const target = symbolAt(value)?.valueDeclaration;
+      if (target && ts.isVariableDeclaration(target) && target.initializer)
+        return project(target.initializer, keys, defaults, visited);
       if (!keys.length) return next(value, []);
       if (ts.isObjectLiteralExpression(value)) {
         const [name, ...rest] = keys;
@@ -194,9 +205,6 @@ export function keyProvenance(program: ts.Program) {
           return [];
         });
       }
-      const target = symbolAt(value)?.valueDeclaration;
-      if (target && ts.isVariableDeclaration(target) && target.initializer)
-        return project(target.initializer, keys, defaults, visited);
       return next(value, keys);
     };
     if (ts.isStringLiteralLike(node)) return path.length ? [] : [node.text];

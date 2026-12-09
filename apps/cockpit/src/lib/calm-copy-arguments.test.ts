@@ -65,25 +65,34 @@ for (const shape of ["string[]", "readonly [string?]", "readonly [string, ...str
     expect([...uses]).toEqual([]);
   });
 
-test("R8 fixed tuple alternatives match both runtime branches", () => {
-  const declarations = `
+for (const invocation of [
+  "message(...args())",
+  "message(selected)",
+  "message(alias)",
+  "message((alias as typeof selected))",
+  'message(choose ? "other" : undefined)',
+])
+  test(`R8 finite alternatives match both runtime branches: ${invocation}`, () => {
+    const declarations = `
     const args = (): readonly ["other" | undefined] => [choose ? "other" : undefined];
     function message(key = "default") { t(key); t(key, {origin: "value"}); }
-    message(...args());
+    const selected = choose ? "other" : undefined;
+    const alias = selected;
+    ${invocation};
   `;
-  const expected = new Map<string, Record<string, string>[]>();
-  for (const choose of [false, true])
-    new Function("choose", "t", ts.transpile(declarations))(choose, (key: string, values = {}) =>
-      expected.set(key, [
-        ...(expected.get(key) ?? []),
-        Object.fromEntries(Object.keys(values).map((name) => [name, " "])),
-      ]),
-    );
-  const uses = substitutionUses(`
+    const expected = new Map<string, Record<string, string>[]>();
+    for (const choose of [false, true])
+      new Function("choose", "t", ts.transpile(declarations))(choose, (key: string, values = {}) =>
+        expected.set(key, [
+          ...(expected.get(key) ?? []),
+          Object.fromEntries(Object.keys(values).map((name) => [name, " "])),
+        ]),
+      );
+    const uses = substitutionUses(`
     import { useI18n } from "@/lib/i18n-context";
     const { t } = useI18n();
     declare const choose: boolean;
     ${declarations}
   `);
-  expect(uses).toEqual(expected);
-});
+    expect(uses).toEqual(expected);
+  });
