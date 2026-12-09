@@ -443,7 +443,9 @@ describe("OAuth endpoint transport", () => {
       expect(() => assertEgressAllowed(origin, { ...local, local_mcp_granted: false })).toThrow(
         "https_required",
       );
-      expect(() => assertEgressAllowed("http://127.0.0.1:8432", local)).toThrow("https_required");
+      expect(() => assertEgressAllowed("http://127.0.0.1:8432", local)).toThrow(
+        "local_target_outside_connector",
+      );
     });
   }
 });

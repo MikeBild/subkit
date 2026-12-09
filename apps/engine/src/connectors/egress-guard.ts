@@ -251,15 +251,20 @@ export function assertEgressAllowed(url: URL | string, ctx: EgressGuardContext):
     throw new EgressBlockedError("local_target_from_remote_origin", host);
   }
 
+  const localGrant = grantedLocalTarget(parsed, ctx);
+  if (!localGrant && ctx.local_mcp_granted === true && classifyLocalTarget(parsed) !== null) {
+    throw new EgressBlockedError("local_target_outside_connector", host);
+  }
+
   if (
     ctx.require_https_outside_local_scope &&
     parsed.protocol !== "https:" &&
-    !(parsed.protocol === "http:" && grantedLocalTarget(parsed, ctx))
+    !(parsed.protocol === "http:" && localGrant)
   ) {
     throw new EgressBlockedError("https_required", host);
   }
 
-  if (grantedLocalTarget(parsed, ctx)) {
+  if (localGrant) {
     logger.info({
       module: "egress_guard",
       action: "local_mcp_allowed",
@@ -268,10 +273,6 @@ export function assertEgressAllowed(url: URL | string, ctx: EgressGuardContext):
       tenant_id: ctx.tenant_id ?? null,
     });
     return;
-  }
-
-  if (ctx.local_mcp_granted === true && classifyLocalTarget(parsed) !== null) {
-    throw new EgressBlockedError("local_target_outside_connector", host);
   }
 
   if (mode === "permissive") {
