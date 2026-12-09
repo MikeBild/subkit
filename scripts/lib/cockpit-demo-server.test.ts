@@ -47,6 +47,32 @@ describe("repository eval fixture", () => {
     ).toBe(400);
   });
 
+  test("discovers the endpoints used by every workflow eval at the shared base URL", async () => {
+    const spec = await (
+      await demoResponse(new Request("http://demo-api:8080/openapi.json"))
+    ).json();
+    const required = {
+      "/v1/forecast": "get",
+      "/mail-sink": "post",
+      "/v2/projects": "get",
+      "/v2/projects/{project_id}/resources": "get",
+      "/v2/droplets/{id}": "get",
+      "/gmail/v1/users/me/profile": "get",
+      "/gmail/v1/users/me/messages/send": "post",
+    };
+    for (const [path, method] of Object.entries(required)) {
+      expect(spec.paths[path]?.[method]?.responses["200"]).toBeDefined();
+    }
+    const forecast = spec.paths["/v1/forecast"].get;
+    const schema = forecast.responses["200"].content["application/json"].schema;
+    const sample = await (
+      await demoResponse(new Request("http://demo-api:8080/v1/forecast"))
+    ).json();
+    expect(Object.keys(schema.properties.daily.properties).sort()).toEqual(
+      Object.keys(sample.daily).sort(),
+    );
+  });
+
   test("keeps the existing users compatibility route", async () => {
     const response = await demoResponse(new Request("http://demo-api:8080/users"));
     expect(response.status).toBe(200);

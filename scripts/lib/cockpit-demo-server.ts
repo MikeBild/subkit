@@ -89,11 +89,139 @@ async function validRawMail(request: Request): Promise<boolean> {
   }
 }
 
-const repositoryOpenApi = {
+const stringField = { type: "string" };
+const integerField = { type: "integer" };
+const arrayOf = (items: object) => ({ type: "array", items });
+const objectOf = (properties: Record<string, object>) => ({
+  type: "object",
+  required: Object.keys(properties),
+  properties,
+});
+const jsonContent = (schema: object) => ({ "application/json": { schema } });
+const okResponse = (description: string, schema: object) => ({
+  "200": { description, content: jsonContent(schema) },
+});
+const pathParameter = (name: string, schema: object) => ({
+  name,
+  in: "path",
+  required: true,
+  schema,
+});
+const temperatures = arrayOf({ type: "number" });
+const held = { type: "string", enum: ["held"] };
+const fixtureFlag = { type: "boolean", enum: [true] };
+
+const evalOpenApi = {
   openapi: "3.1.0",
-  info: { title: "Local eval repository API", version: "1.0.0" },
+  info: { title: "Local evaluation API", version: "1.0.0" },
   servers: [{ url: "http://demo-api:8080" }],
   paths: {
+    "/v1/forecast": {
+      get: {
+        operationId: "getDailyForecast",
+        parameters: [
+          { name: "latitude", in: "query", schema: { type: "number" } },
+          { name: "longitude", in: "query", schema: { type: "number" } },
+          { name: "daily", in: "query", schema: stringField },
+          { name: "forecast_days", in: "query", schema: integerField },
+        ],
+        responses: okResponse(
+          "Daily temperatures indexed by date",
+          objectOf({
+            daily: objectOf({
+              time: arrayOf({ type: "string", format: "date" }),
+              temperature_2m_max: temperatures,
+              temperature_2m_min: temperatures,
+            }),
+          }),
+        ),
+      },
+    },
+    "/v2/projects": {
+      get: {
+        operationId: "listProjects",
+        responses: okResponse(
+          "Projects",
+          objectOf({ projects: arrayOf(objectOf({ id: stringField, name: stringField })) }),
+        ),
+      },
+    },
+    "/v2/projects/{project_id}/resources": {
+      get: {
+        operationId: "listProjectResources",
+        parameters: [pathParameter("project_id", stringField)],
+        responses: okResponse(
+          "Project resource URNs",
+          objectOf({
+            resources: arrayOf(
+              objectOf({
+                urn: stringField,
+                status: stringField,
+                assigned_at: stringField,
+                links: objectOf({ self: stringField }),
+              }),
+            ),
+          }),
+        ),
+      },
+    },
+    "/v2/droplets/{id}": {
+      get: {
+        operationId: "getDroplet",
+        parameters: [pathParameter("id", integerField)],
+        responses: okResponse(
+          "Droplet specifications",
+          objectOf({
+            droplet: objectOf({
+              id: integerField,
+              name: stringField,
+              vcpus: integerField,
+              memory: integerField,
+              disk: integerField,
+            }),
+          }),
+        ),
+      },
+    },
+    "/gmail/v1/users/me/profile": {
+      get: {
+        operationId: "getMailProfile",
+        responses: okResponse(
+          "Local sender identity",
+          objectOf({ emailAddress: stringField, fixture: fixtureFlag, source: stringField }),
+        ),
+      },
+    },
+    "/gmail/v1/users/me/messages/send": {
+      post: {
+        operationId: "holdRawMessage",
+        requestBody: {
+          required: true,
+          content: jsonContent(
+            objectOf({ raw: { type: "string", description: "Base64url-encoded MIME message" } }),
+          ),
+        },
+        responses: okResponse(
+          "Message held locally",
+          objectOf({ id: stringField, fixture: fixtureFlag, delivery: held }),
+        ),
+      },
+    },
+    "/mail-sink": {
+      post: {
+        operationId: "holdReport",
+        requestBody: {
+          required: true,
+          content: jsonContent(
+            objectOf({ recipient: stringField, subject: stringField, body: stringField }),
+          ),
+        },
+        responses: okResponse(
+          "Report held locally",
+          objectOf({ accepted: fixtureFlag, fixture: fixtureFlag, delivery: held }),
+        ),
+      },
+    },
     "/orgs/eval-org/repos": {
       get: {
         operationId: "listEvalOrgRepositories",
@@ -141,7 +269,7 @@ export async function demoResponse(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const origin = url.origin;
-  if (path === "/openapi.json") return Response.json(repositoryOpenApi);
+  if (path === "/openapi.json") return Response.json(evalOpenApi);
   if (path === "/health") return Response.json({ status: "ok", fixture: true });
   if (path === "/users") return Response.json({ users: contacts });
   if (path === "/contacts")
