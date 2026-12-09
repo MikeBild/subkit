@@ -5,7 +5,7 @@
 // Row J7 in features/QA-9-1330-local-connectors-api/design.md; expected values fixed before the run.
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { all, connectorSteps, exactGets, MCP_TOOL, mcpDiscoveryRequests, mcpHandler, now, operatorEvidence, probeReached, receiverTrace, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
+import { all, connectorSteps, exactGets, MCP_TOOL, mcpHandler, now, operatorEvidence, probeReached, receiverTrace, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
 import { createJourney, flipped, runJourney } from '../../lib/product-journey.mjs';
 
 export const ID = 'operator-signs-in-to-local-test-server';
@@ -82,20 +82,16 @@ function authorizationRequests(rows) {
 
 // Scoped to this journey and SDK 2.4.0 (75b1f064d); owner decision #1027.
 // Keep every row, including the GET stream, and require either owner-approved post-initialization order.
-function authenticatedDiscovery(rows, negotiated = false) {
-  if (negotiated) {
-    const toolsFirst = rows[3]?.rpc === 'tools/list';
-    const completion = toolsFirst ? [['POST', 'tools/list'], ['GET', undefined]] : [['GET', undefined], ['POST', 'tools/list']];
-    const expected = [
-      ['POST', 'server/discover'], ['POST', 'initialize'],
-      ['POST', 'notifications/initialized'], ...completion,
-    ];
-    return rows.length === expected.length && rows.every((r, i) =>
-      r.path === '/mcp' && !r.query && r.accepted === true &&
-      r.method === expected[i][0] && r.rpc === expected[i][1]) && fixtureTool(rows[toolsFirst ? 3 : 4].tools);
-  }
-  return mcpDiscoveryRequests(rows, '/mcp') && rows.every(d => d.accepted === true) &&
-    fixtureTool(rows.find(d => d.rpc === 'tools/list').tools);
+function authenticatedDiscovery(rows) {
+  const toolsFirst = rows[3]?.rpc === 'tools/list';
+  const completion = toolsFirst ? [['POST', 'tools/list'], ['GET', undefined]] : [['GET', undefined], ['POST', 'tools/list']];
+  const expected = [
+    ['POST', 'server/discover'], ['POST', 'initialize'],
+    ['POST', 'notifications/initialized'], ...completion,
+  ];
+  return rows.length === expected.length && rows.every((r, i) =>
+    r.path === '/mcp' && !r.query && r.accepted === true &&
+    r.method === expected[i][0] && r.rpc === expected[i][1]) && fixtureTool(rows[toolsFirst ? 3 : 4].tools);
 }
 
 /** Match every receiver row to its own token decision and returned tools in the same operation. */
@@ -107,18 +103,15 @@ function inspectedWithToken(oauth) {
     const d = decisions[i];
     return r && d && d.method === r.method && d.path === r.path && d.query === r.query && d.rpc === r.rpc;
   })) return false;
-  const negotiated = requests.some(r => r.rpc === 'server/discover') || oauth.connector !== undefined;
-  if (negotiated) {
-    const connector = oauth.connector;
-    if (!connector || connector.id !== oauth.connector_id || connector.environment !== 'dev' ||
-        typeof oauth.receiver_origin !== 'string' ||
-        connector.base_url !== oauth.receiver_origin + '/mcp' ||
-        !requests.every(r => r.origin === oauth.receiver_origin)) return false;
-  }
+  const connector = oauth.connector;
+  if (!connector || typeof connector.id !== 'string' || !connector.id.trim() || connector.id !== oauth.connector_id || connector.environment !== 'dev' ||
+      typeof oauth.receiver_origin !== 'string' ||
+      connector.base_url !== oauth.receiver_origin + '/mcp' ||
+      !requests.every(r => r.origin === oauth.receiver_origin)) return false;
   const start = decisions.slice(0, auth);
   return authorizationRequests(start) && start.some(r => protectedMetadata.has(r.path)) &&
-    authorizationRequests(decisions.slice(auth, probe)) && authenticatedDiscovery(decisions.slice(probe, inspect), negotiated) &&
-    authenticatedDiscovery(decisions.slice(inspect), negotiated);
+    authorizationRequests(decisions.slice(auth, probe)) && authenticatedDiscovery(decisions.slice(probe, inspect)) &&
+    authenticatedDiscovery(decisions.slice(inspect));
 }
 
 /** Pure verdict. `signed_in`: none, Bearer and header legs are accepted by the service on every

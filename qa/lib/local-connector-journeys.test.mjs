@@ -382,15 +382,20 @@ const mcpSession = () => ['initialize', 'notifications/initialized', 'tools/list
 const oauthWorked = o => edit(o, c => {
   for (const leg of [c.none, c.bearer, c.header, c.wrong_key]) { leg.decisions[0].method = 'GET'; leg.probe_decisions = leg.decisions; }
   Object.assign(c.none, { auth_type_omitted: true, read_status: 200, stored_id: c.none.connector_id });
-  const sessions = [...mcpSession(), ...mcpSession()];
+  // Synthetic success uses the current SDK evidence contract; the historical receipt stays raw.
+  const session = () => [{ method: 'POST', path: '/mcp', rpc: 'server/discover', accepted: true },
+    ...mcpSession().slice(0, 2), { method: 'GET', path: '/mcp', accepted: true }, mcpSession()[2]];
+  const sessions = [...session(), ...session()];
+  const origin = 'http://localhost:41001';
   const metadata = { method: 'GET', path: '/.well-known/oauth-protected-resource' };
   Object.assign(c.oauth, { authorize_status: 200, authorize_code: null, authorize_message: null, redirect_uri_local: true, token_requests: 1,
     callback_status: 200, inspect_status: 200, token_status: 200, token_grants: ['authorization_code'],
     probe: { status: 200, body: { ok: true } }, inspect_tools: ['qa_local_echo'],
     as_count: 4, as_requests: [{ method: 'GET', path: '/.well-known/oauth-authorization-server' }, { method: 'POST', path: '/register' },
       { method: 'GET', path: '/authorize', query: true }, { method: 'POST', path: '/token' }],
-    authorize_end: 1, probe_start: 1, inspect_start: 4, mcp_decisions: [metadata, ...sessions],
-    mcp_requests: [{ ...metadata }, ...sessions.map(({ method, path, rpc }) => ({ method, path, rpc }))],
+    connector: { id: c.oauth.connector_id, environment: 'dev', base_url: origin + '/mcp' }, receiver_origin: origin,
+    authorize_end: 1, probe_start: 1, inspect_start: 6, mcp_decisions: [metadata, ...sessions],
+    mcp_requests: [{ ...metadata, origin }, ...sessions.map(({ method, path, rpc }) => ({ method, path, rpc, origin }))],
   });
 });
 
