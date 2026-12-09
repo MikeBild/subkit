@@ -1,6 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { findPlaceholderDestinations } from "../../workflows/destination-placeholders.ts";
-import type { WorkflowDef } from "../../workflows/types.ts";
+import { findPlaceholderDestinations, type WorkflowDef } from "../../workflows/index.ts";
 import { runAuthoringPipeline } from "../authoring-pipeline.ts";
 import { nextActionsForNeeds } from "../authoring-regrounding.ts";
 import {
