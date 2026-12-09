@@ -9,7 +9,7 @@ function measurements(text: string, label: string): number[] {
   const unit = `(${sizeUnit})`;
   const field = `(?:${label})`;
   const pattern = new RegExp(
-    `\\b${field}\\s*\\(${unit}\\)\\s*[:=]\\s*${size}\\b(?![.,]\\d|\\s*(?:bytes?|[kmgt]i?b)\\b)` +
+    `\\b${field}\\s*\\(${unit}\\)\\s*[:=]\\s*${size}\\b(?![.,]\\d|\\s*(?:bytes?|${sizeUnit})\\b)` +
       `|\\b${field}\\s*[:=]?\\s*${size}\\s*${unit}\\b` +
       `|\\b${size}\\s*${unit}\\s*(?:of\\s+)?${field}\\b`,
     "gi",

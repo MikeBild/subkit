@@ -218,7 +218,7 @@ test("compares label and value units using the provider's megabytes and gigabyte
   const values =
     "Orbit Aurora: 4 vCPUs, Memory (MB): 8192, Disk (GB): 160\nHarbor Bay: 2 vCPUs, Memory: 4.096 GB, Disk: 80 GB";
   expect(projectReportMatches(values)).toBe(true);
-  for (const invalid of ["8192kg", "8192 GB", "8192.5", "8192,5", "8192 bytes"]) {
+  for (const invalid of ["8192kg", "8192 GB", "8192 gibibytes", "8192.5", "8192,5", "8192 bytes"]) {
     expect(projectReportMatches(values.replace("8192", invalid))).toBe(false);
   }
   expect(projectReportMatches(values.replace("4.096 GB", "4 GiB"))).toBe(false);
