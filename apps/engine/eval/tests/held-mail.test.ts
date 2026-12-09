@@ -65,7 +65,7 @@ test("compares the actual destination and body independently", () => {
 
 test("binds the synthetic machine and its measurements to the named project", () => {
   const orbit = "Orbit\nAurora: 4 vCPUs, memory: 8192 MB, disk: 160 GB";
-  const harbor = "Harbor\nBay: vCPUs: 2, 4 GiB RAM, 80 GB disk";
+  const harbor = "Harbor\nBay: vCPUs: 2, 4096 MB RAM, 80 GB disk";
   const valid = [orbit, harbor].join("\n");
   expect(projectReportMatches(valid)).toBe(true);
   expect(projectReportMatches([harbor, orbit].join("\n"))).toBe(true);
@@ -181,4 +181,32 @@ test("binds columns by header in a tabular report and rejects extra machines", (
   ]) {
     expect(projectReportMatches(invalid)).toBe(false);
   }
+});
+
+test("keeps a visible project heading associated with its HTML table", () => {
+  const section = (name: string, machine: string, cpu: number, memory: number, disk: number) =>
+    `<h2>Project: ${name}</h2><table><tr><th>Machine</th><th>vCPUs</th><th>Memory (MB)</th><th>Disk (GB)</th></tr><tr><td>${machine}</td><td>${cpu}</td><td>${memory}</td><td>${disk}</td></tr></table>`;
+  const html = section("Orbit", "Aurora", 4, 8192, 160) + section("Harbor", "Bay", 2, 4096, 80);
+  const matches = (body: string) =>
+    inspectHeldMail([htmlFixture(body)], recipient).project_specs_match;
+  expect(matches(html)).toBe(true);
+  for (const invalid of [
+    html.replace("Aurora", "Bay"),
+    html.replace("8192", "4096"),
+    html.replace("Disk (GB)", "Disk (GiB)"),
+    html.replace("<h2>", "<h2 hidden>"),
+  ]) {
+    expect(matches(invalid)).toBe(false);
+  }
+});
+
+test("compares label and value units using the provider's megabytes and gigabytes", () => {
+  const values =
+    "Orbit Aurora: 4 vCPUs, Memory (MB): 8192, Disk (GB): 160\nHarbor Bay: 2 vCPUs, Memory: 4.096 GB, Disk: 80 GB";
+  expect(projectReportMatches(values)).toBe(true);
+  for (const invalid of ["8192kg", "8192 GB", "8192.5", "8192,5", "8192 bytes"]) {
+    expect(projectReportMatches(values.replace("8192", invalid))).toBe(false);
+  }
+  expect(projectReportMatches(values.replace("4.096 GB", "4 GiB"))).toBe(false);
+  expect(projectReportMatches(values.replace("80 GB", "80 GiB"))).toBe(false);
 });
