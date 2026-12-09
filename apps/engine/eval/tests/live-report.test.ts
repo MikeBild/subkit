@@ -340,6 +340,13 @@ describe("live scenario specs", () => {
     expect(LIVE_SCENARIOS.filter(specNeedsRecipient).map((s) => s.slug)).toEqual([
       "droplet-specs-email",
     ]);
+    expect(spec?.connectors).toEqual(["digitalocean", "gmail"]);
+  });
+
+  test("the OAuth connector scenario names the isolated local service", () => {
+    const spec = LIVE_SCENARIOS.find((s) => s.slug === "mcp-oauth-connect-in-one-go");
+    expect(spec?.goal).toContain("http://demo-api:8080/mcp/oauth");
+    expect(spec?.goal).not.toContain("example.test");
   });
 
   test("the placeholder-rejected scenario answers with the placeholder the engine must refuse", () => {

@@ -79,14 +79,35 @@ The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery
     template_slug: "http",
     base_url: "http://demo-api:8080",
     description:
-      "Local evaluation-only repository API. It exposes a deterministic top-five repository listing for the eval-org organization.",
+      "Local evaluation-only repository API. It exposes a synthetic published dataset with a deterministic top-five repository listing for the eval-org organization.",
     docs_markdown: `# Local eval repository API
 
 ## List the ranked repositories
 
 Use \`GET /orgs/eval-org/repos?sort=updated&per_page=100\`. The API only accepts \`created\`, \`updated\`, \`pushed\`, or \`full_name\` for \`sort\`; it does not support sorting by stars.
 
-The response is a deliberately unsorted JSON array of repository objects. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five. This fixture never reaches an external service.`,
+The response is a deliberately unsorted, synthetic published dataset of repository objects. Its provenance is the versioned local eval fixture in \`scripts/lib/cockpit-demo-server.ts\`; it never reaches an external service. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five.`,
+  },
+  digitalocean: {
+    slug: "eval-local-droplets",
+    name: "Eval DigitalOcean fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only infrastructure API with deterministic projects and droplets.",
+    docs_markdown: `# Eval infrastructure fixture
+
+Use GET /v2/projects to return projects with id and name. For every project, use GET /v2/projects/{project_id}/resources; each droplet resource has a do:droplet:{id} urn. Read its details with GET /v2/droplets/{id}. Each droplet has name, vcpus, memory, and disk. This fixture is local-only.`,
+  },
+  gmail: {
+    slug: "eval-local-gmail",
+    name: "Eval Gmail fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description: "Local evaluation-only mail provider. It records no external delivery.",
+    docs_markdown: `# Eval mail fixture
+
+Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.`,
   },
 };
 

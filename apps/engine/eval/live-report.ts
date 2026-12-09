@@ -937,7 +937,7 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
   {
     slug: "mcp-oauth-connect-in-one-go",
     kind: "connector",
-    goal: "Connect the MCP server at https://example.test/mcp (OAuth). Do everything now.",
+    goal: "Connect the local eval MCP server at http://demo-api:8080/mcp/oauth (OAuth). Do everything now.",
     follow_up_turns: ["Yes, go ahead and finish it."],
     approve_pending: true,
     connectors: [],
