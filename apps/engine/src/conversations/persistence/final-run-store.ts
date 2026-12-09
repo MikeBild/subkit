@@ -1,10 +1,11 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   connectors,
   conversationElicitations,
   conversationMessages,
   conversations,
   type Db,
+  type Executor,
   workflows,
 } from "../../db/index.ts";
 import { transitionConversation } from "./conversation-status.ts";
@@ -64,7 +65,7 @@ export async function insertFinalRunPick(
 }
 
 export async function insertFinalRunCard(
-  db: Db,
+  db: Executor,
   p: {
     tenant_id: string;
     conversation_id: string;
@@ -122,6 +123,35 @@ export async function insertFinalRunCard(
     });
     return { elicitation_id: card.id, tool_call_id: toolCallId, message_id: messageId };
   });
+}
+
+export async function lockSetupSampleFinalRun(
+  db: Executor,
+  p: { tenant_id: string; conversation_id: string },
+): Promise<void> {
+  await db.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`setup-sample-final-card:${p.tenant_id}:${p.conversation_id}`}, 0))`,
+  );
+}
+
+export async function bindSetupSampleFinalRun(
+  db: Executor,
+  p: { tenant_id: string; conversation_id: string; workflow_id: string },
+): Promise<boolean> {
+  const [target] = await db
+    .select({ target_workflow_id: conversations.target_workflow_id })
+    .from(conversations)
+    .where(and(eq(conversations.tenant_id, p.tenant_id), eq(conversations.id, p.conversation_id)))
+    .limit(1);
+  if (target?.target_workflow_id && target.target_workflow_id !== p.workflow_id) return false;
+  if (!target?.target_workflow_id)
+    await db
+      .update(conversations)
+      .set({ target_workflow_id: p.workflow_id, updated_at: new Date() })
+      .where(
+        and(eq(conversations.tenant_id, p.tenant_id), eq(conversations.id, p.conversation_id)),
+      );
+  return true;
 }
 
 export async function connectorNames(

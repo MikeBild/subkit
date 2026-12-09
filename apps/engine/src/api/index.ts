@@ -182,6 +182,7 @@ export { conversationCollectionOperations } from "./operations/conversation-coll
 export { conversationDirectToolOperations } from "./operations/conversation-direct-tools.ts";
 export { conversationLifecycleOperations } from "./operations/conversation-lifecycle.ts";
 export { getConversationMcpAppResourceOperation } from "./operations/conversation-mcp-apps.ts";
+export { openConversationSetupSampleFinalRun } from "./operations/conversation-setup-sample.ts";
 export { conversationSuggestNextOperations } from "./operations/conversation-suggest-next.ts";
 export { conversationToolPolicyOperations } from "./operations/conversation-tool-policies.ts";
 export { conversationWorkflowReviewOperations } from "./operations/conversation-workflow-reviews.ts";
