@@ -70,6 +70,7 @@ export {
   recoverExecutionPayload,
 } from "./sensitive-payload.ts";
 export * from "./state.ts";
+export { requestRequiresPreparationHold } from "./steps/request/side-effects.ts";
 export {
   beginTenantWork,
   tenantWorkBootId,

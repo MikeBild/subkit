@@ -137,6 +137,13 @@ test("a mail workflow without a recipient builds, previews with the write held a
   expect(calls.indexOf(card ?? calls[0]!)).toBeGreaterThan(
     calls.findIndex((entry) => entry.tool === "dry_run_workflow"),
   );
+  expect(
+    calls.filter(
+      (entry) =>
+        entry.tool === "ask_user_form" &&
+        (entry.output as { status?: string }).status === "awaiting_input",
+    ),
+  ).toHaveLength(1);
   expect(card?.output).toMatchObject({ status: "awaiting_input" });
 });
 

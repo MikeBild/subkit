@@ -9,6 +9,7 @@ import {
   executionSteps,
   executions,
 } from "../../../db/schema/index.ts";
+import { TEST_DB_HOOK_TIMEOUT } from "../../../db/tests/setup.ts";
 import { EngineClient } from "../../../engine-client/index.ts";
 import { isSensitivePayload } from "../../../execution/sensitive-payload.ts";
 import { getMockProvider } from "../../../llm/mock-provider.ts";
@@ -27,11 +28,13 @@ import {
 import { invokeConversationToolDirect } from "../../direct-invoke.ts";
 import { type ConversationTestCtx, createConversationTestCtx } from "../../tests/setup.ts";
 import type { DraftDocument } from "../../types.ts";
+import { askUserFormTool } from "../ask-user/form.ts";
 import { __resetDryRunCacheForTest } from "../dry-run-cache.ts";
 import { dryRunStepTool } from "../dry-run-step.ts";
 import { dryRunWorkflowTool } from "../dry-run-workflow.ts";
 import type { ToolContext } from "../index.ts";
 import { __resetLastPreviewStoreForTest, getLastPreview } from "../last-preview-store.ts";
+import { sensitiveFailureCode } from "../sensitive-dry-run.ts";
 
 const PLANTED = "PLANTED-conversation-sensitive-canary";
 const CONVERSATION_ID = "00000000-0000-4000-8000-0000000005e1";
@@ -52,14 +55,14 @@ beforeAll(async () => {
       note: PLANTED,
     });
   });
-});
+}, TEST_DB_HOOK_TIMEOUT);
 
 afterAll(async () => {
   __resetDryRunCacheForTest();
   __resetLastPreviewStoreForTest();
-  await mock.close();
-  await ctx.cleanup();
-});
+  await mock?.close();
+  await ctx?.cleanup();
+}, TEST_DB_HOOK_TIMEOUT);
 
 beforeEach(() => {
   __resetDryRunCacheForTest();
@@ -153,6 +156,39 @@ const SUMMARY_KEYS = [
 ];
 const STEP_KEYS = new Set(["duration_ms", "failure", "held", "id", "kind", "pagination", "status"]);
 
+test("a skipped dependency never replaces the actual sensitive failure code", () => {
+  expect(
+    sensitiveFailureCode({
+      status: "failed",
+      duration_ms: 0,
+      content_withheld: true,
+      counts: { total: 2, succeeded: 0, failed: 1, held: 1 },
+      validation: "not_run",
+      output_schema: "not_run",
+      output: {},
+      note: "metadata only",
+      steps: [
+        {
+          id: "delivery_failure",
+          kind: "transform",
+          status: "skipped",
+          duration_ms: 0,
+          held: false,
+          failure: { code: "skipped_dependency_held", message: "skipped" },
+        },
+        {
+          id: "weather_error",
+          kind: "transform",
+          status: "failed",
+          duration_ms: 0,
+          held: false,
+          failure: { code: "sandbox_runtime", message: "failed" },
+        },
+      ],
+    }),
+  ).toBe("sandbox_runtime");
+});
+
 test("a sensitive draft test run returns only allow-listed metadata", async () => {
   const context = toolContext(sensitiveDraft("sensitive-metadata-run"));
   const logs: unknown[] = [];
@@ -220,41 +256,119 @@ test("a sensitive draft test run returns only allow-listed metadata", async () =
   expect(JSON.stringify(audit)).not.toContain(PLANTED);
 });
 
-test("a sensitive draft test run holds writes and a second run does not replay a cache", async () => {
-  const workflow = sensitiveWorkflow("sensitive-held-write");
+test(
+  "a sensitive draft test run holds writes and a second run does not replay a cache",
+  async () => {
+    const workflow = sensitiveWorkflow("sensitive-held-write");
+    const draft = withWorkflowValidation(
+      withWorkflowInspection(
+        withWorkflowDraft(createEmptyDraftDocument("workflow_authoring"), {
+          ...workflow,
+          steps: [
+            ...workflow.steps,
+            {
+              id: "send",
+              kind: "request",
+              method: "POST",
+              url: `${mock.baseUrl}/send`,
+              body: { note: "held" },
+              max_retries: 0,
+            },
+          ],
+        }),
+      ),
+      true,
+      "Workflow draft valid.",
+    );
+    const before = mock.callCount();
+    const first = await dryRunWorkflowTool.execute(toolContext(draft), { input: {} });
+    const second = await dryRunWorkflowTool.execute(toolContext(draft), { input: {} });
+    expect(writes).toBe(0);
+    expect(mock.callCount() - before).toBe(2);
+    for (const result of [first, second]) {
+      const summary = (result.data as { sensitive_test_run: Record<string, unknown> })
+        .sensitive_test_run;
+      expect(summary.counts).toMatchObject({ total: 3, held: 1 });
+      const send = (summary.steps as Array<Record<string, unknown>>).find((s) => s.id === "send");
+      expect(send?.held).toBe(true);
+      expect(JSON.stringify(result)).not.toContain(PLANTED);
+    }
+  },
+  TEST_DB_HOOK_TIMEOUT,
+);
+
+test("a sensitive held preview recovers a missing write-only recipient without retaining a dummy", async () => {
+  const workflow = sensitiveWorkflow("sensitive-missing-recipient");
   const draft = withWorkflowValidation(
     withWorkflowInspection(
       withWorkflowDraft(createEmptyDraftDocument("workflow_authoring"), {
         ...workflow,
+        input_schema: { type: "object", properties: { recipient: { type: "string" } } },
         steps: [
-          ...workflow.steps,
+          workflow.steps[0]!,
           {
             id: "send",
             kind: "request",
             method: "POST",
             url: `${mock.baseUrl}/send`,
-            body: { note: "held" },
+            body: { to: "${input.recipient}" },
             max_retries: 0,
           },
+          workflow.steps[1]!,
         ],
       }),
     ),
     true,
     "Workflow draft valid.",
   );
+  const context = toolContext(draft);
   const before = mock.callCount();
-  const first = await dryRunWorkflowTool.execute(toolContext(draft), { input: {} });
-  const second = await dryRunWorkflowTool.execute(toolContext(draft), { input: {} });
+  const rejected = await dryRunWorkflowTool.execute(context, {
+    input: { recipient: "recipient@example.invalid" },
+  });
+  expect(rejected).toMatchObject({ ok: false, error_code: "workflow_placeholder_destination" });
+  expect((rejected.data as { next_best_actions?: string[] }).next_best_actions).toEqual([
+    "dry_run_workflow",
+  ]);
+  expect(mock.callCount()).toBe(before);
+  expect(JSON.stringify(context.getDraft())).not.toContain("recipient@example.invalid");
+
+  const preview = await dryRunWorkflowTool.execute(context, { input: {} });
+  expect(preview.ok).toBe(true);
+  const data = preview.data as {
+    next_best_actions?: string[];
+    save_required?: boolean;
+    sensitive_test_run: Record<string, unknown>;
+  };
+  expect(data.next_best_actions).toEqual(["ask_user_form"]);
+  expect(data.save_required).toBe(false);
+  expect(data.sensitive_test_run.counts).toMatchObject({ held: 1 });
+  expect(JSON.stringify(preview)).not.toContain(PLANTED);
   expect(writes).toBe(0);
-  expect(mock.callCount() - before).toBe(2);
-  for (const result of [first, second]) {
-    const summary = (result.data as { sensitive_test_run: Record<string, unknown> })
-      .sensitive_test_run;
-    expect(summary.counts).toMatchObject({ total: 3, held: 1 });
-    const send = (summary.steps as Array<Record<string, unknown>>).find((s) => s.id === "send");
-    expect(send?.held).toBe(true);
-    expect(JSON.stringify(result)).not.toContain(PLANTED);
-  }
+
+  await ctx.testDb.db.insert(conversations).values({
+    id: CONVERSATION_ID,
+    tenant_id: ctx.tenant_id,
+    status: "active",
+    owner_id: ctx.user_id,
+    draft: context.getDraft() as unknown as Record<string, unknown>,
+  });
+  const asked = await askUserFormTool.execute(context, {
+    question: "Which recipient should receive the report?",
+    fields: [{ name: "recipient", label: "Recipient", type: "text", required: true }],
+  });
+  expect(asked).toMatchObject({ ok: true, data: { status: "awaiting_input" } });
+
+  const afterPreviewPlaceholder = await dryRunWorkflowTool.execute(context, {
+    input: { recipient: "recipient@example.invalid" },
+  });
+  expect(afterPreviewPlaceholder).toMatchObject({
+    ok: false,
+    error_code: "workflow_placeholder_destination",
+  });
+  expect(
+    (afterPreviewPlaceholder.data as { requires_user_input?: boolean }).requires_user_input,
+  ).toBe(true);
 });
 
 test("the conversation stores only metadata for a sensitive test run", async () => {
