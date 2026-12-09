@@ -11,7 +11,12 @@ import {
 import { logger } from "../logging/index.ts";
 import { recordAuthoringGateBlock } from "../observability/instrumentation.ts";
 import { extractJsScopeReferences } from "../sandboxes/quickjs/scope-references.ts";
-import type { WorkflowDef } from "../workflows/index.ts";
+import {
+  collectInputPlaceholderPaths,
+  type WorkflowDef,
+  walkStrings,
+  workflowInputPathProvided,
+} from "../workflows/index.ts";
 import { lintJsBody } from "../workflows/js-body-lint.ts";
 import { extractStepIdReferences } from "../workflows/levenshtein.ts";
 import {
@@ -67,6 +72,7 @@ export interface RecordedEvalScopeRef {
 
 export const MissingEvidenceNextActionSchema = z.enum([
   "dry_run_workflow",
+  "dry_run_step",
   "rewrite_with_sk_base64",
 ]);
 
@@ -74,6 +80,7 @@ type MissingEvidenceNextAction = z.infer<typeof MissingEvidenceNextActionSchema>
 
 export const MISSING_EVIDENCE_NEXT_ACTIONS = {
   PREVIEW_GAP: "dry_run_workflow",
+  FIRST_READ_STEP: "dry_run_step",
   CODEC_REWRITE: "rewrite_with_sk_base64",
 } as const satisfies Record<string, MissingEvidenceNextAction>;
 
@@ -118,11 +125,45 @@ interface RecordedEvalOptions {
 
 interface WorkflowLike {
   steps: ReadonlyArray<Record<string, unknown>>;
+  execution_privacy?: "sensitive" | undefined;
+  input_schema?: Record<string, unknown> | undefined;
   output_transform?: string;
   output_transform_function?: string;
   validation_function?: string;
   response_filters?: WorkflowDef["response_filters"];
   output_schema?: Record<string, unknown>;
+}
+
+function firstIndependentGetStep(workflow: WorkflowLike, input: unknown): { id: string } | null {
+  if (workflow.execution_privacy === "sensitive") return null;
+  const first = workflow.steps[0];
+  if (first?.kind !== "request" || first.method !== "GET") return null;
+  if (first.side_effects === "write" || first.side_effects === "destructive") return null;
+  if (typeof first.id !== "string" || first.id.length === 0) return null;
+
+  const referencedSteps = new Set<string>();
+  walkStrings(first, (text) => {
+    for (const stepId of extractStepIdReferences(text)) referencedSteps.add(stepId);
+  });
+  const requiredInputs = collectInputPlaceholderPaths(first);
+  if (referencedSteps.size > 0) return null;
+  if (requiredInputs.some((path) => !workflowInputPathProvided(input, path))) {
+    return null;
+  }
+  return { id: first.id };
+}
+
+function missingEvidenceNextAction(
+  block: TransformGateBlock,
+  firstRead: { id: string } | null,
+): MissingEvidenceNextAction {
+  if (
+    firstRead?.id === block.referenced_step_id &&
+    (block.reason === "no_dry_run_yet" || block.reason === "no_preview_for_referenced_step")
+  ) {
+    return MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP;
+  }
+  return MISSING_EVIDENCE_NEXT_ACTIONS.PREVIEW_GAP;
 }
 
 interface ExpressionSite {
@@ -764,17 +805,22 @@ export async function runRecordedEval(
     evidence.latest_preview ?? null,
     gateOptions,
   );
+  const firstRead = firstIndependentGetStep(workflow, evidence.input);
 
   const missingByStep = new Map<string, RecordedEvalMissingEvidence>();
   for (const b of transformGate.blocks) {
     const isCodec = isHandRolledCodecBlock(b);
     const key = isCodec ? b.transform_step_id : b.referenced_step_id;
+    const next_action = isCodec
+      ? MISSING_EVIDENCE_NEXT_ACTIONS.CODEC_REWRITE
+      : missingEvidenceNextAction(b, firstRead);
     missingByStep.set(key, {
       step_id: key,
-      reason: describeTransformGateBlock(b),
-      next_action: isCodec
-        ? MISSING_EVIDENCE_NEXT_ACTIONS.CODEC_REWRITE
-        : MISSING_EVIDENCE_NEXT_ACTIONS.PREVIEW_GAP,
+      reason:
+        next_action === MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP
+          ? `${describeTransformGateBlock(b)}; run dry_run_step with step_id \`${key}\` and the recorded input to capture its real response shape before the full preview`
+          : describeTransformGateBlock(b),
+      next_action,
     });
   }
   const missing_evidence = z
@@ -811,16 +857,24 @@ export async function runRecordedEval(
     next_actions.push("dry_run_transform");
   }
   const hasCodecBlock = transformGate.blocks.some(isHandRolledCodecBlock);
-  const hasPreviewGap = transformGate.blocks.some((b) => !isHandRolledCodecBlock(b));
+  const hasPreviewGap = transformGate.blocks.some(
+    (b) =>
+      !isHandRolledCodecBlock(b) &&
+      missingEvidenceNextAction(b, firstRead) !== MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP,
+  );
   if (hasCodecBlock) {
     next_actions.push("edit_workflow_patch");
   }
   const hasDryRunMissingEvidence = missing_evidence.some(
     (m) => m.next_action === MISSING_EVIDENCE_NEXT_ACTIONS.PREVIEW_GAP,
   );
+  const hasFirstReadStepEvidence = missing_evidence.some(
+    (m) => m.next_action === MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP,
+  );
   if (hasTruncatedEmptyResults || hasPreviewGap || hasDryRunMissingEvidence) {
     next_actions.push("dry_run_workflow");
   }
+  if (hasFirstReadStepEvidence) next_actions.push("dry_run_step");
 
   const ok = !hasCompileErrors && !hasEvalErrors && !hasEmptyResults && gatesOk;
   const problems: string[] = [];
@@ -844,10 +898,24 @@ export async function runRecordedEval(
     problems.push("output_schema could not be compiled");
   if (!transformGate.ok) {
     const codecBlocks = transformGate.blocks.filter(isHandRolledCodecBlock);
-    const previewBlocks = transformGate.blocks.filter((b) => !isHandRolledCodecBlock(b)).length;
-    if (previewBlocks > 0) {
+    const firstReadPreviewBlocks = transformGate.blocks.filter(
+      (b) =>
+        !isHandRolledCodecBlock(b) &&
+        missingEvidenceNextAction(b, firstRead) === MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP,
+    );
+    const fullPreviewBlocks = transformGate.blocks.filter(
+      (b) =>
+        !isHandRolledCodecBlock(b) &&
+        missingEvidenceNextAction(b, firstRead) !== MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP,
+    );
+    if (firstReadPreviewBlocks.length > 0) {
       problems.push(
-        `${previewBlocks} step(s) reference data with no recorded preview — run dry_run_workflow once to record the shape`,
+        `${firstReadPreviewBlocks.length} first independent read step(s) need a real response shape — run dry_run_step with the returned step_id and recorded input before the full preview`,
+      );
+    }
+    if (fullPreviewBlocks.length > 0) {
+      problems.push(
+        `${fullPreviewBlocks.length} step(s) reference data with no recorded preview — run dry_run_workflow once to record the shape`,
       );
     }
     if (codecBlocks.length > 0) {

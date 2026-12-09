@@ -891,6 +891,10 @@ export async function runAuthoringPipeline(
   const recordedEval = await runRecordedEval(
     {
       steps: definition.steps,
+      ...(definition.execution_privacy !== undefined
+        ? { execution_privacy: definition.execution_privacy }
+        : {}),
+      ...(definition.input_schema !== undefined ? { input_schema: definition.input_schema } : {}),
       ...(definition.output_transform !== undefined
         ? { output_transform: definition.output_transform }
         : {}),
