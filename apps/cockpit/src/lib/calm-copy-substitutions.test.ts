@@ -150,3 +150,60 @@ test("R8 ignores a local hook shadowing the imported hook", () => {
     ).has("fixture"),
   ).toBe(false);
 });
+
+for (const locale of ["de", "en"])
+  for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
+    test(`R8 resolves the real caller module: ${locale} ${modulePath}`, () => {
+      const entry = copy.find(
+        (item) =>
+          item.catalog === "cockpit" &&
+          item.locale === locale &&
+          item.key === "workspace.approvals.httpTargetInvalid",
+      )!;
+      const usesFor = (supplied: boolean) =>
+        productionSubstitutionUses((path) => {
+          const source = readFileSync(new URL(path, import.meta.url), "utf8");
+          if (!path.endsWith("/mcp-change-approvals.tsx")) return source;
+          return source
+            .replace(
+              'import { useI18n } from "@/lib/i18n-context"',
+              `import { useI18n as useCopy } from "${modulePath}"`,
+            )
+            .replaceAll("useI18n()", "useCopy()")
+            .replace("const { t } = useCopy();", "const translate = useCopy().t;")
+            .replace(
+              't("workspace.mcpChanges.loadFailed")',
+              supplied
+                ? 'translate("workspace.approvals.httpTargetInvalid", { origin: "https://fixture.invalid" })'
+                : 'translate("workspace.approvals.httpTargetInvalid")',
+            );
+        });
+      const clean = renderedGlossaryText(entry, usesFor(true));
+      expect(clean).not.toContain("{origin}");
+      expect(violations([{ ...entry, key: "visible.fixture", text: clean }], "R8")).toEqual([]);
+      const displayed = renderedGlossaryText(entry, usesFor(false));
+      expect(displayed).toContain("{origin}");
+      expect(violations([{ ...entry, key: "visible.fixture", text: displayed }], "R8")).toEqual([
+        JSON.stringify(["cockpit", locale, "visible.fixture", "origin"]),
+      ]);
+    });
+
+test("R8 rejects a same-named export from a resolved foreign module", () => {
+  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  expect(
+    substitutionUses(
+      'import { useI18n as useCopy } from "../../lib/i18n"; const translate = useCopy().t; translate("fixture");',
+      caller,
+    ).has("fixture"),
+  ).toBe(false);
+});
+
+test("R8 keeps relative imported aliases distinct from shadowing parameters", () => {
+  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  expect(
+    substitutionUses(
+      'import { useI18n as useCopy } from "../../lib/i18n-context"; function other(useCopy) { const translate = useCopy().t; translate("fixture"); }',
+      caller,
+    ).has("fixture"),
+  ).toBe(false);
+});

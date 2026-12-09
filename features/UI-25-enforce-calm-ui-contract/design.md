@@ -95,3 +95,7 @@ Keep ordinary change chips and facts in proportional text with shared translated
 ## Review of ebf1c9a3
 
 Use the supplied Main.dc.html:676 block typography (12px/18px monospace, pre-wrap) for Audit technical rows, at every viewport. Retain the shared disclosure controls and other layouts. Measure actual value text ranges in the full timeline, including long IDs, both locales and themes. Resolve the real Cockpit i18n-context import symbol before following hook/context/translator aliases; foreign same-name imports prove no translation binding. Catalogs and exceptions remain unchanged. Full reference pixel comparison remains pending.
+
+## Review of 4a8be6646
+
+Resolve hook imports with TypeScript's module resolver using apps/cockpit/tsconfig.json and the actual caller filename. Compare the resolved module identity with the context source, retaining imported export and lexical binding checks. Pass each discovered production path into the existing per-source analyzer. Test alias and relative imports on the real settings caller with supplied and bare uses in DE/EN, plus foreign-module and shadowing controls. No UI, copy, baseline, workflow or release-session change.

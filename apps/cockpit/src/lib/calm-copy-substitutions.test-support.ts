@@ -7,19 +7,24 @@ const sourceRoot = resolve(import.meta.dir, "..");
 const sources = [...new Bun.Glob("**/*.{ts,tsx}").scanSync(sourceRoot)]
   .filter((path) => !/\.(test|test-support|stories)\.|fixtures|(?:^|\/)i18n(?:\/|\.)/.test(path))
   .map((path) => relative(import.meta.dir, resolve(sourceRoot, path)));
-export function substitutionUses(text: string) {
+const configPath = resolve(sourceRoot, "../tsconfig.json");
+const config = ts.readConfigFile(configPath, ts.sys.readFile);
+const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, resolve(sourceRoot, ".."));
+const moduleCache = ts.createModuleResolutionCache(sourceRoot, (path) => path, options);
+const contextPath = resolve(import.meta.dir, "i18n-context.ts");
+export function substitutionUses(text: string, callerPath = resolve(import.meta.dir, "copy.tsx")) {
   const supplied = new Map<string, Record<string, string>[]>();
   const source = ts.createSourceFile(
-    "copy.tsx",
+    callerPath,
     text,
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TSX,
   );
   const host = ts.createCompilerHost({ noLib: true });
-  host.getSourceFile = (name) => (name === "copy.tsx" ? source : undefined);
+  host.getSourceFile = (name) => (name === callerPath ? source : undefined);
   const checker = ts
-    .createProgram(["copy.tsx"], { noLib: true, noResolve: true }, host)
+    .createProgram([callerPath], { noLib: true, noResolve: true }, host)
     .getTypeChecker();
   type Binding = "hook" | "context" | "translator" | undefined;
   const binding = (node: ts.Node, seen = new Set<ts.Node>()): Binding => {
@@ -42,7 +47,13 @@ export function substitutionUses(text: string) {
           imported === "useI18n" &&
           ts.isImportDeclaration(module) &&
           ts.isStringLiteral(module.moduleSpecifier) &&
-          module.moduleSpecifier.text === "@/lib/i18n-context"
+          ts.resolveModuleName(
+            module.moduleSpecifier.text,
+            callerPath,
+            options,
+            ts.sys,
+            moduleCache,
+          ).resolvedModule?.resolvedFileName === contextPath
         )
           return "hook";
       }
@@ -104,7 +115,7 @@ export function productionSubstitutionUses(
 ) {
   const supplied = new Map<string, Record<string, string>[]>();
   for (const path of sources)
-    for (const [key, uses] of substitutionUses(readSource(path)))
+    for (const [key, uses] of substitutionUses(readSource(path), resolve(import.meta.dir, path)))
       supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
   return supplied;
 }
