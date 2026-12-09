@@ -54,6 +54,7 @@ import {
   buildGroundingIndex,
   describeEndpointGroundingBlock,
   evaluateEndpointGrounding,
+  namedConnectorFindings,
 } from "./endpoint-grounding.ts";
 import { type GeneratedWorkflow, GeneratedWorkflowSchema } from "./generated-workflow-schema.ts";
 import { groundingFingerprint } from "./intent-fingerprint.ts";
@@ -708,6 +709,14 @@ export async function runAuthoringPipeline(
           block_count: groundingErrors.length,
           reasons: grounding.blocks.map((b) => b.reason),
         });
+      }
+      const omissions = namedConnectorFindings(goal, connectors, candidate.steps);
+      if (omissions.length > 0) {
+        passErrors = omissions;
+        priorFindings = renderValidationFindings(passErrors);
+        lastGenerationError = priorFindings.join(" ");
+        if (!definition) validationErrors = passErrors;
+        continue;
       }
       definition = candidate;
       definitionPass = pass;
