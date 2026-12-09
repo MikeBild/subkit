@@ -24,6 +24,7 @@ const mailbox = z
   .string()
   .regex(
     /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,63}$/,
+    "A declared report boundary requires a literal mailbox. For a reachable send, omit report_delivery and let the held preview observe the sender and recipient from the prepared message.",
   );
 export const ReportDeliveryBoundarySchema = z
   .object({
