@@ -291,6 +291,7 @@ export async function runSensitiveDryRun(p: {
   });
 
   const firstFailure = sensitiveFailureCode(summary);
+  const runFailure = errorCodeOf(run.error) === "output_transform_failed";
   const nextActions = green
     ? missingDestinations.length > 0
       ? ["ask_user_form"]
@@ -306,8 +307,9 @@ export async function runSensitiveDryRun(p: {
     ...(green
       ? {}
       : {
-          error_code:
-            summary.status !== "succeeded"
+          error_code: runFailure
+            ? "workflow_output_transform_failed"
+            : summary.status !== "succeeded"
               ? firstFailure
                 ? `draft_step_failed:${firstFailure}`
                 : "draft_step_failed"

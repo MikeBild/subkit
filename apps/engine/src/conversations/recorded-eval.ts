@@ -17,7 +17,11 @@ import {
   validateBareIterationIdentifiers,
 } from "../workflows/reference-validator.ts";
 import { enumerateScopePaths, summarizeScopeShape } from "../workflows/scope-shape.ts";
-import { checkJsBodySyntax, evaluateJsBody } from "./js-transform-eval.ts";
+import {
+  checkJsBodySyntax,
+  evaluateJsBody,
+  evaluateJsOutputFunction,
+} from "./js-transform-eval.ts";
 import { fingerprintsById } from "./step-fingerprint.ts";
 import {
   describeTransformGateBlock,
@@ -112,6 +116,7 @@ interface RecordedEvalOptions {
 interface WorkflowLike {
   steps: ReadonlyArray<Record<string, unknown>>;
   output_transform?: string;
+  output_transform_function?: string;
   output_schema?: Record<string, unknown>;
 }
 
@@ -196,6 +201,18 @@ function collectExpressionSites(workflow: WorkflowLike): ExpressionSite[] {
       step_id: null,
       language: "jsonata",
       expression: workflow.output_transform,
+      evaluable: true,
+    });
+  }
+  if (
+    typeof workflow.output_transform_function === "string" &&
+    workflow.output_transform_function
+  ) {
+    sites.push({
+      site: "output_transform_function",
+      step_id: null,
+      language: "javascript",
+      expression: workflow.output_transform_function,
       evaluable: true,
     });
   }
@@ -397,6 +414,7 @@ async function evaluateJavascriptSite(
   evaluable: boolean,
   recordedScope: Record<string, unknown>,
   input: unknown,
+  requiresFinalValue = false,
 ): Promise<RecordedEvalExpressionFinding> {
   const lint = lintJsBody(site.expression);
   if (lint.length > 0) {
@@ -421,13 +439,25 @@ async function evaluateJavascriptSite(
       site: site.site,
       step_id: site.step_id,
       status: "not_evaluated",
-      message:
-        refs.length === 0
+      message: requiresFinalValue
+        ? "the final workflow step has no fingerprint-valid recorded preview — run dry_run_workflow to record evidence"
+        : refs.length === 0
           ? "no input.scope references — syntax check only"
           : "referenced step(s) have no fingerprint-valid recorded preview — run dry_run_workflow to record evidence",
     };
   }
-  const outcome = await evaluateJsBody({ code: site.expression, scope: recordedScope, input });
+  if (requiresFinalValue && valueContainsOmission(input)) {
+    return {
+      site: site.site,
+      step_id: site.step_id,
+      status: "not_evaluated",
+      message:
+        "the final workflow step has truncated recorded preview data — run dry_run_workflow to record complete evidence",
+    };
+  }
+  const outcome = requiresFinalValue
+    ? await evaluateJsOutputFunction({ code: site.expression, root: input })
+    : await evaluateJsBody({ code: site.expression, scope: recordedScope, input });
   if (!outcome.ok) {
     return {
       site: site.site,
@@ -438,14 +468,18 @@ async function evaluateJavascriptSite(
   }
   if (isEmptyEvalResult(outcome.value)) {
     const truncated = refsHaveTruncatedEvidence(refs, recordedScope);
-    const candidates = pathCandidatesFor(refs, recordedScope, "input.scope");
+    const candidates = requiresFinalValue
+      ? []
+      : pathCandidatesFor(refs, recordedScope, "input.scope");
     return {
       site: site.site,
       step_id: site.step_id,
       status: "empty_result",
       message: truncated
         ? EMPTY_AGAINST_TRUNCATED_MESSAGE
-        : "function body returned an empty result against the recorded scope — either the input.scope.<step_id>.data path is wrong, or a filter matched no rows",
+        : requiresFinalValue
+          ? "function body returned an empty result against the recorded final value"
+          : "function body returned an empty result against the recorded scope — either the input.scope.<step_id>.data path is wrong, or a filter matched no rows",
       ...(truncated ? { against_truncated_evidence: true } : {}),
       ...(candidates.length > 0 ? { path_candidates: candidates } : {}),
     };
@@ -516,6 +550,7 @@ export async function runRecordedEval(
   }
 
   const sites = collectExpressionSites(workflow);
+  const outputRoot = recordedWorkflowOutputRoot(steps, recordedScope);
   const expressions: RecordedEvalExpressionFinding[] = [];
   const scope_refs: RecordedEvalScopeRef[] = [];
 
@@ -538,11 +573,22 @@ export async function runRecordedEval(
       });
     }
 
+    const isOutputTransformFunction = site.site === "output_transform_function";
     const evaluable =
-      site.evaluable && refs.length > 0 && refs.every((ref) => ref in recordedScope);
+      site.evaluable &&
+      (isOutputTransformFunction
+        ? outputRoot.ok
+        : refs.length > 0 && refs.every((ref) => ref in recordedScope));
     expressions.push(
       site.language === "javascript"
-        ? await evaluateJavascriptSite(site, refs, evaluable, recordedScope, evidence.input ?? null)
+        ? await evaluateJavascriptSite(
+            site,
+            refs,
+            evaluable,
+            recordedScope,
+            isOutputTransformFunction && outputRoot.ok ? outputRoot.root : (evidence.input ?? null),
+            isOutputTransformFunction,
+          )
         : await evaluateJsonataSite(
             site,
             refs,
@@ -582,14 +628,13 @@ export async function runRecordedEval(
         .map((finding) => ({ finding, site: siteByName.get(finding.site) }))
         .filter((t) => t.site !== undefined)
         .slice(0, MAX_PIPELINE_REPAIRS);
-      const outputRoot = recordedWorkflowOutputRoot(steps, recordedScope);
       await Promise.all(
         targets.map(async ({ finding, site }) => {
           const resolved = site!;
           const refs = referencedStepIds(resolved, stepIds);
           const hasRecordedScope = refs.length > 0 && refs.every((ref) => ref in recordedScope);
           const evaluation: TransformEvaluation | undefined =
-            resolved.site === "output_transform"
+            resolved.site === "output_transform" || resolved.site === "output_transform_function"
               ? outputRoot.ok
                 ? {
                     kind: "workflow_output",

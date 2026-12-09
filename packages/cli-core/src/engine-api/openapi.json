@@ -35101,6 +35101,12 @@
               "string",
               "null"
             ]
+          },
+          "enum": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

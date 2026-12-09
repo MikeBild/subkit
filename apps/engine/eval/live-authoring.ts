@@ -8,6 +8,7 @@ import { compareLiveAuthoringReports } from "./live-benchmark.ts";
 import {
   ASK_TOOLS,
   aggregateTrials,
+  artifactsFromToolResult,
   bindScenarioInputs,
   buildLiveReport,
   CANARY_SPEC,
@@ -30,6 +31,8 @@ import {
   specNeedsRecipient,
   type TrialAggregate,
 } from "./live-report.ts";
+
+import { localMailProofPassed } from "./local-mail-proof.ts";
 
 const SCENARIO_TIMEOUT_MS = 10 * 60_000;
 const DELETE_RETRY_ATTEMPTS = 3;
@@ -98,7 +101,7 @@ The response is a deliberately unsorted, synthetic published dataset of reposito
       "Local evaluation-only infrastructure API with deterministic projects and droplets.",
     docs_markdown: `# Eval infrastructure fixture
 
-Use GET /v2/projects to return projects with id and name. For every project, use GET /v2/projects/{project_id}/resources; each droplet resource has a do:droplet:{id} urn. Read its details with GET /v2/droplets/{id}. Each droplet has name, vcpus, memory, and disk. This fixture is local-only.`,
+Use GET /v2/projects to return { projects: [{ id, name }] }. For every project id, use GET /v2/projects/{project_id}/resources to return { resources: [{ urn, links: { self } }] }. A droplet resource has urn in the exact form do:droplet:{id}; split on ':' and use the final segment as {id} in GET /v2/droplets/{id}. links.self is an absolute URL for that same detail resource and may be used instead. The detail response is { droplet: { id, name, vcpus, memory, disk } }. This fixture is local-only.`,
   },
   gmail: {
     slug: "eval-local-gmail",
@@ -643,6 +646,31 @@ function hasTerminalToolOutput(output: unknown): boolean {
   return output !== undefined && output !== null && !isPendingToolOutput(output);
 }
 
+function resolvedElicitationId(output: unknown): string | null {
+  const value = asRecord(output);
+  return value?.status === "resolved" && typeof value.elicitation_id === "string"
+    ? value.elicitation_id
+    : null;
+}
+
+function autoPersistedOAuthSave(call: ObservedToolCall): boolean {
+  const result = asRecord(call.output);
+  const data = asRecord(result?.data);
+  const signIn = asRecord(data?.sign_in);
+  return (
+    result?.ok === true &&
+    artifactsFromToolResult(call).some((artifact) => artifact.kind === "connector") &&
+    typeof signIn?.state === "string"
+  );
+}
+
+function autoPersistIntentKind(call: ObservedToolCall): string | null {
+  const input = asRecord(call.input);
+  return input?._harness_auto_persist === true && typeof input.commit_intent_kind === "string"
+    ? input.commit_intent_kind
+    : null;
+}
+
 export function reconcileDetailToolCalls(
   turns: ObservedTurn[],
   detailCalls: ObservedToolCall[],
@@ -658,6 +686,37 @@ export function reconcileDetailToolCalls(
       const terminal = terminalById.get(call.call_id);
       if (!terminal || terminal.tool !== call.tool) continue;
       call.output = terminal.output;
+    }
+  }
+}
+
+export function reconcileCardActionOAuthSave(
+  turns: ObservedTurn[],
+  detailCallsBeforeAction: ObservedToolCall[],
+  detailCallsAfterAction: ObservedToolCall[],
+  elicitation: PendingElicitation,
+): void {
+  const intent = asRecord(elicitation.input)?.commit_intent;
+  const intentKind = typeof asRecord(intent)?.kind === "string" ? asRecord(intent)?.kind : null;
+  if (intentKind !== "save_connector_draft") return;
+
+  const priorCallIds = new Set(detailCallsBeforeAction.map((call) => call.call_id));
+  const saves = detailCallsAfterAction.filter(
+    (call) =>
+      !priorCallIds.has(call.call_id) &&
+      call.tool === intentKind &&
+      autoPersistIntentKind(call) === intentKind &&
+      autoPersistedOAuthSave(call),
+  );
+  if (saves.length !== 1) return;
+  const saved = saves[0]!;
+
+  for (const turn of turns) {
+    for (const call of turn.tool_calls) {
+      if (call.tool !== intentKind || resolvedElicitationId(call.output) !== elicitation.id)
+        continue;
+      call.output = saved.output;
+      return;
     }
   }
 }
@@ -715,6 +774,10 @@ export async function runScenario(
               : answerForElicitation(current.tool_name, current.input, message),
           )
         : null;
+      const detailBeforeAction =
+        answer && turns.length < CONNECTOR_TURNS_MAX
+          ? await fetchCreatedArtifacts(client, conversationId)
+          : null;
       const turnRes = answer
         ? await client.request(answer.path, { method: "POST", body: answer.body })
         : await client.request(`/v1/conversations/${conversationId}/messages`, {
@@ -729,6 +792,14 @@ export async function runScenario(
       if (answer && turns.length <= CONNECTOR_TURNS_MAX) {
         const detail = await fetchCreatedArtifacts(client, conversationId);
         reconcileDetailToolCalls(turns, detail.tool_calls);
+        if (detailBeforeAction && current) {
+          reconcileCardActionOAuthSave(
+            turns,
+            detailBeforeAction.tool_calls,
+            detail.tool_calls,
+            current,
+          );
+        }
       }
       return null;
     };
@@ -1017,7 +1088,18 @@ async function main(): Promise<void> {
           console.log("");
           continue;
         }
+        const proofDirectory = process.env.SUBKIT_EVAL_LOCAL_MAIL_PROOF_DIR;
+        const useLocalProof =
+          proofDirectory &&
+          new URL(args.engine_url).hostname === "127.0.0.1" &&
+          args.trials === 1 &&
+          specs.length === 1 &&
+          builtIn.has(spec.slug) &&
+          spec.slug === "droplet-specs-email";
         const score = scoreScenario(spec, outcome.value, {
+          ...(useLocalProof
+            ? { firstMailPreviewPassed: (id: unknown) => localMailProofPassed(proofDirectory, id) }
+            : {}),
           ask_before_writing: args.ask_before_writing,
         });
         scores.push(score);

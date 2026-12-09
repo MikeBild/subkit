@@ -7,6 +7,7 @@ import {
   outcomeOfCardAnswer,
   parseCliArgs,
   projectTurn,
+  reconcileCardActionOAuthSave,
   reconcileDetailToolCalls,
   redactEvalRecipient,
   runScenario,
@@ -306,6 +307,7 @@ describe("answering an open question", () => {
 describe("card result readback", () => {
   test("records the terminal save from detail against the original pending call", async () => {
     const calls: string[] = [];
+    let detailReads = 0;
     const client = {
       engine_url: "http://engine.test",
       request: async (path: string) => {
@@ -328,7 +330,14 @@ describe("card result readback", () => {
                 type: "elicit_request",
                 elicitation_id: "approval-1",
                 tool_name: "ask_user_confirm",
-                input: { question: "Save?" },
+                input: {
+                  question: "Save?",
+                  commit_intent: {
+                    kind: "save_connector_draft",
+                    payload: { environment: "dev" },
+                    description: "Save the current connector draft.",
+                  },
+                },
               },
             ],
           });
@@ -336,20 +345,41 @@ describe("card result readback", () => {
           return Response.json({
             outcome: { conversation: { id: "conv-1" }, status: "completed" },
           });
-        if (path === "/v1/conversations/conv-1")
+        if (path === "/v1/conversations/conv-1") {
+          detailReads += 1;
           return Response.json({
             tool_calls: [
               {
                 id: "save-1",
                 tool: "save_connector_draft",
                 input: {},
-                output: {
-                  ok: true,
-                  data: { connector_id: "connector-1", sign_in: { state: "needs_sign_in" } },
-                },
+                output:
+                  detailReads === 1
+                    ? { pending: true, status: "awaiting_confirmation" }
+                    : { status: "resolved", elicitation_id: "approval-1" },
               },
+              ...(detailReads === 1
+                ? []
+                : [
+                    {
+                      id: "auto-save-1",
+                      tool: "save_connector_draft",
+                      input: {
+                        _harness_auto_persist: true,
+                        commit_intent_kind: "save_connector_draft",
+                      },
+                      output: {
+                        ok: true,
+                        data: {
+                          connector: { id: "connector-1" },
+                          sign_in: { state: "needs_sign_in" },
+                        },
+                      },
+                    },
+                  ]),
             ],
           });
+        }
         throw new Error(`unexpected path ${path}`);
       },
     };
@@ -364,6 +394,7 @@ describe("card result readback", () => {
 
     expect(calls).toEqual([
       "/v1/conversations",
+      "/v1/conversations/conv-1",
       "/v1/conversations/conv-1/cards/approval-1/act",
       "/v1/conversations/conv-1",
       "/v1/conversations/conv-1",
@@ -375,10 +406,72 @@ describe("card result readback", () => {
         input: {},
         output: {
           ok: true,
-          data: { connector_id: "connector-1", sign_in: { state: "needs_sign_in" } },
+          data: { connector: { id: "connector-1" }, sign_in: { state: "needs_sign_in" } },
         },
       },
     ]);
+  });
+
+  test("rejects historical, ambiguous, and incomplete auto-persist saves", () => {
+    const turns = [
+      {
+        tool_calls: [
+          {
+            call_id: "save-1",
+            tool: "save_connector_draft",
+            input: {},
+            output: { status: "resolved", elicitation_id: "approval-1" },
+          },
+        ],
+        assistant_text: "",
+        status: "active",
+        pending_elicitation_id: null,
+      },
+    ];
+    const prior = [
+      {
+        call_id: "old-auto-save",
+        tool: "save_connector_draft",
+        input: { _harness_auto_persist: true, commit_intent_kind: "save_connector_draft" },
+        output: {
+          ok: true,
+          data: { connector_id: "old-connector", sign_in: { state: "needs_sign_in" } },
+        },
+      },
+    ];
+    const incomplete = {
+      call_id: "new-incomplete",
+      tool: "save_connector_draft",
+      input: { _harness_auto_persist: true, commit_intent_kind: "save_connector_draft" },
+      output: { ok: true, data: { connector_id: "connector-1" } },
+    };
+    const valid = {
+      call_id: "new-valid",
+      tool: "save_connector_draft",
+      input: { _harness_auto_persist: true, commit_intent_kind: "save_connector_draft" },
+      output: {
+        ok: true,
+        data: { connector_id: "connector-1", sign_in: { state: "needs_sign_in" } },
+      },
+    };
+    const elicitation = {
+      id: "approval-1",
+      tool_name: "ask_user_confirm",
+      input: { commit_intent: { kind: "save_connector_draft" } },
+    };
+
+    reconcileCardActionOAuthSave(turns, prior, [...prior, incomplete], elicitation);
+    reconcileCardActionOAuthSave(
+      turns,
+      prior,
+      [...prior, valid, { ...valid, call_id: "new-valid-2" }],
+      elicitation,
+    );
+
+    expect(turns[0]?.tool_calls[0]?.output).toEqual({
+      status: "resolved",
+      elicitation_id: "approval-1",
+    });
   });
 
   test("does not replace terminal errors, unrelated calls, or a still-pending detail call", () => {

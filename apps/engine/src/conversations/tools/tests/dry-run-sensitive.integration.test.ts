@@ -472,6 +472,25 @@ test("an output that misses output_schema records a failed test run", async () =
   expect(context.getDraft().latest_preview?.ok).toBe(false);
 });
 
+test("a run-level output transform failure exposes only its safe code", async () => {
+  const workflow = sensitiveWorkflow("sensitive-output-transform-failure");
+  const context = toolContext(
+    withWorkflowValidation(
+      withWorkflowInspection(
+        withWorkflowDraft(createEmptyDraftDocument("workflow_authoring"), {
+          ...workflow,
+          output_transform_function: "throw new Error('SECRET_MARKER');",
+        }),
+      ),
+      true,
+      "Workflow draft valid.",
+    ),
+  );
+  const result = await dryRunWorkflowTool.execute(context, { input: {} });
+  expect(result).toMatchObject({ ok: false, error_code: "workflow_output_transform_failed" });
+  expect(JSON.stringify(result)).not.toContain("SECRET_MARKER");
+});
+
 test("schema_only checks a sensitive draft without any upstream call or execution", async () => {
   const context = toolContext(sensitiveDraft("sensitive-schema-only"));
   const before = mock.callCount();

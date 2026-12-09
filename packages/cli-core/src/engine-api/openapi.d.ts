@@ -41808,6 +41808,7 @@ export interface components {
             in: "path" | "query" | "header" | "cookie" | "body";
             required: boolean;
             type: string | null;
+            enum?: string[];
         };
         DiscoveredEndpointPaginationHint: {
             /** @enum {string|null} */

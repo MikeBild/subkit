@@ -40,6 +40,80 @@ function jsTransform(expression: string): Record<string, unknown> {
 }
 
 describe("runRecordedEval — javascript transform evaluation", () => {
+  test("output_transform_function evaluates the recorded final step value as input", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return { names: input.items.map((item) => item.name) };",
+      },
+      { latest_preview: evidenceFor(fetch, { items: [{ name: "Ada" }, { name: "Grace" }] }) },
+    );
+
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("ok");
+    expect(finding?.value_preview).toEqual({ names: ["Ada", "Grace"] });
+  });
+
+  test("output_transform_function rejects input.scope because it receives only the final value", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return input.scope.fetch.data.items;",
+      },
+      { latest_preview: evidenceFor(fetch, { items: [{ name: "Ada" }] }) },
+    );
+
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("eval_error");
+    expect(report.ok).toBe(false);
+  });
+
+  test("output_transform_function remains unevaluated without a recorded final value", async () => {
+    const report = await runRecordedEval(
+      {
+        steps: [fetchStep()],
+        output_transform_function: "return input.items;",
+      },
+      { latest_preview: null },
+    );
+
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("not_evaluated");
+    expect(finding?.message).toContain(
+      "final workflow step has no fingerprint-valid recorded preview",
+    );
+  });
+
+  test("output_transform_function does not certify a truncated final value", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return (input.items ?? []).map((item) => item.name);",
+      },
+      { latest_preview: evidenceFor(fetch, { _truncated: true }) },
+    );
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("not_evaluated");
+    expect(finding?.message).toContain("truncated recorded preview");
+  });
+
+  test("output_transform_function keeps a complete empty final value distinct", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return (input.items ?? []).map((item) => item.name);",
+      },
+      { latest_preview: evidenceFor(fetch, { items: [] }) },
+    );
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("empty_result");
+    expect(finding?.against_truncated_evidence).toBeUndefined();
+  });
+
   test("a good function body evaluates against recorded scope via input.scope.<id>.data", async () => {
     const fetch = fetchStep();
     const report = await runRecordedEval(
