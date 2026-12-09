@@ -8,6 +8,7 @@ import { compareLiveAuthoringReports } from "./live-benchmark.ts";
 import {
   ASK_TOOLS,
   aggregateTrials,
+  artifactsFromToolResult,
   bindScenarioInputs,
   buildLiveReport,
   CANARY_SPEC,
@@ -650,13 +651,13 @@ function resolvedElicitationId(output: unknown): string | null {
     : null;
 }
 
-function autoPersistedOAuthSave(output: unknown): boolean {
-  const result = asRecord(output);
+function autoPersistedOAuthSave(call: ObservedToolCall): boolean {
+  const result = asRecord(call.output);
   const data = asRecord(result?.data);
   const signIn = asRecord(data?.sign_in);
   return (
     result?.ok === true &&
-    typeof data?.connector_id === "string" &&
+    artifactsFromToolResult(call).some((artifact) => artifact.kind === "connector") &&
     typeof signIn?.state === "string"
   );
 }
@@ -703,7 +704,7 @@ export function reconcileCardActionOAuthSave(
       !priorCallIds.has(call.call_id) &&
       call.tool === intentKind &&
       autoPersistIntentKind(call) === intentKind &&
-      autoPersistedOAuthSave(call.output),
+      autoPersistedOAuthSave(call),
   );
   if (saves.length !== 1) return;
   const saved = saves[0]!;
