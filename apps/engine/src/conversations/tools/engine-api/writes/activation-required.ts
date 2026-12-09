@@ -19,7 +19,9 @@ export async function finalRunCardInstead(
     current_version_id: string | null;
   },
 ): Promise<Record<string, unknown> | null> {
-  const follows = finalRunCardFollows({
+  const follows = await finalRunCardFollows({
+    db: ctx.db,
+    tenant_id: ctx.tenant_id,
     surface: ctx.surface,
     principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
     draft: ctx.getDraft(),

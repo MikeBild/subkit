@@ -1,6 +1,8 @@
 import type { ResolvedPrincipal } from "../auth/index.ts";
 import { engineUrlFromConfig } from "../config/index.ts";
+import type { Db } from "../db/index.ts";
 import { workflowJsonDigest } from "../workflows/index.ts";
+import { workflowCurrentVersionId } from "./persistence/final-run-store.ts";
 import { principalReviewSession } from "./persistence/workflow-review-view.ts";
 import type { DraftDocument } from "./types.ts";
 
@@ -38,33 +40,37 @@ export function finalRunCardReachable(
   return finalRunNeedsLink(principal);
 }
 
-export function hasWorkflowEdit(draft: DraftDocument, workflowId: string): boolean {
+export async function hasWorkflowEdit(
+  db: Db,
+  tenantId: string,
+  draft: DraftDocument,
+  workflowId: string,
+): Promise<boolean> {
   const state = draft.state;
   const bound = state?.persisted_resources.find(
     (resource) => resource.kind === "workflow" && resource.id === workflowId,
   );
   if (!state || !bound) return false;
   const saved = state.checkpoints.workflow_persisted;
-  return Boolean(
-    (bound.draft_version_id &&
-      bound.draft_version_id === bound.version_id &&
-      bound.draft_version_id !== bound.current_version_id) ||
-      (saved && state.workflow_mutation_seq > saved.mutation_seq),
-  );
+  if (saved && state.workflow_mutation_seq > saved.mutation_seq) return true;
+  if (!bound.draft_version_id || bound.draft_version_id !== bound.version_id) return false;
+  return (await workflowCurrentVersionId(db, tenantId, workflowId)) !== bound.version_id;
 }
 
-export function finalRunCardFollows(p: {
+export async function finalRunCardFollows(p: {
+  db: Db;
+  tenant_id: string;
   surface: string | undefined;
   principal: ResolvedPrincipal | null | undefined;
   draft: DraftDocument;
   workflow_id: string;
   active: boolean;
-}): boolean {
+}): Promise<boolean> {
   const bound = p.draft.state?.persisted_resources.find(
     (resource) => resource.kind === "workflow" && resource.id === p.workflow_id,
   );
   return (
-    (!p.active || hasWorkflowEdit(p.draft, p.workflow_id)) &&
+    (!p.active || (await hasWorkflowEdit(p.db, p.tenant_id, p.draft, p.workflow_id))) &&
     finalRunCardReachable(p.surface, p.principal) &&
     bound !== undefined &&
     finalRunDraftDigest(p.draft) !== null

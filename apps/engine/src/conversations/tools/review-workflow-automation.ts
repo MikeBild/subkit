@@ -95,13 +95,15 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
     const workflow = await getWorkflow(ctx.tenant_id, workflow_id, ctx.db);
     if (
       workflow &&
-      finalRunCardFollows({
+      (await finalRunCardFollows({
+        db: ctx.db,
+        tenant_id: ctx.tenant_id,
         surface: ctx.surface,
         principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
         draft: ctx.getDraft(),
         workflow_id,
         active: workflow.current_version_id !== null,
-      })
+      }))
     )
       return { ok: true, data: { ...FINAL_RUN_CARD_FOLLOWS, workflow_id } };
     const review = await buildAutomationReview(ctx, workflow_id);
