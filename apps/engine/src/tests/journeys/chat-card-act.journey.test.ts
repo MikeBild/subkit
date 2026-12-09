@@ -109,8 +109,8 @@ describe("a chat card has one server state and one decision", () => {
     await ask(id, {
       tool: "ask_user_form",
       args: {
-        question: "Welches Ziel?",
-        fields: [{ type: "text", name: "recipient", label: "Empfänger", required: true }],
+        question: "Which destination?",
+        fields: [{ type: "text", name: "recipient", label: "Recipient", required: true }],
       },
     });
     const [before] = await cards(id);
@@ -132,13 +132,13 @@ describe("a chat card has one server state and one decision", () => {
     });
     expect(await decisionAudits(before.elicitation_id)).toBe(0);
     getMockProvider().setConversePlan(id, []);
-    const accepted = await submit("#betrieb");
+    const accepted = await submit("#operations");
     expect(accepted.status).toBe(200);
     expect((await cards(id))[0]).toMatchObject({
       id: before.id,
       elicitation_id: before.elicitation_id,
       state: "fulfilled",
-      answer: { values: { recipient: "#betrieb" } },
+      answer: { values: { recipient: "#operations" } },
     });
     expect(await decisionAudits(before.elicitation_id)).toBe(1);
   });
