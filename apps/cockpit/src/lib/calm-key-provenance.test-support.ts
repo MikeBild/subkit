@@ -169,6 +169,7 @@ export function keyProvenance(program: ts.Program) {
         root = root.parent.parent;
       }
       if (ts.isParameter(root) && ts.isFunctionLike(root.parent)) {
+        if (root.initializer) defaults.set(projection.length, root.initializer);
         const owner = root.parent;
         const position = owner.parameters.indexOf(root);
         const actual = callers(owner as ts.SignatureDeclaration);
@@ -220,9 +221,7 @@ export function keyProvenance(program: ts.Program) {
           return next(value, keys);
         };
         if (actual.length)
-          return actual.flatMap((call) =>
-            call.arguments[position] ? project(call.arguments[position], projection) : [],
-          );
+          return actual.flatMap((call) => project(call.arguments[position], projection));
         const renders = renderedCalls(owner as ts.SignatureDeclaration);
         if (position === 0 && renders.length) {
           const [name, ...rest] = projection;

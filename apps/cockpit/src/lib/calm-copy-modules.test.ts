@@ -1,19 +1,59 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { copy, violations } from "./calm-copy.test-support";
 import {
   productionSubstitutionUses,
   renderedGlossaryText,
+  substitutionUses,
 } from "./calm-copy-substitutions.test-support";
+
+const caller = "../features/settings/mcp-change-approvals.tsx";
+const original = readFileSync(new URL(caller, import.meta.url), "utf8");
+const baseline = productionSubstitutionUses();
+const originalUses = substitutionUses(original, resolve(import.meta.dir, caller));
+const combined = (source: string) => {
+  const local = substitutionUses(source, resolve(import.meta.dir, caller));
+  const result = new Map(baseline);
+  for (const key of new Set([...originalUses.keys(), ...local.keys()])) {
+    const remaining = [...(baseline.get(key) ?? [])];
+    for (const removed of originalUses.get(key) ?? []) {
+      const index = remaining.findIndex((use) => JSON.stringify(use) === JSON.stringify(removed));
+      expect(index).toBeGreaterThanOrEqual(0);
+      remaining.splice(index, 1);
+    }
+    const values = [...remaining, ...(local.get(key) ?? [])];
+    if (values.length) result.set(key, values);
+    else result.delete(key);
+  }
+  return result;
+};
+const canonical = (uses: Map<string, Record<string, string>[]>) =>
+  [...uses]
+    .map(([key, values]) => [key, values.map((value) => JSON.stringify(value)).sort()] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+test("caller-rooted analysis equals full production scans for missing and supplied values", () => {
+  for (const supplied of [false, true]) {
+    const source = original.replace(
+      't("workspace.mcpChanges.loadFailed")',
+      supplied
+        ? 't("workspace.approvals.httpTargetInvalid", { origin: "fixture" })'
+        : 't("workspace.approvals.httpTargetInvalid")',
+    );
+    const full = productionSubstitutionUses((path) =>
+      path === caller ? source : readFileSync(new URL(path, import.meta.url), "utf8"),
+    );
+    expect(canonical(combined(source))).toEqual(canonical(full));
+  }
+});
 
 for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
   for (const namespace of [false, true, "bracket", "constant", "conditional"])
     test(`R8 resolves the real caller module: ${modulePath} namespace=${namespace}`, () => {
       const usesFor = (supplied: boolean) =>
-        productionSubstitutionUses((path) => {
-          const source = readFileSync(new URL(path, import.meta.url), "utf8");
-          if (!path.endsWith("/mcp-change-approvals.tsx")) return source;
-          return source
+        combined(
+          original
             .replace(
               'import { useI18n } from "@/lib/i18n-context"',
               namespace
@@ -49,8 +89,8 @@ for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
               namespace === "constant" || namespace === "conditional"
                 ? "translate(messageKey"
                 : 'translate("workspace.approvals.httpTargetInvalid"',
-            );
-        });
+            ),
+        );
       const suppliedUses = usesFor(true);
       const bareUses = usesFor(false);
       for (const locale of ["de", "en"]) {

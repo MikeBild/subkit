@@ -504,6 +504,8 @@ test("R8 binding defaults apply only to omitted or undefined settings keys", () 
   const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
   const original = readFileSync(caller, "utf8");
   for (const argument of [
+    "",
+    "undefined",
     "{}",
     "{ key: undefined }",
     '{ key: "workspace.mcpChanges.loadFailed" }',
@@ -514,7 +516,7 @@ test("R8 binding defaults apply only to omitted or undefined settings keys", () 
           "const { t } = useI18n();",
           `const { t } = useI18n();
         type MessageKey = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
-        const message = ({ key = "workspace.approvals.httpTargetInvalid" }: {key?: MessageKey}) =>
+        const message = ({ key = "workspace.approvals.httpTargetInvalid" }: {key?: MessageKey} = {}) =>
           t(key${supplied ? ', { origin: "https://fixture.invalid" }' : ""});`,
         )
         .replace('t("workspace.mcpChanges.loadFailed")', `message(${argument})`);

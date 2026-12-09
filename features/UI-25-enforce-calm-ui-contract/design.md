@@ -137,3 +137,9 @@ Extend only binding elements rooted in parameters: accumulate the static object 
 ## Binding defaults after v560
 
 Keep parameter-only projection and its producer tracing. Record binding initializers at their projection depth: an absent property or an undefined value takes that initializer, while a supplied value overrides it. Test the actual settings helper in both locales with omitted, undefined and explicit alternate keys, with and without origin supplied. Retain the unchanged catalog baseline and isolated caller deadlines.
+
+## Whole-parameter defaults and module-suite runtime after v579
+
+Apply the root parameter initializer at projection depth before binding-element defaults, including absent arguments and explicit undefined. Retain definite-value overrides and each translation call's substitutions. Extend the actual settings regression to all three equivalent invocations with supplied and missing origin.
+
+The import-form matrix analyzes each changed real caller and its resolved dependency graph, combining those records with one unchanged production snapshot after subtracting the original caller records. Two independent full production scans (missing/supplied) assert exact all-key/all-argument multiset equivalence. Retain all ten import-form cases and full glossary baseline coverage; no deadlines, retries or product code changes.
