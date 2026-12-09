@@ -47,9 +47,11 @@ function visibleHtmlText(html: string): string {
       ) {
         const format = (row: string[]) => `| ${row.join(" | ")} |`;
         return [
+          "",
           format(rows[0]),
           format(rows[0].map(() => "---")),
           ...rows.slice(1).map(format),
+          "",
         ].join("\n");
       }
     }
