@@ -118,6 +118,17 @@ function callsUnknownJsonataFunction(candidate: GeneratedWorkflow): boolean {
 const tokenCapGuidance =
   "Use a positive integer for a per-run LLM token cap. Omit the field when the workflow has no such cap.";
 
+const generatedStep = z
+  .record(z.string(), z.unknown())
+  .refine(
+    (step) =>
+      step.kind !== "branch" ||
+      !["method", "path", "url", "connector_id"].some(
+        (key) => typeof step[key] === "string" && step[key] !== "",
+      ),
+    "Fetch data in a separate request step. Give the branch its own id and use its condition to read the request result.",
+  );
+
 export const GeneratedWorkflowSchema = z.object({
   name: z.string().min(1).max(200),
   slug: z.string().min(1).max(SLUG_MAX_LENGTH).regex(SLUG_PATTERN),
@@ -141,7 +152,7 @@ export const GeneratedWorkflowSchema = z.object({
     .describe(tokenCapGuidance),
   runtime: WorkflowRuntimeSchema.optional(),
   trigger: TriggerSchema.optional(),
-  steps: z.array(z.record(z.string(), z.unknown())).min(1).max(AUTHORING_MAX_STEPS),
+  steps: z.array(generatedStep).min(1).max(AUTHORING_MAX_STEPS),
 });
 
 export type GeneratedWorkflow = z.infer<typeof GeneratedWorkflowSchema>;
