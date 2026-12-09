@@ -147,3 +147,7 @@ The import-form matrix analyzes each changed real caller and its resolved depend
 ## Review of e3d0dafb9
 
 Plain and destructured parameters share the same effective-argument projection before property traversal. Missing and undefined actual arguments select the declaration initializer; concrete arguments override it. The real settings scalar-default matrix complements the retained object-default matrix with omitted, undefined, explicit default and alternate keys, with and without supplied origin in both locales. No copy, exception or runtime deadline changes.
+
+## Tuple argument normalization
+
+Normalize statically known array/tuple spreads and their local/imported initializers into runtime argument positions before both parameter branches apply shared defaults. Unknown spreads remain unknown, never proven omission. Keep parameter projection and producer tracing unchanged. Compare scanner key results to executed JavaScript for empty tuples, explicit overrides and positional shifts; retain real settings DE/EN supplied/missing controls and existing isolated deadlines.

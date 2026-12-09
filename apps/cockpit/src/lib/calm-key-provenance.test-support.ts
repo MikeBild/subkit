@@ -84,8 +84,48 @@ export function keyProvenance(program: ts.Program) {
       ? alternatives.map((part) => (part as ts.StringLiteralType).value)
       : [];
   };
+  const tupleElements = (
+    node: ts.Expression,
+    seen = new Set<ts.Node>(),
+  ): ts.Expression[] | undefined => {
+    if (seen.has(node)) return undefined;
+    seen = new Set(seen).add(node);
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node)
+    )
+      return tupleElements(node.expression, seen);
+    if (ts.isArrayLiteralExpression(node)) {
+      const values: ts.Expression[] = [];
+      for (const element of node.elements) {
+        if (ts.isSpreadElement(element)) {
+          const nested = tupleElements(element.expression, seen);
+          if (!nested) return undefined;
+          values.push(...nested);
+        } else values.push(element);
+      }
+      return values;
+    }
+    const target = symbolAt(node)?.valueDeclaration;
+    return target && ts.isVariableDeclaration(target) && target.initializer
+      ? tupleElements(target.initializer, seen)
+      : undefined;
+  };
+  const argumentAt = (call: ts.CallExpression, position: number): ts.Expression | undefined => {
+    let index = 0;
+    for (const argument of call.arguments) {
+      const values = ts.isSpreadElement(argument) ? tupleElements(argument.expression) : [argument];
+      if (!values) return argument;
+      if (position < index + values.length) return values[position - index];
+      index += values.length;
+    }
+    return undefined;
+  };
   const resolve = (node: ts.Node, path: string[] = [], seen = new Set<ts.Node>()): string[] => {
-    if (seen.has(node)) return [];
+    if (seen.has(node) || ts.isSpreadElement(node)) return [];
     seen = new Set(seen).add(node);
     const next = (value: ts.Node, projection = path) => resolve(value, projection, seen);
     const project = (
@@ -220,7 +260,9 @@ export function keyProvenance(program: ts.Program) {
         const position = owner.parameters.indexOf(root);
         const actual = callers(owner as ts.SignatureDeclaration);
         if (actual.length)
-          return actual.flatMap((call) => project(call.arguments[position], projection, defaults));
+          return actual.flatMap((call) =>
+            project(argumentAt(call, position), projection, defaults),
+          );
         const renders = renderedCalls(owner as ts.SignatureDeclaration);
         if (position === 0 && renders.length) {
           const [name, ...rest] = projection;
@@ -257,7 +299,7 @@ export function keyProvenance(program: ts.Program) {
         if (actual?.length)
           return actual.flatMap((call) =>
             project(
-              call.arguments[position],
+              argumentAt(call, position),
               path,
               declaration.initializer
                 ? new Map([[path.length, declaration.initializer]])

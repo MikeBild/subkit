@@ -509,6 +509,9 @@ for (const scalar of [false, true])
       ? [
           "",
           "undefined",
+          "...([] as const)",
+          "...([undefined] as const)",
+          '...(["workspace.mcpChanges.loadFailed"] as const)',
           '"workspace.approvals.httpTargetInvalid"',
           '"workspace.mcpChanges.loadFailed"',
         ]
