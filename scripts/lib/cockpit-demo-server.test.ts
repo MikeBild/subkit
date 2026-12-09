@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { demoResponse } from "./cockpit-demo-server.ts";
 
 describe("repository eval fixture", () => {
@@ -71,6 +71,26 @@ describe("repository eval fixture", () => {
     expect(Object.keys(schema.properties.daily.properties).sort()).toEqual(
       Object.keys(sample.daily).sort(),
     );
+  });
+
+  test("dates the forecast from today and respects the requested number of days", async () => {
+    setSystemTime(new Date("2028-02-28T23:59:00Z"));
+    try {
+      const url = "http://demo-api:8080/v1/forecast";
+      const full = await (await demoResponse(new Request(url))).json();
+      expect(full.daily.time).toHaveLength(7);
+      for (const invalid of ["0", "8", "1.5", "invalid"]) {
+        expect((await demoResponse(new Request(`${url}?forecast_days=${invalid}`))).status).toBe(
+          400,
+        );
+      }
+      const short = await (await demoResponse(new Request(`${url}?forecast_days=3`))).json();
+      expect(short.daily.time).toEqual(["2028-02-28", "2028-02-29", "2028-03-01"]);
+      expect(short.daily.temperature_2m_max).toEqual(full.daily.temperature_2m_max.slice(0, 3));
+      expect(short.daily.temperature_2m_min).toEqual(full.daily.temperature_2m_min.slice(0, 3));
+    } finally {
+      setSystemTime();
+    }
   });
 
   test("keeps the existing users compatibility route", async () => {

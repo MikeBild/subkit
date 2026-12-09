@@ -131,7 +131,11 @@ const evalOpenApi = {
           { name: "latitude", in: "query", schema: { type: "number" } },
           { name: "longitude", in: "query", schema: { type: "number" } },
           { name: "daily", in: "query", schema: stringField },
-          { name: "forecast_days", in: "query", schema: integerField },
+          {
+            name: "forecast_days",
+            in: "query",
+            schema: { ...integerField, minimum: 1, maximum: 7 },
+          },
         ],
         responses: okResponse(
           "Daily temperatures indexed by date",
@@ -368,22 +372,24 @@ export async function demoResponse(request: Request): Promise<Response> {
       { client_id: "eval-local-mcp", token_endpoint_auth_method: "none" },
       { status: 201 },
     );
-  if (path === "/v1/forecast")
+  if (path === "/v1/forecast") {
+    const days = Number(url.searchParams.get("forecast_days") ?? 7);
+    if (!Number.isInteger(days) || days < 1 || days > 7)
+      return Response.json({ code: "invalid_forecast_days", fixture: true }, { status: 400 });
+    const today = new Date();
+    const time = Array.from({ length: days }, (_, offset) => {
+      const date = new Date(today);
+      date.setUTCDate(date.getUTCDate() + offset);
+      return date.toISOString().slice(0, 10);
+    });
     return Response.json({
       daily: {
-        time: [
-          "2026-12-09",
-          "2026-12-10",
-          "2026-12-11",
-          "2026-12-12",
-          "2026-12-13",
-          "2026-12-14",
-          "2026-12-15",
-        ],
-        temperature_2m_max: [8.1, 10.4, 7.8, 12.2, 11.6, 9.5, 6.9],
-        temperature_2m_min: [1.2, 2.8, 0.4, 4.1, 3.3, 1.8, -0.6],
+        time,
+        temperature_2m_max: [8.1, 10.4, 7.8, 12.2, 11.6, 9.5, 6.9].slice(0, days),
+        temperature_2m_min: [1.2, 2.8, 0.4, 4.1, 3.3, 1.8, -0.6].slice(0, days),
       },
     });
+  }
   if (path === "/mail-sink")
     return Response.json({ accepted: true, fixture: true, delivery: "held" });
   if (path === "/fail")
