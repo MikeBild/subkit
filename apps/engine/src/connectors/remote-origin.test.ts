@@ -154,6 +154,7 @@ test("bug #1025: remote OAuth accepts Request inputs without bypassing local-tar
 });
 
 test("bug #1025: remote OAuth hostname resolving to loopback is refused", async () => {
+  let lookups = 0;
   const provider = new McpDbOAuthClientProvider({
     db,
     tenant_id: "fixture",
@@ -170,11 +171,19 @@ test("bug #1025: remote OAuth hostname resolving to loopback is refused", async 
       async () => "self_hosted",
       () =>
         _withEgressLookupForTests(
-          async () => [{ address: "127.0.0.1", family: 4 }],
+          async () => {
+            lookups++;
+            return [{ address: "127.0.0.1", family: 4 }];
+          },
           async () => {
             await expect(provider.fetch("http://remote.example.test/token")).rejects.toThrow(
+              "https_required: remote.example.test",
+            );
+            expect(lookups).toBe(0);
+            await expect(provider.fetch("https://remote.example.test/token")).rejects.toThrow(
               "local_target_from_remote_origin: remote.example.test",
             );
+            expect(lookups).toBe(1);
           },
         ),
     ),
