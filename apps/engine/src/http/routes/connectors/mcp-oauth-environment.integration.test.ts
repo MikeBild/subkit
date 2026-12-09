@@ -23,7 +23,7 @@ for (const environment of ["dev", "prod"] as const)
     const issuer = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      async fetch(request) {
+      async fetch(request): Promise<Response> {
         const url = new URL(request.url);
         const origin = issuer.url.origin;
         if (url.pathname.startsWith("/.well-known/"))
@@ -64,7 +64,7 @@ for (const environment of ["dev", "prod"] as const)
     const mcp = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      async fetch(request) {
+      async fetch(request): Promise<Response> {
         if (new URL(request.url).pathname.startsWith("/.well-known/oauth-protected-resource"))
           return Response.json({
             resource: `${mcp.url.origin}/mcp`,

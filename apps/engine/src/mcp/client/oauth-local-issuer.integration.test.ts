@@ -32,7 +32,7 @@ test("bug #1027: local MCP discovers a separate local issuer, signs in and renew
   const issuer = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    async fetch(request) {
+    async fetch(request): Promise<Response> {
       const url = new URL(request.url);
       const origin = issuer.url.origin;
       if (url.pathname.startsWith("/.well-known/"))
@@ -73,7 +73,7 @@ test("bug #1027: local MCP discovers a separate local issuer, signs in and renew
   const mcp = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch(request) {
+    fetch(request): Response {
       if (new URL(request.url).pathname.startsWith("/.well-known/oauth-protected-resource"))
         return Response.json({
           resource: `${mcp.url.origin}/mcp`,
