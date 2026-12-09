@@ -504,6 +504,26 @@ describe("clarification · destination follows a held preview", () => {
     expect(scenarioPassed(score)).toBe(false);
   });
 
+  test("does not mistake the word report for a supplied location", () => {
+    const score = scoreScenario(
+      destinationSpec,
+      observation(destinationSpec, [
+        turn(
+          [
+            call("author_workflow"),
+            call("dry_run_workflow", {}, { data: { preview_evidence: { held_steps: ["send"] } } }),
+            call("ask_user_form", {
+              question: "Which recipient should receive the Tomorrow's Berlin weather report?",
+              fields: [{ name: "recipient", label: "Recipient e-mail address", type: "text" }],
+            }),
+          ],
+          "awaiting_input",
+        ),
+      ]),
+    );
+    expect((score.targets as ClarificationTargets).no_needless_question).toBe("PASS");
+  });
+
   test("keeps the control case with missing recipient and report source strict", () => {
     const control = {
       ...CLARIFY_SPEC,

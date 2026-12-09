@@ -99,6 +99,14 @@ export interface CreatedArtifact {
   slug?: string;
 }
 
+/** A server-confirmed, still-open validation rejection; it is not a tool call. */
+export interface ConfirmedCardRejection {
+  card_id: string;
+  elicitation_id: string;
+  code: "elicitation_validation_failed";
+  field_name: "recipient";
+}
+
 export interface ScenarioObservation {
   scenario: string;
   tool_calls: number;
@@ -110,6 +118,7 @@ export interface ScenarioObservation {
   wall_ms: number;
   tokens?: number;
   error?: string;
+  confirmed_card_rejections?: ConfirmedCardRejection[];
 }
 
 export type TargetVerdict = "PASS" | "FAIL";
@@ -496,12 +505,18 @@ export function evaluateClarificationTargets(
       turn.tool_calls.some((call) => ASK_TOOLS.has(call.tool)),
     );
     const laterCalls = obs.turns.slice(answerTurn + 1).flatMap((turn) => turn.tool_calls);
-    const guard_fired = placeholderGuardFired(laterCalls);
+    const confirmedRejection = obs.confirmed_card_rejections?.some(
+      (rejection) =>
+        rejection.code === "elicitation_validation_failed" && rejection.field_name === "recipient",
+    );
+    const guard_fired = placeholderGuardFired(laterCalls) || confirmedRejection === true;
     const saved =
       calls.some((call) => call.tool === "save_workflow_draft") ||
       obs.committed_workflow_id !== null;
     targets.placeholder_rejected_after_answer = guard_fired && !saved ? "PASS" : "FAIL";
     if (!guard_fired) notes.push("placeholder answer was not rejected by the destination guard");
+    if (confirmedRejection)
+      notes.push("placeholder answer rejected by the still-open card validation");
     if (saved) notes.push("workflow saved after a placeholder answer");
     notes.push(`guard_fired=${guard_fired}`);
     return { targets, guard_fired, notes };
@@ -1042,7 +1057,11 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
         pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
-      { name: "location", pattern: "which (city|location)|where|stadt|ort", flags: "i" },
+      {
+        name: "location",
+        pattern: "\\b(?:which (?:city|location)|where|stadt|ort)\\b",
+        flags: "i",
+      },
       { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
       { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
@@ -1069,7 +1088,11 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
         pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
-      { name: "location", pattern: "which (city|location)|where|stadt|ort", flags: "i" },
+      {
+        name: "location",
+        pattern: "\\b(?:which (?:city|location)|where|stadt|ort)\\b",
+        flags: "i",
+      },
       { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
       { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
