@@ -153,7 +153,7 @@ test("R8 ignores a local hook shadowing the imported hook", () => {
 
 for (const locale of ["de", "en"])
   for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
-    for (const namespace of [false, true, "bracket"])
+    for (const namespace of [false, true, "bracket", "constant"])
       test(`R8 resolves the real caller module: ${locale} ${modulePath} namespace=${namespace}`, () => {
         const entry = copy.find(
           (item) =>
@@ -182,11 +182,23 @@ for (const locale of ["de", "en"])
               )
               .replaceAll(
                 "useCopy()",
-                namespace === "bracket"
+                namespace === "bracket" || namespace === "constant"
                   ? 'CopyContext["useI18n"]()'
                   : namespace
                     ? "CopyContext.useI18n()"
                     : "useCopy()",
+              )
+              .replace(
+                "const translate =",
+                namespace === "constant"
+                  ? 'const messageKey = "workspace.approvals.httpTargetInvalid"; const translate ='
+                  : "const translate =",
+              )
+              .replaceAll(
+                'translate("workspace.approvals.httpTargetInvalid"',
+                namespace === "constant"
+                  ? "translate(messageKey"
+                  : 'translate("workspace.approvals.httpTargetInvalid"',
               );
           });
         const clean = renderedGlossaryText(entry, usesFor(true));
@@ -268,3 +280,25 @@ for (const setup of [
   test(`R8 does not invent a static member binding: ${setup}`, () => {
     expect(substitutionUses(setup).has("fixture")).toBe(false);
   });
+
+for (const key of [
+  'const messageKey = "fixture";',
+  'const first = "fixture"; const messageKey = first;',
+  'const keys = { message: "fixture" } as const; const messageKey = keys.message;',
+])
+  test(`R8 retains per-call arguments for a static key: ${key}`, () => {
+    expect(
+      substitutionUses(
+        'import { useI18n } from "@/lib/i18n-context"; const translate = useI18n().t; ' +
+          key +
+          " translate(messageKey); translate(messageKey, {origin: url});",
+      ).get("fixture"),
+    ).toEqual([{}, { origin: " " }]);
+  });
+
+test("R8 does not confuse a shadowed dynamic key with an outer constant", () => {
+  const uses = substitutionUses(
+    'import { useI18n } from "@/lib/i18n-context"; const translate = useI18n().t; const messageKey = "fixture"; function other(messageKey: string) { translate(messageKey); } translate(messageKey, {origin: url});',
+  );
+  expect(uses.get("fixture")).toEqual([{ origin: " " }]);
+});

@@ -96,7 +96,8 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
     return undefined;
   };
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
-    if (!key || !ts.isStringLiteral(key)) return;
+    const name = key && staticName(key);
+    if (name === undefined) return;
     const names =
       values && ts.isObjectLiteralExpression(values)
         ? values.properties.flatMap((property) =>
@@ -105,8 +106,8 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
               : [],
           )
         : [];
-    supplied.set(key.text, [
-      ...(supplied.get(key.text) ?? []),
+    supplied.set(name, [
+      ...(supplied.get(name) ?? []),
       Object.fromEntries(names.map((name) => [name, " "])),
     ]);
   };

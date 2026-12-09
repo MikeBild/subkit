@@ -107,3 +107,7 @@ Retain TypeScript module resolution and lexical symbols for namespace imports of
 ## Review of 1ffebc025
 
 Normalize property and element accesses to the same member operation. For element accesses use the TypeScript checker's single string-literal type, including local const keys; unresolved or union keys do not prove a member. Reuse resolved module identity and lexical alias tracking for hook and translator access. Test both import paths against the actual settings caller, supplied and omitted arguments in both locales, plus foreign namespaces and shadowed keys. No UI, copy or baseline changes.
+
+## Review of 5070a99a4
+
+Use the existing TypeScript single-string-literal resolver for translation key arguments as well as member names. Preserve each call's supplied values; unresolved keys do not prove a specific catalog entry. Extend the real settings caller matrix with local constant keys for both module paths and locales, retaining direct literal controls, correct substitutions and lexical shadowing. No UI, copy, exception or reference changes.
