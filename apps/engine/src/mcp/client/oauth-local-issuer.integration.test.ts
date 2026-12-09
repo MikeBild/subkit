@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { loadConfig, setConfigKey } from "../../config/loader.ts";
 import { insertMcpOAuthState } from "../../connectors/oauth-states.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
@@ -10,16 +13,18 @@ import { sdkAuth } from "./sdk-auth.ts";
 import { seedMcpConnector } from "./test-fixtures.ts";
 
 let ctx: TestDb;
+const configDir = mkdtempSync(join(tmpdir(), "local-oauth-"));
 beforeAll(async () => {
   ctx = await createTestDb("local-issuer-1027");
   await loadConfig({
     env: { DATABASE_URL: ctx.url, NODE_ENV: "test" },
-    configPathOverride: `${process.env.SOFAKIT_WORK ?? "/tmp"}/oauth-1027-config.json`,
+    configPathOverride: join(configDir, "config.json"),
   });
   await setConfigKey("server.public_base_url", "", { force: true });
 });
 afterAll(async () => {
   await ctx?.cleanup();
+  rmSync(configDir, { recursive: true, force: true });
 });
 
 test("bug #1027: local MCP discovers a separate local issuer, signs in and renews", async () => {
