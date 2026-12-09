@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import type { Engine } from "./engine.ts";
+import { Engine } from "./engine.ts";
 import { expect, type Journey } from "./journey.ts";
 
 export const CARD_PROMPT = "please list users from the api";
@@ -100,19 +100,20 @@ export async function startFinalCardConversation(
   readonly conversationId: string;
   readonly workflowId: string;
 }> {
-  const created = await journey.person.post<{
+  const browser = new Engine(journey.fixture.base, journey.fixture.browserKey);
+  const created = await browser.post<{
     conversation: { readonly id: string };
   }>("/v1/conversations", { setup_sample: "tickets" }, 201);
   const conversationId = created.conversation.id;
-  await journey.person.post(
+  await browser.post(
     `/v1/conversations/${conversationId}/preview`,
     { environment: "dev", preview_only: true },
     200,
   );
-  await journey.person.post(`/v1/conversations/${conversationId}/setup-sample/final-run`, {}, 201);
+  await browser.post(`/v1/conversations/${conversationId}/setup-sample/final-run`, {}, 201);
   await page.goto(`/cockpit/chat/${conversationId}`);
   await expect(approveButton(page)).toBeVisible({ timeout: 60_000 });
-  const detail = await conversationOf(journey.person, conversationId);
+  const detail = await conversationOf(browser, conversationId);
   if (!detail.conversation.target_workflow_id) throw new Error("Final card has no saved workflow");
   await expect.poll(() => pendingApproval(journey.person, conversationId)).not.toBeNull();
   return { conversationId, workflowId: detail.conversation.target_workflow_id };
