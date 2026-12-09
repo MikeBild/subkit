@@ -38,21 +38,23 @@ test.each(
         page.locator("li").evaluateAll(
           (rows, state) =>
             rows.map((row) => {
-              const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-              let count = 0;
-              while (walker.nextNode()) {
-                const node = walker.currentNode;
-                const parent = node.parentElement;
-                if (!parent?.checkVisibility({ checkVisibilityCSS: true })) continue;
-                const range = document.createRange();
-                range.selectNodeContents(node);
-                if (![...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0))
-                  continue;
-                count += (node.textContent ?? "").split(state).length - 1;
-              }
               const visible = (el: Element) =>
                 el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) &&
                 [...el.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0);
+              const visibleText = (root: Element) => {
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                let text = "";
+                while (walker.nextNode()) {
+                  const node = walker.currentNode;
+                  if (!node.parentElement || !visible(node.parentElement)) continue;
+                  const range = document.createRange();
+                  range.selectNodeContents(node);
+                  if ([...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0))
+                    text += node.textContent ?? "";
+                }
+                return text;
+              };
+              let count = visibleText(row).split(state).length - 1;
               const dots = [...row.querySelectorAll(".rounded-full")].filter(
                 (el) =>
                   visible(el) &&
@@ -64,14 +66,14 @@ test.each(
                 const parent = dot.parentElement;
                 if (
                   parent?.matches(".inline-flex") &&
-                  (parent as HTMLElement).innerText.includes(state) &&
+                  visibleText(parent).includes(state) &&
                   !grouped.has(parent)
                 ) {
                   grouped.add(parent);
                   continue;
                 }
                 const name = dot.getAttribute("aria-label") ?? dot.getAttribute("title");
-                if (name ? name === state : row.textContent?.includes(state)) count++;
+                if (name ? name === state : visibleText(row).includes(state)) count++;
               }
               return count;
             }),
@@ -88,6 +90,27 @@ test.each(
             type: "jpeg",
             quality: 70,
           });
+
+        for (const style of ["display:none", "opacity:0", "visibility:hidden"]) {
+          for (const ancestor of [false, true]) {
+            await styledContent(page, html, css);
+            await page
+              .locator("li")
+              .first()
+              .evaluate(
+                (item, { style, ancestor }) => {
+                  const duplicate = document.createElement("span");
+                  duplicate.setAttribute("style", style);
+                  duplicate.innerHTML = ancestor ? "<span><span>Ready</span></span>" : "Ready";
+                  (item.querySelector(".inline-flex") ?? item).append(duplicate);
+                },
+                { style, ancestor },
+              );
+            expect(await counts("Ready"), `unpainted ${style}, ancestor=${ancestor}`).toEqual([
+              1, 1, 0, 0,
+            ]);
+          }
+        }
 
         for (const markup of [
           "Ready",

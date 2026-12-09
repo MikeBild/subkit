@@ -8,24 +8,29 @@ const sources = [
   "../features/vault/detail-parts.tsx",
   "../features/vault/model/entries.ts",
 ];
-const supplied = new Map<string, Record<string, string>>();
-for (const path of sources) {
+export function substitutionUses(text: string) {
+  const supplied = new Map<string, Record<string, string>[]>();
   const source = ts.createSourceFile(
-    path,
-    readFileSync(new URL(path, import.meta.url), "utf8"),
+    "copy.tsx",
+    text,
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TSX,
   );
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
-    if (!key || !ts.isStringLiteral(key) || !values || !ts.isObjectLiteralExpression(values))
-      return;
-    const names = values.properties.flatMap((property) =>
-      property.name && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
-        ? [property.name.text]
-        : [],
-    );
-    supplied.set(key.text, Object.fromEntries(names.map((name) => [name, " "])));
+    if (!key || !ts.isStringLiteral(key)) return;
+    const names =
+      values && ts.isObjectLiteralExpression(values)
+        ? values.properties.flatMap((property) =>
+            property.name && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+              ? [property.name.text]
+              : [],
+          )
+        : [];
+    supplied.set(key.text, [
+      ...(supplied.get(key.text) ?? []),
+      Object.fromEntries(names.map((name) => [name, " "])),
+    ]);
   };
   const visit = (node: ts.Node) => {
     if (
@@ -45,9 +50,17 @@ for (const path of sources) {
     ts.forEachChild(node, visit);
   };
   visit(source);
+  return supplied;
 }
-export function renderedGlossaryText(entry: { catalog: string; key: string; text: string }) {
+const supplied = new Map<string, Record<string, string>[]>();
+for (const path of sources)
+  for (const [key, uses] of substitutionUses(readFileSync(new URL(path, import.meta.url), "utf8")))
+    supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
+export function renderedGlossaryText(
+  entry: { catalog: string; key: string; text: string },
+  uses = supplied,
+) {
   return entry.catalog === "cockpit"
-    ? interpolate(entry.text, supplied.get(entry.key) ?? {})
+    ? (uses.get(entry.key) ?? [{}]).map((values) => interpolate(entry.text, values)).join("\n")
     : entry.text;
 }
