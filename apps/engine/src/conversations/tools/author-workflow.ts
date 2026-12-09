@@ -1,5 +1,9 @@
 import { z } from "@hono/zod-openapi";
-import { findPlaceholderDestinations, type WorkflowDef } from "../../workflows/index.ts";
+import {
+  findPlaceholderDestinations,
+  parsePlaceholders,
+  type WorkflowDef,
+} from "../../workflows/index.ts";
 import { runAuthoringPipeline } from "../authoring-pipeline.ts";
 import { nextActionsForNeeds } from "../authoring-regrounding.ts";
 import {
@@ -57,7 +61,6 @@ const inputSchema = z
 
 const MAX_SLUG_SUFFIX = 20;
 const DESTINATION_FIELD = /^(?:to|recipient|recipients|email|address|channel|webhook|url)$/i;
-const INPUT_REF = /^\$\{\s*input\.([A-Za-z_][\w-]*)\s*\}$/;
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS", "LIST", "SELECT"]);
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -84,7 +87,13 @@ function inferredDestinationInputNames(
   const found = new Set<string>();
   const scan = (node: unknown, key = ""): void => {
     if (typeof node === "string") {
-      const input = node.match(INPUT_REF)?.[1];
+      const trimmed = node.trim();
+      const { tokens, errors } = parsePlaceholders(trimmed);
+      const token = errors.length === 0 && tokens.length === 1 ? tokens[0] : undefined;
+      const input =
+        token?.kind === "input" && token.span.start === 0 && token.span.end === trimmed.length
+          ? token.path[0]
+          : undefined;
       if (input && DESTINATION_FIELD.test(key) && placeholderKeys.has(input)) found.add(input);
       return;
     }
@@ -120,35 +129,6 @@ function inferredDestinationInputNames(
 function removeInferredDestinationSample(value: unknown, inferredInputs: Set<string>): unknown {
   if (!record(value)) return value;
   return Object.fromEntries(Object.entries(value).filter(([key]) => !inferredInputs.has(key)));
-}
-
-function removeInferredDestinationRequirements(
-  definition: WorkflowDef,
-  inferredInputs: Set<string>,
-): void {
-  if (inferredInputs.size === 0 || !record(definition.input_schema)) return;
-  const required = definition.input_schema.required;
-  const properties = record(definition.input_schema.properties)
-    ? definition.input_schema.properties
-    : {};
-  definition.input_schema = {
-    ...definition.input_schema,
-    ...(Array.isArray(required)
-      ? {
-          required: required.filter(
-            (value) => typeof value !== "string" || !inferredInputs.has(value),
-          ),
-        }
-      : {}),
-    properties: Object.fromEntries(
-      Object.entries(properties).map(([key, property]) => {
-        if (!inferredInputs.has(key) || !record(property)) return [key, property];
-        if (property.default === undefined) return [key, property];
-        const { default: _default, ...withoutDefault } = property;
-        return [key, withoutDefault];
-      }),
-    ),
-  };
 }
 
 export async function slugPastArchived(ctx: ToolContext, slug: string): Promise<string> {
@@ -277,7 +257,6 @@ export const authorWorkflowTool: ConversationTool = {
       args.goal,
     );
     const inputExample = removeInferredDestinationSample(args.input_example, inferredInputs);
-    removeInferredDestinationRequirements(result.definition as WorkflowDef, inferredInputs);
 
     if (args.name !== undefined) result.definition.name = args.name;
     if (args.slug !== undefined) result.definition.slug = args.slug;

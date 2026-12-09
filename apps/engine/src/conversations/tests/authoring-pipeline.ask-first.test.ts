@@ -58,6 +58,7 @@ describe("runAuthoringPipeline — ask-first: placeholder destinations are refus
     input_schema: {
       type: "object",
       properties: { recipient: { type: "string" } },
+      required: ["recipient"],
     },
     steps: [
       {
@@ -83,6 +84,31 @@ describe("runAuthoringPipeline — ask-first: placeholder destinations are refus
         kind: "request",
         method: "GET",
         url: "https://api.acme.com/projects/${input.project}/droplets",
+      },
+    ],
+  };
+  const MIXED_READ_WRITE_DESTINATION_DEF = {
+    name: "Droplet report",
+    slug: "droplet-report",
+    input_schema: {
+      type: "object",
+      properties: { recipient: { type: "string" } },
+      required: ["recipient"],
+    },
+    steps: [
+      {
+        id: "lookup",
+        kind: "request",
+        method: "GET",
+        url: "${connector.delivery.base_url}/droplets",
+        query: { recipient: "${input.recipient}" },
+      },
+      {
+        id: "send",
+        kind: "request",
+        method: "POST",
+        url: "${connector.delivery.base_url}/send",
+        body: { to: "${input.recipient}", subject: "Droplets" },
       },
     ],
   };
@@ -142,6 +168,53 @@ describe("runAuthoringPipeline — ask-first: placeholder destinations are refus
     const toolCtx = makeCtx();
     const authored = await authorWorkflowTool.execute(toolCtx, {
       goal: "List the droplets for a project supplied later.",
+    });
+    expect(authored.ok).toBe(true);
+    const preview = await dryRunWorkflowTool.execute(toolCtx, { input: {} });
+    expect(preview.ok).toBe(false);
+    if (preview.ok) throw new Error("unreachable");
+    expect((preview.data as { error_code?: string }).error_code).toBe("input_schema_violation");
+    expect(fetchCalls).toBe(0);
+  });
+
+  tw(
+    "a destination also used by a read remains required and refuses the preview before egress",
+    async () => {
+      getMockProvider().generateOverrides.generate = () => MIXED_READ_WRITE_DESTINATION_DEF;
+      const toolCtx = makeCtx();
+      const authored = await authorWorkflowTool.execute(toolCtx, {
+        goal: "Look up the droplet report for a recipient supplied later, then email it.",
+        input_example: { recipient: "recipient@example.test" },
+      });
+      expect(authored.ok).toBe(true);
+      expect(
+        ((toolCtx._draft.value?.workflow.input_schema ?? {}) as { required?: unknown }).required,
+      ).toEqual(["recipient"]);
+      const preview = await dryRunWorkflowTool.execute(toolCtx, { input: {} });
+      expect(preview.ok).toBe(false);
+      if (preview.ok) throw new Error("unreachable");
+      expect((preview.data as { error_code?: string }).error_code).toBe("input_schema_violation");
+      expect(fetchCalls).toBe(0);
+    },
+  );
+
+  tw("a destination used by a live transform remains required", async () => {
+    getMockProvider().generateOverrides.generate = () => ({
+      ...PARAMETERIZED_DEF,
+      steps: [
+        {
+          id: "format",
+          kind: "transform",
+          language: "javascript",
+          expression: "return input.input.recipient;",
+        },
+        PARAMETERIZED_DEF.steps[0],
+      ],
+    });
+    const toolCtx = makeCtx();
+    const authored = await authorWorkflowTool.execute(toolCtx, {
+      goal: "Email the droplet report to a recipient supplied later.",
+      input_example: { recipient: "recipient@example.test" },
     });
     expect(authored.ok).toBe(true);
     const preview = await dryRunWorkflowTool.execute(toolCtx, { input: {} });
