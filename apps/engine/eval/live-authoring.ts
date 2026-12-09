@@ -32,6 +32,8 @@ import {
   type TrialAggregate,
 } from "./live-report.ts";
 
+import { localMailProofPassed } from "./local-mail-proof.ts";
+
 const SCENARIO_TIMEOUT_MS = 10 * 60_000;
 const DELETE_RETRY_ATTEMPTS = 3;
 const DELETE_RETRY_DELAY_MS = 2_000;
@@ -99,7 +101,7 @@ The response is a deliberately unsorted, synthetic published dataset of reposito
       "Local evaluation-only infrastructure API with deterministic projects and droplets.",
     docs_markdown: `# Eval infrastructure fixture
 
-Use GET /v2/projects to return projects with id and name. For every project, use GET /v2/projects/{project_id}/resources; each droplet resource has a do:droplet:{id} urn. Read its details with GET /v2/droplets/{id}. Each droplet has name, vcpus, memory, and disk. This fixture is local-only.`,
+Use GET /v2/projects to return { projects: [{ id, name }] }. For every project id, use GET /v2/projects/{project_id}/resources to return { resources: [{ urn, links: { self } }] }. A droplet resource has urn in the exact form do:droplet:{id}; split on ':' and use the final segment as {id} in GET /v2/droplets/{id}. links.self is an absolute URL for that same detail resource and may be used instead. The detail response is { droplet: { id, name, vcpus, memory, disk } }. This fixture is local-only.`,
   },
   gmail: {
     slug: "eval-local-gmail",
@@ -1086,7 +1088,18 @@ async function main(): Promise<void> {
           console.log("");
           continue;
         }
+        const proofDirectory = process.env.SUBKIT_EVAL_LOCAL_MAIL_PROOF_DIR;
+        const useLocalProof =
+          proofDirectory &&
+          new URL(args.engine_url).hostname === "127.0.0.1" &&
+          args.trials === 1 &&
+          specs.length === 1 &&
+          builtIn.has(spec.slug) &&
+          spec.slug === "droplet-specs-email";
         const score = scoreScenario(spec, outcome.value, {
+          ...(useLocalProof
+            ? { firstMailPreviewPassed: (id: unknown) => localMailProofPassed(proofDirectory, id) }
+            : {}),
           ask_before_writing: args.ask_before_writing,
         });
         scores.push(score);
