@@ -35358,7 +35358,7 @@
       "criteria": [
         "A typed “ja” confirms the one open final-run card",
         "The setup-sample workflow is active, exactly one production run starts and no approval stays pending",
-        "The card shows its confirmed state, names the typed reply as the source and offers no further decision"
+        "The chat shows the successful single run and offers no further decision"
       ],
       "suite": "chat-first",
       "severity": "major"

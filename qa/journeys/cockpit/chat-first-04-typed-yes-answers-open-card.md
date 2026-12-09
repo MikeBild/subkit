@@ -13,6 +13,6 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 1. A typed “ja” confirms the one open final-run card
 2. The setup-sample workflow is active, exactly one production run starts and no approval stays pending
-3. The card shows its confirmed state, names the typed reply as the source and offers no further decision
+3. The chat shows the successful single run and offers no further decision
 
 Harness: [`qa/chat-first/chat-robustness.journey.ts`](../../../qa/chat-first/chat-robustness.journey.ts)

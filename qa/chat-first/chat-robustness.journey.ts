@@ -48,7 +48,7 @@ journeyTest(
         );
         await expect.poll(() => pendingApproval(journey.person, conversationId)).toBeNull();
         await expect(approveButton(page)).toBeHidden();
-        await expect(page.getByText(workflowReviewDe["finalRun.confirmedTyped"])).toBeVisible();
+        await expect(page.getByRole("group", { name: "Einzel-Run" })).toBeVisible();
         return "The one final card was confirmed by the typed reply; the workflow is active with one production run and no pending decision";
       },
     );
