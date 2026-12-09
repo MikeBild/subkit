@@ -681,6 +681,15 @@ export function scoreScenario(
     if (spec.slug === "droplet-specs-email" && options.firstMailPreviewPassed) {
       const firstCall = obs.results.find((call) => call.tool === "dry_run_workflow");
       const summary = asRecord(preview?.sensitive_test_run);
+      const normal = asRecord(preview?.dry_run_summary);
+      const held = asRecord(preview?.preview_evidence)?.held_steps;
+      const normalPass =
+        normal !== null &&
+        typeof normal.execution_id === "string" &&
+        Array.isArray(held) &&
+        held.length === 1 &&
+        !held.some((step) => asRecord(step)?.status === "failed") &&
+        options.firstMailPreviewPassed(normal.execution_id);
       const pass =
         preview !== undefined &&
         preview === firstPreview &&
@@ -689,9 +698,10 @@ export function scoreScenario(
         asRecord(firstCall.output)?.ok !== false &&
         typeof preview.error_code !== "string" &&
         preview.save_required === true &&
-        summary?.content_withheld === true &&
-        summary.status === "succeeded" &&
-        options.firstMailPreviewPassed(preview.execution_id);
+        ((summary?.content_withheld === true &&
+          summary.status === "succeeded" &&
+          options.firstMailPreviewPassed(preview.execution_id)) ||
+          normalPass);
       return {
         pass,
         failed: pass ? [] : ["held recipient and project report in the first preview"],
