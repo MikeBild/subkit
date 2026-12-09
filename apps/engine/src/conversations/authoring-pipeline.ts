@@ -887,6 +887,10 @@ export async function runAuthoringPipeline(
       ...(definition.output_transform_function !== undefined
         ? { output_transform_function: definition.output_transform_function }
         : {}),
+      ...(definition.response_filters ? { response_filters: definition.response_filters } : {}),
+      ...(definition.validation_function !== undefined
+        ? { validation_function: definition.validation_function }
+        : {}),
       ...(definition.output_schema !== undefined
         ? { output_schema: definition.output_schema }
         : {}),
@@ -926,7 +930,11 @@ export async function runAuthoringPipeline(
   }
   await ctx.setDraft(nextDraft);
 
-  const findingCount = recordedEval.expressions.filter((f) => f.status !== "ok").length;
+  const contractStatus = recordedEval.gates.output_contract?.status;
+  const findingCount =
+    recordedEval.expressions.filter((f) => f.status !== "ok").length +
+    recordedEval.gates.transform.blocks.length +
+    Number(contractStatus === "violated" || contractStatus === "invalid_schema");
   const nextAction = "dry_run_workflow";
   ctx.onLog?.(
     findingCount > 0 ? "warn" : "info",
@@ -935,7 +943,7 @@ export async function runAuthoringPipeline(
       : `emit · draft stashed clean — next: ${nextAction}`,
   );
   const note = deadlineExceeded
-    ? `generation/repair time budget exceeded — returning the current draft with ${findingCount} finding(s) for you to refine (edit_workflow_patch from recorded_eval.expressions)`
+    ? `generation/repair time budget exceeded — returning the current draft with ${findingCount} finding(s) for you to refine (edit_workflow_patch from recorded_eval)`
     : undefined;
 
   return {

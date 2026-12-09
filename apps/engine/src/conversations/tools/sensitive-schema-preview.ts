@@ -41,6 +41,12 @@ export async function schemaOnlyPreviewSummary(
   const report = await runRecordedEval(
     {
       steps,
+      ...(definition.output_transform_function
+        ? { output_transform_function: definition.output_transform_function }
+        : {}),
+      ...(definition.validation_function
+        ? { validation_function: definition.validation_function }
+        : {}),
       ...(typeof definition.output_transform === "string"
         ? { output_transform: definition.output_transform }
         : {}),
