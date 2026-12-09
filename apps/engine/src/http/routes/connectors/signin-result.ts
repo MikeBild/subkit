@@ -18,7 +18,6 @@ import {
 } from "../oauth/ui.ts";
 
 interface Copy {
-  context: string;
   signedInTitle: string;
   signedIn: (name: string) => string;
   savedTitle: string;
@@ -38,7 +37,6 @@ interface Copy {
 
 const COPY: Record<AuthLocale, Copy> = {
   en: {
-    context: "Connector sign-in",
     signedInTitle: "Signed in",
     signedIn: (name) => `“${name}” is signed in.`,
     savedTitle: "Credential saved",
@@ -97,7 +95,6 @@ const COPY: Record<AuthLocale, Copy> = {
     field: (name) => `Missing: ${name}`,
   },
   de: {
-    context: "Konnektor-Anmeldung",
     signedInTitle: "Angemeldet",
     signedIn: (name) => `„${name}“ ist angemeldet.`,
     savedTitle: "Zugangsdaten gespeichert",
@@ -204,7 +201,6 @@ export function signedInPage(
     lines,
     command: !facts.enabled && origin === "cli" ? copy.switchOnCommand : null,
     cockpitHref: backlink ?? COCKPIT_HOME,
-    context: copy.context,
   };
 }
 
@@ -225,7 +221,6 @@ export function signInFailedPage(
     title: copy.failureTitle[failure],
     lines,
     cockpitHref: opts.backlink ?? COCKPIT_HOME,
-    context: copy.context,
   };
 }
 

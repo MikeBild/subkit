@@ -14,8 +14,20 @@ import {
   readAiConnectionForRuntime,
   saveAiConnectionTest,
 } from "../persistence/connections.ts";
+import {
+  AI_CONNECTION_CHECK_MESSAGES,
+  type AiConnectionCheckFailure,
+  type AiConnectionSuggestion,
+  connectionCheckFailure,
+  smallerConnectionModel,
+  suggestionFor,
+} from "./connection-check.ts";
 import { fetchConnectionModelCatalog } from "./connection-model-catalog.ts";
-import { costOfConnectionCalls, loadConnectionQuote } from "./connection-pricing.ts";
+import {
+  connectionQuote,
+  costOfConnectionCalls,
+  loadConnectionQuote,
+} from "./connection-pricing.ts";
 import {
   type AiRuntimeConnection,
   aiConnectionEndpoint,
@@ -109,7 +121,7 @@ export async function probeStreamingModel(
     maxRetries: 0,
     abortSignal: signal,
     prompt: "Reply with OK.",
-    onError: () => {},
+    onError: ({ error }) => error,
   });
   let passed = false;
   for await (const part of result.fullStream) {
@@ -119,9 +131,102 @@ export async function probeStreamingModel(
   return { passed, usage: await result.totalUsage };
 }
 
-export class AiConnectionProbeFailed extends Error {}
+export type AiConnectionCheckDetails = AiConnectionCheckFailure & Partial<AiConnectionSuggestion>;
+
+export class AiConnectionProbeFailed extends Error {
+  constructor(
+    message: string,
+    readonly check?: AiConnectionCheckDetails,
+  ) {
+    super(message);
+  }
+}
 
 export class AiConnectionKeyRejected extends AiConnectionProbeFailed {}
+
+export function connectionCheckError(check: AiConnectionCheckDetails): AiConnectionProbeFailed {
+  const message = AI_CONNECTION_CHECK_MESSAGES[check.code];
+  return check.code === "ai_connection_key_rejected"
+    ? new AiConnectionKeyRejected(message, check)
+    : new AiConnectionProbeFailed(message, check);
+}
+
+export const CONNECTION_CHECK_TIMEOUT_MS = 20_000;
+const CHECK_OUTPUT_TOKENS = 32;
+
+export type ConnectionModelCheck =
+  | { ok: true; usage: Awaited<ReturnType<typeof probeStreamingModel>>["usage"] | null }
+  | ({ ok: false } & AiConnectionCheckFailure);
+
+export async function runConnectionModelCheck(
+  db: Executor,
+  tenantId: string,
+  connection: AiRuntimeConnection,
+  model: string,
+  timeoutMs: number = CONNECTION_CHECK_TIMEOUT_MS,
+): Promise<ConnectionModelCheck> {
+  const models = connectionModel(db, tenantId, connection, model);
+  if (!models)
+    return {
+      ok: false,
+      code: "ai_connection_model_refused",
+      reason: "This connection does not support text generation.",
+    };
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    const result = await probeStreamingModel(models.language, CHECK_OUTPUT_TOKENS, signal);
+    if (!result.passed)
+      return { ok: false, code: "ai_connection_model_refused", reason: "The model sent no text." };
+    return { ok: true, usage: result.usage };
+  } catch (error) {
+    const failure = connectionCheckFailure(error, {
+      timedOut: signal.aborted,
+      timeoutMs,
+      secrets: [connection.key],
+    });
+    return failure ? { ok: false, ...failure } : { ok: true, usage: null };
+  }
+}
+
+export async function suggestConnectionModel(
+  db: Executor,
+  tenantId: string,
+  connection: AiRuntimeConnection,
+  selected: string,
+  timeoutMs: number = CONNECTION_CHECK_TIMEOUT_MS,
+): Promise<AiConnectionSuggestion | null> {
+  let catalog: Awaited<ReturnType<typeof fetchConnectionModelCatalog>> | null;
+  try {
+    catalog = await fetchConnectionModelCatalog(db, tenantId, connection);
+  } catch {
+    return null;
+  }
+  if (catalog?.status !== "ok") return null;
+  const candidate = smallerConnectionModel({
+    kind: connection.kind,
+    selected,
+    models: catalog.models,
+    outputPrice: (model) =>
+      connectionQuote(tenantId, model, connection, null)?.rate.output_per_mtok ?? null,
+  });
+  if (!candidate) return null;
+  if (!(await checkAndDecrement(tenantId, CHECK_OUTPUT_TOKENS + 16, db)).ok) return null;
+  const check = await runConnectionModelCheck(db, tenantId, connection, candidate, timeoutMs);
+  return check.ok ? suggestionFor(candidate) : null;
+}
+
+export async function checkConnectionModelWithSuggestion(
+  db: Executor,
+  tenantId: string,
+  connection: AiRuntimeConnection,
+  model: string,
+  timeoutMs: number = CONNECTION_CHECK_TIMEOUT_MS,
+): Promise<ConnectionModelCheck | ({ ok: false } & AiConnectionCheckDetails)> {
+  const check = await runConnectionModelCheck(db, tenantId, connection, model, timeoutMs);
+  if (check.ok || check.code === "ai_connection_key_rejected") return check;
+  const suggestion = await suggestConnectionModel(db, tenantId, connection, model);
+  return suggestion ? { ...check, ...suggestion } : check;
+}
 
 export class AiConnectionModelSelectionRequired extends Error {
   constructor(
@@ -143,6 +248,7 @@ export function createVerifiedAiConnection(
   actor: ConnectionActor,
   input: NewAiConnection,
   model?: string,
+  auditNote: Readonly<Record<string, unknown>> = {},
 ) {
   return db.transaction(async (tx) => {
     const saved = await createAiConnection(tx, actor, input);
@@ -154,51 +260,54 @@ export function createVerifiedAiConnection(
     if (!selectedModel) {
       const catalog = await fetchConnectionModelCatalog(tx, actor.tenant_id, connection);
       if (catalog.status === "key_rejected")
-        throw new AiConnectionKeyRejected("The server rejected the API key.");
+        throw connectionCheckError({
+          code: "ai_connection_key_rejected",
+          reason: "The server rejected the API key when listing its models.",
+        });
       if (catalog.status !== "ok") throw new AiConnectionModelSelectionRequired([], true);
       selectedModel = preferredCatalogModel(connection, catalog.models);
       if (!selectedModel) throw new AiConnectionModelSelectionRequired(catalog.models, false);
     }
-    const models = connectionModel(tx, actor.tenant_id, connection, selectedModel);
-    const maxOutputTokens = 32;
+    const maxOutputTokens = CHECK_OUTPUT_TOKENS;
     if (!(await checkAndDecrement(actor.tenant_id, maxOutputTokens + 16, tx)).ok)
       throw new AiConnectionProbeFailed("The workspace AI spend limit has been reached.");
     const started = performance.now();
-    const failure =
-      "The model did not stream a response. Check the server, model ID and credentials.";
-    if (!models) throw new AiConnectionProbeFailed(failure);
-    const result = await probeStreamingModel(
-      models.language,
-      maxOutputTokens,
-      AbortSignal.timeout(20_000),
-    ).catch(() => {
-      throw new AiConnectionProbeFailed(failure);
-    });
-    if (!result.passed) throw new AiConnectionProbeFailed(failure);
+    const result = await checkConnectionModelWithSuggestion(
+      tx,
+      actor.tenant_id,
+      connection,
+      selectedModel,
+    );
+    if (!result.ok) {
+      const { ok: _ok, ...check } = result;
+      throw connectionCheckError(check);
+    }
+    const usage = result.usage;
     const tokens = {
-      prompt_tokens: result.usage.inputTokens,
-      completion_tokens: result.usage.outputTokens,
-      cache_read_tokens: result.usage.inputTokenDetails?.cacheReadTokens ?? 0,
-      cache_creation_tokens: result.usage.inputTokenDetails?.cacheWriteTokens ?? 0,
+      prompt_tokens: usage?.inputTokens ?? 0,
+      completion_tokens: usage?.outputTokens ?? 0,
+      cache_read_tokens: usage?.inputTokenDetails?.cacheReadTokens ?? 0,
+      cache_creation_tokens: usage?.inputTokenDetails?.cacheWriteTokens ?? 0,
     };
     const quote = await loadConnectionQuote(tx, actor.tenant_id, connection, selectedModel);
-    await recordUsage(
-      {
-        tenant_id: actor.tenant_id,
-        model: selectedModel,
-        connection_id: saved.id,
-        flow: "capability_test",
-        user_id: actor.actor_id,
-        ...(actor.actor_type === "unknown" ? {} : { actor_type: actor.actor_type }),
-        result: "success",
-        latency_ms: Math.round(performance.now() - started),
-        connection_cost: costOfConnectionCalls(quote, [tokens]),
-        ...tokens,
-        prompt_tokens: tokens.prompt_tokens ?? 0,
-        completion_tokens: tokens.completion_tokens ?? 0,
-      },
-      tx,
-    );
+    if (usage)
+      await recordUsage(
+        {
+          tenant_id: actor.tenant_id,
+          model: selectedModel,
+          connection_id: saved.id,
+          flow: "capability_test",
+          user_id: actor.actor_id,
+          ...(actor.actor_type === "unknown" ? {} : { actor_type: actor.actor_type }),
+          result: "success",
+          latency_ms: Math.round(performance.now() - started),
+          connection_cost: costOfConnectionCalls(quote, [tokens]),
+          ...tokens,
+          prompt_tokens: tokens.prompt_tokens ?? 0,
+          completion_tokens: tokens.completion_tokens ?? 0,
+        },
+        tx,
+      );
     const results = { streaming: true };
     const verified = await saveAiConnectionTest(
       tx,
@@ -215,6 +324,7 @@ export function createVerifiedAiConnection(
         suggested_roles: suggestedModelRoles(results),
       },
       { actor_id: actor.actor_id, actor_type: actor.actor_type },
+      auditNote,
     );
     if (!verified) throw new Error("New AI connection changed before verification completed");
     return verified;

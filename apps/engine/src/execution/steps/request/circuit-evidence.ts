@@ -17,10 +17,12 @@ export function evidenceFromThrow(err: unknown): ConnectorEvidence {
 
 export function requestFailureEvidence(err: unknown, step_timed_out: boolean): ConnectorEvidence {
   if (!(err instanceof RequestError)) return evidenceFromThrow(err);
+  if (requestRateLimit(err)) return "unavailable";
   if (typeof err.status === "number") return evidenceFromStatus(err.status);
   switch (err.cause_kind) {
     case "http_5xx":
     case "http_429":
+    case "upstream_rate_limited":
     case "connection":
     case "timeout":
       return "unavailable";
@@ -29,8 +31,6 @@ export function requestFailureEvidence(err: unknown, step_timed_out: boolean): C
       return "answered";
     case "abort":
       return step_timed_out ? "unavailable" : "none";
-    case "upstream_rate_limited":
-      return "answered";
     case "authority_invalid":
     case "request_invalid":
     case "pagination_limit_reached":
@@ -44,10 +44,30 @@ export function requestFailureEvidence(err: unknown, step_timed_out: boolean): C
   }
 }
 
+export function requestRateLimit(err: unknown): { retry_after: string | null } | null {
+  if (!(err instanceof RequestError)) return null;
+  if (err.cause_kind !== "upstream_rate_limited" && err.cause_kind !== "http_429") return null;
+  const meta = err.meta;
+  if (typeof meta?.retry_after === "string") return { retry_after: meta.retry_after };
+  const headers = meta?.headers;
+  const value =
+    headers && typeof headers === "object"
+      ? (headers as Record<string, unknown>)["retry-after"]
+      : undefined;
+  return { retry_after: typeof value === "string" ? value : null };
+}
+
+export function graphqlRateLimit(
+  result: Pick<StepResult, "error">,
+): { retry_after: string | null } | null {
+  return result.error?.code === "upstream_rate_limited" ? { retry_after: null } : null;
+}
+
 export function graphqlEvidence(
   result: Pick<StepResult, "status" | "request_meta" | "error">,
 ): ConnectorEvidence {
   if (result.status === "succeeded") return "answered";
+  if (graphqlRateLimit(result)) return "unavailable";
   const meta = result.request_meta;
   if (meta && meta.driver === "graphql") return evidenceFromStatus(meta.status);
   return evidenceFromThrow(result.error);

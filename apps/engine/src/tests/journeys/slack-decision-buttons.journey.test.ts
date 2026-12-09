@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { serve } from "@hono/node-server";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { createSlackGateway } from "../../chat/adapters/chat-sdk/slack.ts";
 import { ChatAdapterRegistry } from "../../chat/registry.ts";
-import { SlackAdapter } from "../../chat/slack/adapter.ts";
-import { computeSlackSignature } from "../../chat/slack/verifier.ts";
 import { auditLog, chatIdentities, chatWorkspaces, toolApprovals } from "../../db/schema/index.ts";
 import { createApp } from "../../http/server.ts";
+import { computeSlackSignature } from "../../test-helpers/chat/slack-signature.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { requestApproval } from "../../tools/approval.ts";
 import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx } from "./setup.ts";
@@ -14,7 +14,8 @@ import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx } from "./setup
 const SECRET = "journey-signing-secret";
 const TEAM = "T_JOURNEY";
 const SLACK_USER = "U_JOURNEY";
-const NOW_SECONDS = 1_795_428_000;
+// allow-wall-clock: Slack request signatures are checked against the engine's real five-minute window.
+const NOW_SECONDS = Math.floor(Date.now() / 1000);
 const nextUuid = createDeterministicUuidFactory(0x5a1c);
 
 let ctx: JourneyCtx;
@@ -88,26 +89,32 @@ beforeAll(async () => {
   const slackUrl = await listen(slack.fetch);
 
   const chatRegistry = new ChatAdapterRegistry();
+  const [workspace] = await ctx.db
+    .insert(chatWorkspaces)
+    .values({
+      tenant_id: ctx.tenantId,
+      platform: "slack",
+      workspace_id: TEAM,
+      bot_ciphertext: Buffer.from(ctx.random.bytes(8)),
+      bot_iv: Buffer.from(ctx.random.bytes(8)),
+      bot_auth_tag: Buffer.from(ctx.random.bytes(8)),
+    })
+    .returning({ id: chatWorkspaces.id });
+  const gateway = createSlackGateway({
+    db: ctx.db,
+    binding: { tenant_id: ctx.tenantId, workspace_row_id: workspace?.id ?? null, locale: "en" },
+    signingSecret: SECRET,
+    botToken: "xoxb-journey",
+    workspace_id: TEAM,
+    apiUrl: `${slackUrl}/api/`,
+  });
   chatRegistry.register(
     { tenant_id: ctx.tenantId, platform: "slack", workspace_id: TEAM },
-    new SlackAdapter({
-      signingSecret: SECRET,
-      botToken: "xoxb-journey",
-      slackApiUrl: `${slackUrl}/api/`,
-      now: () => NOW_SECONDS * 1000,
-    }),
+    gateway,
   );
+  chatRegistry.registerInbound("slack", TEAM, gateway);
   const app = createApp({ db: ctx.db, boss: ctx.boss, chatRegistry, chatEnqueue: async () => {} });
   engineUrl = await listen(app.fetch);
-
-  await ctx.db.insert(chatWorkspaces).values({
-    tenant_id: ctx.tenantId,
-    platform: "slack",
-    workspace_id: TEAM,
-    bot_ciphertext: Buffer.from(ctx.random.bytes(8)),
-    bot_iv: Buffer.from(ctx.random.bytes(8)),
-    bot_auth_tag: Buffer.from(ctx.random.bytes(8)),
-  });
   await ctx.db.insert(chatIdentities).values({
     tenant_id: ctx.tenantId,
     user_id: ctx.userId,
@@ -148,7 +155,7 @@ describe("a held run is decided from a Slack message", () => {
     const stale = await post(body, { ts: NOW_SECONDS - 10 * 60 });
     expect(stale.status).toBe(401);
     expect((await approval())?.granted_at).toBeNull();
-    expect(slackCalls).toHaveLength(0);
+    expect(slackCalls.filter((call) => !call.path.endsWith("auth.test"))).toHaveLength(0);
   });
 
   test("a signed click by the linked person approves once and updates the Slack message", async () => {

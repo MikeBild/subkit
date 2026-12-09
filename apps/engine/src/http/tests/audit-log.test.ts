@@ -102,6 +102,32 @@ describe("/v1/audit-log", () => {
     for (const row of body.items) expect(row.action).toBe("workflow.created");
   });
 
+  test("q matches recorded names case-insensitively and treats wildcards literally", async () => {
+    const named = await auditAwait(
+      {
+        tenant_id: srv.tenantId,
+        actor_type: "user",
+        actor_id: srv.userId,
+        action: "workflow.created" as never,
+        resource_type: "audit_search_test",
+        resource_id: crypto.randomUUID(), // allow-random: test-only resource id
+        result: "success",
+        metadata: { workflow_name: "Tesla Model Y Finanzierung beobachten" },
+      },
+      srv.db,
+    );
+    const search = async (q: string) => {
+      const res = await fetch(`${srv.baseUrl}/v1/audit-log?q=${encodeURIComponent(q)}`, {
+        headers: adminHeaders(srv.apiKey),
+      });
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { items: Array<{ id: string }> }).items.map((r) => r.id);
+    };
+    expect(await search("model y finanzierung")).toContain(named.id);
+    expect(await search("%")).not.toContain(named.id);
+    expect(await search("model_y")).not.toContain(named.id);
+  });
+
   test("resource type groups filter list and export identically before pagination", async () => {
     const filter = new URLSearchParams({
       resource_types: " audit_test , absent_resource ",
@@ -275,4 +301,42 @@ describe("/v1/audit-log", () => {
     });
     expect(res.status).toBe(200);
   });
+});
+
+test("confirmation kinds survive the audit HTTP projection and remain correlated to the hold", async () => {
+  for (const action of ["approval.requested", "tool_policy.confirmation_required"] as const) {
+    for (const confirmation_kind of ["authorization", "generic", "external_write"]) {
+      const saved = await auditAwait(
+        {
+          tenant_id: srv.tenantId,
+          actor_type: "user",
+          actor_id: srv.userId,
+          action: action as never,
+          resource_type: "approval",
+          resource_id: "11111111-1111-4111-8111-111111111111",
+          result: "success",
+          metadata: {
+            conversation_id: "22222222-2222-4222-8222-222222222222",
+            confirmation_kind,
+            resolver_reason: "held_writes",
+            payload: "private-confirmation-canary",
+          },
+        },
+        srv.db,
+      );
+      const response = await fetch(
+        `${srv.baseUrl}/v1/audit-log?conversation_id=22222222-2222-4222-8222-222222222222`,
+        { headers: adminHeaders(srv.apiKey) },
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as {
+        items: Array<{ id: string; resource_id: string; details: unknown }>;
+      };
+      expect(body.items.find((row) => row.id === saved.id)).toMatchObject({
+        resource_id: "11111111-1111-4111-8111-111111111111",
+        details: { confirmation_kind, resolver_reason: "held_writes" },
+      });
+      expect(JSON.stringify(body)).not.toContain("private-confirmation-canary");
+    }
+  }
 });

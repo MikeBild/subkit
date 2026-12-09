@@ -62,6 +62,13 @@ function Shell({
   );
 }
 
+const PASSWORD_MANAGER_IGNORE = {
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+  "data-form-type": "other",
+} as const;
+
 export function TextField({
   id,
   label,
@@ -104,6 +111,7 @@ export function TextField({
         aria-invalid={invalid || Boolean(error) || undefined}
         aria-describedby={described || undefined}
         autoComplete="off"
+        {...(type === "password" ? PASSWORD_MANAGER_IGNORE : {})}
         onChange={(event) => onChange(event.target.value)}
         className={cn(CONTROL, "h-10 sm:h-8", mono && "font-mono")}
         data-testid={id}
@@ -172,6 +180,7 @@ export function TextAreaField({
         autoCorrect="off"
         autoCapitalize="off"
         data-masked={masked || undefined}
+        {...(masked ? PASSWORD_MANAGER_IGNORE : {})}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
           CONTROL,

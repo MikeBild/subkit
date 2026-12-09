@@ -285,7 +285,13 @@ describe("a new conversation", () => {
       executionId: "e-1",
       intakeItemIds: [],
       references: [],
+      send: false,
     });
+  });
+
+  test("a prompt marked to send carries the flag; a bare send flag without a prompt is dropped", () => {
+    expect(chatSeedFromUrl(query(chatNewHref({ prompt: "Hi", send: true }))).send).toBe(true);
+    expect(chatNewHref({ send: true })).toBe("/chat/new");
   });
 
   test("structured references preserve only supported UUID records", () => {

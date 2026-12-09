@@ -4,14 +4,28 @@
     "lint": "bun run lint",
     "typecheck": "bun run typecheck",
     "journeys": "bun test qa/runner && bun qa/runner/cli.ts specs --check",
-    "invariants": "bun run verify invariants"
+    "invariants": "bun run verify invariants",
+    "specs": "bun qa/runner/cli.ts features"
   },
   "merge": "auto",
   "hunt": false,
   "previewKind": "none",
-  "remoteChecks": { "workflow": "factory-verify.yml" },
+  "jobServices": {
+    "postgres": {
+      "env": ["DATABASE_URL", "SUBKIT_COVERAGE_OWNED_DATABASE_URL"]
+    },
+    "objectStore": {
+      "env": {
+        "endpoint": "QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT",
+        "bucket": "QA_EXTERNAL_OBJECT_STORAGE_BUCKET",
+        "region": "QA_EXTERNAL_OBJECT_STORAGE_REGION",
+        "accessKeyId": "QA_EXTERNAL_OBJECT_STORAGE_ACCESS_KEY_ID",
+        "secretAccessKey": "QA_EXTERNAL_OBJECT_STORAGE_SECRET_ACCESS_KEY"
+      }
+    }
+  },
   "resources": {
-    "jobMemoryMb": 5120
+    "jobMemoryMb": 12288
   },
   "generated": [
     {

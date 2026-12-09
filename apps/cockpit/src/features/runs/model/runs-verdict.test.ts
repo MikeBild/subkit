@@ -191,7 +191,7 @@ describe("a refused rerun says why", () => {
     const error = new ApiError(409, { code: "something_new", message: "quota frozen" }, null);
     const text = rerunFailureText(error, de);
     expect(text).toContain("quota frozen");
-    expect(text).toContain("Technische Angaben");
+    expect(text).toContain("Details");
   });
 });
 

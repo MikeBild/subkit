@@ -1,0 +1,111 @@
+{
+  "tools": [
+    {
+      "name": "create_issue",
+      "description": "Create an issue in a project tracker.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "project": { "type": "string", "minLength": 1 },
+          "title": { "type": "string" },
+          "priority": {
+            "anyOf": [
+              { "type": "string", "enum": ["low", "medium"] },
+              { "type": "string", "enum": ["high", "urgent"] }
+            ],
+            "description": "Issue priority"
+          },
+          "labels": {
+            "items": { "enum": ["bug", "feature", "docs"] },
+            "uniqueItems": true
+          },
+          "assignee": {
+            "properties": {
+              "kind": { "const": "user" },
+              "id": { "type": "string", "format": "uuid", "pattern": "^[0-9a-f-]{36}$" }
+            },
+            "required": ["kind", "id"]
+          }
+        },
+        "required": ["project", "title"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_records",
+      "description": "Search records with a typed filter.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "op": { "type": "string", "const": "eq" },
+                  "field": { "type": "string" },
+                  "value": { "type": "string" }
+                },
+                "required": ["op", "field", "value"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": { "const": "in", "enum": ["in", "nin"] },
+                  "field": { "type": "string" },
+                  "values": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["op", "field", "values"]
+              }
+            ]
+          },
+          "sort": {
+            "anyOf": [{ "const": "asc", "type": "string" }, { "const": "desc", "type": "string" }],
+            "default": "asc"
+          },
+          "page_size": { "type": "integer", "enum": [10, 25, 50], "maximum": 9007199254740991 },
+          "cursor": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
+          "deleted": { "const": null }
+        }
+      }
+    },
+    {
+      "name": "upsert_document",
+      "description": "Create or update a document with metadata.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Visibility": { "enum": ["private", "team", "public"], "title": "Visibility" },
+          "Block": {
+            "properties": {
+              "type": { "const": "paragraph" },
+              "text": { "type": "string" }
+            },
+            "required": ["type"]
+          }
+        },
+        "properties": {
+          "id": { "type": "string" },
+          "visibility": { "$ref": "#/$defs/Visibility" },
+          "blocks": { "type": "array", "items": { "$ref": "#/$defs/Block" } },
+          "metadata": {
+            "type": "object",
+            "patternProperties": {
+              "^x-": { "enum": [1, 2, 3] }
+            },
+            "properties": {
+              "const": { "type": "string" },
+              "anyOf": { "type": "boolean" },
+              "type": { "enum": ["note", "page"] }
+            }
+          },
+          "position": { "prefixItems": [{ "type": "number" }, { "type": "number" }] },
+          "weight": { "enum": [1, 1.5, 2] },
+          "flags": { "enum": ["a", 1, true] }
+        },
+        "required": ["id"]
+      }
+    }
+  ]
+}

@@ -77,6 +77,7 @@ export const TOOL_POLICY_RULES = allowlist<ConfirmReason>({
   tool_default: true,
   category_default: true,
   held_writes: true,
+  creation_preparation: true,
 });
 
 export const TOOL_POLICY_MODES = allowlist<ToolPolicyMode>({

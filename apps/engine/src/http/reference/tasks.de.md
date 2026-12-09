@@ -241,7 +241,7 @@ So hältst du die Kosten niedrig:
 - **An der Aufgabe:** Der Reiter **Runs** listet jeden Run mit seinem Zustand. Der Reiter **Verlauf** zeigt, wer was angelegt, geändert, pausiert, erlaubt und gestartet hat.
 - **Im Run:** Die Unterhaltung zeigt jeden Schritt, jede Rückfrage und jede Antwort.
 - **Im Audit-Trail:** Jeder Start, jedes Warten, jedes Ergebnis, jede Bestätigung und jeder Abbruch ist ein Eintrag. Einträge, die während eines Runs entstehen, sind als Aufgaben-Run gekennzeichnet. Sie nennen die Aufgabe und den Run, aber nie den Text des Ziels oder deine Antworten.
-- **Hinweise:** In der **Übersicht** erscheint eine Aufgabe, wenn ein Run auf deine Antwort wartet, ein Ergebnis vorliegt, ein Run fehlgeschlagen ist oder die Dauererlaubnis fehlt oder bald endet. Sind Push-Nachrichten eingeschaltet, bekommst du zusätzlich einen neutralen Push.
+- **Hinweise:** Im **Eingang** erscheint eine Aufgabe, wenn ein Run auf deine Antwort wartet, ein Ergebnis vorliegt, ein Run fehlgeschlagen ist oder die Dauererlaubnis fehlt oder bald endet. Sind Push-Nachrichten eingeschaltet, bekommst du zusätzlich einen neutralen Push.
 - **Webhooks:** Die Ereignisse `task_run.started`, `task_run.waiting`, `task_run.result_ready`, `task_run.completed` und `task_run.failed` stehen für Abonnements bereit.
 
 Der `subkit`-Eingang eines neuen Arbeitsbereichs erhält zusätzlich `task_run.waiting`, `task_run.result_ready` und `task_run.failed`. Ein Arbeitsbereich, den es schon gab, behält seine gespeicherte Eingangsregel. Damit die Aufgaben-Ereignisse dort ankommen, ergänze sie in dieser Regel mit `subkit notifications rules`.

@@ -114,6 +114,12 @@ describe("session normalization edges", () => {
     });
   });
 
+  test("a live test without an environment keeps none, and an unknown one is refused", () => {
+    const { environment: _environment, ...neutral } = liveTest;
+    expect(sessionOf({ live_test: neutral }) as unknown).toStrictEqual({ live_test: neutral });
+    expect(sessionOf({ live_test: { ...liveTest, environment: "staging" } })).toBeUndefined();
+  });
+
   test("a live test counts an astral character in the idempotency key as one character", () => {
     const key = `${"k".repeat(199)}🚚`;
     expect(

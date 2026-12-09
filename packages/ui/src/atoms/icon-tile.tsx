@@ -1,3 +1,4 @@
+import { type FlowToken, TOKEN_CLASS } from "@ui/lib/flow-vocabulary";
 import { cn } from "@ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -11,6 +12,7 @@ export function IconTile({
   size = "md",
   variant = "muted",
   tone,
+  token,
   className,
 }: {
   icon?: LucideIcon;
@@ -18,6 +20,7 @@ export function IconTile({
   size?: keyof typeof tileSize;
   variant?: "muted" | "outline";
   tone?: Tone | undefined;
+  token?: FlowToken | undefined;
   className?: string | undefined;
 }) {
   return (
@@ -28,6 +31,7 @@ export function IconTile({
         tileSize[size],
         variant === "muted" ? "bg-muted text-foreground" : "border bg-background text-foreground",
         tone && toneTile[tone],
+        token && cn("border", TOKEN_CLASS[token]),
         className,
       )}
     >

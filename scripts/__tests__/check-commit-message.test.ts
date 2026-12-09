@@ -51,7 +51,7 @@ describe("commit message wiring", () => {
 
   test("pre-push checks every pushed commit with the same script", () => {
     expect(read(".githooks/pre-push")).toContain(
-      'bash scripts/check-commit-message.sh --range "$base..$local_sha"',
+      'bash scripts/check-commit-message.sh --range "$local_sha" --not --remotes',
     );
   });
 

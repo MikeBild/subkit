@@ -1,7 +1,7 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@ui/atoms/collapsible";
 import { cn } from "@ui/lib/utils";
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useId } from "react";
 
 export const SECTION_LABEL = "text-xs font-medium text-muted-foreground";
@@ -25,16 +25,12 @@ export function SectionHeading({
 }
 
 export function SectionSubheading({
-  id,
   className = "text-sm font-medium",
   children,
-}: {
-  id?: string;
-  className?: string;
-  children: ReactNode;
-}) {
+  ...props
+}: ComponentProps<"h3">) {
   return (
-    <h3 id={id} className={className}>
+    <h3 className={className} {...props}>
       {children}
     </h3>
   );

@@ -272,8 +272,8 @@ try{
     return {path,task,run};
   }
   if (conflictCase) {
-    const responseRoute = '**/elicitations/*/respond';
-    const responsePath = /\/elicitations\/[^/]+\/respond$/;
+    const responseRoute = '**/cards/*/act';
+    const responsePath = /\/cards\/[^/]+\/act$/;
     async function holdAnswer(page, label) {
       let dispatch;
       const gate = new Promise(resolve => { dispatch = resolve; });
@@ -379,7 +379,7 @@ try{
         const submit = fresh.locator('[data-testid$="choice-submit"]').filter({visible:true}).first();
         if (await submit.isEnabled()) {
           const [response] = await Promise.all([
-            fresh.waitForResponse(r=>r.request().method()==='POST' && /\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),
+            fresh.waitForResponse(r=>r.request().method()==='POST' && /\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),
             submit.click(),
           ]);
           row.answer = await answerReceipt(response);
@@ -453,7 +453,7 @@ try{
     const choice=fresh.getByText('Queue Blue',{exact:true}).filter({visible:true}).first();
     await choice.click();
     const submit=fresh.locator('[data-testid$="choice-submit"]').filter({visible:true}).first();
-    const [response]=await Promise.all([fresh.waitForResponse(r=>r.request().method()==='POST'&&/\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),submit.click()]);
+    const [response]=await Promise.all([fresh.waitForResponse(r=>r.request().method()==='POST'&&/\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),submit.click()]);
     row.answerHttp=response.status();
     assert.ok(response.ok());
     for(let n=0;n<40&&(await journal()).length===row.journalBefore.length;n++) await pause(300);

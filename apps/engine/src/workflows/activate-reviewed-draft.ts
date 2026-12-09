@@ -4,6 +4,7 @@ import type { AuditActorType } from "../audit/types.ts";
 import type { Executor } from "../db/client.ts";
 import { workflows, workflowVersions } from "../db/schema/index.ts";
 import { decide, describeRejection, evolve } from "./core/workflow.ts";
+import { assertScheduledDestinationsSet } from "./destination-readiness.ts";
 import { emitWorkflowLifecycle } from "./service.ts";
 import { executableDefinition, readStoredDefinition } from "./stored-definition.ts";
 import { applyTriggerBindings, triggerOf } from "./trigger-bindings.ts";
@@ -42,6 +43,7 @@ export async function activateReviewedDraft(
     return row;
   };
   const target = await readVersion(versionId);
+  if (target) assertScheduledDestinationsSet(executableDefinition(target.dag));
   const previous = expectedCurrent ? await readVersion(expectedCurrent) : null;
   const state = workflowStateOf(workflow);
   const decision = decide(

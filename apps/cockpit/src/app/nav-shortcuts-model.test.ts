@@ -4,6 +4,8 @@ import {
   navShortcutIndex,
   navShortcutLabel,
   navShortcutTarget,
+  paletteShortcut,
+  plainShortcutIndex,
 } from "./nav-shortcuts-model";
 
 const key = (
@@ -18,50 +20,56 @@ const key = (
   ...extra,
 });
 
-const PATHS = [
-  "/",
-  "/chat",
-  "/workflows",
-  "/tasks",
-  "/connectors",
-  "/intake",
-  "/knowledge",
-  "/skills",
-  "/files",
-  "/usage",
-];
+const PATHS = ["/chat", "/intake", "/workflows", "/tasks"];
 
 describe("navShortcutTarget", () => {
-  test("⌘1 to ⌘9 open the first nine navigation entries in order inside the app window", () => {
-    for (let n = 1; n <= 9; n += 1)
+  test("1 to 4 open Chat, Eingang, Workflows and Agenten outside a text field", () => {
+    for (let n = 1; n <= 4; n += 1)
       expect(
         navShortcutTarget({
-          event: key(String(n), { metaKey: true }),
+          event: key(String(n)),
           mac: true,
-          appWindow: true,
+          appWindow: false,
+          editing: false,
           paths: PATHS,
         }),
       ).toBe(PATHS[n - 1] ?? null);
   });
 
-  test("a browser tab keeps ⌘1–9 for switching tabs", () => {
+  test("typing a digit into a field stays a digit", () => {
     expect(
       navShortcutTarget({
-        event: key("1", { metaKey: true }),
+        event: key("1"),
         mac: true,
-        appWindow: false,
+        appWindow: true,
+        editing: true,
         paths: PATHS,
       }),
     ).toBeNull();
   });
 
-  test("a number without an entry does nothing", () => {
+  test("⌘1 to ⌘4 also work inside the app window, a browser tab keeps them", () => {
+    const at = (appWindow: boolean) =>
+      navShortcutTarget({
+        event: key("2", { metaKey: true }),
+        mac: true,
+        appWindow,
+        editing: true,
+        paths: PATHS,
+      });
+    expect(at(true)).toBe("/intake");
+    expect(at(false)).toBeNull();
+  });
+
+  test("5 and above and a missing entry do nothing", () => {
+    expect(plainShortcutIndex(key("5"), false)).toBeNull();
     expect(
       navShortcutTarget({
-        event: key("4", { metaKey: true }),
+        event: key("4"),
         mac: true,
-        appWindow: true,
-        paths: ["/", "/chat"],
+        appWindow: false,
+        editing: false,
+        paths: ["/chat"],
       }),
     ).toBeNull();
   });
@@ -75,21 +83,26 @@ describe("navShortcutIndex", () => {
     expect(navShortcutIndex(key("2", { metaKey: true }), false)).toBeNull();
   });
 
-  test("leaves ⌘B, ⌘J, ⌘, ⌘0 and shifted or alt combinations alone", () => {
+  test("leaves other keys and shifted or alt combinations alone", () => {
     for (const k of ["b", "j", ",", "0"])
       expect(navShortcutIndex(key(k, { metaKey: true }), true)).toBeNull();
     expect(navShortcutIndex(key("1", { metaKey: true, shiftKey: true }), true)).toBeNull();
-    expect(navShortcutIndex(key("1", { metaKey: true, altKey: true }), true)).toBeNull();
-    expect(navShortcutIndex(key("1"), true)).toBeNull();
+    expect(plainShortcutIndex(key("1", { altKey: true }), false)).toBeNull();
   });
 });
 
-describe("navShortcutLabel", () => {
-  test("names the shortcut for the first nine entries only", () => {
-    expect(navShortcutLabel(0, true)).toBe("⌘1");
-    expect(navShortcutLabel(8, false)).toBe("Ctrl+9");
-    expect(navShortcutLabel(9, true)).toBeNull();
-    expect(navShortcutAria(2)).toBe("Meta+3 Control+3");
-    expect(navShortcutAria(9)).toBeNull();
+describe("labels and the palette key", () => {
+  test("names the shortcut for the four rail entries only", () => {
+    expect(navShortcutLabel(0)).toBe("1");
+    expect(navShortcutLabel(4)).toBeNull();
+    expect(navShortcutAria(2)).toBe("3 Meta+3 Control+3");
+    expect(navShortcutAria(4)).toBeNull();
+  });
+
+  test("⌘K on a Mac and Ctrl+K elsewhere open the palette", () => {
+    expect(paletteShortcut(key("k", { metaKey: true }), true)).toBe(true);
+    expect(paletteShortcut(key("K", { ctrlKey: true }), false)).toBe(true);
+    expect(paletteShortcut(key("k", { ctrlKey: true }), true)).toBe(false);
+    expect(paletteShortcut(key("k"), false)).toBe(false);
   });
 });

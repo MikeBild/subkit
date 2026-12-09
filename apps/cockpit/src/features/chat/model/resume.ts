@@ -11,19 +11,19 @@ interface ResumeSummaryLike {
   pending_approval?: { tool_name: string } | null;
   active_target?: ResumeTargetLike | null;
   focused_run?: { recorded_at: string } | null;
-  live_test?: { execution_id: string; status: string } | null;
+  live_test?: { execution_id: string; status: string; held?: boolean } | null;
 }
 
-type LiveTestState = "pending" | "running" | "succeeded" | "failed" | "blocked";
+type LiveTestState = "pending" | "running" | "succeeded" | "held" | "failed" | "blocked";
 
-export function liveTestState(status: string | null | undefined): LiveTestState {
+export function liveTestState(status: string | null | undefined, held = false): LiveTestState {
   switch (status) {
     case "queued":
       return "pending";
     case "running":
       return "running";
     case "succeeded":
-      return "succeeded";
+      return held ? "held" : "succeeded";
     case "failed":
     case "aborted":
     case "timed_out":
@@ -72,18 +72,15 @@ const STAGE_KEYS: Partial<Record<string, TranslationKey>> = {
 function resumeTarget(target: ResumeTargetLike | null | undefined, t: Translate): string {
   const kind = target?.kind?.toLowerCase() ?? "none";
   const name = target?.name?.trim();
-  const named =
-    kind === "connector"
+  return kind === "connector"
+    ? name && name.toLowerCase() !== "none"
+      ? t("chat.resume.target.connector", { name })
+      : t("chat.resume.target.connectorUnnamed")
+    : kind === "workflow"
       ? name && name.toLowerCase() !== "none"
-        ? t("chat.resume.target.connector", { name })
-        : t("chat.resume.target.connectorUnnamed")
-      : kind === "workflow"
-        ? name && name.toLowerCase() !== "none"
-          ? t("chat.resume.target.workflow", { name })
-          : t("chat.resume.target.workflowUnnamed")
-        : t("chat.resume.target.none");
-  const environment = target?.environment?.trim();
-  return environment ? t("chat.resume.target.environment", { target: named, environment }) : named;
+        ? t("chat.resume.target.workflow", { name })
+        : t("chat.resume.target.workflowUnnamed")
+      : t("chat.resume.target.none");
 }
 
 export function resumeSummaryLine(

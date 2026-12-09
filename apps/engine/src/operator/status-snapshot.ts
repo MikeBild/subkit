@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { connectors, llmUsage, skills, tenants } from "../db/schema/index.ts";
 import { readSpend, type SpendReading } from "../llm/accounting/spend.ts";
-import { monthlyUsage, monthlyUsageForUser, workspaceChatSetup } from "../llm/index.ts";
+import { monthlyUsage, monthlyUsageForUser, workspaceAccessFor } from "../llm/index.ts";
 
 interface StatusUserUsage {
   tokens_today: number;
@@ -11,7 +11,7 @@ interface StatusUserUsage {
 
 interface StatusSnapshot {
   tenant_slug: string | null;
-  llm_provider: Awaited<ReturnType<typeof workspaceChatSetup>>["setup"];
+  llm_provider: Awaited<ReturnType<typeof workspaceAccessFor>>["setup"];
   connectors_count: number;
   skills_count: number;
   tokens_today: number;
@@ -77,10 +77,14 @@ export async function loadStatusSnapshot(
   return {
     tenant_slug: tenantRow[0]?.slug ?? null,
     llm_provider: (
-      await workspaceChatSetup(db, {
-        id: tenantId,
-        origin: tenantRow[0]?.origin ?? "self_service",
-      })
+      await workspaceAccessFor(
+        db,
+        {
+          id: tenantId,
+          origin: tenantRow[0]?.origin ?? "self_service",
+        },
+        "chat",
+      )
     ).setup,
     connectors_count: Number(connectorRow[0]?.n ?? 0),
     skills_count: Number(skillsRow[0]?.n ?? 0),

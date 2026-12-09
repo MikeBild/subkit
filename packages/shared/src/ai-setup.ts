@@ -13,6 +13,22 @@ export const AI_SETUP_CONNECTION_STATES = [
 ] as const;
 export type AiSetupConnectionState = (typeof AI_SETUP_CONNECTION_STATES)[number];
 
+export const AI_CONNECTION_CHECK_CODES = [
+  "ai_connection_key_rejected",
+  "ai_connection_quota_exhausted",
+  "ai_connection_model_not_found",
+  "ai_connection_timeout",
+  "ai_connection_model_refused",
+] as const;
+export type AiConnectionCheckCode = (typeof AI_CONNECTION_CHECK_CODES)[number];
+
+export const AI_SELECTION_CHECK_STATES = ["none", "pending", "passed", "failed"] as const;
+export type AiSelectionCheckState = (typeof AI_SELECTION_CHECK_STATES)[number];
+
+export function isAiConnectionCheckCode(code: unknown): code is AiConnectionCheckCode {
+  return AI_CONNECTION_CHECK_CODES.some((candidate) => candidate === code);
+}
+
 export const TYPICAL_REPLY_TOKENS = Object.freeze({ input: 3_000, output: 600 });
 
 export const AI_SETUP_COCKPIT_PATH = "/cockpit/settings?area=ai";

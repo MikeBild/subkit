@@ -121,8 +121,8 @@ async function main() {
         throw new Error('The local model did not reach the draft probe');
       if (o.pending?.id && o.pending.id === o.requestedId && o.pending.prompt?.intent_kind === 'confirm_local_command' &&
           o.pending.prompt.question?.split('\n').includes('Command: ' + line) && o.starts === 0 && !o.pids.length) {
-        await journey.ok(route + '/elicitations/' + o.requestedId + '/respond', { key, method: 'POST',
-          body: { output: { confirmed: true } } });
+        await journey.ok(route + '/cards/' + o.requestedId + '/act', { key, method: 'POST',
+          body: { action: 'answer', output: { confirmed: true } } });
         const after = await journey.ok(route, { key });
         o.approvedStarts = stdio.starts().filter(r => r.argv.includes(nonce)).length;
         const connectorId = after.draft?.connector?.saved_connector_id;

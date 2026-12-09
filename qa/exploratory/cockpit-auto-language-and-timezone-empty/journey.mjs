@@ -66,7 +66,7 @@ try {
   await goal('cockpit-auto-language-restores-browser-locale',
     'apps/cockpit/src/lib/locale-store.ts:21-27,35-41,64-69. Choosing automatic language clears the override and uses the browser locale.',async row=>{
     const nav=page.getByTestId('nav-settings');
-    const read=()=>nav.evaluate(el=>({label:el.innerText,lang:document.documentElement.lang,
+    const read=()=>nav.evaluate(el=>({label:el.getAttribute('aria-label'),lang:document.documentElement.lang,
       browser:navigator.language,stored:localStorage.getItem('sk-cockpit-locale')}));
     async function choose(locale) {
       await page.getByTestId('account-menu-trigger').click();

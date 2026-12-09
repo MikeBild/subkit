@@ -73,4 +73,21 @@ describe("checking a workspace's own provider key", () => {
     expect(accepted).toEqual({ ok: true });
     expect(requests).toHaveLength(1);
   });
+
+  test("an exhausted quota says no credit or quota is left, not that the key was refused", async () => {
+    await operatorConfig({ provider: "anthropic" });
+    const refused = await checkLlmAccess(
+      { provider: "anthropic", api_key: "sk-ant-own" },
+      async () => ({
+        ok: false,
+        model: "claude-sonnet-4-6",
+        code: "quota_exhausted",
+        reason: "anthropic accepted the API key but has no quota or credit left",
+      }),
+    );
+    expect(refused).toMatchObject({ ok: false, status: 422, code: "llm_provider_quota_exhausted" });
+    const message = refused.ok ? "" : refused.message;
+    expect(message).toContain("no credit or quota left");
+    expect(message).not.toContain("did not accept this API key");
+  });
 });

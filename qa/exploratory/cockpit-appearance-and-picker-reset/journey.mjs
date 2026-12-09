@@ -88,11 +88,12 @@ try {
     assert.deepEqual(reopened,selected);
   });
   await goal('cockpit-timezone-picker-reopens-with-fresh-search',
-    'apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,66-94. Dismissing the timezone picker clears its search when reopened and preserves the saved zone.',async row=>{
+    'Dismissing the timezone picker clears its search when reopened, preserves the stored timezone (including null), and keeps the stored zone or, when unset, the browser timezone selected.',async row=>{
     const zone=page.getByTestId('settings-workspace-timezone');
     const query=page.getByTestId('settings-workspace-timezone-search');
     const options=page.getByTestId('settings-workspace-timezone-option');
     const before=(await getTenant()).timezone;
+    const browserZone=await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
     const label=await zone.innerText();
     await zone.click();
     await options.first().waitFor();
@@ -111,7 +112,7 @@ try {
     await page.getByTestId('settings-workspace-timezone-list').screenshot({path:out+'/timezone-reset.png'});
     assert.ok(initial>1);
     assert.equal(filtered,1);
-    assert.deepEqual(row.actual,{initial,filtered:1,final:initial,query:'',before,after:before,checked:before,label,finalLabel:label});
+    assert.deepEqual(row.actual,{initial,filtered:1,final:initial,query:'',before,after:before,checked:before ?? browserZone,label,finalLabel:label});
   });
 } catch (error) { report.setup_error=String(error.message); }
 finally {

@@ -1,15 +1,12 @@
-import type { RowData } from "@tanstack/react-table";
+import { Skeleton } from "@ui/atoms/skeleton";
 import type { ReactNode } from "react";
 import {
-  type CockpitColumn,
   CollapsibleSection,
   ContextHelp,
   DataState,
-  DataTable,
   Field,
   FieldDescription,
   FieldLabel,
-  type InfiniteRows,
   Section,
   Select,
   SelectContent,
@@ -59,7 +56,15 @@ export function SectionList<T>({
 }) {
   const { t } = useI18n();
   const view = queryView(query, (data) => data.items.length === 0);
-  if (view === "loading") return <DataState state="loading" testId={`${name}-loading`} />;
+  if (view === "loading")
+    return (
+      <div className="flex flex-col gap-3" data-testid={`${name}-loading`} data-state="loading">
+        {summary === undefined ? null : (
+          <SummaryLine text="" loading testId={`${name}-summary-loading`} />
+        )}
+        {children}
+      </div>
+    );
   if (view === "error")
     return (
       <DataState
@@ -79,69 +84,6 @@ export function SectionList<T>({
       <SummaryLine text={summary} help={help} testId={`${name}-summary`} />
       {children}
     </div>
-  );
-}
-
-export function AdminTable<T extends RowData>({
-  collectionId,
-  columns,
-  data,
-  onOpen,
-  rowLabel,
-  rowActions,
-  rowActionsFit,
-  toolbar,
-  grouping,
-  groupingTabs,
-  filtered = false,
-  onReset,
-  infinite,
-}: {
-  collectionId: string;
-  columns: CockpitColumn<T>[];
-  data: T[];
-  onOpen(row: T): void;
-  rowLabel(row: T): string;
-  rowActions?: (row: T, index: number) => ReactNode;
-  rowActionsFit?: "menu";
-  toolbar?: ReactNode;
-  grouping?: { getKey(row: T): string };
-  groupingTabs?: ReactNode;
-  filtered?: boolean;
-  onReset?(): void;
-  infinite?: InfiniteRows;
-}) {
-  const { t } = useI18n();
-  return (
-    <DataTable
-      collectionId={collectionId}
-      collectionTier="embedded"
-      columns={columns}
-      data={data}
-      onOpen={onOpen}
-      rowLabel={rowLabel}
-      rowActions={rowActions}
-      rowActionsFit={rowActionsFit}
-      toolbar={toolbar}
-      grouping={grouping}
-      groupingTabs={groupingTabs}
-      emptyState={{
-        zero: { title: "" },
-        filtered: {
-          title: t("resource.noMatches"),
-          description: t("resource.broaderSearch"),
-          resetLabel: t("catalog.clearFilters"),
-          onReset: onReset ?? (() => {}),
-        },
-      }}
-      hasActiveFilters={filtered}
-      infinite={infinite}
-      sorting={[]}
-      onSortingChange={() => {}}
-      columnsLabel={t("catalog.columns")}
-      recordsLabel={t("catalog.records")}
-      actionsLabel={t("common.actions")}
-    />
   );
 }
 
@@ -200,6 +142,34 @@ export function ChoiceField({
 }
 
 const CONSEQUENCE_LIMIT = 6;
+const PERMISSION_LIST = "grid gap-0.5 text-sm";
+const PERMISSION_GROUPS = "flex flex-col gap-3";
+const LINE_WIDTHS = ["w-48", "w-36", "w-56", "w-40", "w-32"] as const;
+
+export function PermissionListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <ul aria-hidden className={PERMISSION_LIST} data-slot="permission-list-skeleton">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className="flex h-5 items-center">
+          <Skeleton className={`h-4 ${LINE_WIDTHS[index % LINE_WIDTHS.length]}`} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function PermissionGroupsSkeleton({ groups = 3 }: { groups?: number }) {
+  return (
+    <div aria-hidden className={PERMISSION_GROUPS} data-slot="permission-groups-skeleton">
+      {Array.from({ length: groups }, (_, index) => (
+        <div key={index} className="flex h-8 items-center gap-1.5">
+          <Skeleton className="size-4" />
+          <Skeleton className={`h-5 ${LINE_WIDTHS[index % LINE_WIDTHS.length]}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function PermissionList({
   permissions,
@@ -214,7 +184,7 @@ export function PermissionList({
   const shown = limit === undefined ? permissions : permissions.slice(0, limit);
   const more = permissions.length - shown.length;
   return (
-    <ul className="grid gap-0.5 text-sm" data-testid={testId}>
+    <ul className={PERMISSION_LIST} data-testid={testId}>
       {shown.map((permission) => (
         <li key={permission}>
           <LabelText label={permissionLabel(permission, t)} />
@@ -239,7 +209,7 @@ export function PermissionGroups({
   const { t } = useI18n();
   const groups = permissionGroups(permissions, t);
   return (
-    <div className="flex flex-col gap-3" data-testid={testId}>
+    <div className={PERMISSION_GROUPS} data-testid={testId}>
       {groups.map((group) => (
         <CollapsibleSection
           key={group.key}

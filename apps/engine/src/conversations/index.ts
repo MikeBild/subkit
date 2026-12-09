@@ -11,7 +11,7 @@ export {
   appendUserMessage,
   clearTaskRunCheck,
   completeApprovalBackedElicitation,
-  continueConversationDevLiveTest,
+  continueConversationLiveTest,
   createConversation,
   describeTurnFailure,
   getTaskRunCheck,
@@ -150,6 +150,7 @@ export {
   withoutApprovalHandle,
   workflowInputRecord,
 } from "./public/tool-contract.ts";
+export { openSetupSampleFinalRun } from "./setup-sample.ts";
 export type {
   ConversationTool,
   ToolContext,

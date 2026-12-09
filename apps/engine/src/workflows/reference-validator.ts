@@ -14,7 +14,7 @@ function computeStringLiteralSpans(text: string): Span[] {
   const n = text.length;
   while (i < n) {
     const ch = text.charCodeAt(i);
-    if (ch === 0x27 || ch === 0x22) {
+    if (ch === 0x27 || ch === 0x22 || ch === 0x60) {
       const quote = ch;
       const start = i;
       i++;
@@ -420,20 +420,10 @@ export function validateUnsupportedPlaceholders(
       continue;
     }
     if (step.kind === "transform") {
-      const tx = step as { expression?: string; language?: string };
-      const language = tx.language ?? "javascript";
-      if (tx.expression && language !== "javascript") {
-        visit(step.id, "expression", tx.expression);
-      }
       continue;
     }
     const { for_each: _forEach, data_selector: _dataSelector, ...scannable } = step;
     visit(step.id, "*", scannable);
-  }
-
-  const outputTransform = (def as { output_transform?: unknown }).output_transform;
-  if (typeof outputTransform === "string" && outputTransform.length > 0) {
-    visit("(output_transform)", "output_transform", outputTransform);
   }
 
   return errors;

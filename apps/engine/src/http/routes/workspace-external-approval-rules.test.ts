@@ -54,3 +54,40 @@ test("browser admins edit only their own tenant, adopt deliberately, and detect 
   expect((await put(admin, body)).status).toBe(409);
   expect(await (await get(other)).json()).toMatchObject({ revision: 0, rules: [] });
 });
+
+test("a path relative to the chosen connector is saved as its full URL", async () => {
+  const admin = await login("external-rules-relative");
+  const endpoint = `${ctx.baseUrl}/v1/workspace/approval-rules`;
+  const [connector] = await ctx.db
+    .insert(connectors)
+    .values({
+      tenant_id: admin.payload.tenant_id,
+      slug: "notes",
+      display_name: "Notes",
+      driver: "http",
+      base_url: "https://notes.example.test/api",
+    })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  const rule = (operation: string) => ({
+    expected_tenant_id: admin.payload.tenant_id,
+    revision: 0,
+    rules: [{ area: "http", connector_id: connector.id, operation, mode: "allow" }],
+    adopt: [],
+  });
+  const put = (body: unknown) =>
+    fetch(endpoint, {
+      method: "PUT",
+      headers: browserHeaders(admin),
+      body: JSON.stringify(body),
+    });
+
+  expect((await put(rule("POST https://elsewhere.example.test/notes"))).status).toBe(422);
+  const saved = await put(rule("POST /notes"));
+
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({
+    revision: 1,
+    rules: [{ operation: "POST https://notes.example.test/api/notes", mode: "allow" }],
+  });
+});

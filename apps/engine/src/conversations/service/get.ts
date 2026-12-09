@@ -1,3 +1,4 @@
+import { isFinalRunCard } from "@shared/typed-reply.ts";
 import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
@@ -9,6 +10,7 @@ import {
   conversationToolCalls,
   executions,
 } from "../../db/schema/index.ts";
+import { heldExecutionIds } from "../../execution/index.ts";
 import { stripFileSentinelsForDisplay } from "../../files/sentinel.ts";
 import { loadDraft } from "../draft.ts";
 import { type ToolCallPolicyView, toolCallPolicyView } from "../instruction-cover/view.ts";
@@ -60,6 +62,26 @@ function answerTranscriptText(
   answer: Parameters<typeof resolvedChoiceAnswer>[0] & { tool_name: string },
 ): string | null {
   return resolvedTextAnswer(answer) ?? resolvedChoiceAnswer(answer) ?? resolvedMultiAnswer(answer);
+}
+
+interface ClosedElicitation {
+  readonly id: string;
+  readonly status: string;
+  readonly decision_reason: string | null;
+}
+
+function closedOutput<T extends ClosedElicitation>(
+  closed: T | undefined,
+  resolvedStatus?: (closed: T) => string,
+): Record<string, unknown> {
+  if (!closed) return {};
+  return {
+    status: closed.status === "resolved" && resolvedStatus ? resolvedStatus(closed) : closed.status,
+    elicitation_id: closed.id,
+    ...(closed.status === "timeout" && closed.decision_reason
+      ? { reason: closed.decision_reason }
+      : {}),
+  };
 }
 
 function policyField(confirmation_data: unknown): { policy?: ToolCallPolicyView } {
@@ -152,6 +174,7 @@ export async function getConversation(
                   interpretConfirmDecision(answer.output) === "declined"
                     ? "cancelled"
                     : answer.status,
+                decision_reason: answer.decision_reason,
               },
             ] as const,
           ]
@@ -231,6 +254,28 @@ export async function getConversation(
         expires_at: pendingElicitationRows[0].expires_at.toISOString(),
       }
     : null;
+  const [lastConfirm] = await exec
+    .select({
+      tool_name: conversationElicitations.tool_name,
+      input: conversationElicitations.input,
+      status: conversationElicitations.status,
+      output: conversationElicitations.output,
+    })
+    .from(conversationElicitations)
+    .where(
+      and(
+        eq(conversationElicitations.tenant_id, tenant_id),
+        eq(conversationElicitations.conversation_id, id),
+        eq(conversationElicitations.tool_name, "ask_user_confirm"),
+      ),
+    )
+    .orderBy(desc(conversationElicitations.created_at))
+    .limit(1);
+  const finalRunUnconfirmed =
+    lastConfirm !== undefined &&
+    isFinalRunCard(lastConfirm) &&
+    lastConfirm.status !== "pending" &&
+    (lastConfirm.output as { confirmed?: unknown } | null)?.confirmed !== true;
   const liveTest = draft?.session?.live_test;
   const [liveTestExecution] = liveTest
     ? await exec
@@ -253,8 +298,16 @@ export async function getConversation(
         conversation: conversationRecord,
         draft,
         pendingElicitation,
+        finalRunUnconfirmed,
         liveTestExecution: liveTestExecution
-          ? { execution_id: liveTestExecution.execution_id, status: liveTestExecution.status }
+          ? {
+              execution_id: liveTestExecution.execution_id,
+              status: liveTestExecution.status,
+              held:
+                liveTestExecution.status === "succeeded" &&
+                (await heldExecutionIds(exec, tenant_id, [liveTestExecution.execution_id])).size >
+                  0,
+            }
           : null,
       })
     : null;
@@ -285,24 +338,15 @@ export async function getConversation(
               (c.tool === "ask_user_form" ||
                 ((c.outcome === "pending" || c.outcome === null) &&
                   closedForms.get(c.id)?.status !== "resolved"))
-            ? { status: closedForms.get(c.id)?.status, elicitation_id: closedForms.get(c.id)?.id }
+            ? closedOutput(closedForms.get(c.id))
             : ANSWERED_QUESTION_TOOLS.has(c.tool) && answeredTextCalls.has(c.id)
               ? { status: "resolved", elicitation_id: answeredTextCalls.get(c.id) }
               : closedChoices.has(c.id)
-                ? {
-                    status: closedChoices.get(c.id)?.status,
-                    elicitation_id: closedChoices.get(c.id)?.id,
-                  }
+                ? closedOutput(closedChoices.get(c.id))
                 : confirmations.has(c.id)
-                  ? {
-                      status:
-                        confirmations.get(c.id)?.status === "resolved"
-                          ? confirmations.get(c.id)?.accepted
-                            ? "resolved"
-                            : "declined"
-                          : confirmations.get(c.id)?.status,
-                      elicitation_id: confirmations.get(c.id)?.id,
-                    }
+                  ? closedOutput(confirmations.get(c.id), (closed) =>
+                      closed.accepted ? "resolved" : "declined",
+                    )
                   : historySafeToolPayload(c.tool, c.output),
         approval_required: c.approval_required,
         created_at: c.created_at.toISOString(),

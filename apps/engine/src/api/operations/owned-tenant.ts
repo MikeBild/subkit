@@ -108,7 +108,15 @@ export const requestOwnedTenantDeletionOperation = defineOperation<
     const proof = await ownerProof(scope);
     if (isRejection(proof)) return proof;
     try {
-      return await requestOwnedTenantDeletion({ ...proof, confirmation }, scope.db);
+      return await requestOwnedTenantDeletion(
+        {
+          tenant_id: proof.tenant_id,
+          user_id: proof.user_id,
+          session_id: proof.session_id,
+          confirmation,
+        },
+        scope.db,
+      );
     } catch (error) {
       return lifecycleRejection(error);
     }

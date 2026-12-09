@@ -8,7 +8,7 @@ import {
   conversationTurns,
   hostedTenantUsage,
 } from "../../../db/schema/index.ts";
-import { tenantWorkSnapshot } from "../../../execution/index.ts";
+import { tenantWorkSnapshot, waitForTenantWorkDrain } from "../../../execution/index.ts";
 import { getMockProvider } from "../../../llm/mock-provider.ts";
 import { logRing } from "../../../observability/log-ring.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../tests/setup.ts";
@@ -306,6 +306,7 @@ test("retries a permitted content write exactly once without duplicating its mes
         ),
       );
     expect(completedTurns).toHaveLength(completedTurnsBefore.length + 1);
+    await waitForTenantWorkDrain();
     expect(tenantWorkSnapshot(ctx.tenantId).in_flight).toBe(0);
   } finally {
     if (witnessTimer) clearTimeout(witnessTimer);

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { DIGEST_WORDS } from "@shared/i18n/digest-words.ts";
 import fc from "fast-check";
 import type { AttentionItem, AttentionV1 } from "./attention.ts";
 import {
@@ -200,6 +201,22 @@ test("headline, item and digest rendering preserve labels, null fields and detai
     '- [stopped] connector "conn": execution authority required (1 failure, 2 fixes, 1 skill proposal, 2 collected items to review, by category: alpha 1 | beta 2 | gamma 3 | other 9, v3, prod, step "get_user" http 404, 2 steps blocked, remedy: reconnect) — Needs a decision',
   );
   expect(attentionLine(noSubject)).toBe("- [decide] budget: failing");
+  const de = DIGEST_WORDS.de;
+  expect(attentionHeadline(attention(), "de")).toBe(de.allClear);
+  expect(attentionHeadline(view, "de")).toBe(
+    de.needsAttention(
+      2,
+      [`1 ${de.classWord.stopped}`, `1 ${de.classWord.decide}`],
+      de.unread(["connectors"]),
+    ),
+  );
+  expect(attentionLine(rich, "de")).toContain(
+    [de.failures(1), de.fixes(2), de.skills(1), de.intake(2)].join(", "),
+  );
+  expect(attentionLine(rich, "de")).toContain(
+    `${de.step("get_user", "http 404")}, ${de.stepsBlocked(2)}, ${de.remedy("reconnect")}`,
+  );
+  expect(attentionLine(rich, "de")).not.toBe(attentionLine(rich));
 
   const group: DigestFailureGroup = {
     signature: "wf:fetch:http_4xx",

@@ -229,7 +229,7 @@ let localProgress = ["Data folder", "Datenordner", "AI access", "KI-Zugang", "Lo
 let publicLabels = initialButtons + submitButtons + fieldLabels + errors + welcomeLabels + localChoice
   + localNext + localSkip + localDone + localProgress + [
   "Create a new workspace",
-  "Report a problem", "Fehler melden"
+  "Report a problem", "Problem melden"
 ]
 
 func waitUntil(attempts: Int = 36, _ condition: () -> Bool) -> Bool {

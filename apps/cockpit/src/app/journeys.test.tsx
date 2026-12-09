@@ -3,6 +3,7 @@ import vm from "node:vm";
 import { missingProdCredential, PROD_CONNECTOR } from "@/app/credential-journey-fixtures";
 import { workerSource } from "@/features/pwa/worker-fixture";
 import { de, journeys, mount } from "./journey-fixtures";
+import { runsHref } from "./links";
 import {
   INSTALLATION_BASE as BASE,
   BASE_PERMISSIONS,
@@ -30,20 +31,20 @@ function scopedNotification(href: string): string {
   );
 }
 
-isolated("Overview › Review opens the inbox with the collected entries", async () => {
-  const app = await mount("/");
-  expect(app.find("attention-item-0-primary")?.textContent).toBe(de("overview.action.review"));
-  await app.click("attention-item-0-primary");
+isolated("Inbox › collected entries stand in the inbox with their review action", async () => {
+  const app = await mount("/intake");
   app.at("/intake");
-  expect(app.dom.window.location.search).toBe("?category=all");
-  expect(app.find("knowledge-inbox")).not.toBeNull();
+  expect(app.find("inbox-page")).not.toBeNull();
   expect(app.text()).toContain(intakeEntry.title);
+  expect(app.byText(de("ibx.open"))).not.toBeNull();
+  expect(app.byText(de("overview.action.review"))).toBeNull();
 });
 
-isolated("Overview › Fix opens the workflow at its repair", async () => {
-  const app = await mount("/");
-  expect(app.find("attention-item-1-primary")?.textContent).toBe(de("overview.action.fix"));
-  await app.click("attention-item-1-primary");
+isolated("Inbox › Fix opens the workflow at its repair", async () => {
+  const app = await mount("/intake");
+  app.at("/intake");
+  expect(app.text()).toContain(workflow.name);
+  await app.clickText(de("overview.action.fix"));
   app.at(`/workflows/${WORKFLOW}`);
   expect(app.dom.window.location.hash).toBe("#workflow-automation");
   expect(app.text()).toContain(workflow.name);
@@ -53,15 +54,15 @@ isolated("Overview › Fix opens the workflow at its repair", async () => {
 isolated("Inbox › an entry opens for review", async () => {
   const app = await mount("/intake");
   app.at("/intake");
-  await app.click("kn-row");
+  await app.clickText(intakeEntry.title);
   app.at(`/intake/${INTAKE}`);
   expect(app.text()).toContain(intakeEntry.title);
 });
 
 isolated("a workflow that needs a fix › the repair view names the blocked step", async () => {
-  const app = await mount("/workflows?operating_status=repair_required");
+  const app = await mount("/workflows");
   app.at("/workflows");
-  await app.click("data-table-row-link-0");
+  await app.clickText(workflow.name);
   app.at(`/workflows/${WORKFLOW}`);
   expect(app.find("workflow-diagnosis")?.textContent).toContain("send");
 });
@@ -106,11 +107,68 @@ isolated("a notification click opens its target in a new cockpit window", async 
 });
 
 isolated("All runs › a run opens its detail", async () => {
-  const app = await mount("/");
-  await app.click("overview-all-runs");
+  const app = await mount(runsHref());
+  expect(app.find("runs-sheet-title")?.textContent).toBe(de("runs.all"));
   await app.click("data-table-row-link-0");
   app.at(`/runs/${RUN}`);
   expect(app.text()).toContain(runDetail.result_markdown);
+});
+
+isolated("A run result › JSON output counts as a result, not as no result (F043)", async () => {
+  const app = await mount(`/runs/${RUN}`, {
+    routes: {
+      [`/v1/executions/${RUN}`]: () => ({ ...runDetail, result_markdown: null }),
+      [`/v1/executions/${RUN}/steps`]: () => ({
+        items: [
+          {
+            step_key: "list_issues",
+            kind: "request",
+            status: "succeeded",
+            output_preview: [{ number: 7, title: "Open issue" }],
+          },
+        ],
+        next_cursor: null,
+      }),
+    },
+  });
+  app.at(`/runs/${RUN}`);
+  expect(app.find("run-detail-output-view")).not.toBeNull();
+  expect(app.text()).not.toContain(de("ops.run.resultNone"));
+});
+
+isolated("A run result › one object shows labelled tiles, steps fold into one line", async () => {
+  const app = await mount(`/runs/${RUN}`, {
+    routes: {
+      [`/v1/executions/${RUN}`]: () => ({ ...runDetail, result_markdown: null }),
+      [`/v1/executions/${RUN}/steps`]: () => ({
+        items: [
+          {
+            id: "s1",
+            step_key: "fetch_forecast",
+            kind: "request",
+            status: "succeeded",
+            duration_ms: 128,
+            output_preview: {
+              wetterlage: "Leichter Regen",
+              hoechsttemperatur_c: 6.1,
+              maximale_niederschlagswahrscheinlichkeit_prozent: 100,
+            },
+          },
+        ],
+        next_cursor: null,
+      }),
+    },
+  });
+  app.at(`/runs/${RUN}`);
+  const result = app.find("run-detail-result")?.textContent ?? "";
+  expect(result).toContain("Leichter Regen");
+  expect(result).toContain("Hoechsttemperatur");
+  expect(result).toMatch(/6,1\s°C/);
+  expect(result).not.toContain("hoechsttemperatur_c");
+  expect(app.find("run-detail-steps-summary")?.textContent).toBe("1 Schritt · fertig");
+  expect(app.find("run-detail-step-0")).toBeNull();
+  await app.click("run-detail-steps-toggle");
+  expect(app.find("run-detail-step-0")?.textContent).not.toContain("fetch_forecast");
 });
 
 isolated("A run result › the changed record opens in its source system", async () => {

@@ -65,6 +65,7 @@ export const DiscoveryStrategyNameEnum = z
     "llms-txt",
     "html-scrape",
     "playwright-crawl",
+    "template-documented",
   ])
   .openapi("DiscoveryStrategyName");
 

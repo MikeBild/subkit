@@ -250,6 +250,7 @@ describe("cockpitStreamConds", () => {
     const changes = [
       ["knowledge:read", "knowledge_source.changed"],
       ["file:read", "file.changed"],
+      ["intake:read", "intake.item_changed"],
       ["identity:read", "identity.changed"],
       ["rbac:read", "rbac.changed"],
       ["api_key:read", "api_key.changed"],

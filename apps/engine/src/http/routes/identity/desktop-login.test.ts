@@ -197,7 +197,7 @@ describe("GET /v1/identity/desktop-login/confirm", () => {
     const html = await res.text();
     expect(html).toContain('data-testid="desktop-login-expired"');
     expect(html).toContain("Anmeldung abgelaufen");
-    expect(html).toContain("SubKit · Desktop");
+    expect(html).toContain('<footer class="foot" data-sk-slot="auth-meta"><span>SubKit</span>');
     expect(html).not.toContain("<script");
   });
 });
@@ -374,7 +374,6 @@ describe("desktop sign-in confirmation page", () => {
       look: { locale: "en", scheme: "dark" },
       surface: "auth",
       body: "",
-      context: "",
     }).match(/<style>[\s\S]*?<\/style>/g);
     expect(shared).toHaveLength(1);
     expect(styles[0]).toBe(shared?.[0] as string);

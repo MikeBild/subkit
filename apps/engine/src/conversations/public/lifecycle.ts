@@ -20,6 +20,10 @@ export {
   storeConversationVisibility,
 } from "../persistence/conversation-visibility.ts";
 export {
+  listRecordedToolCalls,
+  type RecordedToolCall,
+} from "../persistence/recorded-tool-calls.ts";
+export {
   type CompactConversationParams,
   type CompactConversationResult,
   compactConversation,
@@ -68,6 +72,7 @@ export {
   type ConversationTurnRelease,
   onConversationTurnReleased,
 } from "../turn-listeners.ts";
+export { withConversationTurnLock } from "../turn-lock.ts";
 export {
   acquireConversationTurn as registerConversationAbort,
   bindConversationTurn,

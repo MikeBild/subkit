@@ -3,7 +3,7 @@
 set -eu
 
 slots=${SUBKIT_TYPECHECK_SLOTS:-2}
-root="${TMPDIR:-/tmp}/subkit-typecheck"
+root="${SUBKIT_TYPECHECK_LOCK_DIR:-/tmp/subkit-typecheck}"
 mkdir -p "$root"
 held=""
 
@@ -49,5 +49,6 @@ else
   tsc --noEmit
   tsc -p apps/cockpit/tsconfig.json
   tsc -p packages/ui/tsconfig.json
+  tsc -p packages/chat-catalog/tsconfig.json
   tsc --noEmit -p apps/desktop/tsconfig.json
 fi

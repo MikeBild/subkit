@@ -40,13 +40,11 @@ export function QuestionDock({
   unanchoredDecision,
   unanchoredChoice,
   unanchoredForm,
-  showPreparation,
   showDraftConflict,
   liveTest,
   showScheduleStep,
   heldTarget,
   targetWorkflowId,
-  showProdLiveTest,
   unsaved,
   readyAutomations,
   readySchedules,
@@ -63,13 +61,11 @@ export function QuestionDock({
   unanchoredDecision: ChatApproval | null;
   unanchoredChoice: ChatChoice | null;
   unanchoredForm: ChatForm | null;
-  showPreparation: boolean;
   showDraftConflict: boolean;
   liveTest: NonNullable<ConversationDetail["resume_summary"]>["live_test"] | null;
   showScheduleStep: boolean;
   heldTarget: HeldSchedule | undefined;
   targetWorkflowId: string | null;
-  showProdLiveTest: boolean;
   unsaved: boolean | undefined;
   readyAutomations: number;
   readySchedules: ReadySchedule[];
@@ -86,7 +82,8 @@ export function QuestionDock({
         <ChatApprovalCard
           approval={unanchoredDecision}
           conversationId={activeId ?? undefined}
-          busy={busy}
+          busy={turn.decidingId === unanchoredDecision.id}
+          locked={busy && turn.decidingId !== unanchoredDecision.id}
           error={decisionErrorFor(unanchoredDecision.id)}
           onDecision={submitApproval}
           testId="chat-approval"
@@ -95,7 +92,8 @@ export function QuestionDock({
       {unanchoredChoice && (
         <ChatChoiceCard
           choice={unanchoredChoice}
-          busy={busy}
+          busy={turn.decidingId === unanchoredChoice.id}
+          locked={busy && turn.decidingId !== unanchoredChoice.id}
           error={decisionErrorFor(unanchoredChoice.id)}
           onAnswer={submitChoice}
           testId="chat-choice"
@@ -104,7 +102,8 @@ export function QuestionDock({
       {unanchoredForm && (
         <ChatFormCard
           form={unanchoredForm}
-          busy={busy}
+          busy={turn.decidingId === unanchoredForm.id}
+          locked={busy && turn.decidingId !== unanchoredForm.id}
           error={decisionErrorFor(unanchoredForm.id)}
           onAnswer={submitForm}
           testId="chat-form"
@@ -146,21 +145,6 @@ export function QuestionDock({
           </div>
         </section>
       ) : null}
-      {showPreparation && (
-        <ChatCard
-          testId="chat-preparation-next-step"
-          title={t("chat.preparation.title")}
-          line={t("chat.preparation.effect")}
-          action={
-            <Button
-              onClick={() => void submitTurn(t("chat.preparation.prompt"))}
-              data-testid="chat-continue-preparation"
-            >
-              {t("chat.preparation.continue")}
-            </Button>
-          }
-        />
-      )}
       {showDraftConflict && (
         <ChatCard
           testId="chat-draft-conflict-next-step"
@@ -188,15 +172,28 @@ export function QuestionDock({
                 testId="chat-live-test-rail"
               />
             ) : (
-              t(`chat.liveTest.${liveTestState(liveTest.status)}`)
+              <span data-state={liveTestState(liveTest.status, liveTest.held)}>
+                {t(`chat.liveTest.${liveTestState(liveTest.status, liveTest.held)}`)}
+              </span>
             )
           }
           action={
-            <Button asChild variant="outline">
-              <a href={absolute(runHref(liveTest.execution_id))} data-testid="chat-live-test-run">
-                {t("chat.liveTest.openRun")}
-              </a>
-            </Button>
+            <>
+              {liveTestState(liveTest.status, liveTest.held) === "held" ? (
+                <Button
+                  disabled={busy || status !== "ready"}
+                  onClick={() => void submitTurn(t("chat.liveTest.runAgainPrompt"))}
+                  data-testid="chat-live-test-run-again"
+                >
+                  {t("chat.liveTest.runAgain")}
+                </Button>
+              ) : null}
+              <Button asChild variant="outline">
+                <a href={absolute(runHref(liveTest.execution_id))} data-testid="chat-live-test-run">
+                  {t("chat.liveTest.openRun")}
+                </a>
+              </Button>
+            </>
           }
         />
       )}
@@ -213,28 +210,12 @@ export function QuestionDock({
               workflowId={targetWorkflowId}
               testId="chat-review-schedule"
               busy={status !== "ready"}
-              onPrepareSingleRun={() => void submitTurn(t("chat.activation.singlePrompt"))}
               onRepair={() => void submitTurn(t("authority.adjustPrompt"))}
             />
           }
         >
           {waitingOn ? <WaitingOnLine name={waitingOn} testId="chat-schedule-waiting-on" /> : null}
         </ChatCard>
-      )}
-      {showProdLiveTest && (
-        <ChatCard
-          testId="chat-live-test-next-step"
-          title={t("chat.liveTest.prepareTitle")}
-          line={t("chat.liveTest.prepareEffect")}
-          action={
-            <Button
-              onClick={() => void submitTurn(t("chat.activation.singlePrompt"))}
-              data-testid="chat-prepare-live-test"
-            >
-              {t("chat.liveTest.prepare")}
-            </Button>
-          }
-        />
       )}
 
       {pairWaiting && !unanchoredDecision && !(showScheduleStep && heldTarget && waitingOn) && (

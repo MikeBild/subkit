@@ -34,6 +34,7 @@ export const CONNECT_CHANNELS = {
   showView: "connect:show-view",
   updateAction: "connect:update-action",
   reportProblem: "connect:report-problem",
+  openLiveView: "connect:open-live-view",
   copyDiagnostics: "connect:copy-diagnostics",
   copyText: "connect:copy-text",
   saveDiagnostics: "connect:save-diagnostics",
@@ -213,6 +214,7 @@ export interface ConnectState {
   local: LocalView;
   platform: PlatformCapabilities;
   defaultServer: string | null;
+  liveActive?: boolean;
   report: ReportView;
 }
 
@@ -277,6 +279,7 @@ export interface ConnectBridge {
   showView(view: ConnectView): Promise<void>;
   updateAction(): Promise<void>;
   reportProblem(): Promise<void>;
+  openLiveView(): Promise<void>;
   copyDiagnostics(): Promise<void>;
   copyText(text: string): Promise<boolean>;
   saveDiagnostics(): Promise<void>;

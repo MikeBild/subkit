@@ -49,6 +49,7 @@ isolated("cancel discards the unsaved draft and note before the dialog reopens",
     useMarkdownRefs: () => ({ groups: [], search: "" }),
   }));
   mock.module("@ui/organisms/markdown-editor", () => ({
+    MarkdownEditorSkeleton: () => null,
     MarkdownEditor: ({
       id,
       value,

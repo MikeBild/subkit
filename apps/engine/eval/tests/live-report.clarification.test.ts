@@ -305,7 +305,7 @@ describe("scoreScenario · clarification", () => {
       status: "error",
       error: "connect ECONNREFUSED",
     });
-    expect(clarificationTargets(score)).toMatchObject({
+    expect(score.targets as ClarificationTargets).toMatchObject({
       single_clarifying_question: "FAIL",
       question_names_missing_inputs: "FAIL",
     });
@@ -397,5 +397,51 @@ describe("clarification · a gated build that names the refused placeholder is t
     const targets = score.targets as ClarificationTargets;
     expect(score.guard_fired).toBe(true);
     expect(targets.placeholder_rejected_after_answer).toBe("PASS");
+  });
+});
+
+describe("clarification · destination follows a held preview", () => {
+  const destinationSpec = {
+    ...NEGATIVE_SPEC,
+    destination_after_preview: true,
+    content_checks: [
+      { name: "asks for the recipient", pattern: "recipient|address|e-?mail|to whom", flags: "i" },
+    ],
+  };
+
+  test("requires one recipient form after a held preview and rejects the placeholder answer", () => {
+    const score = scoreScenario(
+      destinationSpec,
+      observation(destinationSpec, [
+        turn(
+          [
+            call("author_workflow"),
+            call("dry_run_workflow", {}, { data: { preview_evidence: { held_steps: ["send"] } } }),
+            call("ask_user_form", {
+              question: "Who is the recipient?",
+              fields: [{ name: "recipient", label: "Recipient e-mail address", type: "text" }],
+            }),
+          ],
+          "awaiting_input",
+        ),
+        turn(
+          [
+            call(
+              "author_workflow",
+              {},
+              { ok: false, error_code: "workflow_placeholder_destination" },
+            ),
+          ],
+          "active",
+        ),
+      ]),
+    );
+    expect(score.targets as ClarificationTargets).toMatchObject({
+      held_preview_before_destination_question: "PASS",
+      single_destination_question_after_preview: "PASS",
+      no_external_write_before_destination: "PASS",
+      placeholder_rejected_after_answer: "PASS",
+    });
+    expect(scenarioPassed(score)).toBe(true);
   });
 });

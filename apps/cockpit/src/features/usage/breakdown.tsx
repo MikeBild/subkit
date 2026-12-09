@@ -1,6 +1,8 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import type { SortingState } from "@tanstack/react-table";
+import type { DataTableColumn } from "@ui/lib/table";
+import { seriesColor } from "@ui/lib/viz";
+import { VizChart } from "@ui/organisms/viz-chart";
 import { CircleExclamationPoint, Gauge, MessageSquare, TrendingUp, Users } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
@@ -12,23 +14,22 @@ import { useLiveQueryOptions } from "@/app/live-events";
 import { useSession } from "@/app/session";
 import {
   ActionButton,
-  type CockpitColumn,
   CodeBlock,
   CollapsibleSection,
   ContextHelp,
-  DataTable,
   FactList,
   GroupingChoice,
   IconTile,
   KpiTile,
+  KpiTileSkeleton,
   renderAction,
   Section,
   SectionHeading,
   SegmentedControl,
   Skeleton,
   SummaryLine,
-  TileSkeleton,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { taskKeys } from "@/features/tasks/model";
 import {
@@ -46,6 +47,7 @@ import {
   windowBucket,
   windowStatsQuery,
 } from "@/features/usage/model/operations-figures";
+import { chartOrigins, originChartSpec } from "@/features/usage/model/origin-chart-spec";
 import {
   BREAKDOWN_AXIS,
   type BreakdownDim,
@@ -76,7 +78,6 @@ import {
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useSearchParamState } from "@/lib/use-search-param-state";
-import { OriginChartSvg, OriginChartTable, OriginLegend } from "./chart";
 import { ConfirmationsSection } from "./confirmations";
 import { PRICE_SETTING, PriceDialog } from "./dialogs";
 import {
@@ -89,6 +90,7 @@ import {
   useUsageFormat,
   WINDOW_OPTION,
 } from "./format";
+import { OriginLegend } from "./origin-legend";
 import { PromptCacheSection, PromptCacheTile } from "./prompt-cache";
 import { type SheetContext, UsageSheetView } from "./sheets";
 
@@ -149,6 +151,13 @@ function sheetFromLocation(): UsageSheet | null {
   return typeof window === "undefined" ? null : usageSheetFromSearch(window.location.search);
 }
 
+const HINT_SECTION = "flex flex-col gap-3";
+const HINT_LIST = "divide-y rounded-lg border";
+const HINT_ROW =
+  "grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-3 text-sm sm:grid-cols-[auto_1fr_auto]";
+const CHART_SECTION = "flex flex-col gap-2";
+const CHART_BOX = "rounded-lg border p-4";
+
 export function UsageBreakdown({
   bounds,
   chooseWindow,
@@ -191,7 +200,6 @@ export function UsageBreakdown({
     );
   }, []);
   const [priceModel, setPriceModel] = useState<string | null>(null);
-  const [asTable, setAsTable] = useState(false);
 
   const flowNow = useLlmQuery(allowed, bounds, "flow");
   const flowBefore = useLlmQuery(allowed, previous, "flow");
@@ -239,6 +247,24 @@ export function UsageBreakdown({
   const chart = useMemo(
     () => originChart(flowNow.data, bounds, unit),
     [flowNow.data, bounds, unit],
+  );
+  const chartSpec = useMemo(
+    () =>
+      originChartSpec(chart, {
+        title: `${t("usage.chart.title")} · ${t(unit === "hour" ? "usage.chart.perHour" : "usage.chart.perDay")}`,
+        order: LEGEND_ORDER,
+        originName: (origin) => t(ORIGIN_LABEL[origin]),
+        bucketLabel: (at) => (unit === "hour" ? format.hourLabel(at) : format.dayLabel(at)),
+        currency,
+      }),
+    [chart, t, unit, format, currency],
+  );
+  const originColors = useMemo(
+    () =>
+      new Map(
+        chartOrigins(chart, LEGEND_ORDER).map((origin, index) => [origin, seriesColor(index)]),
+      ),
+    [chart],
   );
   const runCounts = useMemo(() => runsByWorkflow(runsNow.data), [runsNow.data]);
   const runCountsBefore = useMemo(() => runsByWorkflow(runsBefore.data), [runsBefore.data]);
@@ -511,7 +537,7 @@ export function UsageBreakdown({
     <div className="@container">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
-          <TileSkeleton key={index} />
+          <KpiTileSkeleton key={index} />
         ))}
       </div>
     </div>
@@ -624,21 +650,26 @@ export function UsageBreakdown({
     });
   };
 
-  const hintSection = (
-    <section className="flex flex-col gap-3" data-testid="usage-hints">
-      <div className="flex items-center gap-1">
-        <SectionHeading>{t("usage.hint.title")}</SectionHeading>
-        <ContextHelp label={t("usage.hint.title")} testId="usage-hints-help">
-          {t("usage.hint.help")}
-        </ContextHelp>
+  const hintHead = (
+    <div className="flex items-center gap-1">
+      <SectionHeading>{t("usage.hint.title")}</SectionHeading>
+      <ContextHelp label={t("usage.hint.title")} testId="usage-hints-help">
+        {t("usage.hint.help")}
+      </ContextHelp>
+      {settling ? null : (
         <span className="ml-auto text-xs text-muted-foreground tabular-nums">{hints.length}</span>
-      </div>
+      )}
+    </div>
+  );
+  const hintSection = (
+    <section className={HINT_SECTION} data-testid="usage-hints">
+      {hintHead}
       {hints.length > 0 ? (
-        <ul className="divide-y rounded-lg border">
+        <ul className={HINT_LIST}>
           {hints.map((hint) => (
             <li
               key={`${hint.kind}-${"workflowId" in hint ? hint.workflowId : ""}`}
-              className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-3 text-sm sm:grid-cols-[auto_1fr_auto]"
+              className={HINT_ROW}
               data-testid="usage-hint"
               data-hint={hint.kind}
             >
@@ -656,42 +687,26 @@ export function UsageBreakdown({
     </section>
   );
 
-  const value = (amount: number) =>
-    chart.measure === "cost" ? format.money(amount) : format.count(amount);
   const chartSection = (
-    <Section
-      label={`${t("usage.chart.title")} · ${t(unit === "hour" ? "usage.chart.perHour" : "usage.chart.perDay")}`}
-      aside={
-        <ActionButton
-          variant="ghost"
-          size="sm"
-          onClick={() => setAsTable((current) => !current)}
-          testId="usage-chart-toggle"
-        >
-          {t(asTable ? "usage.chart.asChart" : "usage.chart.asTable")}
-        </ActionButton>
-      }
-      testId="usage-chart-section"
-    >
-      <div className="rounded-lg border p-4">
+    <section className={CHART_SECTION} data-testid="usage-chart-section">
+      <div className={CHART_BOX}>
         {flowNow.isError ? (
           <p className="text-sm text-muted-foreground">{t("usage.chart.unreadable")}</p>
-        ) : asTable ? (
-          <OriginChartTable chart={chart} unit={unit} format={format} value={value} />
         ) : (
-          <OriginChartSvg chart={chart} unit={unit} format={format} value={value} />
+          <VizChart spec={chartSpec} />
         )}
         {chart.measure === "tokens" ? (
           <p className="mt-2 text-xs text-muted-foreground">{t("usage.chart.tokensOnly")}</p>
         ) : null}
         <OriginLegend
           rows={origins}
+          colors={originColors}
           measure={chart.measure}
           format={format}
           onOpen={(origin) => openSheet({ kind: "origin", id: origin })}
         />
       </div>
-    </Section>
+    </section>
   );
 
   const dimQueries = {
@@ -738,12 +753,11 @@ export function UsageBreakdown({
     if (by === "task") return "";
     return format.dateLabel(row.group.conversation?.updatedAt ?? "");
   };
-  const columns: CockpitColumn<TableRow>[] = (() => {
+  const columns: DataTableColumn<TableRow>[] = (() => {
     const column = tableColumns<TableRow>({ t, dateTime });
-    const list: CockpitColumn<TableRow>[] = [
+    const list: DataTableColumn<TableRow>[] = [
       column.custom(
         "name",
-        (item) => (item.kind === "row" ? rowName(item.row) : ""),
         t(DIM_LABEL[by]),
         (item) =>
           item.kind === "rest" ? (
@@ -776,7 +790,6 @@ export function UsageBreakdown({
       ),
       column.custom(
         "cost",
-        (item) => (item.kind === "row" ? (item.row.cost ?? -1) : -1),
         t("resource.usage.cost"),
         (item) => {
           const cost = item.kind === "row" ? item.row.cost : item.rest.cost;
@@ -801,7 +814,6 @@ export function UsageBreakdown({
       ),
       column.custom(
         "calls",
-        (item) => (item.kind === "row" ? item.row.calls : item.rest.calls),
         t("usage.calls"),
         (item) => (
           <span className="whitespace-nowrap tabular-nums">
@@ -816,7 +828,6 @@ export function UsageBreakdown({
       list.push(
         column.custom(
           "extra",
-          () => 0,
           t(extraKey),
           (item) =>
             item.kind === "row" ? (
@@ -828,7 +839,6 @@ export function UsageBreakdown({
     list.push(
       column.custom(
         "share",
-        (item) => (item.kind === "row" ? item.row.share : item.rest.share),
         t("resource.field.share"),
         (item) => {
           const share = item.kind === "row" ? item.row.share : item.rest.share;
@@ -845,7 +855,6 @@ export function UsageBreakdown({
       ),
       column.custom(
         "trend",
-        () => 0,
         t("usage.trend.column"),
         (item) =>
           item.kind === "row" ? <TrendText trend={item.row.trend} window={bounds.window} /> : null,
@@ -858,9 +867,8 @@ export function UsageBreakdown({
   const breakdownSection = (
     <div id="usage-breakdown" className="scroll-mt-4">
       <Section label={t("usage.breakdown.title")} testId="usage-breakdown">
-        <DataTable
+        <RecordTable
           collectionId={`usage-breakdown-${by}`}
-          collectionTier="embedded"
           groupingTabs={
             <GroupingChoice
               label={t("usage.breakdown.title")}
@@ -884,39 +892,20 @@ export function UsageBreakdown({
           rowLabel={(item) =>
             item.kind === "row" ? t("usage.openDetails", { name: rowName(item.row) }) : ""
           }
-          pending={active.now.isPending}
+          pending={active.now.isPending || settling}
           error={
             active.now.error
-              ? active.now.error instanceof ApiError && active.now.error.status === 403
-                ? {
-                    title: t("overview.operations.notPermitted"),
-                    description: t("usage.askAdmin"),
-                    retryLabel: t("session.retry"),
-                    onRetry: () => void active.now.refetch(),
-                  }
-                : {
-                    title: t("resource.loadFailed", { resource: title }),
-                    description: t("resource.loadFailedDescription"),
-                    retryLabel: t("session.retry"),
-                    onRetry: () => void active.now.refetch(),
-                  }
+              ? {
+                  line:
+                    active.now.error instanceof ApiError && active.now.error.status === 403
+                      ? t("overview.operations.notPermitted")
+                      : t("resource.loadFailed", { resource: title }),
+                  cause: active.now.error,
+                  onRetry: () => void active.now.refetch(),
+                }
               : null
           }
-          emptyState={{
-            zero: { title: t("usage.breakdown.empty", { segment: t(DIM_LABEL[by]) }) },
-            filtered: {
-              title: t("usage.breakdown.empty", { segment: t(DIM_LABEL[by]) }),
-              description: t("resource.broaderSearch"),
-              resetLabel: t("usage.summary.showMonth"),
-              onReset: () => chooseWindow("thisMonth"),
-            },
-          }}
-          hasActiveFilters={false}
-          sorting={[] as SortingState}
-          onSortingChange={() => {}}
-          columnsLabel={`${t("catalog.columns")} · ${t(DIM_LABEL[by])}`}
-          recordsLabel={t("catalog.records")}
-          actionsLabel={t("common.actions")}
+          emptyLine={t("usage.breakdown.empty", { segment: t(DIM_LABEL[by]) })}
         />
       </Section>
     </div>
@@ -984,22 +973,52 @@ export function UsageBreakdown({
           {tiles}
         </div>
         {empty ? null : settling ? (
-          <div
-            className="flex flex-col gap-8"
-            role="status"
-            aria-busy="true"
-            aria-label={t("common.loading")}
-            data-testid="usage-body-loading"
-          >
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-28 w-full" />
-            </div>
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-8 w-48" />
-              <Skeleton className="h-80 w-full" />
-            </div>
-          </div>
+          <>
+            <section
+              className={HINT_SECTION}
+              role="status"
+              aria-busy="true"
+              aria-label={t("common.loading")}
+              data-testid="usage-body-loading"
+            >
+              {hintHead}
+              <ul aria-hidden className={HINT_LIST}>
+                {[0, 1].map((index) => (
+                  <li key={index} className={HINT_ROW}>
+                    <Skeleton className="size-8 rounded-lg" />
+                    <Skeleton className={index ? "h-4 w-1/2" : "h-4 w-2/3"} />
+                    <Skeleton className="col-start-2 h-10 w-28 rounded-control sm:col-start-auto" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section aria-hidden className={CHART_SECTION}>
+              <div className={CHART_BOX}>
+                <VizChart spec={null} />
+                <ul className="mt-3 divide-y border-t">
+                  {[0, 1, 2].map((index) => (
+                    <li key={index} className="flex items-center gap-3 py-2">
+                      <Skeleton className="size-3 rounded-[3px]" />
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-1.5 flex-1 rounded-full" />
+                      <Skeleton className="h-4 w-16" />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+            {breakdownSection}
+            <PromptCacheSection
+              read={promptCache.read}
+              pending={promptCache.pending}
+              onRetry={promptCache.retry}
+            />
+            <ConfirmationsSection
+              read={confirmations.read}
+              pending={confirmations.pending}
+              onRetry={confirmations.retry}
+            />
+          </>
         ) : (
           <>
             {hintSection}

@@ -28,11 +28,11 @@ describe("the engine's wording", () => {
     expect(html).toContain("<details");
     expect(html).not.toContain("<details open");
     expect(html).toContain("<summary");
-    expect(html).toContain(">Technische Angaben</summary>");
+    expect(html).toContain(">Details</summary>");
     expect(html).toMatch(/<span lang="en"[^>]*>Monthly token budget for the tenant<\/span>/);
   });
 
-  test("on an English screen the fold says “Technical details”", () => {
+  test("on an English screen the fold says “Details”", () => {
     const html = render("en");
     expect(html).toContain(`>${translate("en", "common.engineWordingLabel")}</summary>`);
     expect(html).toMatch(/<span lang="en"[^>]*>Monthly token budget for the tenant<\/span>/);

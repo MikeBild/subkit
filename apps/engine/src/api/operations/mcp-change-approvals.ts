@@ -91,7 +91,7 @@ export const putMcpChangeApprovals = defineOperation<z.infer<typeof update>, Vie
     path,
     tags,
     description:
-      "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
+      "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
     body: update,
     response: output,
     errors: { 403: "Administrator required" },

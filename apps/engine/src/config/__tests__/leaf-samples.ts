@@ -62,6 +62,7 @@ export function sampleConfigLeaf(leaf: ConfigLeaf, salt: number): unknown {
         "llm.gateway_headers": {
           "00000000-0000-4000-8000-000000000001": { "X-Cost-Center": "{cost_center}" },
         },
+        "llm.chunk_timeout_ms": { "00000000-0000-4000-8000-000000000001": 1_800_000 },
         "auth.providers": [
           { protocol: "api_key", id: "api-key", label: "SubKit API key" },
           {

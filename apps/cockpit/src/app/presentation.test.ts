@@ -71,7 +71,7 @@ describe("streamed diff frames", () => {
     const diff = asStreamedDiff({
       type: "diff",
       title: "radar-collect-weekly · v4",
-      language: "json",
+      language: "text",
       hunks: [
         { kind: " ", text: "{" },
         { kind: "-", text: '  "data_selector": "data.id"' },
@@ -84,6 +84,17 @@ describe("streamed diff frames", () => {
       { type: "removed", text: '  "data_selector": "data.id"' },
       { type: "added", text: '  "data_selector": "data.result.id"' },
     ]);
+  });
+
+  test("a raw JSON definition diff stays out of the chat (F035)", () => {
+    expect(
+      asStreamedDiff({
+        type: "diff",
+        title: "workflow patch · 3 ops",
+        language: "json",
+        hunks: [{ kind: "+", text: '  "per_page": 100' }],
+      }),
+    ).toBeNull();
   });
 
   test("ignores every other frame and empty diffs", () => {

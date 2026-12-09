@@ -1,0 +1,41 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/forecast",
+    "query": {
+      "latitude": "52.52",
+      "longitude": "13.41",
+      "current": "temperature_2m"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "latitude": 52.52,
+      "longitude": 13.42,
+      "timezone": "GMT",
+      "current": {
+        "time": "2026-01-01T12:00",
+        "interval": 900,
+        "temperature_2m": 3.4
+      }
+    }
+  },
+  "expect": {
+    "url": "https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m",
+    "auth_header": null,
+    "output": {
+      "latitude": 52.52,
+      "longitude": 13.42,
+      "timezone": "GMT",
+      "current": {
+        "time": "2026-01-01T12:00",
+        "interval": 900,
+        "temperature_2m": 3.4
+      }
+    }
+  }
+}

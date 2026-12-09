@@ -1,8 +1,9 @@
 import { ON_DEMAND_SCHEDULE } from "@shared/i18n/authoring-patterns.ts";
-import { detectAuthoringIntent } from "./loop/authoring-intent.ts";
+import { detectAgentAuthoringIntent, detectAuthoringIntent } from "./loop/authoring-intent.ts";
 import type { DraftDocument } from "./types.ts";
 
 type TurnIntent =
+  | "author_agent"
   | "author_connector"
   | "author_workflow"
   | "tenant_read"
@@ -113,9 +114,9 @@ export function planTurnRouting(args: {
         intent: "author_workflow",
         confidence: "medium",
         action:
-          "Continue workflow authoring and ask for the trigger, involved connectors, or expected result.",
-        question: "What should trigger this workflow, and what should a successful run produce?",
-        required_grounding: ["inspect_workflow_draft", "validate_draft"],
+          "Continue workflow authoring on stated defaults until dry_run_workflow shows the real output. Ask before that only for a missing secret or login; ask for a missing destination on the result.",
+        question: null,
+        required_grounding: ["inspect_workflow_draft", "validate_draft", "dry_run_workflow"],
         notes: ["Keep the workflow grounded in real connectors and preview before commit."],
         forbidden_fallbacks: fallbackList(),
       };
@@ -406,6 +407,26 @@ export function planTurnRouting(args: {
     }
   }
 
+  if (detectAgentAuthoringIntent(text)) {
+    return {
+      intent: "author_agent",
+      confidence: "medium",
+      action:
+        "Fill missing non-secret inputs with stated defaults, check AI access with ai_connection_status, build and preview the workflows the agent needs with dry_run_workflow, store the agent with goal, done-when, workflows and schedule through save_task in this turn, then show the real trial output and the assumptions, and offer the one final card that saves, activates and runs it. Call ask_user_form before building only for a missing secret or login; ask for a missing delivery destination on the result after the trial.",
+      question: null,
+      required_grounding: [
+        "ai_connection_status",
+        "author_workflow",
+        "dry_run_workflow",
+        "save_task",
+      ],
+      notes: [
+        "An agent is stored as a task; save_task starts no run and grants no standing permission.",
+      ],
+      forbidden_fallbacks: fallbackList(),
+    };
+  }
+
   const explicitWorkflowCreation = detectAuthoringIntent(text);
 
   if (
@@ -443,7 +464,7 @@ export function planTurnRouting(args: {
       intent: "author_workflow",
       confidence: mode === "workflow_authoring" ? "high" : "medium",
       action:
-        "If required business inputs are missing, call ask_user_form now with one field per missing value. For a delivery, collect the real destination and data source together. An explanatory statement about missing values leaves the user without a question. With all required inputs present, prepare and preview the workflow.",
+        "Fill missing non-secret inputs with stated defaults (a public source that needs no key, input parameters with defaults), build the draft and preview it with dry_run_workflow in this turn, then show the real output and the assumptions. Call ask_user_form before building only for a missing secret or login. A missing delivery destination becomes a workflow input without a default; the preview holds the write, and you ask for it with one ask_user_form field per missing value on the result. An explanatory statement about missing values leaves the user without a question.",
       question: null,
       required_grounding: [
         "author_workflow",

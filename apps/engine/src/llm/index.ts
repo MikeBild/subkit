@@ -3,6 +3,7 @@ export {
   AI_SETUP_CACHE_MS,
   type AiSetupView,
   clearAiSetupCache,
+  readAiPrimary,
   readAiSetup,
   writeAiSelection,
 } from "./ai-setup.ts";
@@ -18,6 +19,7 @@ export {
   reservationEstimateSeconds,
   settledAudioSeconds,
 } from "./core/transcription-reservation.ts";
+export { detectFalseToolAbsence, type FalseToolAbsence } from "./critic/tool-absence.ts";
 export * from "./errors.ts";
 export { LlmAccessMissing, WORKSPACE_AI_ACCESS_MISSING } from "./errors.ts";
 export { runExtractFlow } from "./flows/extract.ts";
@@ -25,7 +27,14 @@ export { runGenerateFlow } from "./flows/generate.ts";
 export type { PatchProposal } from "./flows/repair.ts";
 export { PatchProposalSchema, runRepairFlow } from "./flows/repair.ts";
 export { runSummarizeFlow } from "./flows/summarize.ts";
-export { getMockProvider, resetMockProvider } from "./mock-provider.ts";
+export {
+  cannedConnectorWorkflowPlan,
+  cannedListPrivateGithubReposPlan,
+  cannedListUsersPlan,
+  cannedOpenMeteoBerlinPlan,
+  getMockProvider,
+  resetMockProvider,
+} from "./mock-provider.ts";
 export {
   CATALOG_MODEL_PROVIDERS,
   type CatalogModelEntry,
@@ -85,6 +94,11 @@ export * from "./provider-errors.ts";
 export { chatHistoryWithoutTools } from "./runtime/cache-blocks.ts";
 export { testConnectionCapabilities } from "./runtime/connection-capability-test.ts";
 export {
+  AI_CONNECTION_CHECK_CODES,
+  AI_CONNECTION_CHECK_MESSAGES,
+  type AiConnectionCheckCode,
+} from "./runtime/connection-check.ts";
+export {
   AiConnectionKeyRejected,
   AiConnectionModelSelectionRequired,
   AiConnectionProbeFailed,
@@ -102,9 +116,16 @@ export {
   readModelList,
 } from "./runtime/connection-model-response.ts";
 export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connection-pricing.ts";
+export { isLocalModelServer } from "./runtime/connection-transport.ts";
 export * from "./runtime/context-assembler.ts";
+export {
+  CREATION_DONE_TOOLS,
+  type CreationKind,
+  creationDelivered,
+} from "./runtime/creation-deliverable.ts";
 export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
+export { isBusinessDecisionTool } from "./runtime/permitted-remedy.ts";
 export {
   loadPilotLanguageModel,
   PILOT_LIMITS,
@@ -115,12 +136,23 @@ export {
   pilotRouteForTenant,
 } from "./runtime/pilot-route.ts";
 export { namedModelRoute } from "./runtime/role-route.ts";
+export { isNoSuchTool } from "./runtime/sdk-errors.ts";
 export { prepareStep, type StepRouterSignals, withStepNudge } from "./runtime/step-router.ts";
+export { loadVisibleCatalog } from "./runtime/tenant-summary.ts";
 export { answerCallsTool, toolProbeRequest } from "./runtime/tool-probe.ts";
 export { createToolSelection } from "./runtime/tool-selection.ts";
 export * from "./runtime/transcription.ts";
 export * from "./runtime/workspace-access.ts";
 export * from "./runtime-context.ts";
+export {
+  AI_SELECTION_CHECK_STATES,
+  type AiSelectionCheck,
+  checkSelectedModel,
+  readSelectionCheck,
+  recordSelectionCheck,
+  setSelectionCheckTimingForTests,
+  settleSelectionChecksForTests,
+} from "./selection-check.ts";
 export { parsePlaceholders } from "./substitution/parser.ts";
 export {
   type ResolverContext,

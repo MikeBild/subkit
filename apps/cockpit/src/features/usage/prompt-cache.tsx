@@ -1,4 +1,5 @@
-import { ActionButton, KpiTile, Section, TileSkeleton } from "@/components/cockpit/patterns";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { ActionButton, KpiTile, KpiTileSkeleton, Section } from "@/components/cockpit/patterns";
 import {
   type PromptCacheFlow,
   promptCacheShare,
@@ -65,7 +66,7 @@ export function PromptCacheTile({
   onRetry: () => void;
 }) {
   const { t } = useI18n();
-  if (pending) return <TileSkeleton />;
+  if (pending) return <KpiTileSkeleton />;
   const label = `${t("usage.cache.tile")} · ${period}`;
   const flows = flowsOf(read);
   if (flows === null)
@@ -111,6 +112,33 @@ export function PromptCacheTile({
   );
 }
 
+const FLOW_LIST = "divide-y rounded-lg border";
+const FLOW_ROW =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_4.5rem]";
+const FLOW_BAR =
+  "col-span-2 row-start-2 block h-1.5 w-full rounded-full sm:col-span-1 sm:row-start-auto";
+
+export function PromptCacheFlowsSkeleton({ rows = 3 }: { rows?: number }) {
+  const { t } = useI18n();
+  return (
+    <div role="status" aria-busy="true" data-testid="usage-prompt-cache-loading">
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      <ul aria-hidden className={FLOW_LIST}>
+        {Array.from({ length: rows }, (_, index) => (
+          <li key={index} className={FLOW_ROW}>
+            <span className="flex min-w-0 flex-col gap-1">
+              <Skeleton className={index % 2 ? "h-4 w-24" : "h-4 w-32"} />
+              <Skeleton className="h-3 w-40" />
+            </span>
+            <Skeleton className={FLOW_BAR} />
+            <Skeleton className="ml-auto h-4 w-10" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function PromptCacheSection({
   read,
   pending = false,
@@ -128,7 +156,7 @@ export function PromptCacheSection({
     <Section label={t("usage.cache.title")} testId="usage-prompt-cache">
       <p className="text-sm text-muted-foreground">{t("usage.cache.subtitle")}</p>
       {pending ? (
-        <TileSkeleton />
+        <PromptCacheFlowsSkeleton />
       ) : flows === null ? (
         <p
           className="flex items-center gap-2 text-sm text-muted-foreground"
@@ -149,7 +177,7 @@ export function PromptCacheSection({
           {t("overview.operations.none.cost")}
         </p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className={FLOW_LIST}>
           {flows.map((flow) => {
             const text = flowText(flow.flow);
             const value =
@@ -159,7 +187,7 @@ export function PromptCacheSection({
             return (
               <li
                 key={flow.flow}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_4.5rem]"
+                className={FLOW_ROW}
                 data-testid="usage-prompt-cache-flow"
                 data-flow={flow.flow}
                 data-cache-percent={flow.percent ?? undefined}
@@ -177,7 +205,7 @@ export function PromptCacheSection({
                       ? t("usage.cache.barNoData", { flow: text.label })
                       : t("usage.cache.barLabel", { flow: text.label, percent: flow.percent })
                   }
-                  className="relative col-span-2 row-start-2 block h-1.5 w-full overflow-hidden rounded-full bg-muted sm:col-span-1 sm:row-start-auto"
+                  className={`relative overflow-hidden bg-muted ${FLOW_BAR}`}
                   data-testid="usage-prompt-cache-bar"
                 >
                   {flow.percent === null ? null : (

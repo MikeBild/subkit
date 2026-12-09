@@ -3,8 +3,6 @@ import { auditAwait } from "../audit/audit.ts";
 import { recordToolPolicyConfirmationRequired } from "../audit/recorders/index.ts";
 import { AuditAction } from "../audit/types.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
-import { currentDeploymentMode } from "../config/deployment-mode.ts";
-import { getConfig } from "../config/loader.ts";
 import type { Db } from "../db/client.ts";
 import { conversationMessages, conversationToolCalls } from "../db/schema/index.ts";
 import {
@@ -31,7 +29,6 @@ import {
 import { type PolicyDecideInput, type PolicyDecision, policyDecide } from "../tools/policy.ts";
 import type { ConfirmReason, ToolCategory, ToolModeRule, ToolPolicyMode } from "../tools/types.ts";
 import type { ConversationSurface } from "./lifecycle-view.ts";
-import { namedConnectionChecked, writesModelChecked } from "./model-trust.ts";
 import { carriesCredential, changeAlwaysAsks, isReversibleSubkitChange } from "./subkit-changes.ts";
 import type { ToolEffect, ToolPrecheck, ToolResult } from "./tools/index.ts";
 
@@ -41,7 +38,6 @@ export type ConfirmationState =
   | "confirmed"
   | "partial"
   | "declined"
-  | "auto_declined"
   | "expired"
   | "oauth_success"
   | "oauth_failure";
@@ -61,8 +57,6 @@ function transcriptMarkerFor(state: ConfirmationState, tool: string | undefined)
       return `✗ Declined: ${label}`;
     case "partial":
       return `◐ Partially approved: ${label}`;
-    case "auto_declined":
-      return `✗ Auto-declined: ${label} (superseded by a later message)`;
     case "oauth_success":
       return `✓ OAuth completed: ${label}`;
     case "oauth_failure":
@@ -144,7 +138,6 @@ export function isTerminalState(s: ConfirmationState): boolean {
     s === "confirmed" ||
     s === "partial" ||
     s === "declined" ||
-    s === "auto_declined" ||
     s === "expired" ||
     s === "oauth_success" ||
     s === "oauth_failure"
@@ -168,6 +161,43 @@ export interface GateRecord {
   readonly surface: ConversationSurface;
   readonly tenant_id: string;
   readonly conversation_id: string | null;
+}
+
+export interface WorkspaceRuleCover {
+  readonly rule_ids: readonly string[];
+  readonly revision: number;
+  readonly workflow_id: string;
+}
+
+export async function recordWorkspaceRuleApproval(
+  db: Db,
+  p: {
+    readonly tenant_id: string;
+    readonly principal: ResolvedPrincipal;
+    readonly tool: string;
+    readonly conversation_id: string | null;
+    readonly cover: WorkspaceRuleCover;
+  },
+): Promise<void> {
+  await auditAwait(
+    {
+      tenant_id: p.tenant_id,
+      actor_id: p.principal.id,
+      actor_type: p.principal.kind,
+      action: AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED,
+      resource_type: "workflow",
+      resource_id: p.cover.workflow_id,
+      result: "success",
+      metadata: {
+        approval_kind: "rule",
+        rule_ids: [...p.cover.rule_ids],
+        revision: p.cover.revision,
+        tool: p.tool,
+        ...(p.conversation_id ? { conversation_id: p.conversation_id } : {}),
+      },
+    },
+    db,
+  );
 }
 
 export interface ConfirmGateInput extends PolicyDecideInput {
@@ -389,19 +419,6 @@ export async function recordConfirmationSkipped(
   }
 }
 
-export function writesModelUnchecked(tenantId: string, askBeforeWriting: boolean): boolean {
-  if (askBeforeWriting) return false;
-  const mode = currentDeploymentMode();
-  if (mode !== "local_workspace") return false;
-  const checked = namedConnectionChecked(tenantId);
-  if (checked !== undefined) return !checked;
-  try {
-    return !writesModelChecked(mode, getConfig(tenantId).llm);
-  } catch {
-    return true;
-  }
-}
-
 function changeCandidate(input: ConfirmGateInput): boolean {
   return (
     input.via === "mcp" &&
@@ -430,8 +447,7 @@ async function askedOnlyByDefault(input: ConfirmGateInput, rule: ToolModeRule): 
 }
 
 export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGateResult> {
-  const unchecked = writesModelUnchecked(input.tenant_id, input.ask_before_writing === true);
-  let decision = policyDecide(unchecked ? { ...input, model_checked: false } : input);
+  let decision = policyDecide(input);
   let workspaceRule: Awaited<ReturnType<typeof resolveExternalPolicy>> = null;
   if (
     input.external_call &&
@@ -451,9 +467,11 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       (decision.rule === "connector_trust" || decision.rule === "standing_rule");
     if (workspaceRule) {
       const write = workspaceRule.write;
-      const personalAsk = write && (await askBeforeWritingFor(input.db, input, false));
+      const chosenAsk = write && (await askBeforeWritingFor(input.db, input, false));
+      const personalAsk =
+        chosenAsk && !(decision.kind === "proceed" && decision.rule === "standing_rule");
       const protectedCall =
-        (write && (writesModelUnchecked(input.tenant_id, personalAsk) || personalAsk)) ||
+        (write && personalAsk) ||
         input.execution_data_transfer ||
         input.args.response_mode === "full" ||
         decision.rule === "inline_credential" ||
@@ -477,7 +495,8 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         };
       }
     } else if (
-      existingApproval &&
+      decision.kind === "proceed" &&
+      decision.rule === "connector_trust" &&
       input.category === "tenant_write" &&
       (await askBeforeWritingFor(input.db, input, false))
     ) {
@@ -492,7 +511,6 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
   let changeSettingCovers = false;
   if (
     decision.kind === "needs_confirm" &&
-    !unchecked &&
     changeCandidate(input) &&
     (await askedOnlyByDefault(input, decision.rule))
   ) {
@@ -537,7 +555,13 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
           resource_type: "connector",
           resource_id: workspaceRule.connector_id ?? input.tenant_id,
           result: "success",
-          metadata: { revision: workspaceRule.revision, operation: workspaceRule.operation },
+          metadata: {
+            approval_kind: "rule",
+            rule_ids: workspaceRule.rule_id ? [workspaceRule.rule_id] : [],
+            revision: workspaceRule.revision,
+            operation: workspaceRule.operation,
+            tool: input.approval_tool,
+          },
         },
         input.db,
       );

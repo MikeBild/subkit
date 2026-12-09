@@ -14,6 +14,63 @@ import { memberKey } from "../../tests/setup-member-fixtures.ts";
 setupBrowserMemberships();
 
 describe("first sample workflow", () => {
+  test("a previewed setup sample saves as a draft and opens the existing final card", async () => {
+    const owner = await login("setup-sample-final-card");
+    const auth = headers(owner);
+    const request = async (path: string, body?: unknown) =>
+      fetch(ctx.baseUrl + path, {
+        method: body === undefined ? "GET" : "POST",
+        headers: auth,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const created = await request("/v1/conversations", { setup_sample: "tickets" });
+    expect(created.status).toBe(201);
+    const initial = await created.json();
+    const id = initial.conversation.id;
+    expect(initial.sample_to_save).toBeDefined();
+    const preview = await request(`/v1/conversations/${id}/preview`, {
+      environment: "dev",
+      preview_only: true,
+    });
+    expect(preview.status).toBe(200);
+    const [saved, retried] = await Promise.all([
+      request(`/v1/conversations/${id}/setup-sample/final-run`, {}),
+      request(`/v1/conversations/${id}/setup-sample/final-run`, {}),
+    ]);
+    expect(saved.status).toBe(201);
+    const { elicitation_id } = await saved.json();
+    expect(elicitation_id).toEqual(expect.any(String));
+    expect(retried.status).toBe(201);
+    expect(await retried.json()).toEqual({ elicitation_id });
+    const conversation = await request(`/v1/conversations/${id}`);
+    expect(conversation.status).toBe(200);
+    expect(await conversation.json()).toMatchObject({
+      conversation: {
+        target_workflow_id: expect.any(String),
+        status: "awaiting_input",
+      },
+    });
+    const cards = await request(`/v1/conversations/${id}/cards`);
+    expect(cards.status).toBe(200);
+    expect(await cards.json()).toMatchObject({
+      cards: [
+        expect.objectContaining({
+          elicitation_id,
+          kind: "confirm",
+          state: "open",
+        }),
+      ],
+    });
+    const ordinary = await request("/v1/conversations", {});
+    expect(ordinary.status).toBe(201);
+    const ordinaryConversation = await ordinary.json();
+    const refused = await request(
+      `/v1/conversations/${ordinaryConversation.conversation.id}/setup-sample/final-run`,
+      {},
+    );
+    expect(refused.status).toBe(400);
+  });
+
   test("an invited end user previews each first job on sample data without creating a saved workflow", async () => {
     const owner = await login("setup-sample");
     const { auth } = await memberKey(owner.payload.tenant_id, "setup-sample-invited", "enduser");
@@ -86,6 +143,27 @@ describe("first sample workflow", () => {
       version_id: draft.version_id,
       activation: { expected_current_version_id: null },
     });
+    const reviewedPreview = await request(
+      `/v1/conversations/${resumed.conversation.id}/preview`,
+      ownerHeaders,
+      { environment: "dev", preview_only: true },
+    );
+    expect(reviewedPreview.status).toBe(200);
+    const reviewCard = await request(
+      `/v1/conversations/${resumed.conversation.id}/setup-sample/final-run`,
+      ownerHeaders,
+      {},
+    );
+    expect(reviewCard.status).toBe(201);
+    const reviewedConversation = await (
+      await request(`/v1/conversations/${resumed.conversation.id}`, ownerHeaders)
+    ).json();
+    expect(reviewedConversation.conversation.target_workflow_id).toBe(draft.workflow_id);
+    const unchangedDraft = await (
+      await request(`/v1/workflows/${draft.workflow_id}`, ownerHeaders)
+    ).json();
+    expect(unchangedDraft.current_version_id).toBeNull();
+    expect(unchangedDraft.draft_version_id).toBe(draft.version_id);
     const created = await request("/v1/workflows", ownerHeaders, sampleWorkflow("tickets", "en"));
     expect(created.status).toBe(201);
     const workflow = await created.json();

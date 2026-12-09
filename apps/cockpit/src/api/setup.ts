@@ -25,7 +25,3 @@ export function useSetup(enabled = true) {
     retry: false,
   });
 }
-
-export function useDefaultEnvironment(): SetupEnvironment {
-  return useSetup().data?.default_environment ?? "dev";
-}

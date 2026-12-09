@@ -12,6 +12,8 @@ type NoteFacts = NonNullable<SkillCandidate["facts"]>;
 type CapabilityFacts = Extract<NoteFacts, { kind: "workflow_capability" }>;
 type FailureFacts = Extract<NoteFacts, { kind: "recurring_failure" }>;
 
+const NOTE_LIST = "flex flex-col gap-4";
+
 export function WorkflowDraftingContext({
   workflowId,
   activeVersionId,
@@ -37,7 +39,18 @@ export function WorkflowDraftingContext({
       testId="workflow-drafting-context"
     >
       {query.isPending ? (
-        <DataState state="loading" line={t("workflowPage.draftingContext")} />
+        <DataState
+          state="loading"
+          line={t("workflowPage.draftingContext")}
+          testId="workflow-drafting-context-loading"
+          skeleton={
+            <ul aria-hidden className={NOTE_LIST}>
+              <li className="min-w-0">
+                <FactList items={[]} loading={4} />
+              </li>
+            </ul>
+          }
+        />
       ) : query.isError ? (
         <DataState
           state="error"
@@ -46,7 +59,7 @@ export function WorkflowDraftingContext({
           testId="workflow-drafting-context-error"
         />
       ) : (
-        <ul className="flex flex-col gap-4" data-testid="workflow-drafting-context-notes">
+        <ul className={NOTE_LIST} data-testid="workflow-drafting-context-notes">
           {notes.map((note) => (
             <li key={note.id} className="min-w-0">
               {note.facts.kind === "workflow_capability" ? (

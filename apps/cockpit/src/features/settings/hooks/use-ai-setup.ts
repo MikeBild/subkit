@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type AiSetupTarget, aiSetupKey, readAiSetup, writeAiSelection } from "@/api/ai-setup";
+import {
+  type AiSelectionOptions,
+  type AiSetupTarget,
+  aiSelectionCheckKey,
+  aiSetupKey,
+  readAiSelectionCheck,
+  readAiSetup,
+  writeAiSelection,
+} from "@/api/ai-setup";
 import { apiCall } from "@/api/call";
 import { useSession } from "@/app/session";
 
@@ -12,14 +20,33 @@ export function useAiSetup(enabled = true) {
   });
 }
 
+export const MODEL_CHECK_POLL_MS = 3_000;
+
+export function useAiSelectionCheck(enabled = true) {
+  const { tenant } = useSession();
+  return useQuery({
+    queryKey: aiSelectionCheckKey(tenant.id),
+    queryFn: () => readAiSelectionCheck(),
+    enabled,
+    refetchInterval: (query) =>
+      query.state.data?.status === "pending" ? MODEL_CHECK_POLL_MS : false,
+  });
+}
+
 export function useAiSelection() {
   const { tenant } = useSession();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (next: { primary: AiSetupTarget; fallback: AiSetupTarget | null }) =>
-      writeAiSelection(next.primary, next.fallback),
-    onSuccess: (data) => {
+    mutationFn: (
+      next: { primary: AiSetupTarget; fallback: AiSetupTarget | null } & AiSelectionOptions,
+    ) =>
+      writeAiSelection(next.primary, next.fallback, {
+        ...(next.check ? { check: next.check } : {}),
+        ...(next.switched_from ? { switched_from: next.switched_from } : {}),
+      }),
+    onSuccess: ({ check, ...data }) => {
       client.setQueryData(aiSetupKey(tenant.id), data);
+      client.setQueryData(aiSelectionCheckKey(tenant.id), check);
       return client.invalidateQueries({ queryKey: ["admin", "settings"] });
     },
   });

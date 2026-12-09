@@ -171,13 +171,21 @@ export function docsHref(slug?: string | null, anchor?: string | null): string {
 }
 
 export function attentionHref(filter: { review?: string | null } = {}): string {
-  return filter.review ? `/?review=${filter.review}` : "/";
+  return filter.review ? `/intake?review=${filter.review}` : "/intake";
 }
 
 export function reviewFromUrl(search: string): string | null {
   const raw = new URLSearchParams(search).get("review")?.trim() ?? "";
   if (!raw || raw.length > 200 || !/^[\w.:@-]+$/.test(raw)) return null;
   return raw;
+}
+
+export function reviewSearch(search: string, review: string | null): string {
+  const params = new URLSearchParams(search);
+  if (review) params.set("review", review);
+  else params.delete("review");
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }
 
 export function usageHref(filter: { window?: StatsWindow | null } = {}): string {
@@ -276,10 +284,12 @@ export function chatNewHref(
     executionId?: string | null;
     intakeItemIds?: readonly string[] | null;
     references?: readonly ChatReferenceSeed[] | null;
+    send?: boolean;
   } = {},
 ): string {
   return withQuery("/chat/new", {
     prompt: seed.prompt,
+    send: seed.send && seed.prompt ? "1" : null,
     workflow_id: seed.workflowId,
     connector_id: seed.connectorId,
     execution_id: seed.executionId,
@@ -295,10 +305,12 @@ export function chatSeedFromUrl(search: string): {
   executionId: string | null;
   intakeItemIds: string[];
   references: ChatReferenceSeed[];
+  send: boolean;
 } {
   const params = new URLSearchParams(search);
   return {
     prompt: params.get("prompt") ?? "",
+    send: params.get("send") === "1",
     workflowId: params.get("workflow_id") || null,
     connectorId: params.get("connector_id") || null,
     executionId: params.get("execution_id") || null,

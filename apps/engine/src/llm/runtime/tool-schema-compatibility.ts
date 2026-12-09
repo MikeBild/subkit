@@ -1,4 +1,4 @@
-import { stripPropertyNames } from "@shared/json-schema.ts";
+import { normalizeProviderToolSchema, stripPropertyNames } from "@shared/json-schema.ts";
 import { asSchema, type FlexibleSchema, type JSONSchema7, jsonSchema } from "ai";
 
 const SELF_DESCRIBING_FORMATS = new Set([
@@ -18,8 +18,8 @@ export function supportsToolSchema(schema: Record<string, unknown>): boolean {
   );
 }
 
-export function compactToolJsonSchema(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(compactToolJsonSchema);
+function compactNode(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(compactNode);
   if (!node || typeof node !== "object") return node;
   const source = node as Record<string, unknown>;
   const formatted = typeof source.format === "string" && SELF_DESCRIBING_FORMATS.has(source.format);
@@ -29,9 +29,13 @@ export function compactToolJsonSchema(node: unknown): unknown {
     if (key === "pattern" && formatted) continue;
     if (key === "maximum" && value === Number.MAX_SAFE_INTEGER) continue;
     if (key === "minimum" && value === Number.MIN_SAFE_INTEGER) continue;
-    out[key] = compactToolJsonSchema(value);
+    out[key] = compactNode(value);
   }
   return out;
+}
+
+export function compactToolJsonSchema(node: unknown): unknown {
+  return normalizeProviderToolSchema(compactNode(node));
 }
 
 export async function compatibleToolPalette<T extends { inputSchema: unknown }>(
@@ -43,14 +47,15 @@ export async function compatibleToolPalette<T extends { inputSchema: unknown }>(
     try {
       const original = asSchema(entry.inputSchema as FlexibleSchema<unknown>);
       const schema = await original.jsonSchema;
-      if (!schema || !supportsToolSchema(schema as Record<string, unknown>)) {
+      const sent = schema ? stripPropertyNames(compactToolJsonSchema(schema)) : null;
+      if (!sent || !supportsToolSchema(sent as Record<string, unknown>)) {
         omitted.push(name);
         continue;
       }
       compatible[name] = {
         ...entry,
         inputSchema: jsonSchema(
-          stripPropertyNames(compactToolJsonSchema(schema)) as JSONSchema7,
+          sent as JSONSchema7,
           original.validate ? { validate: original.validate } : {},
         ),
       };

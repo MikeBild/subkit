@@ -92,17 +92,17 @@ export const authorityBoundariesEn = {
 
 export const authorityBoundariesDe: Record<keyof typeof authorityBoundariesEn, string> = {
   "authority.boundary.connectorAdds":
-    "Der Connector hängt an jede Anfrage dieses Schritts eigene Anmelde- oder feste Parameter an.",
+    "Der Konnektor hängt an jede Anfrage dieses Schritts eigene Anmelde- oder feste Parameter an.",
   "authority.boundary.connectorQuery.one":
-    "Der Connector hängt an jede Anfrage den Parameter {names} an, dessen Wert vom Connector kommt und hier nicht angezeigt wird.",
+    "Der Konnektor hängt an jede Anfrage den Parameter {names} an, dessen Wert vom Konnektor kommt und hier nicht angezeigt wird.",
   "authority.boundary.connectorQuery.other":
-    "Der Connector hängt an jede Anfrage die Parameter {names} an, deren Werte vom Connector kommen und hier nicht angezeigt werden.",
+    "Der Konnektor hängt an jede Anfrage die Parameter {names} an, deren Werte vom Konnektor kommen und hier nicht angezeigt werden.",
   "authority.refusal.connector_query_conflict":
-    "Der Connector hängt einen Parameter an, den dieser Schritt auch selbst setzt, also entferne ihn am Schritt oder benenne ihn dort um.",
+    "Der Konnektor hängt einen Parameter an, den dieser Schritt auch selbst setzt, also entferne ihn am Schritt oder benenne ihn dort um.",
   "authority.refusal.connector_query_unresolved":
-    "SubKit kann nicht erkennen, welche Parameter der Connector an diese Anfrage anhängt, also prüfe seine Zugangsdaten und starte die Prüfung erneut.",
+    "SubKit kann nicht erkennen, welche Parameter der Konnektor an diese Anfrage anhängt, also prüfe seine Zugangsdaten und starte die Prüfung erneut.",
   "authority.refusal.connector_query_needs_boundary":
-    "Der Connector hängt eigene Parameter an diesen Lesezugriff an, deshalb braucht der Schritt vor der Freigabe eine Grenze, die sie nennt.",
+    "Der Konnektor hängt eigene Parameter an diesen Lesezugriff an, deshalb braucht der Schritt vor der Freigabe eine Grenze, die sie nennt.",
   "authority.boundary.bodyPagingNote.one":
     "Dieser Schritt liest 1 Seite, und im gesendeten Inhalt dürfen sich nur die Felder zum Blättern ändern.",
   "authority.boundary.bodyPagingNote.other":
@@ -142,7 +142,7 @@ export const authorityBoundariesDe: Record<keyof typeof authorityBoundariesEn, s
   "authority.refusal.mcp_tool_not_literal":
     "Eine Grenze braucht genau einen festen Tool-Namen, und dieser Schritt wählt das Tool erst, während der Workflow läuft.",
   "authority.refusal.mcp_server_unresolved":
-    "Der Connector hat keine brauchbare Server-Adresse, also hat der Tool-Aufruf kein festes Ziel.",
+    "Der Konnektor hat keine brauchbare Server-Adresse, also hat der Tool-Aufruf kein festes Ziel.",
   "authority.refusal.mcp_runtime_value_outside_arguments":
     "Nur Argumentwerte dürfen variieren, und dieser Schritt legt einen anderen Wert erst fest, während der Workflow läuft.",
   "authority.refusal.mcp_argument_placeholder_unsupported":
@@ -156,14 +156,14 @@ export const authorityBoundariesDe: Record<keyof typeof authorityBoundariesEn, s
   "authority.refusal.mcp_tool_changed":
     "Der Server beschreibt dieses Tool anders, als der Schritt es festhält, also bitte den Assistenten, den Schritt zu aktualisieren, und prüfe erneut.",
   "authority.refusal.mcp_tool_unavailable":
-    "SubKit konnte dieses Tool gerade nicht auf dem Server finden, also prüfe den Connector und starte die Prüfung erneut.",
+    "SubKit konnte dieses Tool gerade nicht auf dem Server finden, also prüfe den Konnektor und starte die Prüfung erneut.",
   "authority.refusal.device_not_allowed":
     "Das Gerät hat das noch nicht erlaubt, also erlaube es in SubKit auf dem Gerät unter „Lokale Fähigkeiten“ und prüfe dann erneut.",
   "authority.device.mayRun": "Darf auf „{device}“ laufen",
   "authority.device.unnamed": "Desktop-Gerät",
   "authority.device.waiting": "Der Run wartet, bis das Gerät wieder da ist.",
   "authority.device.required":
-    "Ohne das Gerät kann dieser Workflow nicht laufen, also setz den Haken, um ihn freizugeben.",
+    "Ohne das Gerät kann dieser Workflow nicht laufen, also aktiviere die Checkbox, um ihn freizugeben.",
   "authority.device.elsewhere":
     "Diesen Workflow gibst du nur auf „{device}“ frei, also öffne SubKit dort.",
   "authority.device.refusal.device_approval_elsewhere":

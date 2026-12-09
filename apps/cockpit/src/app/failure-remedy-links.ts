@@ -1,4 +1,4 @@
-import type { FailureFacts, FailureRemedyKind } from "@/lib/failure-remedy";
+import { type FailureFacts, type FailureRemedyKind, isAiAccessCode } from "@/lib/failure-remedy";
 import {
   absolute,
   attentionHref,
@@ -6,6 +6,7 @@ import {
   connectorHref,
   connectorsHref,
   peopleHref,
+  settingsHref,
   workflowAutomationHref,
 } from "./links";
 import { loginHref } from "./login-href";
@@ -33,7 +34,9 @@ export function failureRemedyHref(
         chatNewHref({ prompt, workflowId: facts.workflowId, connectorId: facts.connectorId }),
       );
     case "admin":
-      return absolute(peopleHref());
+      return absolute(
+        isAiAccessCode(facts.code) ? settingsHref(null, { area: "ai" }) : peopleHref(),
+      );
     case "new_conversation":
       return absolute(chatNewHref());
   }

@@ -17,21 +17,6 @@ type StoredFile = components["schemas"]["File"] & {
   usage?: { workflows: number; conversations: number };
 };
 
-export function matches(q: string, ...texts: (string | null | undefined)[]): boolean {
-  const n = q.trim().toLocaleLowerCase();
-  return !n || texts.some((t) => (t ?? "").toLocaleLowerCase().includes(n));
-}
-
-export function groupBy<T>(items: readonly T[], key: ((x: T) => string) | null): [string, T[]][] {
-  if (!key) return [["", [...items]]];
-  const m = new Map<string, T[]>();
-  for (const it of items) {
-    const g = key(it);
-    m.set(g, [...(m.get(g) ?? []), it]);
-  }
-  return [...m.entries()];
-}
-
 export function relTime(iso: string, now: number, locale: string): string {
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
   const min = Math.round((new Date(iso).getTime() - now) / 60000);
@@ -449,4 +434,13 @@ export function sectionTarget(
   if (endpoint) return { kind: "endpoint", endpoint };
   const section = sections.find((x) => x.key === key);
   return section ? { kind: "section", section } : null;
+}
+
+export const SUPPORT_CATEGORY = "support";
+
+const SUPPORT_CONVERSATION = /^- conversation_id: ([0-9a-f-]{36})$/m;
+
+export function supportConversationOf(entry: Pick<EntryView, "category" | "body">): string | null {
+  if (entry.category !== SUPPORT_CATEGORY) return null;
+  return SUPPORT_CONVERSATION.exec(entry.body)?.[1] ?? null;
 }

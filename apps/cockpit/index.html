@@ -24,10 +24,29 @@
       // exact hash and does not allow arbitrary inline scripts.
       var stored
       var dark
+      var locale
+      var languages
+      var index
+      var base
       try {
         stored = localStorage.getItem('sk-cockpit-theme')
         dark = stored === 'dark' || ((!stored || stored === 'system') && matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.classList.toggle('dark', dark)
+      } catch {}
+      try {
+        locale = localStorage.getItem('sk-cockpit-locale')
+        if (locale !== 'de' && locale !== 'en') {
+          locale = 'en'
+          languages = navigator.languages || [navigator.language || '']
+          for (index = 0; index < languages.length; index++) {
+            base = String(languages[index]).trim().toLowerCase().split('-')[0]
+            if (base === 'de' || base === 'en') {
+              locale = base
+              break
+            }
+          }
+        }
+        document.documentElement.lang = locale
       } catch {}
     </script>
   </head>

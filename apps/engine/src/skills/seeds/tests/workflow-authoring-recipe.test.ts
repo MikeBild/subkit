@@ -17,15 +17,15 @@ const conversationalAuthoring = readFileSync(
   "utf-8",
 );
 
-describe("conversational-authoring.md · ask-first for destinations (step 4)", () => {
-  test("step 4 asks for a missing destination before author_workflow and names the engine gate", () => {
+describe("conversational-authoring.md · destination on the result card (step 4)", () => {
+  test("step 4 builds and previews first, asks for a missing destination on the result and names the engine gate", () => {
     const step4 = conversationalAuthoring
       .split("\n")
       .find((line) => line.startsWith("4. Build the workflow second."));
     expect(step4).toBeDefined();
-    expect(step4).toContain(
-      "ask for it with one `ask_user_text`/`ask_user_form` BEFORE `author_workflow`",
-    );
+    expect(step4).not.toContain("BEFORE `author_workflow`");
+    expect(step4).toContain("do not ask before building");
+    expect(step4).toContain("ask for it with one `ask_user_form` on that result");
     expect(step4).toContain("the engine rejects placeholder destinations");
     expect(step4).toContain("`requires_user_input: true`");
   });
@@ -45,8 +45,8 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
     const expectedAnchors = [
       "1. **Load skills.**",
       "2. **`list_connectors`.**",
-      "3. **`probe_connector` (MANDATORY",
-      "4. **`call_connector` (probe supplement).**",
+      "3. **Read-only `probe_connector` (MANDATORY",
+      "4. **Read-only `call_connector` (probe supplement).**",
       "5. **`search_docs` and `search_knowledge`.**",
       "6. **Only then** call `author_workflow`",
     ];
@@ -60,6 +60,17 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
 
   test("explicitly documents 'load more skills rather than fewer'", () => {
     expect(workflowAuthoring).toMatch(/load more skills rather than fewer/i);
+  });
+
+  test("uses only read discovery and holds a write-only connector for preview", () => {
+    expect(workflowAuthoring).toMatch(/Never\s+use POST, PUT, PATCH or DELETE as discovery/i);
+    expect(workflowAuthoring).toMatch(/documented request contract/i);
+    expect(workflowAuthoring).toMatch(/held preview/i);
+  });
+
+  test("declares a missing destination as input, previews it held, then asks", () => {
+    expect(workflowAuthoring).toMatch(/required input without\s+a default/i);
+    expect(workflowAuthoring).toMatch(/held preview,\s*then ask/i);
   });
 });
 

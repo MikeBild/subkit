@@ -135,6 +135,29 @@ describe("GET /docs.json", () => {
     expect(Object.keys(JSON.parse(body)).sort()).toEqual(["locales", "pages", "sections"]);
   });
 
+  test("each documentation artifact digest matches the bytes its url serves", async () => {
+    const app = buildApp();
+    const descriptor = (await (
+      await app.request("/.well-known/service-descriptor.json")
+    ).json()) as {
+      artifacts: Record<
+        "docs_json" | "llms_txt" | "llms_full_txt",
+        { url: string; sha256: string }
+      >;
+    };
+    for (const key of ["docs_json", "llms_txt", "llms_full_txt"] as const) {
+      const { url, sha256 } = descriptor.artifacts[key];
+      expect(new URL(url).origin).toBe(ORIGIN);
+      const res = await app.request(new URL(url).pathname);
+      expect(res.status).toBe(200);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      expect({ key, sha256: createHash("sha256").update(bytes).digest("hex") }).toEqual({
+        key,
+        sha256,
+      });
+    }
+  });
+
   test("tells the desktop app its minimum version and where it signs in", async () => {
     const descriptor = (await (
       await buildApp().request("/.well-known/service-descriptor.json")

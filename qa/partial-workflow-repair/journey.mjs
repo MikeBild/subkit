@@ -37,10 +37,10 @@ export async function checkPartialRepair({api, login, owner, report, reviewer, b
   report.before = draftExpressions(before);
   report.pendingPrompt = before.resume_summary?.pending_approval?.prompt ?? null;
   assert.deepEqual(report.before, original);
-  const responsePath = path + '/elicitations/' + opened.pending_elicitation_id + '/respond';
+  const responsePath = path + '/cards/' + opened.pending_elicitation_id + '/act';
   if (process.env.QA_PARTIAL_REPAIR_INVALID_ANSWER === '1') {
     report.expected = 'A response marked partial with no selected indices is rejected and applies no edits. The reopened prompt still accepts an explicit selection.';
-    const answer = {output: {confirmed: true, partial: true}};
+    const answer = {action: 'answer', output: {confirmed: true, partial: true}};
     const malformed = await api(responsePath, {page: reopened, method: 'POST', expect: null, body: answer});
     report.malformed = {request: answer, http: report.observations.at(-1).http, code: malformed?.code,
       after: draftExpressions(await api(path))};
@@ -52,9 +52,9 @@ export async function checkPartialRepair({api, login, owner, report, reviewer, b
     assert.equal(report.malformed.http, 422);
   }
   const result = await api(responsePath, {page: reopened, method: 'POST', body: {
-    output: {confirmed: true, partial: true, approved_indices: [1]},
+    action: 'answer', output: {confirmed: true, partial: true, approved_indices: [1]},
   }});
-  report.submitted = {status: result.status, selected: [1], eventTypes: result.events?.map(event => event.type)};
+  report.submitted = {status: result.outcome?.status, selected: [1], eventTypes: result.outcome?.events?.map(event => event.type)};
   const after = await api(path);
   report.after = draftExpressions(after);
   report.persistedWorkflowVersion = (await api('/v1/workflows/' + workflow.id)).current_version_id;

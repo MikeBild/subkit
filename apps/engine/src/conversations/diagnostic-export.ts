@@ -12,7 +12,9 @@ import { OPENAPI_INFO } from "../http/openapi.ts";
 import { collectDiagnosticContext, type DiagnosticContext } from "./diagnostic-context.ts";
 import { DIAGNOSTIC_COLLECTION_BYTES, diagnosticParts } from "./diagnostic-parts.ts";
 
-async function persistExport(ctx: DiagnosticContext, filename: string, bytes: Uint8Array) {
+type ExportScope = Pick<DiagnosticContext, "db" | "tenant_id" | "conversation_id" | "principal">;
+
+async function persistExport(ctx: ExportScope, filename: string, bytes: Uint8Array) {
   const principal = ctx.principal;
   if (!principal) throw new Error("Authenticated caller required");
   const saved = await persistInlineUpload(ctx.db, {
@@ -115,5 +117,32 @@ export async function exportDiagnosticContext(ctx: DiagnosticContext, now: Date)
     unavailable: manifestArtifacts
       .filter((artifact) => artifact.status !== "complete")
       .map(({ name, reason }) => ({ name, reason })),
+  };
+}
+
+export async function exportSupportDiagnostics(
+  ctx: ExportScope,
+  artifact: { name: string; data: unknown },
+  now: Date,
+) {
+  const bytes = new TextEncoder().encode(JSON.stringify(artifact.data));
+  const file = await persistExport(ctx, `${artifact.name}.json`, bytes);
+  const parts = diagnosticParts(artifact.name, file.id, bytes);
+  return {
+    parts,
+    engine_version: OPENAPI_INFO.version,
+    manifest: {
+      collected_at: now.toISOString(),
+      window_start: new Date(now.getTime() - 86_400_000).toISOString(),
+      window_end: now.toISOString(),
+      artifacts: [
+        {
+          name: artifact.name,
+          media_type: "application/json",
+          status: "complete",
+          parts: parts.map(({ data: _data, ...part }) => part),
+        },
+      ],
+    },
   };
 }

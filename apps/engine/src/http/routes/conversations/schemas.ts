@@ -181,6 +181,7 @@ export const ConversationDetailSchema = z
           .object({
             execution_id: z.string(),
             status: z.string(),
+            held: z.boolean(),
           })
           .nullable(),
         last_successful_probe: z.string().nullable(),

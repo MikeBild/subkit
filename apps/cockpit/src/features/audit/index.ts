@@ -6,14 +6,9 @@ export {
   SOURCES,
   validUrlUuid,
 } from "./model/audit-filter-state";
+export { type AuditKind, auditSentence, entryKind } from "./model/audit-kinds";
 export { ACCESS_KEYS, accessLabel, SOURCE_KEYS, sourceLabel } from "./model/audit-labels";
-export {
-  type AuditKind,
-  auditKind,
-  auditQuery,
-  auditTone,
-  highlightedEntry,
-} from "./model/audit-model";
+export { auditQuery, highlightedEntry } from "./model/audit-model";
 export { auditTaskFacts } from "./model/audit-task";
 export {
   AUDIT_GROUPS,

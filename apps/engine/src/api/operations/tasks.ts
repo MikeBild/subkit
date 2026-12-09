@@ -1,25 +1,32 @@
 import { z } from "@hono/zod-openapi";
+import {
+  INVALID_CURSOR_HINT,
+  TASK_COLLECTION_STATES,
+  TASK_STATE_DESCRIPTION,
+  type TaskCollectionState,
+} from "@shared/collection-states.ts";
 import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { ToolResult } from "../../conversations/tools/index.ts";
+import { InvalidCollectionCursorError } from "../../db/index.ts";
 import { HttpError } from "../../http/errors.ts";
 import { requestLanguage } from "../../http/routes/conversations/locale.ts";
 import { chooseEnvironment } from "../../identity/core/default-environment.ts";
 import { workspaceLanguage } from "../../identity/index.ts";
 import { personalDefaultEnvironment } from "../../identity/setup-preferences.ts";
 import {
-  countTasks,
   createTask,
   deleteTask,
   getTask,
   type ListTasksParams,
-  listTasks,
+  listTaskCollection,
   pauseTask,
   resumeTask,
   type Task,
   TaskCreateInputSchema,
   type TaskCreateRequest,
+  type TaskFacets,
   TaskLifecycleSchema,
   TaskRunSchema,
   TaskSchema,
@@ -31,6 +38,13 @@ import {
 import { type TaskView, TaskViewSchema, withTaskListView } from "../../tasks/list-view.ts";
 import { now } from "../../utils/clock.ts";
 import { CategoryFilterSchema } from "../catalog-metadata.ts";
+import {
+  CollectionCursorSchema,
+  CountRecordSchema,
+  FacetsFlagSchema,
+  NextCursorSchema,
+  stateFacetSchema,
+} from "../collection-facets.ts";
 import { IdParam, paginatedResponse } from "../common-schemas.ts";
 import {
   defineOperation,
@@ -125,16 +139,24 @@ const TaskListQuery = z
       .optional()
       .describe("Only tasks created from a message of this conversation."),
     category: CategoryFilterSchema.optional(),
-    q: z.string().min(1).max(200).optional(),
+    q: z.string().min(1).max(200).optional().describe("Matches name, goal or description."),
+    state: z.enum(TASK_COLLECTION_STATES).optional().describe(TASK_STATE_DESCRIPTION),
     sort: z.enum(["name", "updated_at", "created_at"]).optional(),
     order: z.enum(["asc", "desc"]).optional(),
     limit: z.coerce.number().int().positive().max(200).optional(),
     offset: z.coerce.number().int().min(0).optional(),
+    cursor: CollectionCursorSchema,
+    facets: FacetsFlagSchema,
   })
   .openapi("ListTasksQuery");
 
 const TaskListResponse = paginatedResponse(TaskViewSchema, "TaskListResponse").extend({
   total: z.number().int().nonnegative(),
+  next_cursor: NextCursorSchema,
+  facets: z
+    .object({ state: stateFacetSchema(TASK_COLLECTION_STATES), category: CountRecordSchema })
+    .optional()
+    .describe("Present only with facets=true."),
 });
 
 const TaskUpdateResponse = TaskSchema.extend({
@@ -159,6 +181,17 @@ interface TaskListResult {
   readonly total: number;
 }
 
+interface TaskCollectionInput extends TaskListInput {
+  readonly state?: TaskCollectionState | undefined;
+  readonly cursor?: string | undefined;
+  readonly facets?: boolean;
+}
+
+interface TaskCollectionResult extends TaskListResult {
+  readonly next_cursor: string | null;
+  readonly facets: TaskFacets | null;
+}
+
 interface TaskIdInput {
   readonly id: string;
 }
@@ -167,8 +200,11 @@ function idFrom(param: unknown): TaskIdInput {
   return { id: (param as TaskIdInput).id };
 }
 
-function listInputFromQuery(q: ListQuery): TaskListInput {
+function listInputFromQuery(q: ListQuery): TaskCollectionInput {
   return {
+    ...(q.state ? { state: q.state } : {}),
+    ...(q.cursor ? { cursor: q.cursor } : {}),
+    facets: q.facets === "true",
     ...(q.lifecycle ? { lifecycle: q.lifecycle } : {}),
     ...(q.owner_id ? { owner_id: q.owner_id } : {}),
     ...(q.source_conversation_id ? { source_conversation_id: q.source_conversation_id } : {}),
@@ -204,29 +240,34 @@ function taskSummary(task: TaskView) {
   };
 }
 
-async function listVisibleTasks(
+async function listTaskCollectionPage(
   scope: OperationScope,
-  input: TaskListInput,
-): Promise<TaskListResult | Rejection> {
+  input: TaskCollectionInput,
+): Promise<TaskCollectionResult | Rejection> {
   const principal = taskPrincipal(scope);
   if (isRejection(principal)) return principal;
-  const params = { tenant_id: scope.tenant_id, principal, ...input };
-  const [items, total] = await Promise.all([
-    listTasks(params, scope.db),
-    countTasks(params, scope.db),
-  ]);
-  return {
-    items: await withTaskListView(scope.db, scope.tenant_id, items, new Date(now())),
-    total,
-  };
+  try {
+    const page = await listTaskCollection(
+      { tenant_id: scope.tenant_id, principal, ...input },
+      scope.db,
+    );
+    return {
+      ...page,
+      items: await withTaskListView(scope.db, scope.tenant_id, page.items, new Date(now())),
+    };
+  } catch (error) {
+    if (error instanceof InvalidCollectionCursorError)
+      return reject.status(400, "invalid_cursor", error.message, undefined, INVALID_CURSOR_HINT);
+    throw error;
+  }
 }
 
-export const listTasksOperation = defineOperation<TaskListInput, TaskListResult>({
+export const listTasksOperation = defineOperation<TaskCollectionInput, TaskCollectionResult>({
   id: "task.list",
   summary: "List tasks; a person sees their own tasks, an admin sees all",
   permission: "task:read",
   effect: "read",
-  handler: listVisibleTasks,
+  handler: listTaskCollectionPage,
   http: {
     method: "get",
     path: "/v1/tasks",
@@ -234,7 +275,12 @@ export const listTasksOperation = defineOperation<TaskListInput, TaskListResult>
     query: TaskListQuery,
     response: TaskListResponse,
     toInput: ({ query }) => listInputFromQuery(query as ListQuery),
-    toBody: ({ items, total }) => ({ items, total }),
+    toBody: ({ items, total, next_cursor, facets }) => ({
+      items,
+      total,
+      next_cursor,
+      ...(facets ? { facets } : {}),
+    }),
   },
   tool: {
     name: TASK_TOOL_CONTRACTS.list_tasks.name,
@@ -246,6 +292,10 @@ export const listTasksOperation = defineOperation<TaskListInput, TaskListResult>
       return {
         ...(args.category ? { category: args.category } : {}),
         ...(args.lifecycle ? { lifecycle: args.lifecycle } : {}),
+        ...(args.q ? { q: args.q } : {}),
+        ...(args.state ? { state: args.state } : {}),
+        ...(args.cursor ? { cursor: args.cursor } : {}),
+        facets: args.facets === true,
         sort: "name",
         order: "asc",
         limit: args.limit ?? TASK_TOOL_LIST_DEFAULT_LIMIT,
@@ -255,7 +305,9 @@ export const listTasksOperation = defineOperation<TaskListInput, TaskListResult>
     toResult: (outcome, input) => {
       if (isRejection(outcome)) return taskToolFailure(outcome);
       const offset = input.offset ?? 0;
-      const has_more = offset + outcome.items.length < outcome.total;
+      const has_more = input.cursor
+        ? outcome.next_cursor !== null
+        : offset + outcome.items.length < outcome.total;
       return {
         ok: true,
         data: {
@@ -263,20 +315,22 @@ export const listTasksOperation = defineOperation<TaskListInput, TaskListResult>
           limit: input.limit ?? TASK_TOOL_LIST_DEFAULT_LIMIT,
           offset,
           has_more,
-          ...(has_more ? { next_offset: offset + outcome.items.length } : {}),
+          ...(has_more && !input.cursor ? { next_offset: offset + outcome.items.length } : {}),
           tasks: outcome.items.map(taskSummary),
+          ...(outcome.next_cursor ? { next_cursor: outcome.next_cursor } : {}),
+          ...(outcome.facets ? { facets: outcome.facets } : {}),
         },
       };
     },
   },
 });
 
-export const findTaskOperation = defineOperation<TaskListInput, TaskListResult>({
+export const findTaskOperation = defineOperation<TaskCollectionInput, TaskCollectionResult>({
   id: "task.find",
   summary: "Search tasks by name, goal or description",
   permission: "task:read",
   effect: "read",
-  handler: listVisibleTasks,
+  handler: listTaskCollectionPage,
   tool: {
     name: TASK_TOOL_CONTRACTS.find_task.name,
     description: TASK_TOOL_CONTRACTS.find_task.description,

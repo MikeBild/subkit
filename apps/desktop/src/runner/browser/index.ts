@@ -18,6 +18,7 @@ import type { DeviceAdapter } from "../adapter.ts";
 import { type BrowserFiles, createBrowserAdapter, type DownloadSink } from "./actions.ts";
 import { type AgentBrowserClient, createAgentBrowserProcess } from "./agent-browser.ts";
 import { type FilteringProxy, type ProxyDecisionEvent, startFilteringProxy } from "./proxy.ts";
+import { createSessionLimit } from "./session-limit.ts";
 import { closeBrowser } from "./teardown.ts";
 import type { SecretTickets } from "./vault-actions.ts";
 
@@ -96,10 +97,21 @@ export function createBrowserCapability(
     return client;
   };
 
-  const lazyClient = (partition: string): AgentBrowserClient => ({
+  const directClient = (partition: string): AgentBrowserClient => ({
     async call(tool, args, signal) {
       const running = await proxyReady();
       return clientFor(partition, running.url).call(tool, args, signal);
+    },
+  });
+
+  const sessions = createSessionLimit(options.config.max_sessions, (partition) =>
+    closeBrowser(directClient(partition), layout, partition),
+  );
+
+  const lazyClient = (partition: string): AgentBrowserClient => ({
+    async call(tool, args, signal) {
+      await sessions.open(partition);
+      return directClient(partition).call(tool, args, signal);
     },
   });
 
@@ -123,7 +135,8 @@ export function createBrowserCapability(
       rules = CLOSED_RULES;
       const running = proxy === null ? null : await proxy;
       running?.closeConnections();
-      await closeBrowser(lazyClient(partition), layout, partition);
+      sessions.closed(partition);
+      await closeBrowser(directClient(partition), layout, partition);
     },
     ...(options.onStep ? { onStep: options.onStep } : {}),
     ...(options.tickets ? { tickets: options.tickets } : {}),
@@ -133,9 +146,10 @@ export function createBrowserCapability(
     rules = CLOSED_RULES;
     if (proxy !== null) (await proxy).closeConnections();
     await Promise.all(
-      [...clients.keys()].map((partition) =>
-        closeBrowser(lazyClient(partition), layout, partition),
-      ),
+      [...clients.keys()].map((partition) => {
+        sessions.closed(partition);
+        return closeBrowser(directClient(partition), layout, partition);
+      }),
     );
   };
 

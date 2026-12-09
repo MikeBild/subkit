@@ -47,7 +47,7 @@ import {
 } from "./model/admin-model";
 import { personApps, personEmailText, personNameText } from "./model/apps-model";
 import { mayDeletePersonConversations } from "./model/person-conversations";
-import { PermissionGroups, RoleChangeConsequence } from "./parts";
+import { PermissionGroups, PermissionGroupsSkeleton, RoleChangeConsequence } from "./parts";
 import { PersonConversations } from "./person-conversations";
 
 export function PersonSheet({
@@ -186,7 +186,7 @@ export function PersonSheet({
         dock
         open={Boolean(user)}
         onOpenChange={(open) => !open && close()}
-        title={<span className="break-all">{user ? personNameText(user, t) : null}</span>}
+        title={<span className="break-words">{user ? personNameText(user, t) : null}</span>}
         badge={user ? <StatusBadge state={user.status} /> : null}
         menu={menu.length > 0 ? <ActionMenu items={menu} testId="people-sheet-menu" /> : null}
         testId="people-sheet"
@@ -306,7 +306,12 @@ export function PersonSheet({
           ) : detail.error ? (
             <p className="text-sm text-muted-foreground">{t("people.sheet.unreadable")}</p>
           ) : (
-            <DataState state="loading" />
+            <DataState
+              state="loading"
+              line={t("platform.inProgress")}
+              testId="people-sheet-permissions-loading"
+              skeleton={<PermissionGroupsSkeleton />}
+            />
           )}
           <p className="text-xs text-muted-foreground" data-testid="people-sheet-grants-note">
             {t("people.sheet.grantsNote")}{" "}

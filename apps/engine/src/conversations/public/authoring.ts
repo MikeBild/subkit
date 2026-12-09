@@ -1,4 +1,9 @@
 export { isExpectedCancellation } from "../abort.ts";
+export {
+  type SubkitUIMessage,
+  UI_MESSAGE_STREAM_FORMAT,
+  uiMessageStreamResponse,
+} from "../adapters/ui-message-stream.ts";
 export { generateMainAgentSystemPrompt } from "../agent/context.ts";
 export {
   humanChatAnswer,
@@ -11,7 +16,8 @@ export { harvestCitationsFromPersisted } from "../citations.ts";
 export { getTaskRunCheck, getTaskRunMarker, withoutTaskRunCheck } from "../core/draft.ts";
 export { loadDraft, loadFocusExecution } from "../draft.ts";
 export { surfaceFromClientHeader, turnSurfaceFromClientHeader } from "../lifecycle-view.ts";
-export { continueConversationDevLiveTest } from "../live-test-continuation.ts";
+export { continueConversationLiveTest } from "../live-test-continuation.ts";
+export { approvalConversationId } from "../native-url-elicitation.ts";
 export { messageHasText } from "../parts.ts";
 export { readPlaybook, updatePlaybook } from "../playbook.ts";
 export {
@@ -78,3 +84,4 @@ import { importConnectorFromSpecInputSchema } from "../tools/import-connector-fr
 
 export type ConversationSkillScope = Parameters<typeof setConversationLoadedSkills>[1];
 export type ConversationLoadedSkills = Parameters<typeof setConversationLoadedSkills>[2];
+export { answerTypedFinalRun, finalRunFollowUp, type TypedFinalRun } from "../final-run-confirm.ts";

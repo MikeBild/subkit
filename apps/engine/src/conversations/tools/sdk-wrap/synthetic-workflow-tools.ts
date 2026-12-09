@@ -17,13 +17,13 @@ import {
   type WorkflowToolDescriptor,
 } from "../../../workflows/catalog.ts";
 import { workflowExecutionEnvironment } from "../../../workflows/execution-environment.ts";
+import { openRunResultCard } from "../../cards/run-result.ts";
 import {
   type GateRecordInput,
   gateRecordFor,
   logGateDecision,
   openHeldWritesApproval,
   recordConfirmationSkipped,
-  writesModelUnchecked,
 } from "../../confirmation.ts";
 import { createElicitation } from "../../elicitations.ts";
 import { executionSuppressionRefusal } from "../../execution-suppression.ts";
@@ -35,7 +35,11 @@ import { WORKFLOW_TOOL_PREFIX as TOOL_PREFIX } from "../authoring-palette.ts";
 import { hideCapabilityLinks } from "../capability-link.ts";
 import type { ToolContext } from "../index.ts";
 import { executionDataTransfer } from "./gate-subjects.ts";
-import { loadRunCoverage, workflowConfirmOverride } from "./invoke/run-coverage.ts";
+import {
+  loadRunCoverage,
+  releaseHeldRunByRule,
+  workflowConfirmOverride,
+} from "./invoke/run-coverage.ts";
 import { toolModelOutput } from "./model-output.ts";
 import type { TurnSignals, WrappedToolOutput } from "./state.ts";
 import { taskRunMarkerOf, taskRunWorkflowRefusal } from "./task-run-guard.ts";
@@ -218,9 +222,6 @@ async function executeSyntheticRun(
       ...(transfersExecutionData ? { execution_data_transfer: true } : {}),
       ...(coverage.covered ? { authority_covered: true } : {}),
       ...(taskRun ? { task_run: true } : {}),
-      ...(!taskRun && writesModelUnchecked(ctx.tenant_id, askBeforeWriting)
-        ? { model_checked: false }
-        : {}),
       overrides: specificPolicy ? { run_workflow: specificPolicy } : {},
       ...(askBeforeWriting ? { ask_before_writing: true } : {}),
     });
@@ -245,6 +246,17 @@ async function executeSyntheticRun(
       dispatch: { mode: "inline", trace_id: null },
     });
     const { admitted, result } = completedRun(outcome);
+    await openRunResultCard(db, {
+      tenant_id: ctx.tenant_id,
+      conversation_id: ctx.conversation_id,
+      subject: {
+        execution_id: admitted.execution_id,
+        workflow_id: entry.workflow_id,
+        workflow_name: entry.name,
+        environment,
+        status: result.status,
+      },
+    });
     for (const step of result.steps) {
       const errMsg =
         step.error && typeof step.error === "object" && step.error !== null
@@ -269,8 +281,32 @@ async function executeSyntheticRun(
         `step ${w.step_key} · ${w.code}${w.identifier ? ` · ${w.identifier}` : ""} · ${w.message}`,
       );
     }
-    const ok = result.status === "succeeded";
-    const heldPreview = result.warnings?.find((w) => w.code === HELD_PREVIEW_WARNING_CODE);
+    const preview = result.warnings?.find((w) => w.code === HELD_PREVIEW_WARNING_CODE);
+    const ruleRelease =
+      preview &&
+      !signals.pendingElicitation &&
+      !taskRun &&
+      !coverage.covered &&
+      !transfersExecutionData &&
+      specificPolicy !== "confirm_before_execution" &&
+      !workflowConfirmOverride(policies, entry.slug)
+        ? await releaseHeldRunByRule({
+            db,
+            ctx,
+            principal,
+            workflow_id: entry.workflow_id,
+            workflow_version_id: admitted.workflow_version_id,
+            environment,
+            input: workflowInput,
+            execution_id: result.execution_id,
+            warnings: result.warnings,
+          })
+        : null;
+    const released = ruleRelease?.result ?? null;
+    const ruleCover = ruleRelease?.cover ?? null;
+    const heldPreview = released ? undefined : preview;
+    const releasedData = (released?.data ?? {}) as Record<string, unknown>;
+    const ok = released ? released.ok : result.status === "succeeded";
     if (heldPreview && signals.pendingElicitation) {
       logGateDecision(gateRecordFor(gateRecordInput, decision, "duplicate_pending"));
       const dupOutput: Record<string, unknown> = {
@@ -326,15 +362,24 @@ async function executeSyntheticRun(
     }
     const output: Record<string, unknown> = {
       ok: heldPreview ? false : ok,
-      status: result.status,
-      execution_id: result.execution_id,
+      status: released ? (releasedData.status ?? "failed") : result.status,
+      execution_id: released
+        ? (releasedData.execution_id ?? result.execution_id)
+        : result.execution_id,
       workflow_version_id: admitted.workflow_version_id,
       execution_authority_id: admitted.execution_authority_id,
-      hold_writes: admitted.hold_writes,
+      hold_writes: released ? false : admitted.hold_writes,
       workflow_id: entry.workflow_id,
       workflow_slug: entry.slug,
-      output: result.output,
-      warnings: result.warnings ?? [],
+      output: released ? releasedData.output : result.output,
+      warnings: released ? (releasedData.warnings ?? []) : (result.warnings ?? []),
+      ...(released
+        ? {
+            approval_kind: "rule",
+            rule_ids: ruleCover?.rule_ids ?? [],
+            ...(released.ok ? {} : { error_code: released.error_code, error: released.message }),
+          }
+        : {}),
       suggested_command: `/workflows run ${entry.slug}`,
       next_best_actions: heldPreview
         ? []
@@ -366,7 +411,7 @@ async function executeSyntheticRun(
       tool: name,
       output: hideCapabilityLinks(output),
     });
-    const sampledOutput = sampleWorkflowOutputForLlm(result.output);
+    const sampledOutput = sampleWorkflowOutputForLlm(output.output);
     const modelOutput: Record<string, unknown> = {
       ...output,
       output: sampledOutput.value,

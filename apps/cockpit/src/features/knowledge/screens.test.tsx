@@ -1,6 +1,5 @@
 import { expect, mock, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { FilterBarLayoutContext } from "@ui/organisms/filter-bar";
 import type { ReactElement } from "react";
 import { loginHref } from "@/app/login-href";
 import { useOptionalSession } from "@/app/session-context";
@@ -13,7 +12,8 @@ mock.module("@/app/session", () => ({
   useSessionUpdate: () => () => {},
 }));
 
-const { InboxPage, SkillsPage } = await import("./index");
+const { SkillsPage, SourcesPage } = await import("./index");
+const { SkillPage } = await import("./skills");
 const { KEYS } = await import("./queries");
 
 function seeded(data: [readonly unknown[], unknown][]) {
@@ -24,97 +24,21 @@ function seeded(data: [readonly unknown[], unknown][]) {
   return client;
 }
 
-async function html(client: QueryClient, element: ReactElement, sheet = false) {
+async function html(client: QueryClient, element: ReactElement) {
   try {
     return await renderInRouter(
-      <QueryClientProvider client={client}>
-        <FilterBarLayoutContext.Provider value={sheet ? { presentation: "panel" } : {}}>
-          {element}
-        </FilterBarLayoutContext.Provider>
-      </QueryClientProvider>,
+      <QueryClientProvider client={client}>{element}</QueryClientProvider>,
     );
   } finally {
     client.clear();
   }
 }
 
-const clip = {
-  id: "11111111-1111-4111-8111-111111111111",
-  tenant_id: "t",
-  category: "operations",
-  client_request_id: "c",
-  title: "Lieferavise ohne Bestellnummer",
-  body: "Text",
-  note: "",
-  state: "collected",
-  version: 1,
-  collected_by: { kind: "user", id: "u" },
-  admitted_target_kind: null,
-  admitted_target_id: null,
-  created_at: "2026-11-20T10:00:00Z",
-  updated_at: "2026-11-20T10:00:00Z",
-  original_snapshot: { origin: "note", title: "t", captured_at: "2026-11-20T10:00:00Z", body: "b" },
-  attachment: {
-    file_id: "f1",
-    filename: "Avis.pdf",
-    content_type: "application/pdf",
-    size_bytes: 120_000,
-    status: "ready",
-  },
-};
-
-test("an empty inbox shows the flow and the first-run card with the note action", async () => {
-  permissions = ["intake:read", "intake:write"];
-  const markup = await html(
-    seeded([
-      [KEYS.entries, { items: [] }],
-      [KEYS.proposals, { items: [] }],
-    ]),
-    <InboxPage />,
-  );
-  expect(markup).toContain('data-testid="knowledge-inbox"');
-  expect(markup).toContain("Du sammelst");
-  expect(markup).toContain("Noch nichts gesammelt");
-  expect(markup).toContain('data-testid="kn-inbox-addNote"');
-});
-
-test("an inbox row names the attachment with its size instead of the origin", async () => {
-  permissions = ["intake:read"];
-  const markup = await html(
-    seeded([
-      [KEYS.entries, { items: [clip] }],
-      [KEYS.proposals, { items: [] }],
-    ]),
-    <InboxPage />,
-  );
-  expect(markup).toContain("Lieferavise ohne Bestellnummer");
-  expect(markup).toContain("Avis.pdf · 117 KB");
-  expect(markup).toContain("1 Eintrag · 1 warten auf Prüfung");
-  expect(markup).not.toContain("Du sammelst");
-  expect(markup).not.toContain('data-testid="kn-inbox-add"');
-});
-
-test("the inbox list keeps every filter in the Filter sheet and shows grouping beside it", async () => {
-  permissions = ["intake:read"];
-  const seed = () =>
-    seeded([
-      [KEYS.entries, { items: [clip] }],
-      [KEYS.proposals, { items: [] }],
-    ]);
-  const markup = await html(seed(), <InboxPage />);
-  expect(markup).toContain('data-testid="filter-bar-open"');
-  expect(markup).not.toContain('data-testid="kn-inbox-state"');
-  expect(markup).toContain('data-testid="kn-group-topic"');
-  const sheet = await html(seed(), <InboxPage />, true);
-  for (const filter of ["kn-inbox-state", "kn-inbox-origin"])
-    expect(sheet).toContain(`data-testid="${filter}"`);
-});
-
 test("the skills list hides creation without skill:write", async () => {
   permissions = ["skill:read"];
   const skill = {
     id: "s1",
-    title: "Tonalität",
+    title: "Tone of voice",
     status: "active",
     applies_to: "both",
     scope: "global",
@@ -125,17 +49,14 @@ test("the skills list hides creation without skill:write", async () => {
     created_at: "2026-11-01T10:00:00Z",
   };
   const markup = await html(seeded([[KEYS.skills, { items: [skill], total: 1 }]]), <SkillsPage />);
-  expect(markup).toContain("Tonalität");
+  expect(markup).toContain("Tone of voice");
   expect(markup).toContain("Aktiv");
   expect(markup).not.toContain('data-testid="kn-skills-create"');
-  expect(markup.match(/hidden @4xl:table-cell/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
-  const sheet = await html(
-    seeded([[KEYS.skills, { items: [skill], total: 1 }]]),
-    <SkillsPage />,
-    true,
-  );
-  expect(sheet).toContain('data-testid="kn-created-by"');
-  expect(markup).toContain('data-testid="kn-group-scope"');
+  const list = markup.slice(markup.indexOf('data-slot="collection"'));
+  expect(list.indexOf('data-slot="kind-icon"')).toBeGreaterThan(-1);
+  expect(list.indexOf('data-slot="kind-icon"')).toBeLessThan(list.indexOf("Tone of voice"));
+  expect(list).toMatch(/rounded-full bg-[a-z]+"><\/span>Aktiv/);
+  expect(list).not.toContain('data-slot="run-bars"');
 });
 
 test("a list cut off at the page cap says only the loaded entries are searched", async () => {
@@ -160,40 +81,25 @@ test("a list cut off at the page cap says only the loaded entries are searched",
   expect(markup).toContain("2.000 von 2.001");
 });
 
-test("on narrow widths an inbox row stacks its columns under the title instead of squeezing them", async () => {
-  permissions = ["intake:read"];
-  const markup = await html(
-    seeded([
-      [KEYS.entries, { items: [clip] }],
-      [KEYS.proposals, { items: [] }],
-    ]),
-    <InboxPage />,
-  );
-  const headers = markup.match(/<th[^>]*>/g) ?? [];
-  expect(headers.filter((th) => th.includes("hidden @xl:table-cell"))).toHaveLength(2);
-  expect(headers.filter((th) => th.includes("hidden @4xl:table-cell"))).toHaveLength(2);
-  expect(headers[0]).not.toContain("hidden");
-  const facts = markup.match(/<div data-slot="row-facts" class="([^"]*)"/);
-  expect(facts?.[1]).toContain("@xl:hidden");
-  expect(facts?.[1]).toContain("flex-wrap");
-  expect(markup.match(/data-slot="row-fact"/g)).toHaveLength(2);
+test("pending knowledge lists show the collection skeleton and no zero counts", async () => {
+  permissions = ["skill:read", "skill:write", "knowledge:read", "knowledge:write", "file:read"];
+  for (const page of [<SkillsPage key="skills" />, <SourcesPage key="sources" />]) {
+    const markup = await html(seeded([]), page);
+    expect(markup).toContain('data-slot="collection-skeleton"');
+    expect(markup).toContain('data-state="loading"');
+    expect(markup.replace(/<p hidden=""[^>]*>.*?<\/p>/g, "")).not.toMatch(/>0 \p{L}/u);
+    expect(markup).not.toContain('data-slot="run-bars"');
+    const list = markup.slice(markup.indexOf('data-slot="collection-skeleton"'));
+    expect(list).toContain("size-8 shrink-0 rounded-full");
+    expect(list).not.toContain("h-[18px] w-28");
+  }
 });
 
-test("the inbox summary link wraps on narrow widths instead of running off the edge", async () => {
-  permissions = ["intake:read"];
-  const session = {
-    ...clip,
-    id: "22222222-2222-4222-8222-222222222222",
-    original_snapshot: { ...clip.original_snapshot, origin: "session" },
-  };
-  const markup = await html(
-    seeded([
-      [KEYS.entries, { items: [session] }],
-      [KEYS.proposals, { items: [] }],
-    ]),
-    <InboxPage />,
-  );
-  const link = markup.match(/<button[^>]*data-testid="intake-awaiting-review"[^>]*>/)?.[0] ?? "";
-  for (const cls of ["whitespace-normal", "shrink "]) expect(link).toContain(cls);
-  expect(link).not.toContain(" shrink-0 ");
+test("a pending skill opens on the detail shell skeleton, not on list rows", async () => {
+  permissions = ["skill:read"];
+  const markup = await html(seeded([]), <SkillPage id="s1" />);
+  expect(markup).toContain('data-slot="detail-shell-skeleton"');
+  expect(markup).not.toContain('data-slot="list-rows-skeleton"');
+  expect(markup).toContain("-ml-3 mb-3");
+  expect(markup).toContain("mb-6 flex min-h-10 flex-wrap items-center gap-3");
 });

@@ -33,6 +33,7 @@ const baseTemplate: ConnectorTemplate = {
   pagination_defaults: null,
   capabilities: { webhooks: false, webhook_events: [], rate_limits: null },
   example_paths: [],
+  documented_endpoints: [],
   operator_quirks: { error_handling: "template default error note" },
   recipes: [],
   aws_service: null,

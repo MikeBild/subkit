@@ -111,6 +111,7 @@ describe("diagnostics", () => {
       ],
       minidumps: 2,
       local: { configured: true, phase: "failed", error: "downgrade_refused", engineLog: ["boot"] },
+      memory: { profile: "light", total_bytes: 8 * 1024 ** 3 },
       runner: "crashed",
       permissions: { accessibility: "granted", screen: "missing" },
     });
@@ -128,6 +129,7 @@ describe("diagnostics", () => {
       error: "downgrade_refused",
       engine_log: ["boot"],
     });
+    expect(bundle.memory).toEqual({ profile: "light", total_bytes: 8 * 1024 ** 3 });
     expect(bundle.runner).toBe("crashed");
     expect(bundle.permissions).toEqual({ accessibility: "granted", screen: "missing" });
   });

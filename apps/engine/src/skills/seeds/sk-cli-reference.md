@@ -1,7 +1,7 @@
 ---
 slug: sk-cli-reference
 scope: global
-title: subkit CLI Reference
+title: SubKit CLI reference
 description: Mental model for the subkit command-line client — interactive REPL vs. headless, profiles and auth, the noun/verb resource commands, `subkit mcp` as the stdio proxy that serves subkit to MCP clients, and `subkit connectors` as the place external MCP servers are managed. Consult the sk-ref-cli knowledge source for exhaustive command, flag, and subcommand detail.
 activates_when: [{"kind":"intent_keyword","word":"subkit cli"},{"kind":"intent_keyword","word":"command"},{"kind":"intent_keyword","word":"headless"},{"kind":"intent_keyword","word":"subkit mcp"},{"kind":"intent_keyword","word":"subkit settings"},{"kind":"intent_keyword","word":"subkit doctor"},{"kind":"intent_keyword","word":"subkit health"},{"kind":"intent_keyword","word":"subkit extract"},{"kind":"intent_keyword","word":"subkit init"},{"kind":"intent_keyword","word":"subkit join"},{"kind":"intent_keyword","word":"subkit agent"},{"kind":"intent_keyword","word":"subkit intake"},{"kind":"intent_keyword","word":"skills sync"},{"kind":"intent_keyword","word":"coding agent"}]
 side_effects: read

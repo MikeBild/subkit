@@ -1,7 +1,7 @@
 ---
 slug: data-handling
 scope: global
-title: Data Handling Between Steps
+title: Data handling between steps
 description: The envelope, JSONata cheatsheet, data_selector vs transform vs the workflow-level output transform, and how to keep scope small.
 activates_when: [{"kind":"tool_arg","tool":"edit_workflow_patch","path":"patches[*].value.kind","equals":"transform"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 8
 ---
 
-# Data Handling Between Steps
+# Data handling between steps
 
 Every workflow is a data pipeline. Ninety percent of authoring errors are
 shape mismatches between steps — a producer emits `{ results: [...] }` and the

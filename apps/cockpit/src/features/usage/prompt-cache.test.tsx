@@ -57,7 +57,7 @@ describe("the prompt-cache tile", () => {
       <PromptCacheTile read={answered(FLOWS)} period="Diese Woche" onRetry={() => {}} />,
     );
     expect(text(html)).toBe(
-      "Aus dem Zwischenspeicher · Diese Woche 73 % der Eingabe wurde wiederverwendet statt neu bezahlt",
+      "Aus dem Cache · Diese Woche 73 % der Eingabe wurde wiederverwendet statt neu bezahlt",
     );
     expect(html).toContain('data-figure-state="value"');
   });
@@ -70,7 +70,7 @@ describe("the prompt-cache tile", () => {
         onRetry={() => {}}
       />,
     );
-    expect(text(html)).toBe("Aus dem Zwischenspeicher · Diese Woche Ohne Daten");
+    expect(text(html)).toBe("Aus dem Cache · Diese Woche Ohne Daten");
     expect(html).not.toContain("0 %");
   });
 
@@ -86,7 +86,7 @@ describe("the prompt-cache tile", () => {
 describe("the prompt cache per flow", () => {
   test("lists each flow with its label, hint and right-aligned share, no data in words", () => {
     const html = render(<PromptCacheSection read={answered(FLOWS)} onRetry={() => {}} />);
-    expect(text(html)).toStartWith("Zwischenspeicher je Ablauf Höher ist günstiger und schneller");
+    expect(text(html)).toStartWith("Cache je Ablauf Höher ist günstiger und schneller");
     expect(rows(html)).toEqual([
       "Chat Antworten im Chat 78 %",
       "Workflows bauen Baut Entwürfe aus einer Beschreibung 0 %",
@@ -100,9 +100,9 @@ describe("the prompt cache per flow", () => {
   test("every bar is an image with a spoken share, filled in the one accent", () => {
     const html = render(<PromptCacheSection read={answered(FLOWS)} onRetry={() => {}} />);
     expect(barLabels(html)).toEqual([
-      "Chat: 78 % aus dem Zwischenspeicher",
-      "Workflows bauen: 0 % aus dem Zwischenspeicher",
-      "critic_custom: 50 % aus dem Zwischenspeicher",
+      "Chat: 78 % aus dem Cache",
+      "Workflows bauen: 0 % aus dem Cache",
+      "critic_custom: 50 % aus dem Cache",
       "Workflow-Schritte: ohne Daten",
     ]);
     expect(html).toContain('style="width:78%"');

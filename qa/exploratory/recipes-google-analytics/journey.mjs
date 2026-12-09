@@ -163,7 +163,7 @@ async function oneShot(draft,definition,input,receipt){
   await shot(page,definition.slug+'-run-once');
   receipt.before_one_shot=report.ledger.length;
   const [decision]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&
-    /\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),allow.click()]);
+    /\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),allow.click()]);
   receipt.one_shot_http=decision.status();
   assert.equal(decision.status(),200);
   for(let i=0;i<100;i++){

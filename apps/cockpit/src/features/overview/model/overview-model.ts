@@ -290,6 +290,15 @@ export function attentionSentence(
         machine: null,
         since,
       };
+    case "degraded": {
+      const cause = item.cause_class ? causeClassKey(item.cause_class) : undefined;
+      const sentence = t(reasonKey, { subject });
+      return {
+        lead: cause ? t("overview.withCause", { sentence, cause: t(cause) }) : sentence,
+        machine: null,
+        since,
+      };
+    }
     case "failing": {
       const cause = item.cause_class ? causeClassKey(item.cause_class) : undefined;
       let lead = t(

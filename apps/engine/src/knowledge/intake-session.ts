@@ -11,6 +11,7 @@ import {
   intakeItems,
 } from "../db/schema/intake.ts";
 import { ensureNamedSystemAccount } from "../identity/service.ts";
+import { emitIntakeItemChange } from "../pubsub/index.ts";
 import { intakeGroupKey, intakeLearningTarget } from "./core/intake-dedupe.ts";
 import {
   appendToOpenDuplicate,
@@ -257,6 +258,7 @@ export async function createSessionIntakeItem(
       })
       .returning();
     if (!row) throw new Error("session intake item insertion failed");
+    await emitIntakeItemChange(tx, p.tenant_id, row.id);
     await appendEvidence(tx, p, row.id, collector);
     await recordIntakeAudit(
       tx,

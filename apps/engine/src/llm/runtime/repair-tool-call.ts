@@ -25,6 +25,7 @@ interface RepairToolCallParams<TOOLS extends ToolSet> {
   error: NoSuchToolError | InvalidToolInputError;
   model: LanguageModel;
   onRepair?: () => void;
+  isOtherWorkflow?: (reference: string) => Promise<boolean>;
   accounting?: {
     tenant_id: string;
     conversation_id?: string | undefined;
@@ -75,7 +76,7 @@ export async function recordRepairUsage(
 export async function repairToolCall<TOOLS extends ToolSet>(
   params: RepairToolCallParams<TOOLS>,
 ): Promise<LanguageModelV3ToolCall | null> {
-  const { toolCall, tools, error, model, onRepair, accounting } = params;
+  const { toolCall, tools, error, model, onRepair, accounting, isOtherWorkflow } = params;
   logger.info({
     module: "llm",
     action: "repair_tool_call.started",
@@ -111,7 +112,9 @@ export async function repairToolCall<TOOLS extends ToolSet>(
           input: JSON.stringify({ workflow: slug, input: rawInput }),
         };
       }
-      if (toolset.dry_run_workflow) {
+      const named = namedWorkflow(toolCall);
+      const other = named !== null && isOtherWorkflow ? await isOtherWorkflow(named) : false;
+      if (toolset.dry_run_workflow && !other) {
         const parsedInput = parseOriginalInput(toolCall.input);
         logger.info({
           module: "llm",
@@ -251,6 +254,14 @@ function parseOriginalInput(input: unknown): unknown {
   } catch {
     return trimmed;
   }
+}
+
+function namedWorkflow(toolCall: LanguageModelV3ToolCall): string | null {
+  if (toolCall.toolName.startsWith("wf_")) return toolCall.toolName.slice(3).replace(/_/g, "-");
+  const parsed = parseOriginalInput(toolCall.input);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const named = (parsed as Record<string, unknown>).workflow;
+  return typeof named === "string" && named.trim().length > 0 ? named.trim() : null;
 }
 
 function extractWorkflowQuery(input: unknown): string | null {

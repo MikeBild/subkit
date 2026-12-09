@@ -1,7 +1,7 @@
 ---
 slug: gmail-report-automation
 scope: connector
-title: Gmail Report Automation
+title: Gmail report automation
 description: How a Gmail report step must be shaped so its repeated runs can be reviewed — fixed sender and recipient, an object body with raw as the only property, and UTF-8 MIME built with the sk helpers.
 activates_when: [{"kind":"connector_template","slug":"google-gmail"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [connector:google-gmail]
 version: 1
 ---
 
-# Gmail Report Automation
+# Gmail report automation
 
 For Gmail reports, a fixed sender and recipient with a changing UTF-8 subject and body can be reviewed for repeated runs. The saved-change review dialog prepares a held preview automatically, so the person reviewing sees the real sender, recipient and content type before granting recurring permission.
 

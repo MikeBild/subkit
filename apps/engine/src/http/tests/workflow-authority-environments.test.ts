@@ -95,6 +95,22 @@ async function workflowOf(steps: unknown[], lifecycle: "draft" | "active" = "dra
   return { workflow: created, version };
 }
 
+async function secretConnector(slug: string, options: { tenant_id?: string } = {}) {
+  const row = await connector(slug, "dev", { ...options, auth_type: "bearer" });
+  await upsertCredential(
+    {
+      tenant_id: options.tenant_id ?? ctx.tenantId,
+      connector_id: row.id,
+      environment: "dev",
+      mode: "bearer",
+      value: { mode: "bearer", token: "fixture-token" },
+      actor_id: null,
+    },
+    ctx.db,
+  );
+  return row;
+}
+
 function workflow(connector_id: string) {
   return workflowOf([
     { id: "fetch", kind: "request", connector_id, method: "GET", path: "/tickets" },
@@ -121,9 +137,9 @@ async function both(target: Awaited<ReturnType<typeof workflow>>) {
   return { dev, prod };
 }
 
-test("a connector that exists only in Test makes Test the only possible approval", async () => {
+test("a connector with a secret that exists only in Test makes Test the only possible approval", async () => {
   const slug = `dev-only-${suffix(6)}`;
-  const devConnector = await connector(slug, "dev");
+  const devConnector = await secretConnector(slug);
   const target = await workflow(devConnector.id);
   const { dev, prod } = await both(target);
   expect(dev.environments).toEqual({
@@ -149,7 +165,7 @@ test("a connector that exists only in Test makes Test the only possible approval
 });
 
 test("a Production schedule does not override a connector that exists only in Test", async () => {
-  const devConnector = await connector(`dev-scheduled-${suffix(6)}`, "dev");
+  const devConnector = await secretConnector(`dev-scheduled-${suffix(6)}`);
   const target = await workflow(devConnector.id);
   await ctx.db.insert(workflowsSchedules).values({
     tenant_id: ctx.tenantId,
@@ -171,7 +187,7 @@ test("a connector that exists only in Production makes Production the only possi
   expect(dev.recommended_environment).toEqual({ environment: "prod", reason: "only_possible" });
 });
 
-test("a connector in both environments follows the context", async () => {
+test("a connector in both environments recommends production for manual and scheduled runs", async () => {
   const slug = `both-${suffix(6)}`;
   const devConnector = await connector(slug, "dev");
   await connector(slug, "prod");
@@ -182,7 +198,7 @@ test("a connector in both environments follows the context", async () => {
     prod: { possible: true, reasons: [] },
   });
   expect(manual.dev.recommended_environment).toEqual({
-    environment: "dev",
+    environment: "prod",
     reason: "started_manually",
   });
   await ctx.db.insert(workflowsSchedules).values({
@@ -252,7 +268,7 @@ test("a connector without sign-in is not possible until it is signed in", async 
 });
 
 test("a called workflow's connector decides for the calling step", async () => {
-  const devConnector = await connector(`child-dev-${suffix(6)}`, "dev");
+  const devConnector = await secretConnector(`child-dev-${suffix(6)}`);
   const child = await workflow(devConnector.id);
   await ctx.db
     .update(workflows)
@@ -337,7 +353,7 @@ test("a connector that needs sign-in again blocks only its environment", async (
 
 test("a deleted connector counts as missing", async () => {
   const slug = `deleted-${suffix(6)}`;
-  const devConnector = await connector(slug, "dev");
+  const devConnector = await secretConnector(slug);
   await connector(slug, "prod", { deleted: true });
   const { dev } = await both(await workflow(devConnector.id));
   expect(dev.environments.dev.possible).toBe(true);
@@ -346,7 +362,7 @@ test("a deleted connector counts as missing", async () => {
 
 test("a connector referenced only by a placeholder is judged per environment", async () => {
   const slug = `placeholder-${suffix(6)}`;
-  await connector(slug, "dev");
+  await secretConnector(slug);
   const target = await workflowOf([
     { id: "fetch", kind: "request", method: "GET", url: `\${connector.${slug}.base_url}/tickets` },
   ]);
@@ -386,7 +402,7 @@ test("a placeholder with no connector in either environment names the slug", asy
 });
 
 test("a connector reached through nested calls decides for the outer calling step", async () => {
-  const devConnector = await connector(`nested-dev-${suffix(6)}`, "dev");
+  const devConnector = await secretConnector(`nested-dev-${suffix(6)}`);
   const leaf = await workflowOf(
     [{ id: "fetch", kind: "request", connector_id: devConnector.id, method: "GET", path: "/t" }],
     "active",
@@ -411,7 +427,7 @@ test("a connector reached through nested calls decides for the outer calling ste
 });
 
 test("workflows that call each other do not loop", async () => {
-  const devConnector = await connector(`cycle-dev-${suffix(6)}`, "dev");
+  const devConnector = await secretConnector(`cycle-dev-${suffix(6)}`);
   const first = await workflowOf(
     [{ id: "fetch", kind: "request", connector_id: devConnector.id, method: "GET", path: "/t" }],
     "active",
@@ -442,7 +458,7 @@ test("workflows that call each other do not loop", async () => {
 
 test("a same-slug connector of another tenant never makes Production possible", async () => {
   const slug = `tenant-${suffix(6)}`;
-  const devConnector = await connector(slug, "dev");
+  const devConnector = await secretConnector(slug);
   const other = await seedTenant(ctx.db, {
     slug: `other-${suffix(6)}`,
     display_name: "Other tenant",
@@ -458,4 +474,48 @@ test("a same-slug connector of another tenant never makes Production possible", 
   expect(placeholder.dev.environments.dev.possible).toBe(true);
   expect(placeholder.dev.environments.prod.possible).toBe(false);
   expect(placeholder.dev.environments.prod.reasons[0]?.code).toBe("connector_missing");
+});
+
+test("a public connector that exists only in Test is possible in Production because approval moves it", async () => {
+  const slug = `public-dev-only-${suffix(6)}`;
+  const devConnector = await connector(slug, "dev");
+  const { dev, prod } = await both(await workflow(devConnector.id));
+  expect(dev.environments).toEqual({
+    dev: { possible: true, reasons: [] },
+    prod: { possible: true, reasons: [] },
+  });
+  expect(prod.manifest.issues).not.toContainEqual({
+    step_id: "fetch",
+    code: "environment_mismatch",
+  });
+});
+
+test("a public connector referenced by a placeholder or a called workflow is possible in Production", async () => {
+  const slug = `public-placeholder-${suffix(6)}`;
+  await connector(slug, "dev");
+  const placeholder = await both(
+    await workflowOf([
+      { id: "fetch", kind: "request", method: "GET", url: `\${connector.${slug}.base_url}/t` },
+    ]),
+  );
+  expect(placeholder.dev.environments.prod).toEqual({ possible: true, reasons: [] });
+  const childConnector = await connector(`public-child-${suffix(6)}`, "dev");
+  const child = await workflowOf(
+    [{ id: "fetch", kind: "request", connector_id: childConnector.id, method: "GET", path: "/t" }],
+    "active",
+  );
+  const parent = await workflowOf([
+    { id: "delegate", kind: "call", workflow_id: child.workflow.id },
+  ]);
+  const called = await both(parent);
+  expect(called.dev.environments.prod).toEqual({ possible: true, reasons: [] });
+});
+
+test("a public connector switched off in Test stays switched off when Production is checked", async () => {
+  const devConnector = await connector(`public-off-${suffix(6)}`, "dev", { enabled: false });
+  const { dev } = await both(await workflow(devConnector.id));
+  expect(dev.environments.prod.possible).toBe(false);
+  expect(dev.environments.prod.reasons.map((reason) => reason.code)).toEqual([
+    "connector_switched_off",
+  ]);
 });

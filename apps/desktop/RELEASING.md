@@ -209,9 +209,11 @@ Therefore:
 | About 40 minutes later, `desktop-release` uploads | Desktop assets appear, the gap closes | `promote` marks the new release latest: every channel moves at once |
 | Desktop build fails or is skipped | The 404 stays until someone reruns | `promote` fails and names the missing assets; the previous, complete release stays latest until `desktop-release` runs again for the tag |
 
-`promote` runs whenever the `release` run came from a tag push, also when the desktop build
-failed, `DESKTOP_RELEASE_AUTO` is `false`, signing values are missing or the `release` run
-failed after publishing. It changes nothing when the release is still a draft, is a
+`promote` runs whenever a successful `release` run came from a tag push, also when the desktop
+build failed, `DESKTOP_RELEASE_AUTO` is `false` or signing values are missing. When the `release`
+run failed, every job of `desktop-release` is skipped and the run shows as skipped, not as
+success: rerun the failed `release` jobs, and the next `desktop-release` run builds and promotes.
+It changes nothing when the release is still a draft, is a
 prerelease, or a newer release exists. A manual `desktop-release` run with a tag ends with the
 same job. A manual `release` run with `wait_for_desktop` leaves promotion to that job.
 Without this option, the manual run marks the release latest immediately and warns. When the warning says desktop assets are missing, fix the cause and run

@@ -370,6 +370,7 @@ export async function recordPersonCover(p: {
         conversation_id: p.conversation_id,
         tool_call_id: p.tool_call_id,
         resolver_reason: record.rule,
+        approval_kind: record.rule === "standing_rule" ? "rule" : "owner_words",
         verb: record.bound_action.verb,
         effect_class: record.bound_action.effect_class,
         target: record.bound_action.target,

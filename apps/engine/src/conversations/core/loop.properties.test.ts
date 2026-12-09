@@ -66,6 +66,7 @@ describe("loop core properties", () => {
           elapsedMs,
           turnBudgetMs: turn,
           firstChunkMs: first,
+          chunkMs: 1,
         });
         expect(t.timeoutMs).toBe(t.phase === "total" ? turn : first);
         expect(t.phase === "total").toBe(elapsedMs >= turn);

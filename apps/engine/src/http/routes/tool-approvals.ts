@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
+import { FINAL_RUN_CARD_PATH, FINAL_RUN_LINK_TOOL } from "@shared/final-run-link.ts";
+import { cockpitInstallationIdFromPath } from "../../auth/index.ts";
 import { getConfig } from "../../config/loader.ts";
-import { completeApprovalBackedElicitation } from "../../conversations/public/authoring.ts";
+import {
+  approvalConversationId,
+  completeApprovalBackedElicitation,
+} from "../../conversations/public/authoring.ts";
 import {
   inTaskRunApprovalTrace,
   type TaskRunApprovalRefusal,
@@ -12,6 +17,7 @@ import { logger } from "../../logging/index.ts";
 import { enqueueApprovalElicitationResume, getBoss } from "../../queue/index.ts";
 import {
   APPROVAL_PORTAL_PATH,
+  type ApprovalPortalView,
   declineApproval,
   findActiveApproverEmail,
   grantApproval,
@@ -28,12 +34,15 @@ import {
   signCsrfToken,
   verifyCsrfToken,
 } from "./oauth/shared.ts";
-import { localeCookie, resolvePageLook } from "./oauth/ui.ts";
+import { localeCookie, type PageLook, resolvePageLook } from "./oauth/ui.ts";
 import { approvalCopy, approvalDenialCopy } from "./tool-approval-copy.ts";
 import {
-  alreadyDecidedPage,
-  approvalStatusPage,
+  answeredResult,
   buildApprovalDecisionHtml,
+  decidedResult,
+  decisionResultPage,
+  expiredResult,
+  problemResult,
 } from "./tool-approval-ui.ts";
 
 function sha256Hex(value: string): string {
@@ -42,6 +51,14 @@ function sha256Hex(value: string): string {
 
 function publicBaseUrl(): string {
   return getConfig().server.public_base_url;
+}
+
+export function finalRunCardHref(grant: string, requestPath: string): string {
+  const installationId = cockpitInstallationIdFromPath(requestPath);
+  const path = installationId ? `/cockpit/i/${installationId}/final-run` : FINAL_RUN_CARD_PATH;
+  const target = new URL(path, publicBaseUrl() || "http://localhost");
+  target.searchParams.set("grant", grant);
+  return publicBaseUrl() ? target.toString() : `${target.pathname}${target.search}`;
 }
 
 function servedOverHttps(requestUrl: string): boolean {
@@ -70,7 +87,7 @@ const approvalPortalPageRoute = createRoute({
 const HTML_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
-  "referrer-policy": "no-referrer",
+  "referrer-policy": "same-origin",
   "content-security-policy":
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
@@ -116,14 +133,19 @@ function taskRunRefusalCopy(refusal: TaskRunApprovalRefusal, locale: string): st
     : "Only the person who asked for this or an admin can decide this.";
 }
 
-function deadLinkPage(
-  look: ReturnType<typeof resolvePageLook>,
-  reason: "expired" | "unknown",
-): ReturnType<typeof approvalStatusPage> {
-  const copy = approvalCopy(look.locale);
-  return reason === "expired"
-    ? approvalStatusPage(look, copy.deadTitle, copy.deadMessage)
-    : approvalStatusPage(look, copy.unknownLinkTitle, copy.unknownLinkMessage);
+function deadLinkPage(look: ReturnType<typeof resolvePageLook>, reason: "expired" | "unknown") {
+  return decisionResultPage(
+    look,
+    reason === "expired" ? expiredResult(look) : problemResult(look, "link"),
+  );
+}
+
+async function answeredPage(db: Db, view: ApprovalPortalView, look: PageLook) {
+  const conversationId = await approvalConversationId(
+    { tenant_id: view.tenant_id, approval_id: view.approval_id },
+    db,
+  );
+  return decisionResultPage(look, answeredResult(view, look, conversationId));
 }
 
 export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
@@ -131,7 +153,6 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
     const db = c.get("db");
     const grant = normalizeApprovalGrant(c.req.valid("query").grant);
     const look = resolvePageLook(c.req.raw.headers);
-    const copy = approvalCopy(look.locale);
 
     const lookup = await lookupApprovalPortalToken(db, grant);
     if (lookup.status !== "found") {
@@ -145,9 +166,11 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       return c.body(html, status, HTML_HEADERS);
     }
     const view = lookup.view;
+    if (view.tool === FINAL_RUN_LINK_TOOL)
+      return c.redirect(finalRunCardHref(grant, c.req.path), 302);
 
     if (view.state !== "pending") {
-      const { html, status } = alreadyDecidedPage(view, look);
+      const { html, status } = await answeredPage(db, view, look);
       return c.body(html, status, HTML_HEADERS);
     }
 
@@ -161,10 +184,9 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       user_id: approver.user_id,
     });
     if (refusal) {
-      const { html, status } = approvalStatusPage(
+      const { html, status } = decisionResultPage(
         look,
-        copy.refusedTitle,
-        taskRunRefusalCopy(refusal, look.locale),
+        problemResult(look, { sentence: taskRunRefusalCopy(refusal, look.locale) }),
       );
       return c.body(html, status, HTML_HEADERS);
     }
@@ -194,7 +216,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       !grant ||
       (decision !== "approve" && decision !== "decline" && !(decision === "" && language.success))
     ) {
-      const { html, status } = approvalStatusPage(look, copy.invalidTitle, copy.invalidMessage);
+      const { html, status } = decisionResultPage(look, problemResult(look, "check"));
       return c.body(html, status, HTML_HEADERS);
     }
 
@@ -211,6 +233,17 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       return c.body(html, status, HTML_HEADERS);
     }
     const view = lookup.view;
+    if (view.tool === FINAL_RUN_LINK_TOOL) {
+      logger.warn({
+        module: "tool_approvals",
+        action: "approval.portal.final_run_refused",
+        msg: "a final-run link was submitted to the approval portal; it is answered only on its card in Cockpit",
+        approval_id: view.approval_id,
+        tenant_id: view.tenant_id,
+      });
+      const { html, status } = decisionResultPage(look, problemResult(look, "link"));
+      return c.body(html, status, HTML_HEADERS);
+    }
 
     const approver = await resolveApprovalApprover(c, db, view.tenant_id);
     if (!approver) {
@@ -222,7 +255,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
         tenant_id: view.tenant_id,
         decision,
       });
-      const { html, status } = approvalStatusPage(look, copy.signTitle, copy.signMessage);
+      const { html, status } = decisionResultPage(look, problemResult(look, "sign"));
       return c.body(html, status, HTML_HEADERS);
     }
     const granted_by_user_id = approver.user_id;
@@ -242,7 +275,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
         user_id: approver.user_id,
         decision,
       });
-      const { html, status } = approvalStatusPage(look, copy.csrfTitle, copy.csrfMessage);
+      const { html, status } = decisionResultPage(look, problemResult(look, "check"));
       return c.body(html, status, HTML_HEADERS);
     }
 
@@ -252,7 +285,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
         "set-cookie": localeCookie(look.locale, servedOverHttps(c.req.url)),
       };
       if (view.state !== "pending") {
-        const { html, status } = alreadyDecidedPage(view, look);
+        const { html, status } = await answeredPage(db, view, look);
         return c.body(html, status, remembered);
       }
       return c.body(
@@ -285,10 +318,9 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
         user_id: granted_by_user_id,
         decision,
       });
-      const { html, status } = approvalStatusPage(
+      const { html, status } = decisionResultPage(
         look,
-        copy.refusedTitle,
-        `${taskRunRefusalCopy(refusal, look.locale)} ${copy.unchanged}`,
+        problemResult(look, { sentence: taskRunRefusalCopy(refusal, look.locale) }),
       );
       return c.body(html, status, HTML_HEADERS);
     }
@@ -321,14 +353,14 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
         decision,
         error_code: result.code,
       });
-      const { html, status } = approvalStatusPage(
+      const { html, status } = decisionResultPage(
         look,
-        result.code === "approval_expired"
-          ? look.locale === "de"
-            ? "Frist abgelaufen"
-            : "Deadline expired"
-          : copy.refusedTitle,
-        `${approvalDenialCopy(result.code, look.locale)} ${copy.unchanged}`,
+        result.code === "approval_expired" || result.code === "approval_not_found"
+          ? expiredResult(look)
+          : problemResult(look, {
+              title: copy.result.answeredTitle,
+              sentence: approvalDenialCopy(result.code, look.locale),
+            }),
       );
       return c.body(html, status, HTML_HEADERS);
     }
@@ -340,6 +372,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
           approval_id: view.approval_id,
           decision,
           approver_user_id: granted_by_user_id,
+          approver_session_id: approver.session_id,
           resume: (resume) =>
             enqueueApprovalElicitationResume(resume, db, c.get("boss") ?? getBoss()),
         },
@@ -360,15 +393,14 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       elicitations_resumed: completion.resumed,
     });
 
-    const { html, status } =
-      decision === "approve"
-        ? approvalStatusPage(
-            look,
-            copy.approvedTitle,
-            completion.resumed > 0 ? copy.queuedMessage : copy.approvedMessage,
-            200,
-          )
-        : approvalStatusPage(look, copy.declinedTitle, copy.declinedMessage, 200);
+    const conversationId = await approvalConversationId(
+      { tenant_id: view.tenant_id, approval_id: view.approval_id },
+      db,
+    );
+    const { html, status } = decisionResultPage(
+      look,
+      decidedResult(view, look, decision, { resumed: completion.resumed > 0, conversationId }),
+    );
     return c.body(html, status, HTML_HEADERS);
   });
 }

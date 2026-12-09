@@ -40,7 +40,6 @@ export function executionAuthoritiesFixtures(state: { readonly ctx: TestDb }) {
         workflow_id: workflow.id,
         version: 1,
         dag: {
-          ...extraDefinition,
           name: slug,
           steps: [
             {
@@ -51,6 +50,7 @@ export function executionAuthoritiesFixtures(state: { readonly ctx: TestDb }) {
               body: { recipient: "reviewed@example.test" },
             },
           ],
+          ...extraDefinition,
         },
       })
       .returning();

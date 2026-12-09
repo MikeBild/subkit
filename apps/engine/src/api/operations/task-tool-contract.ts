@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { TASK_COLLECTION_STATES, TASK_STATE_DESCRIPTION } from "@shared/collection-states.ts";
 
 const Id = z.string().uuid();
 
@@ -22,8 +23,20 @@ export const ListTasksToolInput = z
       .enum(["active", "archived"])
       .optional()
       .describe("Defaults to active. Archived tasks are deleted tasks kept for their history."),
+    q: z.string().trim().min(1).max(200).optional().describe("Matches name, goal or description."),
+    state: z.enum(TASK_COLLECTION_STATES).optional().describe(TASK_STATE_DESCRIPTION),
     limit: z.number().int().min(1).max(TASK_TOOL_LIST_MAX_LIMIT).optional(),
     offset: z.number().int().min(0).optional(),
+    cursor: z
+      .string()
+      .min(1)
+      .max(2048)
+      .optional()
+      .describe("The previous result's next_cursor, passed back verbatim with the same filters."),
+    facets: z
+      .boolean()
+      .optional()
+      .describe("Also return facets: task counts per state and per category."),
   })
   .openapi("ListTasksToolInput");
 
@@ -91,7 +104,7 @@ export const TASK_TOOL_CONTRACTS = {
   get_task_run: {
     name: "get_task_run",
     description:
-      "Read one run of a task: state, waiting reason, turns used, deadline, failure code and the id of the conversation the run works in. Use it to report on a run started with `run_task` or found through `get_task`. It reads only; answering a question the run asked happens in the run's own conversation.",
+      "Read one run of a task (also called an agent run): state, waiting reason, turns used, deadline, failure code, the id of the conversation the run works in and `steps`, the tools the run called in order with their inputs and outcomes. A task run is not a workflow execution: its id does not work with `inspect_execution` or `get_execution`. Use it to report on a run started with `run_task` or found through `get_task`, and to build a workflow from the steps a run took. It reads only; answering a question the run asked happens in the run's own conversation.",
     input: GetTaskRunToolInput,
     category: "tenant_read",
     permission: { action: "task_run:read", resourceType: "task_run", resourceIdArg: "id" },

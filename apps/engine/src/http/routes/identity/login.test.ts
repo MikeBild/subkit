@@ -61,7 +61,7 @@ describe("a sign-in with no provider configured", () => {
 });
 
 test("a refused API key is explained in the page's language", () => {
-  expect(apiKeyLoginRefusal("de")).toContain("API-Schlüssel ist ungültig");
+  expect(apiKeyLoginRefusal("de")).toContain("API-Key ist ungültig");
   expect(apiKeyLoginRefusal("de")).not.toMatch(/invalid|expired|owned/);
   expect(apiKeyLoginRefusal("en")).toContain("not owned by a person");
 });
@@ -120,10 +120,11 @@ test("a direct browser entry keeps a safe return target through provider selecti
   expect((await verifyLoginState(state ?? ""))?.redirect_to).toBe(target);
 });
 
-test("a fresh account continuation starts the sole OIDC provider with a fixed chat return", async () => {
+test("a fresh account continuation starts the sole OIDC provider on the public origin with a fixed chat return", async () => {
   const real = loader.getConfig();
   spyOn(loader, "getConfig").mockReturnValue({
     ...real,
+    server: { ...real.server, public_base_url: "https://cloud.example.test" },
     auth: {
       ...real.auth,
       providers: [
@@ -143,7 +144,8 @@ test("a fresh account continuation starts the sole OIDC provider with a fixed ch
   registerLoginRoutes(app);
   const response = await app.request("http://127.0.0.1/v1/identity/login/start?continue=account");
   expect(response.status).toBe(302);
-  const target = new URL(response.headers.get("location") ?? "", "http://127.0.0.1");
+  const target = new URL(response.headers.get("location") ?? "");
+  expect(target.origin).toBe("https://cloud.example.test");
   expect(target.pathname).toBe("/v1/identity/login/start");
   expect(target.searchParams.get("provider")).toBe("hosted-account");
   expect((await verifyLoginState(target.searchParams.get("login_state") ?? ""))?.redirect_to).toBe(

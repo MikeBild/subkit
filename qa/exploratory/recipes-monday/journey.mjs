@@ -249,7 +249,7 @@ async function measure(slug,input,variant,connector,actor) {
         }));
         assert.deepEqual((await readback()).journal,before.journal);
       }
-      const [decision]=await Promise.all([page.waitForResponse(response=>response.request().method()==='POST'&&/\/elicitations\/[^/]+\/respond$/.test(new URL(response.url()).pathname)),approval.click()]);
+      const [decision]=await Promise.all([page.waitForResponse(response=>response.request().method()==='POST'&&/\/cards\/[^/]+\/act$/.test(new URL(response.url()).pathname)),approval.click()]);
       row.approval_http=decision.status();
       if(actor) row.approved_at=new Date().toISOString();
     }

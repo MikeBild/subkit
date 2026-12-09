@@ -127,7 +127,7 @@ try{
  await snap(chat,'human-confirmation.png');
  const confirm=chat.getByRole('button',{name:/^(Allow once|Confirm|Approve|Import)( import| package)?$/i}).last();
  await confirm.waitFor({timeout:15000});
- const [approved]=await Promise.all([chat.waitForResponse(r=>r.request().method()==='POST'&&/\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),confirm.click()]);
+ const [approved]=await Promise.all([chat.waitForResponse(r=>r.request().method()==='POST'&&/\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),confirm.click()]);
  item.confirmation={status:approved.status()};
  assert.equal(approved.status(),200);
  const after=await snapshot();

@@ -38,12 +38,11 @@ const PHONE_RES: readonly RegExp[] = [
   /(?<![\w+])\+?\d*[xX]{3}[-. ]?[xX]{3}[-. ]?[xX]{4}(?![\w-])/g,
 ];
 const CHANNEL_RE = /(?<![\w/#&?=.-])#(?:your-channel|channel|example)(?![\w-])/gi;
-const EMAIL_RE = /\b([a-z0-9._%+-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/gi;
+const EMAIL_RE = /\b[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/gi;
 const URL_RE = /https?:\/\/([^\s/?#"'<>`]+)/gi;
 const SLACK_HOOK_RE = /hooks\.slack\.com\/services\/([^\s/"'`]+)\/([^\s/"'`]+)\/([^\s/"'`]+)/gi;
 const RUNTIME_PLACEHOLDER_RE = /\$\{\s*(?:input|scope|item|cred|connector)\./;
 
-const PLACEHOLDER_LOCAL_PART_RE = /^(?:test|user|example|someone|recipient|foo|you|me)\d*$/i;
 const PLACEHOLDER_MAIL_REGISTRABLE = new Set([
   "example.com",
   "example.org",
@@ -110,9 +109,8 @@ function addressHits(text: string): PlaceholderHit[] {
   if (RUNTIME_PLACEHOLDER_RE.test(text)) return [];
   const hits: PlaceholderHit[] = [];
   for (const m of text.matchAll(EMAIL_RE)) {
-    const local = m[1] ?? "";
-    const domain = m[2] ?? "";
-    if (PLACEHOLDER_LOCAL_PART_RE.test(local) || isPlaceholderMailDomain(domain)) {
+    const domain = m[1] ?? "";
+    if (isPlaceholderMailDomain(domain)) {
       hits.push({ kind: "placeholder_email", match: m[0] });
     }
   }
