@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { inspectHeldMail } from "../held-mail.ts";
+import { projectReportMatches } from "../project-report.ts";
 
 const recipient = "report@example.test";
 const expected = "Synthetic report";
@@ -13,6 +14,18 @@ function fixture(headers: string, body = expected, subject = "Report") {
       ).toString("base64url"),
     },
     headers_redacted: {},
+  };
+}
+function htmlFixture(body: string) {
+  return {
+    method: "POST",
+    url: "http://demo-api:8080/gmail/v1/users/me/messages/send",
+    headers_redacted: {},
+    body: {
+      raw: Buffer.from(
+        `From: sender@example.test\r\nTo: ${recipient}\r\nSubject: Report\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${body}`,
+      ).toString("base64url"),
+    },
   };
 }
 const check = (writes: ReturnType<typeof fixture>[]) =>
@@ -50,8 +63,6 @@ test("compares the actual destination and body independently", () => {
   });
 });
 
-import { projectReportMatches } from "../project-report.ts";
-
 test("binds the synthetic machine and its measurements to the named project", () => {
   const orbit = "Orbit\nAurora: 4 vCPUs, memory: 8192 MB, disk: 160 GB";
   const harbor = "Harbor\nBay: vCPUs: 2, 4 GiB RAM, 80 GB disk";
@@ -68,6 +79,80 @@ test("binds the synthetic machine and its measurements to the named project", ()
     valid.replace("80 GB disk", "80 GB disk; disk: 900 GB"),
   ])
     expect(projectReportMatches(invalid)).toBe(false);
+});
+
+test("checks every multipart alternative while only reading visible HTML report text", () => {
+  const report = [
+    "Orbit\nAurora: 4 vCPUs, memory: 8192 MB, disk: 160 GB",
+    "Harbor\nBay: 2 vCPUs, memory: 4096 MB, disk: 80 GB",
+  ].join("\n");
+  const multipart = (plain: string, html: string) => {
+    const boundary = "report-boundary";
+    const part = (type: string, content: string) =>
+      [
+        `Content-Type: ${type}; charset=UTF-8`,
+        "Content-Transfer-Encoding: base64",
+        "",
+        Buffer.from(content).toString("base64"),
+      ].join("\r\n");
+    return {
+      method: "POST",
+      url: "http://demo-api:8080/gmail/v1/users/me/messages/send",
+      headers_redacted: {},
+      body: {
+        raw: Buffer.from(
+          [
+            "From: sender@example.test",
+            `To: ${recipient}`,
+            "Subject: Report",
+            "MIME-Version: 1.0",
+            `Content-Type: multipart/alternative; boundary="${boundary}"`,
+            "",
+            `--${boundary}`,
+            part("text/plain", plain),
+            `--${boundary}`,
+            part("text/html", html),
+            `--${boundary}--`,
+            "",
+          ].join("\r\n"),
+        ).toString("base64url"),
+      },
+    };
+  };
+  const html = `<main>${report.replaceAll("\n", "<br>")}</main>`;
+  expect(inspectHeldMail([multipart(report, html)], recipient)).toEqual({
+    recipient_matches: true,
+    project_specs_match: true,
+  });
+  expect(inspectHeldMail([multipart(report.replace("Aurora", "Bay"), html)], recipient)).toEqual({
+    recipient_matches: true,
+    project_specs_match: false,
+  });
+  expect(
+    inspectHeldMail(
+      [multipart(report, `<p hidden>${report}</p><p>Report is pending</p>`)],
+      recipient,
+    ),
+  ).toEqual({ recipient_matches: true, project_specs_match: false });
+});
+
+test("preserves visible HTML table columns and ignores CSS-hidden text", () => {
+  const table =
+    "<table><thead><tr><th>Machine</th><th>Disk (GB)</th><th>Project</th><th>RAM (MB)</th><th>vCPUs</th></tr></thead><tbody><tr><td>Aurora</td><td>160</td><td>Orbit</td><td>8192</td><td>4</td></tr><tr><td>Bay</td><td>80</td><td>Harbor</td><td>4096</td><td>2</td></tr></tbody></table>";
+  for (const hiddenTable of [
+    `<body hidden>${table}</body>`,
+    table.replace("<tbody>", "<tbody hidden>"),
+  ]) {
+    expect(inspectHeldMail([htmlFixture(hiddenTable)], recipient).project_specs_match).toBe(false);
+  }
+  const visible = `<style>.gone { display: none } .masked { visibility: hidden } .transparent { opacity: 0 }</style>${table}<p class="gone">Orbit Aurora: 4 vCPUs, memory: 8192 MB, disk: 160 GB</p><p class="masked">Harbor Bay: 2 vCPUs, memory: 4096 MB, disk: 80 GB</p><p class="transparent">Orbit Aurora: 4 vCPUs, memory: 8192 MB, disk: 160 GB</p>`;
+  expect(inspectHeldMail([htmlFixture(visible)], recipient)).toEqual({
+    recipient_matches: true,
+    project_specs_match: true,
+  });
+  expect(
+    inspectHeldMail([htmlFixture(visible.replace("8192</td><td>4", "4096</td><td>4"))], recipient),
+  ).toEqual({ recipient_matches: true, project_specs_match: false });
 });
 
 test("accepts a serialized JSON body and encoded plain text through the workflow MIME parser", () => {

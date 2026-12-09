@@ -1,11 +1,16 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { heldStepResult } from "../../src/execution/steps/request/side-effects.ts";
 import type { RunResult } from "../../src/execution/types.ts";
 import { LIVE_SCENARIOS, scoreScenario } from "../live-report.ts";
-import { localMailProofPassed, recordFirstMailPreview } from "../local-mail-proof.ts";
+import {
+  inspectPreparedMail,
+  localMailProofPassed,
+  recordFirstMailPreview,
+} from "../local-mail-proof.ts";
 import { call, observation, turn } from "./live-report-fixtures.ts";
 
 test.each(["succeeded", "failed"] as const)(
@@ -51,8 +56,17 @@ test.each(["succeeded", "failed"] as const)(
       ],
     };
     try {
-      recordFirstMailPreview(run, directory, recipientFile);
-      recordFirstMailPreview({ ...run, execution_id: second }, directory, recipientFile);
+      const prepared = run.steps[0]!.held_request!;
+      const sanitized = heldStepResult({ ...prepared, start: Date.now() }).held_request!;
+      expect(sanitized.body).not.toEqual(prepared.body);
+      run.steps[0]!.held_request = sanitized;
+      const unmatchedDirectory = join(directory, "unobserved");
+      mkdirSync(unmatchedDirectory);
+      recordFirstMailPreview(run, unmatchedDirectory);
+      expect(localMailProofPassed(unmatchedDirectory, first)).toBe(false);
+      inspectPreparedMail(sanitized, prepared.body, recipientFile);
+      recordFirstMailPreview(run, directory);
+      recordFirstMailPreview({ ...run, execution_id: second }, directory);
       expect(JSON.parse(readFileSync(join(directory, "first", first), "utf8"))).toEqual({
         recipient_matches: true,
         project_specs_match: true,
