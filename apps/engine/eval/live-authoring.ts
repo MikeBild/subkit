@@ -107,7 +107,7 @@ Use GET /v2/projects to return projects with id and name. For every project, use
     description: "Local evaluation-only mail provider. It records no external delivery.",
     docs_markdown: `# Eval mail fixture
 
-Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.`,
+Use GET /gmail/v1/users/me/profile to read the fixture's emailAddress before deriving the From header. Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.`,
   },
 };
 

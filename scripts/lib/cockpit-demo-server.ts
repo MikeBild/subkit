@@ -200,6 +200,15 @@ export async function demoResponse(request: Request): Promise<Response> {
     if (!(await validRawMail(request))) return invalidMailFixture();
     return Response.json({ id: "held-local-message", fixture: true, delivery: "held" });
   }
+  if (path === "/gmail/v1/users/me/profile") {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    return Response.json({
+      emailAddress: "mailer@example.test",
+      fixture: true,
+      source: "local_fixture",
+    });
+  }
   if (path === "/mcp/oauth")
     return Response.json(
       { error: "unauthorized", fixture: true },

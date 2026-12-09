@@ -103,6 +103,14 @@ describe("local provider eval fixtures", () => {
       }),
     );
     expect(await delivery.json()).toMatchObject({ fixture: true, delivery: "held" });
+    const profile = await (
+      await demoResponse(new Request("http://demo-api:8080/gmail/v1/users/me/profile"))
+    ).json();
+    expect(profile).toEqual({
+      emailAddress: "mailer@example.test",
+      fixture: true,
+      source: "local_fixture",
+    });
     expect(
       (
         await demoResponse(
