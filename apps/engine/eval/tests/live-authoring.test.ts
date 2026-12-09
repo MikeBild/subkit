@@ -371,7 +371,7 @@ describe("card result readback", () => {
                       output: {
                         ok: true,
                         data: {
-                          connector_id: "connector-1",
+                          connector: { id: "connector-1" },
                           sign_in: { state: "needs_sign_in" },
                         },
                       },
@@ -406,7 +406,7 @@ describe("card result readback", () => {
         input: {},
         output: {
           ok: true,
-          data: { connector_id: "connector-1", sign_in: { state: "needs_sign_in" } },
+          data: { connector: { id: "connector-1" }, sign_in: { state: "needs_sign_in" } },
         },
       },
     ]);

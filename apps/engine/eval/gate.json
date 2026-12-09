@@ -242,6 +242,10 @@
       "hash": "3f146b4fd3c472344e229f49cc01b4aa1609fa1cc441a8e776815320637a1516",
       "proven_at": "2026-12-09"
     },
+    "mcp-oauth-connect-in-one-go": {
+      "hash": "f4b93c8aa9c7f42e86ef8dca1e514758acef94b8724b250ce323955a5939d21e",
+      "proven_at": "2026-12-09"
+    },
     "ta-js-transform-input-scope": {
       "hash": "1e7d3efb61feca817fd75a22af5e71bbf54a72997a75cbd7a71976121187724f",
       "proven_at": "2026-12-09"
