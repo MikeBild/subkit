@@ -91,9 +91,8 @@ export function assertRemovableSftpFile(path: string, body: unknown): void {
 }
 
 export function sftpHostKeyFingerprint(key: Uint8Array): string {
-  // A 32-byte SHA-256 digest has exactly one base64 padding character.
-  const digest = createHash("sha256").update(key).digest("base64");
-  return `SHA256:${digest.slice(0, -1)}`;
+  const paddedBase64Digest = createHash("sha256").update(key).digest("base64");
+  return `SHA256:${paddedBase64Digest.slice(0, -1)}`;
 }
 
 export function normalizeHostKeyPin(pin: string): string {

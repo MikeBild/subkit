@@ -442,6 +442,11 @@ describe("probe path issues", () => {
     expect(check(rooted("/items"))).toEqual([]);
   });
 
+  test("a root probe has no base path segment to repeat", () => {
+    expect(check(rooted("/"))).toEqual([]);
+    expect(check(rooted("/?version=v1"))).toEqual([]);
+  });
+
   test("a template without a base_url has nothing to repeat", () => {
     const hostless: ConnectorTemplate = {
       ...template("http"),
