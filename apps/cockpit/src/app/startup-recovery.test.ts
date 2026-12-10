@@ -14,7 +14,9 @@ afterAll(async () => browser?.close());
 
 for (const failedPath of ["/src/main.tsx", "/dependency.js"]) {
   test(`bug #1330: blocked ${failedPath} leaves a retry state and recovers after 60 seconds`, async () => {
-    const context = await browser.newContext();
+    const context = await browser.newContext({
+      viewport: { width: failedPath === "/dependency.js" ? 375 : 1280, height: 800 },
+    });
     const page = await context.newPage();
     const responses: number[] = [];
     let blocked = true;
@@ -52,11 +54,13 @@ for (const failedPath of ["/src/main.tsx", "/dependency.js"]) {
       await page.goto("http://startup.test/cockpit/");
       const retry = page.getByRole("button", { name: "Retry loading" });
       await retry.waitFor({ timeout: 2000 });
-      expect(await page.locator("#root").innerText()).toContain("60");
+      expect(await page.locator("#root").textContent()).toContain("60");
       expect(await retry.isDisabled()).toBe(true);
+      const requestsBeforeWait = responses.length;
       await page.clock.runFor(59_000);
       expect(await retry.isDisabled()).toBe(true);
       expect(documents).toBe(1);
+      expect(responses.length).toBe(requestsBeforeWait);
       await page.clock.runFor(1_000);
       expect(await retry.isEnabled()).toBe(true);
       blocked = false;
