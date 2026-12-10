@@ -72,7 +72,8 @@ try {
     };
   }
   async function selectPreference(kind, value) {
-    await page.getByTestId('account-menu-trigger').click();
+    const trigger = page.getByTestId('account-menu-trigger');
+    if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click();
     await page.getByTestId('account-' + kind + '-' + value).click();
   }
   await feedback.emulateMedia({colorScheme: 'light'});
