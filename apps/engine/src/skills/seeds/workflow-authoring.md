@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [authoring, workflow]
 audience: [authoring]
-version: 47
+version: 48
 ---
 
 # Authoring workflows in a conversation
@@ -79,6 +79,10 @@ input. Skipping available read evidence makes the pipeline generate guesses.
    schema, trigger), evaluates it against recorded evidence with bounded
    auto-repair, and stashes it as the draft. Read the returned
    `recorded_eval` — findings carry verified `repair.expression` proposals.
+   When rendering a documented measurement, keep its documented unit next to
+   the value. Do not emit a bare number, infer another unit or convert it
+   unless the goal explicitly requests that conversion; preserve the unit's
+   association with its field in every rendered row.
 3. **`dry_run_workflow`** — previews the draft. Dry-runs HOLD WRITES: read
    steps execute live; write steps (sends, posts, publishes) are fully
    resolved — URL, headers, the materialized body — but NOT dispatched;

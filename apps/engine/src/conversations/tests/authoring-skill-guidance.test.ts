@@ -107,6 +107,7 @@ describe("authoring generation guidance with the real seed skills (#900)", () =>
     expect(system).toContain("# Skill index for this generation");
     expect(system).toContain("`gmail-report-automation` — Gmail report automation");
     expect(system).toContain("# Gmail report automation");
+    expect(system).toContain("keep its documented unit next to\n   the value");
     expect(system).toContain("`connector-creation-guidance`");
     expect(system).toContain("(load on demand)");
     expect(fetchCalls).toBe(0);
