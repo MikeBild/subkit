@@ -3686,7 +3686,8 @@
         "release"
       ],
       "cases": [
-        "mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug"
+        "mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug",
+        "mcp-operator-resolves-confluence-page-from-pasted-url"
       ]
     },
     "launcher-mcp-integration-inventory": {
@@ -34037,12 +34038,34 @@
       "channel": "Streamable HTTP MCP and independent Engine HTTP",
       "source": {
         "path": "qa/exploratory/mcp-integration-discovery/journey.mjs",
-        "line": 99
+        "line": 102
       },
       "suite": "launcher-mcp-integration-discovery",
       "status": "automated",
       "criteria": [
         "MCP tool schema lines 57–77: filter by connector ID or slug, including direct bindings and named base URL references."
+      ]
+    },
+    {
+      "id": "mcp-operator-resolves-confluence-page-from-pasted-url",
+      "surface": "mcp",
+      "persona": "Integration operator",
+      "goal": "Identify a pasted page and discover matching API templates.",
+      "given": "An isolated workspace with the built-in templates and an independent reader.",
+      "action": "Submit a direct page link, the corresponding service API URL and an unrelated service API URL to MCP and HTTP.",
+      "expected": "The page link resolves its numeric ID. Both APIs return the same template candidates for each URL.",
+      "readback": "Compare MCP and HTTP candidates and verify that the connector inventory stays unchanged.",
+      "channel": "MCP and HTTP",
+      "source": {
+        "path": "qa/exploratory/mcp-integration-discovery/journey.mjs",
+        "line": 70
+      },
+      "suite": "launcher-mcp-integration-discovery",
+      "status": "automated",
+      "criteria": [
+        "Resolve the numeric page ID from the direct link.",
+        "Match each service API URL to its own template.",
+        "Keep the independent HTTP candidate lists and the before-and-after connector inventory consistent."
       ]
     },
     {

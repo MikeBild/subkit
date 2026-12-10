@@ -7,8 +7,9 @@ source "$root/qa/lib/launcher.sh"
 reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
 qa_launcher_begin "$root/qa/exploratory/clipper-desktop-http" "$1" "$reservation"
 verifier=qa/exploratory/package18-recipes/verify-log.py
-git diff --exit-code HEAD -- "$verifier"
-sha256sum "$verifier" >> "$QA_RESULTS/harness.sha256"
+fixture="$QA_JOURNEY_DIR/handover.pdf"
+git diff --exit-code HEAD -- "$verifier" "$fixture"
+sha256sum "$verifier" "$fixture" >> "$QA_RESULTS/harness.sha256"
 
 export QA_RELEASE_CACHE="$PWD/../package18-asset-cache"
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
