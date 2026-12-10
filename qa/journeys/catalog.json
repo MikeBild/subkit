@@ -1587,6 +1587,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-explicit-light-ignores-browser-dark-preference",
         "cockpit-timezone-picker-reopens-with-fresh-search"
@@ -1686,6 +1693,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-compact-account-menu-language-is-directly-selectable",
         "cockpit-workspace-returning-name-to-original-clears-dirty-state"
@@ -1703,6 +1717,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-compact-appearance-choice-is-directly-selectable",
         "cockpit-workspace-reload-discards-unsaved-name"
@@ -1737,6 +1758,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-feedback-browser-composer-omits-desktop-screenshot",
         "cockpit-feedback-diagnostics-preview-does-not-toggle-consent",
@@ -1942,6 +1970,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-language-override-is-isolated-between-browser-contexts",
         "cockpit-workspace-timezone-keyboard-selection"
@@ -1959,6 +1994,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-browser-language-survives-reload",
         "cockpit-workspace-name-input-stops-at-limit"
@@ -2127,6 +2169,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-blank-workspace-name-recover-in-place",
         "cockpit-dark-theme-survives-reload"
@@ -3634,6 +3683,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-template-url-nonmatch-parity",
         "mcp-template-vendor-suggestion-read-only"
@@ -3668,6 +3724,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-workflow-archived-status-refresh",
         "mcp-workflow-category-pages-without-overlap"
