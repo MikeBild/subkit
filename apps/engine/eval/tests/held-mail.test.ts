@@ -215,6 +215,33 @@ test("treats a short pipe-delimited prose report as prose, not a malformed table
   expect(projectReportMatches(malformedTable)).toBe(false);
 });
 
+test("accepts a headed two-row pipe table only when every known column and value is exact", () => {
+  const section = (project: string, machine: string, cpu: number, memory: number, disk: number) =>
+    `## Project: ${project}\n` +
+    "| Machine | vCPUs | Memory (MB) | Disk (GB) |\n" +
+    `| ${machine} | ${cpu} | ${memory} | ${disk} |`;
+  const report = `${section("Orbit", "Aurora", 4, 8192, 160)}\n${section("Harbor", "Bay", 2, 4096, 80)}`;
+  expect(projectReportMatches(report)).toBe(true);
+  for (const invalid of [
+    report.replace("| Aurora | 4 | 8192 | 160 |", "| Aurora | 4 | 4096 | 160 |"),
+    report.replace("| Bay | 2 | 4096 | 80 |", "| Aurora | 2 | 4096 | 80 |"),
+    report.replace("Disk (GB)", "Unknown (GB)"),
+    report.replace("Memory (MB)", "Memory (GiB)"),
+    report.replace(
+      "| Machine | vCPUs | Memory (MB) | Disk (GB) |",
+      "| Machine | vCPUs | Memory (MB) |",
+    ),
+  ]) {
+    expect(projectReportMatches(invalid)).toBe(false);
+  }
+
+  const valuesRepeatHeaderUnits = report
+    .replace("| Aurora | 4 | 8192 | 160 |", "| Aurora | 4 | 8192 MB | 160 GB |")
+    .replace("| Bay | 2 | 4096 | 80 |", "| Bay | 2 | 4096 MB | 80 GB |");
+  expect(projectReportMatches(valuesRepeatHeaderUnits)).toBe(true);
+  expect(projectReportMatches(valuesRepeatHeaderUnits.replace("8192 MB", "8192 GB"))).toBe(false);
+});
+
 test("keeps a visible project heading associated with its HTML table", () => {
   const section = (name: string, machine: string, cpu: number, memory: number, disk: number) =>
     `<h2>Project: ${name}</h2><table><tr><th>Machine</th><th>vCPUs</th><th>Memory (MB)</th><th>Disk (GB)</th></tr><tr><td>${machine}</td><td>${cpu}</td><td>${memory}</td><td>${disk}</td></tr></table>`;

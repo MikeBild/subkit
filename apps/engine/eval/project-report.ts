@@ -3,6 +3,20 @@ const projects = [
   { project: "harbor", machine: "bay", cpu: 2, memory: 4096, disk: 80 },
 ];
 const sizeUnit = "mib|mb|gib|gb|mebibytes?|megabytes?|gibibytes?|gigabytes?";
+const bytesPerUnit: Record<string, number> = {
+  mb: 1_000_000,
+  gb: 1_000_000_000,
+  mib: 1_048_576,
+  gib: 1_073_741_824,
+  mebibyte: 1_048_576,
+  mebibytes: 1_048_576,
+  megabyte: 1_000_000,
+  megabytes: 1_000_000,
+  gibibyte: 1_073_741_824,
+  gibibytes: 1_073_741_824,
+  gigabyte: 1_000_000_000,
+  gigabytes: 1_000_000_000,
+};
 
 function measurements(text: string, label: string): number[] {
   const size = "(\\d+(?:\\.\\d+)?)";
@@ -14,20 +28,6 @@ function measurements(text: string, label: string): number[] {
       `|\\b${size}\\s*${unit}\\s*(?:of\\s+)?${field}\\b`,
     "gi",
   );
-  const bytesPerUnit: Record<string, number> = {
-    mb: 1_000_000,
-    gb: 1_000_000_000,
-    mib: 1_048_576,
-    gib: 1_073_741_824,
-    mebibyte: 1_048_576,
-    mebibytes: 1_048_576,
-    megabyte: 1_000_000,
-    megabytes: 1_000_000,
-    gibibyte: 1_073_741_824,
-    gibibytes: 1_073_741_824,
-    gigabyte: 1_000_000_000,
-    gigabytes: 1_000_000_000,
-  };
   return Array.from(text.matchAll(pattern), (match) => {
     const value = Number(match[2] ?? match[3] ?? match[5]);
     const symbol = match[1] ?? match[4] ?? match[6] ?? "";
@@ -42,13 +42,14 @@ function tableRows(lines: string[], projectHeading: string | undefined): string 
       .replace(/^\||\|$/g, "")
       .split("|")
       .map((cell) => cell.trim());
-  if (lines.length < 3) return null;
+  const headerless = lines.length === 2;
+  if (!headerless && lines.length < 3) return null;
   const header = cells(lines[0] ?? "");
-  const separator = cells(lines[1] ?? "");
+  const separator = headerless ? null : cells(lines[1] ?? "");
   if (
     header.length !== (projectHeading ? 4 : 5) ||
-    separator.length !== header.length ||
-    !separator.every((cell) => /^:?-{3,}:?$/.test(cell))
+    (!headerless &&
+      (separator?.length !== header.length || !separator.every((cell) => /^:?-{3,}:?$/.test(cell))))
   )
     return null;
   const labels = header.map((cell) => cell.replace(new RegExp(`\\s*\\((?:${sizeUnit})\\)$`), ""));
@@ -63,18 +64,23 @@ function tableRows(lines: string[], projectHeading: string | undefined): string 
   )
     return null;
   const normalized: string[] = [];
-  for (const row of lines.slice(2)) {
+  for (const row of lines.slice(headerless ? 1 : 2)) {
     const values = cells(row);
     if (values.length !== header.length) return null;
-    const size = (column: number) => {
+    const size = (column: number): string | null => {
       const value = values[column] ?? "";
-      const unit = header[column]?.match(new RegExp(`\\((${sizeUnit})\\)$`))?.[1];
-      return unit ? `${value} ${unit}` : value;
+      const headerUnit = header[column]?.match(new RegExp(`\\((${sizeUnit})\\)$`))?.[1];
+      const ownUnit = value.match(new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(${sizeUnit})$`));
+      if (!headerUnit) return value;
+      if (!ownUnit) return `${value} ${headerUnit}`;
+      if (bytesPerUnit[ownUnit[2]!] !== bytesPerUnit[headerUnit]) return null;
+      return `${ownUnit[1]!} ${headerUnit}`;
     };
     if (
       !/^\d+$/.test(values[cpu] ?? "") ||
-      ![size(memory), size(disk)].every((value) =>
-        new RegExp(`^\\d+(?:\\.\\d+)?\\s*(?:${sizeUnit})$`).test(value),
+      ![size(memory), size(disk)].every(
+        (value) =>
+          value !== null && new RegExp(`^\\d+(?:\\.\\d+)?\\s*(?:${sizeUnit})$`).test(value),
       ) ||
       !projects.some((p) => p.project === (projectHeading ?? values[project])) ||
       !projects.some((p) => p.machine === values[machine])
@@ -101,13 +107,19 @@ function tableReport(text: string): string | null {
     }
     const rows = [line];
     while (i < lines.length && lines[i]!.includes("|")) rows.push(lines[i++]!);
-    if (rows.length < 3) {
-      output.push(...rows);
-      continue;
-    }
     const heading = output
       .at(-1)
       ?.match(/^(?:#{1,6}\s*)?(?:(?:project|projekt)\s*:?\s*)?(orbit|harbor)\s*:?$/)?.[1];
+    if (rows.length < 3) {
+      const normalized = rows.length === 2 ? tableRows(rows, heading) : null;
+      if (normalized) {
+        if (heading) output.pop();
+        output.push(normalized);
+        continue;
+      }
+      output.push(...rows);
+      continue;
+    }
     const normalized = tableRows(rows, heading);
     if (!normalized) return null;
     if (heading) output.pop();
