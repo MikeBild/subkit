@@ -174,14 +174,18 @@ try {
       await open(tab,docs);
       const start=tab.getByTestId('docs-section-start');
       await start.getByTestId('docs-step').first().waitFor();
-      return {steps:await start.getByTestId('docs-step').allTextContents(),groups:await start.getByTestId('docs-choice').count(),
+      const entries=await start.getByTestId('docs-entry').evaluateAll(links=>links.map(link=>link.getAttribute('href')));
+      return {entries,steps:await start.getByTestId('docs-step').allTextContents(),groups:await start.getByTestId('docs-choice').count(),
         branchStep:await start.getByTestId('docs-choice').getByTestId('docs-step').innerText(),
         setup:await bySlug(tab,'first-run-setup').getByTestId('docs-step').innerText()};
     };
     const actual=await read(page),independent=await german(read);
     row.actual={actual,independent};
     await shot(page,'numbered-reading-path');
-    assert.deepEqual(actual,{steps:['1','2','3','4'],groups:1,branchStep:'2',setup:'3'});
+    assert.deepEqual(actual,{
+      entries:['intro','subkit-cloud','run-the-engine','first-run-setup','first-workflow','self-host-hostinger'].map(slug=>'/docs/'+slug),
+      steps:['1','2','3','4','5'],groups:1,branchStep:'2',setup:'3'
+    });
     assert.deepEqual(independent,actual);
   });
 } catch(error) { report.setup_error=String(error.message).slice(0,900); }
