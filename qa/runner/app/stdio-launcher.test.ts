@@ -13,6 +13,11 @@ for (const mode of ["journey", "shared", "shared-ambient"] as const) {
     try {
       await mkdir(join(dir, "results"));
       await writeFile(join(dir, "probe"), binary);
+      const cache = join(dir, "cache");
+      await mkdir(cache);
+      if (mode !== "journey") {
+        await writeFile(join(cache, "engine_linux_x64"), mode === "shared" ? binary : "stale");
+      }
       await writeFile(
         join(dir, "results/release.json"),
         JSON.stringify({
@@ -29,7 +34,9 @@ SUBKIT_BOOTSTRAP_KEY=synthetic MASTER_KEY=synthetic
 qa_database_up() { QA_DATABASE_MODE=external; QA_DATABASE_URL=postgres://synthetic; }
 qa_object_store_up() { QA_OBJECT_STORAGE_MODE=external; QA_OBJECT_STORAGE_ENV=(OBJECT_STORAGE_BACKEND=s3); }
 curl() {
-  if [[ "$1" == -fsSL ]]; then cp "$PROBE_DIR/probe" "$QA_RUNTIME/engine_linux_x64";
+  if [[ "$1" == -fsSL ]]; then
+    [[ "$EXPECT_CACHED" == 0 ]] || return 1
+    cp "$PROBE_DIR/probe" "$QA_RUNTIME/engine_linux_x64";
   else wait "$QA_ENGINE_PID"; fi
 }
 qa_launcher_begin() { QA_JOURNEY_DIR=synthetic; }
@@ -41,7 +48,12 @@ ${mode === "journey" ? '. qa/exploratory/second-admin-confirms-stdio-mcp-command
 cat "$QA_RUNTIME/engine.raw"
 exec 9>&-
 `;
-      const env: Record<string, string | undefined> = { ...process.env, PROBE_DIR: dir };
+      const env: Record<string, string | undefined> = {
+        ...process.env,
+        PROBE_DIR: dir,
+        QA_RELEASE_CACHE: cache,
+        EXPECT_CACHED: mode === "shared" ? "1" : "0",
+      };
       delete env.SUBKIT_ALLOW_MOCK;
       if (mode === "shared-ambient") env.SUBKIT_ALLOW_MOCK = "1";
       const child = Bun.spawn(["bash", "-c", script], { env, stdout: "pipe", stderr: "pipe" });
