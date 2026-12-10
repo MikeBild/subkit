@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-517 journeys, 167 automated. Generated from `qa/journeys/catalog.json`.
+517 journeys, 179 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -233,18 +233,18 @@
 | [engine-http-notification-rule-create-inactive-keeps-destination](engine-http-notification-rule-create-inactive-keeps-destination.md) | Prepare an explicitly inactive rule and verify it is saved with its target. | automated |
 | [engine-http-notification-rule-narrows-workflow-pattern-after-create](engine-http-notification-rule-narrows-workflow-pattern-after-create.md) | Save a narrow workflow pattern independently of the event filter. | automated |
 | [engine-http-notification-rule-retargets-existing-pair](engine-http-notification-rule-retargets-existing-pair.md) | Move an existing rule to a different workspace and channel while retaining its identity and matching settings. | automated |
-| [engine-http-operations-empty-confirmation-turn-ratio-is-null](engine-http-operations-empty-confirmation-turn-ratio-is-null.md) | A window without conversation turns reports zero turns and no questions-per-turn ratio. | spec only |
-| [engine-http-operations-failed-link-matches-run-list-window](engine-http-operations-failed-link-matches-run-list-window.md) | The failed-run link carries the same interval and state as the independent filtered run inventory. | spec only |
-| [engine-http-operations-plain-workflow-does-not-inflate-task-run-metric](engine-http-operations-plain-workflow-does-not-inflate-task-run-metric.md) | A window with an ordinary workflow execution but no task runs has zero task runs. | spec only |
-| [engine-http-operations-run-success-rate-matches-terminal-receipts](engine-http-operations-run-success-rate-matches-terminal-receipts.md) | Report success rate from independently reopened successful and failed executions. | spec only |
-| [engine-http-operations-run-timestamp-half-open](engine-http-operations-run-timestamp-half-open.md) | One recorded execution belongs to the window starting at its start instant, but not to an earlier window ending at that instant. | spec only |
-| [engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow](engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow.md) | A window containing only a transform workflow does not create an LLM prompt-cache flow. | spec only |
-| [engine-http-quality-failure-reasons-match-failed-step-code](engine-http-quality-failure-reasons-match-failed-step-code.md) | The failure reason and its count match the independent execution-step receipt. | spec only |
-| [engine-http-quality-malformed-window-recovers-to-proven-positive-report](engine-http-quality-malformed-window-recovers-to-proven-positive-report.md) | An invalid window returns the documented error and the corrected request returns the independent fixture counts. | spec only |
-| [engine-http-quality-offset-bounds-resolve-to-same-quality-report](engine-http-quality-offset-bounds-resolve-to-same-quality-report.md) | Equivalent offset and UTC intervals produce the same quality counts and canonical bounds. | spec only |
-| [engine-http-quality-one-shot-rate-matches-three-terminal-runs](engine-http-quality-one-shot-rate-matches-three-terminal-runs.md) | Two successes and one failure yield a one-shot success rate of two thirds rounded to three decimals. | spec only |
-| [engine-http-quality-ordinary-failures-do-not-populate-post-repair](engine-http-quality-ordinary-failures-do-not-populate-post-repair.md) | An ordinary failed workflow with no applied repair is not counted as a post-repair outcome. | spec only |
-| [engine-http-quality-workflow-filter-separates-sibling-outcomes](engine-http-quality-workflow-filter-separates-sibling-outcomes.md) | Filtering by workflow excludes the independent sibling workflow and its outcomes. | spec only |
+| [engine-http-operations-empty-confirmation-turn-ratio-is-null](engine-http-operations-empty-confirmation-turn-ratio-is-null.md) | A window without conversation turns reports zero turns and no questions-per-turn ratio. | automated |
+| [engine-http-operations-failed-link-matches-run-list-window](engine-http-operations-failed-link-matches-run-list-window.md) | The failed-run link carries the same interval and state as the independent filtered run inventory. | automated |
+| [engine-http-operations-plain-workflow-does-not-inflate-task-run-metric](engine-http-operations-plain-workflow-does-not-inflate-task-run-metric.md) | A window with an ordinary workflow execution but no task runs has zero task runs. | automated |
+| [engine-http-operations-run-success-rate-matches-terminal-receipts](engine-http-operations-run-success-rate-matches-terminal-receipts.md) | Report success rate from independently reopened successful and failed executions. | automated |
+| [engine-http-operations-run-timestamp-half-open](engine-http-operations-run-timestamp-half-open.md) | One recorded execution belongs to the window starting at its start instant, but not to an earlier window ending at that instant. | automated |
+| [engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow](engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow.md) | A window containing only a transform workflow does not create an LLM prompt-cache flow. | automated |
+| [engine-http-quality-failure-reasons-match-failed-step-code](engine-http-quality-failure-reasons-match-failed-step-code.md) | The failure reason and its count match the independent execution-step receipt. | automated |
+| [engine-http-quality-malformed-window-recovers-to-proven-positive-report](engine-http-quality-malformed-window-recovers-to-proven-positive-report.md) | An invalid window returns the documented error and the corrected request returns the independent fixture counts. | automated |
+| [engine-http-quality-offset-bounds-resolve-to-same-quality-report](engine-http-quality-offset-bounds-resolve-to-same-quality-report.md) | Equivalent offset and UTC intervals produce the same quality counts and canonical bounds. | automated |
+| [engine-http-quality-one-shot-rate-matches-three-terminal-runs](engine-http-quality-one-shot-rate-matches-three-terminal-runs.md) | Two successes and one failure yield a one-shot success rate of two thirds rounded to three decimals. | automated |
+| [engine-http-quality-ordinary-failures-do-not-populate-post-repair](engine-http-quality-ordinary-failures-do-not-populate-post-repair.md) | An ordinary failed workflow with no applied repair is not counted as a post-repair outcome. | automated |
+| [engine-http-quality-workflow-filter-separates-sibling-outcomes](engine-http-quality-workflow-filter-separates-sibling-outcomes.md) | Filtering by workflow excludes the independent sibling workflow and its outcomes. | automated |
 | [engine-http-report-blank-declared-retains-run-output](engine-http-report-blank-declared-retains-run-output.md) | Treat whitespace-only declared report as absent without altering workflow output | automated |
 | [engine-http-report-discarded-by-final-transform](engine-http-report-discarded-by-final-transform.md) | Do not persist a report removed by the final output transform | automated |
 | [engine-http-report-media-type-case-insensitive](engine-http-report-media-type-case-insensitive.md) | Recognize the declared Markdown media type regardless of letter case | automated |

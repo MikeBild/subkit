@@ -3227,6 +3227,48 @@
         "http-operating-figures-explicit-bounds-override-preset"
       ]
     },
+    "launcher-engine-http-operations-figures-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/engine-http-operations-figures-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "engine-http-operations-empty-confirmation-turn-ratio-is-null",
+        "engine-http-operations-failed-link-matches-run-list-window",
+        "engine-http-operations-plain-workflow-does-not-inflate-task-run-metric",
+        "engine-http-operations-run-success-rate-matches-terminal-receipts",
+        "engine-http-operations-run-timestamp-half-open",
+        "engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow"
+      ]
+    },
+    "launcher-engine-http-workflow-quality-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/engine-http-workflow-quality-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "engine-http-quality-failure-reasons-match-failed-step-code",
+        "engine-http-quality-malformed-window-recovers-to-proven-positive-report",
+        "engine-http-quality-offset-bounds-resolve-to-same-quality-report",
+        "engine-http-quality-one-shot-rate-matches-three-terminal-runs",
+        "engine-http-quality-ordinary-failures-do-not-populate-post-repair",
+        "engine-http-quality-workflow-filter-separates-sibling-outcomes"
+      ]
+    },
     "launcher-http-result-markdown-contract": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -27010,10 +27052,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 122
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window without conversation turns reports zero turns and no questions-per-turn ratio."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-failed-link-matches-run-list-window",
@@ -27029,10 +27072,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 116
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The failed-run link carries the same interval and state as the independent filtered run inventory."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-plain-workflow-does-not-inflate-task-run-metric",
@@ -27048,10 +27092,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 129
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window with an ordinary workflow execution but no task runs has zero task runs."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-run-success-rate-matches-terminal-receipts",
@@ -27067,10 +27112,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 106
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Report success rate from independently reopened successful and failed executions."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-run-timestamp-half-open",
@@ -27086,10 +27132,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 97
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One recorded execution belongs to the window starting at its start instant, but not to an earlier window ending at that instant."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow",
@@ -27105,10 +27152,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 136
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window containing only a transform workflow does not create an LLM prompt-cache flow."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-quality-failure-reasons-match-failed-step-code",
@@ -27124,10 +27172,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 103
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The failure reason and its count match the independent execution-step receipt."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-malformed-window-recovers-to-proven-positive-report",
@@ -27143,10 +27192,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 125
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An invalid window returns the documented error and the corrected request returns the independent fixture counts."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-offset-bounds-resolve-to-same-quality-report",
@@ -27162,10 +27212,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 118
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Equivalent offset and UTC intervals produce the same quality counts and canonical bounds."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-one-shot-rate-matches-three-terminal-runs",
@@ -27181,10 +27232,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 96
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Two successes and one failure yield a one-shot success rate of two thirds rounded to three decimals."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-ordinary-failures-do-not-populate-post-repair",
@@ -27200,10 +27252,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 110
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An ordinary failed workflow with no applied repair is not counted as a post-repair outcome."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-workflow-filter-separates-sibling-outcomes",
@@ -27219,10 +27272,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 90
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Filtering by workflow excludes the independent sibling workflow and its outcomes."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-report-blank-declared-retains-run-output",
