@@ -109,7 +109,10 @@ for (const locale of ["en", "de"] as const) {
       url: "",
     });
     const items = clipInboxItems([note, unrelated], links);
-    const config = inboxConfig((key, values) => translate(locale, key, values), new Date());
+    const config = inboxConfig(
+      (key, values) => translate(locale, key, values),
+      new Date(2026, 11, 5, 12),
+    );
     const search = (q: string) =>
       deriveCollection(items, config, initialCollectionState(config, { q })).shown.map(
         (entry) => entry.id,
@@ -133,7 +136,7 @@ test("bug #1328: body search preserves bundles, support filters and closed clip 
     ],
     links,
   );
-  const config = inboxConfig(de, new Date());
+  const config = inboxConfig(de, new Date(2026, 11, 5, 12));
   const state = initialCollectionState(config, { q: inboxSearchText.query });
   expect(deriveCollection(items, config, state).shown.map((entry) => entry.id)).toEqual([
     "clip:support",
