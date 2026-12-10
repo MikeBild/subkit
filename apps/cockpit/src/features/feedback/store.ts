@@ -83,11 +83,12 @@ export function createFeedbackStore(env: StoreEnvironment = BROWSER) {
       if (opening) return;
       opening = true;
       try {
-        if (prefill.kind || prefill.text || prefill.diagnostics !== undefined)
+        const diagnostics = hasFeedbackDraft(state.draft) ? undefined : prefill.diagnostics;
+        if (prefill.kind || prefill.text || diagnostics !== undefined)
           update({
             ...(prefill.kind ? { kind: prefill.kind } : {}),
             ...(prefill.text ? { text: mergePrefill(state.draft.text, prefill.text) } : {}),
-            ...(prefill.diagnostics !== undefined ? { diagnostics: prefill.diagnostics } : {}),
+            ...(diagnostics !== undefined ? { diagnostics } : {}),
           });
         const bridge = env.bridge();
         if (bridge && !state.open) {
@@ -101,8 +102,8 @@ export function createFeedbackStore(env: StoreEnvironment = BROWSER) {
               ...state.draft,
               screenshot: png,
               screenshotIncluded: false,
-              ...(prefill.diagnostics !== undefined
-                ? { diagnostics: prefill.diagnostics }
+              ...(diagnostics !== undefined
+                ? { diagnostics }
                 : consent === null
                   ? {}
                   : { diagnostics: consent }),
