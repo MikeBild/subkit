@@ -97,9 +97,9 @@ export function normalizePrivateKeyText(raw: string): string {
   const block = PEM_BLOCK.exec(text);
   if (!block) return text;
   const label = block[1] as string;
-  const body = (block[2] as string).replace(/\s+/g, "");
+  const body = (block[2] as string).replace(/\s/g, "");
   if (!BASE64_BODY.test(body)) return `${text}\n`;
-  const lines = body.match(new RegExp(`.{1,${LINE_WIDTH}}`, "g")) ?? [];
+  const lines = body.match(new RegExp(`.{1,${LINE_WIDTH}}`, "g"))!;
   return [`-----BEGIN ${label}-----`, ...lines, `-----END ${label}-----`, ""].join("\n");
 }
 
@@ -171,7 +171,7 @@ export function ed25519OpenSshKey(seed: Buffer, publicKey: Buffer): string {
     sshString(publicBlob),
     sshString(Buffer.concat([body, padding])),
   ]);
-  const lines = blob.toString("base64").match(/.{1,70}/g) ?? [];
+  const lines = blob.toString("base64").match(/.{1,70}/g)!;
   return [
     "-----BEGIN OPENSSH PRIVATE KEY-----",
     ...lines,

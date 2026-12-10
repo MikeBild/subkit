@@ -99,6 +99,18 @@ describe("normalizePrivateKeyText", () => {
     expect(lines.slice(1, -1).every((line) => line.length <= 64)).toBe(true);
   });
 
+  test("removes every run of whitespace from a base64 body", () => {
+    const pasted =
+      "-----BEGIN RSA PRIVATE KEY-----\nQUJD  \t\n\nREVG\n-----END RSA PRIVATE KEY-----";
+    expect(normalizePrivateKeyText(pasted)).toBe(block("RSA PRIVATE KEY", "QUJDREVG"));
+  });
+
+  test("keeps an empty PEM body structurally well formed", () => {
+    expect(
+      normalizePrivateKeyText("-----BEGIN RSA PRIVATE KEY-----\n-----END RSA PRIVATE KEY-----"),
+    ).toBe("-----BEGIN RSA PRIVATE KEY-----\n-----END RSA PRIVATE KEY-----\n");
+  });
+
   test("keeps a block with PEM headers and text without a block as given", () => {
     const encrypted =
       "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n\nQUJD\n-----END RSA PRIVATE KEY-----";
@@ -224,6 +236,17 @@ describe("ssh2KeyInput", () => {
       key: block("OPENSSH PRIVATE KEY"),
       passphrase: "pass",
     });
+  });
+
+  test("converts an unencrypted PKCS#8 key before passing it to ssh2", () => {
+    const { privateKey } = generateKeyPairSync("ec", {
+      namedCurve: "P-256",
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    });
+    const input = ssh2KeyInput(privateKey, null);
+    expect(input.ok && input.key.startsWith("-----BEGIN EC PRIVATE KEY-----")).toBe(true);
+    expect(input.ok && input.passphrase).toBeNull();
   });
 
   test("hands a converted PKCS#8 key on without the passphrase", () => {

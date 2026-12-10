@@ -60,6 +60,22 @@ describe("ExchangeContractSchema", () => {
       ).toBe(true);
     },
   );
+
+  test("defaults an omitted auth-header match to an exact comparison", () => {
+    const fixture = exchange("airtable");
+    const parsed = ExchangeContractSchema.parse({
+      ...fixture,
+      expect: {
+        ...fixture.expect,
+        auth_header: { name: "Authorization", value: `Bearer ${CONTRACT_SECRETS.token}` },
+      },
+    });
+    expect(parsed.expect.auth_header).toEqual({
+      name: "Authorization",
+      value: `Bearer ${CONTRACT_SECRETS.token}`,
+      match: "exact",
+    });
+  });
 });
 
 describe("fixture_invalid issues", () => {
@@ -295,11 +311,25 @@ describe("request and response issues", () => {
         template("airtable"),
         withExpect(
           { ...fixture, response: { ...fixture.response, status: 300 } },
-          { url: "https://api.example.com/v0/x" },
+          { url: "https://api.example.test/v0/x" },
         ),
       ),
     ).toEqual([
       { code: "response_invalid", message: "response.status 300 must be a success status" },
+    ]);
+  });
+
+  test("the URL checks wait until a declared base_url is valid", () => {
+    const fixture = exchange("http");
+    expect(
+      checkTemplateContract(
+        template("http"),
+        withExpect(withRequest(fixture, { base_url: "http://api.example.com" }), {
+          url: "https://other.example.com/items",
+        }),
+      ),
+    ).toEqual([
+      { code: "host_mismatch", message: "base_url http://api.example.com must use https" },
     ]);
   });
 });
