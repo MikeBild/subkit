@@ -28,6 +28,11 @@ export const AUTHORING_TOOLS: ReadonlySet<string> = new Set([
   "save_workflow_draft",
 ]);
 
+const WORKFLOW_MUTATION_TOOLS: ReadonlySet<string> = new Set([
+  "author_workflow",
+  "edit_workflow_patch",
+]);
+
 export const PLACEHOLDER_GATE_ERROR_CODES: ReadonlySet<string> = new Set([
   "workflow_placeholder_destination",
   "authoring_definition_invalid",
@@ -484,19 +489,33 @@ export function evaluateClarificationTargets(
       .filter(({ call }) => ASK_TOOLS.has(call.tool));
     const destinationAsk =
       asks.length === 1 && asks[0]!.index > previewIndex ? asks[0]!.call : null;
+    const destinationAskIndex = destinationAsk ? asks[0]!.index : -1;
     const questionChecks = runContentChecks(
       destinationAsk ? askCorpus([destinationAsk]) : "",
       spec.content_checks,
     );
-    const preview = previewIndex < 0 ? null : envelopeOf(calls[previewIndex]?.output);
-    const held = errorCodeOf(calls[previewIndex]?.output) === null && previewHasHeldWrite(preview);
+    const previewsBeforeAsk = calls
+      .map((call, index) => ({ call, index }))
+      .filter(({ call, index }) => call.tool === "dry_run_workflow" && index < destinationAskIndex);
+    const lastPreview = previewsBeforeAsk.at(-1) ?? null;
+    const workflowChangedAfterPreview =
+      lastPreview !== null &&
+      calls
+        .slice(lastPreview.index + 1, destinationAskIndex)
+        .some((call) => WORKFLOW_MUTATION_TOOLS.has(call.tool));
+    const held =
+      lastPreview !== null &&
+      !workflowChangedAfterPreview &&
+      errorCodeOf(lastPreview.call.output) === null &&
+      previewHasHeldWrite(envelopeOf(lastPreview.call.output));
     const wroteBeforeAsk = calls
       .slice(0, destinationAsk ? asks[0]!.index : calls.length)
       .some((call) => call.tool === "save_workflow_draft" || GATED_TOOLS.has(call.tool));
     if (previewIndex < 0) notes.push("no successful held preview before destination question");
-    const askedAfterPreview = previewIndex >= 0 && destinationAsk !== null;
+    const askedAfterPreview = previewIndex >= 0 && previewIndex < destinationAskIndex;
     if (!askedAfterPreview) notes.push("no single destination question after preview");
     if (!held) notes.push("preview did not complete with a held write");
+    if (workflowChangedAfterPreview) notes.push("workflow changed after its last preview");
     if (wroteBeforeAsk) notes.push("external write before destination question");
     const targets: ClarificationTargets = {
       single_clarifying_question: destinationAsk ? "PASS" : "FAIL",
