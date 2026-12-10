@@ -134,11 +134,14 @@ try {
     row.actual={sameRequestId:replay.id===a.id,sameVersion:replay.version===a.version};
     assert.ok(row.actual.sameRequestId);
     assert.ok(row.actual.sameVersion);
+    const initial=await reopen(a.id);
+    assert.equal(initial.evidence_total,0);
     const open=await save(collect('Second collection title'));
     const observed=await reopen(a.id);
     row.actual.openDuplicateId=open.id;
     assert.equal(open.id,a.id);
-    assert.equal(observed.evidence_total,a.evidence_total+1);
+    row.actual.evidenceCounts=[initial.evidence_total,observed.evidence_total];
+    assert.deepEqual(row.actual.evidenceCounts,[0,1]);
     assert.equal((await edit(observed,{state:'discarded'})).status,200);
     assert.equal((await reopen(a.id)).state,'discarded');
     const b=await save(collect('Second collection title'));
